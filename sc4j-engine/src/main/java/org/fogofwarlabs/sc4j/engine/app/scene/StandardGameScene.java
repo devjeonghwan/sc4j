@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -110,12 +111,13 @@ public final class StandardGameScene extends SessionScene {
 
         GameScreen screen = this.getScreen();
         CommandCardSetup card = standard.getLook().createCommandCard(created, standard.getGames(), context.getRun().getContext().getLocale());
+        SelectionDisplay selected = screen.getHud().getSelectionDisplay();
 
         if (card != null) {
             screen.setCommandCardSource(card.getSource(), card.getDefaultAction());
 
-            if (card.getOrderTexts() != null) {
-                screen.getHud().getSelectionPanel().setOrderTexts(card.getOrderTexts());
+            if (card.getOrderTexts() != null && selected != null) {
+                selected.setOrderTexts(card.getOrderTexts());
             }
         }
 

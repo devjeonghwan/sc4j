@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
+import org.fogofwarlabs.sc4j.engine.client.command.EditableSelection;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
@@ -29,17 +29,17 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows the selected units in a HUD rectangle: the engine default selection panel. One selected unit shows its details ({@link UnitDetails}):
- * its type name, portrait and, from the facets of its view, its hit points, damage layers, armour, weapon damage with the unit's kill count
- * ({@link UnitFacets#COMBAT}), the progress of its construction or research ({@link UnitFacets#CONSTRUCTION}, {@link UnitFacets#RESEARCH}), and
- * what it does: its current order's text from the {@link OrderTexts} ({@link #setOrderTexts}), with the type name of the order's target unit
- * when the text names it, and the resources it carries ({@code Carrying 8 Gold}) or, for a resource container, holds ({@code 1500 Gold},
- * {@link UnitFacets#RESOURCES}). Several show grouped by unit type in the cells or cards of a grid ({@link SelectionGrid}): the types in the
- * order of their first selected unit and each type's units in selection order; a card shows its unit type's name, its hit point bar, its hit
- * points and its current order, each text cut at the card's edge ({@link TextCutUtils}); a cell shows the unit's portrait in its owner's team
- * colour and its hit point bar, and the hovered cell shows a {@link Tooltip} over the panel's top edge with its unit type's name and hit points.
- * Hit point bars take the colour of their share ({@link StatusBar#findHitPointColor}). A left press on a cell or card selects that unit alone,
- * with Shift held it removes the unit from the selection.
+ * Shows the selected units in a HUD rectangle: the engine default selection display ({@link SelectionDisplay}). One selected unit shows its details
+ * ({@link UnitDetails}): its type name, portrait and, from the facets of its view, its hit points, damage layers, armour, weapon damage with the
+ * unit's kill count ({@link UnitFacets#COMBAT}), the progress of its construction or research ({@link UnitFacets#CONSTRUCTION},
+ * {@link UnitFacets#RESEARCH}), and what it does: its current order's text from the {@link OrderTexts} ({@link #setOrderTexts}), with the type name
+ * of the order's target unit when the text names it, and the resources it carries ({@code Carrying 8 Gold}) or, for a resource container, holds
+ * ({@code 1500 Gold}, {@link UnitFacets#RESOURCES}). Several show grouped by unit type in the cells or cards of a grid ({@link SelectionGrid}): the
+ * types in the order of their first selected unit and each type's units in selection order; a card shows its unit type's name, its hit point bar, its
+ * hit points and its current order, each text cut at the card's edge ({@link TextCutUtils}); a cell shows the unit's portrait in its owner's team
+ * colour and its hit point bar, and the hovered cell shows a {@link Tooltip} over the panel's top edge with its unit type's name and hit points. Hit
+ * point bars take the colour of their share ({@link StatusBar#findHitPointColor}). A left press on a cell or card selects that unit alone, with Shift
+ * held it removes the unit from the selection.
  * <p>
  * With nothing selected the panel shows the forces of its player ({@link #setOverviewPlayer}, by default the local player) through its
  * {@link ForceOverview}: one cell or card per unit type the player owns with the number of the player's units of it; a left press on one selects
@@ -52,7 +52,7 @@ import java.util.List;
  * {@link HudStyles#ACTIVITY_COLOR}, progress in its {@link HudStyles#PROGRESS_COLOR}. Positions are positions of its layer, which for the HUD is
  * the screen. Everything is cut at the panel's edge.
  */
-public final class SelectionPanel extends Widget {
+public final class SelectionPanel extends Widget implements SelectionDisplay {
     /**
      * The skin of the selection panel: what it draws for the selection (portraits, stats, cards and cells) and for the overview.
      */
@@ -101,7 +101,7 @@ public final class SelectionPanel extends Widget {
     }
 
     private final @NotNull GameView view;
-    private final @NotNull OrderedSelection selection;
+    private final @NotNull EditableSelection selection;
     private final @NotNull Font font;
     private final @NotNull ContentNames names;
 
@@ -122,12 +122,12 @@ public final class SelectionPanel extends Widget {
      * Creates a {@link SelectionPanel} instance without order texts.
      *
      * @param view      the game view
-     * @param selection the local player's selection
+     * @param selection the local player's selection, which a press on a unit asks for changes
      * @param font      the font of the texts
      * @param names     the shown names of the content
      * @param texts     the engine texts of the run's locale
      */
-    public SelectionPanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull Font font, @NotNull ContentNames names,
+    public SelectionPanel(@NotNull GameView view, @NotNull EditableSelection selection, @NotNull Font font, @NotNull ContentNames names,
                           @NotNull HudTexts texts) {
         this.view      = view;
         this.selection = selection;
@@ -149,6 +149,14 @@ public final class SelectionPanel extends Widget {
     }
 
     /**
+     * @return the widget that shows the part in the HUD layer: the panel itself
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
+    }
+
+    /**
      * @return the game view the panel shows
      */
     public @NotNull GameView getView() {
@@ -158,13 +166,14 @@ public final class SelectionPanel extends Widget {
     /**
      * @return the local player's selection the panel shows
      */
-    public @NotNull OrderedSelection getSelection() {
+    public @NotNull EditableSelection getSelection() {
         return this.selection;
     }
 
     /**
      * @return the texts of the current orders, or {@code null} if the panel shows no order
      */
+    @Override
     public @Nullable OrderTexts getOrderTexts() {
         return this.orderTexts;
     }
@@ -174,6 +183,7 @@ public final class SelectionPanel extends Widget {
      *
      * @param orderTexts the order texts, or {@code null} to show no order
      */
+    @Override
     public void setOrderTexts(@Nullable OrderTexts orderTexts) {
         this.orderTexts = orderTexts;
     }
@@ -181,6 +191,7 @@ public final class SelectionPanel extends Widget {
     /**
      * @return the player whose forces the panel shows while nothing is selected, or {@code null} for the local player
      */
+    @Override
     public @Nullable Player getOverviewPlayer() {
         return this.overviewPlayer;
     }
@@ -190,6 +201,7 @@ public final class SelectionPanel extends Widget {
      *
      * @param player the player, or {@code null} for the local player
      */
+    @Override
     public void setOverviewPlayer(@Nullable Player player) {
         this.overviewPlayer = player;
     }

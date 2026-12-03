@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -16,8 +17,8 @@ import java.util.List;
 
 /**
  * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, the
- * pointer target and hover a client with its own input procedures asks for without dispatching, and the layers in a coordinate space of their
- * own that a renderer draws.
+ * pointer target and hover a client with its own input procedures asks for without dispatching, the layers routed by query only, the hover of a
+ * layer with its own hover test, and the layers in a coordinate space of their own that a renderer draws.
  */
 final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
@@ -65,6 +66,46 @@ final class UiLayerStackTest {
         @Override
         public void draw(@NotNull Canvas canvas) {
             this.draws++;
+        }
+    }
+
+    /**
+     * Counts the keys it takes and takes every one.
+     */
+    private static final class KeyLayer extends UiLayer {
+        private int keys;
+
+        private KeyLayer(@NotNull String name, boolean modal) {
+            super(name, Theme.EMPTY, modal);
+
+            this.keys = 0;
+        }
+
+        @Override
+        public boolean handleKey(@NotNull UiKey key) {
+            this.keys++;
+
+            return true;
+        }
+    }
+
+    /**
+     * Hovers every shown widget under the pointer, a disabled one too.
+     */
+    private static final class ShownHoverLayer extends UiLayer {
+        private ShownHoverLayer(@NotNull String name) {
+            super(name, Theme.EMPTY, false);
+        }
+
+        @Override
+        public @Nullable Widget findHoverAt(float x, float y) {
+            for (Widget widget : this.getChildren()) {
+                if (widget.isVisible() && widget.contains(x - widget.getX(), y - widget.getY())) {
+                    return widget;
+                }
+            }
+
+            return null;
         }
     }
 
@@ -171,6 +212,122 @@ final class UiLayerStackTest {
         Assertions.assertNull(screen.getHovered());
         Assertions.assertTrue(activated.isEmpty());
         Assertions.assertThrows(IllegalArgumentException.class, () -> stack.findPointerTarget(InputEvent.Type.KEY_PRESSED, 0, 0));
+    }
+
+    @Test
+    void a_layer_routed_by_query_keeps_its_order_space_and_modality_and_leaves_its_events_to_the_scene() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        KeyLayer screen = new KeyLayer("screen", false);
+        Button screenButton = new Button("screen");
+        UiLayer dialog = createLayer("dialog", 0, 0, false, activated);
+        ScaledUiSpace space = new ScaledUiSpace(SPACE_WIDTH, SPACE_HEIGHT);
+        float dialogX = SPACE_LEFT + BUTTON_SIZE / 2 * SPACE_SCALE;
+        float dialogY = SPACE_TOP + BUTTON_SIZE / 2 * SPACE_SCALE;
+
+        screen.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        screenButton.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
+        screen.add(screenButton);
+        screen.getController().bindAll().onActivated(widget -> activated.add("screen"));
+        space.setPlacement(SPACE_LEFT, SPACE_TOP, SPACE_SCALE, SPACE_SCALE);
+        dialog.setSpace(space);
+        dialog.setDispatched(false);
+        stack.push(screen);
+        stack.push(dialog);
+        stack.place(SURFACE_SIZE, SURFACE_SIZE);
+
+        Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, dialogX, dialogY, false)),
+                               "the press on the dialog belongs to the scene");
+        Assertions.assertNull(dialog.getPressed(), "the stack hands the dialog no event");
+
+        UiPointerTarget target = stack.findPointerTarget(InputEvent.Type.BUTTON_PRESSED, dialogX, dialogY);
+
+        Assertions.assertNotNull(target);
+        Assertions.assertSame(dialog, target.getLayer(), "the scene finds the dialog by query");
+        Assertions.assertSame(dialog.getChildren().getFirst(), target.findWidget());
+        Assertions.assertEquals(BUTTON_SIZE / 2, target.getX(), "the point is in the dialog's space");
+
+        click(stack, BUTTON_SIZE / 2, BUTTON_SIZE / 2);
+
+        Assertions.assertEquals(List.of("screen"), activated, "a dispatched layer under it still takes its own presses");
+        Assertions.assertTrue(stack.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0)));
+        Assertions.assertEquals(1, screen.keys, "keys go past the dialog to the dispatched layer");
+
+        KeyLayer modal = new KeyLayer("modal", true);
+
+        modal.setBounds(SURFACE_SIZE - LAYER_SIZE, SURFACE_SIZE - LAYER_SIZE, LAYER_SIZE, LAYER_SIZE);
+        modal.setDispatched(false);
+        stack.push(modal);
+        click(stack, BUTTON_SIZE / 2, BUTTON_SIZE / 2);
+
+        Assertions.assertEquals(List.of("screen"), activated, "the modal dialog keeps the press from the layers under it");
+        Assertions.assertFalse(stack.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0)),
+                               "the modal dialog leaves its key to the scene");
+        Assertions.assertEquals(1, screen.keys, "the modal dialog keeps the key from the layers under it");
+        Assertions.assertEquals(0, modal.keys, "the stack hands the modal dialog no key");
+
+        UiPointerTarget modalTarget = stack.findPointerTarget(InputEvent.Type.BUTTON_PRESSED, BUTTON_SIZE / 2, BUTTON_SIZE / 2);
+
+        Assertions.assertNotNull(modalTarget);
+        Assertions.assertSame(modal, modalTarget.getLayer());
+        Assertions.assertNull(modalTarget.findWidget());
+    }
+
+    @Test
+    void a_layer_hovers_by_its_own_hover_test_and_moves_the_hover_during_a_press_when_it_asks_to() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        ShownHoverLayer layer = new ShownHoverLayer("dialog");
+        Button first = new Button("first");
+        Button disabled = new Button("disabled");
+        float firstX = BUTTON_SIZE / 2;
+        float disabledX = BUTTON_SIZE + BUTTON_SIZE / 2;
+        float y = BUTTON_SIZE / 2;
+
+        layer.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        first.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
+        disabled.setBounds(BUTTON_SIZE, 0, BUTTON_SIZE, BUTTON_SIZE);
+        disabled.setEnabled(false);
+        layer.add(first);
+        layer.add(disabled);
+        layer.getController().bind(first).onActivated(widget -> activated.add("first"));
+        layer.getController().bind(disabled).onActivated(widget -> activated.add("disabled"));
+        stack.push(layer);
+        stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
+
+        Assertions.assertSame(disabled, layer.getHovered(), "the disabled widget shows hover");
+        Assertions.assertNull(stack.findPointerTarget(InputEvent.Type.BUTTON_PRESSED, disabledX, y), "a press there belongs to the scene");
+
+        stack.handleInput(InputEvent.createPointerMoved(firstX, y));
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, firstX, y, false));
+        stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
+
+        UiPointerTarget kept = stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, disabledX, y);
+
+        Assertions.assertSame(first, layer.getHovered(), "by default the hover stays during the press");
+        Assertions.assertNotNull(kept);
+        Assertions.assertSame(first, kept.findWidget(), "a move goes to the pressed widget");
+
+        stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, disabledX, y));
+        layer.setHoveringWhilePressed(true);
+        stack.handleInput(InputEvent.createPointerMoved(firstX, y));
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, firstX, y, false));
+        stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
+
+        UiPointerTarget moved = stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, disabledX, y);
+
+        Assertions.assertSame(disabled, layer.getHovered(), "the hover follows the pointer during the press");
+        Assertions.assertSame(first, layer.getPressed(), "the press stays on its widget");
+        Assertions.assertNotNull(moved);
+        Assertions.assertSame(disabled, moved.findWidget(), "the move target is the hovered widget");
+
+        stack.hover(stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, firstX, y));
+
+        Assertions.assertSame(first, layer.getHovered(), "the client's hover moves during the press too");
+
+        stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, firstX, y));
+
+        Assertions.assertEquals(List.of("first"), activated, "only the release on the pressed widget activates it");
     }
 
     @Test

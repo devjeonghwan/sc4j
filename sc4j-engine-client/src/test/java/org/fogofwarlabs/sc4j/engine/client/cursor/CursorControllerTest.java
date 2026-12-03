@@ -7,13 +7,11 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
@@ -26,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tests the cursor choice without window: the controller that shows a picture only when it changes, and the cursor contexts of the offscreen
@@ -180,8 +177,8 @@ final class CursorControllerTest {
         cursors.setOrderCursor(skirmish.getScenario().getMove(), moveCursor);
         controller.setCursors(cursors);
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new EmptyFont(),
-                                                new SquareProjection(), new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
+                                                                      new EmptyFont())) {
             Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "no pointer yet");
 
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -194,7 +191,7 @@ final class CursorControllerTest {
             Assertions.assertEquals(CursorContext.SCROLL_DOWN_RIGHT, pointAt(screen, WIDTH - EDGE, HEIGHT - EDGE));
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, PANEL_X, PANEL_Y), "the selection panel");
 
-            screen.getSelection().select(scout);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(scout);
             screen.getIssuer().run(move, false);
 
             Assertions.assertEquals(CursorContext.TARGET, pointAt(screen, MINIMAP_X, PANEL_Y), "the minimap takes targets");

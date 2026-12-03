@@ -40,6 +40,14 @@ public interface Selection {
     boolean isFull();
 
     /**
+     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count (the command card, the
+     * screen's selection notice); a change that left the units as they were may count as well.
+     *
+     * @return the number of changes since the selection was created
+     */
+    int getChangeCount();
+
+    /**
      * Tells whether a unit is selected.
      *
      * @param unit the unit

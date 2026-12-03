@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
@@ -158,7 +159,12 @@ public final class DemoNotifications implements TickListener {
             this.previousAttackTick = this.lastAttackTick;
             this.lastAttackTick     = gameView.getGameTime();
             this.effects.submit(tick, attacked.getUnit(), DemoSounds.UNDER_ATTACK, () -> {
-                this.screen.getScreen().getHud().getMinimap().addPing(pingX, pingY, ATTACK_PING_COLOR);
+                MinimapDisplay minimap = this.screen.getScreen().getHud().getMinimapDisplay();
+
+                if (minimap != null) {
+                    minimap.addPing(pingX, pingY, ATTACK_PING_COLOR);
+                }
+
                 this.play(DemoSounds.UNDER_ATTACK, "Under attack!");
             });
         }

@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.command.CancelAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
+import org.fogofwarlabs.sc4j.engine.client.command.Selection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -34,8 +34,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows what the one selected unit makes in a HUD rectangle: the engine default queue panel, hosted in the HUD's queue region
- * ({@link HudLayer#setQueuePanel}). It is visible while one unit of the local player is selected (any unit in a replay) that stands under
+ * Shows what the one selected unit makes in a HUD rectangle: the engine default queue panel ({@link QueueDisplay}), hosted in the HUD's queue
+ * region ({@link HudLayer#setQueueDisplay}). It is visible while one unit of the local player is selected (any unit in a replay) that stands under
  * construction, researches, or has production queue entries, read through the unit view's facets ({@link UnitFacets#CONSTRUCTION},
  * {@link UnitFacets#RESEARCH}, {@link UnitFacets#PRODUCTION}). The slots stand in rows from the top left as toolkit {@link Button}s in the theme's
  * {@link HudStyles#BUTTON} boxes, as many rows as give the largest square slots in the panel, the block of rows and the progress bar under it
@@ -46,12 +46,12 @@ import java.util.List;
  * press on a filled slot cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry, the construction or the research; the
  * panel binds its slots through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController}. Empty slots are disabled buttons.
  * <p>
- * The panel draws no box of its own, so the box under it (the HUD's queue region) shows through. The icon is the theme's catalog's ({@link
- * HudStyles#ICONS}) unit, tech or upgrade icon, else for a unit type its portrait in the owner's team colour ({@link HudIcons#PORTRAIT}), else the
- * type's name. The bar takes the theme's {@link HudStyles#PROGRESS_COLOR} over its empty colour, or over {@link HudStyles#WAITING_BAR_COLOR}
+ * The panel draws no box of its own, so the box under it (the HUD's queue region) shows through. The icon is the theme's catalog's
+ * ({@link HudStyles#ICONS}) unit, tech or upgrade icon, else for a unit type its portrait in the owner's team colour ({@link HudIcons#PORTRAIT}),
+ * else the type's name. The bar takes the theme's {@link HudStyles#PROGRESS_COLOR} over its empty colour, or over {@link HudStyles#WAITING_BAR_COLOR}
  * while the entry waits. Positions are positions of its layer, which for the HUD is the screen.
  */
-public final class ProductionQueuePanel extends Container {
+public final class ProductionQueuePanel extends Container implements QueueDisplay {
     private static final float PADDING = 6;
     private static final float SLOT_GAP = 4;
     private static final float BAR_HEIGHT = 8;
@@ -145,7 +145,7 @@ public final class ProductionQueuePanel extends Container {
 
 
     private final @NotNull GameView view;
-    private final @NotNull OrderedSelection selection;
+    private final @NotNull Selection selection;
     private final @NotNull CommandIssuer issuer;
     private final @NotNull ContentNames names;
     private final @NotNull HudTexts texts;
@@ -161,21 +161,21 @@ public final class ProductionQueuePanel extends Container {
     /**
      * Creates a {@link ProductionQueuePanel} instance without a cancel action.
      *
-     * @param view       the game view
-     * @param selection  the local player's selection
-     * @param issuer the issuer the slots cancel through
-     * @param font       the font of the tooltip
-     * @param names      the shown names of the content
-     * @param texts      the engine texts of the run's locale, for the refusals
+     * @param view      the game view
+     * @param selection the local player's selection
+     * @param issuer    the issuer the slots cancel through
+     * @param font      the font of the tooltip
+     * @param names     the shown names of the content
+     * @param texts     the engine texts of the run's locale, for the refusals
      */
-    public ProductionQueuePanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull CommandIssuer issuer, @NotNull Font font,
+    public ProductionQueuePanel(@NotNull GameView view, @NotNull Selection selection, @NotNull CommandIssuer issuer, @NotNull Font font,
                                 @NotNull ContentNames names, @NotNull HudTexts texts) {
-        this.view       = view;
-        this.selection  = selection;
-        this.issuer = issuer;
-        this.names      = names;
-        this.texts      = texts;
-        this.tooltip    = new Tooltip(font);
+        this.view      = view;
+        this.selection = selection;
+        this.issuer    = issuer;
+        this.names     = names;
+        this.texts     = texts;
+        this.tooltip   = new Tooltip(font);
 
         this.cancelAction = null;
 
@@ -183,6 +183,14 @@ public final class ProductionQueuePanel extends Container {
         this.rows       = 1;
         this.slotSize   = 0;
         this.boundSlots = 0;
+    }
+
+    /**
+     * @return the widget that shows the part in the HUD layer: the panel itself
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
     }
 
     /**
@@ -222,8 +230,9 @@ public final class ProductionQueuePanel extends Container {
      * Finds the unit the panel shows: the one selected unit, of the local player while the view has one, that stands under construction,
      * researches or has queue entries.
      *
-     * @return the unit's view, or {@code null} if the panel shows nothing
+     * @return the unit's view, or {@code null} while the panel shows nothing
      */
+    @Override
     public @Nullable UnitView findShownUnit() {
         List<Unit> units = this.selection.getUnits();
 

@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.command.ResearchAction;
+import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
@@ -161,7 +162,7 @@ final class StandardCommandCardSourceTest {
 
         StandardCommandCardSource source = createBuilder(game).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandIssuer issuer = new CommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         List<ActionVerdict> refusals = new ArrayList<>();
         Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
 
@@ -229,7 +230,7 @@ final class StandardCommandCardSourceTest {
 
         StandardCommandCardSource source = createBuilder(game).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandIssuer issuer = new CommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
 
         Assertions.assertNotNull(keep);
@@ -285,7 +286,7 @@ final class StandardCommandCardSourceTest {
 
         StandardCommandCardSource source = createBuilder(game).setRallying(new SetRallyPointCommandType(RALLY_ID)).build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandIssuer issuer = new CommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
         Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
         Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
         RallyAction rally = source.getRallyAction();
@@ -398,7 +399,7 @@ final class StandardCommandCardSourceTest {
                                                                            null)
                                                               .build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
-        CommandIssuer issuer = new CommandIssuer(player, null, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(player, null, selection, new KeyBindingTable<>(), (x, y) -> null);
         List<CommandButton> buttons = source.createButtons(player, List.of(academyUnit), CARD_CELLS);
 
         selection.select(academyUnit);

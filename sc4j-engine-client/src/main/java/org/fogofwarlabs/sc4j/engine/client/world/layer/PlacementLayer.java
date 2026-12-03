@@ -137,6 +137,7 @@ public final class PlacementLayer implements WorldLayer {
      *
      * @param theme the theme
      */
+    @Override
     public void setTheme(@NotNull Theme theme) {
         this.placeableColor        = theme.getColor(WorldStyles.PLACEABLE_COLOR);
         this.blockedColor          = theme.getColor(WorldStyles.BLOCKED_COLOR);

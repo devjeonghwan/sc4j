@@ -12,10 +12,10 @@ import java.util.function.Predicate;
 
 /**
  * Holds the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them: the engine default
- * {@link Selection}, changed by the client's own input (a click, a selection box, a control group recall). A game sets its own capacity
- * ({@link #setCapacity}); {@link #UNBOUNDED_CAPACITY} holds any number of units.
+ * {@link EditableSelection}, changed at once by the client's own input (a click, a selection box, a control group recall). A game sets its own
+ * capacity ({@link #setCapacity}); {@link #UNBOUNDED_CAPACITY} holds any number of units.
  */
-public final class OrderedSelection implements Selection {
+public final class OrderedSelection implements EditableSelection {
     /**
      * The capacity of a selection that holds any number of units.
      */
@@ -110,6 +110,7 @@ public final class OrderedSelection implements Selection {
      *
      * @return the number of changing calls since the selection was created
      */
+    @Override
     public int getChangeCount() {
         return this.changeCount;
     }
@@ -131,6 +132,7 @@ public final class OrderedSelection implements Selection {
      *
      * @param unit the unit
      */
+    @Override
     public void select(@NotNull Unit unit) {
         this.units.clear();
         this.units.add(unit);
@@ -142,6 +144,7 @@ public final class OrderedSelection implements Selection {
      *
      * @param selected the units
      */
+    @Override
     public void select(@NotNull Collection<Unit> selected) {
         this.units.clear();
         this.addAll(selected);
@@ -182,6 +185,7 @@ public final class OrderedSelection implements Selection {
      * @param unit the unit
      * @return {@code true} if the unit was selected, {@code false} otherwise
      */
+    @Override
     public boolean remove(@NotNull Unit unit) {
         boolean removed = this.units.remove(unit);
 

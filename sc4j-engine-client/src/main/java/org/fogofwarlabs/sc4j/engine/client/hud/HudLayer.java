@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
@@ -8,64 +9,82 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the HUD of a game screen as one {@link UiLayer} of toolkit widgets: the {@link ConsolePlate}, the {@link ResourceBar}, the {@link Minimap},
- * the {@link SelectionPanel}, a queue region that hosts a panel of the game ({@link #setQueuePanel}, for example a {@link ProductionQueuePanel})
- * and the {@link CommandCard}, drawn in that order. A {@link HudLayout} places them ({@link #layOut}), by default the {@link StandardHudLayout};
- * the widgets' looks come from the layer's theme, their engine texts from the layer's {@link HudTexts} of the run's locale ({@link #getTexts}). The
- * layout tells which rows of the screen the world shows free of the HUD ({@link #getViewTop}, {@link #getViewBottom}).
+ * Holds the HUD of a game screen as one {@link UiLayer} with one part per role ({@link HudPart}), whose widgets it draws and routes in this
+ * order: the console plate, the {@link ResourceDisplay}, the {@link MinimapDisplay}, the {@link SelectionDisplay}, a queue region that hosts the
+ * {@link ReplayControls}, else the {@link QueueDisplay}, the {@link CommandDisplay} and the {@link MessageDisplay}. A role may stay empty. The
+ * engine widgets are the default parts ({@link ConsolePlate}, {@link ResourceBar}, {@link Minimap}, {@link SelectionPanel},
+ * {@link ProductionQueuePanel}, {@link ReplayPanel}, {@link CommandCard}, {@link MessagePanel}); a game fills a role with a part of its own
+ * ({@link #setMinimapDisplay} and the other setters) or extends this class for a HUD of its own. A {@link HudLayout} places whatever fills the roles
+ * ({@link #layOut}), by default the {@link StandardHudLayout}, and tells which rows of the screen the world shows free of the HUD
+ * ({@link #getViewTop}, {@link #getViewBottom}). The parts' looks come from the layer's theme, the engine parts' texts from the layer's
+ * {@link HudTexts} of the run's locale ({@link #getTexts}).
+ * <p>
+ * The HUD owns its parts: a part a setter replaces leaves the layer and is closed, and {@link #close} closes every part it holds.
  */
-public final class HudLayer extends UiLayer {
+public class HudLayer extends UiLayer {
     /**
      * The name of the HUD layer.
      */
     public static final @NotNull String NAME = "hud";
 
+    private static final int CONSOLE_PLATE_ORDER = 0;
+    private static final int RESOURCE_DISPLAY_ORDER = 1;
+    private static final int MINIMAP_DISPLAY_ORDER = 2;
+    private static final int SELECTION_DISPLAY_ORDER = 3;
+    private static final int QUEUE_REGION_ORDER = 4;
+    private static final int COMMAND_DISPLAY_ORDER = 5;
+    private static final int MESSAGE_DISPLAY_ORDER = 6;
+
+    private static void closePart(@Nullable HudPart part) {
+        if (part != null) {
+            part.close();
+        }
+    }
+
+
     private final @NotNull HudTexts texts;
-    private final @NotNull ConsolePlate consolePlate;
-    private final @NotNull ResourceBar resourceBar;
-    private final @NotNull Minimap minimap;
-    private final @NotNull SelectionPanel selectionPanel;
     private final @NotNull Panel queueRegion;
-    private final @NotNull CommandCard commandCard;
+
+    private @Nullable HudPart consolePlate;
+    private @Nullable ResourceDisplay resourceDisplay;
+    private @Nullable MinimapDisplay minimapDisplay;
+    private @Nullable SelectionDisplay selectionDisplay;
+    private @Nullable QueueDisplay queueDisplay;
+    private @Nullable ReplayControls replayControls;
+    private @Nullable CommandDisplay commandDisplay;
+    private @Nullable MessageDisplay messageDisplay;
 
     private @NotNull HudLayout hudLayout;
-    private @Nullable Widget queuePanel;
     private boolean commanding;
 
     private float viewTop;
     private float viewBottom;
 
     /**
-     * Creates a {@link HudLayer} instance with the {@link StandardHudLayout} and its command card grid, an empty queue region and a command card
-     * that takes room.
+     * Creates a {@link HudLayer} instance without parts, with the {@link StandardHudLayout}, an empty queue region and a command display that
+     * takes room.
      *
-     * @param theme          the theme of the HUD
-     * @param texts          the engine texts of the run's locale, which the widgets show
-     * @param consolePlate   the console plate
-     * @param resourceBar    the resource bar
-     * @param minimap        the minimap
-     * @param selectionPanel the selection panel
-     * @param commandCard    the command card
+     * @param theme the theme of the HUD
+     * @param texts the engine texts of the run's locale, which the engine parts show
      */
-    public HudLayer(@NotNull Theme theme,
-                    @NotNull HudTexts texts,
-                    @NotNull ConsolePlate consolePlate,
-                    @NotNull ResourceBar resourceBar,
-                    @NotNull Minimap minimap,
-                    @NotNull SelectionPanel selectionPanel,
-                    @NotNull CommandCard commandCard) {
+    // The layer adds its queue region, a widget of its own, before a subclass constructs.
+    @SuppressWarnings("this-escape")
+    public HudLayer(@NotNull Theme theme, @NotNull HudTexts texts) {
         super(NAME, theme, false);
 
-        this.texts          = texts;
-        this.consolePlate   = consolePlate;
-        this.resourceBar    = resourceBar;
-        this.minimap        = minimap;
-        this.selectionPanel = selectionPanel;
-        this.queueRegion    = new Panel();
-        this.commandCard    = commandCard;
+        this.texts       = texts;
+        this.queueRegion = new Panel();
+
+        this.consolePlate     = null;
+        this.resourceDisplay  = null;
+        this.minimapDisplay   = null;
+        this.selectionDisplay = null;
+        this.queueDisplay     = null;
+        this.replayControls   = null;
+        this.commandDisplay   = null;
+        this.messageDisplay   = null;
 
         this.hudLayout  = new StandardHudLayout();
-        this.queuePanel = null;
         this.commanding = true;
 
         this.viewTop    = 0;
@@ -73,131 +92,248 @@ public final class HudLayer extends UiLayer {
 
         this.queueRegion.setStyleKey(HudStyles.QUEUE_PANEL);
         this.queueRegion.setVisible(false);
-        this.commandCard.setGrid(this.hudLayout.getCommandColumns(), this.hudLayout.getCommandRows());
-
-        this.add(consolePlate);
-        this.add(resourceBar);
-        this.add(minimap);
-        this.add(selectionPanel);
         this.add(this.queueRegion);
-        this.add(commandCard);
     }
 
     /**
-     * @return the engine texts of the run's locale, for example for a queue panel the game hosts
+     * @return the engine texts of the run's locale, for example for a part the game adds
      */
-    public @NotNull HudTexts getTexts() {
+    public final @NotNull HudTexts getTexts() {
         return this.texts;
     }
 
     /**
-     * @return the plate of the bottom console
+     * @return the plate of the bottom console, or {@code null} for none
      */
-    public @NotNull ConsolePlate getConsolePlate() {
+    public final @Nullable HudPart getConsolePlate() {
         return this.consolePlate;
     }
 
     /**
-     * @return the resource bar
+     * Sets the plate of the bottom console, drawn under the other parts; the replaced plate leaves the HUD and is closed.
+     *
+     * @param consolePlate the plate, or {@code null} for none
      */
-    public @NotNull ResourceBar getResourceBar() {
-        return this.resourceBar;
+    public final void setConsolePlate(@Nullable HudPart consolePlate) {
+        HudPart previous = this.consolePlate;
+
+        this.consolePlate = consolePlate;
+        this.replacePart(previous, consolePlate, CONSOLE_PLATE_ORDER);
     }
 
     /**
-     * @return the minimap
+     * @return the resource display, or {@code null} for none
      */
-    public @NotNull Minimap getMinimap() {
-        return this.minimap;
+    public final @Nullable ResourceDisplay getResourceDisplay() {
+        return this.resourceDisplay;
     }
 
     /**
-     * @return the selection panel
+     * Sets the resource display; the replaced display leaves the HUD and is closed.
+     *
+     * @param resourceDisplay the display, or {@code null} for none
      */
-    public @NotNull SelectionPanel getSelectionPanel() {
-        return this.selectionPanel;
+    public final void setResourceDisplay(@Nullable ResourceDisplay resourceDisplay) {
+        ResourceDisplay previous = this.resourceDisplay;
+
+        this.resourceDisplay = resourceDisplay;
+        this.replacePart(previous, resourceDisplay, RESOURCE_DISPLAY_ORDER);
     }
 
     /**
-     * @return the region that hosts the queue panel, drawn in the theme's {@link HudStyles#QUEUE_PANEL} box while the panel is visible
+     * @return the minimap display, or {@code null} for none
      */
-    public @NotNull Panel getQueueRegion() {
+    public final @Nullable MinimapDisplay getMinimapDisplay() {
+        return this.minimapDisplay;
+    }
+
+    /**
+     * Sets the minimap display; the replaced display leaves the HUD and is closed.
+     *
+     * @param minimapDisplay the display, or {@code null} for none
+     */
+    public final void setMinimapDisplay(@Nullable MinimapDisplay minimapDisplay) {
+        MinimapDisplay previous = this.minimapDisplay;
+
+        this.minimapDisplay = minimapDisplay;
+        this.replacePart(previous, minimapDisplay, MINIMAP_DISPLAY_ORDER);
+    }
+
+    /**
+     * @return the selection display, or {@code null} for none
+     */
+    public final @Nullable SelectionDisplay getSelectionDisplay() {
+        return this.selectionDisplay;
+    }
+
+    /**
+     * Sets the selection display; the replaced display leaves the HUD and is closed.
+     *
+     * @param selectionDisplay the display, or {@code null} for none
+     */
+    public final void setSelectionDisplay(@Nullable SelectionDisplay selectionDisplay) {
+        SelectionDisplay previous = this.selectionDisplay;
+
+        this.selectionDisplay = selectionDisplay;
+        this.replacePart(previous, selectionDisplay, SELECTION_DISPLAY_ORDER);
+    }
+
+    /**
+     * @return the region that hosts the replay controls or the queue display, drawn in the theme's {@link HudStyles#QUEUE_PANEL} box while the
+     *         layout gives it room
+     */
+    public final @NotNull Panel getQueueRegion() {
         return this.queueRegion;
     }
 
     /**
-     * @return the command card
+     * @return the production queue display, or {@code null} for none
      */
-    public @NotNull CommandCard getCommandCard() {
-        return this.commandCard;
+    public final @Nullable QueueDisplay getQueueDisplay() {
+        return this.queueDisplay;
     }
 
     /**
-     * @return the layout that places the widgets
-     */
-    public @NotNull HudLayout getHudLayout() {
-        return this.hudLayout;
-    }
-
-    /**
-     * Sets the layout that places the widgets from the next {@link #layOut} on, and gives the command card the layout's grid at once.
+     * Sets the production queue display, hosted in the queue region while the HUD has no replay controls; the layout gives the region its room
+     * while the display's widget is visible ({@link Widget#isVisible}), as wide as the theme's {@link HudStyles#QUEUE_PANEL_WIDTH} at most. The
+     * replaced display leaves the HUD and is closed.
      *
-     * @param hudLayout the layout
+     * @param queueDisplay the display, or {@code null} for none
      */
-    public void setHudLayout(@NotNull HudLayout hudLayout) {
-        this.hudLayout = hudLayout;
-        this.commandCard.setGrid(hudLayout.getCommandColumns(), hudLayout.getCommandRows());
+    public final void setQueueDisplay(@Nullable QueueDisplay queueDisplay) {
+        QueueDisplay previous = this.queueDisplay;
+
+        if (previous == queueDisplay) {
+            return;
+        }
+
+        this.queueDisplay = queueDisplay;
+        this.hostRegionPart();
+        closePart(previous);
     }
 
     /**
-     * @return the panel the queue region hosts, or {@code null} for none
+     * @return the replay controls, or {@code null} for none
      */
-    public @Nullable Widget getQueuePanel() {
-        return this.queuePanel;
+    public final @Nullable ReplayControls getReplayControls() {
+        return this.replayControls;
     }
 
     /**
-     * Hosts a panel in the queue region, for example the queue of the selected producer; the layout gives the region its room while the panel is
-     * visible ({@link Widget#isVisible}), as wide as the theme's {@link HudStyles#QUEUE_PANEL_WIDTH} at most.
+     * Sets the replay controls, hosted in the queue region in place of the queue display; the replaced controls leave the HUD and are closed.
      *
-     * @param panel the panel, or {@code null} to leave the region empty
+     * @param replayControls the controls, or {@code null} for none
      */
-    public void setQueuePanel(@Nullable Widget panel) {
-        this.queueRegion.removeAll();
-        this.queuePanel = panel;
+    public final void setReplayControls(@Nullable ReplayControls replayControls) {
+        ReplayControls previous = this.replayControls;
 
-        if (panel != null) {
-            this.queueRegion.add(panel);
+        if (previous == replayControls) {
+            return;
+        }
+
+        this.replayControls = replayControls;
+        this.hostRegionPart();
+        closePart(previous);
+    }
+
+    /**
+     * @return the part the queue region hosts: the replay controls, else the queue display, or {@code null} for none
+     */
+    public final @Nullable HudPart findQueueRegionPart() {
+        return this.replayControls != null ? this.replayControls : this.queueDisplay;
+    }
+
+    /**
+     * @return the command display, or {@code null} for none
+     */
+    public final @Nullable CommandDisplay getCommandDisplay() {
+        return this.commandDisplay;
+    }
+
+    /**
+     * Sets the command display and gives it the layout's grid; the replaced display leaves the HUD and is closed.
+     *
+     * @param commandDisplay the display, or {@code null} for none
+     */
+    public final void setCommandDisplay(@Nullable CommandDisplay commandDisplay) {
+        CommandDisplay previous = this.commandDisplay;
+
+        this.commandDisplay = commandDisplay;
+        this.replacePart(previous, commandDisplay, COMMAND_DISPLAY_ORDER);
+
+        if (commandDisplay != null) {
+            commandDisplay.setGrid(this.hudLayout.getCommandColumns(), this.hudLayout.getCommandRows());
         }
     }
 
     /**
-     * @return {@code true} if the command card takes room (a session with a local player), {@code false} otherwise (a replay or an observer)
+     * @return the display of the message lines and the status line, or {@code null} for none
      */
-    public boolean isCommanding() {
+    public final @Nullable MessageDisplay getMessageDisplay() {
+        return this.messageDisplay;
+    }
+
+    /**
+     * Sets the display of the message lines and the status line, drawn over the other parts; the replaced display leaves the HUD and is closed.
+     *
+     * @param messageDisplay the display, or {@code null} for none
+     */
+    public final void setMessageDisplay(@Nullable MessageDisplay messageDisplay) {
+        MessageDisplay previous = this.messageDisplay;
+
+        this.messageDisplay = messageDisplay;
+        this.replacePart(previous, messageDisplay, MESSAGE_DISPLAY_ORDER);
+    }
+
+    /**
+     * @return the layout that places the parts
+     */
+    public final @NotNull HudLayout getHudLayout() {
+        return this.hudLayout;
+    }
+
+    /**
+     * Sets the layout that places the parts from the next {@link #layOut} on, and gives the command display the layout's grid at once.
+     *
+     * @param hudLayout the layout
+     */
+    public final void setHudLayout(@NotNull HudLayout hudLayout) {
+        CommandDisplay commands = this.commandDisplay;
+
+        this.hudLayout = hudLayout;
+
+        if (commands != null) {
+            commands.setGrid(hudLayout.getCommandColumns(), hudLayout.getCommandRows());
+        }
+    }
+
+    /**
+     * @return {@code true} if the command display takes room (a session with a local player), {@code false} otherwise (a replay or an observer)
+     */
+    public final boolean isCommanding() {
         return this.commanding;
     }
 
     /**
-     * Sets whether the command card takes room: a session without local player issues nothing.
+     * Sets whether the command display takes room: a session without local player issues nothing.
      *
-     * @param commanding whether the command card takes room
+     * @param commanding whether the command display takes room
      */
-    public void setCommanding(boolean commanding) {
+    public final void setCommanding(boolean commanding) {
         this.commanding = commanding;
     }
 
     /**
      * @return the first logical row of the screen the world shows free of the HUD, from the last layout
      */
-    public float getViewTop() {
+    public final float getViewTop() {
         return this.viewTop;
     }
 
     /**
      * @return the logical row below the last row of the screen the world shows free of the HUD, from the last layout
      */
-    public float getViewBottom() {
+    public final float getViewBottom() {
         return this.viewBottom;
     }
 
@@ -207,14 +343,14 @@ public final class HudLayer extends UiLayer {
      * @param viewTop    the first free logical row
      * @param viewBottom the logical row below the last free row
      */
-    public void setViewArea(float viewTop, float viewBottom) {
+    public final void setViewArea(float viewTop, float viewBottom) {
         this.viewTop    = viewTop;
         this.viewBottom = viewBottom;
     }
 
 
     /**
-     * Lays the HUD out on a screen: makes the layer as large as the screen and lets the layout place the widgets.
+     * Lays the HUD out on a screen: makes the layer as large as the screen and lets the layout place the parts.
      *
      * @param width  the logical width of the screen
      * @param height the logical height of the screen
@@ -222,5 +358,94 @@ public final class HudLayer extends UiLayer {
     public void layOut(float width, float height) {
         this.setBounds(0, 0, width, height);
         this.hudLayout.layOut(this, width, height);
+    }
+
+    /**
+     * Puts a part's widget in the place of the replaced part's: after the widgets of the parts of earlier roles, then closes the replaced part.
+     */
+    private void replacePart(@Nullable HudPart previous, @Nullable HudPart part, int order) {
+        if (previous == part) {
+            return;
+        }
+
+        if (previous != null) {
+            this.remove(previous.getWidget());
+        }
+
+        if (part != null) {
+            this.add(this.findPartIndex(order), part.getWidget());
+        }
+
+        closePart(previous);
+    }
+
+    /**
+     * Finds the drawing position of the widget of a role: right after the widget of the nearest earlier role the HUD holds, else the bottom.
+     */
+    private int findPartIndex(int order) {
+        int index = 0;
+
+        for (int earlier = 0; earlier < order; earlier++) {
+            Widget widget = this.findRoleWidget(earlier);
+
+            if (widget != null && widget.getParent() == this) {
+                index = this.getChildren().indexOf(widget) + 1;
+            }
+        }
+
+        return index;
+    }
+
+    private @Nullable Widget findRoleWidget(int order) {
+        if (order == QUEUE_REGION_ORDER) {
+            return this.queueRegion;
+        }
+
+        HudPart part = switch (order) {
+            case CONSOLE_PLATE_ORDER -> this.consolePlate;
+            case RESOURCE_DISPLAY_ORDER -> this.resourceDisplay;
+            case MINIMAP_DISPLAY_ORDER -> this.minimapDisplay;
+            case SELECTION_DISPLAY_ORDER -> this.selectionDisplay;
+            case COMMAND_DISPLAY_ORDER -> this.commandDisplay;
+            case MESSAGE_DISPLAY_ORDER -> this.messageDisplay;
+            default -> null;
+        };
+
+        return part != null ? part.getWidget() : null;
+    }
+
+    /**
+     * Hosts the part the queue region shows ({@link #findQueueRegionPart}) as the region's only widget.
+     */
+    private void hostRegionPart() {
+        HudPart shown = this.findQueueRegionPart();
+        Widget hosted = this.queueRegion.getChildren().isEmpty() ? null : this.queueRegion.getChildren().getFirst();
+        Widget shownWidget = shown != null ? shown.getWidget() : null;
+
+        if (hosted == shownWidget) {
+            return;
+        }
+
+        this.queueRegion.removeAll();
+
+        if (shownWidget != null) {
+            this.queueRegion.add(shownWidget);
+        }
+    }
+
+    /**
+     * Disposes resources: closes every part the HUD holds.
+     */
+    public void close() {
+        IgnoreException.execute(
+                () -> closePart(this.messageDisplay),
+                () -> closePart(this.commandDisplay),
+                () -> closePart(this.replayControls),
+                () -> closePart(this.queueDisplay),
+                () -> closePart(this.selectionDisplay),
+                () -> closePart(this.minimapDisplay),
+                () -> closePart(this.resourceDisplay),
+                () -> closePart(this.consolePlate)
+        );
     }
 }

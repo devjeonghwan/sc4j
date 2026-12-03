@@ -25,10 +25,14 @@ import java.util.List;
  * ({@link #getController}), which runs the handlers bound to them. A modal layer takes all pointer input and every key while it is on a stack.
  * <p>
  * A layer lives on the surface of its stack, or in a coordinate space of its own that a scene's renderer draws it into ({@link #setSpace}),
- * for example a game's dialogs on a compose target of the game's native resolution.
+ * for example a game's dialogs on a compose target of the game's native resolution. A layer whose input a game runs by its own procedures is
+ * routed by query only ({@link #setDispatched}): the stack finds it as the target of an event and keeps its order and modality, but hands it no
+ * event.
  * <p>
- * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press or the pointer goes to and
- * {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace {@link #handleKey} and {@link #handleCharacter}.
+ * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press goes to, {@link #findHoverAt}
+ * the widget the pointer hovers (by default the same), {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace
+ * {@link #handleKey} and {@link #handleCharacter}. A layer that hovers while a press is held ({@link #setHoveringWhilePressed}) moves its hover
+ * with the pointer during the press.
  * Widgets are addressed as objects; {@link #findWidget(int)} and {@link #findWidget(String)} find one by id or name, for content that names
  * widgets.
  */
@@ -62,6 +66,8 @@ public class UiLayer extends Container {
     private @NotNull Placement placement;
     private float margin;
     private @Nullable UiSpace space;
+    private boolean dispatched;
+    private boolean hoveringWhilePressed;
 
     private final @NotNull LayerController controller;
     private final @NotNull KeyRouter keys;
@@ -73,7 +79,8 @@ public class UiLayer extends Container {
     private int modifiers;
 
     /**
-     * Creates an empty {@link UiLayer} instance at the origin with the fixed placement and a controller without bindings.
+     * Creates an empty {@link UiLayer} instance at the origin with the fixed placement and a controller without bindings, dispatched by its
+     * stack and keeping its hover while a press is held.
      *
      * @param name  the layer name, its widget name ({@link #getName}), for diagnostics
      * @param theme the theme its widgets draw in
@@ -81,10 +88,12 @@ public class UiLayer extends Container {
      */
     @SuppressWarnings("this-escape")
     public UiLayer(@NotNull String name, @NotNull Theme theme, boolean modal) {
-        this.modal     = modal;
-        this.placement = Placement.FIXED;
-        this.margin    = 0;
-        this.space     = null;
+        this.modal                = modal;
+        this.placement            = Placement.FIXED;
+        this.margin               = 0;
+        this.space                = null;
+        this.dispatched           = true;
+        this.hoveringWhilePressed = false;
 
         this.controller = new LayerController(this);
         this.keys       = new KeyRouter(this);
@@ -153,6 +162,43 @@ public class UiLayer extends Container {
      */
     public final void setSpace(@Nullable UiSpace space) {
         this.space = space;
+    }
+
+    /**
+     * @return {@code true} if the stack hands the layer the events routed to it, {@code false} if the layer is routed by query only
+     */
+    public final boolean isDispatched() {
+        return this.dispatched;
+    }
+
+    /**
+     * Sets whether the stack hands the layer the events routed to it. A layer routed by query only keeps its place in the order, its modality, its
+     * placement and its space: the stack finds it as the target of an event ({@link UiLayerStack#findPointerTarget}) and hands that event to no
+     * layer, so it reaches what lies under the layers (the current scene), whose own procedures run the layer's input ({@link #press},
+     * {@link #release}, {@link UiLayerStack#hover}). Keys go past such a layer to the layers under it, unless it is the top modal layer, which
+     * keeps them from the layers under it.
+     *
+     * @param dispatched {@code true} for a layer the stack hands its events, {@code false} for a layer routed by query only
+     */
+    public final void setDispatched(boolean dispatched) {
+        this.dispatched = dispatched;
+    }
+
+    /**
+     * @return {@code true} if the hover follows the pointer while a widget of the layer holds the press, {@code false} if the hover stays
+     */
+    public final boolean isHoveringWhilePressed() {
+        return this.hoveringWhilePressed;
+    }
+
+    /**
+     * Sets whether the hover follows the pointer while a widget of the layer holds the press: a pointer move then drags the pressed widget and
+     * hovers the widget under the pointer ({@link #findHoverAt}); otherwise the hover stays until the release.
+     *
+     * @param hoveringWhilePressed {@code true} to move the hover while a press is held, {@code false} to keep it
+     */
+    public final void setHoveringWhilePressed(boolean hoveringWhilePressed) {
+        this.hoveringWhilePressed = hoveringWhilePressed;
     }
 
     /**
@@ -455,6 +501,18 @@ public class UiLayer extends Container {
     }
 
     /**
+     * Finds the widget the pointer hovers at a point: what a pointer move hovers and the stack's move routing asks. By default the widget a press
+     * goes there ({@link #findWidgetAt}); a game's layer may hover more, for example shown widgets that are disabled.
+     *
+     * @param x the x relative to the layer
+     * @param y the y relative to the layer
+     * @return the widget, or {@code null}
+     */
+    public @Nullable Widget findHoverAt(float x, float y) {
+        return this.findWidgetAt(x, y);
+    }
+
+    /**
      * Finds the topmost shown widget at a point that takes every press on it ({@link Widget#isSolid}).
      *
      * @param x the x relative to the layer
@@ -634,11 +692,11 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Handles an input event with the left button as the pressing button: a pointer movement drags the held press or updates the hovered widget,
-     * a left press and release go to {@link #pressAt} and {@link #release}, a press or release of another button is taken on a solid widget only, a
-     * key press or repeat goes to {@link #handleKey} ({@link UiKey#find}), a typed character to {@link #handleCharacter} and a wheel movement to
-     * {@link #handleWheel}, one step per wheel unit toward the user. Pointer positions are relative to the layer's surface; the layer's position is
-     * subtracted.
+     * Handles an input event with the left button as the pressing button: a pointer movement drags the held press (and moves the hover of a layer
+     * that hovers while pressed) or updates the hovered widget ({@link #findHoverAt}), a left press and release go to {@link #pressAt} and
+     * {@link #release}, a press or release of another button is taken on a solid widget only, a key press or repeat goes to {@link #handleKey}
+     * ({@link UiKey#find}), a typed character to {@link #handleCharacter} and a wheel movement to {@link #handleWheel}, one step per wheel unit
+     * toward the user. Pointer positions are relative to the layer's surface; the layer's position is subtracted.
      *
      * @param event the event
      * @return {@code true} if the layer used the event (a modal layer uses every left press and release), {@code false} otherwise
@@ -694,10 +752,14 @@ public class UiLayer extends Container {
         if (this.pressed != null) {
             this.drag(x, y);
 
+            if (this.hoveringWhilePressed) {
+                this.setHovered(this.findHoverAt(x, y));
+            }
+
             return true;
         }
 
-        Widget widget = this.findWidgetAt(x, y);
+        Widget widget = this.findHoverAt(x, y);
 
         this.setHovered(widget);
 

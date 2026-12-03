@@ -152,7 +152,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
 
         GameScreen shown = this.getScreen();
 
-        shown.getHud().setQueuePanel(new ReplayPanel(playing, this, standard.getLook().getFont(), shown.getHud().getTexts()));
+        shown.getHud().setReplayControls(new ReplayPanel(playing, this, standard.getLook().getFont(), shown.getHud().getTexts()));
         this.showViewedPlayer();
     }
 

@@ -178,7 +178,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         this.viewedPlayer = 0;
         this.showViewedPlayer();
         shown.getScreen().setThemes(this.demo.getSkin().createHudThemes(REPLAY_PANEL_WIDTH));
-        shown.getScreen().getHud().setQueuePanel(new ReplayPanel(playing, this, this.demo.getFont(), shown.getScreen().getHud().getTexts()));
+        shown.getScreen().getHud().setReplayControls(new ReplayPanel(playing, this, this.demo.getFont(), shown.getScreen().getTexts()));
         this.registerCommands(shown);
         shown.addMessage("Replay of " + this.demo.describe(read.getSetup()) + ".");
         this.demo.playMusic(DemoClient.GAME_MUSIC);

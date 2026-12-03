@@ -80,7 +80,7 @@ final class OrderActionTest {
         Unit second = this.createUnit(game);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         ExecutingSink sink = new ExecutingSink(game);
-        CommandIssuer issuer = new CommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
         OrderAction moveAction = new OrderAction(game, this.commands, this.move, true);
 
         selection.select(first);
@@ -116,7 +116,7 @@ final class OrderActionTest {
                 submitted[0] = (IssueOrderCommand) command;
             }
         };
-        CommandIssuer issuer = new CommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
 
         selection.select(unit);
         new OrderAction(game, this.commands, this.move, true).issue(issuer, CommandTarget.of(target), true);
@@ -135,7 +135,7 @@ final class OrderActionTest {
         Unit target = this.createUnit(game);
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         ExecutingSink sink = new ExecutingSink(game);
-        CommandIssuer issuer = new CommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
         OrderAction attackAction = new OrderAction(game, this.commands, this.attack, this.attackMove, true);
 
         selection.select(unit);

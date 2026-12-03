@@ -18,21 +18,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the playback of a replay in a HUD rectangle and controls it: the engine default replay panel, which a replay viewer hosts in the
- * console's queue region ({@link HudLayer#setQueuePanel}). It reads and pauses the engine
- * {@link ReplayPlayer}. Its top line shows the game time reached and the replay's end time ({@link GameTimeUtils}, at the replayed game's
- * {@link TickRate}) at the left and the speed (or that the playback is paused or at its end) at the right; below it a bar shows how far the
- * playback is, and a left press on the bar seeks there (not before the playback's tick when it plays forward only). A replay whose inputs
- * decide its end shows the time reached as its end time until it ends. A row of buttons below pauses or plays, slows down ({@code -} on a
- * narrow panel), speeds up ({@code +}) through the speed steps of the playback's {@link SimulationPacer} and follows the next player, whose name
- * the last button shows. The hosting {@link Viewer} chooses the followed player and how a seek reports a failure. The texts are the engine texts
- * of the run's locale ({@link HudTexts}), in the theme's {@link HudStyles#TEXT_COLOR} and {@link HudStyles#STAT_COLOR}; the bar is drawn in the
- * theme's {@link HudStyles#PROGRESS_COLOR}.
+ * Shows the playback of a replay in a HUD rectangle and controls it: the engine default replay controls ({@link ReplayControls}), which a replay
+ * viewer hosts in the console's queue region ({@link HudLayer#setReplayControls}). It reads and pauses the engine {@link ReplayPlayer}. Its top line
+ * shows the game time reached and the replay's end time ({@link GameTimeUtils}, at the replayed game's {@link TickRate}) at the left and the speed
+ * (or that the playback is paused or at its end) at the right; below it a bar shows how far the playback is, and a left press on the bar seeks there
+ * (not before the playback's tick when it plays forward only). A replay whose inputs decide its end shows the time reached as its end time until it
+ * ends. A row of buttons below pauses or plays, slows down ({@code -} on a narrow panel), speeds up ({@code +}) through the speed steps of the
+ * playback's {@link SimulationPacer} and follows the next player, whose name the last button shows. The hosting {@link Viewer} chooses the followed
+ * player and how a seek reports a failure. The texts are the engine texts of the run's locale ({@link HudTexts}), in the theme's
+ * {@link HudStyles#TEXT_COLOR} and {@link HudStyles#STAT_COLOR}; the bar is drawn in the theme's {@link HudStyles#PROGRESS_COLOR}.
  * <p>
  * The panel draws no box of its own: its host draws the theme's queue panel box under it. The buttons are toolkit {@link Button}s in the
  * theme's {@link HudStyles#BUTTON} boxes. Positions are positions of its layer, which for the HUD is the screen.
  */
-public final class ReplayPanel extends Container {
+public final class ReplayPanel extends Container implements ReplayControls {
     /**
      * The label of the slower button when its text ({@link HudText#REPLAY_SLOWER}) does not fit it.
      */
@@ -139,6 +138,22 @@ public final class ReplayPanel extends Container {
             this.buttons.add(button);
             this.add(button);
         }
+    }
+
+    /**
+     * @return the widget that shows the part in the HUD layer: the panel itself
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
+    }
+
+    /**
+     * @return the replay player the panel shows and controls
+     */
+    @Override
+    public @NotNull ReplayPlayer getPlayer() {
+        return this.player;
     }
 
     /**

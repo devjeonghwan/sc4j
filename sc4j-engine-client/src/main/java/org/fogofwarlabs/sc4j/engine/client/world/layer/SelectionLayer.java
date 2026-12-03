@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox;
+import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,8 +18,8 @@ import java.util.List;
 
 /**
  * Draws the selection in the world view: the engine default selection {@link WorldLayer}. Each selected unit that is placed gets an outline of
- * its bounds and its hit point (coloured by their share, {@link StatusBar#findHitPointColor}) and damage layer bars below them; the dragged
- * {@link SelectionBox} is drawn as an outline, both in the theme's {@link WorldStyles#SELECTION_COLOR} ({@link #setTheme}).
+ * its bounds and its hit point (coloured by their share, {@link StatusBar#findHitPointColor}) and damage layer bars below them; the box of a
+ * running {@link SelectionDrag} is drawn as an outline, both in the theme's {@link WorldStyles#SELECTION_COLOR} ({@link #setTheme}).
  */
 public final class SelectionLayer implements WorldLayer {
     private static final float OUTLINE_THICKNESS = 1;
@@ -29,7 +29,7 @@ public final class SelectionLayer implements WorldLayer {
     private final @NotNull Canvas canvas;
     private final @NotNull GameView view;
     private final @NotNull Selection selection;
-    private final @NotNull SelectionBox box;
+    private final @NotNull SelectionDrag drag;
 
     private final float @NotNull [] corners;
 
@@ -42,13 +42,13 @@ public final class SelectionLayer implements WorldLayer {
      * @param canvas    the canvas the layer draws on
      * @param view      the game view
      * @param selection the local player's selection
-     * @param box       the selection box
+     * @param drag      the selection drag, whose box the layer outlines
      */
-    public SelectionLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull Selection selection, @NotNull SelectionBox box) {
+    public SelectionLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull Selection selection, @NotNull SelectionDrag drag) {
         this.canvas    = canvas;
         this.view      = view;
         this.selection = selection;
-        this.box       = box;
+        this.drag      = drag;
 
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
 
@@ -70,13 +70,14 @@ public final class SelectionLayer implements WorldLayer {
      *
      * @param theme the theme
      */
+    @Override
     public void setTheme(@NotNull Theme theme) {
         this.selectionColor = theme.getColor(WorldStyles.SELECTION_COLOR);
     }
 
 
     /**
-     * Draws the layer for a frame: the outlines and bars of the selected units and the dragged box.
+     * Draws the layer for a frame: the outlines and bars of the selected units and the box of a running selection drag.
      *
      * @param viewport the frame's viewport
      */
@@ -116,11 +117,11 @@ public final class SelectionLayer implements WorldLayer {
             }
         }
 
-        if (this.box.isDragging()) {
-            float left = this.box.getLeft();
-            float top = this.box.getTop();
+        if (this.drag.isDragging()) {
+            float left = this.drag.getLeft();
+            float top = this.drag.getTop();
 
-            this.canvas.drawRectangle(left, top, this.box.getRight() - left, this.box.getBottom() - top, OUTLINE_THICKNESS, this.selectionColor);
+            this.canvas.drawRectangle(left, top, this.drag.getRight() - left, this.drag.getBottom() - top, OUTLINE_THICKNESS, this.selectionColor);
         }
     }
 }

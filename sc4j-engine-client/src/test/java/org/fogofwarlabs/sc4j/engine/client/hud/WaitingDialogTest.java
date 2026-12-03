@@ -7,13 +7,11 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -29,7 +27,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
@@ -159,10 +156,9 @@ final class WaitingDialogTest {
         PressListener listener = new PressListener();
         UiLayerStack layers = new UiLayerStack();
 
-        try (GameScreen localScreen = new GameScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(),
-                                                     new SquareProjection(), new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH);
-             GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+        try (GameScreen localScreen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(),
+                                                                           new FixedFont());
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFont())) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
             Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
@@ -223,10 +219,9 @@ final class WaitingDialogTest {
         GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont())) {
             WaitingDialog dialog = screen.getWaitingDialog();
-            Minimap minimap = screen.getHud().getMinimap();
+            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay());
             Camera camera = screen.getCamera();
 
             Assertions.assertNotNull(dialog);

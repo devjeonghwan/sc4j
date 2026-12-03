@@ -339,7 +339,7 @@ final class DemoClientTest {
             ResourceKind gold = gameScene.getDemo().getContent().getGold();
 
             game.getSystem(EconomySystem.KEY).setAmount(person, gold, QUEUE_GOLD);
-            engineScreen.getSelection().select(townHall);
+            DemoHudAssert.assertOrderedSelection(engineScreen).select(townHall);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
             for (int entry = 0; entry < QUEUED_ENTRIES; entry++) {
@@ -349,7 +349,7 @@ final class DemoClientTest {
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             Assertions.assertEquals(QUEUED_ENTRIES, game.getSystem(ProductionSystem.KEY).getQueueLength(townHall));
             Assertions.assertEquals(QUEUE_GOLD - QUEUED_ENTRIES * TILLER_COST, game.getSystem(EconomySystem.KEY).getAmount(person, gold));
-            Assertions.assertTrue(engineScreen.getHud().getCommandCard().getButtons().stream()
+            Assertions.assertTrue(DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().stream()
                                               .anyMatch(button -> button.getLabel().equals(CANCEL_LABEL)),
                                   "the command card shows the cancel button");
 
@@ -369,11 +369,12 @@ final class DemoClientTest {
             Unit tiller = findUnits(view, person, TILLER).getFirst();
             Unit larder = placeLarder(game, tiller, view.getUnitView(townHall));
 
-            engineScreen.getSelection().select(larder);
+            DemoHudAssert.assertOrderedSelection(engineScreen).select(larder);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS * QUEUE_PROGRESS_TICKS);
             scenario.runFrame();
-            Assertions.assertEquals(List.of(CANCEL_LABEL),
-                                    engineScreen.getHud().getCommandCard().getButtons().stream().map(CommandButton::getLabel).toList(),
+            List<CommandButton> buttons = DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons();
+
+            Assertions.assertEquals(List.of(CANCEL_LABEL), buttons.stream().map(CommandButton::getLabel).toList(),
                                     "a building under construction shows only the cancel button");
 
             float[] constructionSlot = findSlot(engineScreen, panel, 0);
@@ -449,7 +450,7 @@ final class DemoClientTest {
                            viewport.worldToScreenY(townHallView.getX(), townHallView.getY()));
             Assertions.assertEquals(1, engineScreen.getSelection().getSize(), "a press on the town hall selects it");
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
-            Assertions.assertEquals("Tiller", engineScreen.getHud().getCommandCard().getButtons().getFirst().getLabel(),
+            Assertions.assertEquals("Tiller", DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getLabel(),
                                     "the town hall trains tillers");
             scenario.press(Key.T);
 
@@ -461,13 +462,13 @@ final class DemoClientTest {
 
             Assertions.assertEquals(START_WORKERS + 1, tillers.size(), "the trained tiller joins the start workers");
 
-            engineScreen.getSelection().select(tillers.getFirst());
+            DemoHudAssert.assertOrderedSelection(engineScreen).select(tillers.getFirst());
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.press(Key.L);
             Assertions.assertNull(engineScreen.getIssuer().getPendingAction(), "the larder is refused without its gold");
             Assertions.assertTrue(screen.getConsole().getLines().contains(NO_GOLD_MESSAGE), "the refusal shows a message");
 
-            engineScreen.getSelection().select(tillers);
+            DemoHudAssert.assertOrderedSelection(engineScreen).select(tillers);
 
             UnitView mine = view.getUnitView(findNearestMine(view, townHallView));
 
@@ -478,7 +479,7 @@ final class DemoClientTest {
                 scenario.runUpdate(UPDATE_MILLISECONDS);
             }
 
-            engineScreen.getSelection().select(tillers.getFirst());
+            DemoHudAssert.assertOrderedSelection(engineScreen).select(tillers.getFirst());
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
             scenario.press(Key.L);
             Assertions.assertInstanceOf(ConstructAction.class, engineScreen.getIssuer().getPendingAction(),
@@ -564,10 +565,10 @@ final class DemoClientTest {
             Assertions.assertTrue(viewerScreen.getConsole().getLines().contains("At " + lateTime + " of " + endTime + "."),
                                   viewerScreen.getConsole().getLines().toString());
 
-            ReplayPanel panel = Assertions.assertInstanceOf(ReplayPanel.class, viewerScreen.getScreen().getHud().getQueuePanel(),
+            ReplayPanel panel = Assertions.assertInstanceOf(ReplayPanel.class, viewerScreen.getScreen().getHud().findQueueRegionPart(),
                                                             "the console hosts the replay panel");
             Widget region = viewerScreen.getScreen().getHud().getQueueRegion();
-            ResourceBar topBar = viewerScreen.getScreen().getHud().getResourceBar();
+            ResourceBar topBar = DemoHudAssert.assertResourceBar(viewerScreen.getScreen().getHud());
             Player first = topBar.getViewedPlayer();
 
             Assertions.assertNotNull(first, "the top bar follows a player of the replay");
@@ -659,9 +660,12 @@ final class DemoClientTest {
             GameScreen engineScreen = screen.getScreen();
 
             Assertions.assertNotSame(skin.getHudThemes().getDefaultTheme(), factionTheme, "each faction has its own HUD theme");
-            Assertions.assertSame(factionTheme, engineScreen.getHud().getCommandCard().getTheme(), "the HUD shows the theme of the person's faction");
+            Assertions.assertSame(factionTheme, DemoHudAssert.assertCommandCard(engineScreen.getHud()).getTheme(),
+                                  "the HUD shows the theme of the person's faction");
 
-            engineScreen.getSelection().select(findUnits(screen.getView(), game.getPlayer(DemoGames.FIRST_SLOT), EMBER_LODGE).getFirst());
+            Unit lodge = findUnits(screen.getView(), game.getPlayer(DemoGames.FIRST_SLOT), EMBER_LODGE).getFirst();
+
+            DemoHudAssert.assertOrderedSelection(engineScreen).select(lodge);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
         }

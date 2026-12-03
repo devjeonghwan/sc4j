@@ -11,10 +11,11 @@ import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
+import org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay;
+import org.fogofwarlabs.sc4j.engine.client.hud.MessagePanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
@@ -29,7 +30,8 @@ import java.util.List;
 
 /**
  * Shows a session on the engine {@link GameScreen}, the common part of the default game and replay scenes: the screen in the look's world
- * ({@link ClientLook#createWorld}) with the console of messages and typed lines over it and a status line at the top right, the screen's and the
+ * ({@link ClientLook#createWorld}) with the console of messages and typed lines and a status line at the top right in the HUD's message display
+ * ({@link MessagePanel}), the screen's and the
  * session's slash commands ({@link SessionCommands}), the elapsed time of each update and the game menu (Escape or F10) with resume and leave. A
  * line starting with {@code /} runs a command, any other line shows as a message.
  */
@@ -45,9 +47,6 @@ public abstract class SessionScene implements ClientScene {
 
     private static final int PAGE_LINES = 8;
     private static final int MESSAGE_LINES = 8;
-    private static final int TEXT_COLOR = 0xF0E6C8FF;
-    private static final int STATUS_COLOR = 0xC8D2DCFF;
-    private static final float MARGIN = 8;
     private static final float HALF = 2;
 
     private final @NotNull StandardClient standard;
@@ -122,9 +121,12 @@ public abstract class SessionScene implements ClientScene {
         Game game = session.getGame();
         GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).build();
         GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
-        GameScreen shown = new GameScreen(session, view, client.getCanvas(), client.getLayers(), look.getFont(), shownWorld.getProjection(),
-                                          shownWorld.getTerrainColors(), shownWorld.getTerrainLayer(), shownWorld.getUnitLayer(), look.getNames(),
-                                          client.getRun().getContext().getLocale());
+        GameScreen shown = new GameScreen.Builder(session, view, client.getCanvas(), client.getLayers(), look.getFont(), shownWorld.getProjection(),
+                                                  look.getNames(), client.getRun().getContext().getLocale())
+                .setTerrainColors(shownWorld.getTerrainColors())
+                .setTerrainLayer(shownWorld.getTerrainLayer())
+                .setUnitLayer(shownWorld.getUnitLayer())
+                .build();
         ConsoleCommandRegistry commands = new ConsoleCommandRegistry(PAGE_LINES);
         Console shownConsole = new Console(commands, this::addMessage, MESSAGE_LINES);
 
@@ -133,6 +135,7 @@ public abstract class SessionScene implements ClientScene {
         this.console = shownConsole;
 
         shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
+        shown.getHud().setMessageDisplay(new MessagePanel(shownConsole, look.getFont()));
         shown.getPlacement().setGhost(shownWorld.findGhost());
         shown.registerCommands(commands);
         new SessionCommands(pacer, pause, this::leave).register(commands);
@@ -203,7 +206,7 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Updates the scene at the supplied time: runs the session for the time since the last update ({@link #updateSession}) and updates the
-     * screen and the console.
+     * screen, whose message display moves the console's lines on.
      *
      * @param time the client time in milliseconds
      */
@@ -220,11 +223,9 @@ public abstract class SessionScene implements ClientScene {
         this.updateSession(elapsed);
 
         GameScreen current = this.screen;
-        Console shownConsole = this.console;
 
-        if (current != null && shownConsole != null && !this.left) {
+        if (current != null && !this.left) {
             current.update(elapsed);
-            shownConsole.update(elapsed);
         }
     }
 
@@ -241,7 +242,7 @@ public abstract class SessionScene implements ClientScene {
     protected abstract @NotNull String describeStatus();
 
     /**
-     * Draws the scene: the screen, the messages and the status line.
+     * Draws the scene: the screen with the messages and the status line in its message display.
      *
      * @param surface the surface
      * @throws IOException if a resource the screen draws cannot be read
@@ -249,10 +250,9 @@ public abstract class SessionScene implements ClientScene {
     @Override
     public void draw(@NotNull Canvas surface) throws IOException {
         GameScreen current = this.getScreen();
-        Font font = this.standard.getLook().getFont();
         int width = surface.getWidth();
         int height = surface.getHeight();
-        Console shownConsole = this.console;
+        MessageDisplay messages = current.getHud().getMessageDisplay();
 
         if (!this.centered) {
             this.centered = true;
@@ -260,16 +260,11 @@ public abstract class SessionScene implements ClientScene {
             current.getCamera().centerOn(current.getView().getMapWidth() / HALF, current.getView().getMapHeight() / HALF);
         }
 
-        current.drawContent(width, height);
-
-        float top = current.getHud().getViewTop() + MARGIN;
-        String status = this.describeStatus();
-
-        if (shownConsole != null) {
-            shownConsole.draw(surface, font, MARGIN, top + font.getLineHeight(), TEXT_COLOR);
+        if (messages != null) {
+            messages.setStatus(this.describeStatus());
         }
 
-        font.draw(surface, status, width - MARGIN - font.measure(status), top, STATUS_COLOR);
+        current.drawContent(width, height);
     }
 
     /**

@@ -20,17 +20,17 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows the local player's resources in a HUD rectangle: the engine default resource bar. From the right edge leftwards it draws each capacity kind
- * as {@code used/provided} and then each resource kind as {@code name amount}, in the game's order of the kinds, in the theme's {@link
- * HudStyles#RESOURCE_BAR} box; the mod names the kinds. Where the theme's icon catalog ({@link HudStyles#ICONS}) has an icon of a capacity kind or of
- * a resource kind ({@link HudIcons#CAPACITY}, {@link HudIcons#RESOURCE}), the icon stands before the numbers instead of the name; a faction's theme
- * holds its faction's icons. A session without local player (a replay or an observer) shows the entries of the viewed player
+ * Shows the local player's resources in a HUD rectangle: the engine default resource display ({@link ResourceDisplay}). From the right edge leftwards
+ * it draws each capacity kind as {@code used/provided} and then each resource kind as {@code name amount}, in the game's order of the kinds, in the
+ * theme's {@link HudStyles#RESOURCE_BAR} box; the mod names the kinds. Where the theme's icon catalog ({@link HudStyles#ICONS}) has an icon of a
+ * capacity kind or of a resource kind ({@link HudIcons#CAPACITY}, {@link HudIcons#RESOURCE}), the icon stands before the numbers instead of the name;
+ * a faction's theme holds its faction's icons. A session without local player (a replay or an observer) shows the entries of the viewed player
  * ({@link #setViewedPlayer}), with that player's name in its team colour at the left edge; without one the bar is empty. The amounts are the game
  * economy's ({@link GameView#getCapacityUsed}, {@link GameView#getCapacityProvided}, {@link GameView#getResourceAmount}).
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws what this description says.
  */
-public final class ResourceBar extends Widget {
+public final class ResourceBar extends Widget implements ResourceDisplay {
     /**
      * The skin of the resource bar: what it draws for the shown player's resources and capacities.
      */
@@ -77,6 +77,14 @@ public final class ResourceBar extends Widget {
     }
 
     /**
+     * @return the widget that shows the part in the HUD layer: the bar itself
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
+    }
+
+    /**
      * @return the game view the bar shows
      */
     public @NotNull GameView getView() {
@@ -86,6 +94,7 @@ public final class ResourceBar extends Widget {
     /**
      * @return the player whose entries a session without local player shows, or {@code null} for none
      */
+    @Override
     public @Nullable Player getViewedPlayer() {
         return this.viewedPlayer;
     }
@@ -96,6 +105,7 @@ public final class ResourceBar extends Widget {
      * @param player the player, or {@code null} for an empty bar
      * @param name   the player's shown name, drawn at the bar's left edge
      */
+    @Override
     public void setViewedPlayer(@Nullable Player player, @NotNull String name) {
         this.viewedPlayer = player;
         this.viewedName   = name;

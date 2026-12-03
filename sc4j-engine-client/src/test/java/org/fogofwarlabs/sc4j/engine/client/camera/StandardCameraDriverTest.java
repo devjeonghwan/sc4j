@@ -11,10 +11,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the camera driver: the default bindings scroll by the arrow keys with any modifier while they are held, a game rebinds the scroll keys,
- * and a stepped rate scrolls one table step per update whatever the time.
+ * Tests the engine camera driver: the default bindings scroll by the arrow keys with any modifier while they are held, a game rebinds the scroll
+ * keys, and a stepped rate scrolls one table step per update whatever the time.
  */
-final class CameraDriverTest {
+final class StandardCameraDriverTest {
     private static final int MAP_SIZE = 4000;
     private static final int SCREEN_WIDTH = 800;
     private static final int SCREEN_HEIGHT = 600;
@@ -28,29 +28,29 @@ final class CameraDriverTest {
      */
     private static final float NO_POINTER = -1;
 
-    private static @NotNull CameraDriver createDriver() {
+    private static @NotNull StandardCameraDriver createDriver() {
         Camera camera = new Camera(new SquareProjection(), MAP_SIZE, MAP_SIZE);
 
         camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
 
-        return new CameraDriver(camera, new ContinuousScrollRate(), CameraDriver.createDefaultBindings());
+        return new StandardCameraDriver(camera, new ContinuousScrollRate(), StandardCameraDriver.createDefaultBindings());
     }
 
-    private static boolean press(@NotNull CameraDriver driver, @NotNull Key key, int modifiers) {
+    private static boolean press(@NotNull StandardCameraDriver driver, @NotNull Key key, int modifiers) {
         return driver.handleKey(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, modifiers));
     }
 
-    private static boolean release(@NotNull CameraDriver driver, @NotNull Key key) {
+    private static boolean release(@NotNull StandardCameraDriver driver, @NotNull Key key) {
         return driver.handleKey(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, 0));
     }
 
-    private static void update(@NotNull CameraDriver driver, long milliseconds) {
+    private static void update(@NotNull StandardCameraDriver driver, long milliseconds) {
         driver.update(milliseconds, NO_POINTER, NO_POINTER, false);
     }
 
     @Test
     void default_bindings_scroll_by_the_held_arrow_keys() {
-        CameraDriver driver = createDriver();
+        StandardCameraDriver driver = createDriver();
         Camera camera = driver.getCamera();
 
         Assertions.assertTrue(press(driver, Key.RIGHT, KeyModifier.SHIFT.getMask()), "an arrow key scrolls with any modifier");
@@ -72,7 +72,7 @@ final class CameraDriverTest {
 
     @Test
     void a_game_rebinds_the_scroll_keys_and_drives_the_camera_at_a_stepped_rate() {
-        CameraDriver driver = createDriver();
+        StandardCameraDriver driver = createDriver();
         Camera camera = driver.getCamera();
 
         driver.getBindings().unbind(Key.RIGHT, 0);

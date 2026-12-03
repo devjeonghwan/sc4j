@@ -1,81 +1,51 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
-import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
-import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
-import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox;
+import org.fogofwarlabs.sc4j.engine.client.command.EditableSelection;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
-import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.function.Predicate;
-
 /**
- * Keeps the local player's selection of a game screen: the {@link OrderedSelection}, the {@link WorldPicker} that finds units and targets under
- * the pointer through the camera, and the {@link SelectionBox} that selects by press or drag. The selection holds any number of units until the
- * game sets a capacity ({@link OrderedSelection#setCapacity}). At every update it drops selected units that left the game (dying or removed,
- * {@link Unit#isInGame()}) or the map, or that the local player no longer sees ({@link #update}).
+ * Keeps the local player's selection of a game screen: the selection part of the screen. The screen reads the {@link EditableSelection} (the
+ * command issuer's units, the selection notice, the command card) and the engine HUD's selection display reads it and asks it for changes; the
+ * screen picks targets in the world through its {@link WorldPicker}, hands it the input events its route gives the selection, ends its drag when an
+ * issued action takes a press, pauses the edge scroll while its {@link SelectionDrag} runs, which the engine selection layer outlines, and updates
+ * it at every frame. The engine default is the {@link StandardScreenSelection}, changed by the client's own input; a game whose selection is game
+ * state supplies its own part, which shows that state.
  */
-public final class ScreenSelection {
-    private final @NotNull GameView view;
-    private final @NotNull OrderedSelection selection;
-    private final @NotNull WorldPicker picker;
-    private final @NotNull SelectionBox box;
-
-    private final @NotNull Predicate<@NotNull Unit> keptUnits;
-
-    /**
-     * Creates a {@link ScreenSelection} instance with an empty selection of {@link OrderedSelection#UNBOUNDED_CAPACITY}.
-     *
-     * @param view    the game view
-     * @param camera  the camera of the world view
-     * @param capture the pointer capture of the client's layer stack, which holds the selection box's drag
-     */
-    public ScreenSelection(@NotNull GameView view, @NotNull Camera camera, @NotNull PointerCapture capture) {
-        this.view      = view;
-        this.selection = new OrderedSelection(OrderedSelection.UNBOUNDED_CAPACITY);
-        this.picker    = new WorldPicker(view, camera);
-        this.box       = new SelectionBox(view, this.picker, this.selection, capture);
-
-        this.keptUnits = this::isKept;
-    }
-
+public interface ScreenSelection {
     /**
      * @return the local player's selection
      */
-    public @NotNull OrderedSelection getSelection() {
-        return this.selection;
-    }
+    @NotNull EditableSelection getSelection();
 
     /**
      * @return the picker of units and targets under the pointer
      */
-    public @NotNull WorldPicker getPicker() {
-        return this.picker;
-    }
+    @NotNull WorldPicker getPicker();
 
     /**
-     * @return the selection box
+     * @return the selection drag, which pauses the edge scroll while it runs
      */
-    public @NotNull SelectionBox getBox() {
-        return this.box;
-    }
+    @NotNull SelectionDrag getDrag();
 
 
     /**
-     * Drops the selected units that left the game or the map, or that the local player no longer sees.
+     * Takes an input event of the screen's input route, for example a press that selects or begins a selection drag.
+     *
+     * @param event the event
+     * @return {@code true} if the selection used the event, {@code false} otherwise
      */
-    public void update() {
-        this.selection.retain(this.keptUnits);
-    }
+    boolean handleInput(@NotNull InputEvent event);
 
-    private boolean isKept(@NotNull Unit unit) {
-        UnitView unitView = this.view.getUnitView(unit);
-        Player player = this.view.getLocalPlayer();
+    /**
+     * Ends the running selection press or drag without selecting, for example when an issued action took the press.
+     */
+    void cancelDrag();
 
-        return unit.isInGame() && unitView.isPlaced() && (player == null || this.view.isUnitVisible(player, unit));
-    }
+    /**
+     * Updates the selection at a frame, for example drops units that left the game or that the local player no longer sees.
+     */
+    void update();
 }

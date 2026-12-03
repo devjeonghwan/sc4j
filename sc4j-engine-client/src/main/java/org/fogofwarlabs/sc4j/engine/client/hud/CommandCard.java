@@ -28,13 +28,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the command buttons of the selection in a HUD rectangle: the engine default command card. The buttons are toolkit {@link Button}s in a
- * {@link GridLayout} of a column and row count ({@link #setGrid}, from the HUD layout), filled row by row, in the theme's {@link HudStyles#BUTTON}
- * boxes on the card's {@link HudStyles#COMMAND_CARD} box; each shows its icon from the theme's {@link IconCatalog} ({@link HudStyles#ICONS},
- * {@link CommandButton#findIcon}), else its label. The hovered button shows a {@link Tooltip} over the card's top edge, above the button: its
- * label, the cost of its action ({@link CommandAction#getCost}, {@link CommandAction#getCapacityCost}) and, while the action is refused
- * ({@link CommandAction#findRefusal}), why, or else what its result will wait for ({@link CommandAction#findWarning}), in the engine texts of the
- * run's locale ({@link HudTexts}).
+ * Shows the command buttons of the selection in a HUD rectangle: the engine default command display ({@link CommandDisplay}). The buttons are toolkit
+ * {@link Button}s in a {@link GridLayout} of a column and row count ({@link #setGrid}, from the HUD layout), filled row by row, in the theme's
+ * {@link HudStyles#BUTTON} boxes on the card's {@link HudStyles#COMMAND_CARD} box; each shows its icon from the theme's {@link IconCatalog}
+ * ({@link HudStyles#ICONS}, {@link CommandButton#findIcon}), else its label. The hovered button shows a {@link Tooltip} over the card's top edge,
+ * above the button: its label, the cost of its action ({@link CommandAction#getCost}, {@link CommandAction#getCapacityCost}) and, while the action is
+ * refused ({@link CommandAction#findRefusal}), why, or else what its result will wait for ({@link CommandAction#findWarning}), in the engine texts of
+ * the run's locale ({@link HudTexts}).
  * <p>
  * A left press on a button runs its action through the {@link CommandIssuer} (Shift held queues it), the same as its hotkey, which
  * {@link #setButtons} binds in the issuer's key bindings; the issuer refuses a refused action. The card binds the activation of its
@@ -42,7 +42,7 @@ import java.util.List;
  * The pending targeted action's button is latched (drawn pressed), a refused action's button and every button while nothing is selected are
  * unavailable (drawn disabled). Hotkeys work but are not shown.
  */
-public final class CommandCard extends Container {
+public final class CommandCard extends Container implements CommandDisplay {
     private static final float PADDING = 6;
     private static final float BUTTON_GAP = 4;
 
@@ -60,19 +60,19 @@ public final class CommandCard extends Container {
     /**
      * Creates a {@link CommandCard} instance without buttons.
      *
-     * @param issuer the issuer the buttons run their actions through
-     * @param font       the font of the tooltip
-     * @param names      the shown names of the content, for the costs and the refusals
-     * @param texts      the engine texts of the run's locale, for the costs and the refusals
-     * @param columns    the number of button columns
-     * @param rows       the number of button rows
+     * @param issuer  the issuer the buttons run their actions through
+     * @param font    the font of the tooltip
+     * @param names   the shown names of the content, for the costs and the refusals
+     * @param texts   the engine texts of the run's locale, for the costs and the refusals
+     * @param columns the number of button columns
+     * @param rows    the number of button rows
      * @throws IllegalArgumentException if a count is not positive
      */
     public CommandCard(@NotNull CommandIssuer issuer, @NotNull Font font, @NotNull ContentNames names, @NotNull HudTexts texts,
                        int columns, int rows) {
         this.issuer = issuer;
-        this.names      = names;
-        this.texts      = texts;
+        this.names  = names;
+        this.texts  = texts;
 
         this.buttons  = new ArrayList<>();
         this.costText = new StringBuilder();
@@ -85,8 +85,17 @@ public final class CommandCard extends Container {
     }
 
     /**
-     * @return a copy of the buttons in grid order
+     * @return the widget that shows the part in the HUD layer: the card itself
      */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
+    }
+
+    /**
+     * @return a copy of the shown buttons in grid order
+     */
+    @Override
     public @NotNull List<@NotNull CommandButton> getButtons() {
         return List.copyOf(this.buttons);
     }
@@ -99,6 +108,7 @@ public final class CommandCard extends Container {
      * @param buttons the buttons in grid order
      * @throws IllegalArgumentException if there are more buttons than cells
      */
+    @Override
     public void setButtons(@NotNull List<@NotNull CommandButton> buttons) {
         if (buttons.size() > this.grid.getCellCount()) {
             throw Exceptions.newIllegalArgumentException("{0} buttons do not fit a {1}x{2} command card",
@@ -140,6 +150,7 @@ public final class CommandCard extends Container {
     /**
      * @return the number of button cells: the grid's columns times its rows
      */
+    @Override
     public int getCellCount() {
         return this.grid.getCellCount();
     }
@@ -151,6 +162,7 @@ public final class CommandCard extends Container {
      * @param rows    the number of button rows
      * @throws IllegalArgumentException if a count is not positive
      */
+    @Override
     public void setGrid(int columns, int rows) {
         if (columns == this.grid.getColumns() && rows == this.grid.getRows()) {
             return;

@@ -59,12 +59,28 @@ public class Container extends Widget {
      * @throws IllegalArgumentException if the child is in a container already
      */
     public final void add(@NotNull Widget child) {
+        this.add(this.children.size(), child);
+    }
+
+    /**
+     * Adds a child at a position of the drawing order, under the children from that position on, and lays the children out.
+     *
+     * @param index the position, {@code 0} for the bottom, the child count for the top
+     * @param child the child, in no container
+     * @throws IllegalArgumentException  if the child is in a container already
+     * @throws IndexOutOfBoundsException if the position is outside the drawing order
+     */
+    public final void add(int index, @NotNull Widget child) {
         if (child.getParent() != null || child instanceof UiLayer) {
             throw Exceptions.newIllegalArgumentException("The widget {0} is in a container already or is a layer.", child);
         }
 
+        if (index < 0 || index > this.children.size()) {
+            throw Exceptions.newIndexOutOfBoundsException("Invalid child position {0} of {1} children.", index, this.children.size());
+        }
+
         child.setParent(this);
-        this.children.add(child);
+        this.children.add(index, child);
 
         this.arrange();
     }

@@ -28,11 +28,11 @@ import java.util.List;
  * selection; a box without such units keeps the selection.</li>
  * </ul>
  * Each unit stands for its main unit. A left press begins the box's drag in the client's {@link PointerCapture}, which hands it the pointer
- * moves and the release wherever the pointer is; cancelling the capture ({@link #cancel}) drops the box without selecting. The box is in
- * framebuffer pixels while it is drawn ({@link #isDragging}, {@link #getLeft} and the other edges). A unit overlaps the box when the box of its
- * footprint outline on the screen does, so the box selects what it shows in every projection.
+ * moves and the release wherever the pointer is; cancelling the capture ({@link #cancel}) drops the box without selecting. The box is the engine
+ * default {@link SelectionDrag}, in framebuffer pixels while it is drawn ({@link #isDragging}, {@link #getLeft} and the other edges). A unit
+ * overlaps the box when the box of its footprint outline on the screen does, so the box selects what it shows in every projection.
  */
-public final class SelectionBox {
+public final class SelectionBox implements SelectionDrag {
     /**
      * The pointer distance in framebuffer pixels from which a left press becomes a box.
      */
@@ -150,6 +150,7 @@ public final class SelectionBox {
     /**
      * @return {@code true} if a box is being dragged, {@code false} otherwise
      */
+    @Override
     public boolean isDragging() {
         return this.dragging && this.isPressed();
     }
@@ -157,6 +158,7 @@ public final class SelectionBox {
     /**
      * @return the framebuffer column of the box's left edge
      */
+    @Override
     public float getLeft() {
         return Math.min(this.startX, this.endX);
     }
@@ -164,6 +166,7 @@ public final class SelectionBox {
     /**
      * @return the framebuffer row of the box's top edge
      */
+    @Override
     public float getTop() {
         return Math.min(this.startY, this.endY);
     }
@@ -171,6 +174,7 @@ public final class SelectionBox {
     /**
      * @return the framebuffer column of the box's right edge
      */
+    @Override
     public float getRight() {
         return Math.max(this.startX, this.endX);
     }
@@ -178,6 +182,7 @@ public final class SelectionBox {
     /**
      * @return the framebuffer row of the box's bottom edge
      */
+    @Override
     public float getBottom() {
         return Math.max(this.startY, this.endY);
     }

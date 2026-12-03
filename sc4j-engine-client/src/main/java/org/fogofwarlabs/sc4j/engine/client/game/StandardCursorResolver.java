@@ -1,14 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
-import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox;
-import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -16,18 +15,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds the cursor context of a game screen's pointer, the engine default {@link CursorResolver}: the scroll direction of the camera scroll's
- * edge (not during a selection drag); over the minimap, the target cursor while an action waits, else the normal one; over the other HUD widgets
- * the normal one; while a building waits for its site, whether the game's placement rules take the pointed site; while another action waits,
- * the target cursor; else the hovered unit the local player sees, as friend (the player or an ally by the game's relations), enemy or neutral
- * (a neutral controller), or the normal cursor. A screen without pointer position or without local player (a replay) hovers nothing.
+ * Finds the cursor context of a game screen's pointer, the engine default {@link CursorResolver}: the scroll direction of the camera driver's edge
+ * (not during a selection drag); over the HUD's minimap, the target cursor while an action waits, else the normal one; over the other HUD widgets the
+ * normal one; while a building waits for its site, whether the game's placement rules take the pointed site; while another action waits, the target
+ * cursor; else the hovered unit the local player sees, as friend (the player or an ally by the game's relations), enemy or neutral (a neutral
+ * controller), or the normal cursor. A screen without pointer position or without local player (a replay) hovers nothing.
  */
 public final class StandardCursorResolver implements CursorResolver {
     private final @NotNull GameView view;
     private final @NotNull ScreenInput input;
-    private final @NotNull CameraScroll scroll;
-    private final @NotNull SelectionBox box;
-    private final @NotNull WorldPicker picker;
+    private final @NotNull CameraDriver cameraDriver;
+    private final @NotNull ScreenSelection selection;
     private final @NotNull HudLayer hud;
     private final @NotNull PlacementLayer placement;
     private final @NotNull CommandIssuer issuer;
@@ -35,26 +33,24 @@ public final class StandardCursorResolver implements CursorResolver {
     /**
      * Creates a {@link StandardCursorResolver} instance.
      *
-     * @param view       the game view
-     * @param input      the screen's input route, which keeps the pointer position
-     * @param scroll     the camera scroll, whose edge gives the scroll cursors
-     * @param box        the selection box, whose drag hides the scroll cursors
-     * @param picker     the picker of the unit under the pointer
-     * @param hud        the HUD layer
-     * @param placement  the placement layer
-     * @param issuer the issuer, whose pending action asks for the target cursor
+     * @param view         the game view
+     * @param input        the screen's input route, which keeps the pointer position
+     * @param cameraDriver the camera driver, whose scroll edge gives the scroll cursors
+     * @param selection    the selection, whose drag hides the scroll cursors and whose picker finds the unit under the pointer
+     * @param hud          the HUD layer
+     * @param placement    the placement layer
+     * @param issuer       the issuer, whose pending action asks for the target cursor
      */
-    public StandardCursorResolver(@NotNull GameView view, @NotNull ScreenInput input, @NotNull CameraScroll scroll, @NotNull SelectionBox box,
-                                  @NotNull WorldPicker picker, @NotNull HudLayer hud, @NotNull PlacementLayer placement,
+    public StandardCursorResolver(@NotNull GameView view, @NotNull ScreenInput input, @NotNull CameraDriver cameraDriver,
+                                  @NotNull ScreenSelection selection, @NotNull HudLayer hud, @NotNull PlacementLayer placement,
                                   @NotNull CommandIssuer issuer) {
-        this.view       = view;
-        this.input      = input;
-        this.scroll     = scroll;
-        this.box        = box;
-        this.picker     = picker;
-        this.hud        = hud;
-        this.placement  = placement;
-        this.issuer = issuer;
+        this.view         = view;
+        this.input        = input;
+        this.cameraDriver = cameraDriver;
+        this.selection    = selection;
+        this.hud          = hud;
+        this.placement    = placement;
+        this.issuer       = issuer;
     }
 
 
@@ -68,20 +64,21 @@ public final class StandardCursorResolver implements CursorResolver {
         float x = this.input.getPointerX();
         float y = this.input.getPointerY();
         CommandAction pending = this.issuer.getPendingAction();
+        MinimapDisplay minimap = this.hud.getMinimapDisplay();
 
         if (!this.input.hasPointer()) {
             return CursorContext.NORMAL;
         }
 
-        if (!this.box.isDragging()) {
-            CursorContext scrolling = CursorContext.ofScroll(this.scroll.getEdgeX(), this.scroll.getEdgeY());
+        if (!this.selection.getDrag().isDragging()) {
+            CursorContext scrolling = CursorContext.ofScroll(this.cameraDriver.getScrollEdgeX(), this.cameraDriver.getScrollEdgeY());
 
             if (scrolling != null) {
                 return scrolling;
             }
         }
 
-        if (this.hud.getMinimap().isAt(x, y)) {
+        if (minimap != null && minimap.getWidget().isAt(x, y)) {
             return pending != null ? CursorContext.TARGET : CursorContext.NORMAL;
         }
 
@@ -99,7 +96,7 @@ public final class StandardCursorResolver implements CursorResolver {
             return CursorContext.TARGET;
         }
 
-        return this.findHoverContext(this.picker.pickUnit(x, y));
+        return this.findHoverContext(this.selection.getPicker().pickUnit(x, y));
     }
 
     /**

@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the upkeep of a game screen's selection: a selected unit that dies leaves the selection while it still plays its death.
+ * Tests the upkeep of the engine selection of a game screen: a selected unit that dies leaves the selection while it still plays its death.
  */
-final class ScreenSelectionTest {
+final class StandardScreenSelectionTest {
     private static final int TICKS = 8;
     private static final int DYING_TIME = 4;
 
@@ -28,8 +28,8 @@ final class ScreenSelectionTest {
 
         GameView view = skirmish.getView();
         Player local = view.getLocalPlayer();
-        ScreenSelection selection = new ScreenSelection(view, new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight()),
-                                                        new PointerCapture());
+        Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
+        StandardScreenSelection selection = new StandardScreenSelection(view, camera, new PointerCapture());
         Unit unit = null;
 
         for (Unit candidate : view.getUnits()) {

@@ -28,19 +28,18 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows the whole map in a HUD rectangle: the engine default minimap. Its positions are positions of its layer, which for the HUD is the
- * screen. The rectangle shows the map's bounds on the projected plane of the camera's
- * {@link WorldProjection} at their own aspect, as large as the rectangle allows and centred in it (the map area, {@link #getMapAreaLeft}), so the map
- * looks as in the world view (a square from above, a diamond twice as wide as high in the usual isometric projection); the rest of the rectangle
- * shows the theme's minimap background. It draws the terrain image of {@link TerrainColors} through the projection at the map area's size in
- * framebuffer pixels (uploaded at the first draw and again when the size changes), over it the local player's fog by tile as an image of the same
- * pixels (each pixel takes the fog of the tile under it, so explored ground shows dimmed and seen ground clear up to the tile's edge; uploaded again
- * when a tile's fog changes), the units the player sees as dots in their team colours, and the camera's shown area as an outline: the part of the
- * screen between the HUD's top and bottom rows ({@link #setViewInsets}), cut at the minimap's edges. A left press inside moves the camera's
- * centre to the pointed place and begins a drag in the client's {@link PointerCapture} that keeps moving it with the pointer until the left
- * release; as a {@link TargetPicker} it gives the map position under a layer position, so that a right press on the minimap
- * issues commands there. The theme's minimap background ({@link HudStyles#MINIMAP_BACKGROUND}) is drawn under the terrain and its border
- * ({@link HudStyles#MINIMAP_BORDER}) over everything.
+ * Shows the whole map in a HUD rectangle: the engine default minimap ({@link MinimapDisplay}). Its positions are positions of its layer, which for
+ * the HUD is the screen. The rectangle shows the map's bounds on the projected plane of the camera's {@link WorldProjection} at their own aspect, as
+ * large as the rectangle allows and centred in it (the map area, {@link #getMapAreaLeft}), so the map looks as in the world view (a square from
+ * above, a diamond twice as wide as high in the usual isometric projection); the rest of the rectangle shows the theme's minimap background. It draws
+ * the terrain image of {@link TerrainColors} through the projection at the map area's size in framebuffer pixels (uploaded at the first draw and
+ * again when the size changes), over it the local player's fog by tile as an image of the same pixels (each pixel takes the fog of the tile under it,
+ * so explored ground shows dimmed and seen ground clear up to the tile's edge; uploaded again when a tile's fog changes), the units the player sees
+ * as dots in their team colours, and the camera's shown area as an outline: the part of the screen between the HUD's top and bottom rows
+ * ({@link #setViewInsets}), cut at the minimap's edges. A left press inside moves the camera's centre to the pointed place and begins a drag in the
+ * client's {@link PointerCapture} that keeps moving it with the pointer until the left release; as a {@link TargetPicker} it gives the map position
+ * under a layer position, so that a right press on the minimap issues commands there. The theme's minimap background
+ * ({@link HudStyles#MINIMAP_BACKGROUND}) is drawn under the terrain and its border ({@link HudStyles#MINIMAP_BORDER}) over everything.
  * <p>
  * Pings ({@link #addPing}) mark world positions for a number of frames of a frame interval each ({@link #update}), at most a number of pings at
  * once, all three set at construction ({@link #DEFAULT_PING_SLOTS}, {@link #DEFAULT_PING_FRAMES} and {@link #DEFAULT_PING_FRAME_INTERVAL} by
@@ -50,7 +49,7 @@ import java.util.List;
  * Its look is the theme's {@link #SKIN}; the plain skin draws the terrain, fog, units, pings and camera outline this description names. A game's
  * skin draws its own terrain picture, for example from its tileset, into the same map area.
  */
-public final class Minimap extends Widget implements TargetPicker, AutoCloseable {
+public final class Minimap extends Widget implements MinimapDisplay, AutoCloseable {
     /**
      * The skin of the minimap: what it draws in its map area (terrain, fog, units, pings, camera outline).
      */
@@ -201,11 +200,28 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
     }
 
     /**
+     * @return the widget that shows the part in the HUD layer: the minimap itself
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this;
+    }
+
+    /**
+     * @return the width-to-height ratio of the map's bounds on the projected plane of the camera's projection, which the map area keeps
+     */
+    @Override
+    public float getMapAspect() {
+        return (this.camera.getBoundsRight() - this.camera.getBoundsLeft()) / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
+    }
+
+    /**
      * Sets the rows at the top and the bottom of the screen that the HUD covers: the camera outline shows the part of the screen between them.
      *
      * @param topInset    the covered rows at the top of the screen, in screen units
      * @param bottomInset the covered rows at the bottom of the screen, in screen units
      */
+    @Override
     public void setViewInsets(float topInset, float bottomInset) {
         this.topInset    = topInset;
         this.bottomInset = bottomInset;
@@ -283,6 +299,7 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
      * @param worldY the world y
      * @param color  the packed colour {@code 0xRRGGBBAA}
      */
+    @Override
     public void addPing(int worldX, int worldY, int color) {
         this.pings.add(worldX, worldY, color);
     }
@@ -303,6 +320,7 @@ public final class Minimap extends Widget implements TargetPicker, AutoCloseable
      *
      * @param milliseconds the time since the last frame
      */
+    @Override
     public void update(long milliseconds) {
         if (!this.pings.isAnyActive()) {
             this.pingTime = 0;

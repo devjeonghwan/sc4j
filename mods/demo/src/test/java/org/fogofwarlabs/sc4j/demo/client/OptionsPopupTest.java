@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
+import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
@@ -61,7 +62,9 @@ final class OptionsPopupTest {
     }
 
     private static float readKeySpeed(@NotNull DemoGameScreen screen) {
-        return Assertions.assertInstanceOf(ContinuousScrollRate.class, screen.getScreen().getCameraDriver().getScrollRate()).getKeySpeed();
+        StandardCameraDriver driver = Assertions.assertInstanceOf(StandardCameraDriver.class, screen.getScreen().getCameraDriver());
+
+        return Assertions.assertInstanceOf(ContinuousScrollRate.class, driver.getScrollRate()).getKeySpeed();
     }
 
     @Test

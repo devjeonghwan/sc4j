@@ -15,15 +15,17 @@ import java.util.List;
  * Holds the open {@link UiLayer}s of a client in front-to-back order, with the {@link PointerCapture} of the running pointer drag: the one place
  * of layering and modality for dialogs, popups, overlays and HUD parts.
  * <p>
- * Input goes first to the running drag of the pointer capture (a pointer move and a button release). A pointer move goes to the layer holding a
- * press, else to the first layer, top first, with a widget under the pointer or that is modal; every other layer hovers nothing. A press goes to
- * the first layer, top first, that takes it ({@link UiLayer#takesPointerAt}), a release to the layer holding a press, else like a press. Keys and
- * characters go to the top modal layer, which takes them all, else to the layers top first until one uses them. What no layer takes belongs to
- * what lies under the layers (the current scene). Opening a modal layer cancels the running drag.
+ * Input goes first to the running drag of the pointer capture (a pointer move and a button release). A pointer move goes to the first layer, top
+ * first, that holds a press, is modal or hovers a widget under the pointer ({@link UiLayer#findHoverAt}); every other layer hovers nothing. A
+ * press goes to the first layer, top first, that takes it ({@link UiLayer#takesPointerAt}), a release to the layer holding a press, else like a
+ * press. Keys and characters go to the top modal layer, which takes them all, else to the layers top first until one uses them. What no layer
+ * takes belongs to what lies under the layers (the current scene). Opening a modal layer cancels the running drag.
  * <p>
  * A client that runs its own input procedures on the layers asks where a pointer event goes by the same routing without dispatching it
  * ({@link #findPointerTarget}) and moves the hover as a pointer move does ({@link #hover}); a layer's press is its own ({@link UiLayer#press},
- * {@link UiLayer#release}).
+ * {@link UiLayer#release}). Such layers are routed by query only ({@link UiLayer#setDispatched}): an event the routing gives one of them is
+ * handed to no layer and belongs to what lies under the layers, where the client's procedures take it; a modal one still keeps the pointer and
+ * the keys from the layers under it.
  * <p>
  * The stack draws its layers from bottom to top, a modal layer over its theme's {@link UiLayer#MODAL_BACKDROP_COLOR} across the surface.
  * <p>
@@ -225,10 +227,12 @@ public final class UiLayerStack {
 
     /**
      * Finds where a pointer event at a point of the surface goes by the stack's routing and modality, without dispatching it: for a pointer move
-     * the layer holding a press, else the first layer, top first, with a widget under the point or that is modal; for a button press or a wheel
-     * movement the first layer, top first, that takes the press ({@link UiLayer#takesPointerAt}); for a button release the layer holding a press,
-     * else as for a press. A layer in a space of its own is asked at the point mapped into its space. The running drag of the pointer capture,
-     * which takes a pointer move and a button release first, is not asked ({@link #getPointerCapture()}).
+     * the first layer, top first, that holds a press, is modal or hovers a widget under the point ({@link UiLayer#findHoverAt}); for a button
+     * press or a wheel movement the first layer, top first, that takes the press ({@link UiLayer#takesPointerAt}); for a button release the layer
+     * holding a press, else as for a press. The widget is the one holding the layer's press, else the one under the point; for a pointer move the
+     * hovered one under the point, unless the layer holds a press and keeps its hover. A layer in a space of its own is asked at the point mapped
+     * into its space; a layer routed by query only is asked like any other. The running drag of the pointer capture, which takes a pointer move and
+     * a button release first, is not asked ({@link #getPointerCapture()}).
      *
      * @param type the type of the pointer event: a pointer move, a button press or release, or a wheel movement
      * @param x    the x on the surface
@@ -257,13 +261,18 @@ public final class UiLayerStack {
         float layerX = toSpaceX(target, x) - target.getX();
         float layerY = toSpaceY(target, y) - target.getY();
         Widget pressed = target.getPressed();
+        boolean hovering = type == InputEvent.Type.POINTER_MOVED && (pressed == null || target.isHoveringWhilePressed());
+
+        if (hovering) {
+            return new UiPointerTarget(target, target.findHoverAt(layerX, layerY), layerX, layerY);
+        }
 
         return new UiPointerTarget(target, pressed != null ? pressed : target.findWidgetAt(layerX, layerY), layerX, layerY);
     }
 
     /**
      * Moves the hover as a pointer move does, without dispatching the move: the target's layer hovers the target's widget unless it holds a
-     * press, and every other layer hovers nothing.
+     * press and keeps its hover ({@link UiLayer#isHoveringWhilePressed}), and every other layer hovers nothing.
      *
      * @param target the target of a pointer move ({@link #findPointerTarget} of {@link InputEvent.Type#POINTER_MOVED}), or {@code null} to
      *               hover nothing
@@ -279,14 +288,15 @@ public final class UiLayerStack {
 
         this.clearHovers(targetLayer);
 
-        if (!targetLayer.hasPressedWidget()) {
+        if (!targetLayer.hasPressedWidget() || targetLayer.isHoveringWhilePressed()) {
             targetLayer.setHovered(target.findWidget());
         }
     }
 
     /**
      * Handles an input event: the running drag first, then the layers as the class describes; a layer in a space of its own receives the
-     * pointer position mapped into its space.
+     * pointer position mapped into its space. An event the routing gives a layer routed by query only ({@link UiLayer#isDispatched}) is handed to
+     * no layer: it belongs to what lies under the layers, and the other layers' hovers are cleared as for any pointer move.
      *
      * @param event the event, positions on the surface
      * @return {@code true} if the drag or a layer took the event, {@code false} if it belongs to what lies under the layers
@@ -302,7 +312,7 @@ public final class UiLayerStack {
             case BUTTON_RELEASED -> {
                 UiLayer holder = this.findPressHolder();
 
-                yield holder != null ? holder.handleInput(toLayerEvent(holder, event)) : this.routePointer(event);
+                yield holder != null ? holder.isDispatched() && holder.handleInput(toLayerEvent(holder, event)) : this.routePointer(event);
             }
             case KEY_PRESSED, KEY_REPEATED, KEY_RELEASED, CHARACTER_TYPED -> this.routeKey(event);
         };
@@ -313,23 +323,22 @@ public final class UiLayerStack {
 
         this.clearHovers(target);
 
-        return target != null && (target.handleInput(toLayerEvent(target, event)) || target.isModal());
+        return target != null && target.isDispatched() && (target.handleInput(toLayerEvent(target, event)) || target.isModal());
     }
 
     private boolean routePointer(@NotNull InputEvent event) {
         UiLayer target = this.findPressLayer(event.getX(), event.getY());
 
-        return target != null && (target.handleInput(toLayerEvent(target, event)) || target.isModal());
+        return target != null && target.isDispatched() && (target.handleInput(toLayerEvent(target, event)) || target.isModal());
     }
 
     /**
-     * Finds the layer a pointer move goes to: the layer holding a press, else the first layer, top first, with a widget under the point or that
-     * is modal.
+     * Finds the layer a pointer move goes to: the first layer, top first, that holds a press, is modal or hovers a widget under the point.
      */
     private @Nullable UiLayer findMoveLayer(float x, float y) {
         for (UiLayer layer : this.layers) {
             if (layer.hasPressedWidget() || layer.isModal() ||
-                layer.findWidgetAt(toSpaceX(layer, x) - layer.getX(), toSpaceY(layer, y) - layer.getY()) != null) {
+                layer.findHoverAt(toSpaceX(layer, x) - layer.getX(), toSpaceY(layer, y) - layer.getY()) != null) {
                 return layer;
             }
         }
@@ -371,17 +380,25 @@ public final class UiLayerStack {
         }
     }
 
+    /**
+     * Routes a key or character: the top modal layer takes it (a modal layer routed by query only leaves it to what lies under the layers), else
+     * the dispatched layers top first until one uses it.
+     */
     private boolean routeKey(@NotNull InputEvent event) {
         UiLayer modal = this.getModal();
 
         if (modal != null) {
+            if (!modal.isDispatched()) {
+                return false;
+            }
+
             modal.handleInput(event);
 
             return true;
         }
 
         for (UiLayer layer : List.copyOf(this.layers)) {
-            if (layer.handleInput(event)) {
+            if (layer.isDispatched() && layer.handleInput(event)) {
                 return true;
             }
         }

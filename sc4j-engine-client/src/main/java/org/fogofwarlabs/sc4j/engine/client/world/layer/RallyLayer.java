@@ -60,6 +60,7 @@ public final class RallyLayer implements WorldLayer {
      *
      * @param theme the theme
      */
+    @Override
     public void setTheme(@NotNull Theme theme) {
         this.rallyColor  = theme.getColor(WorldStyles.RALLY_COLOR);
         this.markerColor = theme.getColor(WorldStyles.RALLY_MARKER_COLOR);

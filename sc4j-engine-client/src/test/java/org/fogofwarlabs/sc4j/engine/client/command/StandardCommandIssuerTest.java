@@ -32,13 +32,13 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Tests the command issuer, the input to command step: bound keys run actions, targeted actions wait for a left press on the map, right presses cancel or
- * issue the default action, Shift queues, nothing runs without a selection, and a shared targeting mode keeps an action that refuses its
- * target. On the skirmish map the translated commands reach the session's game: a local session's at the next tick through the local inputs, a
- * network session's over the engine lockstep session after the latency, and a session of the mod's own command path's only through its
+ * Tests the engine command issuer, the input to command step: bound keys run actions, targeted actions wait for a left press on the map, right
+ * presses cancel or issue the default action, Shift queues, nothing runs without a selection, and a shared targeting mode keeps an action that
+ * refuses its target. On the skirmish map the translated commands reach the session's game: a local session's at the next tick through the local
+ * inputs, a network session's over the engine lockstep session after the latency, and a session of the mod's own command path's only through its
  * inputs; a replay session gives the issuer no local player and no command sink.
  */
-final class CommandIssuerTest {
+final class StandardCommandIssuerTest {
     private static final int CAPACITY = 4;
     private static final int MAP_EDGE = 100;
     private static final float POINTER_X = 40;
@@ -104,8 +104,8 @@ final class CommandIssuerTest {
         List<String> issued = new ArrayList<>();
         KeyBindingTable<CommandAction> bindings = new KeyBindingTable<>();
         OrderedSelection selection = new OrderedSelection(CAPACITY);
-        CommandIssuer issuer = new CommandIssuer(new Player(0), new FailingSink(), selection, bindings,
-                                                             (x, y) -> y < MAP_EDGE ? CommandTarget.at((int) x, (int) y) : null);
+        CommandIssuer issuer = new StandardCommandIssuer(new Player(0), new FailingSink(), selection, bindings,
+                                                         (x, y) -> y < MAP_EDGE ? CommandTarget.at((int) x, (int) y) : null);
         RecordingAction stop = new RecordingAction("stop", false, issued);
         RecordingAction attack = new RecordingAction("attack", true, issued);
 
@@ -143,9 +143,9 @@ final class CommandIssuerTest {
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         TargetingMode targeting = new TargetingMode();
         Unit shown = new Unit(1);
-        CommandIssuer issuer = new CommandIssuer(new Player(0), new FailingSink(), selection, new KeyBindingTable<>(),
-                                                             (x, y) -> CommandTarget.at((int) x, (int) y, x < MAP_EDGE ? shown : null),
-                                                             targeting);
+        CommandIssuer issuer = new StandardCommandIssuer(new Player(0), new FailingSink(), selection, new KeyBindingTable<>(),
+                                                         (x, y) -> CommandTarget.at((int) x, (int) y, x < MAP_EDGE ? shown : null),
+                                                         targeting);
         CommandAction place = new CommandAction() {
             @Override
             public boolean isTargeted() {
@@ -181,8 +181,8 @@ final class CommandIssuerTest {
 
     @Test
     void get_default_action_and_get_refusal_listener_should_return_the_set_values() {
-        CommandIssuer issuer = new CommandIssuer(new Player(0), new FailingSink(), new OrderedSelection(CAPACITY), new KeyBindingTable<>(),
-                                                             (x, y) -> null);
+        CommandIssuer issuer = new StandardCommandIssuer(new Player(0), new FailingSink(), new OrderedSelection(CAPACITY), new KeyBindingTable<>(),
+                                                         (x, y) -> null);
         RecordingAction move = new RecordingAction("move", true, new ArrayList<>());
         Consumer<ActionVerdict> listener = refusal -> {
         };
@@ -216,8 +216,8 @@ final class CommandIssuerTest {
 
         OrderedSelection selection = new OrderedSelection(CAPACITY);
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
-        CommandIssuer issuer = new CommandIssuer(local, sink, selection, new KeyBindingTable<>(),
-                                                             (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y));
+        CommandIssuer issuer = new StandardCommandIssuer(local, sink, selection, new KeyBindingTable<>(),
+                                                         (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y));
 
         selection.select(scout);
         move.issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
@@ -280,7 +280,7 @@ final class CommandIssuerTest {
         Assertions.assertNotNull(scout);
 
         selection.select(scout);
-        move.issue(new CommandIssuer(local, sink, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
+        move.issue(new StandardCommandIssuer(local, sink, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
                    CommandTarget.at(TARGET_X, TARGET_Y), false);
 
         for (int tick = 0; tick < LATENCY_TURNS; tick++) {
@@ -314,14 +314,14 @@ final class CommandIssuerTest {
         Assertions.assertNotNull(scout);
 
         selection.select(scout);
-        move.issue(new CommandIssuer(local, outgoing, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
+        move.issue(new StandardCommandIssuer(local, outgoing, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
                    CommandTarget.at(TARGET_X, TARGET_Y), false);
         session.runTick();
 
         Assertions.assertEquals(1, outgoing.getQueuedCount(), "the simulation asks only the session's inputs");
         Assertions.assertNotSame(skirmish.getScenario().getMove(), view.getUnitView(scout).getOrderType());
 
-        move.issue(new CommandIssuer(local, turns, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
+        move.issue(new StandardCommandIssuer(local, turns, selection, new KeyBindingTable<>(), (x, y) -> CommandTarget.at(TARGET_X, TARGET_Y)),
                    CommandTarget.at(TARGET_X, TARGET_Y), false);
         session.runTick();
 

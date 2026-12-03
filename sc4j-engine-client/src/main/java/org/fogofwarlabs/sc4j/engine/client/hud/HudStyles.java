@@ -135,6 +135,14 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<Integer> WAITING_BAR_COLOR = StyleKey.of("hud-waiting-bar-color", 0x802018FF);
     /**
+     * The colour of the message lines over the world.
+     */
+    public static final @NotNull StyleKey<Integer> MESSAGE_COLOR = StyleKey.of("hud-message-color", 0xF0E6C8FF);
+    /**
+     * The colour of the status line over the world, for example the game time and the speed.
+     */
+    public static final @NotNull StyleKey<Integer> STATUS_COLOR = StyleKey.of("hud-status-color", 0xC8D2DCFF);
+    /**
      * The width of the console's region for a queue panel in logical units, at most half the room between the minimap and the command card.
      */
     public static final @NotNull StyleKey<Float> QUEUE_PANEL_WIDTH = StyleKey.of("hud-queue-panel-width", 268f);

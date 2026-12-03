@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -19,7 +18,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.ProductionView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -37,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tests the queue panel hosted in the engine game screen's console: it shows the queue of the one selected producer of the local player, a
@@ -184,15 +181,14 @@ final class ProductionQueuePanelTest {
         production.enqueueUnit(keep, content.getKeeper());
         production.enqueueUnit(keep, content.getKeeper());
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
-                                                                  type -> type.getId().getName(), screen.getHud().getTexts());
+                                                                  type -> type.getId().getName(), screen.getTexts());
 
             HudLayer hud = screen.getHud();
             CancelAction cancel = new CancelAction(game, new CancelProductionCommandType(CANCEL_ID), null);
 
-            screen.getHud().setQueuePanel(panel);
+            screen.getHud().setQueueDisplay(panel);
             panel.setCancelAction(cancel);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
@@ -201,10 +197,13 @@ final class ProductionQueuePanelTest {
             Assertions.assertNull(panel.findShownUnit(), "nothing is selected");
             Assertions.assertFalse(panel.isShown());
             Assertions.assertEquals(0, panel.getWidth(), "the console has no queue region");
-            Assertions.assertEquals(hud.getSelectionPanel().getX() + hud.getSelectionPanel().getWidth() + StandardHudLayout.SECTION_GAP,
-                                    hud.getCommandCard().getX(), "the selection panel takes the queue's region");
+            SelectionPanel selectionPanel = Assertions.assertInstanceOf(SelectionPanel.class, hud.getSelectionDisplay());
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.getCommandDisplay());
 
-            screen.getSelection().select(keep);
+            Assertions.assertEquals(selectionPanel.getX() + selectionPanel.getWidth() + StandardHudLayout.SECTION_GAP, card.getX(),
+                                    "the selection panel takes the queue's region");
+
+            SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             UnitView shown = panel.findShownUnit();
@@ -236,7 +235,7 @@ final class ProductionQueuePanelTest {
             Assertions.assertEquals(GOLD - 2 * KEEPER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()),
                                     "the full cost comes back");
 
-            screen.getSelection().clear();
+            SkirmishSessionScenario.getOrderedSelection(screen).clear();
 
             Assertions.assertNull(panel.findShownUnit());
             Assertions.assertFalse(panel.isVisible(), "a panel without a shown queue is hidden");
@@ -270,14 +269,13 @@ final class ProductionQueuePanelTest {
 
         Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
-                                                                  type -> type.getId().getName(), screen.getHud().getTexts());
+                                                                  type -> type.getId().getName(), screen.getTexts());
 
             screen.setTheme(Theme.builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
-            screen.getHud().setQueuePanel(panel);
-            screen.getSelection().select(keep);
+            screen.getHud().setQueueDisplay(panel);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             float[] firstSlot = findSlot(screen, panel, 0);
@@ -287,7 +285,7 @@ final class ProductionQueuePanelTest {
             Assertions.assertTrue(queueSlot >= SMALLEST_SLOT, "a queue slot is " + queueSlot + " wide in a narrow panel");
             Assertions.assertTrue(thirdSlot[1] > firstSlot[3], "the slots wrap into rows");
 
-            screen.getSelection().select(building);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(building);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             float[] constructionSlot = findSlot(screen, panel, 0);
@@ -319,14 +317,13 @@ final class ProductionQueuePanelTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
-        try (GameScreen screen = new GameScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont(), new SquareProjection(),
-                                                new TerrainColors(), type -> type.getId().getName(), Locale.ENGLISH)) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
-                                                                  type -> type.getId().getName(), screen.getHud().getTexts());
+                                                                  type -> type.getId().getName(), screen.getTexts());
 
-            screen.getHud().setQueuePanel(panel);
+            screen.getHud().setQueueDisplay(panel);
             screen.setListener(listener);
-            screen.getSelection().select(keep);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             production.enqueueUnit(keep, content.getKeeper());
             session.runTick();
             screen.update(0);

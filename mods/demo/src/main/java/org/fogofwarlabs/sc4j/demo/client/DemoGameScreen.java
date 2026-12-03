@@ -4,13 +4,17 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
+import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
+import org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay;
+import org.fogofwarlabs.sc4j.engine.client.hud.MessagePanel;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
+import org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
@@ -20,7 +24,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -43,8 +46,9 @@ import java.util.List;
  * Shows a demo game on the engine {@link GameScreen}: the map's diamond tileset and the units' sprites in the demo's isometric projection over the
  * demo's dark backdrop beyond the map's edge ({@link DemoSkin#getBackdrop}), the engine HUD in the skin of the local player's faction (the followed
  * player's faction in a replay) with the demo's cursors and the engine production queue panel in the console's queue region, the texts of the current
- * orders in the selection panel ({@link #createOrderTexts}), a building that waits for its site drawn as the ghost of its sprite, the camera
- * scrolling at the speed of the options, and over it the console with the latest messages and a status line. A message shows for
+ * orders in the selection panel ({@link #createOrderTexts}), a building that waits for its site drawn as the ghost of its sprite, the engine camera
+ * driver scrolling at the speed of the options, and over the world the HUD's message display with the console's latest messages and a status
+ * line. A message shows for
  * {@value #MESSAGE_SHOWN_MILLISECONDS} milliseconds and fades out over {@value #MESSAGE_FADE_MILLISECONDS}. A pressed HUD button plays the click
  * sound, units the player selects their selection sound, a refused action and a producer that starts waiting for supply the refusal sound and its
  * message. Enter opens the console's typed line; a line starting with {@code /} runs one of the screen's slash commands ({@code /help} lists them),
@@ -70,9 +74,6 @@ public final class DemoGameScreen implements AutoCloseable {
     private static final @NotNull String BUILDING = "Building";
     private static final int PAGE_LINES = 8;
     private static final int MESSAGE_LINES = 8;
-    private static final int TEXT_COLOR = 0xF0E6C8FF;
-    private static final int STATUS_COLOR = 0xC8D2DCFF;
-    private static final float MARGIN = 8;
     private static final float HALF = 2;
 
     /**
@@ -202,6 +203,9 @@ public final class DemoGameScreen implements AutoCloseable {
         DetailSet<TileGraphics> tiles = DemoWorldUtils.loadTileGraphics(demo.getContent(), map);
         WorldProjection projection = DemoWorldUtils.createProjection(map, tiles);
         UiLayerStack layers = demo.getClient().getLayers();
+        ContinuousScrollRate rate = new ContinuousScrollRate();
+
+        demo.getOptions().applyTo(rate);
 
         this.session = session;
         this.view    = view;
@@ -211,29 +215,37 @@ public final class DemoGameScreen implements AutoCloseable {
         this.terrain     = DemoWorldUtils.createTerrainLayer(canvas, view, demo.getContent(), map, tiles);
         this.units       = new UnitSpriteLayer(canvas, view, demo.getSprites().getVisuals());
         this.projectiles = new ProjectileSpriteLayer(canvas, view, demo.getSprites().getVisuals(), demo.getSprites()::findImpact);
-        this.screen      = new GameScreen(session, view, canvas, layers, demo.getFont(), projection, new TerrainColors(), this.terrain, viewport -> {
-            this.units.draw(viewport);
-            this.projectiles.draw(viewport);
-        }, DemoClient::getName, demo.getLocale());
+        this.screen      = new GameScreen.Builder(session, view, canvas, layers, demo.getFont(), projection, DemoClient::getName, demo.getLocale())
+                .setTerrainLayer(this.terrain)
+                .setUnitLayer(viewport -> {
+                    this.units.draw(viewport);
+                    this.projectiles.draw(viewport);
+                })
+                .setCameraDriver(context -> new StandardCameraDriver(context.getCamera(), rate, StandardCameraDriver.createDefaultBindings()))
+                .build();
         this.queuePanel  = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getIssuer(), demo.getFont(), DemoClient::getName,
-                                                    this.screen.getHud().getTexts());
+                                                    this.screen.getTexts());
         this.commands    = new ConsoleCommandRegistry(PAGE_LINES);
         this.console     = new Console(this.commands, this::addMessage, MESSAGE_LINES);
-        this.scrollRate  = new ContinuousScrollRate();
+        this.scrollRate  = rate;
 
         this.centered = false;
+
+        SelectionDisplay selectionDisplay = this.screen.getHud().getSelectionDisplay();
 
         this.console.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
         this.screen.setThemes(demo.getSkin().getHudThemes());
         this.screen.setBackdrop(demo.getSkin().getBackdrop());
-        this.screen.getHud().setQueuePanel(this.queuePanel);
+        this.screen.getHud().setQueueDisplay(this.queuePanel);
+        this.screen.getHud().setMessageDisplay(new MessagePanel(this.console, this.font));
         this.screen.setCursor(demo.getSkin().getCursor());
         this.screen.getPlacement().setGhost(this.units);
-        this.screen.getHud().getSelectionPanel().setOrderTexts(createOrderTexts(demo.getContent().getOrders()));
-        demo.getOptions().applyTo(this.scrollRate);
-        this.screen.getCameraDriver().setScrollRate(this.scrollRate);
         this.screen.setListener(new Feedback(demo.getSounds(), this.console, view, session.getGame().getContent().getTable(UnitType.KIND)));
         this.screen.registerCommands(this.commands);
+
+        if (selectionDisplay != null) {
+            selectionDisplay.setOrderTexts(createOrderTexts(demo.getContent().getOrders()));
+        }
     }
 
     /**
@@ -297,18 +309,17 @@ public final class DemoGameScreen implements AutoCloseable {
     }
 
     /**
-     * Updates the screen for the time since the last frame: the game screen and the messages' fading.
+     * Updates the screen for the time since the last frame: the game screen, whose message display moves the messages' fading on.
      *
      * @param milliseconds the time since the last frame
      */
     public void update(long milliseconds) {
         this.screen.update(milliseconds);
-        this.console.update(milliseconds);
     }
 
     /**
-     * Draws the screen on a canvas that has begun: the game screen, the status line at the top right, and the messages and the typed line
-     * below it.
+     * Draws the screen on a canvas that has begun: the game screen with the status line at the top right of its message display, and the
+     * messages and the typed line below it.
      *
      * @param canvas the canvas
      * @param status the status line
@@ -317,6 +328,7 @@ public final class DemoGameScreen implements AutoCloseable {
     public void draw(@NotNull Canvas canvas, @NotNull String status) throws IOException {
         int width = canvas.getWidth();
         int height = canvas.getHeight();
+        MessageDisplay messages = this.screen.getHud().getMessageDisplay();
 
         if (!this.centered) {
             this.centered = true;
@@ -324,12 +336,11 @@ public final class DemoGameScreen implements AutoCloseable {
             this.centerOnStart();
         }
 
+        if (messages != null) {
+            messages.setStatus(status);
+        }
+
         this.screen.drawContent(width, height);
-
-        float top = this.screen.getHud().getViewTop() + MARGIN;
-
-        this.console.draw(canvas, this.font, MARGIN, top + this.font.getLineHeight(), TEXT_COLOR);
-        this.font.draw(canvas, status, width - MARGIN - this.font.measure(status), top, STATUS_COLOR);
     }
 
     /**

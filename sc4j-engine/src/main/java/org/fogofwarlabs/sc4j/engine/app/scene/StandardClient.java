@@ -9,13 +9,11 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
 
 /**
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
@@ -136,44 +134,29 @@ public final class StandardClient implements AutoCloseable {
      * @return the recording, or {@code null} if the run has no replay format or its first one records no games
      */
     public @Nullable GameRecording createRecording(@NotNull Game game) {
-        GameFileFormat<?> format = this.findReplayFormat();
+        GameFileFormat<?> format = this.client.getRun().findRecordingFormat();
 
         return format != null ? format.createRecording(game, CHECKPOINT_INTERVAL) : null;
     }
 
     /**
-     * Stores a recorded replay in the mod's replay folder, named with the file name extension of the run's first replay format.
+     * Stores a recorded replay in the mod's replay folder, named with the file name extension of the run's first replay format
+     * ({@link ModRun#writeReplay}).
      *
      * @param recording the recording of the replay, created by {@link #createRecording}
      * @param seed      the game's seed, which names the file
      * @return the replay's file name, or an empty text if it cannot be stored
      */
     public @NotNull String storeReplay(@NotNull GameRecording recording, long seed) {
-        GameFileFormat<?> format = this.findReplayFormat();
-
-        if (format == null) {
-            return "";
-        }
-
-        String name = REPLAY_PREFIX + seed + "." + format.getFileExtension();
-        Path file = this.client.getRun().getContext().getFiles().getReplaysDirectory().resolve(name);
+        String baseName = REPLAY_PREFIX + seed;
 
         try {
-            Files.createDirectories(file.getParent());
-            Files.write(file, recording.write());
+            return this.client.getRun().writeReplay(recording, baseName);
         } catch (IOException exception) {
-            LOGGER.warning("REPLAY NOT STORED: {0} ({1})", file, exception.getMessage());
+            LOGGER.warning("REPLAY NOT STORED: {0} ({1})", baseName, exception.getMessage());
 
             return "";
         }
-
-        return name;
-    }
-
-    private @Nullable GameFileFormat<?> findReplayFormat() {
-        List<GameFileFormat<?>> formats = this.client.getRun().getReplayFormats();
-
-        return formats.isEmpty() ? null : formats.getFirst();
     }
 
     /**

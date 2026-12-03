@@ -4,14 +4,19 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Colours the terrain of a map for the engine default world view and minimap, one colour per tile: walkable ground has the colour of its
+ * Colours the terrain of a game for the engine default world view and minimap, one colour per tile: walkable ground has the colour of its
  * elevation level (levels above the last colour use the last), ground units cannot stand on an unwalkable tile, which has the obstacle colour.
- * A tile takes the walk cell at its centre. Colours are packed {@code 0xAARRGGBB}, as the resource model stores pixels, except the draw
- * colours of {@link #getDrawColor}. The terrain image of the minimap shows the map through the client's projection.
+ * A tile takes the walk cell at its centre, so its colour follows the elevation and ground passability layers of the game's terrain
+ * ({@link #getColorLayers}). Colours are packed {@code 0xAARRGGBB}, as the resource model stores pixels, except the draw colours of
+ * {@link #getDrawColor}. The terrain image of the minimap shows the map through the client's projection.
  */
 public final class TerrainColors {
     private static final int @NotNull [] DEFAULT_GROUND_COLORS = {0xFF4A6B2F, 0xFF6B7D3A, 0xFF8C8A4F};
@@ -31,7 +36,7 @@ public final class TerrainColors {
      * @return the tile indexes, row-major, top row first
      * @throws IllegalArgumentException if a dimension is not positive
      */
-    public static int @NotNull [] findPixelTiles(@NotNull TerrainGrid terrain, @NotNull WorldProjection projection, int width, int height) {
+    public static int @NotNull [] findPixelTiles(@NotNull GameTerrain terrain, @NotNull WorldProjection projection, int width, int height) {
         if (width <= 0 || height <= 0) {
             throw Exceptions.newIllegalArgumentException("Invalid image size {0}x{1}", width, height);
         }
@@ -89,6 +94,23 @@ public final class TerrainColors {
     }
 
     /**
+     * Returns the layers of a terrain the colours are computed from: the elevations and, if the terrain has one, the ground passability.
+     *
+     * @param terrain the terrain
+     * @return the keys of the layers
+     */
+    public @NotNull List<@NotNull TerrainLayerKey> getColorLayers(@NotNull GameTerrain terrain) {
+        List<TerrainLayerKey> keys = new ArrayList<>(List.of(TerrainLayerKey.ELEVATION));
+        TerrainLayerKey ground = terrain.getMapTerrain().findPassabilityKey(MovementLayer.GROUND);
+
+        if (ground != null) {
+            keys.add(ground);
+        }
+
+        return keys;
+    }
+
+    /**
      * Returns the colour of one tile.
      *
      * @param terrain the terrain
@@ -96,7 +118,7 @@ public final class TerrainColors {
      * @param tileY   the vertical tile
      * @return the colour, packed {@code 0xAARRGGBB}
      */
-    public int getColor(@NotNull TerrainGrid terrain, int tileX, int tileY) {
+    public int getColor(@NotNull GameTerrain terrain, int tileX, int tileY) {
         GridTopology tiles = terrain.getTileGrid();
         GridTopology walkCells = terrain.getWalkGrid();
         int centerX = tiles.getCenterX(tileX, tileY);
@@ -119,7 +141,7 @@ public final class TerrainColors {
      * @param tileY   the vertical tile
      * @return the colour, packed {@code 0xRRGGBBAA}
      */
-    public int getDrawColor(@NotNull TerrainGrid terrain, int tileX, int tileY) {
+    public int getDrawColor(@NotNull GameTerrain terrain, int tileX, int tileY) {
         int color = this.getColor(terrain, tileX, tileY);
 
         return color << Byte.SIZE | color >>> ALPHA_SHIFT;
@@ -132,7 +154,7 @@ public final class TerrainColors {
      * @param projection the projection the image shows the map in
      * @return the width in pixels, at least {@code 1}
      */
-    public int getImageWidth(@NotNull TerrainGrid terrain, @NotNull WorldProjection projection) {
+    public int getImageWidth(@NotNull GameTerrain terrain, @NotNull WorldProjection projection) {
         GridTopology tiles = terrain.getTileGrid();
         float width = projection.getProjectedRight(tiles.getWorldWidth(), tiles.getWorldHeight()) -
                       projection.getProjectedLeft(tiles.getWorldWidth(), tiles.getWorldHeight());
@@ -147,7 +169,7 @@ public final class TerrainColors {
      * @param projection the projection the image shows the map in
      * @return the height in pixels, at least {@code 1}
      */
-    public int getImageHeight(@NotNull TerrainGrid terrain, @NotNull WorldProjection projection) {
+    public int getImageHeight(@NotNull GameTerrain terrain, @NotNull WorldProjection projection) {
         GridTopology tiles = terrain.getTileGrid();
         float height = projection.getProjectedBottom(tiles.getWorldWidth(), tiles.getWorldHeight()) -
                        projection.getProjectedTop(tiles.getWorldWidth(), tiles.getWorldHeight());
@@ -164,7 +186,7 @@ public final class TerrainColors {
      * @param projection the projection the image shows the map in
      * @return the pixels, packed {@code 0xAARRGGBB}
      */
-    public int @NotNull [] createImage(@NotNull TerrainGrid terrain, @NotNull WorldProjection projection) {
+    public int @NotNull [] createImage(@NotNull GameTerrain terrain, @NotNull WorldProjection projection) {
         return this.createImage(terrain, projection, this.getImageWidth(terrain, projection), this.getImageHeight(terrain, projection));
     }
 
@@ -179,7 +201,7 @@ public final class TerrainColors {
      * @return the pixels, packed {@code 0xAARRGGBB}
      * @throws IllegalArgumentException if a dimension is not positive
      */
-    public int @NotNull [] createImage(@NotNull TerrainGrid terrain, @NotNull WorldProjection projection, int width, int height) {
+    public int @NotNull [] createImage(@NotNull GameTerrain terrain, @NotNull WorldProjection projection, int width, int height) {
         GridTopology tiles = terrain.getTileGrid();
         int[] pixelTiles = findPixelTiles(terrain, projection, width, height);
         int[] colors = new int[pixelTiles.length];

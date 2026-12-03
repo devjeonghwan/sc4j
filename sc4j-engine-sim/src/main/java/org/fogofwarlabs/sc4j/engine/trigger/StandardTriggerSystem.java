@@ -37,12 +37,15 @@ import java.util.List;
  * a slot in definition order; a trigger for all players runs for every setup slot that is not {@link ControllerKind#NEUTRAL}. The running triggers
  * are {@link StandardRunningTrigger}s, or the game's own over the execution state in its memory ({@link Builder#setRunningTriggerFactory}). The
  * phase runs in the running ticks whose game time is a multiple of the interval ({@link #getSchedule()}): it counts the timers
- * ({@link TriggerTimers}: the standard timers of the builder's count, or the game's own ones, {@link Builder#setTimers}) and the waits of waiting
- * triggers down by the interval, then runs every running trigger in that order whose player still plays in the outcome of the game
- * ({@link GameOutcome}, {@link PlayerOutcome#PLAYING}) and that is not done. A trigger that does not resume at an action tests its conditions in
- * list order up to the first that does not hold; then it runs its actions from the action it resumes at, in list order, up to the first that does
- * not finish, where the next run resumes. A trigger whose actions all finished starts over with its conditions if it repeats, and is done
- * otherwise. The conditions and actions are read from the trigger's records on every run ({@link TriggerRecords}), so records the game changes
+ * ({@link TriggerTimers}: the standard timers of the builder's count, or the game's own ones, {@link Builder#setTimers}) down by the interval,
+ * counts every wait of the running triggers ({@link RunningTrigger#getWait()}) down once by the time of the interval in the wait unit
+ * ({@link TriggerContext#getWaitCountdown()}: ticks, or the game's own unit, {@link Builder#setWaitUnit}), a wait that several running triggers
+ * share once for all of them, then runs every running trigger in that order whose player still plays in the outcome of the game
+ * ({@link GameOutcome}, {@link PlayerOutcome#PLAYING}) and that is not done. A trigger whose actions do not run
+ * ({@link RunningTrigger#isRunningActions()}) tests its conditions in list order up to the first that does not hold; once they all hold, its
+ * actions run. A trigger whose actions run runs them from the action it resumes at, in list order, up to the first that does not finish, where
+ * the next run resumes without testing the conditions, also at the first action. A trigger whose actions all finished starts over with its
+ * conditions if it repeats, and is done otherwise. The conditions and actions are read from the trigger's records on every run ({@link TriggerRecords}), so records the game changes
  * while it runs take effect at once; the execution state is read from the running trigger on every run, so a change the game writes into its own
  * running triggers takes effect at once too.
  * <p>
@@ -51,7 +54,8 @@ import java.util.List;
  * <p>
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
  * timers and the running triggers in run order are mixed into the state hash when they are a {@link StateHashContributor}, and snapshotted when
- * they are a {@link SnapshotContributor} (the standard ones are both); the game's own timers and running triggers are covered by the game's state.
+ * they are a {@link SnapshotContributor} (the standard ones are both, with their own waits); the game's own timers, running triggers and waits
+ * are covered by the game's state.
  */
 public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
@@ -65,7 +69,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
                                                                                       HookComposition.EVERY_IN_ORDER);
 
     /**
-     * Builds {@link StandardTriggerSystem} instances: the triggers, the interval, the timers and the running triggers.
+     * Builds {@link StandardTriggerSystem} instances: the triggers, the interval, the timers, the wait unit and the running triggers.
      */
     public static final class Builder {
         private final @NotNull List<@NotNull Trigger> triggers;
@@ -73,11 +77,12 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         private int interval;
         private int timerCount;
         private @Nullable TriggerTimers timers;
+        private @NotNull TriggerWaitUnit waitUnit;
         private @NotNull RunningTriggerFactory runningTriggerFactory;
 
         /**
-         * Creates a {@link Builder} instance without triggers that runs every tick with {@value #DEFAULT_TIMER_COUNT} standard timers and
-         * {@link StandardRunningTrigger}s.
+         * Creates a {@link Builder} instance without triggers that runs every tick with {@value #DEFAULT_TIMER_COUNT} standard timers, waits in
+         * ticks ({@link TriggerWaitUnit#TICKS}) and {@link StandardRunningTrigger}s.
          */
         public Builder() {
             this.triggers = new ArrayList<>();
@@ -85,6 +90,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
             this.interval              = 1;
             this.timerCount            = DEFAULT_TIMER_COUNT;
             this.timers                = null;
+            this.waitUnit              = TriggerWaitUnit.TICKS;
             this.runningTriggerFactory = (trigger, triggerIndex, player) -> new StandardRunningTrigger(trigger, player);
         }
 
@@ -161,6 +167,19 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
+         * Sets the wait unit of the triggers: the time the system counts the waits down by in each update is the time of its interval in that
+         * unit ({@link TriggerContext#getWaitCountdown()}), and the wait actions' times and the remaining waits are in it.
+         *
+         * @param waitUnit converts the ticks of the interval into the time of an update
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setWaitUnit(@NotNull TriggerWaitUnit waitUnit) {
+            this.waitUnit = waitUnit;
+
+            return this;
+        }
+
+        /**
          * Sets how the system of the one game whose system this builder builds creates the running trigger of each trigger and player, in place
          * of {@link StandardRunningTrigger}s: for example running triggers over the execution flags, action cursor and wait that live in the
          * game's own memory. The system reads and writes their state on every run and hashes and snapshots a running trigger only when it is a
@@ -186,18 +205,23 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Carries the game, the current player, the timers and the message hooks to the conditions and actions; it is also the messages service
-     * of the context.
+     * Carries the game, the current player, the wait countdown, the timers and the message hooks to the conditions and actions; it is also the
+     * messages service of the context.
      */
     private static final class Context implements TriggerContext, TriggerMessages {
         private final @NotNull Game game;
+        private final int interval;
+        private final @NotNull TriggerWaitUnit waitUnit;
         private final @NotNull TriggerTimers timers;
         private final @NotNull HookList<TriggerMessageHook> messageHooks;
 
         private @Nullable Player currentPlayer;
 
-        private Context(@NotNull Game game, @NotNull TriggerTimers timers, @NotNull HookList<TriggerMessageHook> messageHooks) {
+        private Context(@NotNull Game game, int interval, @NotNull TriggerWaitUnit waitUnit, @NotNull TriggerTimers timers,
+                        @NotNull HookList<TriggerMessageHook> messageHooks) {
             this.game         = game;
+            this.interval     = interval;
+            this.waitUnit     = waitUnit;
             this.timers       = timers;
             this.messageHooks = messageHooks;
 
@@ -222,6 +246,22 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
         private void setCurrentPlayer(@Nullable Player currentPlayer) {
             this.currentPlayer = currentPlayer;
+        }
+
+        /**
+         * Returns the time by which the trigger system counts the waits of its running triggers down in the update that runs ({@link TriggerWait}),
+         * in the wait unit of its triggers: the unit of the wait actions' times
+         * ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}) and of the remaining waits. A game whose waits count another unit than
+         * ticks gives the time of an update in its unit, which may change from one update to the next, such as the duration of a tick at the
+         * game speed.
+         * <p>
+         * Returns the time of the system's interval in its wait unit ({@link Builder#setWaitUnit}), converted at every call.
+         *
+         * @return the time of the update, in the wait unit
+         */
+        @Override
+        public int getWaitCountdown() {
+            return this.waitUnit.convertTicks(this.game, this.interval);
         }
 
 
@@ -275,24 +315,28 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
     private final @NotNull List<@NotNull Trigger> triggers;
     private final int interval;
+    private final @NotNull TriggerWaitUnit waitUnit;
 
     private final @NotNull TriggerTimers timers;
     private final @NotNull RunningTriggerFactory runningTriggerFactory;
 
     private @Nullable Context context;
     private @NotNull RunningTrigger @NotNull [] running;
+    private @NotNull TriggerWait @NotNull [] waits;
 
     private StandardTriggerSystem(@NotNull Builder builder) {
         TriggerTimers builderTimers = builder.timers;
 
         this.triggers = List.copyOf(builder.triggers);
         this.interval = builder.interval;
+        this.waitUnit = builder.waitUnit;
 
         this.timers                = builderTimers != null ? builderTimers : new StandardTriggerTimers(builder.timerCount);
         this.runningTriggerFactory = builder.runningTriggerFactory;
 
         this.context = null;
         this.running = new RunningTrigger[0];
+        this.waits   = new TriggerWait[0];
     }
 
     /**
@@ -321,15 +365,18 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the context with the message hooks and the running triggers in run order, each with the builder's running trigger factory.
+     * Creates the context with the message hooks and the running triggers in run order, each with the builder's running trigger factory, and
+     * takes their waits, each wait once in the order of its first running trigger; a wait is told from the waits taken before by identity,
+     * searched from the last taken, so the waits that the triggers of one owner share next to each other are found at once.
      *
      * @param game the game
      */
     @Override
     public void attach(@NotNull Game game) {
         List<RunningTrigger> created = new ArrayList<>();
+        List<TriggerWait> createdWaits = new ArrayList<>();
 
-        this.context = new Context(game, this.timers, game.getHooks(MESSAGE));
+        this.context = new Context(game, this.interval, this.waitUnit, this.timers, game.getHooks(MESSAGE));
 
         for (Player player : game.getPlayers()) {
             PlayerSlot slot = game.findSlot(player);
@@ -347,14 +394,28 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
             }
         }
 
+        for (RunningTrigger trigger : created) {
+            TriggerWait wait = trigger.getWait();
+            int taken = createdWaits.size() - 1;
+
+            while (taken >= 0 && createdWaits.get(taken) != wait) {
+                taken--;
+            }
+
+            if (taken < 0) {
+                createdWaits.add(wait);
+            }
+        }
+
         this.running = created.toArray(new RunningTrigger[0]);
+        this.waits   = createdWaits.toArray(new TriggerWait[0]);
     }
 
     /**
      * Evaluates the triggers of the current tick.
      * <p>
-     * Counts the timers and waits down by the interval and runs the triggers, as the class description says; the schedule runs it in the ticks
-     * of the interval ({@link #getSchedule()}).
+     * Counts the timers down by the interval and every wait once by the context's wait countdown and runs the triggers, as the class description
+     * says; the schedule runs it in the ticks of the interval ({@link #getSchedule()}).
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -363,13 +424,12 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     public void run(@NotNull Game game) {
         Context attachedContext = requireAttached(this.context);
         GameOutcome outcome = game.getOutcome();
+        int waitCountdown = attachedContext.getWaitCountdown();
 
         this.timers.countDown(this.interval);
 
-        for (RunningTrigger trigger : this.running) {
-            if (trigger.isWaiting()) {
-                trigger.setWait(true, Math.max(0, trigger.getWaitRemaining() - this.interval));
-            }
+        for (TriggerWait wait : this.waits) {
+            wait.countDown(waitCountdown);
         }
 
         for (RunningTrigger trigger : this.running) {
@@ -447,12 +507,14 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     private void runTrigger(@NotNull Context attachedContext, @NotNull RunningTrigger running) {
         TriggerRecords records = running.getTrigger().getRecords();
 
-        if (running.getActionIndex() == 0 && !running.isWaiting()) {
+        if (!running.isRunningActions()) {
             for (int index = 0; index < records.getConditionCount(); index++) {
                 if (!records.getCondition(index).test(attachedContext)) {
                     return;
                 }
             }
+
+            running.setRunningActions(true);
         }
 
         for (int index = running.getActionIndex(); index < records.getActionCount(); index++) {
@@ -464,6 +526,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         running.setActionIndex(0);
+        running.setRunningActions(false);
         running.setDone(!running.isRepeating());
     }
 }

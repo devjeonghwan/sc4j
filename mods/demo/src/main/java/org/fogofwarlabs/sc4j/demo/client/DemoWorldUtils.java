@@ -19,8 +19,8 @@ import java.io.IOException;
 
 /**
  * Creates the world view parts of a demo game: the demo selects the engine {@link IsometricProjection}, whose diamond is the size of the tile
- * pictures of the map's tileset in the pack, and draws the terrain with the engine {@link TilesetLayer} over the map's tile codes. The pack
- * and the maps stay free of projection data: a tileset only states its tile size and shape.
+ * pictures of the map's tileset in the pack, and draws the terrain with the engine {@link TilesetLayer} over the tile codes of the game's
+ * terrain, so a tile the game changes shows. The pack and the maps stay free of projection data: a tileset only states its tile size and shape.
  */
 public final class DemoWorldUtils {
     /**
@@ -49,7 +49,7 @@ public final class DemoWorldUtils {
     }
 
     /**
-     * Creates the terrain layer of the demo's world view: the map's tileset pictures over its tile codes.
+     * Creates the terrain layer of the demo's world view: the map's tileset pictures over the tile codes of the game's terrain.
      *
      * @param canvas  the canvas the layer draws on
      * @param view    the game view
@@ -61,10 +61,9 @@ public final class DemoWorldUtils {
      */
     public static @NotNull TilesetLayer createTerrainLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull DemoContent content,
                                                            @NotNull MapModel map, @NotNull DetailSet<TileGraphics> tiles) throws IOException {
-        StandardMapData data = map.get(StandardMapData.KEY);
+        String tileset = map.get(StandardMapData.KEY).getTilesetName();
 
-        return new TilesetLayer(canvas, view, tiles, content.getPack().load(ResourceTypes.TILESET_LEGEND, ResourceKey.of(data.getTilesetName())),
-                                data.getTileCodes());
+        return new TilesetLayer(canvas, view, tiles, content.getPack().load(ResourceTypes.TILESET_LEGEND, ResourceKey.of(tileset)));
     }
 
     private DemoWorldUtils() {

@@ -10,7 +10,8 @@ import java.util.List;
 
 /**
  * Holds the data of the engine map format beyond the engine map model, the map's extension under {@link #KEY}: the name of the tileset graphics,
- * the tile codes of the terrain, the named locations and the triggers of the map, the victory rule's first. The slot of the neutral player that
+ * the named locations and the triggers of the map, the victory rule's first. The tile codes of the terrain are the values of its tile layer
+ * ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey#TILE}). The slot of the neutral player that
  * owns the resources is a neutral slot of the map model ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#getNeutralSlots()}).
  */
 public final class StandardMapData {
@@ -20,7 +21,6 @@ public final class StandardMapData {
     public static final @NotNull MapDataKey<StandardMapData> KEY = MapDataKey.of("sc4j:standard-map-data", StandardMapData.class);
 
     private final @NotNull String tilesetName;
-    private final @NotNull TileCodeGrid tileCodes;
     private final @NotNull List<@NotNull RectangleRegion> locations;
     private final @NotNull List<@NotNull Trigger> triggers;
 
@@ -28,14 +28,11 @@ public final class StandardMapData {
      * Creates a {@link StandardMapData} instance.
      *
      * @param tilesetName the name of the tileset graphics, which the mod's data pack resolves
-     * @param tileCodes   the tile code of every tile
      * @param locations   the named locations in map order, copied
      * @param triggers    the triggers in map order, copied
      */
-    public StandardMapData(@NotNull String tilesetName, @NotNull TileCodeGrid tileCodes, @NotNull List<@NotNull RectangleRegion> locations,
-                           @NotNull List<@NotNull Trigger> triggers) {
+    public StandardMapData(@NotNull String tilesetName, @NotNull List<@NotNull RectangleRegion> locations, @NotNull List<@NotNull Trigger> triggers) {
         this.tilesetName = tilesetName;
-        this.tileCodes   = tileCodes;
         this.locations   = List.copyOf(locations);
         this.triggers    = List.copyOf(triggers);
     }
@@ -45,13 +42,6 @@ public final class StandardMapData {
      */
     public @NotNull String getTilesetName() {
         return this.tilesetName;
-    }
-
-    /**
-     * @return the tile code of every tile, the codes of the map's terrain rows
-     */
-    public @NotNull TileCodeGrid getTileCodes() {
-        return this.tileCodes;
     }
 
     /**

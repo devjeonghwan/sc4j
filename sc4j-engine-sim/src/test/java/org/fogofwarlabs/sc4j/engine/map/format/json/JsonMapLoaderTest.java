@@ -15,6 +15,8 @@ import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
 import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.action.DisplayTextAction;
@@ -142,15 +144,15 @@ final class JsonMapLoaderTest {
     }
 
     @Test
-    void read_should_keep_the_tile_codes_of_the_terrain_rows() throws IOException {
-        TileCodeGrid codes = this.read("").get(StandardMapData.KEY).getTileCodes();
+    void read_should_keep_the_tile_codes_of_the_terrain_rows_in_the_tile_layer() throws IOException {
+        TerrainLayer tiles = this.read("").getTerrain().findLayer(TerrainLayerKey.TILE);
 
-        Assertions.assertEquals(2, codes.getWidth());
-        Assertions.assertEquals(2, codes.getHeight());
-        Assertions.assertEquals('.', codes.getCode(0, 0));
-        Assertions.assertEquals('#', codes.getCode(1, 0));
-        Assertions.assertEquals('.', codes.getCode(1, 1));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> codes.getCode(2, 0));
+        Assertions.assertNotNull(tiles);
+        Assertions.assertEquals(2, tiles.getGrid().getColumnCount());
+        Assertions.assertEquals(2, tiles.getGrid().getRowCount());
+        Assertions.assertEquals('.', tiles.get(0, 0));
+        Assertions.assertEquals('#', tiles.get(1, 0));
+        Assertions.assertEquals('.', tiles.get(1, 1));
     }
 
     @Test

@@ -542,8 +542,10 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
   public boolean hasUnsavedSettings();
+  public java.lang.String writeReplay(org.fogofwarlabs.sc4j.engine.file.GameRecording, java.lang.String) throws java.io.IOException;
   public java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>> getReplayFormats();
   public java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>> getSaveFormats();
+  public org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?> findRecordingFormat();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition getGameDefinition();
   public org.fogofwarlabs.sc4j.engine.mod.ModContext getContext();
   public org.fogofwarlabs.sc4j.engine.mod.ModGames findGames();

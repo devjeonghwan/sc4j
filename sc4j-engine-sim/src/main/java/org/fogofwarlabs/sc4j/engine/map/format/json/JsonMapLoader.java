@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.jetbrains.annotations.NotNull;
@@ -53,9 +54,9 @@ import java.util.Set;
  * {@code legend}, an object from one-character tile codes to {@code passable} (an array of the movement layers whose units pass the tile, such as
  * {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
  * {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row first.
- * Every walk cell of a tile gets the tile's passability and elevation; the codes are kept as the map data's {@link StandardMapData#getTileCodes()},
- * which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li> <li>{@code neutralSlot}: the player slot
- * that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
+ * Every walk cell of a tile gets the tile's passability and elevation; the tile's code is its value in the terrain's tile layer
+ * ({@link TerrainLayerKey#TILE}), which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li>
+ * <li>{@code neutralSlot}: the player slot that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
  * <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li> <li>{@code units}: preplaced units, objects with {@code type},
  * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount},
  * {@code x}, {@code y}, preplaced units of the neutral slot that come before the {@code units}.</li> <li>{@code locations}: objects with
@@ -182,8 +183,7 @@ public final class JsonMapLoader implements MapLoader {
             triggers.add(this.readTrigger(JsonObjectReader.of(elements.get(index), map.getLocation("triggers") + "[" + index + "]"), locations));
         }
 
-        TileCodeGrid tileCodes = new TileCodeGrid(map.getObject("terrain").getTextList("rows"));
-        StandardMapData data = new StandardMapData(map.getText("tileset"), tileCodes, locations, triggers);
+        StandardMapData data = new StandardMapData(map.getText("tileset"), locations, triggers);
         MapModel.Builder builder = new MapModel.Builder(map.getText("name"), terrain).setContentSettings(this.readContentSettings(map))
                                                                                      .addNeutralSlot(neutralSlot)
                                                                                      .set(StandardMapData.KEY, data);
@@ -221,6 +221,7 @@ public final class JsonMapLoader implements MapLoader {
         JsonObjectReader legend = terrainObject.getObject("legend");
         List<String> codeRows = terrainObject.getTextList("rows");
         TerrainGrid terrain = new TerrainGrid(tileGrid, walkGrid);
+        TerrainLayer tiles = terrain.addLayer(TerrainLayerKey.TILE);
 
         if (codeRows.size() != rows) {
             throw Exceptions.newIOException("{0}: {1} rows for {2} grid rows.", terrainObject.getLocation("rows"), codeRows.size(), rows);
@@ -241,6 +242,7 @@ public final class JsonMapLoader implements MapLoader {
                     throw Exceptions.newIOException("{0}: the tile code {1} is not in the legend.", rowLocation, code);
                 }
 
+                tiles.set(column, row, codeRow.charAt(column));
                 this.readTile(legend.getObject(code), terrain, column, row, walkDivisions);
             }
         }

@@ -86,7 +86,7 @@ public final class DemoMod implements Mod {
         registration.registerSaveFormat(fileContext -> new EngineSaveFormat(fileContext.getIdentity(), setupCodec));
         registration.registerGames(definition -> new DemoModGames(new DemoGames(definition, content, maps), content, maps));
         registration.registerOptions(DemoOptions.SCHEMA);
-        registration.registerHeadlessTask(new DemoNetworkTask(content, maps, context.getFiles(), context.getLogger()));
+        registration.registerHeadlessTask(new DemoNetworkTask(content, maps, context.getLogger()));
         registration.registerClient(client -> MainMenuScene.createFirstScene(client, content, maps));
         registration.registerTool(MAPS_TOOL, (run, arguments) -> printMaps(maps));
     }

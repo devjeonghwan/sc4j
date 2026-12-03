@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -40,7 +41,6 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
@@ -91,13 +91,13 @@ final class DemoLockstepTest {
     private static final @NotNull String @NotNull [] WORKERS = {"tiller", "grubber"};
 
     /**
-     * Holds one machine of a game in this JVM: its game session, the recorder, the state hash after every tick it ran and, for the person of
+     * Holds one machine of a game in this JVM: its game session, the recording, the state hash after every tick it ran and, for the person of
      * each slot, the scout order and the tick at which this machine ran it.
      */
     private static final class Machine {
         private final @NotNull Game game;
         private final @NotNull GameSession session;
-        private final @NotNull ReplayRecorder recorder;
+        private final @NotNull GameRecording recording;
 
         private final @NotNull List<@NotNull Long> tickHashes;
         private final @Nullable IssueOrderCommand @NotNull [] scoutOrders;
@@ -107,10 +107,10 @@ final class DemoLockstepTest {
         private boolean trained;
         private boolean cancelled;
 
-        private Machine(@NotNull Game game, @NotNull GameSession session, @NotNull ReplayRecorder recorder) {
-            this.game     = game;
-            this.session  = session;
-            this.recorder = recorder;
+        private Machine(@NotNull Game game, @NotNull GameSession session, @NotNull GameRecording recording) {
+            this.game      = game;
+            this.session   = session;
+            this.recording = recording;
 
             this.tickHashes  = new ArrayList<>();
             this.scoutOrders = new IssueOrderCommand[PERSON_COUNT];
@@ -129,13 +129,13 @@ final class DemoLockstepTest {
         private static @NotNull Machine of(@NotNull DemoLobby<?> room) {
             Game game = room.getNetworkGame().getGame();
             GameSession session = room.getNetworkGame().getSession();
-            ReplayRecorder recorder = room.getRecorder();
+            GameRecording recording = room.getRecording();
 
             Assertions.assertNotNull(game, "the room's game started");
             Assertions.assertNotNull(session, "the room's game started");
-            Assertions.assertNotNull(recorder, "the room's game started");
+            Assertions.assertNotNull(recording, "the room's game started");
 
-            return new Machine(game, session, recorder);
+            return new Machine(game, session, recording);
         }
 
         /**
@@ -257,8 +257,8 @@ final class DemoLockstepTest {
 
     private static void assertSameGame(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format, @NotNull GameSetup setup,
                                        @NotNull Machine first, @NotNull Machine second) throws IOException {
-        byte[] firstReplay = format.write(first.recorder.createReplay());
-        byte[] secondReplay = format.write(second.recorder.createReplay());
+        byte[] firstReplay = first.recording.write();
+        byte[] secondReplay = second.recording.write();
 
         Assertions.assertTrue(first.game.getOutcome().isGameOver(), "the game is decided");
         Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
@@ -267,7 +267,7 @@ final class DemoLockstepTest {
         Assertions.assertArrayEquals(firstReplay, secondReplay, "both machines record the same replay");
 
         EngineReplay replay = format.read(firstReplay);
-        DemoGameScenario.Outcome playedBack = scenario.playBack(replay, replay.createInputs(null));
+        DemoGameScenario.Outcome playedBack = scenario.playBack(format.readPlayback(firstReplay));
 
         Assertions.assertEquals(PERSON_COUNT, replay.getCommandCount(), "the scout orders of both people");
         Assertions.assertEquals(first.tickHashes, playedBack.getTickHashes(), "the replay plays the game back");
@@ -325,10 +325,10 @@ final class DemoLockstepTest {
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
-                ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
+                GameRecording recording = format.createRecording(game, CHECKPOINT_INTERVAL);
 
-                session.getSimulation().setRecorder(recorder);
-                machines.add(new Machine(game, session, recorder));
+                session.getSimulation().setRecorder(recording);
+                machines.add(new Machine(game, session, recording));
             }
 
             waitUntil(() -> machines.get(0).isDone() && machines.get(1).isDone(), () -> {
@@ -363,10 +363,10 @@ final class DemoLockstepTest {
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
-                ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
+                GameRecording recording = format.createRecording(game, CHECKPOINT_INTERVAL);
 
-                session.getSimulation().setRecorder(recorder);
-                machines.add(new Machine(game, session, recorder));
+                session.getSimulation().setRecorder(recording);
+                machines.add(new Machine(game, session, recording));
             }
 
             waitUntil(() -> machines.stream().allMatch(machine -> machine.game.getClock().getGameTime() >= QUEUE_GAME_TICKS), () -> {
@@ -376,14 +376,14 @@ final class DemoLockstepTest {
 
             Machine first = machines.get(0);
             Machine second = machines.get(1);
-            byte[] firstReplay = format.write(first.recorder.createReplay());
+            byte[] firstReplay = first.recording.write();
             EngineReplay replay = format.read(firstReplay);
 
             Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-            Assertions.assertArrayEquals(firstReplay, format.write(second.recorder.createReplay()), "both machines record the same replay");
+            Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
             Assertions.assertEquals(QUEUE_COMMANDS_PER_PERSON * PERSON_COUNT, replay.getCommandCount(),
                                     "the training and cancel commands of both people");
-            Assertions.assertEquals(first.tickHashes, scenario.playBack(replay, replay.createInputs(null)).getTickHashes(),
+            Assertions.assertEquals(first.tickHashes, scenario.playBack(format.readPlayback(firstReplay)).getTickHashes(),
                                     "the replay plays the game back");
 
             for (Machine machine : machines) {
@@ -617,8 +617,8 @@ final class DemoLockstepTest {
                 for (Machine observer : machines.subList(PERSON_COUNT, machines.size())) {
                     Assertions.assertNull(observer.session.getLocalPlayer(), "a later joiner observes");
                     Assertions.assertEquals(machines.getFirst().tickHashes, observer.tickHashes, "the observer runs the same game");
-                    Assertions.assertArrayEquals(format.write(machines.getFirst().recorder.createReplay()),
-                                                 format.write(observer.recorder.createReplay()), "the observer records the same replay");
+                    Assertions.assertArrayEquals(machines.getFirst().recording.write(), observer.recording.write(),
+                                                 "the observer records the same replay");
                 }
 
                 Assertions.assertEquals(relayExpected, hostClient.getRelayedCount() > 0, "the host relays for a pair without a direct path");

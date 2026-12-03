@@ -74,12 +74,12 @@ public final class SimulateTask implements HeadlessTask {
                                                                                 OUTCOME_OPTION, RECORD_OPTION);
 
     private static @NotNull GameRecording createRecording(@NotNull ModRun run, @NotNull Game game) throws ModException {
-        List<GameFileFormat<?>> formats = run.getReplayFormats();
-        GameRecording recording = formats.isEmpty() ? null : formats.getFirst().createRecording(game, CHECKPOINT_INTERVAL);
+        GameFileFormat<?> format = run.findRecordingFormat();
+        GameRecording recording = format == null ? null : format.createRecording(game, CHECKPOINT_INTERVAL);
 
         if (recording == null) {
             throw ModException.create("The task {0} records replays in the first replay format of the mod, which records no games: {1}.", NAME,
-                                      formats.isEmpty() ? "none" : formats.getFirst().getName());
+                                      format == null ? "none" : format.getName());
         }
 
         return recording;

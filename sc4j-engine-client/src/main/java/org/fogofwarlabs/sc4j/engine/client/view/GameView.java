@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,9 +57,10 @@ public interface GameView {
     @NotNull PlayerRelations getRelations();
 
     /**
-     * @return the terrain of the map
+     * @return the terrain of the game, which changes while the game runs: the layers that draw it hear its changes
+     *         ({@link GameTerrain#addListener}); its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()})
      */
-    @NotNull TerrainGrid getTerrain();
+    @NotNull GameTerrain getTerrain();
 
     /**
      * @return the map width in world units

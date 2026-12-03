@@ -49,7 +49,7 @@ import java.util.function.LongSupplier;
  * simulation's recorder ({@link Simulation#setRecorder}) and the departures, which the listener hears at the tick they take effect.
  * <p>
  * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
- * and a tick listener only reads.
+ * and a tick listener writes nothing the snapshot or the state hash covers.
  */
 public final class RollbackSession implements NetworkSession {
     /**

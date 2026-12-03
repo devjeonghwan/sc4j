@@ -20,8 +20,9 @@ import java.util.function.LongSupplier;
  * its first regular tick ({@link #setInputs}); the same simulation runs the setup ticks ({@link #setupTick}) and then the regular ticks.
  * Each {@link #tick} prepares the inputs, takes the periodic state hash of its {@link HashSchedule},
  * runs the game's tick skeleton ({@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner}) with the inputs' commands at the command point,
- * then tells its {@link TickListener}s and ends the tick in its {@link TickEffects} journal. Network sessions, rollback timelines and replay
- * players are drivers on top of it: they run its ticks and supply its inputs.
+ * then tells its {@link TickListener}s and ends the tick in its {@link TickEffects} journal. Each {@link #setupTick} tells the listeners too;
+ * the effects of a setup tick are final and play at the journal's next play step. Network sessions, rollback timelines and replay players are
+ * drivers on top of it: they run its ticks and supply its inputs.
  * <p>
  * A recorder ({@link #setRecorder}) hears each tick once, at its command point: the tick with its hash on demand, then a copy of every command
  * before it executes. A driver whose ticks may run again with other commands runs them with {@link #tickUnrecorded} and records each tick
@@ -32,7 +33,8 @@ import java.util.function.LongSupplier;
  * clock at tick {@code n}: the one hash point of the lockstep exchange, rollback, replay checkpoints and state snapshots.
  * <p>
  * Determinism contract: the commands of a tick come only from the inputs and run at the command point in submission order; listeners and
- * recorders only read. The simulation is not thread-safe; it runs on the game's thread.
+ * recorders write nothing the state hash or the state snapshot covers and issue no command ({@link TickListener}). The simulation is not
+ * thread-safe; it runs on the game's thread.
  */
 public final class Simulation {
     /**
@@ -212,7 +214,7 @@ public final class Simulation {
     }
 
     /**
-     * Adds a listener of the ticks and restores; listeners hear them in the order they were added.
+     * Adds a listener of the setup ticks, ticks and restores that run from now on; listeners hear them in the order they were added.
      *
      * @param listener the listener
      */
@@ -221,7 +223,7 @@ public final class Simulation {
     }
 
     /**
-     * Removes a listener of the ticks and restores.
+     * Removes a listener of the setup ticks, ticks and restores.
      *
      * @param listener the listener; a listener that was not added changes nothing
      */
@@ -263,7 +265,9 @@ public final class Simulation {
 
     /**
      * Runs one setup tick: the setup phases inside an active random range, without inputs, tick number, game time or hash, for worlds that
-     * settle before the first tick. The game runs its setup ticks through the simulation that then runs its regular ticks.
+     * settle before the first tick, then tells the listeners ({@link TickListener#onSetupTick}). The listeners submit the effects of the setup
+     * tick to the effect journal with the tick {@link TickEffects#SETUP_TICK}; they play at the journal's next play step. The game runs its
+     * setup ticks through the simulation that then runs its regular ticks.
      *
      * @throws IllegalStateException if an earlier tick failed or the simulation ran a regular tick
      */
@@ -272,7 +276,13 @@ public final class Simulation {
             throw Exceptions.newIllegalStateException("The simulation runs setup ticks only before its first regular tick.");
         }
 
-        this.game.getTickRunner().runSetupTick();
+        Game current = this.game;
+
+        current.getTickRunner().runSetupTick();
+
+        for (int index = 0; index < this.listeners.size(); index++) {
+            this.listeners.get(index).onSetupTick(current);
+        }
     }
 
     /**

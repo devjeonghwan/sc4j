@@ -79,13 +79,15 @@ public final class StateSnapshotBuffer {
 
     /**
      * Restores the capture into a game created from the definition and the setup of the captured game, replacing its state, as
-     * {@link StateSnapshot#restore} does; the buffer keeps its capture. Unlike a snapshot read from elsewhere, the restore does not compute
-     * the state hash again: the capture comes from a game of this process, and a game that hashes state it does not snapshot cannot capture
-     * one.
+     * {@link StateSnapshot#restore} does; the buffer keeps its capture. Unlike a snapshot read from elsewhere, the restore does not check the
+     * state hash of the read state: the capture comes from a game of this process, and a game that hashes state it does not snapshot cannot
+     * capture one. Once the values are read, the game brings its local state in line with the read shared state
+     * ({@link SnapshotSubject#rebuildLocalState}).
      *
      * @param game the game
      * @throws IOException           if the values do not fit the game
-     * @throws IllegalStateException if the buffer holds no capture, or a system of the game contributes to the state hash but reads no snapshot
+     * @throws IllegalStateException if the buffer holds no capture, a system of the game contributes to the state hash but reads no snapshot, or
+     *                               bringing the local state in line changed the state hash
      */
     public void restore(@NotNull SnapshotSubject game) throws IOException {
         if (!this.captured) {
@@ -93,6 +95,8 @@ public final class StateSnapshotBuffer {
         }
 
         StateSnapshot.readValues(game, this.writer.getBuffer(), this.writer.getLength());
+
+        game.rebuildLocalState(this.stateHash);
     }
 
     /**

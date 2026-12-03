@@ -8,7 +8,11 @@ import org.jetbrains.annotations.NotNull;
  * ({@link TickEffects}): every run of a tick, the first one and every run again after a restore, and every restore of the game to an earlier
  * tick ({@link Simulation#restore}).
  * <p>
- * Determinism contract: a listener only reads the game; it changes neither the game nor the commands.
+ * Determinism contract: a listener writes nothing the state hash or the state snapshot covers and issues no command. It reads the game; the
+ * one thing it may change is the output of a tick that a system holds for its listeners and neither hashes nor snapshots, such as the sounds
+ * the tick's animations asked for, which it drops once it took them and on a restore. The local state that follows the shared state is the
+ * systems' own: they rebuild it after every read of a snapshot, before the listeners hear the restore
+ * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}).
  */
 public interface TickListener {
     /**
@@ -20,7 +24,8 @@ public interface TickListener {
     void onTick(@NotNull Game game, int tick);
 
     /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale.
+     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
+     * systems rebuilt their local state already.
      *
      * @param game the game in its restored state
      * @param tick the tick that runs next

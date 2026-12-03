@@ -697,7 +697,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     /**
      * Mixes this part of the simulation state into the hash: the capacity, the ends and sizes of the free, used and retired lists, then for
-     * every slot in ascending order its allocation and retired flags, generation, links, entity fields and column values.
+     * every slot in ascending order its allocation and retired flags, generation, links, entity fields and shared column values; the local
+     * columns stay out ({@link ColumnTable}).
      *
      * @param hash the hash being computed
      */
@@ -729,7 +730,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     /**
      * Writes the pool: its capacity, the allocation and retired flags and generations, the free, the used and the retired slot lists, every
-     * entity in slot order, then the columns.
+     * entity in slot order, then the shared columns.
      *
      * @param writer the writer of the snapshot
      */
@@ -750,9 +751,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Reads the pool back, replacing the slot state, every entity and the columns. A growable pool takes the capacity of the snapshot: the slots
-     * above a smaller capacity and their entities are dropped, and the slots up to a larger one get new entities from the factory before their
-     * values are read; after a change of the capacity the capacity listeners are notified once the pool is read.
+     * Reads the pool back, replacing the slot state, every entity and the shared columns; the local columns keep their values. A growable pool
+     * takes the capacity of the snapshot: the slots above a smaller capacity and their entities are dropped, and the slots up to a larger one get
+     * new entities from the factory before their values are read; after a change of the capacity the capacity listeners are notified once the
+     * pool is read.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference

@@ -14,12 +14,15 @@ import java.util.List;
  * Holds the columns of one pool in registration order.
  * <p>
  * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot and the state hash
- * mixes every column of a slot, both in registration order; the state snapshot holds every column whole, in registration order.
+ * mixes every shared column of a slot, both in registration order; the state snapshot holds every shared column whole, in registration order.
+ * The hash and the snapshot leave the local columns out ({@link ColumnKey#isLocal()}): a read of a snapshot leaves their values as they are,
+ * and only a change of the capacity changes their length ({@link #resize}).
  */
 public final class ColumnTable implements SnapshotContributor {
     private final @NotNull ColumnKey<?> @NotNull [] keys;
     private final @NotNull Column @NotNull [] columns;
     private final @NotNull Column @NotNull [] resetColumns;
+    private final @NotNull Column @NotNull [] sharedColumns;
 
     private int length;
 
@@ -35,6 +38,7 @@ public final class ColumnTable implements SnapshotContributor {
         this.columns = new Column[this.keys.length];
 
         int resetCount = 0;
+        int sharedCount = 0;
 
         for (int index = 0; index < this.keys.length; index++) {
             for (int earlier = 0; earlier < index; earlier++) {
@@ -48,18 +52,29 @@ public final class ColumnTable implements SnapshotContributor {
             if (this.keys[index].getReset() == ColumnReset.ON_ALLOCATE) {
                 resetCount++;
             }
+
+            if (!this.keys[index].isLocal()) {
+                sharedCount++;
+            }
         }
 
-        this.resetColumns = new Column[resetCount];
+        this.resetColumns  = new Column[resetCount];
+        this.sharedColumns = new Column[sharedCount];
 
         this.length = length;
 
         int resetIndex = 0;
+        int sharedIndex = 0;
 
         for (Column column : this.columns) {
             if (column.getKey().getReset() == ColumnReset.ON_ALLOCATE) {
                 this.resetColumns[resetIndex] = column;
                 resetIndex++;
+            }
+
+            if (!column.getKey().isLocal()) {
+                this.sharedColumns[sharedIndex] = column;
+                sharedIndex++;
             }
         }
     }
@@ -174,42 +189,42 @@ public final class ColumnTable implements SnapshotContributor {
     }
 
     /**
-     * Mixes every column value of one slot into the hash, in registration order.
+     * Mixes every shared column value of one slot into the hash, in registration order; the local columns stay out.
      *
      * @param hash  the hash being computed
      * @param index the slot index
      */
     public void contributeStateHash(@NotNull StateHash hash, int index) {
-        for (Column column : this.columns) {
+        for (Column column : this.sharedColumns) {
             column.contributeStateHash(hash, index);
         }
     }
 
     /**
-     * Writes every column whole, in registration order.
+     * Writes every shared column whole, in registration order; the local columns stay out.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.columns.length);
+        writer.writeInt(this.sharedColumns.length);
 
-        for (Column column : this.columns) {
+        for (Column column : this.sharedColumns) {
             column.writeSnapshot(writer);
         }
     }
 
     /**
-     * Reads every column back, in registration order, replacing the current values.
+     * Reads every shared column back, in registration order, replacing the current values; the local columns keep theirs.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds other columns
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.columns.length);
+        reader.readLength(this.sharedColumns.length);
 
-        for (Column column : this.columns) {
+        for (Column column : this.sharedColumns) {
             column.readSnapshot(reader);
         }
     }

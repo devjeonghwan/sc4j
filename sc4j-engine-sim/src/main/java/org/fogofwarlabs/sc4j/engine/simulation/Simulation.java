@@ -313,8 +313,8 @@ public final class Simulation {
     }
 
     /**
-     * Restores the game from a snapshot captured between ticks: the effects of the ticks from the snapshot's tick on run again, and the
-     * listeners hear the restore.
+     * Restores the game from a snapshot captured between ticks: the game reads the shared state and its systems rebuild their local state
+     * ({@link StateSnapshotBuffer#restore}), the effects of the ticks from the snapshot's tick on run again, and the listeners hear the restore.
      *
      * @param snapshot the snapshot
      * @throws IOException if the snapshot does not fit the game

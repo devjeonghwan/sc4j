@@ -350,11 +350,12 @@ public final class GameDefinition {
          * Sets whether the pool of an entity kind is local: its entities are this machine's own, such as the effects of the local person's
          * presentation, so the game's state hash and its state snapshot leave the pool out ({@link GameDefinition#isLocalPool}), a restore
          * leaves it as it is, and machines whose local pools differ stay in sync. The state the machines share must not depend on a local
-         * pool: no column of a shared pool may refer to its entities, and {@link Game#create} rejects a definition in which one does.
+         * pool: no shared column of a shared pool may refer to its entities, and {@link Game#create} rejects a definition in which one does;
+         * a local column of a shared pool may ({@link ColumnKey#toLocal()}).
          * <p>
          * A local entity may refer to a shared one, but a restore brings the shared pools back with their generations: once the ticks run
-         * again, such a reference may name another entity that the new run put in the same slot. A game clears or rebuilds these local
-         * entities after a restore, for example in {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener#onRestore}.
+         * again, such a reference may name another entity that the new run put in the same slot. The system that owns the local entities
+         * clears or rebuilds them after every restore of a snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}).
          *
          * @param kind  the registered entity kind
          * @param local {@code true} if the pool is local, {@code false} if it is shared with every machine

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -7,12 +8,21 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the column table: typed lookup, registration order, defaults and duplicate keys.
+ * Tests the column table: typed lookup, registration order, defaults, duplicate keys and local columns.
  */
 final class ColumnTableTest {
     private static final @NotNull ColumnKey<IntColumn> COUNT = ColumnKey.ofInt("count", 4, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<ByteColumn> FLAGS = ColumnKey.ofByte("flags", (byte) 0x11, ColumnReset.KEEP);
     private static final @NotNull ColumnKey<BooleanColumn> MARKED = ColumnKey.ofBoolean("marked", true, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> LOCAL_COUNT = ColumnKey.ofInt("localCount", 4, ColumnReset.ON_ALLOCATE).toLocal();
+
+    private static long computeSlotHash(@NotNull ColumnTable table, int index) {
+        StateHash hash = new StateHash();
+
+        table.contributeStateHash(hash, index);
+
+        return hash.getValue();
+    }
 
     @Test
     void get_should_return_the_typed_column_with_defaults() {
@@ -59,6 +69,22 @@ final class ColumnTableTest {
         table.resetSlot(0);
 
         Assertions.assertEquals(6L, table.getWriteCount());
+    }
+
+    @Test
+    void local_columns_stay_out_of_the_hash_and_follow_the_slots() {
+        ColumnTable table = new ColumnTable(List.of(COUNT, LOCAL_COUNT), 3);
+        ColumnTable shared = new ColumnTable(List.of(COUNT), 3);
+
+        table.get(LOCAL_COUNT).set(1, 9);
+
+        Assertions.assertEquals(computeSlotHash(shared, 1), computeSlotHash(table, 1), "the hash leaves the local column out");
+
+        table.resetSlot(1);
+        table.resize(5);
+
+        Assertions.assertEquals(4, table.get(LOCAL_COUNT).get(1), "an allocation resets a local column as any other");
+        Assertions.assertEquals(5, table.get(LOCAL_COUNT).getLength());
     }
 
     @Test

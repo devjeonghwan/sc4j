@@ -37,6 +37,7 @@ import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -98,9 +99,11 @@ import java.util.Map;
  * that is a {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game
  * unable to write or read one.
  * <p>
- * The state hash and the snapshot leave the local pools out ({@link GameDefinition.Builder#setLocalPool}): a restore leaves a local pool as it
- * is, so a reference of a local entity to a shared entity may name another entity once the ticks run again after the restore. {@link #create}
- * rejects a definition in which a column of a shared pool refers to the entities of a local pool.
+ * The state hash and the snapshot leave the local pools ({@link GameDefinition.Builder#setLocalPool}) and the local columns of the shared pools
+ * ({@link ColumnKey#toLocal()}) out: a restore leaves them as they are, so a local reference to a shared entity may name another entity once
+ * the ticks run again after the restore. {@link #create} rejects a definition in which a shared column of a shared pool refers to the entities
+ * of a local pool. Once a restore read the shared state from a snapshot and checked it, every system that is a {@link LocalStateRebuilder}
+ * brings its local state in line with it, in registration order ({@link #rebuildLocalState}).
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -185,8 +188,8 @@ public final class Game implements SnapshotSubject {
     /**
      * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, attaches its systems and
      * hooks and runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range. The setup or
-     * definition is rejected if a phase system is not registered, a column names an entity kind that is not registered, a column of a shared
-     * pool refers to a local pool or a definition refers to a type that is not registered in the content.
+     * definition is rejected if a phase system is not registered, a column names an entity kind that is not registered, a shared column of a
+     * shared pool refers to a local pool or a definition refers to a type that is not registered in the content.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -223,28 +226,21 @@ public final class Game implements SnapshotSubject {
         return List.of(players);
     }
 
-    private static @NotNull StateHashContributor @NotNull [] collectContributors(@NotNull SystemSet systems) {
-        List<StateHashContributor> contributors = new ArrayList<>();
+    /**
+     * Collects the systems of a type, such as the state hash contributors, in registration order.
+     */
+    private static <T> @NotNull List<@NotNull T> collectSystems(@NotNull SystemSet systems, @NotNull Class<T> type) {
+        List<T> collected = new ArrayList<>();
 
         for (int index = 0; index < systems.getCount(); index++) {
-            if (systems.get(index) instanceof StateHashContributor contributor) {
-                contributors.add(contributor);
+            GameSystem system = systems.get(index);
+
+            if (type.isInstance(system)) {
+                collected.add(type.cast(system));
             }
         }
 
-        return contributors.toArray(new StateHashContributor[0]);
-    }
-
-    private static @NotNull List<@NotNull UnitLifecycleListener> collectListeners(@NotNull SystemSet systems) {
-        List<UnitLifecycleListener> listeners = new ArrayList<>();
-
-        for (int index = 0; index < systems.getCount(); index++) {
-            if (systems.get(index) instanceof UnitLifecycleListener listener) {
-                listeners.add(listener);
-            }
-        }
-
-        return listeners;
+        return collected;
     }
 
     private final @NotNull GameDefinition definition;
@@ -268,6 +264,7 @@ public final class Game implements SnapshotSubject {
 
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
+    private final @NotNull LocalStateRebuilder @NotNull [] localStateRebuilders;
     private final @NotNull HookTable hooks;
     private final @NotNull GameOutcome outcome;
     private final @NotNull UnitLifecycle unitLifecycle;
@@ -302,8 +299,9 @@ public final class Game implements SnapshotSubject {
 
         this.map = definition.findMap(setup);
 
-        this.systems            = definition.createSystems(setup, this.map);
-        this.systemContributors = collectContributors(this.systems);
+        this.systems              = definition.createSystems(setup, this.map);
+        this.systemContributors   = collectSystems(this.systems, StateHashContributor.class).toArray(new StateHashContributor[0]);
+        this.localStateRebuilders = collectSystems(this.systems, LocalStateRebuilder.class).toArray(new LocalStateRebuilder[0]);
 
         this.terrain    = this.map != null ? this.createTerrain(this.map) : null;
         this.unitBounds = definition.getUnitBounds().create(this);
@@ -331,7 +329,7 @@ public final class Game implements SnapshotSubject {
         this.hooks         = definition.createHooks(setup, this.map, this.systems);
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
         this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, definition.isCountingUnits(),
-                                               collectListeners(this.systems));
+                                               collectSystems(this.systems, UnitLifecycleListener.class));
         this.playerActions = new PlayerActions(this);
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
@@ -438,7 +436,7 @@ public final class Game implements SnapshotSubject {
     /**
      * Binds every reference column of every pool to the pool of its target kind.
      *
-     * @throws IllegalArgumentException if a column of a shared pool refers to a local pool
+     * @throws IllegalArgumentException if a shared column of a shared pool refers to a local pool
      */
     private void bindReferences() {
         for (int kindIndex = 0; kindIndex < this.allocators.length; kindIndex++) {
@@ -449,8 +447,8 @@ public final class Game implements SnapshotSubject {
                     continue;
                 }
 
-                if (!this.localPools[kindIndex] && this.localPools[this.indexOfKind(column.getTarget())]) {
-                    throw Exceptions.newIllegalArgumentException("The column {0} of the shared pool of {1} refers to the local pool of {2}.",
+                if (!this.localPools[kindIndex] && !column.getKey().isLocal() && this.localPools[this.indexOfKind(column.getTarget())]) {
+                    throw Exceptions.newIllegalArgumentException("The shared column {0} of the shared pool of {1} refers to the local pool of {2}.",
                                                                  column.getKey(), this.kinds[kindIndex], column.getTarget());
                 }
 
@@ -945,7 +943,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Reads the state of the game back in the order of the class description, replacing the current state.
+     * Reads the state of the game back in the order of the class description, replacing the current state. The local state stays as it is until
+     * the restore checked the read ({@link #rebuildLocalState}).
      *
      * @param reader the reader of the snapshot
      * @throws IOException           if the snapshot ends early or its values do not fit this game
@@ -976,6 +975,31 @@ public final class Game implements SnapshotSubject {
                 contributor.readSnapshot(reader);
             } else {
                 checkWithoutState(system);
+            }
+        }
+    }
+
+    /**
+     * Brings the local state, which the state hash and the state snapshot leave out and a read of a snapshot leaves as it is, in line with the
+     * shared state that a restore just read from a snapshot and checked ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot#restore},
+     * {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore}).
+     * <p>
+     * Lets every system that is a {@link LocalStateRebuilder} rebuild its local state, in registration order, and checks after each rebuild that
+     * the state hash is still the captured one. A game without such a system computes no hash.
+     *
+     * @param capturedHash the state hash of the captured game, which the read state has
+     * @throws IllegalStateException if a rebuild changed the state hash
+     */
+    @Override
+    public void rebuildLocalState(long capturedHash) {
+        for (LocalStateRebuilder rebuilder : this.localStateRebuilders) {
+            rebuilder.rebuildLocalState();
+
+            long rebuiltHash = this.computeStateHash();
+
+            if (rebuiltHash != capturedHash) {
+                throw Exceptions.newIllegalStateException("The system {0} changed the state hash from {1} to {2} when it rebuilt its local state.",
+                                                          rebuilder, Long.toHexString(capturedHash), Long.toHexString(rebuiltHash));
             }
         }
     }

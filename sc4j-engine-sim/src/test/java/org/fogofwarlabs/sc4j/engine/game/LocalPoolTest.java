@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the local pools of a game: the state hash and the state snapshot leave them out, a restore leaves them as they are, and a column of a
- * shared pool may not refer to a local pool.
+ * Tests the local pools of a game: the state hash and the state snapshot leave them out, a restore leaves them as they are, and a shared
+ * column of a shared pool may not refer to a local pool.
  */
 final class LocalPoolTest {
     private static final @NotNull EntityKind<Marker> MARKER_KIND = new EntityKind<>("markers", Marker::new);

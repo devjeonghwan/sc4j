@@ -38,4 +38,15 @@ public interface SnapshotSubject extends SnapshotContributor {
      * @return the state hash
      */
     long computeStateHash();
+
+    /**
+     * Brings the local state, which the state hash and the state snapshot leave out and a read of a snapshot leaves as it is, in line with the
+     * shared state that a restore just read from a snapshot and checked ({@link StateSnapshot#restore}, {@link StateSnapshotBuffer#restore}).
+     *
+     * @param capturedHash the state hash of the captured game, which the read state has
+     * @throws IllegalStateException if bringing the local state in line changed the state hash
+     * @implSpec Does nothing.
+     */
+    default void rebuildLocalState(long capturedHash) {
+    }
 }

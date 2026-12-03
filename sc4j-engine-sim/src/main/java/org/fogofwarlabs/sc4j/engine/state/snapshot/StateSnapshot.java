@@ -118,14 +118,16 @@ public final class StateSnapshot {
 
     /**
      * Restores the snapshot into a game created from the definition and the setup of the captured game, replacing its state. Afterwards the
-     * game's state hash is the captured one.
+     * game's state hash is the captured one. Once the read is checked, the game brings its local state in line with the read shared state
+     * ({@link SnapshotSubject#rebuildLocalState}).
      * <p>
      * The values do not fit the game when a part has another size, a reference is unknown or values are left over. A failed restore leaves the
      * game in a partly restored state; the caller discards it.
      *
      * @param game the game
      * @throws IOException           if the values do not fit the game or the restored game does not reach the captured state hash
-     * @throws IllegalStateException if a system of the game contributes to the state hash but reads no snapshot
+     * @throws IllegalStateException if a system of the game contributes to the state hash but reads no snapshot, or bringing the local state in
+     *                               line changed the state hash
      */
     public void restore(@NotNull SnapshotSubject game) throws IOException {
         readValues(game, this.values, this.values.length);
@@ -136,6 +138,8 @@ public final class StateSnapshot {
             throw Exceptions.newIOException("The restored game has the state hash {0}, the snapshot {1}.",
                                             Long.toHexString(restoredHash), Long.toHexString(this.stateHash));
         }
+
+        game.rebuildLocalState(this.stateHash);
     }
 
     /**

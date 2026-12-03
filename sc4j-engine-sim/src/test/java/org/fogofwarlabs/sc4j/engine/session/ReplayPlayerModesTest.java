@@ -35,10 +35,11 @@ import java.util.function.LongSupplier;
 
 /**
  * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: a game that cannot snapshot plays forward only, or seeks back by a
- * restart on a new game that runs the paused ticks held again, while a game that can snapshot seeks back over its timeline; the inputs may
- * decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
- * through the simulation that ran the game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, and an
- * update stops at a tick its host's gate refuses or after a change of the pause between two ticks.
+ * restart on a new game that runs the paused ticks held again, or only the recorded ticks when a seek back drops the held ticks, while a game that
+ * can snapshot seeks back over its timeline, from before its first held tick when a seek back drops them; the inputs may decide the end of a replay,
+ * a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases through the simulation that ran the
+ * game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, and an update stops at a tick its host's gate
+ * refuses or after a change of the pause between two ticks.
  */
 final class ReplayPlayerModesTest {
     private static final int END_TICK = 8;
@@ -256,6 +257,18 @@ final class ReplayPlayerModesTest {
         return new ReplayStart(new Simulation(game), inputs, inputs::isEnded);
     }
 
+    /**
+     * Computes the state hash a new test game reaches after a number of ticks that run without a pause.
+     */
+    private static long computeUnpausedHash(boolean snapshots, int ticks) throws IOException {
+        ReplayPlayer player = new ReplayPlayer(() -> createStart(snapshots, new ArrayList<>()), ReplayPlayer.PauseMode.PAUSED_TICKS,
+                                               SNAPSHOT_INTERVAL);
+
+        player.seek(ticks);
+
+        return player.getSimulation().getGame().computeStateHash();
+    }
+
 
     @Test
     void a_game_that_cannot_snapshot_plays_forward_only() throws IOException {
@@ -352,6 +365,67 @@ final class ReplayPlayerModesTest {
 
         Assertions.assertEquals(1, continued.getSystem(KEY).heldCommands, "the paused tick dropped the later ticks of the first course");
         Assertions.assertEquals(SEEK_TICK - 1, continued.getClock().getGameTime());
+    }
+
+    @Test
+    void a_seek_back_that_drops_the_held_ticks_restarts_on_a_game_that_runs_only_the_recorded_ticks() throws IOException {
+        List<Game> createdGames = new ArrayList<>();
+        ReplayPlayer player = new ReplayPlayer(() -> createStart(false, createdGames), ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
+        SeekLog log = new SeekLog();
+
+        Assertions.assertEquals(ReplayPlayer.SeekBackMode.REPEAT_HELD_TICKS, player.getSeekBackMode());
+
+        player.addListener(log);
+        player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
+        player.runTick();
+        player.runPausedTick();
+        player.runTick();
+        player.runTick();
+        player.seek(PLAYED_TICKS);
+
+        Game game = player.getSimulation().getGame();
+        CounterSystem counter = game.getSystem(KEY);
+
+        Assertions.assertEquals(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS, player.getSeekBackMode());
+        Assertions.assertEquals(List.of("restart", "0>1", "0>2"), log.events);
+        Assertions.assertSame(createdGames.getLast(), game);
+        Assertions.assertEquals(PLAYED_TICKS, game.getClock().getGameTime(), "the restarted game runs no held tick");
+        Assertions.assertEquals(0, counter.heldCommands);
+
+        player.seek(SEEK_TICK);
+
+        Assertions.assertEquals(2, createdGames.size());
+        Assertions.assertEquals(SEEK_TICK, counter.commands, "the playback goes on with the replay's ticks");
+        Assertions.assertEquals(computeUnpausedHash(false, SEEK_TICK), game.computeStateHash());
+    }
+
+    @Test
+    void a_game_that_can_snapshot_drops_the_held_ticks_on_a_seek_back_from_before_the_first_held_tick() throws IOException {
+        List<Game> createdGames = new ArrayList<>();
+        ReplayPlayer player = new ReplayPlayer(() -> createStart(true, createdGames), ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline);
+
+        player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
+        player.runTick();
+        player.runPausedTick();
+        player.runTick();
+        player.runTick();
+        player.seek(PAUSED_TICKS);
+
+        Game game = createdGames.getFirst();
+
+        Assertions.assertEquals(1, createdGames.size(), "no restart");
+        Assertions.assertEquals(PAUSED_TICKS, timeline.getPresentTick(), "the course from the first held tick on is dropped");
+        Assertions.assertEquals(PAUSED_TICKS, game.getClock().getGameTime());
+        Assertions.assertEquals(0, game.getSystem(KEY).heldCommands);
+        Assertions.assertEquals(computeUnpausedHash(true, PAUSED_TICKS), game.computeStateHash());
+
+        player.seek(1);
+
+        Assertions.assertEquals(1, player.getTick());
+        Assertions.assertEquals(PAUSED_TICKS, timeline.getPresentTick(), "a seek back over a course without held ticks keeps the course");
     }
 
     @Test

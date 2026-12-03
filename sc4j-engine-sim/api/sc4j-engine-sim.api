@@ -550,9 +550,11 @@ public abstract class org.fogofwarlabs.sc4j.engine.column.Column {
 
 public final class org.fogofwarlabs.sc4j.engine.column.ColumnKey<C extends org.fogofwarlabs.sc4j.engine.column.Column> {
   public C createColumn(int);
+  public boolean isLocal();
   public java.lang.Class<C> getColumnType();
   public java.lang.String getName();
   public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.column.ColumnKey<C> toLocal();
   public org.fogofwarlabs.sc4j.engine.column.ColumnReset getReset();
   public static <C extends org.fogofwarlabs.sc4j.engine.column.Column> org.fogofwarlabs.sc4j.engine.column.ColumnKey<C> of(java.lang.String, java.lang.Class<C>, org.fogofwarlabs.sc4j.engine.column.ColumnReset, org.fogofwarlabs.sc4j.engine.column.ColumnKey$ColumnCreator<C>);
   public static <V> org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.ValueColumn<V>> ofValue(java.lang.String, V, org.fogofwarlabs.sc4j.engine.column.ValueCodec<V>, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
@@ -2129,6 +2131,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public static org.fogofwarlabs.sc4j.engine.game.Game create(org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public void attachMap(org.fogofwarlabs.sc4j.engine.map.MapModel);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void rebuildLocalState(long);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
@@ -4743,6 +4746,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements 
   public long getSeekBudget();
   public org.fogofwarlabs.sc4j.engine.session.ReplayEnd getEnd();
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode getPauseMode();
+  public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode getSeekBackMode();
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, int);
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, int, int);
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.session.ReplayStart$Factory, org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode, int) throws java.io.IOException;
@@ -4760,6 +4764,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements 
   public void requestSeek(int) throws java.io.IOException;
   public void seek(int) throws java.io.IOException;
   public void setPaused(boolean);
+  public void setSeekBackMode(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode);
   public void setSeekBudget(long);
 }
 
@@ -4773,6 +4778,13 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode e
   public static final org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode PAUSED_TICKS;
   public static org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode> {
+  public static final org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode DROP_HELD_TICKS;
+  public static final org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode REPEAT_HELD_TICKS;
+  public static org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode[] values();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.ReplayStart {
@@ -5091,6 +5103,10 @@ public interface org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
   public abstract void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder {
+  public abstract void rebuildLocalState();
+}
+
 public interface org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public abstract void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public abstract void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
@@ -5102,6 +5118,7 @@ public interface org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject ext
   public abstract long computeStateHash();
   public abstract org.fogofwarlabs.sc4j.engine.content.type.TypeResolver getTypes();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getPlayer(int);
+  public default void rebuildLocalState(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot {

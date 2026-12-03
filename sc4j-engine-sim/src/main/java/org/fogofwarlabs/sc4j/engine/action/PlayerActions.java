@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -45,14 +46,17 @@ import java.util.List;
  * order system hands the request to its validator ({@link OrderValidator}).
  * <p>
  * A group order ({@link #issueGroupOrder}) orders each unit of a group on its own: it resolves the order each unit takes for the request
- * ({@link OrderResolver}) and keeps the verdict of each unit ({@link GroupVerdicts}). An order the computer player's rules chose for a unit of its
- * player takes the trusted path ({@link #assignOrder}): the owner is checked, the order validator is not.
+ * ({@link OrderResolver}), gives it through the order system with the group order ({@link GroupOrder}: the request, the requested order type, the
+ * group's target and a state the game keeps for the group), so the system gives it in the group's form
+ * ({@link OrderSystem#issue(GroupOrder, Unit, OrderType)}), and keeps the verdict of each unit ({@link GroupVerdicts}). An order the computer
+ * player's rules chose for a unit of its player takes the trusted path ({@link #assignOrder}): the owner is checked, the order validator is not.
  * <p>
  * The game owns one ({@link Game#getPlayerActions()}); it uses the game's order, production, research, construction and rally point systems,
  * which are always registered (the game definition registers their defaults when a mod leaves one out).
  * <p>
  * Determinism contract: an action changes only what its system documents, draws no random value and allocates nothing, except a refused order
- * whose requirement is not met, which gets a new verdict ({@link OrderValidator}), and a group larger than every group its verdicts held before.
+ * whose requirement is not met, which gets a new verdict ({@link OrderValidator}), a group larger than every group its verdicts held before, and
+ * a group order given while another one runs, which gets a group order of its own.
  */
 public final class PlayerActions {
     private final @NotNull GameOutcome outcome;
@@ -64,6 +68,8 @@ public final class PlayerActions {
     private final @NotNull ResearchSystem research;
     private final @NotNull ConstructionSystem construction;
     private final @NotNull RallyPoints rallyPoints;
+
+    private final @NotNull GroupOrder groupOrder;
 
     /**
      * Creates a {@link PlayerActions} instance for a game whose systems and outcome exist. Only the game creates its player actions.
@@ -81,6 +87,8 @@ public final class PlayerActions {
         this.research     = game.getSystem(ResearchSystem.KEY);
         this.construction = game.getSystem(ConstructionSystem.KEY);
         this.rallyPoints  = game.getSystem(RallyPoints.KEY);
+
+        this.groupOrder = new GroupOrder();
     }
 
     /**
@@ -255,7 +263,8 @@ public final class PlayerActions {
 
     /**
      * Gives a player's unit an order after checking that the player owns it; the order system checks and gives the order
-     * ({@link OrderSystem#issue}): it replaces the unit's orders, or with {@code queued} is appended after them.
+     * ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}): it replaces the unit's orders, or with {@code queued} is
+     * appended after them.
      *
      * @param request   the request of the order; a preview is only checked
      * @param unit      the unit
@@ -272,7 +281,7 @@ public final class PlayerActions {
 
     /**
      * Gives each unit of a player's group the requested order ({@link #issueGroupOrder(ActionRequest, List, OrderType, OrderTarget, boolean,
-     * OrderResolver, GroupVerdicts)} with {@link OrderResolver#REQUESTED}).
+     * OrderResolver, Object, GroupVerdicts)} with {@link OrderResolver#REQUESTED} and no group state).
      *
      * @param request   the request of the order; a preview is only checked
      * @param units     the units of the group, in the order they are ordered
@@ -286,13 +295,12 @@ public final class PlayerActions {
     public @NotNull ActionVerdict issueGroupOrder(@NotNull ActionRequest request, @NotNull List<? extends Unit> units,
                                                   @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued,
                                                   @NotNull GroupVerdicts verdicts) {
-        return this.issueGroupOrder(request, units, orderType, target, queued, OrderResolver.REQUESTED, verdicts);
+        return this.issueGroupOrder(request, units, orderType, target, queued, OrderResolver.REQUESTED, null, verdicts);
     }
 
     /**
-     * Gives each unit of a player's group the order it takes for the request, each on its own: the resolver chooses the unit's order type, a unit
-     * without one is left out ({@link ActionVerdict#UNSUPPORTED}), and the unit takes its order as {@link #issueOrder} gives it (the owner, then
-     * the order system's check). Every unit gets its own verdict; a refused unit does not stop the others.
+     * Gives each unit of a player's group the order it takes for the request ({@link #issueGroupOrder(ActionRequest, List, OrderType,
+     * OrderTarget, boolean, OrderResolver, Object, GroupVerdicts)} without group state).
      *
      * @param request   the request of the order; a preview is only checked
      * @param units     the units of the group, in the order they are ordered
@@ -307,14 +315,52 @@ public final class PlayerActions {
     public @NotNull ActionVerdict issueGroupOrder(@NotNull ActionRequest request, @NotNull List<? extends Unit> units,
                                                   @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued,
                                                   @NotNull OrderResolver resolver, @NotNull GroupVerdicts verdicts) {
+        return this.issueGroupOrder(request, units, orderType, target, queued, resolver, null, verdicts);
+    }
+
+    /**
+     * Gives each unit of a player's group the order it takes for the request, each on its own, in the group's form. While the units are ordered,
+     * a group order ({@link GroupOrder}) holds the request, the units, the requested order type, the target, the queueing and the state the
+     * caller keeps for the group. For each unit in turn, the resolver chooses the unit's order type from the group order, and a unit without one
+     * is left out ({@link ActionVerdict#UNSUPPORTED}). A unit the request's player does not own is refused ({@link ActionVerdict#NOT_OWNED});
+     * any other takes its order from the order system with the group order ({@link OrderSystem#issue(GroupOrder, Unit, OrderType)}), which
+     * gives it in the group's form or, by default, as {@link #issueOrder} gives it. Every unit gets its own verdict; a refused unit does not stop
+     * the others. The group order is emptied when the call returns.
+     *
+     * @param request   the request of the order; a preview is only checked
+     * @param units     the units of the group, in the order they are ordered
+     * @param orderType the requested order type
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order is appended after each unit's orders instead of replacing them
+     * @param resolver  chooses the order each unit takes for the request
+     * @param state     the state the game keeps for the group, which the resolver and the order system read from the group order
+     *                  ({@link GroupOrder#findState}), or {@code null} for none
+     * @param verdicts  receives the order and the verdict of each unit, cleared first
+     * @return {@link ActionVerdict#ALLOWED} if a unit took the order (or would take it, for a preview), else the verdict of the first unit, or
+     *         {@link ActionVerdict#UNSUPPORTED} for an empty group
+     */
+    public @NotNull ActionVerdict issueGroupOrder(@NotNull ActionRequest request, @NotNull List<? extends Unit> units,
+                                                  @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued,
+                                                  @NotNull OrderResolver resolver, @Nullable Object state, @NotNull GroupVerdicts verdicts) {
+        GroupOrder group = this.groupOrder.isRunning() ? new GroupOrder() : this.groupOrder;
+
         verdicts.clear();
+        group.start(request, units, orderType, target, queued, state);
 
-        for (int index = 0; index < units.size(); index++) {
-            Unit unit = units.get(index);
-            OrderType resolved = resolver.resolve(unit, orderType, target);
-            ActionVerdict verdict = resolved != null ? this.issueOrder(request, unit, resolved, target, queued) : ActionVerdict.UNSUPPORTED;
+        try {
+            for (int index = 0; index < units.size(); index++) {
+                Unit unit = units.get(index);
+                OrderType resolved = resolver.resolve(group, unit);
+                ActionVerdict verdict = ActionVerdict.UNSUPPORTED;
 
-            verdicts.add(unit, resolved, verdict);
+                if (resolved != null) {
+                    verdict = unit.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.orders.issue(group, unit, resolved);
+                }
+
+                verdicts.add(unit, resolved, verdict);
+            }
+        } finally {
+            group.finish();
         }
 
         if (verdicts.getAllowedCount() > 0) {

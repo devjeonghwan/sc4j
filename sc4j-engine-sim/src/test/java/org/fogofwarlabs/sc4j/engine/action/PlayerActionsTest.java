@@ -7,9 +7,11 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
+import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -17,21 +19,152 @@ import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests the player actions of an engine-only skirmish game: an action with another player's unit is refused, the offers list what a unit's type
  * makes, training and cancelling go through the production rules, construction checks the type and the site, a surrender decides a defeat once, a
- * preview only checks, a group order resolves and judges each unit on its own, and the trusted path refuses a command.
+ * preview only checks, a group order resolves and judges each unit on its own and hands its group order to the resolver and the order system,
+ * and the trusted path refuses a command.
  */
 final class PlayerActionsTest {
     private static final int GOLD = 1000;
     private static final int SITE_DISTANCE = 160;
     private static final int COMMAND_ID = 0;
+
+    /**
+     * Gives a unit of a group order its order in the group's form, as a test sets it.
+     */
+    @FunctionalInterface
+    private interface GroupForm {
+        @NotNull ActionVerdict issue(@NotNull GroupOrder group, @NotNull Unit unit, @NotNull OrderType orderType);
+    }
+
+    /**
+     * Gives the units of a group order their orders in the group's form the test sets, and no unit an order on its own.
+     */
+    private static final class GroupFormOrders implements OrderSystem, TickPhase {
+        private @Nullable GroupForm form;
+
+        private GroupFormOrders() {
+            this.form = null;
+        }
+
+        private void setForm(@NotNull GroupForm form) {
+            this.form = form;
+        }
+
+        @Override
+        public @Nullable OrderType getOrderType(@NotNull Unit unit) {
+            return null;
+        }
+
+        @Override
+        public int getOrderTargetX(@NotNull Unit unit) {
+            return unit.getPositionX();
+        }
+
+        @Override
+        public int getOrderTargetY(@NotNull Unit unit) {
+            return unit.getPositionY();
+        }
+
+        @Override
+        public @Nullable Unit getOrderTargetUnit(@NotNull Unit unit) {
+            return null;
+        }
+
+        @Override
+        public void setOrderTarget(@NotNull Unit unit, int targetX, int targetY) {
+        }
+
+        @Override
+        public void setOrderTargetUnit(@NotNull Unit unit, @Nullable Unit targetUnit) {
+        }
+
+        @Override
+        public int getQueuedOrderCount(@NotNull Unit unit) {
+            return 0;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
+                                                 @NotNull OrderTarget target, boolean queued) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict issue(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
+                                            @NotNull OrderTarget target, boolean queued) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict issue(@NotNull GroupOrder group, @NotNull Unit unit, @NotNull OrderType orderType) {
+            GroupForm current = this.form;
+
+            Assertions.assertNotNull(current, "The test sets the group form first.");
+
+            return current.issue(group, unit, orderType);
+        }
+
+        @Override
+        public void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
+        }
+
+        @Override
+        public void finishOrder(@NotNull Unit unit) {
+        }
+
+        @Override
+        public void update(@NotNull Unit unit) {
+        }
+
+        @Override
+        public void removeOrders(@NotNull Unit unit) {
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+        }
+    }
+
+    /**
+     * Keeps what the group form of a test did with one group order: the units it ordered and an order type for each.
+     */
+    private static final class GroupState {
+        private final @NotNull List<@NotNull Unit> units;
+        private final @NotNull List<@NotNull OrderType> orderTypes;
+
+        private GroupState() {
+            this.units      = new ArrayList<>();
+            this.orderTypes = new ArrayList<>();
+        }
+
+        private @NotNull List<@NotNull Unit> getUnits() {
+            return this.units;
+        }
+
+        private @NotNull List<@NotNull OrderType> getOrderTypes() {
+            return this.orderTypes;
+        }
+
+        private void add(@NotNull Unit unit, @NotNull OrderType orderType) {
+            this.units.add(unit);
+            this.orderTypes.add(orderType);
+        }
+    }
+
 
     private final @NotNull SkirmishScenario scenario;
 
@@ -178,7 +311,7 @@ final class PlayerActionsTest {
         GroupVerdicts verdicts = new GroupVerdicts();
 
         ActionVerdict verdict = actions.issueGroupOrder(request, List.of(keep, keeper, lodge), this.scenario.getMove(), target, false,
-                                                        (unit, orderType, aim) -> unit == keep ? null : orderType, verdicts);
+                                                        (group, unit) -> unit == keep ? null : group.getOrderType(), verdicts);
 
         Assertions.assertSame(ActionVerdict.ALLOWED, verdict);
         Assertions.assertEquals(3, verdicts.getCount());
@@ -197,6 +330,86 @@ final class PlayerActionsTest {
         Assertions.assertEquals(1, verdicts.getCount());
         Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.issueGroupOrder(request, List.of(), move, target, false, verdicts));
         Assertions.assertEquals(0, verdicts.getCount());
+    }
+
+    @Test
+    void a_group_order_hands_its_context_to_the_resolver_and_the_group_form_of_the_order_system() throws IOException {
+        GroupFormOrders orders = new GroupFormOrders();
+        Game game = this.createGame(orders);
+        PlayerActions actions = game.getPlayerActions();
+        ActionRequest request = actions.getRequest(game.getPlayer(0));
+        Unit keep = this.findUnit(game, game.getPlayer(0), this.scenario.getKeep());
+        Unit keeper = this.findUnit(game, game.getPlayer(0), this.scenario.getKeeper());
+        Unit lodge = this.findUnit(game, game.getPlayer(1), this.scenario.getLodge());
+        List<Unit> units = List.of(keep, keeper, lodge);
+        OrderType move = this.scenario.getMove();
+        OrderType patrol = this.scenario.getPatrol();
+        OrderTarget target = OrderTarget.ofPoint(0, 0);
+        GroupState state = new GroupState();
+        GroupVerdicts verdicts = new GroupVerdicts();
+        List<GroupOrder> groups = new ArrayList<>();
+
+        orders.setForm((group, unit, orderType) -> {
+            Assertions.assertSame(request, group.getRequest());
+            Assertions.assertSame(units, group.getUnits());
+            Assertions.assertSame(move, group.getOrderType(), "the requested order, not the resolved one");
+            Assertions.assertSame(target, group.getTarget());
+            Assertions.assertTrue(group.isQueued());
+            Assertions.assertNull(group.findState(String.class));
+
+            groups.add(group);
+            group.requireState(GroupState.class).add(unit, orderType);
+
+            return unit == keep ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+        });
+
+        OrderResolver resolver = (group, unit) -> unit == keeper && group.findState(GroupState.class) == state ? patrol : group.getOrderType();
+        ActionVerdict verdict = actions.issueGroupOrder(request, units, move, target, true, resolver, state, verdicts);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, verdict);
+        Assertions.assertEquals(List.of(keep, keeper), state.getUnits(), "the unit of another player is refused before the order system");
+        Assertions.assertEquals(List.of(move, patrol), state.getOrderTypes());
+        Assertions.assertSame(ActionVerdict.QUEUE_FULL, verdicts.getVerdict(0));
+        Assertions.assertSame(patrol, verdicts.findOrderType(1));
+        Assertions.assertSame(ActionVerdict.ALLOWED, verdicts.getVerdict(1));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, verdicts.getVerdict(2));
+        Assertions.assertThrows(IllegalStateException.class, groups.getFirst()::getRequest, "the group order is emptied when it ends");
+        Assertions.assertThrows(IllegalStateException.class, () -> groups.getFirst().findState(GroupState.class));
+    }
+
+    @Test
+    void a_group_order_given_during_another_runs_with_a_group_order_of_its_own() throws IOException {
+        GroupFormOrders orders = new GroupFormOrders();
+        Game game = this.createGame(orders);
+        PlayerActions actions = game.getPlayerActions();
+        ActionRequest request = actions.getRequest(game.getPlayer(0));
+        Unit keep = this.findUnit(game, game.getPlayer(0), this.scenario.getKeep());
+        Unit keeper = this.findUnit(game, game.getPlayer(0), this.scenario.getKeeper());
+        OrderType move = this.scenario.getMove();
+        OrderType patrol = this.scenario.getPatrol();
+        GroupState outer = new GroupState();
+        GroupState inner = new GroupState();
+        GroupVerdicts innerVerdicts = new GroupVerdicts();
+
+        orders.setForm((group, unit, orderType) -> {
+            if (unit == keep) {
+                actions.issueGroupOrder(request, List.of(keeper), patrol, OrderTarget.NONE, false, OrderResolver.REQUESTED, inner, innerVerdicts);
+            }
+
+            group.requireState(GroupState.class).add(unit, group.getOrderType());
+
+            return ActionVerdict.ALLOWED;
+        });
+
+        ActionVerdict verdict = actions.issueGroupOrder(request, List.of(keep), move, OrderTarget.ofPoint(0, 0), false,
+                                                        OrderResolver.REQUESTED, outer, new GroupVerdicts());
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, verdict);
+        Assertions.assertEquals(List.of(keep), outer.getUnits());
+        Assertions.assertEquals(List.of(move), outer.getOrderTypes(), "the group order keeps its own order after the inner one");
+        Assertions.assertEquals(List.of(keeper), inner.getUnits());
+        Assertions.assertEquals(List.of(patrol), inner.getOrderTypes());
+        Assertions.assertSame(ActionVerdict.ALLOWED, innerVerdicts.getVerdict(0));
     }
 
     @Test
@@ -229,6 +442,10 @@ final class PlayerActionsTest {
     }
 
     private @NotNull Game createGame() throws IOException {
+        return this.createGame(null);
+    }
+
+    private @NotNull Game createGame(@Nullable OrderSystem orders) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents))
@@ -236,8 +453,13 @@ final class PlayerActionsTest {
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
                 .build();
+        GameDefinition.Builder definition = this.scenario.createDefinition(map);
 
-        return Game.create(this.scenario.createDefinition(map).build(), setup);
+        if (orders != null) {
+            definition.useSystem(OrderSystem.KEY, context -> orders);
+        }
+
+        return Game.create(definition.build(), setup);
     }
 
     private @NotNull Unit findUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type) {

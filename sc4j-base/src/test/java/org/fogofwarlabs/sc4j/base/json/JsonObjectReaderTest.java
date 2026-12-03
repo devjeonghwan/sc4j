@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -70,8 +71,27 @@ final class JsonObjectReaderTest {
         Assertions.assertThrows(JsonFieldException.class, () -> JsonObjectReader.parseArray("{}".getBytes(StandardCharsets.UTF_8), LOCATION));
     }
 
+    @Test
+    void parse_should_read_a_buffer_as_it_reads_a_byte_array() throws IOException {
+        ByteBuffer contents = toBuffer(CONTENTS);
+        JsonObjectReader unit = JsonObjectReader.parse(contents, LOCATION);
+        IOException invalid = Assertions.assertThrows(IOException.class, () -> JsonObjectReader.parse(toBuffer("{"), LOCATION));
+
+        Assertions.assertEquals("marine", unit.getText("name"));
+        Assertions.assertEquals(4, unit.getObject("weapon").getInt("range"));
+        Assertions.assertEquals(0, contents.position());
+        Assertions.assertEquals(List.of("ground", "bio"), JsonObjectReader.parseArray(toBuffer("[\"ground\", \"bio\"]"), LOCATION));
+        Assertions.assertTrue(invalid.getMessage().startsWith(LOCATION + ": invalid JSON: "), invalid.getMessage());
+        Assertions.assertThrows(JsonFieldException.class, () -> JsonObjectReader.parse(toBuffer("[]"), LOCATION));
+        Assertions.assertThrows(JsonFieldException.class, () -> JsonObjectReader.parseArray(toBuffer("{}"), LOCATION));
+    }
+
     private static @NotNull JsonObjectReader parse() throws IOException {
         return JsonObjectReader.parse(CONTENTS.getBytes(StandardCharsets.UTF_8), LOCATION);
+    }
+
+    private static @NotNull ByteBuffer toBuffer(@NotNull String text) {
+        return ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)).asReadOnlyBuffer();
     }
 
     private static void assertFailure(@NotNull JsonFieldProblem problem, @NotNull String path, @NotNull Executable read) {

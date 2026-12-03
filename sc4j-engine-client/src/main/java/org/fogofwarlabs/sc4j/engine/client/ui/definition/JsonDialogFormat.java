@@ -205,6 +205,8 @@ public final class JsonDialogFormat implements DialogFormat {
 
     /**
      * Reads a dialog file; control kinds named in the file resolve through a registry.
+     * <p>
+     * Parses the read-only view of the contents ({@link RawFile#getContentBuffer()}) without a copy.
      *
      * @param file  the dialog file
      * @param name  the dialog's id, its name for diagnostics
@@ -215,7 +217,7 @@ public final class JsonDialogFormat implements DialogFormat {
      */
     @Override
     public @NotNull DialogDefinition read(@NotNull RawFile file, @NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {
-        JsonObjectReader definition = JsonObjectReader.parse(file.getContents(), file.getLocation());
+        JsonObjectReader definition = JsonObjectReader.parse(file.getContentBuffer(), file.getLocation());
 
         checkFields(definition, DIALOG_FIELDS);
 

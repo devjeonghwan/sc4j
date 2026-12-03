@@ -48,6 +48,16 @@ public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason exte
   public static org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.action.GroupOrder {
+  public <S> S findState(java.lang.Class<S>);
+  public <S> S requireState(java.lang.Class<S>);
+  public boolean isQueued();
+  public java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits();
+  public org.fogofwarlabs.sc4j.engine.action.ActionRequest getRequest();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
+  public org.fogofwarlabs.sc4j.engine.order.OrderTarget getTarget();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.action.GroupVerdicts {
   public int getAllowedCount();
   public int getCount();
@@ -76,6 +86,7 @@ public final class org.fogofwarlabs.sc4j.engine.action.PlayerActions {
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkTraining(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkUpgrade(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueGroupOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean, org.fogofwarlabs.sc4j.engine.action.GroupVerdicts);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueGroupOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean, org.fogofwarlabs.sc4j.engine.order.OrderResolver, java.lang.Object, org.fogofwarlabs.sc4j.engine.action.GroupVerdicts);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueGroupOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean, org.fogofwarlabs.sc4j.engine.order.OrderResolver, org.fogofwarlabs.sc4j.engine.action.GroupVerdicts);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict research(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
@@ -3377,7 +3388,7 @@ public final class org.fogofwarlabs.sc4j.engine.order.OrderRegistry<B extends or
 }
 
 public interface org.fogofwarlabs.sc4j.engine.order.OrderResolver {
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.OrderType resolve(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.OrderType resolve(org.fogofwarlabs.sc4j.engine.action.GroupOrder, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public static final org.fogofwarlabs.sc4j.engine.order.OrderResolver REQUESTED;
 }
 
@@ -3395,6 +3406,7 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderSystem extends org.fogo
   public abstract void setOrderTarget(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
   public abstract void setOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void update(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict issue(org.fogofwarlabs.sc4j.engine.action.GroupOrder, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
   public default org.fogofwarlabs.sc4j.engine.content.type.ContentType findOrderOperand(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.order.OrderSystem> KEY;
   public static final org.fogofwarlabs.sc4j.engine.hook.HookPoint<org.fogofwarlabs.sc4j.engine.order.FollowTargetHook> FOLLOW_TARGET;

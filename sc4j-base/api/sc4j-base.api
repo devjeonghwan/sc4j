@@ -141,14 +141,17 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public static java.lang.String getElementLocation(java.lang.String, int);
   public static java.lang.String toText(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static java.util.List<?> parseArray(byte[], java.lang.String) throws java.io.IOException;
+  public static java.util.List<?> parseArray(java.nio.ByteBuffer, java.lang.String) throws java.io.IOException;
   public static java.util.List<?> toArray(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static long toLong(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader of(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(byte[], java.lang.String) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.base.json.JsonObjectReader parse(java.nio.ByteBuffer, java.lang.String) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonReader {
   public static java.lang.Object parse(byte[]) throws java.io.IOException;
+  public static java.lang.Object parse(java.nio.ByteBuffer) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonWriterUtils {

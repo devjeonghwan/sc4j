@@ -42,8 +42,9 @@ import java.util.function.UnaryOperator;
 /**
  * Tests the engine default production system in an engine-only game: the queue spends the cost, waits for supply and requirements and creates
  * the unit after its build time, holds the mod's number of entries, cancelling refunds the mod's share and the held supply and keeps the order
- * of the other entries, the supply can be held from the enqueue, a producer that leaves the game gives its held supply back, a trained unit
- * walks to its producer's rally point, and a trained unit acquires and kills an enemy with the engine combat default.
+ * of the other entries, the supply can be held from the enqueue, a producer that leaves the game gives its held supply back, the wait listener
+ * tells a wait at the play step only while its producer stays in the game, a trained unit walks to its producer's rally point, and a trained
+ * unit acquires and kills an enemy with the engine combat default.
  */
 final class StandardProductionSystemTest {
     private static final int UNIT_LIMIT = 16;
@@ -326,6 +327,37 @@ final class StandardProductionSystemTest {
 
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.knight));
+    }
+
+    @Test
+    void the_wait_listener_tells_a_wait_at_the_play_step_while_its_producer_stays_in_the_game() {
+        Game game = this.createGame();
+        Simulation simulation = new Simulation(game);
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        Unit staying = SkirmishScenario.spawnUnit(game, player, this.barracks, 100, 100);
+        Unit leaving = SkirmishScenario.spawnUnit(game, player, this.barracks, 200, 100);
+        List<Unit> told = new ArrayList<>();
+
+        Assertions.assertNotNull(staying);
+        Assertions.assertNotNull(leaving);
+
+        simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(), (producer, verdict) -> told.add(producer)));
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(staying, this.soldier));
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(leaving, this.soldier));
+
+        simulation.tick();
+
+        Assertions.assertEquals(List.of(), told, "the tick only submits the waits");
+
+        game.getUnitLifecycle().remove(leaving, RemovalCause.REMOVED);
+
+        int played = simulation.getEffects().play();
+
+        Assertions.assertEquals(2, played, "both waits play");
+        Assertions.assertEquals(List.of(staying), told, "a producer that left the game before the play step is not told");
     }
 
     @Test

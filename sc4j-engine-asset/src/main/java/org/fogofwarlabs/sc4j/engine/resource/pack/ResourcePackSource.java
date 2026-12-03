@@ -38,7 +38,7 @@ final class ResourcePackSource implements PackSource {
      * Reads one file of the pack.
      *
      * @param path the pack path
-     * @return the file contents
+     * @return the file contents, in a new array the caller owns
      * @throws IOException if the path is invalid, the pack has no such file or it cannot be read
      */
     @Override

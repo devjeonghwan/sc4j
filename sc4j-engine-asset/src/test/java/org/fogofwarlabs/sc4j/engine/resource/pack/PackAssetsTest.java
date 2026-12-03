@@ -30,8 +30,8 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Tests the resources of the engine standard data pack: sprite sheet layers, tilesets with their tile shape and tile codes, fonts from glyph
- * sheets, pictures with their mask, anchor and borders, the other engine types, zip packs, a resource type a mod adds and the failures of
- * broken packs.
+ * sheets, pictures with their mask, anchor and borders, the other engine types, zip packs, a resource type a mod adds, the listed resources
+ * and the failures of broken packs.
  */
 final class PackAssetsTest {
     private static final @NotNull String MANIFEST = """
@@ -247,6 +247,17 @@ final class PackAssetsTest {
             Assertions.assertThrows(ResourceNotFoundException.class, () -> pack.load(ResourceTypes.TEXTURE_SHEET, ResourceKey.of("knight")),
                                     "the pack format has no texture sheets");
             Assertions.assertEquals(List.of(), pack.getKeys(ResourceTypes.TEXTURE_SHEET));
+        }
+    }
+
+    @Test
+    void contains_should_tell_the_listed_resources_from_the_manifest(@TempDir @NotNull Path folder) throws IOException {
+        writePack(folder);
+
+        try (PackAssets pack = PackAssets.open(folder)) {
+            Assertions.assertTrue(pack.contains(ResourceTypes.FILE, ResourceKey.of("dialogs/menu")));
+            Assertions.assertFalse(pack.contains(ResourceTypes.FILE, ResourceKey.of("missing")));
+            Assertions.assertFalse(pack.contains(ResourceTypes.TEXTURE_SHEET, ResourceKey.of("knight")), "the pack format has no texture sheets");
         }
     }
 

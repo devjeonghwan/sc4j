@@ -37,7 +37,8 @@ import java.util.function.LongSupplier;
  * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: a game that cannot snapshot plays forward only, or seeks back by a
  * restart on a new game that runs the paused ticks held again, while a game that can snapshot seeks back over its timeline; the inputs may
  * decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
- * through the simulation that ran the game's setup ticks, also after a seek back, and a forward-only playback records every tick it runs.
+ * through the simulation that ran the game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, and an
+ * update stops at a tick its host's gate refuses or after a change of the pause between two ticks.
  */
 final class ReplayPlayerModesTest {
     private static final int END_TICK = 8;
@@ -433,6 +434,64 @@ final class ReplayPlayerModesTest {
         player.seek(SEEK_TICK);
 
         Assertions.assertEquals(SEEK_TICK, createdGames.getLast().getSystem(KEY).commands);
+    }
+
+    @Test
+    void update_should_stop_at_the_first_tick_the_gate_refuses() {
+        Game game = createGame(true);
+        ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
+        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        int[] asked = {0};
+
+        Assertions.assertEquals(PLAYED_TICKS, player.update(tickMilliseconds * PAUSED_TICKS, () -> asked[0]++ < PLAYED_TICKS));
+        Assertions.assertEquals(PLAYED_TICKS, player.getTick());
+        Assertions.assertEquals(PLAYED_TICKS + 1, asked[0], "the gate is asked before each tick");
+        Assertions.assertEquals(1, player.update(0), "the pacer keeps the time of the refused tick");
+    }
+
+    @Test
+    void update_should_stop_the_paused_ticks_when_the_playback_resumes_between_ticks() {
+        Game game = createGame(false);
+        GameTimeInputs inputs = new GameTimeInputs();
+        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
+                                               SNAPSHOT_INTERVAL);
+        int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
+        int[] asked = {0};
+
+        player.setPaused(true);
+
+        int ran = player.update(tickMilliseconds * END_TICK, () -> {
+            asked[0]++;
+
+            if (asked[0] > PAUSED_TICKS) {
+                player.setPaused(false);
+            }
+
+            return true;
+        });
+
+        Assertions.assertEquals(PAUSED_TICKS, ran, "the update stops when the viewer resumes the playback");
+        Assertions.assertEquals(PAUSED_TICKS, game.getSystem(KEY).heldCommands);
+        Assertions.assertEquals(0, game.getClock().getGameTime());
+        Assertions.assertEquals(1, player.update(0), "the next update runs the ticks of the resumed playback");
+        Assertions.assertEquals(1, game.getClock().getGameTime());
+    }
+
+    @Test
+    void update_should_ask_the_gate_before_each_tick_of_a_requested_seek() throws IOException {
+        Game game = createGame(true);
+        ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
+        int[] allowed = {PLAYED_TICKS};
+
+        player.setSeekBudget(Long.MAX_VALUE);
+        player.requestSeek(SEEK_TICK);
+
+        Assertions.assertEquals(0, player.update(0, () -> false), "a refused tick runs no tick of the seek");
+        Assertions.assertTrue(player.isSeeking());
+        Assertions.assertEquals(PLAYED_TICKS, player.update(0, () -> allowed[0]-- > 0));
+        Assertions.assertEquals(PLAYED_TICKS, player.getTick());
+        Assertions.assertEquals(SEEK_TICK - PLAYED_TICKS, player.update(0));
+        Assertions.assertFalse(player.isSeeking());
     }
 
     @Test

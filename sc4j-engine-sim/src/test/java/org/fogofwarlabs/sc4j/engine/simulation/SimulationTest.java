@@ -257,6 +257,10 @@ final class SimulationTest {
         simulation.tick();
         simulation.confirm(simulation.getTick());
 
+        Assertions.assertEquals(0, played[0], "the effects wait for the play step");
+
+        simulation.getEffects().play();
+
         Assertions.assertEquals(List.of("tick 0", "tick 1", "tick 2", "tick 3", "restore 2", "tick 2"), log);
         Assertions.assertEquals(List.of(1, 2, 3, 2), hashTicks);
         Assertions.assertEquals(TICK_COUNT, played[0], "the effect of the tick that ran again is a duplicate");

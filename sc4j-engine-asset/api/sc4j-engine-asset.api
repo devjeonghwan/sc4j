@@ -1,8 +1,12 @@
 public final class org.fogofwarlabs.sc4j.engine.resource.RawFile {
   public byte[] getContents();
+  public int getLength();
+  public java.io.InputStream openStream();
   public java.lang.String getLocation();
   public java.lang.String getText();
+  public java.nio.ByteBuffer getContentBuffer();
   public org.fogofwarlabs.sc4j.engine.resource.RawFile(java.lang.String, byte[]);
+  public static org.fogofwarlabs.sc4j.engine.resource.RawFile ofOwnedContents(java.lang.String, byte[]);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.resource.ResourceFiles {
@@ -31,6 +35,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundExcepti
 
 public interface org.fogofwarlabs.sc4j.engine.resource.ResourceProvider {
   public abstract <T> T load(org.fogofwarlabs.sc4j.engine.resource.ResourceType<T>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
+  public default boolean contains(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.ResourceType<T> {
@@ -201,6 +206,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend 
 public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets implements org.fogofwarlabs.sc4j.engine.resource.ResourceProvider,java.io.Closeable {
   public <T> T load(org.fogofwarlabs.sc4j.engine.resource.ResourceType<T>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public <T> void addType(org.fogofwarlabs.sc4j.engine.resource.ResourceType<T>, java.lang.String, org.fogofwarlabs.sc4j.engine.resource.ResourceLoader<T>);
+  public boolean contains(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
   public java.lang.String findPath(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
   public java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey> getKeys(org.fogofwarlabs.sc4j.engine.resource.ResourceType<?>);
   public org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest getManifest();

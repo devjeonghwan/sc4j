@@ -68,16 +68,16 @@ import java.util.Map;
 
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
- * slot policies and columns, the maps and how a map is put into a game, the unit bounds, the systems, the hooks, the tick phases, the initializers
- * and the content. Every game of a session is created from the same definition; the definition is immutable.
+ * slot policies, columns and whether their pools are local, the maps and how a map is put into a game, the unit bounds, the systems, the hooks,
+ * the tick phases, the initializers and the content. Every game of a session is created from the same definition; the definition is immutable.
  */
 public final class GameDefinition {
     /**
      * Builds the {@link GameDefinition} of a mod during its registration. Without registrations, a definition has {@link TickRate#DEFAULT},
      * the engine default generator ({@link PcgRandom}), the engine entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
-     * factories, {@link StandardSlotPolicy#REUSE_RECENT} and no column, every pool capacity {@code 0}, no maps (a game has no map), the engine
-     * default map populator ({@link StandardMapPopulator}) and unit bounds ({@link TableUnitBounds}), unit counts kept by the unit lifecycle, no
-     * system, hook, phase or initializer and an empty content.
+     * factories, {@link StandardSlotPolicy#REUSE_RECENT}, no column and shared pools, every pool capacity {@code 0}, no maps (a game has no
+     * map), the engine default map populator ({@link StandardMapPopulator}) and unit bounds ({@link TableUnitBounds}), unit counts kept by the
+     * unit lifecycle, no system, hook, phase or initializer and an empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}): later registrations fail, and later calls
      * of {@link #build()} return the same definition. It also registers, after the mod's systems, the default of every engine system the mod
@@ -97,6 +97,7 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
         private final @NotNull List<@Nullable PoolLayout<?>> layouts;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
+        private final @NotNull List<@NotNull Boolean> localPools;
 
         private @Nullable MapSource maps;
         private @NotNull MapPopulator mapPopulator;
@@ -126,6 +127,7 @@ public final class GameDefinition {
             this.slotPolicies = new ArrayList<>();
             this.layouts      = new ArrayList<>();
             this.columns      = new ArrayList<>();
+            this.localPools   = new ArrayList<>();
 
             this.maps          = null;
             this.mapPopulator  = new StandardMapPopulator();
@@ -267,7 +269,7 @@ public final class GameDefinition {
 
         /**
          * Registers an entity kind: every game creates a pool of it, with the kind's own factory, {@link StandardSlotPolicy#REUSE_RECENT}, the
-         * kind's pool capacity and no column until they are set.
+         * kind's pool capacity and no column until they are set, shared with every machine unless it is set local.
          *
          * @param kind the entity kind
          * @return this instance for chaining
@@ -288,6 +290,7 @@ public final class GameDefinition {
             this.slotPolicies.add(StandardSlotPolicy.REUSE_RECENT);
             this.layouts.add(null);
             this.columns.add(new ArrayList<>());
+            this.localPools.add(false);
 
             return this;
         }
@@ -339,6 +342,29 @@ public final class GameDefinition {
         public <E extends Entity> @NotNull Builder setPoolLayout(@NotNull EntityKind<E> kind, @NotNull PoolLayout<E> layout) {
             this.requireOpen();
             this.layouts.set(this.requireKindIndex(kind), layout);
+
+            return this;
+        }
+
+        /**
+         * Sets whether the pool of an entity kind is local: its entities are this machine's own, such as the effects of the local person's
+         * presentation, so the game's state hash and its state snapshot leave the pool out ({@link GameDefinition#isLocalPool}), a restore
+         * leaves it as it is, and machines whose local pools differ stay in sync. The state the machines share must not depend on a local
+         * pool: no column of a shared pool may refer to its entities, and {@link Game#create} rejects a definition in which one does.
+         * <p>
+         * A local entity may refer to a shared one, but a restore brings the shared pools back with their generations: once the ticks run
+         * again, such a reference may name another entity that the new run put in the same slot. A game clears or rebuilds these local
+         * entities after a restore, for example in {@link org.fogofwarlabs.sc4j.engine.simulation.TickListener#onRestore}.
+         *
+         * @param kind  the registered entity kind
+         * @param local {@code true} if the pool is local, {@code false} if it is shared with every machine
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the kind is not registered
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder setLocalPool(@NotNull EntityKind<?> kind, boolean local) {
+            this.requireOpen();
+            this.localPools.set(this.requireKindIndex(kind), local);
 
             return this;
         }
@@ -555,6 +581,7 @@ public final class GameDefinition {
             built = new GameDefinition(this.tickRate, this.randomFactory, this.poolCapacities.build(),
                                        List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies),
                                        Collections.unmodifiableList(new ArrayList<>(this.layouts)), List.copyOf(frozenColumns),
+                                       List.copyOf(this.localPools),
                                        this.maps, this.mapPopulator, this.unitBounds, this.countingUnits, List.copyOf(this.terrainLayers),
                                        Map.copyOf(this.terrainStorages),
                                        new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
@@ -609,6 +636,7 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull SlotPolicy> slotPolicies;
     private final @NotNull List<@Nullable PoolLayout<?>> layouts;
     private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
+    private final @NotNull List<@NotNull Boolean> localPools;
 
     private final @Nullable MapSource maps;
     private final @NotNull MapPopulator mapPopulator;
@@ -626,7 +654,7 @@ public final class GameDefinition {
     private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull PoolCapacities poolCapacities,
                            @NotNull List<@NotNull EntityKind<?>> kinds, @NotNull List<@NotNull EntityFactory<?>> factories,
                            @NotNull List<@NotNull SlotPolicy> slotPolicies, @NotNull List<@Nullable PoolLayout<?>> layouts,
-                           @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns,
+                           @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns, @NotNull List<@NotNull Boolean> localPools,
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
@@ -641,6 +669,7 @@ public final class GameDefinition {
         this.slotPolicies = slotPolicies;
         this.layouts      = layouts;
         this.columns      = columns;
+        this.localPools   = localPools;
 
         this.maps          = maps;
         this.mapPopulator  = mapPopulator;
@@ -755,6 +784,17 @@ public final class GameDefinition {
      */
     public @NotNull List<@NotNull ColumnKey<?>> getColumns(@NotNull EntityKind<?> kind) {
         return this.columns.get(this.requireKindIndex(kind));
+    }
+
+    /**
+     * Tells whether the pool of an entity kind is local ({@link Builder#setLocalPool}): left out of the state hash and the state snapshot.
+     *
+     * @param kind the registered entity kind
+     * @return {@code true} if the pool is local, {@code false} if it is shared with every machine
+     * @throws IllegalArgumentException if the kind is not registered
+     */
+    public boolean isLocalPool(@NotNull EntityKind<?> kind) {
+        return this.localPools.get(this.requireKindIndex(kind));
     }
 
     /**

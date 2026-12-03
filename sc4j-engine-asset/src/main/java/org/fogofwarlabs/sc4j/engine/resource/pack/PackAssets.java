@@ -133,7 +133,7 @@ public final class PackAssets implements ResourceProvider, Closeable {
         this.addType(ResourceTypes.SOUND, SOUNDS, PackSoundUtils::read);
         this.addType(ResourceTypes.STRING_TABLE, STRING_TABLES, PackStringTableUtils::read);
         this.addType(ResourceTypes.FONT, FONTS, PackFontUtils::read);
-        this.addType(ResourceTypes.FILE, FILES, (files, path) -> new RawFile(files.getLocation() + "!" + path, files.read(path)));
+        this.addType(ResourceTypes.FILE, FILES, (files, path) -> RawFile.ofOwnedContents(files.getLocation() + "!" + path, files.read(path)));
     }
 
     /**
@@ -190,6 +190,18 @@ public final class PackAssets implements ResourceProvider, Closeable {
         TypeEntry<?> entry = this.types.get(type);
 
         return entry != null ? this.manifest.findPath(entry.section, key) : null;
+    }
+
+    /**
+     * Tells whether the pack has a resource, from its manifest and without reading the resource.
+     *
+     * @param type the resource type
+     * @param key  the key of the resource
+     * @return {@code true} if the pack offers the type and lists a resource of it under the key, {@code false} otherwise
+     */
+    @Override
+    public boolean contains(@NotNull ResourceType<?> type, @NotNull ResourceKey key) {
+        return this.findPath(type, key) != null;
     }
 
     /**

@@ -1026,15 +1026,18 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Updates the screen for the time since the last frame: keeps the selection current, moves the camera, moves the minimap's time on, shows the
-     * viewed player on a resource or selection display that took its role since, refreshes the command display from its source when the selection
-     * changed, the game advanced or another display took the role, tells the listener of a producer that starts waiting, moves the message
-     * display's time on, shows the placement footprint while an action waits for a building's site, applies the theme of its theme table and shows
-     * the cursor of the cursor context.
+     * Updates the screen for the time since the last frame: plays the effects the session's ticks submitted since the last frame, outside the
+     * ticks ({@link org.fogofwarlabs.sc4j.engine.simulation.TickEffects#play()}), so the producers that started waiting reach the notices, keeps
+     * the selection current, moves the camera, moves the minimap's time on, shows the viewed player on a resource or selection display that took
+     * its role since, refreshes the command display from its source when the selection changed, the game advanced or another display took the
+     * role, tells the listener of a producer that starts waiting, moves the message display's time on, shows the placement footprint while an
+     * action waits for a building's site, applies the theme of its theme table and shows the cursor of the cursor context.
      *
      * @param milliseconds the time since the last frame
      */
     public void update(long milliseconds) {
+        this.simulation.getEffects().play();
+
         Player player = this.view.getLocalPlayer();
         CommandAction pending = this.issuer.getPendingAction();
         UnitType placed = pending != null ? pending.findPlacementType() : null;

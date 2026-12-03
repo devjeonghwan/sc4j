@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
@@ -12,7 +13,9 @@ import org.jetbrains.annotations.Nullable;
  * Tells the presentation of each producer whose front entry started to wait ({@link ProductionSystem#getWaitStarts()}) through the tick effect
  * journal of a simulation: each wait is an effect keyed by its tick and its producer, so a tick that a rollback runs again tells no wait twice. A
  * client adds it to the simulation that runs its game ({@code simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(),
- * handler))}) instead of scanning the producers every frame.
+ * handler))}) instead of scanning the producers every frame; the handler hears the waits at the journal's play step, which the client calls
+ * after its ticks ({@link TickEffects#play()}). By then later ticks may have run: a producer freed before the play step, whose slot another
+ * unit may have taken, is not told.
  * <p>
  * The listener finds the production system of a game once and keeps it while the game stays the same.
  */
@@ -28,7 +31,8 @@ public final class ProductionWaitListener implements TickListener {
     @FunctionalInterface
     public interface Handler {
         /**
-         * Called once for each producer whose front entry started to wait, when the journal plays the effect.
+         * Called once for each producer whose front entry started to wait, when the journal plays the effect at its play step, while the
+         * producer is still the unit that started to wait.
          *
          * @param producer the producer
          * @param verdict  the verdict the entry waits on, such as the capacity its owner lacks
@@ -60,7 +64,8 @@ public final class ProductionWaitListener implements TickListener {
     /**
      * Called after a tick ran, for the first time or again after a restore.
      * <p>
-     * Submits every wait that started in the tick to the journal and drops them.
+     * Submits every wait that started in the tick to the journal and drops them. Each wait keeps a reference to its producer and tells the
+     * handler only while the reference still resolves to the producer.
      *
      * @param game the game in its state after the tick
      * @param tick the tick, {@code 0} for the first
@@ -68,12 +73,18 @@ public final class ProductionWaitListener implements TickListener {
     @Override
     public void onTick(@NotNull Game game, int tick) {
         ProductionWaits gameWaits = this.findWaitsOf(game);
+        EntityPool<Unit> units = game.getPool(Unit.KIND);
 
         for (int index = 0; index < gameWaits.getCount(); index++) {
             Unit producer = gameWaits.getProducer(index);
             ActionVerdict verdict = gameWaits.getVerdict(index);
+            long reference = units.encodeRef(producer);
 
-            this.journal.submit(tick, producer, EFFECT_KIND, () -> this.handler.onWaitStarted(producer, verdict));
+            this.journal.submit(tick, producer, EFFECT_KIND, () -> {
+                if (units.resolveEncoded(reference) == producer) {
+                    this.handler.onWaitStarted(producer, verdict);
+                }
+            });
         }
 
         gameWaits.clear();

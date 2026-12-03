@@ -10,8 +10,8 @@ import java.util.List;
 
 /**
  * Tests the in-memory lockstep transport and the turn exchange over it: the all-turns barrier, the execution order of the participants, the
- * turns kept in transit, a departure that the others stop waiting for once its turns were received, and a disconnected participant that is
- * overdue and then dropped by the agreement of the others at the same turn step.
+ * turns kept in transit, also topped up without receiving, a departure that the others stop waiting for once its turns were received, and a
+ * disconnected participant that is overdue and then dropped by the agreement of the others at the same turn step.
  */
 final class InMemoryLockstepNetworkTest {
     private static final int LATENCY_TURNS = 2;
@@ -55,6 +55,25 @@ final class InMemoryLockstepNetworkTest {
         Assertions.assertEquals(describe(firstTurns), describe(secondTurns));
         Assertions.assertEquals(LATENCY_TURNS, network.getTransport(first).getTurnsInTransit());
         Assertions.assertEquals(LATENCY_TURNS, network.getTransport(second).getTurnsInTransit());
+    }
+
+    @Test
+    void send_missing_turns_should_top_the_turns_in_transit_up_without_receiving() {
+        LockstepPeer first = new LockstepPeer(4);
+        LockstepPeer second = new LockstepPeer(1);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
+        byte[] next = {10};
+        TurnExchange firstExchange = new TurnExchange(network.getTransport(first), () -> new byte[]{next[0]++});
+        TurnExchange secondExchange = new TurnExchange(network.getTransport(second), () -> new byte[]{(byte) -next[0]});
+
+        Assertions.assertEquals(LATENCY_TURNS, firstExchange.sendMissingTurns(LATENCY_TURNS));
+        Assertions.assertEquals(0, firstExchange.sendMissingTurns(LATENCY_TURNS), "the turns are in transit already");
+        Assertions.assertEquals(LATENCY_TURNS, network.getTransport(first).getTurnsInTransit());
+
+        List<PeerTurn> secondTurns = secondExchange.exchange(LATENCY_TURNS);
+
+        Assertions.assertNotNull(secondTurns);
+        Assertions.assertEquals("4=10 1=-12", describe(secondTurns), "the turns sent without receiving count as the first ones");
     }
 
     @Test

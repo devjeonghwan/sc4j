@@ -97,6 +97,10 @@ import java.util.Map;
  * clock, the random generator's saved state, the content tables, the player relations, the game outcome, the terrain, the pools, then every system
  * that is a {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game
  * unable to write or read one.
+ * <p>
+ * The state hash and the snapshot leave the local pools out ({@link GameDefinition.Builder#setLocalPool}): a restore leaves a local pool as it
+ * is, so a reference of a local entity to a shared entity may name another entity once the ticks run again after the restore. {@link #create}
+ * rejects a definition in which a column of a shared pool refers to the entities of a local pool.
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -181,8 +185,8 @@ public final class Game implements SnapshotSubject {
     /**
      * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, attaches its systems and
      * hooks and runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range. The setup or
-     * definition is rejected if a phase system is not registered, a column names an entity kind that is not registered or a definition refers to
-     * a type that is not registered in the content.
+     * definition is rejected if a phase system is not registered, a column names an entity kind that is not registered, a column of a shared
+     * pool refers to a local pool or a definition refers to a type that is not registered in the content.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -260,6 +264,7 @@ public final class Game implements SnapshotSubject {
     private final @NotNull EntityKind<?> @NotNull [] kinds;
     private final @NotNull EntityAllocator<?> @NotNull [] allocators;
     private final boolean @NotNull [] claimed;
+    private final boolean @NotNull [] localPools;
 
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
@@ -312,11 +317,13 @@ public final class Game implements SnapshotSubject {
         this.kinds      = definition.getEntityKinds().toArray(new EntityKind<?>[0]);
         this.allocators = new EntityAllocator<?>[this.kinds.length];
         this.claimed    = new boolean[this.kinds.length];
+        this.localPools = new boolean[this.kinds.length];
 
         SystemContext layoutContext = this.systems.createContext(setup, this.map);
 
         for (int index = 0; index < this.kinds.length; index++) {
             this.allocators[index] = this.createAllocator(this.kinds[index], columns.getColumns(index), layoutContext);
+            this.localPools[index] = definition.isLocalPool(this.kinds[index]);
         }
 
         this.bindReferences();
@@ -430,15 +437,24 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Binds every reference column of every pool to the pool of its target kind.
+     *
+     * @throws IllegalArgumentException if a column of a shared pool refers to a local pool
      */
     private void bindReferences() {
-        for (EntityAllocator<?> allocator : this.allocators) {
-            ColumnTable table = allocator.getPool().getColumns();
+        for (int kindIndex = 0; kindIndex < this.allocators.length; kindIndex++) {
+            ColumnTable table = this.allocators[kindIndex].getPool().getColumns();
 
             for (int index = 0; index < table.getCount(); index++) {
-                if (table.getColumn(index) instanceof EntityRefColumn<?> column) {
-                    this.bindReference(column);
+                if (!(table.getColumn(index) instanceof EntityRefColumn<?> column)) {
+                    continue;
                 }
+
+                if (!this.localPools[kindIndex] && this.localPools[this.indexOfKind(column.getTarget())]) {
+                    throw Exceptions.newIllegalArgumentException("The column {0} of the shared pool of {1} refers to the local pool of {2}.",
+                                                                 column.getKey(), this.kinds[kindIndex], column.getTarget());
+                }
+
+                this.bindReference(column);
             }
         }
     }
@@ -668,6 +684,17 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * Tells whether the pool of an entity kind is local ({@link GameDefinition#isLocalPool}): left out of the state hash and the state snapshot.
+     *
+     * @param kind the entity kind
+     * @return {@code true} if the pool is local, {@code false} if it is shared with every machine
+     * @throws IllegalArgumentException if the definition does not register the kind
+     */
+    public boolean isLocalPool(@NotNull EntityKind<?> kind) {
+        return this.localPools[this.indexOfKind(kind)];
+    }
+
+    /**
      * @return the systems in registration order
      */
     public @NotNull SystemSet getSystems() {
@@ -869,8 +896,10 @@ public final class Game implements SnapshotSubject {
             this.terrain.contributeStateHash(hash);
         }
 
-        for (EntityAllocator<?> allocator : this.allocators) {
-            allocator.getPool().contributeStateHash(hash);
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (!this.localPools[index]) {
+                this.allocators[index].getPool().contributeStateHash(hash);
+            }
         }
 
         for (StateHashContributor contributor : this.systemContributors) {
@@ -898,8 +927,10 @@ public final class Game implements SnapshotSubject {
             this.terrain.writeSnapshot(writer);
         }
 
-        for (EntityAllocator<?> allocator : this.allocators) {
-            allocator.writeSnapshot(writer);
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (!this.localPools[index]) {
+                this.allocators[index].writeSnapshot(writer);
+            }
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
@@ -932,8 +963,10 @@ public final class Game implements SnapshotSubject {
             this.terrain.readSnapshot(reader);
         }
 
-        for (EntityAllocator<?> allocator : this.allocators) {
-            allocator.readSnapshot(reader);
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (!this.localPools[index]) {
+                this.allocators[index].readSnapshot(reader);
+            }
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {

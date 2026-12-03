@@ -97,10 +97,12 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
 
 
         /**
-         * Connects a peer: adds its participant to the overlay ({@link LinkOverlay#addParticipant}).
+         * Connects a peer: adds its participant to the overlay ({@link LinkOverlay#addParticipant}), which opens a new channel to a participant
+         * whose channel closed.
          *
          * @param peer the peer's address
-         * @throws IllegalStateException if the overlay is closed or the session holds the most channels it allows
+         * @throws IllegalArgumentException if the peer is the session's own participant
+         * @throws IllegalStateException    if the overlay is closed or the session holds the most channels it allows
          */
         @Override
         public void connect(@NotNull LinkParticipant peer) {

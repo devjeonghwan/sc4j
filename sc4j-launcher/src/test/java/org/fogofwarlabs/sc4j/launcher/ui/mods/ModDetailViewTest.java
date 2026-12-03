@@ -40,6 +40,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -155,7 +156,7 @@ final class ModDetailViewTest {
         writeMod(install, WITH_ICON_ID + ".jar", MANIFEST.formatted(WITH_ICON_ID, WITH_ICON_ID, ICON_IMAGES), createIcon());
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, ""), null);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         BannerLayout withIcon = layOut(requireEntry(catalog, WITH_ICON_ID + ".jar"));
         BannerLayout withoutIcon = layOut(requireEntry(catalog, WITHOUT_ICON_ID + ".jar"));
 
@@ -179,7 +180,7 @@ final class ModDetailViewTest {
 
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, ""), null);
 
-        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE), WITHOUT_ICON_ID + ".jar");
+        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
 
         Assertions.assertNotNull(manifest);
@@ -214,7 +215,7 @@ final class ModDetailViewTest {
 
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, FOLDERS), null);
 
-        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE), WITHOUT_ICON_ID + ".jar");
+        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
         List<String> opened = new ArrayList<>();
 
@@ -258,7 +259,7 @@ final class ModDetailViewTest {
 
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, ""), null);
 
-        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE), WITHOUT_ICON_ID + ".jar");
+        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
 
         Assertions.assertNotNull(manifest);

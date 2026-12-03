@@ -34,8 +34,9 @@ import java.util.*;
  * requires a mod ({@link ModManifest#getRequirements()}) that is not installed, installed in more than one jar or installed in a version
  * that does not satisfy the requirement ({@link RequirementIssue}) is an {@link ModStatus#ERROR}. A readable mod whose saved settings
  * ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are unreadable, or whose settings the
- * launcher's form shows ({@link ModManifest#getLauncherSettings()}) are missing or fail their checks, is a {@link ModStatus#WARNING}. Every
- * other mod is {@link ModStatus#READY}.
+ * launcher's form shows ({@link ModManifest#getLauncherSettings()}) are missing or fail their checks, is a {@link ModStatus#WARNING}; the
+ * settings are checked for the launcher's display language, as the form shows them ({@link SettingsSchema#withLocale}). Every other mod is
+ * {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
  * ({@link SettingValueStore#resolve}).
@@ -77,10 +78,11 @@ public final class ModCatalog {
      *
      * @param install the install
      * @param records the computer's installation records, which fill an empty directory setting that declares {@code detect}
+     * @param locale  the launcher's display language, for which a locale choice setting takes its default ({@link SettingsSchema#withLocale})
      * @return the created {@link ModCatalog} instance, empty when {@code mods/} does not exist
      * @throws IOException if the folder {@code mods/} exists but cannot be listed
      */
-    public static @NotNull ModCatalog scan(@NotNull InstallLayout install, @NotNull InstallationRecords records) throws IOException {
+    public static @NotNull ModCatalog scan(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull Locale locale) throws IOException {
         Path modsDirectory = install.getModsDirectory();
 
         if (!Files.isDirectory(modsDirectory)) {
@@ -100,7 +102,7 @@ public final class ModCatalog {
 
         for (JarScan scan : scans) {
             if (scan.archive != null && scan.issues.isEmpty()) {
-                addSettingsIssues(install, records, scan.archive.getManifest(), scan.issues);
+                addSettingsIssues(install, records, locale, scan.archive.getManifest(), scan.issues);
             }
 
             entries.add(new ModEntry(scan.jar, scan.archive, scan.issues));
@@ -230,10 +232,10 @@ public final class ModCatalog {
         }
     }
 
-    private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull ModManifest manifest,
-                                          @NotNull List<@NotNull ModIssue> issues) {
+    private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull Locale locale,
+                                          @NotNull ModManifest manifest, @NotNull List<@NotNull ModIssue> issues) {
         SettingValueStore store = createSettingValueStore(install, manifest);
-        SettingsSchema schema = manifest.getLauncherSettings();
+        SettingsSchema schema = manifest.getLauncherSettings().withLocale(locale);
         Map<String, Object> savedValues;
 
         try {

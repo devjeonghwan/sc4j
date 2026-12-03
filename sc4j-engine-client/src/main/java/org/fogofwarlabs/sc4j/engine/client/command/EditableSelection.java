@@ -23,7 +23,7 @@ public interface EditableSelection extends Selection {
      *
      * @param selected the units
      */
-    void select(@NotNull Collection<Unit> selected);
+    void select(@NotNull Collection<? extends Unit> selected);
 
     /**
      * Removes a unit.

@@ -97,7 +97,7 @@ public final class StandardGameScene extends SessionScene {
         StandardClient standard = this.getStandard();
         Game created = standard.getGames().createGame(this.setup);
         Player person = created.getPlayer(findPersonSlot(this.setup));
-        GameSession started = SessionFactory.createLocal(created, person);
+        GameSession started = SessionFactory.createLocal(created, standard.getGames().getCommands(), person);
         GameRecording startedRecording = standard.createRecording(RecordingStart.of(created));
 
         if (startedRecording != null) {

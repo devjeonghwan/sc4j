@@ -260,6 +260,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver {
   public abstract org.fogofwarlabs.sc4j.engine.client.camera.Camera getCamera();
   public abstract void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public abstract void update(long, float, float, boolean);
+  public default void updateTick(float, float, boolean);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll {
@@ -284,6 +285,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate implements org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate {
+  public boolean isStepped();
   public float getEdgeDistance(int, long, float);
   public float getEdgeSpeed();
   public float getKeyDistance(int, long, float);
@@ -319,6 +321,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.ScrollDirection ex
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate {
+  public abstract boolean isStepped();
   public abstract float getEdgeDistance(int, long, float);
   public abstract float getKeyDistance(int, long, float);
   public abstract int getStepCount();
@@ -338,6 +341,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriv
   public void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public void setScrollRate(org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate);
   public void update(long, float, float, boolean);
+  public void updateTick(float, float, boolean);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps {
@@ -406,6 +410,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepT
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate implements org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate {
+  public boolean isStepped();
   public float getEdgeDistance(int, long, float);
   public float getKeyDistance(int, long, float);
   public int getEdgeSpeed();
@@ -476,18 +481,18 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.ConstructAction i
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.ControlGroups {
-  public boolean recall(int, org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection);
+  public boolean recall(int, org.fogofwarlabs.sc4j.engine.client.command.EditableSelection);
   public int getCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits(int);
   public org.fogofwarlabs.sc4j.engine.client.command.ControlGroups(int);
-  public void add(int, org.fogofwarlabs.sc4j.engine.client.command.Selection);
-  public void assign(int, org.fogofwarlabs.sc4j.engine.client.command.Selection);
-  public void retain(java.util.function.Predicate<org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public void add(int, java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public void assign(int, java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public void retain(java.util.function.Predicate<? super org.fogofwarlabs.sc4j.engine.entity.Unit>);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.command.EditableSelection extends org.fogofwarlabs.sc4j.engine.client.command.Selection {
   public abstract boolean remove(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract void select(java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public abstract void select(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public abstract void select(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
@@ -509,7 +514,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection 
   public boolean isEmpty();
   public boolean isFull();
   public boolean remove(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public boolean retain(java.util.function.Predicate<org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public boolean retain(java.util.function.Predicate<? super org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public boolean toggle(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getCapacity();
   public int getChangeCount();
@@ -517,9 +522,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection 
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits();
   public org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection(int);
   public static final int UNBOUNDED_CAPACITY = 2147483647;
-  public void addAll(java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public void addAll(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void clear();
-  public void select(java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public void select(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void select(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void setCapacity(int);
 }
@@ -592,6 +597,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIs
   public org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction> getBindings();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public static final int COMPARED_MODIFIERS;
+  public static org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer ofPlayerSupplier(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.player.Player>, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction>, org.fogofwarlabs.sc4j.engine.client.command.TargetPicker, org.fogofwarlabs.sc4j.engine.client.command.TargetingMode);
   public void setDefaultAction(org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public void setRefusalListener(java.util.function.Consumer<org.fogofwarlabs.sc4j.engine.action.ActionVerdict>);
 }
@@ -849,6 +855,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer getPlacement();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView getWorldView();
   public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getInterfacePacer();
+  public static final int INTERFACE_MAXIMUM_TICKS_PER_UPDATE = 8;
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.display.UiSurface) throws java.io.IOException;
   public void drawContent(int, int) throws java.io.IOException;
@@ -864,6 +872,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void setThemes(org.fogofwarlabs.sc4j.engine.client.ui.theme.ThemeTable);
   public void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String);
   public void update(long);
+  public void update(long, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
@@ -933,8 +942,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices extends 
 public interface org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection {
   public abstract boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public abstract org.fogofwarlabs.sc4j.engine.client.command.EditableSelection getSelection();
+  public abstract org.fogofwarlabs.sc4j.engine.client.command.TargetPicker getPicker();
   public abstract org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag getDrag();
-  public abstract org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker getPicker();
   public abstract void cancelDrag();
   public abstract void update();
 }
@@ -972,6 +981,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.StandardScreenSelect
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public org.fogofwarlabs.sc4j.engine.client.command.EditableSelection getSelection();
   public org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection getSelection();
+  public org.fogofwarlabs.sc4j.engine.client.command.TargetPicker getPicker();
   public org.fogofwarlabs.sc4j.engine.client.game.StandardScreenSelection(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.camera.Camera, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture);
   public org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox getDrag();
   public org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag getDrag();

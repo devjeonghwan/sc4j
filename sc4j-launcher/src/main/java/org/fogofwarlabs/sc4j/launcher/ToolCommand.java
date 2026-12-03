@@ -83,7 +83,7 @@ final class ToolCommand {
         ModCatalog catalog;
 
         try {
-            catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+            catalog = ModCatalog.scan(install, InstallationRecords.NONE, LauncherMain.findDisplayLocale(install));
         } catch (IOException exception) {
             errors.println(Exceptions.format("The mods folder cannot be listed: {0}", exception.getMessage()));
 

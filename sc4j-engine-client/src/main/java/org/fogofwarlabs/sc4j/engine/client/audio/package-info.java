@@ -5,8 +5,8 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.audio.SoundCue}), music channels and the music player with ducking and fades
  * ({@link org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer}), decoded samples and the sound decoder of the platform
  * ({@link org.fogofwarlabs.sc4j.engine.client.audio.WaveData}, {@link org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder}), streams,
- * positional volume and stereo position ({@link org.fogofwarlabs.sc4j.engine.client.audio.SoundPositioning}) and the background fade of the
- * master bus ({@link org.fogofwarlabs.sc4j.engine.client.audio.MasterFade}); and its output backend, the
+ * positional volume and stereo position ({@link org.fogofwarlabs.sc4j.engine.client.audio.SoundPositioning}) and the fade factor of the
+ * sound in the background ({@link org.fogofwarlabs.sc4j.engine.client.audio.MasterFade}); and its output backend, the
  * {@link org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice} with its {@link org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer}s,
  * {@link org.fogofwarlabs.sc4j.engine.client.audio.AudioVoice}s and {@link org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice}s, and the
  * {@link org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice} that plays on a clock without output. The client platform opens the

@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
@@ -10,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds one game that this machine runs, as the {@link SessionFactory} creates it, without any presentation: the game's {@link Simulation},
- * the {@link SimulationDriver} that decides when its ticks run (local play, a network session, a replay player), the local player and the
+ * the {@link SimulationDriver} that decides when its ticks run (local play, a network session, a replay player), the game's command types (the
+ * registry its {@link GameSource} names, so a client reaches the command types of the game it shows), the local player and the
  * {@link CommandSink} the local player's commands go to (a local queue, the mod's own sink or the network session's outgoing turns), or no
  * sink for a replay. A client shows the session on top (view, effects playback, screen); a headless run uses it alone.
  * <p>
@@ -39,6 +43,7 @@ public final class GameSession {
 
     private final @NotNull Kind kind;
     private final @NotNull SimulationDriver driver;
+    private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
     private final @Nullable Player localPlayer;
     private final @Nullable CommandSink commandSink;
     private final @Nullable NetworkSession networkSession;
@@ -48,17 +53,20 @@ public final class GameSession {
      *
      * @param kind           where the session's commands come from
      * @param driver         the driver of the game's simulation
+     * @param commands       the command types of the game by id
      * @param localPlayer    the player of the person at this machine, or {@code null} for a session without local player
      * @param commandSink    the sink of the local player's commands, or {@code null} for a session without local player
      * @param networkSession the network session of a network game, or {@code null} for a session without one
      */
     GameSession(@NotNull Kind kind,
                 @NotNull SimulationDriver driver,
+                @NotNull CommandRegistry<? extends CommandType<?>> commands,
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
                 @Nullable NetworkSession networkSession) {
         this.kind           = kind;
         this.driver         = driver;
+        this.commands       = commands;
         this.localPlayer    = localPlayer;
         this.commandSink    = commandSink;
         this.networkSession = networkSession;
@@ -90,6 +98,13 @@ public final class GameSession {
      */
     public @NotNull SimulationDriver getDriver() {
         return this.driver;
+    }
+
+    /**
+     * @return the command types of the game by id, the registry its {@link GameSource} names ({@link GameSource#getCommands()})
+     */
+    public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
+        return this.commands;
     }
 
     /**

@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -85,7 +86,7 @@ final class ModInstallerTest {
             release    = ModRelease.find(installer.getClient(), requireRepository(), null);
             downloaded = installer.download(release, share -> {
             });
-            result     = installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE), null);
+            result     = installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null);
 
             Assertions.assertNull(result.getJarName());
             Assertions.assertFalse(result.getIssues().isEmpty());
@@ -192,7 +193,7 @@ final class ModInstallerTest {
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, engine)));
             installRelease(installer, install, null);
 
-            catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+            catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
             Assertions.assertEquals(Map.of(), installer.findUpdates(catalog));
 
             server.addCheckedRelease(REPOSITORY, SECOND_TAG, Map.of(JAR, createJar(directory, MOD_ID, engine)));
@@ -204,7 +205,7 @@ final class ModInstallerTest {
             Assertions.assertNotNull(installed);
             Assertions.assertEquals(JAR, installRelease(installer, install, installed).getJarName());
             assertRecord(installer, SECOND_TAG);
-            Assertions.assertEquals(Map.of(), installer.findUpdates(ModCatalog.scan(install, InstallationRecords.NONE)));
+            Assertions.assertEquals(Map.of(), installer.findUpdates(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH)));
         }
     }
 
@@ -218,7 +219,7 @@ final class ModInstallerTest {
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));
             installRelease(installer, install, null);
-            installed = ModCatalog.scan(install, InstallationRecords.NONE).findByJarName(JAR);
+            installed = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).findByJarName(JAR);
 
             Assertions.assertNotNull(installed);
 
@@ -248,7 +249,7 @@ final class ModInstallerTest {
         Path downloaded = installer.download(release, share -> {
         });
 
-        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE), replaced);
+        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), replaced);
     }
 
     private static @NotNull ModInstallResult installChosenRelease(@NotNull ModInstaller installer, @NotNull InstallLayout install,
@@ -256,11 +257,11 @@ final class ModInstallerTest {
         Path downloaded = installer.download(release, share -> {
         });
 
-        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE), null);
+        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null);
     }
 
     private static @NotNull ModEntry requireEntry(@NotNull InstallLayout install, @NotNull String jarName) throws IOException {
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).findByJarName(jarName);
+        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).findByJarName(jarName);
 
         Assertions.assertNotNull(entry, jarName);
 

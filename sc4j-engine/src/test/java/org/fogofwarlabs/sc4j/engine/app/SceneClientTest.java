@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
@@ -28,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
@@ -71,6 +73,11 @@ final class SceneClientTest {
     private static final long INPUT_TIME = 1234;
     private static final int LOADING_STEPS = 2;
     private static final int MUSIC_VOLUME = 30;
+    private static final int SOUND_VOLUME = 60;
+    private static final int FULL_VOLUME = 100;
+    private static final int CHANGED_VOICE_VOLUME = 30;
+    private static final float PERCENT = 100f;
+    private static final float HALF_FADE = 0.5f;
     private static final int TEXT_LIMIT = 16;
     private static final float TEXT_INPUT_SIZE = 40;
     /**
@@ -488,6 +495,48 @@ final class SceneClientTest {
             client.setInputClock(() -> INPUT_TIME);
 
             Assertions.assertEquals(INPUT_TIME, client.readInputTime());
+        }
+    }
+
+    @Test
+    void scene_client_fades_the_master_gain_and_binds_buses_to_the_mods_own_volume_settings(@TempDir @NotNull Path storage) throws ModException,
+                                                                                                                                 IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0));
+
+        try (ModHost host = ClientLaunchScenario.openHostWithVoiceVolume(storage);
+             SceneClient client = new SceneClient(host.getRun(), LaunchRequest.CLIENT, canvas, mixer)) {
+            SettingValues settings = host.getRun().getContext().getSettings();
+            AudioBus master = mixer.getMasterBus();
+            AudioBus voices = mixer.createBus();
+
+            settings.set(EngineSettings.SOUND_VOLUME, SOUND_VOLUME);
+            client.setAudioFade(HALF_FADE);
+
+            Assertions.assertEquals(HALF_FADE, client.getAudioFade());
+            Assertions.assertEquals(SOUND_VOLUME / PERCENT * HALF_FADE, master.getGain(), TOLERANCE, "the sound volume times the fade");
+
+            settings.set(EngineSettings.SOUND_VOLUME, FULL_VOLUME);
+
+            Assertions.assertEquals(HALF_FADE, master.getGain(), TOLERANCE, "the fade stays when the volume changes");
+
+            client.bindVolume(voices, ClientLaunchScenario.VOICE_VOLUME);
+
+            Assertions.assertEquals(ClientLaunchScenario.VOICE_VOLUME_DEFAULT / PERCENT, voices.getGain(), TOLERANCE, "the mod's own default");
+
+            settings.set(ClientLaunchScenario.VOICE_VOLUME, CHANGED_VOICE_VOLUME);
+
+            Assertions.assertEquals(CHANGED_VOICE_VOLUME / PERCENT, voices.getGain(), TOLERANCE, "the bus follows the setting");
+            Assertions.assertTrue(client.unbindVolume(voices));
+            Assertions.assertFalse(client.unbindVolume(voices));
+
+            settings.set(ClientLaunchScenario.VOICE_VOLUME, 0);
+
+            Assertions.assertEquals(CHANGED_VOICE_VOLUME / PERCENT, voices.getGain(), TOLERANCE, "an unbound bus keeps its gain");
+            Assertions.assertThrows(IllegalArgumentException.class, () -> client.bindVolume(master, ClientLaunchScenario.VOICE_VOLUME));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> client.bindVolume(voices, SettingKey.of("missing", Integer.class)));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> client.setAudioFade(2));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> client.setAudioFade(Float.NaN));
         }
     }
 

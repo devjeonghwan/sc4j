@@ -22,7 +22,7 @@ import java.util.regex.PatternSyntaxException;
  * Each entry has the common fields {@code key}, {@code type}, {@code label}, {@code description}, {@code required},
  * {@code default} and {@code message}, and the fields of its type: {@code check.contains}, {@code check.containsAny},
  * {@code detect.uninstallEntries}, {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options} and
- * {@code systemDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}). A manifest declares
+ * {@code localeDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}). A manifest declares
  * only the types of {@link SettingType#isManifestType}; a schema built in code ({@link #of}) may also hold enumerations, decimal numbers, key
  * bindings, lists, pairs of integers and pairs of decimal numbers.
  * No two settings of one mod have the same {@code shared} name, and no setting of the manifest has the key of an engine setting
@@ -55,7 +55,7 @@ public final class SettingsSchema {
     private static final @NotNull String SHARED_FIELD = "shared";
     private static final @NotNull String EXTENSIONS_FIELD = "extensions";
     private static final @NotNull String OPTIONS_FIELD = "options";
-    private static final @NotNull String SYSTEM_DEFAULT_FIELD = "systemDefault";
+    private static final @NotNull String LOCALE_DEFAULT_FIELD = "localeDefault";
     private static final @NotNull String MINIMUM_FIELD = "min";
     private static final @NotNull String MAXIMUM_FIELD = "max";
     private static final @NotNull String PATTERN_FIELD = "pattern";
@@ -296,7 +296,7 @@ public final class SettingsSchema {
                                                              @Nullable LocalizedText description, boolean required,
                                                              @Nullable LocalizedText message) {
         List<String> options = readList(entry, OPTIONS_FIELD);
-        Boolean systemDefault = entry.readOptionalBoolean(SYSTEM_DEFAULT_FIELD);
+        Boolean localeDefault = entry.readOptionalBoolean(LOCALE_DEFAULT_FIELD);
 
         if (options.isEmpty()) {
             entry.getProblems().add(ProblemCode.FIELD_MISSING, entry.getPath(OPTIONS_FIELD), "A choice setting needs at least one option.");
@@ -304,7 +304,7 @@ public final class SettingsSchema {
             return null;
         }
 
-        return new ChoiceSetting(key, label, description, required, null, message, options, systemDefault != null && systemDefault);
+        return new ChoiceSetting(key, label, description, required, null, message, options, localeDefault != null && localeDefault);
     }
 
     private static @Nullable IntegerSetting readIntegerSetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
@@ -474,6 +474,30 @@ public final class SettingsSchema {
             } else if (withDefault != null) {
                 byKey.put(name, withDefault);
             }
+        }
+
+        return new SettingsSchema(byKey);
+    }
+
+    /**
+     * Resolves the schema for a player's locale: each {@code choice} setting whose default follows the player's locale
+     * ({@link ChoiceSetting#isLocaleDefault}) takes the locale's option as its default ({@link ChoiceSetting#withLocale}); the other settings
+     * stay. The mod host resolves the run's settings for the run's player locale and the launcher its form for its display language.
+     *
+     * @param locale the player's locale
+     * @return the schema resolved for the locale, in the same order
+     */
+    public @NotNull SettingsSchema withLocale(@NotNull Locale locale) {
+        Map<String, SettingDefinition<?>> byKey = new LinkedHashMap<>();
+
+        for (SettingDefinition<?> definition : this.definitions) {
+            SettingDefinition<?> resolved = definition;
+
+            if (definition instanceof ChoiceSetting choice && choice.isLocaleDefault()) {
+                resolved = choice.withLocale(locale);
+            }
+
+            byKey.put(definition.getName(), resolved);
         }
 
         return new SettingsSchema(byKey);

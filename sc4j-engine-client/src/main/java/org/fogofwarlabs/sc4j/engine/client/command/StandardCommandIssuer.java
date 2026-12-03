@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Translates the local player's input into commands for the selected units, the engine default {@link CommandIssuer}:
@@ -26,7 +27,10 @@ import java.util.function.Consumer;
  * each refused verdict of the game's rules goes to the refusal listener ({@link #setRefusalListener}). A pending action started with a selection
  * is issued even if the selection emptied meanwhile: the action decides what it submits.
  * <p>
- * An issuer without player (an observer or a replay viewer) issues nothing: it runs no action and takes no input.
+ * An issuer without player (an observer or a replay viewer) issues nothing: it runs no action and takes no input. The issuer reads its player at
+ * each use, a fixed player or the one a supplier gives ({@link #ofPlayerSupplier}), so a client whose issuing player changes while the screen
+ * runs (a replay viewer who switches the shown player) keeps one issuer; a pending action stays pending across the change and is issued for the
+ * player of that time.
  * <p>
  * The picker reads the event's position: a client that hands the issuer events in its own coordinates (for example map pixels,
  * {@link InputEvent#createAt}) gives it a picker of those coordinates.
@@ -37,7 +41,28 @@ public final class StandardCommandIssuer implements CommandIssuer {
      */
     public static final int COMPARED_MODIFIERS = KeyModifier.CONTROL.getMask() | KeyModifier.ALT.getMask() | KeyModifier.SUPER.getMask();
 
-    private final @Nullable Player player;
+    /**
+     * Creates a {@link StandardCommandIssuer} instance whose player a supplier gives at each use, without a default action.
+     *
+     * @param playerSupplier the supplier of the local player who issues the commands, which gives {@code null} while an observer issues none
+     * @param sink           the receiver of the commands, or {@code null} for an observer
+     * @param selection      the player's selection
+     * @param bindings       the key bindings of the actions
+     * @param picker         the finder of the target the player points at
+     * @param targeting      the targeting mode, shared with the interface that shows it
+     * @return the created {@link StandardCommandIssuer} instance
+     */
+    public static @NotNull StandardCommandIssuer ofPlayerSupplier(@NotNull Supplier<@Nullable Player> playerSupplier,
+                                                                  @Nullable CommandSink sink,
+                                                                  @NotNull Selection selection,
+                                                                  @NotNull KeyBindingTable<CommandAction> bindings,
+                                                                  @NotNull TargetPicker picker,
+                                                                  @NotNull TargetingMode targeting) {
+        return new StandardCommandIssuer(playerSupplier, sink, selection, bindings, picker, targeting);
+    }
+
+
+    private final @NotNull Supplier<@Nullable Player> playerSupplier;
     private final @Nullable CommandSink sink;
     private final @NotNull Selection selection;
     private final @NotNull KeyBindingTable<CommandAction> bindings;
@@ -80,12 +105,31 @@ public final class StandardCommandIssuer implements CommandIssuer {
                                  @NotNull KeyBindingTable<CommandAction> bindings,
                                  @NotNull TargetPicker picker,
                                  @NotNull TargetingMode targeting) {
-        this.player    = player;
-        this.sink      = sink;
-        this.selection = selection;
-        this.bindings  = bindings;
-        this.picker    = picker;
-        this.targeting = targeting;
+        this(() -> player, sink, selection, bindings, picker, targeting);
+    }
+
+    /**
+     * Creates a {@link StandardCommandIssuer} instance whose player a supplier gives at each use, without a default action.
+     *
+     * @param playerSupplier the supplier of the local player who issues the commands, which gives {@code null} while an observer issues none
+     * @param sink           the receiver of the commands, or {@code null} for an observer
+     * @param selection      the player's selection
+     * @param bindings       the key bindings of the actions
+     * @param picker         the finder of the target the player points at
+     * @param targeting      the targeting mode, shared with the interface that shows it
+     */
+    private StandardCommandIssuer(@NotNull Supplier<@Nullable Player> playerSupplier,
+                                 @Nullable CommandSink sink,
+                                 @NotNull Selection selection,
+                                 @NotNull KeyBindingTable<CommandAction> bindings,
+                                 @NotNull TargetPicker picker,
+                                 @NotNull TargetingMode targeting) {
+        this.playerSupplier = playerSupplier;
+        this.sink           = sink;
+        this.selection      = selection;
+        this.bindings       = bindings;
+        this.picker         = picker;
+        this.targeting      = targeting;
 
         this.defaultAction   = null;
         this.refusalListener = null;
@@ -96,7 +140,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
      */
     @Override
     public @Nullable Player getPlayer() {
-        return this.player;
+        return this.playerSupplier.get();
     }
 
     /**
@@ -176,7 +220,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
      */
     @Override
     public <C> void submit(@NotNull CommandType<C> type, @NotNull C command) {
-        Player current = this.player;
+        Player current = this.getPlayer();
         CommandSink currentSink = this.sink;
 
         if (current != null && currentSink != null) {
@@ -196,7 +240,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
      */
     @Override
     public boolean run(@NotNull CommandAction action, boolean queued) {
-        if (this.player == null || this.selection.isEmpty()) {
+        if (this.getPlayer() == null || this.selection.isEmpty()) {
             return false;
         }
 
@@ -232,7 +276,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
      */
     @Override
     public boolean handleInput(@NotNull InputEvent event) {
-        if (this.player == null) {
+        if (this.getPlayer() == null) {
             return false;
         }
 

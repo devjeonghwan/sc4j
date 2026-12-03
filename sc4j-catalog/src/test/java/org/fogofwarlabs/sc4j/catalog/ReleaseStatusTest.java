@@ -9,10 +9,11 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Tests the release status against a local stand-in for GitHub: a check that reads the latest release once on its own thread, a check whose
- * read fails, and a status that never changes.
+ * read fails, a check through a reader of its own, and a status that never changes.
  */
 final class ReleaseStatusTest {
     private static final @NotNull String REPOSITORY = "owner/sc4j";
@@ -62,6 +63,22 @@ final class ReleaseStatusTest {
             Assertions.assertEquals(ReleaseState.UNKNOWN, awaitState(status), "a repository without release");
             Assertions.assertNull(status.getLatestVersion());
         }
+    }
+
+    @Test
+    void a_status_of_a_reader_reads_once_and_compares_the_latest_version_with_the_running_one() throws InterruptedException {
+        AtomicInteger reads = new AtomicInteger();
+        ReleaseStatus newer = ReleaseStatus.ofReader(RUNNING, () -> {
+            reads.incrementAndGet();
+
+            return LATEST;
+        });
+        ReleaseStatus same = ReleaseStatus.ofReader(LATEST, () -> LATEST);
+
+        Assertions.assertEquals(ReleaseState.UPDATE_AVAILABLE, awaitState(newer));
+        Assertions.assertEquals(LATEST, newer.getLatestVersion());
+        Assertions.assertEquals(1, reads.get(), "the status reads once");
+        Assertions.assertEquals(ReleaseState.UP_TO_DATE, awaitState(same));
     }
 
     @Test

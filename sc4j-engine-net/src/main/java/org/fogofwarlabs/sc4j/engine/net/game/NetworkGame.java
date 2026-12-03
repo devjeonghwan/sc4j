@@ -254,7 +254,7 @@ public final class NetworkGame<A> implements Closeable {
         this.game           = created;
         this.transport      = createdTransport;
         this.networkSession = createdSession;
-        this.session        = SessionFactory.createNetwork(createdSession, started.findLocalPlayer(created));
+        this.session        = SessionFactory.createNetwork(createdSession, this.games.getCommands(), started.findLocalPlayer(created));
         this.recorder       = createdRecorder;
     }
 

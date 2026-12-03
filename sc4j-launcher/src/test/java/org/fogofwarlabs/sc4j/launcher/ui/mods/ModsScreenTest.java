@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -143,7 +144,7 @@ final class ModsScreenTest {
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME), Map.of(TestJarUtils.MANIFEST_ENTRY, MANIFEST.getBytes(StandardCharsets.UTF_8)));
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry entry = catalog.findByJarName(JAR_NAME);
 
         Assertions.assertNotNull(entry);
@@ -189,7 +190,7 @@ final class ModsScreenTest {
         TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME), Map.of(TestJarUtils.MANIFEST_ENTRY, manifest));
         file.write(Map.of("uiScale", 150L, "musicVolume", 30L));
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry entry = catalog.findByJarName(JAR_NAME);
 
         Assertions.assertNotNull(entry);

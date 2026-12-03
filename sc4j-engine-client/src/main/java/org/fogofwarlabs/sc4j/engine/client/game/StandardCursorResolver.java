@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
@@ -96,7 +97,9 @@ public final class StandardCursorResolver implements CursorResolver {
             return CursorContext.TARGET;
         }
 
-        return this.findHoverContext(this.selection.getPicker().pickUnit(x, y));
+        CommandTarget hovered = this.selection.getPicker().pick(x, y);
+
+        return this.findHoverContext(hovered != null ? hovered.getUnit() : null);
     }
 
     /**

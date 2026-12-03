@@ -4586,6 +4586,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.DepartureLog {
 
 public final class org.fogofwarlabs.sc4j.engine.session.GameSession {
   public boolean runTick();
+  public org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>> getCommands();
   public org.fogofwarlabs.sc4j.engine.command.CommandSink getCommandSink();
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
@@ -4727,12 +4728,12 @@ public interface org.fogofwarlabs.sc4j.engine.session.ReplayStart$Factory {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SessionFactory {
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player);
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink);
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.session.NetworkSession, org.fogofwarlabs.sc4j.engine.player.Player);
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink);
-  public static org.fogofwarlabs.sc4j.engine.session.GameSession createReplay(org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver);
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player);
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink);
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.session.NetworkSession, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player);
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createNetwork(org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink);
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createReplay(org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SessionKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.SessionKind> {

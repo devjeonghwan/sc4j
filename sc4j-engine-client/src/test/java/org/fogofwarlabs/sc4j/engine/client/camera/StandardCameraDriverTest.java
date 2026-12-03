@@ -11,8 +11,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine camera driver: the default bindings scroll by the arrow keys with any modifier while they are held, a game rebinds the scroll
- * keys, and a stepped rate scrolls one table step per update whatever the time.
+ * Tests the engine camera driver: the default bindings scroll by the arrow keys with any modifier while they are held, a continuous rate scrolls
+ * at the frame's update by the time, a game rebinds the scroll keys, and a stepped rate scrolls one table step per interface tick whatever the
+ * time.
  */
 final class StandardCameraDriverTest {
     private static final int MAP_SIZE = 4000;
@@ -48,6 +49,10 @@ final class StandardCameraDriverTest {
         driver.update(milliseconds, NO_POINTER, NO_POINTER, false);
     }
 
+    private static void updateTick(@NotNull StandardCameraDriver driver) {
+        driver.updateTick(NO_POINTER, NO_POINTER, false);
+    }
+
     @Test
     void default_bindings_scroll_by_the_held_arrow_keys() {
         StandardCameraDriver driver = createDriver();
@@ -55,6 +60,10 @@ final class StandardCameraDriverTest {
 
         Assertions.assertTrue(press(driver, Key.RIGHT, KeyModifier.SHIFT.getMask()), "an arrow key scrolls with any modifier");
         Assertions.assertTrue(press(driver, Key.DOWN, 0));
+
+        updateTick(driver);
+
+        Assertions.assertEquals(0, camera.getX(), DELTA, "a continuous rate does not scroll at an interface tick");
 
         update(driver, MILLISECONDS);
 
@@ -84,8 +93,13 @@ final class StandardCameraDriverTest {
         Assertions.assertSame(driver.getScrollRate(), driver.getScroll().getRate());
 
         update(driver, MILLISECONDS);
-        update(driver, MILLISECONDS * 2);
 
-        Assertions.assertEquals(2 * STEP_UNIT, camera.getX(), DELTA, "one step per update, whatever the time");
+        Assertions.assertEquals(0, camera.getX(), DELTA, "a stepped rate does not scroll at a frame");
+
+        updateTick(driver);
+        update(driver, MILLISECONDS * 2);
+        updateTick(driver);
+
+        Assertions.assertEquals(2 * STEP_UNIT, camera.getX(), DELTA, "one step per interface tick, whatever the time");
     }
 }

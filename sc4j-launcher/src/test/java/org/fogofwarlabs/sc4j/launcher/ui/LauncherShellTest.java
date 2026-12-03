@@ -34,6 +34,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -277,7 +278,7 @@ final class LauncherShellTest {
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME), entries);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         CompletableFuture<Void> result = new CompletableFuture<>();
 
         Platform.runLater(() -> {
@@ -368,7 +369,7 @@ final class LauncherShellTest {
         TestJarUtils.write(install.getModsDirectory().resolve(SECOND_JAR_NAME),
                            Map.of(TestJarUtils.MANIFEST_ENTRY, SECOND_MANIFEST.getBytes(StandardCharsets.UTF_8)));
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
 
         LauncherFxScenario.run(() -> {
             LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
@@ -404,7 +405,7 @@ final class LauncherShellTest {
 
         Files.createDirectories(install.getModsDirectory());
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
 
         LauncherFxScenario.run(() -> {
             LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);

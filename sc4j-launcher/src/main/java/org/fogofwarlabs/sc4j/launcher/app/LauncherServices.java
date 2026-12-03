@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
+import org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.mods.ModIndex;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.launcher.session.LauncherSession;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSessionView;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettingsFile;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
+import org.fogofwarlabs.sc4j.launcher.update.LauncherReleaseService;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
 import org.fogofwarlabs.sc4j.translate.link.TranslationLinkService;
@@ -35,8 +37,9 @@ import java.util.function.Function;
 /**
  * Holds the long-lived services of a running launcher: the host actions (opening web addresses and folders, the chat sound), the session of
  * an account, the launcher's link to the runtimes it starts, its translation and Beacon.Link node, the files of the install it reads and
- * writes, the release client with the launcher updater, the mod installer and the mod index, the graphics preference and the executor of
- * the background work. The launcher builds them once when it starts and closes them in the reverse order when it ends.
+ * writes, the release client with the launcher updater and the release service that hands the runtimes the launcher's look for the latest
+ * release, the mod installer and the mod index, the graphics preference and the executor of the background work. The launcher builds them once
+ * when it starts and closes them in the reverse order when it ends.
  * <p>
  * The background executor runs on daemon threads, so a look that hangs on the network never keeps the launcher's process alive.
  */
@@ -45,8 +48,8 @@ public final class LauncherServices implements Closeable {
     private static final int BACKGROUND_THREADS = 4;
 
     /**
-     * Opens the services of a launcher: the launcher's link to the runtimes, with the translation registered on it, and the launcher's
-     * Beacon.Link node, started with the install's node settings.
+     * Opens the services of a launcher: the launcher's link to the runtimes, with the translation and the release service registered on it, and
+     * the launcher's Beacon.Link node, started with the install's node settings.
      *
      * @param install       the install
      * @param version       the launcher version
@@ -63,7 +66,6 @@ public final class LauncherServices implements Closeable {
         LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
         LauncherNodeRunner nodeRunner = new LauncherNodeRunner(install);
 
-        link.register(TranslationLinkService.SERVICE_NAME, new TranslationLinkService(translation));
         nodeRunner.start();
 
         return new LauncherServices(install, version, showDocument, openFolder,
@@ -100,13 +102,15 @@ public final class LauncherServices implements Closeable {
     private final @NotNull NodeListFile seedsFile;
     private final @NotNull AccountStore accountStore;
     private final @NotNull LauncherUpdater launcherUpdater;
+    private final @NotNull LauncherReleaseService releaseService;
     private final @NotNull ModInstaller modInstaller;
     private final @NotNull ModIndex modIndex;
     private final @NotNull GraphicsPreference graphicsPreference;
     private final @NotNull ScheduledExecutorService backgroundExecutor;
 
     /**
-     * Creates a {@link LauncherServices} instance from the services the caller opened; the instance closes them ({@link #close}).
+     * Creates a {@link LauncherServices} instance from the services the caller opened; the instance registers the translation and its release
+     * service on the launcher's link and closes the services ({@link #close}).
      *
      * @param install       the install
      * @param version       the launcher version
@@ -140,10 +144,16 @@ public final class LauncherServices implements Closeable {
         this.seedsFile          = new NodeListFile(install.getBeaconLinkFiles().getSeedsFile());
         this.accountStore       = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
         this.launcherUpdater    = new LauncherUpdater(install, releaseClient);
+        this.releaseService     = new LauncherReleaseService();
         this.modInstaller       = new ModInstaller(install, releaseClient);
         this.modIndex           = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
         this.graphicsPreference = GraphicsPreference.createDefault();
         this.backgroundExecutor = createBackgroundExecutor();
+
+        if (launcherLink != null) {
+            launcherLink.register(TranslationLinkService.SERVICE_NAME, new TranslationLinkService(translation));
+            launcherLink.register(ReleaseCodecUtils.SERVICE_NAME, this.releaseService);
+        }
     }
 
     /**
@@ -244,6 +254,13 @@ public final class LauncherServices implements Closeable {
      */
     public @NotNull LauncherUpdater getLauncherUpdater() {
         return this.launcherUpdater;
+    }
+
+    /**
+     * @return the release service that hands the runtimes the launcher's look for the latest release
+     */
+    public @NotNull LauncherReleaseService getReleaseService() {
+        return this.releaseService;
     }
 
     /**

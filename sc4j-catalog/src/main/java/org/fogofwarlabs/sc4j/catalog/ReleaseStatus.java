@@ -14,10 +14,12 @@ import java.net.URI;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Tells a running version and how it stands against the latest release of its repository. A checked status reads the latest release once
- * ({@link ReleaseCheck}), on a daemon thread of its own that starts when its state or latest version is first asked for, so a run whose screens
- * never show it reads nothing; a failed read leaves the state {@link ReleaseState#UNKNOWN}. The getters may be called from any thread, for
- * example on every frame of a menu that shows the state.
+ * Tells a running version and how it stands against the latest release. A checked status reads the version of the latest release once through
+ * its {@link ReleaseReader} (the releases of a repository, {@link #ofRepository}, or a source that already read it, {@link #ofReader}, for
+ * example the launcher that started the run), on a daemon thread of its own that starts when its state or latest version is first asked for, so
+ * a run whose screens never show it reads nothing; a newer latest version is {@link ReleaseState#UPDATE_AVAILABLE}, another one
+ * {@link ReleaseState#UP_TO_DATE}, and a failed read leaves the state {@link ReleaseState#UNKNOWN}. The getters may be called from any thread,
+ * for example on every frame of a menu that shows the state.
  */
 public final class ReleaseStatus {
     private static final @NotNull Logger LOGGER = Logger.of(ReleaseStatus.class);
@@ -30,7 +32,7 @@ public final class ReleaseStatus {
      * @return the created {@link ReleaseStatus} instance
      */
     public static @NotNull ReleaseStatus ofRunningVersion() {
-        return ofRepository(Sc4jVersion.CURRENT, ReleaseClient.GITHUB_API, ReleaseCheck.DEFAULT_REPOSITORY);
+        return ofReader(Sc4jVersion.CURRENT, ReleaseReader.ofSc4jReleases());
     }
 
     /**
@@ -44,7 +46,19 @@ public final class ReleaseStatus {
      */
     public static @NotNull ReleaseStatus ofRepository(@NotNull SemanticVersion runningVersion,
                                                       @NotNull URI api, @NotNull ReleaseRepository repository) {
-        return new ReleaseStatus(runningVersion, api, repository, ReleaseState.CHECKING, null);
+        return ofReader(runningVersion, ReleaseReader.ofRepository(api, repository));
+    }
+
+    /**
+     * Creates a {@link ReleaseStatus} instance that checks a running version against the latest version a reader gives when it is first asked
+     * for.
+     *
+     * @param runningVersion the running version, such as {@code 0.1.3}
+     * @param reader         the reader of the latest release version
+     * @return the created {@link ReleaseStatus} instance
+     */
+    public static @NotNull ReleaseStatus ofReader(@NotNull SemanticVersion runningVersion, @NotNull ReleaseReader reader) {
+        return new ReleaseStatus(runningVersion, reader, ReleaseState.CHECKING, null);
     }
 
     /**
@@ -63,13 +77,12 @@ public final class ReleaseStatus {
             throw Exceptions.newIllegalArgumentException("The release state {0} does not go with the latest version {1}.", state, latestVersion);
         }
 
-        return new ReleaseStatus(runningVersion, null, null, state, latestVersion);
+        return new ReleaseStatus(runningVersion, null, state, latestVersion);
     }
 
 
     private final @NotNull SemanticVersion runningVersion;
-    private final @Nullable URI api;
-    private final @Nullable ReleaseRepository repository;
+    private final @Nullable ReleaseReader reader;
 
     private final @NotNull AtomicBoolean started;
     private volatile @Nullable SemanticVersion latestVersion;
@@ -79,18 +92,16 @@ public final class ReleaseStatus {
      * Creates a {@link ReleaseStatus} instance.
      *
      * @param runningVersion the running version
-     * @param api            the address of the GitHub REST API, or {@code null} for a status that never changes
-     * @param repository     the repository whose latest release is checked, or {@code null} for a status that never changes
+     * @param reader         the reader of the latest release version, or {@code null} for a status that never changes
      * @param state          the first state
      * @param latestVersion  the first latest version, or {@code null}
      */
-    private ReleaseStatus(@NotNull SemanticVersion runningVersion, @Nullable URI api, @Nullable ReleaseRepository repository,
-                          @NotNull ReleaseState state, @Nullable SemanticVersion latestVersion) {
+    private ReleaseStatus(@NotNull SemanticVersion runningVersion, @Nullable ReleaseReader reader, @NotNull ReleaseState state,
+                          @Nullable SemanticVersion latestVersion) {
         this.runningVersion = runningVersion;
-        this.api            = api;
-        this.repository     = repository;
+        this.reader         = reader;
 
-        this.started       = new AtomicBoolean(api == null || repository == null);
+        this.started       = new AtomicBoolean(reader == null);
         this.latestVersion = latestVersion;
         this.state         = state;
     }
@@ -126,24 +137,22 @@ public final class ReleaseStatus {
     }
 
     private void startCheck() {
-        URI checkedApi = this.api;
-        ReleaseRepository checked = this.repository;
+        ReleaseReader checked = this.reader;
 
-        if (checkedApi == null || checked == null || !this.started.compareAndSet(false, true)) {
+        if (checked == null || !this.started.compareAndSet(false, true)) {
             return;
         }
 
-        Thread thread = new Thread(() -> this.readLatestRelease(checkedApi, checked), CHECK_THREAD_NAME);
+        Thread thread = new Thread(() -> this.readLatestRelease(checked), CHECK_THREAD_NAME);
 
         thread.setDaemon(true);
         thread.start();
     }
 
-    private void readLatestRelease(@NotNull URI checkedApi, @NotNull ReleaseRepository checked) {
+    private void readLatestRelease(@NotNull ReleaseReader checked) {
         try {
-            ReleaseCheck check = ReleaseCheck.read(new ReleaseClient(checkedApi), checked, this.runningVersion);
-            SemanticVersion latest = check.getLatestVersion();
-            ReleaseState found = check.isNewer() ? ReleaseState.UPDATE_AVAILABLE : ReleaseState.UP_TO_DATE;
+            SemanticVersion latest = checked.readLatestVersion();
+            ReleaseState found = latest.isNewerThan(this.runningVersion) ? ReleaseState.UPDATE_AVAILABLE : ReleaseState.UP_TO_DATE;
 
             // The latest version is written before the state that makes it known.
             this.latestVersion = latest;

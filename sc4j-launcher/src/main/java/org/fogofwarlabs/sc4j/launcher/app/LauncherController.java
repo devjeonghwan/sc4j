@@ -463,13 +463,15 @@ public final class LauncherController {
 
 
     /**
-     * Changes the UI language and saves it; the view builds its texts again ({@link #getTexts}).
+     * Changes the UI language and saves it, and scans the mods again, as their settings are checked for the display language
+     * ({@link InstalledMods#refresh}); the view builds its texts again ({@link #getTexts}).
      *
      * @param language the chosen language, or {@code null} to follow the operating system
      */
     public void changeLanguage(@Nullable UiLanguage language) {
         this.texts = LauncherTexts.of(UiLanguage.select(language, Locale.getDefault()));
         this.changeSettings(this.settings.withLanguage(language));
+        this.mods.refresh();
     }
 
     /**

@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
@@ -16,7 +18,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the {@link SessionFactory} builds a session of every kind around a game's own {@link SimulationDriver}.
+ * Tests that the {@link SessionFactory} builds a session of every kind around a game's own {@link SimulationDriver}, with the game's command
+ * types.
  */
 final class SessionFactoryTest {
     private static final int TICK_LIMIT = 3;
@@ -60,11 +63,15 @@ final class SessionFactoryTest {
         Game game = createGame();
         LocalInputs local = new LocalInputs();
         LimitedDriver driver = new LimitedDriver(new Simulation(game, local));
+        CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
         Player player = game.getPlayer(0);
         CommandSink outgoing = local;
-        GameSession localSession = SessionFactory.createLocal(driver, player, local);
-        GameSession replay = SessionFactory.createReplay(driver);
-        GameSession network = SessionFactory.createNetwork(driver, null, outgoing);
+
+        commands.freeze();
+
+        GameSession localSession = SessionFactory.createLocal(driver, commands, player, local);
+        GameSession replay = SessionFactory.createReplay(driver, commands);
+        GameSession network = SessionFactory.createNetwork(driver, commands, null, outgoing);
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, localSession.getKind());
         Assertions.assertSame(local, localSession.getCommandSink());
@@ -76,6 +83,9 @@ final class SessionFactoryTest {
         Assertions.assertSame(outgoing, network.getCommandSink());
         Assertions.assertSame(driver.getSimulation(), replay.getSimulation());
         Assertions.assertSame(game, network.getGame());
+        Assertions.assertSame(commands, localSession.getCommands());
+        Assertions.assertSame(commands, replay.getCommands());
+        Assertions.assertSame(commands, network.getCommands());
 
         while (replay.runTick()) {
             Assertions.assertSame(driver, replay.getDriver());

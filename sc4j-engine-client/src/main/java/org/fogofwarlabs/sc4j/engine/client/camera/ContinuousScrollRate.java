@@ -83,6 +83,14 @@ public final class ContinuousScrollRate implements ScrollRate {
         return STEP_COUNT;
     }
 
+    /**
+     * @return {@code false}: the rate moves by the time of the update, which runs every frame
+     */
+    @Override
+    public boolean isStepped() {
+        return false;
+    }
+
 
     /**
      * Reads the distance of an update of key scrolling: the key speed for the time of the update, divided by the zoom.

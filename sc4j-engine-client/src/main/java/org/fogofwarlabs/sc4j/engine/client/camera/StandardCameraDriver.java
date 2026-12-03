@@ -12,9 +12,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Moves a screen's camera by the player's input, the engine default {@link CameraDriver}: the scroll keys held and the pointer at a screen edge,
  * through a {@link CameraScroll} at a {@link ScrollRate}. The keys are the bindings of a key table to {@link ScrollDirection}s
- * ({@link #createDefaultBindings}: the arrow keys, with any modifiers); the rate is continuous ({@link ContinuousScrollRate}) or stepped
- * ({@link SteppedScrollRate}), one step per update. It keeps which bound keys are held from their press and release events ({@link #handleKey}) and
- * scrolls at every update ({@link #update}); an edge scroll pauses while a drag (for example a selection box) runs. The camera's slash commands are
+ * ({@link #createDefaultBindings}: the arrow keys, with any modifiers); the rate is continuous ({@link ContinuousScrollRate}), which scrolls at
+ * every frame's update ({@link #update}) by the elapsed time, or stepped ({@link SteppedScrollRate}), which scrolls one step at every interface
+ * tick ({@link #updateTick}) ({@link ScrollRate#isStepped}). It keeps which bound keys are held from their press and release events
+ * ({@link #handleKey}); an edge scroll pauses while a drag (for example a selection box) runs. The camera's slash commands are
  * {@link CameraCommands} ({@link #createCommands}).
  */
 public final class StandardCameraDriver implements CameraDriver {
@@ -153,7 +154,23 @@ public final class StandardCameraDriver implements CameraDriver {
     }
 
     /**
-     * Scrolls the camera for the time since the last frame while scroll keys are held or the pointer rests at a screen edge.
+     * Scrolls the camera one step of a stepped rate while scroll keys are held or the pointer rests at a screen edge; a continuous rate scrolls
+     * at the frame's update instead.
+     *
+     * @param pointerX the logical column of the pointer, negative without pointer
+     * @param pointerY the logical row of the pointer
+     * @param dragging whether a drag runs, which pauses the edge scroll
+     */
+    @Override
+    public void updateTick(float pointerX, float pointerY, boolean dragging) {
+        if (this.scroll.getRate().isStepped()) {
+            this.updateScroll(0L, pointerX, pointerY, dragging);
+        }
+    }
+
+    /**
+     * Scrolls the camera of a continuous rate for the time since the last frame while scroll keys are held or the pointer rests at a screen edge;
+     * a stepped rate scrolls at the interface ticks instead.
      *
      * @param milliseconds the time since the last frame
      * @param pointerX     the logical column of the pointer, negative without pointer
@@ -162,6 +179,34 @@ public final class StandardCameraDriver implements CameraDriver {
      */
     @Override
     public void update(long milliseconds, float pointerX, float pointerY, boolean dragging) {
+        if (!this.scroll.getRate().isStepped()) {
+            this.updateScroll(milliseconds, pointerX, pointerY, dragging);
+        }
+    }
+
+    /**
+     * Creates the camera's slash commands: the camera and camera scroll commands of {@link CameraCommands}.
+     *
+     * @return the created {@link CameraCommands} instance
+     */
+    public @NotNull CameraCommands createCommands() {
+        return new CameraCommands(this.camera, this.scroll);
+    }
+
+    /**
+     * Registers the camera's slash commands in a registry: the camera and camera scroll commands of {@link CameraCommands}.
+     *
+     * @param registry the registry of the client's commands
+     */
+    @Override
+    public void registerCommands(@NotNull ConsoleCommandRegistry registry) {
+        this.createCommands().register(registry);
+    }
+
+    /**
+     * Scrolls the camera for one update of the scroll by the held keys and the pointer's edge.
+     */
+    private void updateScroll(long milliseconds, float pointerX, float pointerY, boolean dragging) {
         int horizontalKeys = 0;
         int verticalKeys = 0;
 
@@ -182,25 +227,6 @@ public final class StandardCameraDriver implements CameraDriver {
                            pointerX >= 0 && !dragging,
                            this.camera.getScreenWidth(), this.camera.getScreenHeight(),
                            milliseconds);
-    }
-
-    /**
-     * Creates the camera's slash commands: the camera and camera scroll commands of {@link CameraCommands}.
-     *
-     * @return the created {@link CameraCommands} instance
-     */
-    public @NotNull CameraCommands createCommands() {
-        return new CameraCommands(this.camera, this.scroll);
-    }
-
-    /**
-     * Registers the camera's slash commands in a registry: the camera and camera scroll commands of {@link CameraCommands}.
-     *
-     * @param registry the registry of the client's commands
-     */
-    @Override
-    public void registerCommands(@NotNull ConsoleCommandRegistry registry) {
-        this.createCommands().register(registry);
     }
 
     /**

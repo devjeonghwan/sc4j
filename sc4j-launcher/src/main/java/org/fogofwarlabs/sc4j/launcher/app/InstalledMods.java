@@ -188,7 +188,7 @@ public final class InstalledMods {
         try {
             this.problem = null;
 
-            return ModCatalog.scan(install, InstallationRecords.system());
+            return ModCatalog.scan(install, InstallationRecords.system(), this.controller.getTexts().getLocale());
         } catch (IOException exception) {
             this.problem = exception.getMessage();
 

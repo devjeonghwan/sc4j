@@ -18,12 +18,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Tests the mod list of an install: the status and reasons of valid, broken, unsupported, incomplete and conflicting jars, of jars whose
  * required mods are missing, installed more than once or installed in a version that does not fit, and of saved settings, of which only those
- * the launcher's form shows are checked.
+ * the launcher's form shows are checked, for the launcher's display language.
  */
 final class ModCatalogTest {
     private static final @NotNull String MANIFEST = """
@@ -40,6 +41,20 @@ final class ModCatalogTest {
                                                       ]
                                                     }
                                                     """;
+    private static final @NotNull String LOCALE_MANIFEST = """
+                                                           {
+                                                             "format": 1,
+                                                             "id": "texts",
+                                                             "name": {"en": "Texts"},
+                                                             "version": "1.0.0",
+                                                             "engine": "0.1",
+                                                             "entry": "org.example.ExampleMod",
+                                                             "settings": [
+                                                               {"key": "locale", "type": "choice", "required": true, "label": {"en": "Text language"},
+                                                                "options": ["enUS", "koKR"], "localeDefault": true}
+                                                             ]
+                                                           }
+                                                           """;
     private static final @NotNull String REQUIRING_MANIFEST = """
                                                               {
                                                                 "format": 1,
@@ -59,7 +74,7 @@ final class ModCatalogTest {
         writeMod(install, "example.jar", MANIFEST.formatted("example", "0.1"), true);
         new SettingValuesFile(install.getModFiles("example").getSettingsFile()).write(Map.of("folder", directory.toString()));
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.READY, entry.getStatus());
         Assertions.assertEquals(List.of(), entry.getIssues());
@@ -73,7 +88,7 @@ final class ModCatalogTest {
 
         writeMod(install, "example.jar", MANIFEST.formatted("example", "0.1"), true);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.WARNING, entry.getStatus());
         Assertions.assertTrue(entry.getStatus().isStartable());
@@ -91,7 +106,7 @@ final class ModCatalogTest {
         new SettingValuesFile(install.getModFiles("hiding").getSettingsFile()).write(savedValues);
         new SettingValuesFile(install.getModFiles("showing").getSettingsFile()).write(savedValues);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry hidingEntry = catalog.findByJarName("hiding.jar");
         ModEntry showingEntry = catalog.findByJarName("showing.jar");
 
@@ -104,12 +119,26 @@ final class ModCatalogTest {
     }
 
     @Test
+    void scan_should_check_a_locale_choice_setting_for_the_display_language(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+
+        writeMod(install, "texts.jar", LOCALE_MANIFEST, false);
+
+        ModEntry korean = ModCatalog.scan(install, InstallationRecords.NONE, Locale.KOREA).getEntries().getFirst();
+        ModEntry japanese = ModCatalog.scan(install, InstallationRecords.NONE, Locale.JAPAN).getEntries().getFirst();
+
+        Assertions.assertEquals(ModStatus.READY, korean.getStatus(), "the option of the display language is the default");
+        Assertions.assertEquals(ModStatus.WARNING, japanese.getStatus(), "no option names the display language and none is declared");
+        Assertions.assertEquals(ProblemCode.VALUE_REQUIRED, ((SettingsIssue) japanese.getIssues().getFirst()).getProblem().getCode());
+    }
+
+    @Test
     void scan_should_report_a_broken_manifest_as_an_error(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
 
         writeMod(install, "broken.jar", "{\"format\": 1, \"id\": ", true);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertFalse(entry.getStatus().isStartable());
@@ -123,7 +152,7 @@ final class ModCatalogTest {
 
         writeMod(install, "future.jar", MANIFEST.formatted("future", "1.0"), true);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertNotNull(entry.getManifest());
@@ -136,7 +165,7 @@ final class ModCatalogTest {
 
         writeMod(install, "no-icon.jar", MANIFEST.formatted("no-icon", "0.1"), false);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertEquals(ProblemCode.IMAGE_MISSING, ((ManifestIssue) entry.getIssues().getFirst()).getProblem().getCode());
@@ -150,7 +179,7 @@ final class ModCatalogTest {
         writeMod(install, "second.jar", MANIFEST.formatted("same", "0.1"), true);
         writeMod(install, "other.jar", MANIFEST.formatted("other", "0.1"), true);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry first = catalog.findByJarName("first.jar");
         ModEntry second = catalog.findByJarName("second.jar");
         ModEntry other = catalog.findByJarName("other.jar");
@@ -178,7 +207,7 @@ final class ModCatalogTest {
         writeMod(install, "duplicate.jar", REQUIRING_MANIFEST.formatted("duplicate", "1.0.0", "{\"id\": \"twin\", \"version\": \"1.0.0\"}"), false);
         writeMod(install, "newer.jar", REQUIRING_MANIFEST.formatted("newer", "1.0.0", "{\"id\": \"base\", \"version\": \"2.0.0\"}"), false);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry fitting = catalog.findByJarName("fitting.jar");
         RequirementIssue missing = findRequirementIssue(catalog, "missing.jar");
         RequirementIssue duplicate = findRequirementIssue(catalog, "duplicate.jar");
@@ -197,7 +226,7 @@ final class ModCatalogTest {
 
     @Test
     void scan_should_return_an_empty_list_without_a_mods_folder(@TempDir @NotNull Path directory) throws IOException {
-        Assertions.assertEquals(List.of(), ModCatalog.scan(InstallLayout.of(directory), InstallationRecords.NONE).getEntries());
+        Assertions.assertEquals(List.of(), ModCatalog.scan(InstallLayout.of(directory), InstallationRecords.NONE, Locale.ENGLISH).getEntries());
     }
 
     /**

@@ -85,7 +85,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting extend
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.String> {
-  public boolean isSystemDefault();
+  public boolean isLocaleDefault();
   public java.lang.Object convert(java.lang.Object);
   public java.lang.Object getDefaultValue();
   public java.lang.Object toJson(java.lang.Object);
@@ -94,6 +94,8 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting extends
   public java.lang.String findOption(java.util.Locale);
   public java.lang.String getDefaultValue();
   public java.util.List<java.lang.String> getOptions();
+  public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting withLocale(java.util.Locale);
   public org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, java.util.List<java.lang.String>, boolean);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
   public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
@@ -351,6 +353,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema {
   public org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?> findDefinition(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema merge(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema readDefaults(org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema withLocale(java.util.Locale);
   public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult validate(java.util.Map<java.lang.String, ?>);
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema EMPTY;
   public static org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema of(java.util.List<? extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?>>);

@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountLock;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
+import org.fogofwarlabs.sc4j.catalog.ReleaseReader;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
@@ -74,7 +75,8 @@ import java.util.function.Supplier;
  * <li>boot the mod in a {@link ModHost} with the player's language ({@code --language}), the mod's arguments and a Beacon.Link factory for the
  * account, the seeds and the peers file ({@code --peers}) when the command line names a seed source (the Beacon.Link opens nothing until the
  * mod opens a session; without an account it plays as a guest) and the run's release status, which reads the latest SC4J release once when
- * the mod first asks for it;</li>
+ * the mod first asks for it: from the launcher's own look over the launcher link when the run has one ({@link LauncherReleaseReader}), else
+ * from the SC4J releases;</li>
  * <li>run the tool the command line names ({@code --tool}), or launch the mod with the launch request of the command line: the headless task
  * ({@code --task}) or the client, the {@code --replay} with the mod's format it is in, and the {@code --join} target;</li>
  * <li>shut down in the reverse order of what was opened.</li>
@@ -340,7 +342,7 @@ public final class RuntimeSession {
                                                .setParentClassLoader(this.modParent)
                                                .setBeaconLinkFactory(beaconLinkSetup == null ? null
                                                                                              : identity -> this.createBeaconLink(beaconLinkSetup, identity))
-                                               .setReleaseStatus(toolId == null ? ReleaseStatus.ofRunningVersion() : null)
+                                               .setReleaseStatus(toolId == null ? this.createReleaseStatus() : null)
                                                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder()))
                                                .build();
         ModHost host = openHost(source, options);
@@ -486,6 +488,22 @@ public final class RuntimeSession {
         this.launcherLink = client;
         this.shutdownSteps.push(client::close);
         LOGGER.info("LAUNCHER LINK: {0}", socket);
+    }
+
+    /**
+     * Creates the run's release status: it reads the latest SC4J release from the launcher's look over the launcher link when the session has
+     * one, with the SC4J releases as the fallback, else from the SC4J releases.
+     *
+     * @return the release status of the run
+     */
+    private @NotNull ReleaseStatus createReleaseStatus() {
+        LauncherLinkClient link = this.launcherLink;
+
+        if (link == null) {
+            return ReleaseStatus.ofRunningVersion();
+        }
+
+        return ReleaseStatus.ofReader(Sc4jVersion.CURRENT, new LauncherReleaseReader(link, ReleaseReader.ofSc4jReleases()));
     }
 
     /**

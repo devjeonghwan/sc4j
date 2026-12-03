@@ -6,9 +6,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Moves the {@link Camera} of a game screen by the player's input: the camera part of the screen, which hands it the key events of its input
- * route, updates it at every frame with the pointer's position, asks it the edge the pointer scrolls toward (for the scroll cursors) and registers
- * its slash commands. The engine default is the {@link StandardCameraDriver} (scroll keys and screen edges at a {@link ScrollRate}); a game whose
- * camera moves by rules of its own supplies its own driver over the screen's camera.
+ * route, updates it at every interface tick ({@link #updateTick}, for a camera that moves a fixed step per tick) and at every frame
+ * ({@link #update}, for a camera that moves by the elapsed time) with the pointer's position, asks it the edge the pointer scrolls toward (for the
+ * scroll cursors) and registers its slash commands. The engine default is the {@link StandardCameraDriver} (scroll keys and screen edges at a
+ * {@link ScrollRate}); a game whose camera moves by rules of its own supplies its own driver over the screen's camera.
  */
 public interface CameraDriver {
     /**
@@ -34,6 +35,17 @@ public interface CameraDriver {
      * @return {@code true} if the driver used the event, {@code false} otherwise
      */
     boolean handleKey(@NotNull InputEvent event);
+
+    /**
+     * Moves the camera for one interface tick, for a camera that moves a fixed step per tick: the screen calls it once for each interface tick
+     * due before the frame's update ({@link #update}). By default it moves nothing.
+     *
+     * @param pointerX the logical column of the pointer, negative without pointer
+     * @param pointerY the logical row of the pointer
+     * @param dragging whether a drag runs, which pauses the edge scroll
+     */
+    default void updateTick(float pointerX, float pointerY, boolean dragging) {
+    }
 
     /**
      * Moves the camera for the time since the last frame, for example while scroll keys are held or the pointer rests at a screen edge.

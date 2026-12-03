@@ -27,11 +27,11 @@ import java.util.function.DoubleConsumer;
  * {@code SC4J-<version>-<platform>.zip} ({@link PackagePlatform}), each with its checksum file {@code SC4J-<version>-<platform>.zip.sha256}; the
  * updater takes only the package of the platform it runs on, and unpacks only a package that names that platform.
  * <p>
- * {@link #findUpdate} reads the latest release and tells whether it is newer than the running launcher. {@link #download} keeps the package
- * in the update folder ({@link UpdateFolder}) only when its checksum matches, and {@link #unpack} unpacks it there and checks that it holds
- * every item an update replaces ({@link PackageSwap#ITEMS}). {@link #startUpdater} starts the updater ({@link UpdaterMain}) from the unpacked
- * package with the package's own Java runtime, so that it uses no file it replaces; the launcher exits then, as the updater waits for the
- * launcher's process to end.
+ * {@link #readLatestRelease} reads the latest release and {@link #findUpdate} tells whether it is newer than the running launcher and gives its
+ * package of this platform. {@link #download} keeps the package in the update folder ({@link UpdateFolder}) only when its checksum matches,
+ * and {@link #unpack} unpacks it there and checks that it holds every item an update replaces ({@link PackageSwap#ITEMS}).
+ * {@link #startUpdater} starts the updater ({@link UpdaterMain}) from the unpacked package with the package's own Java runtime, so that it
+ * uses no file it replaces; the launcher exits then, as the updater waits for the launcher's process to end.
  */
 public final class LauncherUpdater {
     private static final @NotNull String PACKAGE_PREFIX = "SC4J-";
@@ -141,6 +141,19 @@ public final class LauncherUpdater {
     }
 
     /**
+     * Reads the latest release of the update repository and compares its version with the running launcher's. A missing running version
+     * counts as older than every release.
+     *
+     * @param repository the update repository
+     * @param running    the running launcher's version, or {@code null} when it is not a semantic version
+     * @return the created {@link ReleaseCheck} instance
+     * @throws ReleaseException if the release cannot be read or its tag is not a version
+     */
+    public @NotNull ReleaseCheck readLatestRelease(@NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
+        return ReleaseCheck.read(this.client, repository, running);
+    }
+
+    /**
      * Reads the latest release of the update repository and returns it when it is newer than the running launcher. A missing running version
      * counts as older than every release.
      *
@@ -151,7 +164,18 @@ public final class LauncherUpdater {
      *                          ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
      */
     public @Nullable LauncherRelease findUpdate(@NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
-        ReleaseCheck check = ReleaseCheck.read(this.client, repository, running);
+        return this.findUpdate(this.readLatestRelease(repository, running));
+    }
+
+    /**
+     * Returns the latest release of a check when it is newer than the running launcher, with its package of this platform.
+     *
+     * @param check the check of the latest release ({@link #readLatestRelease})
+     * @return the newer release, or {@code null} when the running launcher is up to date
+     * @throws ReleaseException if the release lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's
+     *                          checksum file
+     */
+    public @Nullable LauncherRelease findUpdate(@NotNull ReleaseCheck check) throws ReleaseException {
         Release release = check.getRelease();
         SemanticVersion latest = check.getLatestVersion();
 

@@ -32,6 +32,8 @@ dependencies {
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     testImplementation testFixtures(project(':sc4j-mod-manifest'))
+    // Short socket folders for the launcher link of the tests (org.fogofwarlabs.sc4j.runtime.link.SocketTempDirFactory).
+    testImplementation testFixtures(project(':sc4j-runtime-link'))
 }
 
 application {

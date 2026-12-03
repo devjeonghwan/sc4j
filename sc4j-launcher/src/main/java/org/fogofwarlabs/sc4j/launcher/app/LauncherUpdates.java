@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherRelease;
+import org.fogofwarlabs.sc4j.launcher.update.LauncherReleaseService;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,6 +19,7 @@ import java.util.concurrent.Executor;
  * result of the last look the user asked for and why the last update failed. The Update dialog of a newer version opens by itself once per
  * version and run ({@link #isOffered}), unless the player skipped the version. The looks run on the background executor of the
  * {@link LauncherServices}, and their results come back on the user interface executor; every method is called on the user interface thread.
+ * Each look also tells the services' release service ({@link LauncherReleaseService}) the latest version it read, which the runtimes ask for.
  */
 public final class LauncherUpdates {
     /**
@@ -34,6 +37,34 @@ public final class LauncherUpdates {
                              @Nullable SemanticVersion offered) {
         return update != null && loggedIn && !running && (offered == null || !offered.toString().equals(update.getVersion().toString())) &&
                !settings.isSkipped(update.getVersion());
+    }
+
+    /**
+     * Looks for a newer launcher version and ends the release service's look with the version of the latest release it read
+     * ({@link LauncherReleaseService#finishLook}): also when the release lacks the package of this platform, and without a version when the
+     * release cannot be read.
+     *
+     * @param updater        the launcher updater
+     * @param releaseService the release service whose look started ({@link LauncherReleaseService#startLook})
+     * @param repository     the update repository
+     * @param runningVersion the running launcher's version, or {@code null} when it is not a semantic version
+     * @return the newer release, or {@code null} when the running launcher is up to date
+     * @throws ReleaseException if the release cannot be read, its tag is not a version, or it lacks the package of this platform or the package's
+     *                          checksum file
+     */
+    static @Nullable LauncherRelease look(@NotNull LauncherUpdater updater, @NotNull LauncherReleaseService releaseService,
+                                          @NotNull ReleaseRepository repository, @Nullable SemanticVersion runningVersion) throws ReleaseException {
+        SemanticVersion latestVersion = null;
+
+        try {
+            ReleaseCheck check = updater.readLatestRelease(repository, runningVersion);
+
+            latestVersion = check.getLatestVersion();
+
+            return updater.findUpdate(check);
+        } finally {
+            releaseService.finishLook(latestVersion);
+        }
     }
 
 
@@ -157,14 +188,16 @@ public final class LauncherUpdates {
         }
 
         LauncherUpdater updater = this.services.getLauncherUpdater();
+        LauncherReleaseService releaseService = this.services.getReleaseService();
         SemanticVersion runningVersion = SemanticVersion.parseTag(this.services.getVersion());
 
         this.checking = true;
         this.controller.getListener().onUpdateStatusChanged();
+        releaseService.startLook();
 
         this.services.getBackgroundExecutor().execute(() -> {
             try {
-                LauncherRelease found = updater.findUpdate(repository, runningVersion);
+                LauncherRelease found = look(updater, releaseService, repository, runningVersion);
 
                 this.uiExecutor.execute(() -> this.finishCheck(found, null, asked));
             } catch (ReleaseException exception) {

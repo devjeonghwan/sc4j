@@ -145,7 +145,7 @@ public final class OrderedSelection implements EditableSelection {
      * @param selected the units
      */
     @Override
-    public void select(@NotNull Collection<Unit> selected) {
+    public void select(@NotNull Collection<? extends Unit> selected) {
         this.units.clear();
         this.addAll(selected);
         this.changeCount++;
@@ -173,7 +173,7 @@ public final class OrderedSelection implements EditableSelection {
      *
      * @param added the units
      */
-    public void addAll(@NotNull Collection<Unit> added) {
+    public void addAll(@NotNull Collection<? extends Unit> added) {
         for (Unit unit : added) {
             this.add(unit);
         }
@@ -216,7 +216,7 @@ public final class OrderedSelection implements EditableSelection {
      * @param test the test
      * @return {@code true} if a unit was removed, {@code false} otherwise
      */
-    public boolean retain(@NotNull Predicate<Unit> test) {
+    public boolean retain(@NotNull Predicate<? super Unit> test) {
         boolean removed = this.units.removeIf(test.negate());
 
         if (removed) {

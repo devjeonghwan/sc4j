@@ -207,6 +207,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.KeyStrokeUtils {
 public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.lang.AutoCloseable {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isQuitRequested();
+  public boolean unbindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
+  public float getAudioFade();
   public int getHeight();
   public int getWidth();
   public long getTime();
@@ -228,9 +230,11 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack getLayers();
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest getLaunchRequest();
   public org.fogofwarlabs.sc4j.engine.mod.ModRun getRun();
+  public void bindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>);
   public void close();
   public void presentFrame() throws java.io.IOException;
   public void requestQuit();
+  public void setAudioFade(float);
   public void setDisplayScale(org.fogofwarlabs.sc4j.engine.client.display.DisplayScale);
   public void setInputClock(java.util.function.LongSupplier);
   public void setUserScale(float);

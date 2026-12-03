@@ -183,7 +183,7 @@ public final class ReplayGameScenario {
     public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, @NotNull Game game, int endTick,
                                         @NotNull List<@NotNull Long> tickHashes) {
         Player person = game.getPlayer(SCOUT_SLOT);
-        GameSession session = SessionFactory.createLocal(game, person);
+        GameSession session = SessionFactory.createLocal(game, this.getCommands(), person);
         ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);
         CommandSink sink = session.getCommandSink();
         int order = 0;
@@ -228,7 +228,7 @@ public final class ReplayGameScenario {
 
         ReplayInputs inputs = replay.createInputs(listener);
         ReplayPlayer player = new ReplayPlayer(game, inputs, replay.getEndTick());
-        GameSession session = SessionFactory.createReplay(player);
+        GameSession session = SessionFactory.createReplay(player, this.getCommands());
 
         while (session.runTick()) {
             tickHashes.add(game.computeStateHash());

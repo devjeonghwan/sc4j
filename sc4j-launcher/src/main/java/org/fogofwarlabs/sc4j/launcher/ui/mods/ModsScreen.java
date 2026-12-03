@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.LayoutUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.PanelUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.Spacing;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -146,7 +147,8 @@ public final class ModsScreen {
 
     /**
      * Returns the settings form of a mod, created from its saved values on first use: the mod's own settings and the engine settings its manifest
-     * lists ({@link ModManifest#getLauncherSettings()}); a save keeps the saved values of the other engine settings.
+     * lists ({@link ModManifest#getLauncherSettings()}), resolved for the display language ({@link SettingsSchema#withLocale}); a save keeps the
+     * saved values of the other engine settings.
      *
      * @param entry the mod
      * @return the form, or {@code null} for a mod without a valid manifest
@@ -158,8 +160,9 @@ public final class ModsScreen {
             return null;
         }
 
-        return this.forms.computeIfAbsent(entry.getJarName(), jarName -> SettingsForm.create(manifest.getLauncherSettings(),
-                                                                                             this.readSavedValues(manifest), this.sharedFields));
+        return this.forms.computeIfAbsent(entry.getJarName(),
+                                          jarName -> SettingsForm.create(manifest.getLauncherSettings().withLocale(this.texts.getLocale()),
+                                                                         this.readSavedValues(manifest), this.sharedFields));
     }
 
     private @NotNull Map<@NotNull String, ?> readSavedValues(@NotNull ModManifest manifest) {

@@ -43,13 +43,14 @@ import java.util.*;
  * <ol>
  * <li>check the manifest's engine version;</li>
  * <li>resolve the mod's files ({@link ModHostOptions#getFiles()}, by default the install's) and the run's settings: the mod's pre-run
- * settings and the engine's ({@link ModManifest#getRunSettings()}), from the given values, else the mod's and the shared settings files, an
- * empty directory setting that declares {@code detect} filled from the installation records and saved;</li>
+ * settings and the engine's ({@link ModManifest#getRunSettings()}) resolved for the run's player locale ({@link ModHostOptions#getLocale()},
+ * {@link SettingsSchema#withLocale}), from the given values, else the mod's and the shared settings files, an empty directory setting that
+ * declares {@code detect} filled from the installation records and saved;</li>
  * <li>create the mod's storage folder;</li>
  * <li>create the mod from its source with the class loaders it needs ({@link ModSource}), which becomes the thread's context class loader;</li>
  * <li>{@link Mod#load} with the {@link ModContext} of the run;</li>
- * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options from its options file and
- * compute the mod identity;</li>
+ * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options, resolved for the run's
+ * player locale, from its options file and compute the mod identity;</li>
  * <li>create the mod's replay and save formats with the identity and the run's services: its Beacon.Link
  * ({@link ModHostOptions#getBeaconLinkFactory()}) and its release status ({@link ModHostOptions#getReleaseStatus()}), and hand everything
  * to the {@link ModRun}.</li>
@@ -129,7 +130,7 @@ public final class ModHost implements AutoCloseable {
         GameDefinition gameDefinition = buildGameDefinition(registration);
         ModPlaybackGames games = createGames(registration, gameDefinition);
         SettingValuesFile optionsFile = new SettingValuesFile(files.getOptionsFile());
-        SettingValues optionValues = readOptions(registration.getOptions(), manifest, optionsFile);
+        SettingValues optionValues = readOptions(registration.getOptions().withLocale(options.getLocale()), manifest, optionsFile);
         List<byte[]> identityData = new ArrayList<>(loaded.getRequirementData());
 
         identityData.addAll(registration.getIdentityData());
@@ -183,7 +184,7 @@ public final class ModHost implements AutoCloseable {
                                                                   @NotNull ModManifest manifest) {
         InstallLayout install = options.getInstall();
 
-        return new SettingValueStore(manifest.getRunSettings(), new SettingValuesFile(files.getSettingsFile()),
+        return new SettingValueStore(manifest.getRunSettings().withLocale(options.getLocale()), new SettingValuesFile(files.getSettingsFile()),
                                      new SettingValuesFile(install.getSharedSettingsFile()));
     }
 
@@ -344,7 +345,7 @@ public final class ModHost implements AutoCloseable {
         this.client        = resolveClient(registration, run);
         this.tasks         = collectTasks(registration, run);
         this.tools         = registration.getTools();
-        this.launchOptions = registration.getLaunchOptions();
+        this.launchOptions = registration.getLaunchOptions().withLocale(run.getContext().getLocale());
         this.launchAliases = registration.getLaunchAliases();
 
         this.clientPlatform = clientPlatform;
@@ -395,8 +396,9 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Reads the values of the client's launch options from the mod arguments of a client run: for a mod that registered launch options
-     * ({@link ModRegistration#registerLaunchOptions}), the arguments are parsed against them and their aliases, checked and typed; a mod without
-     * launch options gets the values of the empty schema and reads its arguments itself. The caller puts the values into the launch request
+     * ({@link ModRegistration#registerLaunchOptions}), resolved for the run's player locale ({@link SettingsSchema#withLocale}), the arguments
+     * are parsed against them and their aliases, checked and typed; a mod without launch options gets the values of the empty schema and reads
+     * its arguments itself. The caller puts the values into the launch request
      * ({@link LaunchRequest.Builder#setOptions}).
      *
      * @param arguments the mod arguments of the run, for example those after {@code --} on the runtime's command line

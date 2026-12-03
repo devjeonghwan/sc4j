@@ -159,7 +159,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         }
 
         Game created = playing.getSimulation().getGame();
-        GameSession session = SessionFactory.createReplay(playing);
+        GameSession session = SessionFactory.createReplay(playing, this.demo.getGames().getCommands());
         DemoGameScreen shown = new DemoGameScreen(this.demo, session, map, created.getPlayer(DemoGames.FIRST_SLOT));
 
         this.player = playing;

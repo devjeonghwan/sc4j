@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -12,7 +15,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the {@link GameSession}s of a created engine {@link Game}: a local game, a replay or a network game. The mod creates the game and
- * its inputs (its own input stream), its {@link ReplayPlayer} or its network session; the factory binds them to a simulation and its driver.
+ * its inputs (its own input stream), its {@link ReplayPlayer} or its network session; the factory binds them to a simulation and its driver,
+ * with the command types of the game ({@link GameSource#getCommands()}), which the session keeps for its client.
  * A local game runs each tick when asked and confirms it at once; a replay runs as its player says; a network game runs as its session lets
  * it. A game with its own driver (its own rules of when ticks run, over its own {@link Simulation}) gets a session of any kind around that
  * driver.
@@ -56,13 +60,15 @@ public final class SessionFactory {
      * over at each tick.
      *
      * @param game        the game
+     * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createLocal(@NotNull Game game, @NotNull Player localPlayer) {
+    public static @NotNull GameSession createLocal(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                   @NotNull Player localPlayer) {
         LocalInputs queue = new LocalInputs();
 
-        return createLocal(game, localPlayer, queue, queue);
+        return createLocal(game, commands, localPlayer, queue, queue);
     }
 
     /**
@@ -70,14 +76,15 @@ public final class SessionFactory {
      * (for example its own turn buffer), and the mod's inputs hand over every command, the local player's included.
      *
      * @param game        the game
+     * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine
      * @param local       the sink of the local player's commands
      * @param inputs      the inputs of every tick
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createLocal(@NotNull Game game, @NotNull Player localPlayer, @NotNull CommandSink local,
-                                                   @NotNull TickInputs inputs) {
-        return new GameSession(GameSession.Kind.LOCAL, new ConfirmingDriver(new Simulation(game, inputs)), localPlayer, local, null);
+    public static @NotNull GameSession createLocal(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                   @NotNull Player localPlayer, @NotNull CommandSink local, @NotNull TickInputs inputs) {
+        return new GameSession(GameSession.Kind.LOCAL, new ConfirmingDriver(new Simulation(game, inputs)), commands, localPlayer, local, null);
     }
 
     /**
@@ -85,23 +92,26 @@ public final class SessionFactory {
      * game's sink, and the driver's simulation hands over every command through its inputs, the local player's included.
      *
      * @param driver      the driver of the game's simulation
+     * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine
      * @param local       the sink of the local player's commands
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createLocal(@NotNull SimulationDriver driver, @NotNull Player localPlayer, @NotNull CommandSink local) {
-        return new GameSession(GameSession.Kind.LOCAL, driver, localPlayer, local, null);
+    public static @NotNull GameSession createLocal(@NotNull SimulationDriver driver, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                   @NotNull Player localPlayer, @NotNull CommandSink local) {
+        return new GameSession(GameSession.Kind.LOCAL, driver, commands, localPlayer, local, null);
     }
 
     /**
      * Creates a {@link GameSession} instance of a replay without local player whose ticks a replay driver runs: the engine
      * {@link ReplayPlayer} (forward, paused or after a seek) or the game's own replay driver.
      *
-     * @param driver the driver of the replay
+     * @param driver   the driver of the replay
+     * @param commands the command types of the game by id
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createReplay(@NotNull SimulationDriver driver) {
-        return new GameSession(GameSession.Kind.REPLAY, driver, null, null, null);
+    public static @NotNull GameSession createReplay(@NotNull SimulationDriver driver, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
+        return new GameSession(GameSession.Kind.REPLAY, driver, commands, null, null, null);
     }
 
     /**
@@ -110,11 +120,13 @@ public final class SessionFactory {
      * session's inputs. The computer players every machine runs act in their system's phase.
      *
      * @param session     the network session of this machine
+     * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createNetwork(@NotNull NetworkSession session, @Nullable Player localPlayer) {
-        return new GameSession(GameSession.Kind.NETWORK, session, localPlayer, session.getOutgoingSink(), session);
+    public static @NotNull GameSession createNetwork(@NotNull NetworkSession session, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                     @Nullable Player localPlayer) {
+        return new GameSession(GameSession.Kind.NETWORK, session, commands, localPlayer, session.getOutgoingSink(), session);
     }
 
     /**
@@ -123,12 +135,14 @@ public final class SessionFactory {
      * driver's inputs.
      *
      * @param driver      the game's network driver
+     * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
      * @param outgoing    the sink of the local player's commands
      * @return the created {@link GameSession} instance
      */
-    public static @NotNull GameSession createNetwork(@NotNull SimulationDriver driver, @Nullable Player localPlayer, @NotNull CommandSink outgoing) {
-        return new GameSession(GameSession.Kind.NETWORK, driver, localPlayer, outgoing, null);
+    public static @NotNull GameSession createNetwork(@NotNull SimulationDriver driver, @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                     @Nullable Player localPlayer, @NotNull CommandSink outgoing) {
+        return new GameSession(GameSession.Kind.NETWORK, driver, commands, localPlayer, outgoing, null);
     }
 
 

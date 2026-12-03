@@ -8,11 +8,13 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
 import org.fogofwarlabs.sc4j.engine.client.command.EditableSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
+import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
@@ -53,7 +55,6 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag;
-import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -141,6 +142,10 @@ final class GameScreenTest {
     private static final float GAME_BUTTON_SIZE = 40;
     private static final int GAME_CARD_COLUMNS = 5;
     private static final int GAME_SELECTION_CAPACITY = 12;
+    private static final int GAME_PICK_X = 7;
+    private static final int GAME_PICK_Y = 9;
+    private static final int GAME_INTERFACE_TICKS = 3;
+    private static final long STALL_MILLISECONDS = 10_000;
     /**
      * The answer of a forwarding view for a method it forwards.
      */
@@ -305,6 +310,7 @@ final class GameScreenTest {
         private final @NotNull Camera camera;
 
         private int keys;
+        private int ticks;
         private long milliseconds;
         private boolean dragging;
         private boolean registered;
@@ -313,6 +319,7 @@ final class GameScreenTest {
             this.camera = camera;
 
             this.keys         = 0;
+            this.ticks        = 0;
             this.milliseconds = 0;
             this.dragging     = false;
             this.registered   = false;
@@ -338,6 +345,11 @@ final class GameScreenTest {
             this.keys++;
 
             return true;
+        }
+
+        @Override
+        public void updateTick(float pointerX, float pointerY, boolean dragging) {
+            this.ticks++;
         }
 
         @Override
@@ -403,7 +415,7 @@ final class GameScreenTest {
         }
 
         @Override
-        public void select(@NotNull Collection<Unit> selected) {
+        public void select(@NotNull Collection<? extends Unit> selected) {
         }
 
         @Override
@@ -413,22 +425,23 @@ final class GameScreenTest {
     }
 
     /**
-     * Keeps a game's selection part, its own selection drag over no area: counts the input events and updates the screen hands it.
+     * Keeps a game's selection part, its own selection drag over no area and its own picker, which picks one world position: counts the input
+     * events, updates and picks the screen hands it.
      */
-    private static final class GameSelection implements ScreenSelection, SelectionDrag {
+    private static final class GameSelection implements ScreenSelection, SelectionDrag, TargetPicker {
         private final @NotNull GameUnits units;
-        private final @NotNull WorldPicker picker;
 
         private int inputs;
         private int updates;
+        private int picks;
         private boolean dragging;
 
-        private GameSelection(@NotNull GameView view, @NotNull Camera camera) {
-            this.units  = new GameUnits();
-            this.picker = new WorldPicker(view, camera);
+        private GameSelection() {
+            this.units = new GameUnits();
 
             this.inputs   = 0;
             this.updates  = 0;
+            this.picks    = 0;
             this.dragging = false;
         }
 
@@ -438,8 +451,8 @@ final class GameScreenTest {
         }
 
         @Override
-        public @NotNull WorldPicker getPicker() {
-            return this.picker;
+        public @NotNull TargetPicker getPicker() {
+            return this;
         }
 
         @Override
@@ -487,6 +500,13 @@ final class GameScreenTest {
         @Override
         public void update() {
             this.updates++;
+        }
+
+        @Override
+        public @NotNull CommandTarget pick(float x, float y) {
+            this.picks++;
+
+            return CommandTarget.at(GAME_PICK_X, GAME_PICK_Y);
         }
     }
 
@@ -684,7 +704,7 @@ final class GameScreenTest {
         return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font, new SquareProjection(),
                                       type -> type.getId().getName(), Locale.ENGLISH)
                 .setCameraDriver(context -> new GameCameraDriver(context.getCamera()))
-                .setSelection(context -> new GameSelection(context.getView(), context.getCamera()))
+                .setSelection(context -> new GameSelection())
                 .setNotices(context -> new GameNotices())
                 .build();
     }
@@ -1365,12 +1385,33 @@ final class GameScreenTest {
 
             Assertions.assertEquals(1, driver.keys, "the route hands the game driver the keys");
             Assertions.assertEquals(KEY_SCROLL_MILLISECONDS, driver.milliseconds);
+            Assertions.assertEquals(KEY_SCROLL_MILLISECONDS / screen.getInterfacePacer().getTickRate().getMilliseconds(), driver.ticks,
+                                    "the screen's interface pacer counts the ticks of the time for the game driver");
             Assertions.assertTrue(driver.dragging, "the edge scroll pauses while the game's selection drags");
             Assertions.assertEquals(3, selection.inputs, "the route hands the game's selection the pointer move, press and release");
             Assertions.assertEquals(1, selection.updates);
             Assertions.assertEquals(4, notices.events, "the screen frames every input event");
             Assertions.assertEquals(1, notices.updates);
             Assertions.assertNotEquals(CursorContext.SCROLL_RIGHT, screen.getCursorResolver().findContext(), "no scroll cursor during a drag");
+            Assertions.assertTrue(selection.picks > 0, "the engine cursor finds the hovered unit through the game's picker");
+
+            int ticks = driver.ticks;
+
+            screen.update(0, GAME_INTERFACE_TICKS);
+
+            Assertions.assertEquals(ticks + GAME_INTERFACE_TICKS, driver.ticks, "a game with a clock of its own passes its interface ticks");
+            Assertions.assertThrows(IllegalArgumentException.class, () -> screen.update(0, -1));
+
+            screen.update(STALL_MILLISECONDS);
+
+            Assertions.assertEquals(ticks + GAME_INTERFACE_TICKS + GameScreen.INTERFACE_MAXIMUM_TICKS_PER_UPDATE, driver.ticks,
+                                    "a stalled client does not catch up in a burst");
+
+            CommandTarget target = screen.pick(GROUND_X, GROUND_Y);
+
+            Assertions.assertNotNull(target);
+            Assertions.assertEquals(GAME_PICK_X, target.getX(), "the screen picks in the world through the game's picker");
+            Assertions.assertEquals(GAME_PICK_Y, target.getY());
         }
     }
 

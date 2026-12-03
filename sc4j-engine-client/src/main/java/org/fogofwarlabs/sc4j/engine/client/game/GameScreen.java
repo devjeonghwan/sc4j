@@ -59,12 +59,14 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldStyles;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
+import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -73,14 +75,16 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /**
  * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen of an RTS client: a composition
  * root over parts, each a contract with an engine default that a game swaps for its own when it differs ({@link Builder}).
  * <ul>
  *     <li>Camera: the {@link Camera} of the mod's {@link WorldProjection} over the whole framebuffer, moved by the screen's {@link CameraDriver}
- *     (by default the {@link StandardCameraDriver}: the arrow keys and the screen edges at a {@link ContinuousScrollRate}, both replaceable);
- *     camera extras are slash commands ({@link #registerCommands}).</li>
+ *     (by default the {@link StandardCameraDriver}: the arrow keys and the screen edges at a {@link ContinuousScrollRate}, both replaceable) at
+ *     every frame and at every interface tick that the screen's interface pacer counts ({@link #getInterfacePacer}); camera extras are slash
+ *     commands ({@link #registerCommands}).</li>
  *     <li>Selection: the local player's {@link ScreenSelection} (by default the {@link StandardScreenSelection}: selection, picker and selection
  *     box, of any number of units unless the game sets a capacity, {@link #setSelectionCapacity}).</li>
  *     <li>Commands: the {@link CommandIssuer} of the local player (by default the {@link StandardCommandIssuer}; none issues in a replay) with the
@@ -117,12 +121,21 @@ import java.util.Locale;
  * {@link UiSurface#toLogicalY}), as the engine's scene client does for its scenes.
  */
 public final class GameScreen implements TargetPicker, AutoCloseable {
+    /**
+     * The most interface ticks one update of a screen counts at first ({@link #getInterfacePacer}).
+     */
+    public static final int INTERFACE_MAXIMUM_TICKS_PER_UPDATE = 8;
+
     private static final int CLEAR_COLOR = 0x000000FF;
     private static final float HALF = 2;
     /**
      * The selection change count of a command card that is refreshed at the next update.
      */
     private static final int STALE_CARD = -1;
+    /**
+     * The tick of the interface pacer: it only counts, and the screen runs the counted ticks in its update.
+     */
+    private static final @NotNull BooleanSupplier COUNTED_TICK = () -> true;
 
     /**
      * Creates a part of a game screen while the screen is built, for a game that supplies the part ({@link Builder}).
@@ -624,6 +637,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull Simulation simulation;
     private final @NotNull Camera camera;
 
+    private final @NotNull SimulationPacer interfacePacer;
     private final @NotNull CameraDriver cameraDriver;
     private final @NotNull ScreenSelection selection;
     private final @NotNull CommandIssuer issuer;
@@ -689,10 +703,11 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.simulation    = shownSession.getSimulation();
         this.camera        = new Camera(builder.projection, shownView.getMapWidth(), shownView.getMapHeight());
 
+        this.interfacePacer         = new SimulationPacer(shownSession.getGame().getDefinition().getTickRate(), INTERFACE_MAXIMUM_TICKS_PER_UPDATE);
         this.cameraDriver           = create(context, builder.cameraDriverFactory, GameScreen::createStandardCameraDriver);
         this.selection              = create(context, builder.selectionFactory, GameScreen::createStandardSelection);
         this.issuer                 = create(context, builder.issuerFactory, GameScreen::createStandardIssuer);
-        this.placement              = new PlacementLayer(this.canvas, shownView, this.selection.getPicker());
+        this.placement              = new PlacementLayer(this.canvas, shownView, new WorldPicker(shownView, this.camera));
         this.standardTerrainLayer   = standardTerrain;
         this.worldView              = worldViewFactory.create(context);
         this.hud                    = create(context, builder.hudFactory, GameScreen::createStandardHud);
@@ -785,6 +800,15 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     public @NotNull Camera getCamera() {
         return this.camera;
+    }
+
+    /**
+     * @return the pacer of the interface ticks, which counts the ticks of each update ({@link #update(long)}) on the real time of the frames: it
+     *         starts at the game's nominal tick rate and at most {@value #INTERFACE_MAXIMUM_TICKS_PER_UPDATE} ticks per update, so a client that
+     *         stalled does not catch up in a burst; a game whose interface runs at a rate of its own sets it ({@link SimulationPacer#setTickRate})
+     */
+    public @NotNull SimulationPacer getInterfacePacer() {
+        return this.interfacePacer;
     }
 
     /**
@@ -1026,15 +1050,32 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Updates the screen for the time since the last frame: keeps the selection current, moves the camera, moves the minimap's time on, shows the
-     * viewed player on a resource or selection display that took its role since, refreshes the command display from its source when the selection
-     * changed, the game advanced or another display took the role, tells the listener of a producer that starts waiting, moves the message
-     * display's time on, shows the placement footprint while an action waits for a building's site, applies the theme of its theme table and shows
-     * the cursor of the cursor context.
+     * Updates the screen for the time since the last frame and the interface ticks its interface pacer counts for that time
+     * ({@link #getInterfacePacer}, {@link #update(long, int)}).
      *
      * @param milliseconds the time since the last frame
      */
     public void update(long milliseconds) {
+        this.update(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
+    }
+
+    /**
+     * Updates the screen for the time since the last frame and the interface ticks due since: keeps the selection current, moves the camera once
+     * per interface tick ({@link CameraDriver#updateTick}) and then for the time ({@link CameraDriver#update}), moves the minimap's time on, shows
+     * the viewed player on a resource or selection display that took its role since, refreshes the command display from its source when the
+     * selection changed, the game advanced or another display took the role, tells the listener of a producer that starts waiting, moves the
+     * message display's time on, shows the placement footprint while an action waits for a building's site, applies the theme of its theme table
+     * and shows the cursor of the cursor context. A game whose interface ticks run on a clock of its own passes their count here.
+     *
+     * @param milliseconds   the time since the last frame
+     * @param interfaceTicks the number of interface ticks due since the last frame
+     * @throws IllegalArgumentException if the number of interface ticks is negative
+     */
+    public void update(long milliseconds, int interfaceTicks) {
+        if (interfaceTicks < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid interface tick count: {0}", interfaceTicks);
+        }
+
         Player player = this.view.getLocalPlayer();
         CommandAction pending = this.issuer.getPendingAction();
         UnitType placed = pending != null ? pending.findPlacementType() : null;
@@ -1045,7 +1086,16 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         MessageDisplay messages = this.hud.getMessageDisplay();
 
         this.selection.update();
-        this.cameraDriver.update(milliseconds, this.input.getPointerX(), this.input.getPointerY(), this.selection.getDrag().isDragging());
+
+        float pointerX = this.input.getPointerX();
+        float pointerY = this.input.getPointerY();
+        boolean dragging = this.selection.getDrag().isDragging();
+
+        for (int tick = 0; tick < interfaceTicks; tick++) {
+            this.cameraDriver.updateTick(pointerX, pointerY, dragging);
+        }
+
+        this.cameraDriver.update(milliseconds, pointerX, pointerY, dragging);
 
         if (minimap != null) {
             minimap.update(milliseconds);

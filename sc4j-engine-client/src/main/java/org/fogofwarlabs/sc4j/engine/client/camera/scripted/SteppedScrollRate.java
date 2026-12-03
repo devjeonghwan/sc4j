@@ -73,6 +73,14 @@ public final class SteppedScrollRate implements ScrollRate {
         return this.steps.getStepCount();
     }
 
+    /**
+     * @return {@code true}: the rate moves one table step per update, which runs once per interface tick
+     */
+    @Override
+    public boolean isStepped() {
+        return true;
+    }
+
 
     /**
      * Reads the distance of an update of key scrolling: the table step of the key speed row.

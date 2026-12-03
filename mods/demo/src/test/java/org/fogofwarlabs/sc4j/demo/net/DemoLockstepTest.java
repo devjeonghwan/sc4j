@@ -325,7 +325,8 @@ final class DemoLockstepTest {
                 LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
-                GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
+                GameSession session = SessionFactory.createNetwork(lockstep, scenario.getContent().getOrders().getCommands(),
+                                                                   peerPlayers.get(peer.getNumber()));
                 GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recording);
@@ -363,7 +364,7 @@ final class DemoLockstepTest {
                 LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(),
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
-                GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
+                GameSession session = SessionFactory.createNetwork(lockstep, content.getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
                 GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recording);

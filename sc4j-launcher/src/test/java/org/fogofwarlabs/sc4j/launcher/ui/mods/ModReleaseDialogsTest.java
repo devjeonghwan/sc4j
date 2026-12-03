@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -244,7 +245,7 @@ final class ModReleaseDialogsTest {
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             Dialogs shown = open(server, texts, UiLanguage.ENGLISH, install, changed);
-            ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE).findByJarName(JAR);
+            ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).findByJarName(JAR);
 
             Assertions.assertNotNull(entry);
 
@@ -284,7 +285,7 @@ final class ModReleaseDialogsTest {
 
     private static @NotNull ModCatalog scanCatalog(@NotNull InstallLayout install) {
         try {
-            return ModCatalog.scan(install, InstallationRecords.NONE);
+            return ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         } catch (IOException exception) {
             throw Exceptions.newAssertionError(exception, "The mods folder of {0} cannot be listed.", install.getRoot());
         }

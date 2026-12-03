@@ -137,7 +137,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     private void showGame(@NotNull ReplayPlayer playing, boolean replacing) {
         StandardClient standard = this.getStandard();
         Game game = playing.getSimulation().getGame();
-        GameSession session = SessionFactory.createReplay(playing);
+        GameSession session = SessionFactory.createReplay(playing, standard.getGames().getCommands());
 
         this.players.clear();
 

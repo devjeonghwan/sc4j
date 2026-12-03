@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
@@ -35,7 +36,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.LongSupplier;
 
 /**
@@ -43,7 +46,9 @@ import java.util.function.LongSupplier;
  * context, settings and files, the launch request, the display of the window ({@link ClientDisplay}: display mode, window size, vertical sync,
  * frame limit), the canvas, the audio mixer, the music ({@link MusicPlaylist}, which plays across the scenes), the cursor surface, the scene
  * switcher and the layer stack of its popups and dialogs) and the frame of its main loop. The interface scale, the volumes and the double-press
- * interval follow the run's engine settings ({@link EngineSettings}), at the start and whenever they change. Each frame ({@link #runFrame})
+ * interval follow the run's engine settings ({@link EngineSettings}), at the start and whenever they change: the master gain of the mixer is the
+ * sound volume times the fade factor the scenes set ({@link #setAudioFade}), the music follows the music volume, and a mixer bus the mod binds
+ * to a volume setting of its own follows that setting ({@link #bindVolume}). Each frame ({@link #runFrame})
  * applies the requested scene switch, takes the current scene's frame context for the display's frame limit, updates the music and the scene,
  * lets the scene's {@link FrameRenderer} render its own passes into the frame, draws the scene and then the layers on the canvas, over a
  * black background for a scene without a renderer, and saves the run's settings and options that changed, so a scene only changes them; input
@@ -75,6 +80,8 @@ public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
     private static final int BACKGROUND_COLOR = 0x000000FF;
     private static final float PERCENT = 100f;
+    private static final float SILENT = 0f;
+    private static final float FULL = 1f;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
 
     /**
@@ -159,6 +166,7 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull UiLayerStack layers;
     private final @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes;
     private final @NotNull DoublePressDetector doublePresses;
+    private final @NotNull Map<@NotNull AudioBus, @NotNull SettingKey<Integer>> volumes;
     private final SettingValues.@NotNull Listener settingsListener;
 
     private @NotNull LongSupplier inputClock;
@@ -169,6 +177,8 @@ public final class SceneClient implements AutoCloseable {
     private int height;
     private boolean frameSkipped;
     private boolean quitRequested;
+
+    private float audioFade;
 
     /**
      * Creates a {@link SceneClient} instance of an offscreen client without scenes: on the {@link HeadlessPlatform}, with an offscreen display
@@ -227,6 +237,7 @@ public final class SceneClient implements AutoCloseable {
         this.layers           = new UiLayerStack();
         this.scenes           = new SceneSwitcher<>(this, new SwitchLog(), this.layers.getPointerCapture());
         this.doublePresses    = new DoublePressDetector();
+        this.volumes          = new LinkedHashMap<>();
         this.settingsListener = this::applySetting;
 
         this.inputClock    = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
@@ -237,6 +248,8 @@ public final class SceneClient implements AutoCloseable {
         this.height        = canvas.getHeight();
         this.frameSkipped  = false;
         this.quitRequested = false;
+
+        this.audioFade = FULL;
 
         SettingValues settings = run.getContext().getSettings();
 
@@ -298,6 +311,30 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull AudioMixer getAudio() {
         return this.audio;
+    }
+
+    /**
+     * @return the fade factor of the master gain from {@code 0} to {@code 1}, which the scenes set; {@code 1} until a scene sets another
+     */
+    public float getAudioFade() {
+        return this.audioFade;
+    }
+
+    /**
+     * Sets the fade factor of the master gain, for example to fade the sound out and in around a scene change: the master gain of the mixer is
+     * the sound volume ({@link EngineSettings#SOUND_VOLUME}) times the factor, at once and whenever the volume changes. The factor stays across
+     * scene switches until a scene sets another.
+     *
+     * @param audioFade the factor from {@code 0} (silent) to {@code 1} (the sound volume)
+     * @throws IllegalArgumentException if the factor is not from {@code 0} to {@code 1}
+     */
+    public void setAudioFade(float audioFade) {
+        if (!(audioFade >= SILENT && audioFade <= FULL)) {
+            throw Exceptions.newIllegalArgumentException("Invalid audio fade: {0}", audioFade);
+        }
+
+        this.audioFade = audioFade;
+        this.applyMasterGain();
     }
 
     /**
@@ -425,6 +462,35 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.scenes.start(factory.createFirstScene(this));
+    }
+
+    /**
+     * Binds the gain of a mixer bus to a volume setting the mod declares in its manifest, an {@code integer} setting in percent with the mod's
+     * own default (for example the volume of the sound effects or of the voices), beside the engine's sound and music volumes: the bus takes the
+     * setting's gain at once and whenever the setting changes (full gain while the setting has no value). A bus follows one setting; binding it
+     * again replaces its setting. The master bus follows the sound volume and the fade factor ({@link #setAudioFade}) and binds to no setting.
+     *
+     * @param bus    a bus of the client's mixer ({@link AudioMixer#createBus}), not its master bus
+     * @param volume the key of the volume setting in percent, {@code 0} silent to {@code 100} full
+     * @throws IllegalArgumentException if the bus is the master bus or the run's settings have no setting of the key
+     */
+    public void bindVolume(@NotNull AudioBus bus, @NotNull SettingKey<Integer> volume) {
+        if (bus.isMaster()) {
+            throw Exceptions.newIllegalArgumentException("The master bus follows the sound volume: {0}", volume);
+        }
+
+        this.applyVolume(bus, volume);
+        this.volumes.put(bus, volume);
+    }
+
+    /**
+     * Unbinds a mixer bus from its volume setting; the bus keeps its gain.
+     *
+     * @param bus the bus
+     * @return {@code true} if the bus followed a volume setting, {@code false} otherwise
+     */
+    public boolean unbindVolume(@NotNull AudioBus bus) {
+        return this.volumes.remove(bus) != null;
     }
 
     /**
@@ -635,12 +701,36 @@ public final class SceneClient implements AutoCloseable {
         if (key.equals(EngineSettings.UI_SCALE)) {
             this.setUserScale(DisplayScale.toUserScale(settings.get(EngineSettings.UI_SCALE)));
         } else if (key.equals(EngineSettings.SOUND_VOLUME)) {
-            this.audio.getMasterBus().setGain(settings.get(EngineSettings.SOUND_VOLUME) / PERCENT);
+            this.applyMasterGain();
         } else if (key.equals(EngineSettings.MUSIC_VOLUME)) {
             this.music.setVolume(settings.get(EngineSettings.MUSIC_VOLUME) / PERCENT);
         } else if (key.equals(EngineSettings.DOUBLE_PRESS_INTERVAL)) {
             this.doublePresses.setTimeLimit(settings.get(EngineSettings.DOUBLE_PRESS_INTERVAL));
         }
+
+        for (Map.Entry<AudioBus, SettingKey<Integer>> binding : this.volumes.entrySet()) {
+            if (binding.getValue().equals(key)) {
+                this.applyVolume(binding.getKey(), binding.getValue());
+            }
+        }
+    }
+
+    /**
+     * Sets the master gain of the mixer: the sound volume times the fade factor.
+     */
+    private void applyMasterGain() {
+        int volume = this.run.getContext().getSettings().get(EngineSettings.SOUND_VOLUME);
+
+        this.audio.getMasterBus().setGain(volume / PERCENT * this.audioFade);
+    }
+
+    /**
+     * Sets the gain of a bus from its volume setting, full gain for a setting without value.
+     */
+    private void applyVolume(@NotNull AudioBus bus, @NotNull SettingKey<Integer> volume) {
+        Integer percent = this.run.getContext().getSettings().find(volume);
+
+        bus.setGain(percent != null ? percent / PERCENT : FULL);
     }
 
     /**

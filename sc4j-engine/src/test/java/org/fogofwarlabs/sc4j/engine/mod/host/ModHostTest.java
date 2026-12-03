@@ -10,7 +10,9 @@ import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -31,17 +33,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests the boot of a mod in the process: the context and run a mod instance gets, its launch and tools through the host, the launch options
- * of its client, its shutdown, and a mod jar that builds on a required mod jar through layered class loaders.
+ * Tests the boot of a mod in the process: the context and run a mod instance gets, its run settings and launch options resolved for the run's
+ * player locale, its launch and tools through the host, the launch options of its client, its shutdown, and a mod jar that builds on a required
+ * mod jar through layered class loaders.
  */
 final class ModHostTest {
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "0.1",
                                                      "entry": "org.example.RecordingMod", "tools": [{"id": "count"}, {"id": "missing"}]}
                                                     """;
+    private static final @NotNull String LOCALE_MANIFEST = """
+                                                           {"format": 1, "id": "texts", "name": {"en": "Texts"}, "version": "1.0.0", "engine": "0.1",
+                                                            "entry": "org.example.RecordingMod", "tools": [{"id": "count"}],
+                                                            "settings": [{"key": "locale", "type": "choice", "label": {"en": "Text language"},
+                                                                          "options": ["enUS", "koKR"], "default": "enUS", "localeDefault": true}]}
+                                                           """;
     private static final @NotNull String BASE_MANIFEST = """
                                                          {"format": 1, "id": "base", "name": {"en": "Base"}, "version": "%s", "engine": "0.1",
                                                           "entry": "%s"}
@@ -54,6 +64,8 @@ final class ModHostTest {
     private static final @NotNull IntegerSetting FRAMES = new IntegerSetting("frames", LABEL, null, false, null, null, 1, null);
     private static final @NotNull BooleanSetting HIDDEN = new BooleanSetting("hidden", LABEL, null, false, false, null);
     private static final @NotNull StringSetting SCREENSHOT = new StringSetting("screenshot", LABEL, null, false, null, null, null);
+    private static final @NotNull ChoiceSetting TEXT_LOCALE = new ChoiceSetting("textLocale", LABEL, null, false, "enUS", null,
+                                                                              List.of("enUS", "koKR"), true);
 
     /**
      * Records what the host hands it and does.
@@ -127,6 +139,42 @@ final class ModHostTest {
 
         try (ModHost host = ModHost.open(InstanceModSource.of(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>())), options)) {
             Assertions.assertSame(status, host.getRun().getServices().findReleaseStatus());
+        }
+    }
+
+    @Test
+    void open_should_resolve_locale_default_settings_and_launch_options_for_the_runs_player_locale(@TempDir @NotNull Path directory) throws ManifestException,
+                                                                                                                                         ModException,
+                                                                                                                                         IOException,
+                                                                                                                                         SettingValuesException {
+        SettingKey<String> locale = SettingKey.of("locale", String.class);
+        ModHostOptions korean = TestModHost.createOptions(directory).setLocale(Locale.KOREA).build();
+        ModHostOptions english = TestModHost.createOptions(directory).build();
+        Mod declaring = new Mod() {
+            @Override
+            public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
+                registration.registerLaunchOptions(SettingsSchema.of(List.of(TEXT_LOCALE)));
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+
+        try (ModHost host = ModHost.open(InstanceModSource.of(parseManifest(LOCALE_MANIFEST), declaring), korean)) {
+            ModRun run = host.getRun();
+
+            Assertions.assertEquals("koKR", run.getContext().getSettings().get(locale), "the option of the run's player locale");
+            Assertions.assertEquals("koKR", host.readLaunchOptions(List.of()).get(TEXT_LOCALE.getKey()), "a launch option follows the locale too");
+
+            run.getContext().getSettings().set(locale, "enUS");
+            run.getContext().getSettings().set(locale, "koKR");
+            run.saveChangedSettings();
+        }
+
+        try (ModHost host = ModHost.open(InstanceModSource.of(parseManifest(LOCALE_MANIFEST), declaring), english)) {
+            Assertions.assertEquals("enUS", host.getRun().getContext().getSettings().get(locale), "the default was not saved as a choice");
+            Assertions.assertEquals("enUS", host.readLaunchOptions(List.of()).get(TEXT_LOCALE.getKey()));
         }
     }
 

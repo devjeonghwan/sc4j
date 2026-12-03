@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.engine.client.command.EditableSelection;
+import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
@@ -9,10 +10,11 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Keeps the local player's selection of a game screen: the selection part of the screen. The screen reads the {@link EditableSelection} (the
  * command issuer's units, the selection notice, the command card) and the engine HUD's selection display reads it and asks it for changes; the
- * screen picks targets in the world through its {@link WorldPicker}, hands it the input events its route gives the selection, ends its drag when an
- * issued action takes a press, pauses the edge scroll while its {@link SelectionDrag} runs, which the engine selection layer outlines, and updates
- * it at every frame. The engine default is the {@link StandardScreenSelection}, changed by the client's own input; a game whose selection is game
- * state supplies its own part, which shows that state.
+ * screen picks targets in the world through its {@link TargetPicker} (the engine default is the {@link WorldPicker}; a game whose world picks by
+ * rules of its own supplies its picker), hands it the input events its route gives the selection, ends its drag when an issued action takes a
+ * press, pauses the edge scroll while its {@link SelectionDrag} runs, which the engine selection layer outlines, and updates it at every frame. The
+ * engine default is the {@link StandardScreenSelection}, changed by the client's own input; a game whose selection is game state supplies its own
+ * part, which shows that state.
  */
 public interface ScreenSelection {
     /**
@@ -23,7 +25,7 @@ public interface ScreenSelection {
     /**
      * @return the picker of units and targets under the pointer
      */
-    @NotNull WorldPicker getPicker();
+    @NotNull TargetPicker getPicker();
 
     /**
      * @return the selection drag, which pauses the edge scroll while it runs

@@ -315,7 +315,7 @@ public final class DemoGameScene implements ClientScene {
         } else {
             created          = this.demo.getGames().createGame(this.setup);
             person           = created.getPlayer(DemoGames.FIRST_SLOT);
-            session          = SessionFactory.createLocal(created, person);
+            session          = SessionFactory.createLocal(created, this.demo.getGames().getCommands(), person);
             startedRecording = this.demo.getReplayFormat().createRecording(RecordingStart.of(created), CHECKPOINT_INTERVAL);
 
             if (startedRecording != null) {

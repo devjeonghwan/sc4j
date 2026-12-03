@@ -7,6 +7,9 @@ import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModIssue;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
+import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
+import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
+import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettingsFile;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,7 +107,8 @@ public final class LauncherMain {
 
     /**
      * Prints the mod list of an install: one line per jar with its status, id and file, followed by the reasons of a
-     * warning or an error. An empty directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}).
+     * warning or an error. An empty directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}), and
+     * the settings are checked for the launcher's display language ({@link #findDisplayLocale}).
      *
      * @param install the install
      * @param output  receives the lines
@@ -114,7 +118,7 @@ public final class LauncherMain {
         ModCatalog catalog;
 
         try {
-            catalog = ModCatalog.scan(install, InstallationRecords.system());
+            catalog = ModCatalog.scan(install, InstallationRecords.system(), findDisplayLocale(install));
         } catch (IOException exception) {
             output.println("The mods folder cannot be listed: " + exception.getMessage());
 
@@ -135,6 +139,25 @@ public final class LauncherMain {
         }
 
         return catalog.countStatus(ModStatus.ERROR) == 0 ? SUCCESS_STATUS : FAILURE_STATUS;
+    }
+
+    /**
+     * Finds the launcher's display language of an install, as the launcher window selects it: the language of the launcher settings, else of
+     * the operating system ({@link UiLanguage#select}); settings that cannot be read count as the default settings.
+     *
+     * @param install the install
+     * @return the locale of the display language
+     */
+    static @NotNull Locale findDisplayLocale(@NotNull InstallLayout install) {
+        LauncherSettings settings;
+
+        try {
+            settings = new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).read();
+        } catch (IOException exception) {
+            settings = LauncherSettings.DEFAULT;
+        }
+
+        return UiLanguage.select(settings.getLanguage(), Locale.getDefault()).getLocale();
     }
 
     // SC4J.exe starts the JVM directly, so no start script has made its temporary folder.

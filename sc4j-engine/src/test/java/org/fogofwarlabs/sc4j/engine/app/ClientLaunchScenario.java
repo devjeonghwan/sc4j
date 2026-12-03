@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,14 +43,26 @@ public final class ClientLaunchScenario {
      * The height of the offscreen frames.
      */
     public static final int HEIGHT = 600;
+    /**
+     * The default of the mod's voice volume setting in percent ({@link #openHostWithVoiceVolume}).
+     */
+    public static final int VOICE_VOLUME_DEFAULT = 80;
+    /**
+     * The key of the mod's voice volume setting in percent ({@link #openHostWithVoiceVolume}).
+     */
+    public static final @NotNull SettingKey<Integer> VOICE_VOLUME = SettingKey.of("voiceVolume", Integer.class);
 
     private static final int GLYPH_SIZE = 4;
     private static final int GLYPH_ADVANCE = 5;
     private static final int LINE_HEIGHT = 6;
     private static final char FIRST_GLYPH = '!';
     private static final char LAST_GLYPH = '~';
-    private static final @NotNull String MANIFEST = "{\"format\": 1, \"id\": \"scenes\", \"name\": {\"en\": \"Scenes\"}, \"version\": \"1.0.0\"," +
-                                                    " \"engine\": \"0.1\", \"entry\": \"org.example.ScenesMod\"}";
+    private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"scenes\", \"name\": {\"en\": \"Scenes\"}," +
+                                                           " \"version\": \"1.0.0\", \"engine\": \"0.1\", \"entry\": \"org.example.ScenesMod\"";
+    private static final @NotNull String MANIFEST = "{" + MANIFEST_FIELDS + "}";
+    private static final @NotNull String VOICE_VOLUME_MANIFEST = "{" + MANIFEST_FIELDS + ", \"settings\": [{\"key\": \"voiceVolume\"," +
+                                                                 " \"type\": \"integer\", \"label\": {\"en\": \"Voice volume (%)\"}," +
+                                                                 " \"default\": " + VOICE_VOLUME_DEFAULT + ", \"min\": 0, \"max\": 100}]}";
 
     /**
      * Registers the given replay formats and nothing else.
@@ -84,11 +97,20 @@ public final class ClientLaunchScenario {
      * @throws IOException  if the storage folder cannot be created
      */
     public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException, IOException {
-        try {
-            return TestModHost.open(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), new ScenesMod(replayFormats), folder);
-        } catch (ManifestException | SettingValuesException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
-        }
+        return open(MANIFEST, folder, replayFormats);
+    }
+
+    /**
+     * Boots a mod without simulation and without replay formats that declares a voice volume setting of its own ({@link #VOICE_VOLUME}), its
+     * install in a folder.
+     *
+     * @param folder the folder of the test install
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHostWithVoiceVolume(@NotNull Path folder) throws ModException, IOException {
+        return open(VOICE_VOLUME_MANIFEST, folder, List.of());
     }
 
     /**
@@ -120,6 +142,14 @@ public final class ClientLaunchScenario {
         }
 
         return new BitmapFont(canvas, new FontFace(LINE_HEIGHT, GLYPH_SIZE, PixelLayer.ofAlpha(alphas), glyphs), TextColorHook.NONE);
+    }
+
+    private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException, IOException {
+        try {
+            return TestModHost.open(ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8)), new ScenesMod(replayFormats), folder);
+        } catch (ManifestException | SettingValuesException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
+        }
     }
 
     private ClientLaunchScenario() {

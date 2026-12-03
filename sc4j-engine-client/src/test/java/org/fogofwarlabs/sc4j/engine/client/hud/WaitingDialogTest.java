@@ -130,7 +130,7 @@ final class WaitingDialogTest {
         SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
         LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
 
-        return SessionFactory.createNetwork(lockstep, localPlayer);
+        return SessionFactory.createNetwork(lockstep, commands, localPlayer);
     }
 
     private static void press(@NotNull UiLayerStack layers, @NotNull GameScreen screen, float x, float y) {

@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the command line form of a schema's values: typed options, flags, repeated list options, pairs of integers, aliases, the arguments
- * written back, and the refused arguments and aliases.
+ * Tests the command line form of a schema's values: typed options, flags, repeated list options, pairs of integers and decimals, aliases, the
+ * arguments written back, and the refused arguments and aliases.
  */
 final class SettingArgumentsUtilsTest {
     private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Option"));
@@ -83,6 +83,42 @@ final class SettingArgumentsUtilsTest {
         Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(SCHEMA, smallSize), "the bounds check refuses the size");
         Assertions.assertThrows(SettingValuesException.class, () -> SettingArgumentsUtils.parse(SCHEMA, List.of("-h")), "an alias it is not given");
         Assertions.assertThrows(SettingValuesException.class, () -> SettingArgumentsUtils.parse(SCHEMA, ALIASES, List.of("smoke")), "no positional");
+    }
+
+    @Test
+    void parse_should_read_a_decimal_pair_by_its_alias_and_to_arguments_should_write_its_text_form() throws SettingValuesException {
+        DecimalPairSetting scale = new DecimalPairSetting("scale", LABEL, null, false, null, null, 'x', new DecimalPair(0.5, 0.5),
+                                                          new DecimalPair(4, 4));
+        DecimalPairSetting focus = new DecimalPairSetting("focus", LABEL, null, false, null, null, ',', null, null);
+        SettingsSchema schema = SettingsSchema.of(List.of(scale, focus));
+        Map<String, String> aliases = Map.of("-s", "scale");
+        List<String> arguments = List.of("-s", "1.5x2.25", "--focus", "3850,-3800.5");
+        SettingValues values = SettingValues.resolve(schema, SettingArgumentsUtils.parse(schema, aliases, arguments));
+
+        Assertions.assertEquals(new DecimalPair(1.5, 2.25), values.get(scale.getKey()));
+        Assertions.assertEquals(new DecimalPair(3850, -3800.5), values.get(focus.getKey()));
+        Assertions.assertEquals(List.of("--scale", "1.5x2.25", "--focus", "3850.0,-3800.5"),
+                                SettingArgumentsUtils.toArguments(schema, values.toSavedValues()),
+                                "written arguments use the options' own names and the numbers' text form");
+
+        Map<String, Object> large = SettingArgumentsUtils.parse(schema, aliases, List.of("-s", "1.5x8"));
+        Map<String, Object> word = SettingArgumentsUtils.parse(schema, aliases, List.of("--focus", "1,NaN"));
+
+        Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(schema, large), "the bounds check refuses the scale");
+        Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(schema, word), "the type check refuses the text");
+    }
+
+    @Test
+    void parse_should_read_decimals_in_the_text_form_of_the_setting_only() throws SettingValuesException {
+        for (String text : List.of("1.5d", "0x1p3", " 1.5 ", "NaN", "Infinity")) {
+            Map<String, Object> parsed = SettingArgumentsUtils.parse(SCHEMA, List.of("--zoom", text));
+
+            Assertions.assertEquals(Map.of("zoom", text), parsed, text);
+            Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(SCHEMA, parsed), text);
+        }
+
+        Assertions.assertEquals(Map.of("zoom", 2.0), SettingArgumentsUtils.parse(SCHEMA, List.of("--zoom", "2")));
+        Assertions.assertEquals(Map.of("zoom", 1500.0), SettingArgumentsUtils.parse(SCHEMA, List.of("--zoom", "1.5E3")));
     }
 
     @Test

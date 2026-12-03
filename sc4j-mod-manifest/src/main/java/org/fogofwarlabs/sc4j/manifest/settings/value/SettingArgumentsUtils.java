@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest.settings.value;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.ListSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingType;
@@ -19,8 +20,9 @@ import java.util.Set;
  * Reads and writes the values of a settings schema as command line arguments, for example the launch options a mod's client declares: each
  * setting is the option {@code --<key>} followed by its value as text. A {@code boolean} setting is a flag: {@code --<key>} alone is
  * {@code true}, an explicit {@code true} or {@code false} after it is read as its value. A list setting is given once per element. Integers and
- * decimal numbers are read as numbers; every other type as its text, a pair of integers as its setting's text form ({@code --window 640x480},
- * {@link org.fogofwarlabs.sc4j.manifest.settings.PairSetting}). Key bindings have no command line form.
+ * decimal numbers are read as numbers; every other type as its text, a pair of integers or of decimal numbers as its setting's text form
+ * ({@code --window 640x480}, {@link org.fogofwarlabs.sc4j.manifest.settings.PairSetting}; {@code --camera 3850,3800.5},
+ * {@link org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting}). Key bindings have no command line form.
  * <p>
  * An option may also have aliases, short or alternative names that stand for it, such as {@code -h} for {@code --help}: arguments that start with
  * {@code -}, given to {@link #parse(SettingsSchema, Map, List)} with the setting key of the option they stand for ({@link #checkAliases}). Every
@@ -222,16 +224,22 @@ public final class SettingArgumentsUtils {
     }
 
     /**
-     * Converts the text of an option's value to the form of a settings value file: a number for an integer or decimal setting (the text itself
-     * when it is no number, which the setting's check then refuses), the text otherwise; a list setting converts with its element's type.
+     * Converts the text of an option's value to the form of a settings value file: a number for an integer setting, and for a decimal setting
+     * a number of its text form ({@link DecimalSetting#parse}), else the text itself, which the setting's check then refuses; the text for the
+     * other settings. A list setting converts with its element's type.
      */
     private static @NotNull Object toJson(@NotNull SettingDefinition<?> definition, @NotNull String text) {
         SettingDefinition<?> valueDefinition = definition instanceof ListSetting<?> list ? list.getElement() : definition;
 
+        if (valueDefinition instanceof DecimalSetting decimal) {
+            Double number = decimal.parse(text);
+
+            return number != null ? number : text;
+        }
+
         try {
             return switch (valueDefinition.getType()) {
                 case INTEGER -> Long.parseLong(text);
-                case DECIMAL -> Double.parseDouble(text);
                 case BOOLEAN -> BOOLEAN_TEXTS.contains(text) ? Boolean.valueOf(text) : text;
                 default -> text;
             };

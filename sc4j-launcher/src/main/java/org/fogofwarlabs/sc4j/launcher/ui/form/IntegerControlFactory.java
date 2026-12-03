@@ -4,10 +4,10 @@ import javafx.scene.Node;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.util.converter.IntegerStringConverter;
-import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.ui.ControlWidth;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

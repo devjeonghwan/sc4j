@@ -21,8 +21,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the mod list of an install: the status and reasons of valid, broken, unsupported, incomplete and conflicting jars, and of jars whose
- * required mods are missing, installed more than once or installed in a version that does not fit.
+ * Tests the mod list of an install: the status and reasons of valid, broken, unsupported, incomplete and conflicting jars, of jars whose
+ * required mods are missing, installed more than once or installed in a version that does not fit, and of saved settings, of which only those
+ * the launcher's form shows are checked.
  */
 final class ModCatalogTest {
     private static final @NotNull String MANIFEST = """
@@ -77,6 +78,29 @@ final class ModCatalogTest {
         Assertions.assertEquals(ModStatus.WARNING, entry.getStatus());
         Assertions.assertTrue(entry.getStatus().isStartable());
         Assertions.assertEquals(ProblemCode.VALUE_REQUIRED, ((SettingsIssue) entry.getIssues().getFirst()).getProblem().getCode());
+    }
+
+    @Test
+    void scan_should_check_only_the_settings_the_launcher_form_shows(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        String showing = MANIFEST.formatted("showing", "0.1").replace("\"settings\": [", "\"engineSettings\": [\"uiScale\"], \"settings\": [");
+        Map<String, Object> savedValues = Map.of("folder", directory.toString(), "uiScale", 5000L, "musicVolume", 5000L);
+
+        writeMod(install, "hiding.jar", MANIFEST.formatted("hiding", "0.1"), true);
+        writeMod(install, "showing.jar", showing, true);
+        new SettingValuesFile(install.getModFiles("hiding").getSettingsFile()).write(savedValues);
+        new SettingValuesFile(install.getModFiles("showing").getSettingsFile()).write(savedValues);
+
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE);
+        ModEntry hidingEntry = catalog.findByJarName("hiding.jar");
+        ModEntry showingEntry = catalog.findByJarName("showing.jar");
+
+        Assertions.assertNotNull(hidingEntry);
+        Assertions.assertNotNull(showingEntry);
+        Assertions.assertEquals(ModStatus.READY, hidingEntry.getStatus(), "an engine setting the form does not show is not checked");
+        Assertions.assertEquals(ModStatus.WARNING, showingEntry.getStatus());
+        Assertions.assertEquals(List.of("uiScale"),
+                                showingEntry.getIssues().stream().map(issue -> ((SettingsIssue) issue).getProblem().getSubject()).toList());
     }
 
     @Test

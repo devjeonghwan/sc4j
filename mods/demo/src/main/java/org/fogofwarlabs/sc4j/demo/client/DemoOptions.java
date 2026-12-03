@@ -161,8 +161,18 @@ public final class DemoOptions {
         this.getSettings().set(EngineSettings.UI_SCALE, interfaceSize);
     }
 
-    private @NotNull SettingValues getSettings() {
+    /**
+     * @return the run's engine settings, which hold the sound volume, the music volume and the interface size
+     */
+    public @NotNull SettingValues getSettings() {
         return this.run.getContext().getSettings();
+    }
+
+    /**
+     * @return the demo's own in-game options of the run ({@link #SCHEMA}), which hold the game speed and the scroll speed
+     */
+    public @NotNull SettingValues getGameOptions() {
+        return this.run.getOptions();
     }
 
 

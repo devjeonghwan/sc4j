@@ -83,8 +83,16 @@ public final class LauncherTexts {
         return (host.indexOf(PORT_SEPARATOR) >= 0 ? IPV6_OPEN + host + IPV6_CLOSE : host) + PORT_SEPARATOR + address.getPort();
     }
 
-    private static @NotNull String describeRange(@Nullable Integer minimum, @Nullable Integer maximum) {
+    private static @NotNull String describeRange(@Nullable Object minimum, @Nullable Object maximum) {
         return (minimum == null ? "" : minimum.toString()) + RANGE_SEPARATOR + (maximum == null ? "" : maximum.toString());
+    }
+
+    private static @Nullable String formatBound(@NotNull PairSetting pair, @Nullable IntegerPair bound) {
+        return bound == null ? null : pair.format(bound);
+    }
+
+    private static @Nullable String formatBound(@NotNull DecimalPairSetting pair, @Nullable DecimalPair bound) {
+        return bound == null ? null : pair.format(bound);
     }
 
     private static @NotNull String describePattern(@Nullable Pattern pattern) {
@@ -196,9 +204,10 @@ public final class LauncherTexts {
             case EnumSetting<?> enumeration -> String.join(LIST_SEPARATOR, enumeration.getOptionNames());
             case KeyBindingSetting keyBindings -> String.join(LIST_SEPARATOR, keyBindings.getActions());
             case BooleanSetting ignored -> "";
-            case DecimalSetting ignored -> "";
+            case DecimalSetting decimal -> describeRange(decimal.getMinimum(), decimal.getMaximum());
+            case PairSetting pair -> describeRange(formatBound(pair, pair.getMinimum()), formatBound(pair, pair.getMaximum()));
+            case DecimalPairSetting pair -> describeRange(formatBound(pair, pair.getMinimum()), formatBound(pair, pair.getMaximum()));
             case ListSetting<?> ignored -> "";
-            case PairSetting ignored -> "";
         };
 
         return this.format(PROBLEM_KEY_PREFIX + problem.getCode().getCode(), this.localize(definition.getLabel()), expectation);

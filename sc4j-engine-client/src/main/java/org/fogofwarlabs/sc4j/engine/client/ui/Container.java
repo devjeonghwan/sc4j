@@ -63,7 +63,8 @@ public class Container extends Widget {
     }
 
     /**
-     * Adds a child at a position of the drawing order, under the children from that position on, and lays the children out.
+     * Adds a child at a position of the drawing order, under the children from that position on, and lays the children out. When this container
+     * is in a layer, the tree the child heads joins it ({@link Widget#onAttached}).
      *
      * @param index the position, {@code 0} for the bottom, the child count for the top
      * @param child the child, in no container
@@ -71,6 +72,8 @@ public class Container extends Widget {
      * @throws IndexOutOfBoundsException if the position is outside the drawing order
      */
     public final void add(int index, @NotNull Widget child) {
+        UiLayer layer = this.getLayer();
+
         if (child.getParent() != null || child instanceof UiLayer) {
             throw Exceptions.newIllegalArgumentException("The widget {0} is in a container already or is a layer.", child);
         }
@@ -83,10 +86,15 @@ public class Container extends Widget {
         this.children.add(index, child);
 
         this.arrange();
+
+        if (layer != null) {
+            child.attachTree(layer);
+        }
     }
 
     /**
-     * Removes a child; a child that held its layer's hover, press or focus gives it up.
+     * Removes a child; a child that held its layer's hover, press or focus gives it up. When this container is in a layer, the bindings of the tree
+     * the child heads end and the tree leaves the layer ({@link Widget#onDetached}).
      *
      * @param child the child
      * @return {@code true} if the widget was a child of this container, {@code false} otherwise
@@ -106,6 +114,10 @@ public class Container extends Widget {
         child.setParent(null);
 
         this.arrange();
+
+        if (layer != null) {
+            child.detachTree(layer);
+        }
 
         return true;
     }
@@ -166,6 +178,39 @@ public class Container extends Widget {
         for (int index = 0; index < current.size(); index++) {
             current.get(index).draw(canvas, theme, left, top);
         }
+    }
+
+    /**
+     * Tells the container, then the children it had before, that the tree it heads joined a layer; a child the container's own
+     * {@link Widget#onAttached} adds hears it when it is added.
+     *
+     * @param layer the layer the tree joined
+     */
+    @Override
+    final void attachTree(@NotNull UiLayer layer) {
+        List<Widget> joined = List.copyOf(this.children);
+
+        this.onAttached(layer);
+
+        for (Widget child : joined) {
+            if (child.getParent() == this) {
+                child.attachTree(layer);
+            }
+        }
+    }
+
+    /**
+     * Tells the children, then the container, that the tree it heads left a layer.
+     *
+     * @param layer the layer the tree left
+     */
+    @Override
+    final void detachTree(@NotNull UiLayer layer) {
+        for (Widget child : List.copyOf(this.children)) {
+            child.detachTree(layer);
+        }
+
+        this.onDetached(layer);
     }
 
     final void replaceChild(@NotNull Widget child, @NotNull Widget replacement) {

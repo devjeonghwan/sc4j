@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.manifest;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader;
@@ -28,11 +29,11 @@ import java.util.zip.ZipFile;
  * Reading validates the manifest: the required fields {@code format}, {@code id}, {@code name}, {@code version},
  * {@code engine} and {@code entry}, their syntax, the optional fields' types, the required mods (each with an id of the mod id's syntax, unique
  * within the mod and not the mod's own, and a version), the settings schema, the defaults of engine settings ({@code engineDefaults}: engine
- * setting keys with values that pass the settings' checks), the tools (each with an id of the mod id's syntax, unique within the
- * mod, and an optional description), the folders (each with an id of the setting key syntax, unique
- * within the mod, a relative path inside the mod's storage folder and a label) and the presence of every named image. Every problem found is
- * reported together in one {@link ManifestException}. Whether the runtime
- * supports the mod's engine version is a separate check ({@link ModManifest#checkEngine}).
+ * setting keys with values that pass the settings' checks), the engine settings the launcher's form shows ({@code engineSettings}: engine
+ * setting keys, each listed once), the tools (each with an id of the mod id's syntax, unique within the mod, and an optional description), the
+ * folders (each with an id of the setting key syntax, unique within the mod, a relative path inside the mod's storage folder and a label) and
+ * the presence of every named image. Every problem found is reported together in one {@link ManifestException}. Whether the runtime supports
+ * the mod's engine version is a separate check ({@link ModManifest#checkEngine}).
  */
 public final class ModManifestReader {
     /**
@@ -83,6 +84,7 @@ public final class ModManifestReader {
     private static final @NotNull String SCREENSHOTS_FIELD = "screenshots";
     private static final @NotNull String SETTINGS_FIELD = "settings";
     private static final @NotNull String ENGINE_DEFAULTS_FIELD = "engineDefaults";
+    private static final @NotNull String ENGINE_SETTINGS_FIELD = "engineSettings";
     private static final @NotNull String TOOLS_FIELD = "tools";
     private static final @NotNull String TOOL_ID_FIELD = "id";
     private static final @NotNull String TOOL_DESCRIPTION_FIELD = "description";
@@ -193,6 +195,7 @@ public final class ModManifestReader {
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
         SettingsSchema engineSettings = EngineSettings.SCHEMA.readDefaults(root.readOptionalObject(ENGINE_DEFAULTS_FIELD));
+        SettingsSchema shownEngineSettings = readShownEngineSettings(root, engineSettings);
         List<ModToolEntry> tools = readTools(root);
         List<ModFolder> folders = readFolders(root);
 
@@ -203,7 +206,7 @@ public final class ModManifestReader {
         return new ModManifest(format.intValue(), id, version, engine, requirements, entry,
                                name, description, authors == null ? List.of() : authors, license,
                                notices == null ? List.of() : notices, website, images,
-                               settings, engineSettings, tools, folders);
+                               settings, engineSettings, shownEngineSettings, tools, folders);
     }
 
     /**
@@ -260,6 +263,41 @@ public final class ModManifestReader {
         }
 
         return requirements;
+    }
+
+    /**
+     * Reads the optional {@code engineSettings}: a list of the keys of the engine settings the launcher's form shows, each the key of an engine
+     * setting and listed once.
+     *
+     * @param root           the manifest's root object
+     * @param engineSettings the engine settings with the mod's defaults
+     * @return the listed engine settings with the mod's defaults, in listed order; empty when the manifest lists none
+     */
+    private static @NotNull SettingsSchema readShownEngineSettings(@NotNull JsonFieldReader root, @NotNull SettingsSchema engineSettings) {
+        List<String> names = root.readOptionalStringList(ENGINE_SETTINGS_FIELD);
+
+        if (names == null) {
+            return SettingsSchema.EMPTY;
+        }
+
+        List<SettingDefinition<?>> shown = new ArrayList<>(names.size());
+        Set<String> shownNames = new HashSet<>();
+
+        for (int index = 0; index < names.size(); index++) {
+            String name = names.get(index);
+            String path = ENGINE_SETTINGS_FIELD + "[" + index + "]";
+            SettingDefinition<?> definition = engineSettings.findDefinition(name);
+
+            if (definition == null) {
+                root.getProblems().add(ProblemCode.SETTING_INVALID, path, "There is no engine setting {0}.", name);
+            } else if (!shownNames.add(name)) {
+                root.getProblems().add(ProblemCode.SETTING_DUPLICATE, path, "The engine setting {0} is listed twice.", name);
+            } else {
+                shown.add(definition);
+            }
+        }
+
+        return SettingsSchema.of(shown);
     }
 
     /**

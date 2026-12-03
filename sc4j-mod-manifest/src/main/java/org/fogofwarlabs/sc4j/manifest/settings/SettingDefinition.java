@@ -23,7 +23,8 @@ import java.nio.file.Path;
  * @param <T> the Java type of the setting's value
  */
 public abstract sealed class SettingDefinition<T> permits DirectorySetting, FileSetting, ChoiceSetting, BooleanSetting, IntegerSetting, StringSetting,
-                                                           EnumSetting, DecimalSetting, KeyBindingSetting, ListSetting, PairSetting {
+                                                           EnumSetting, DecimalSetting, KeyBindingSetting, ListSetting, PairSetting,
+                                                           DecimalPairSetting {
     /**
      * Converts a JSON value to a path: a string that is not blank and a valid path.
      *

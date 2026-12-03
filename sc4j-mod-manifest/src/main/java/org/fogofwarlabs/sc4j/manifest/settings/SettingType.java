@@ -8,7 +8,8 @@ import org.jetbrains.annotations.Nullable;
  * conversion and the checks of a type's values belong to its {@link SettingDefinition} subclass.
  * <p>
  * The types of a manifest ({@link #isManifestType}) are the pre-run settings the launcher shows; the other types are for the schemas a mod
- * builds in code, such as its in-game options: an enumeration, a decimal number, key bindings, lists and pairs of integers.
+ * builds in code, such as its in-game options: an enumeration, a decimal number, key bindings, lists, pairs of integers and pairs of decimal
+ * numbers.
  */
 public enum SettingType {
     /**
@@ -54,7 +55,11 @@ public enum SettingType {
     /**
      * Two integers joined by a separator, such as a size {@code 640x480} ({@link PairSetting}); declared in code only.
      */
-    PAIR("pair", "two integers joined by a separator", false);
+    PAIR("pair", "two integers joined by a separator", false),
+    /**
+     * Two decimal numbers joined by a separator, such as a position {@code 3850,3800.5} ({@link DecimalPairSetting}); declared in code only.
+     */
+    DECIMAL_PAIR("decimalPair", "two numbers joined by a separator", false);
 
     /**
      * Returns the type of a manifest type name.

@@ -1,7 +1,13 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView;
+import org.fogofwarlabs.sc4j.engine.app.form.SettingsFormBinding;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,9 +17,10 @@ import java.util.List;
 
 /**
  * Shows the demo's options ({@link DemoOptions}) in the {@value #DIALOG} popup from the main menu or the game menu: the sound volume, the music
- * volume, the game speed a local game starts at, the scroll speed and the interface size, each a list of its choices. OK sets the chosen options
- * (the client applies the engine settings among them at once), tells the owner (for example a running game's camera) and saves them in the
- * demo's settings and options files; Cancel leaves them as they were.
+ * volume, the game speed a local game starts at, the scroll speed and the interface size, each a list of its choices. The lists are the views
+ * ({@link ChoiceFieldView}) of settings forms over the run's engine settings and the demo's options ({@link SettingsForm},
+ * {@link SettingsFormBinding}). OK applies the forms (the client applies the engine settings among them at once), tells the owner (for example
+ * a running game's camera) and saves them in the demo's settings and options files; Cancel leaves them as they were.
  */
 public final class OptionsPopup {
     /**
@@ -49,6 +56,9 @@ public final class OptionsPopup {
     private static final @NotNull String OFF = "Off";
     private static final @NotNull String PERCENT_SIGN = "%";
     private static final @NotNull String SPEED_PREFIX = "x";
+    private static final @NotNull List<@NotNull SettingKey<?>> SHOWN_SETTINGS = List.of(
+            EngineSettings.SOUND_VOLUME, EngineSettings.MUSIC_VOLUME, EngineSettings.UI_SCALE
+    );
 
     /**
      * Opens the options over the client's current scene.
@@ -61,17 +71,24 @@ public final class OptionsPopup {
     public static @NotNull DemoPopup open(@NotNull DemoClient demo, @NotNull Runnable onApplied) throws IOException {
         DemoOptions options = demo.getOptions();
         DemoPopup popup = DemoPopup.open(demo, DIALOG);
-        OptionsPopup owner = new OptionsPopup(demo, onApplied);
+        OptionsPopup owner = new OptionsPopup(options, onApplied);
+        SettingsFormBinding settings = owner.settings;
+        SettingsFormBinding gameOptions = owner.gameOptions;
+        LayerController controller = popup.getController();
 
-        fill(popup, SOUND_ID, describe(DemoOptions.SOUND_VOLUMES, OFF, "", PERCENT_SIGN), DemoOptions.SOUND_VOLUMES.indexOf(options.getSoundVolume()));
-        fill(popup, MUSIC_ID, describe(DemoOptions.MUSIC_VOLUMES, OFF, "", PERCENT_SIGN), DemoOptions.MUSIC_VOLUMES.indexOf(options.getMusicVolume()));
-        fill(popup, GAME_SPEED_ID, describe(DemoGameScene.SPEEDS, null, SPEED_PREFIX, ""), DemoGameScene.SPEEDS.indexOf(options.getGameSpeed()));
-        fill(popup, SCROLL_SPEED_ID, SCROLL_SPEED_NAMES, DemoOptions.SCROLL_SPEEDS.indexOf(options.getScrollSpeed()));
-        fill(popup, INTERFACE_SIZE_ID, describe(DemoOptions.INTERFACE_SIZES, null, "", PERCENT_SIGN),
-             DemoOptions.INTERFACE_SIZES.indexOf(options.getInterfaceSize()));
+        settings.attachChoice(controller, controller.get(SOUND_ID, ComboBox.class), EngineSettings.SOUND_VOLUME, DemoOptions.SOUND_VOLUMES,
+                              describe(DemoOptions.SOUND_VOLUMES, OFF, "", PERCENT_SIGN));
+        settings.attachChoice(controller, controller.get(MUSIC_ID, ComboBox.class), EngineSettings.MUSIC_VOLUME, DemoOptions.MUSIC_VOLUMES,
+                              describe(DemoOptions.MUSIC_VOLUMES, OFF, "", PERCENT_SIGN));
+        gameOptions.attachChoice(controller, controller.get(GAME_SPEED_ID, ComboBox.class), DemoOptions.GAME_SPEED, DemoGameScene.SPEEDS,
+                                 describe(DemoGameScene.SPEEDS, null, SPEED_PREFIX, ""));
+        gameOptions.attachChoice(controller, controller.get(SCROLL_SPEED_ID, ComboBox.class), DemoOptions.SCROLL_SPEED, DemoOptions.SCROLL_SPEEDS,
+                                 SCROLL_SPEED_NAMES);
+        settings.attachChoice(controller, controller.get(INTERFACE_SIZE_ID, ComboBox.class), EngineSettings.UI_SCALE, DemoOptions.INTERFACE_SIZES,
+                              describe(DemoOptions.INTERFACE_SIZES, null, "", PERCENT_SIGN));
 
-        popup.getController().bind(DemoPopup.OK_ID).onActivated(button -> owner.accept(popup));
-        popup.getController().bind(DemoPopup.CANCEL_ID).onActivated(button -> popup.close());
+        controller.bind(DemoPopup.OK_ID).onActivated(button -> owner.accept(popup));
+        controller.bind(DemoPopup.CANCEL_ID).onActivated(button -> popup.close());
 
         return popup;
     }
@@ -87,49 +104,39 @@ public final class OptionsPopup {
         return names;
     }
 
-    private static void fill(@NotNull DemoPopup popup, int id, @NotNull List<@NotNull String> entries, int selection) {
-        ComboBox box = popup.getController().get(id, ComboBox.class);
 
-        box.setEntries(entries);
-        box.setSelection(Math.max(selection, 0));
-    }
-
-    private static int readSelection(@NotNull DemoPopup popup, int id) {
-        return Math.max(popup.getController().get(id, ComboBox.class).getSelection(), 0);
-    }
-
-
-    private final @NotNull DemoClient demo;
+    private final @NotNull DemoOptions options;
     private final @NotNull Runnable onApplied;
 
-    private OptionsPopup(@NotNull DemoClient demo, @NotNull Runnable onApplied) {
-        this.demo      = demo;
+    private final @NotNull SettingsFormBinding settings;
+    private final @NotNull SettingsFormBinding gameOptions;
+
+    private OptionsPopup(@NotNull DemoOptions options, @NotNull Runnable onApplied) {
+        this.options   = options;
         this.onApplied = onApplied;
+
+        this.settings    = new SettingsFormBinding(SettingsForm.create(options.getSettings(), SHOWN_SETTINGS));
+        this.gameOptions = new SettingsFormBinding(SettingsForm.create(options.getGameOptions()));
     }
 
     /**
      * Applies and stores the chosen options, tells the owner and closes the popup: the handler of OK.
      */
     private void accept(@NotNull DemoPopup popup) {
-        this.apply(popup);
+        this.apply();
         this.onApplied.run();
         popup.close();
     }
 
     /**
-     * Reads the chosen options from the popup, sets them and saves them.
+     * Reads the chosen options from the lists, applies the forms to the run's values and saves them.
      */
-    private void apply(@NotNull DemoPopup popup) {
-        DemoOptions options = this.demo.getOptions();
-
-        options.setSoundVolume(DemoOptions.SOUND_VOLUMES.get(readSelection(popup, SOUND_ID)));
-        options.setMusicVolume(DemoOptions.MUSIC_VOLUMES.get(readSelection(popup, MUSIC_ID)));
-        options.setGameSpeed(DemoGameScene.SPEEDS.get(readSelection(popup, GAME_SPEED_ID)));
-        options.setScrollSpeed(DemoOptions.SCROLL_SPEEDS.get(readSelection(popup, SCROLL_SPEED_ID)));
-        options.setInterfaceSize(DemoOptions.INTERFACE_SIZES.get(readSelection(popup, INTERFACE_SIZE_ID)));
+    private void apply() {
+        this.settings.apply(this.options.getSettings());
+        this.gameOptions.apply(this.options.getGameOptions());
 
         try {
-            options.save();
+            this.options.save();
         } catch (IOException exception) {
             LOGGER.warning("OPTIONS NOT STORED: {0}", exception.getMessage());
         }

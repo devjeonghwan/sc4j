@@ -22,8 +22,8 @@ public final class SettingKey<T> {
      * @param name      the name of the setting, its {@code key} in the manifest and in the settings value file
      * @param valueType the Java type of the value: {@link java.nio.file.Path} for {@code directory} and {@code file}, {@link String} for
      *                  {@code choice} and {@code string}, {@link Boolean} for {@code boolean}, {@link Integer} for {@code integer},
-     *                  {@link Double} for {@code decimal}, the enumeration for {@code enum}, {@link KeyBindings} for {@code keyBindings} and
-     *                  {@link IntegerPair} for {@code pair}
+     *                  {@link Double} for {@code decimal}, the enumeration for {@code enum}, {@link KeyBindings} for {@code keyBindings},
+     *                  {@link IntegerPair} for {@code pair} and {@link DecimalPair} for {@code decimalPair}
      * @return the created {@link SettingKey} instance
      */
     public static <T> @NotNull SettingKey<T> of(@NotNull String name, @NotNull Class<T> valueType) {

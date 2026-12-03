@@ -229,6 +229,108 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public void start(org.fogofwarlabs.sc4j.engine.app.ClientFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.app.form.CheckFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
+  public int getRowCount();
+  public org.fogofwarlabs.sc4j.engine.app.form.CheckFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
+  public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
+  public void readValue();
+  public void showValue();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
+  public int getRowCount();
+  public java.util.List<java.lang.Object> getValues();
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
+  public static org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView ofOptions(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public static org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView ofValues(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, org.fogofwarlabs.sc4j.engine.client.ui.ComboBox, java.util.List<?>, java.util.List<java.lang.String>, java.lang.Runnable);
+  public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
+  public void readValue();
+  public void showValue();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.app.form.FieldView {
+  public abstract int getRowCount();
+  public abstract org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public abstract org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
+  public abstract void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
+  public abstract void readValue();
+  public abstract void showValue();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.app.form.FieldViewFactory {
+  public abstract org.fogofwarlabs.sc4j.engine.app.form.FieldView create(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry {
+  public org.fogofwarlabs.sc4j.engine.app.form.FieldView create(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry();
+  public static org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry createStandard();
+  public void register(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>, org.fogofwarlabs.sc4j.engine.app.form.FieldViewFactory);
+  public void register(org.fogofwarlabs.sc4j.manifest.settings.SettingType, org.fogofwarlabs.sc4j.engine.app.form.FieldViewFactory);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.KeyBindingFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
+  public int getRowCount();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TextInput> getInputs();
+  public org.fogofwarlabs.sc4j.engine.app.form.KeyBindingFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
+  public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
+  public void readValue();
+  public void showValue();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.ListFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
+  public int getRowCount();
+  public org.fogofwarlabs.sc4j.engine.app.form.ListFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Button getAddButton();
+  public org.fogofwarlabs.sc4j.engine.client.ui.Button getRemoveButton();
+  public org.fogofwarlabs.sc4j.engine.client.ui.ListBox getList();
+  public org.fogofwarlabs.sc4j.engine.client.ui.TextInput getInput();
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
+  public static final int LIST_ROWS = 3;
+  public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
+  public void readValue();
+  public void showValue();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.SettingsFormBinding {
+  public <T> org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView attachChoice(org.fogofwarlabs.sc4j.engine.client.ui.LayerController, org.fogofwarlabs.sc4j.engine.client.ui.ComboBox, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T>, java.util.List<? extends T>, java.util.List<java.lang.String>);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.app.form.FieldView> getViews();
+  public org.fogofwarlabs.sc4j.engine.app.form.SettingsFormBinding(org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm);
+  public org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm getForm();
+  public void apply(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
+  public void attach(org.fogofwarlabs.sc4j.engine.client.ui.LayerController, org.fogofwarlabs.sc4j.engine.app.form.FieldView);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.SettingsFormPanel extends org.fogofwarlabs.sc4j.engine.client.ui.Panel {
+  protected void onAttached(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
+  public float getPreferredHeight();
+  public int getRowCount();
+  public java.lang.String getProblemText();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.app.form.FieldView> getViews();
+  public org.fogofwarlabs.sc4j.engine.app.form.FieldView findView(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>);
+  public org.fogofwarlabs.sc4j.engine.app.form.SettingsFormPanel(org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm, org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry, java.lang.String, float, float, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm getForm();
+  public void readValues();
+  public void resetToDefaults();
+  public void showValues();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.TextFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
+  public int getRowCount();
+  public org.fogofwarlabs.sc4j.engine.app.form.TextFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
+  public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
+  public void readValue();
+  public void showValue();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter {
   public <A> java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> select(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>>);
   public <A> java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> select(java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>>, org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter$ModFilter);

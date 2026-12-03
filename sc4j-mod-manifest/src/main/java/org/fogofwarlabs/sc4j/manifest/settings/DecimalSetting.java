@@ -7,11 +7,33 @@ import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.regex.Pattern;
+
 /**
  * Defines a {@code decimal} setting, declared in code: a finite number within the optional minimum and maximum, both inclusive, for example a
- * pointer sensitivity or a gamma. A whole JSON number is a decimal value too.
+ * pointer sensitivity or a gamma. A whole JSON number is a decimal value too. The text form ({@link #parse}) is the number in decimal digits with
+ * an optional sign, decimal point and exponent, such as {@code -2}, {@code 0.5} or {@code 1.5E3}.
  */
 public final class DecimalSetting extends SettingDefinition<Double> {
+    private static final @NotNull Pattern NUMBER = Pattern.compile("[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?");
+
+    /**
+     * Reads a number of the text form.
+     *
+     * @param text the text, such as {@code 1.5}
+     * @return the number, or {@code null} if the text is no finite decimal number
+     */
+    static @Nullable Double parseNumber(@NotNull String text) {
+        if (!NUMBER.matcher(text).matches()) {
+            return null;
+        }
+
+        double number = Double.parseDouble(text);
+
+        return Double.isFinite(number) ? number : null;
+    }
+
+
     private final @Nullable Double minimum;
     private final @Nullable Double maximum;
 
@@ -77,6 +99,16 @@ public final class DecimalSetting extends SettingDefinition<Double> {
     @NotNull DecimalSetting withDefaultValue(@Nullable Double defaultValue) {
         return new DecimalSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
                                   this.minimum, this.maximum);
+    }
+
+    /**
+     * Reads the text form of a value, for example a value a user typed.
+     *
+     * @param text the text, such as {@code 1.5}
+     * @return the value, or {@code null} if the text is no finite decimal number
+     */
+    public @Nullable Double parse(@NotNull String text) {
+        return parseNumber(text);
     }
 
     /**

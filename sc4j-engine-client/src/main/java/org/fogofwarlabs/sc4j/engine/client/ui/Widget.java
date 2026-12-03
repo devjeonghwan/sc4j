@@ -20,7 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey), {@link #handleKey},
  * {@link #handleCharacter} and {@link #handleWheel}. Positions a widget receives are relative to its own left and top edges. A widget whose
  * value the user changes reports it ({@link #reportChanged}); the layer's {@link LayerController} hands activations, changes and hovers to the
- * handlers bound to the widget, by the widget itself, its id ({@link #getId}) or its name ({@link #getName}).
+ * handlers bound to the widget, by the widget itself, its id ({@link #getId}) or its name ({@link #getName}). A widget hears when it joins and
+ * leaves a layer ({@link #onAttached}, {@link #onDetached}), so a widget that binds handlers of its own binds them again each time it is hosted.
  * <p>
  * A widget draws through {@link #drawWidget}; the engine's widgets draw through the {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin}
  * their theme gives under their skin key, so a game restyles them without subclassing. The style keys of this class are shared by every
@@ -505,6 +506,45 @@ public abstract class Widget {
      * @param replaced the replaced widget, no longer in the layer
      */
     protected void onReplacing(@NotNull Widget replaced) {
+    }
+
+    /**
+     * Called after the widget joined a layer: it was added to a container of the layer with the tree it heads, or it heads or was moved into a
+     * widget that took the place of another ({@link UiLayer#replaceWidget}). Every widget of a tree that joins hears it, a parent before its
+     * children. A widget that binds handlers of its own in the layer's controller ({@link LayerController#bind(Widget)}) binds them here, so
+     * they hold again each time the widget is hosted again. The default does nothing.
+     *
+     * @param layer the layer the widget joined
+     */
+    protected void onAttached(@NotNull UiLayer layer) {
+    }
+
+    /**
+     * Called after the widget left a layer: it was removed from a container of the layer with the tree it heads, or another widget took the place
+     * of the widget or of the widget it was a child of ({@link UiLayer#replaceWidget}). Every widget of a tree that leaves hears it, the children
+     * before their parent; the bindings of the widget in the layer's controller have ended before. The default does nothing.
+     *
+     * @param layer the layer the widget left
+     */
+    protected void onDetached(@NotNull UiLayer layer) {
+    }
+
+    /**
+     * Tells the widget, and a container's children, that the tree it heads joined a layer.
+     *
+     * @param layer the layer the tree joined
+     */
+    void attachTree(@NotNull UiLayer layer) {
+        this.onAttached(layer);
+    }
+
+    /**
+     * Tells a container's children, and then the widget, that the tree it heads left a layer.
+     *
+     * @param layer the layer the tree left
+     */
+    void detachTree(@NotNull UiLayer layer) {
+        this.onDetached(layer);
     }
 
     /**

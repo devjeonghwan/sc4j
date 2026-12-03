@@ -38,7 +38,8 @@ import java.util.List;
  * <p>
  * A left press on a button runs its action through the {@link CommandIssuer} (Shift held queues it), the same as its hotkey, which
  * {@link #setButtons} binds in the issuer's key bindings; the issuer refuses a refused action. The card binds the activation of its
- * buttons through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController}, so the layer's other bindings hear the presses too.
+ * buttons through the {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController} of each layer it joins, so the layer's other bindings hear
+ * the presses too.
  * The pending targeted action's button is latched (drawn pressed), a refused action's button and every button while nothing is selected are
  * unavailable (drawn disabled). Hotkeys work but are not shown.
  */
@@ -55,7 +56,6 @@ public final class CommandCard extends Container implements CommandDisplay {
     private final @NotNull Tooltip tooltip;
 
     private @NotNull GridLayout grid;
-    private boolean bound;
 
     /**
      * Creates a {@link CommandCard} instance without buttons.
@@ -78,8 +78,7 @@ public final class CommandCard extends Container implements CommandDisplay {
         this.costText = new StringBuilder();
         this.tooltip  = new Tooltip(font);
 
-        this.grid  = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
-        this.bound = true;
+        this.grid = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
 
         this.setLayout(this.grid);
     }
@@ -103,7 +102,7 @@ public final class CommandCard extends Container implements CommandDisplay {
     /**
      * Sets the buttons, at most the grid's cells: removes the hotkey bindings of the replaced buttons that still bind their actions, binds each
      * new hotkey without modifiers to its action in the issuer's key bindings, and builds a toolkit button for each, bound through the
-     * card's layer.
+     * card's layer while the card is in one.
      *
      * @param buttons the buttons in grid order
      * @throws IllegalArgumentException if there are more buttons than cells
@@ -116,6 +115,7 @@ public final class CommandCard extends Container implements CommandDisplay {
         }
 
         KeyBindingTable<CommandAction> bindings = this.issuer.getBindings();
+        UiLayer layer = this.getLayer();
 
         for (CommandButton replaced : this.buttons) {
             Key hotkey = replaced.getHotkey();
@@ -143,8 +143,9 @@ public final class CommandCard extends Container implements CommandDisplay {
             this.add(widget);
         }
 
-        this.bound = false;
-        this.bindButtons();
+        if (layer != null) {
+            this.bindButtons(layer);
+        }
     }
 
     /**
@@ -219,7 +220,6 @@ public final class CommandCard extends Container implements CommandDisplay {
         boolean selected = !this.issuer.getSelection().isEmpty();
         IconCatalog icons = theme.get(HudStyles.ICONS);
 
-        this.bindButtons();
         theme.get(HudStyles.COMMAND_CARD).draw(canvas, x, y, this.getWidth(), this.getHeight());
 
         for (int index = 0; index < widgets.size(); index++) {
@@ -274,20 +274,22 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * Binds the activation of the buttons through the card's layer once the card is in a layer.
+     * Called after the widget joined a layer: binds the activation of the buttons through the layer's controller.
+     *
+     * @param layer the layer the widget joined
      */
-    private void bindButtons() {
-        UiLayer layer = this.getLayer();
+    @Override
+    protected void onAttached(@NotNull UiLayer layer) {
+        this.bindButtons(layer);
+    }
 
-        if (this.bound || layer == null) {
-            return;
-        }
-
+    /**
+     * Binds the activation of the buttons through the controller of the card's layer.
+     */
+    private void bindButtons(@NotNull UiLayer layer) {
         for (Widget widget : this.getChildren()) {
             layer.getController().bind(widget).onActivated(this::runButton);
         }
-
-        this.bound = true;
     }
 
     /**

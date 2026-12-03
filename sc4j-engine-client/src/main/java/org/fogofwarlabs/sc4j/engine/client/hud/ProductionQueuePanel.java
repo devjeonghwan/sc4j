@@ -44,7 +44,8 @@ import java.util.List;
  * the research or the queue's front entry. A front entry that waits ({@link ProductionView#getWaitingVerdict}) shows unavailable over the waiting
  * bar. The hovered filled slot shows a {@link Tooltip} with its type's name and, while it waits, the refused verdict in the run's locale. A left
  * press on a filled slot cancels it through the {@link CancelAction} ({@link #setCancelAction}): the entry, the construction or the research; the
- * panel binds its slots through its layer's {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController}. Empty slots are disabled buttons.
+ * panel binds its slots through the {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController} of each layer it joins. Empty slots are
+ * disabled buttons.
  * <p>
  * The panel draws no box of its own, so the box under it (the HUD's queue region) shows through. The icon is the theme's catalog's
  * ({@link HudStyles#ICONS}) unit, tech or upgrade icon, else for a unit type its portrait in the owner's team colour ({@link HudIcons#PORTRAIT}),
@@ -156,7 +157,6 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     private int columns;
     private int rows;
     private float slotSize;
-    private int boundSlots;
 
     /**
      * Creates a {@link ProductionQueuePanel} instance without a cancel action.
@@ -179,10 +179,9 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
 
         this.cancelAction = null;
 
-        this.columns    = 1;
-        this.rows       = 1;
-        this.slotSize   = 0;
-        this.boundSlots = 0;
+        this.columns  = 1;
+        this.rows     = 1;
+        this.slotSize = 0;
     }
 
     /**
@@ -359,6 +358,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         boolean waiting = isWaiting(unit, making);
         Player owner = unit.getOwner();
         IconCatalog icons = this.getTheme().get(HudStyles.ICONS);
+        UiLayer layer = this.getLayer();
 
         this.layOut(getLayoutCount(unit));
 
@@ -367,10 +367,14 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         }
 
         while (this.getChildren().size() < count) {
-            this.add(this.createSlot());
-        }
+            Button slot = this.createSlot();
 
-        this.bindSlots();
+            this.add(slot);
+
+            if (layer != null) {
+                this.bindSlot(layer, slot);
+            }
+        }
 
         for (int slot = 0; slot < count; slot++) {
             Button button = (Button) this.getChildren().get(slot);
@@ -398,23 +402,22 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     }
 
     /**
-     * Binds the activation of the slots not bound yet through the panel's layer once the panel is in a layer.
+     * Called after the widget joined a layer: binds the activation of the slots through the layer's controller.
+     *
+     * @param layer the layer the widget joined
      */
-    private void bindSlots() {
-        UiLayer layer = this.getLayer();
-        List<Widget> slots = this.getChildren();
-
-        this.boundSlots = Math.min(this.boundSlots, slots.size());
-
-        if (layer == null) {
-            return;
+    @Override
+    protected void onAttached(@NotNull UiLayer layer) {
+        for (Widget slot : this.getChildren()) {
+            this.bindSlot(layer, slot);
         }
+    }
 
-        for (int slot = this.boundSlots; slot < slots.size(); slot++) {
-            layer.getController().bind(slots.get(slot)).onActivated(this::cancelSlot);
-        }
-
-        this.boundSlots = slots.size();
+    /**
+     * Binds the activation of a slot through the controller of the panel's layer.
+     */
+    private void bindSlot(@NotNull UiLayer layer, @NotNull Widget slot) {
+        layer.getController().bind(slot).onActivated(this::cancelSlot);
     }
 
     private void cancelSlot(@NotNull Widget pressed) {

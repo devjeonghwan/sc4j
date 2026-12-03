@@ -1193,6 +1193,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$IconLooku
 public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandCard extends org.fogofwarlabs.sc4j.engine.client.ui.Container implements org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay {
   protected void drawOverlay(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onAttached(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   public boolean isSolid();
   public int getCellCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton> getButtons();
@@ -1470,6 +1471,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts {
 public final class org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel extends org.fogofwarlabs.sc4j.engine.client.ui.Container implements org.fogofwarlabs.sc4j.engine.client.hud.QueueDisplay {
   protected void drawOverlay(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onAttached(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   public boolean isSolid();
   public boolean isVisible();
   public int findSlotAt(float, float);
@@ -2873,6 +2875,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiKey extends java.lan
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwarlabs.sc4j.engine.client.ui.Container {
   protected boolean isFocusedOnPress(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
+  protected void handleHeldMove(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean handleCharacter(int);
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
@@ -2890,6 +2893,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final int getModifiers();
   public final java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.Widget> getAllWidgets();
   public final org.fogofwarlabs.sc4j.engine.client.ui.LayerController getController();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting getMoveRouting();
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement getPlacement();
   public final org.fogofwarlabs.sc4j.engine.client.ui.UiSpace findSpace();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget findSolidAt(float, float);
@@ -2908,6 +2912,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final void setHovered(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void setHoveringWhilePressed(boolean);
   public final void setMargin(float);
+  public final void setMoveRouting(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting);
   public final void setPlacement(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement);
   public final void setPosition(float, float);
   public final void setSpace(org.fogofwarlabs.sc4j.engine.client.ui.UiSpace);
@@ -2919,6 +2924,13 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget findWidgetAt(float, float);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> MODAL_BACKDROP_COLOR;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting> {
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting HOVER_UNDER_POINTER;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting PRESS_HOLDER;
+  public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$MoveRouting[] values();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.UiLayer$Placement> {
@@ -2938,6 +2950,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack {
   public int getMinimumWidth();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.UiLayer> getLayers();
   public org.fogofwarlabs.sc4j.engine.client.input.PointerCapture getPointerCapture();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer findPressHolder();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getModal();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getTop();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack();
@@ -2971,7 +2984,9 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected final void reportChanged();
   protected org.fogofwarlabs.sc4j.engine.client.ui.Widget();
   protected void drawOverlay(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onAttached(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   protected void onBoundsChanged();
+  protected void onDetached(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   protected void onDragged(float, float);
   protected void onFocusLost();
   protected void onPointerMoved(float, float);

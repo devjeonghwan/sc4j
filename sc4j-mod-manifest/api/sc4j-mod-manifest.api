@@ -40,8 +40,10 @@ public final class org.fogofwarlabs.sc4j.manifest.ModManifest {
   public org.fogofwarlabs.sc4j.manifest.ModImages getImages();
   public org.fogofwarlabs.sc4j.manifest.ModToolEntry findTool(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getEngineSettings();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getLauncherSettings();
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getRunSettings();
   public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getSettings();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getShownEngineSettings();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getName();
   public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult checkEngine(org.fogofwarlabs.sc4j.manifest.version.EngineVersion);
@@ -98,10 +100,36 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting extends
   public void check(java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.settings.DecimalPair {
+  public boolean equals(java.lang.Object);
+  public double getFirst();
+  public double getSecond();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair(double, double);
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<org.fogofwarlabs.sc4j.manifest.settings.DecimalPair> {
+  public char getSeparator();
+  public java.lang.Object convert(java.lang.Object);
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.Object toJson(org.fogofwarlabs.sc4j.manifest.settings.DecimalPair);
+  public java.lang.String format(org.fogofwarlabs.sc4j.manifest.settings.DecimalPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair convert(java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair getMaximum();
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair getMinimum();
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPair parse(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, boolean, org.fogofwarlabs.sc4j.manifest.settings.DecimalPair, org.fogofwarlabs.sc4j.manifest.text.LocalizedText, char, org.fogofwarlabs.sc4j.manifest.settings.DecimalPair, org.fogofwarlabs.sc4j.manifest.settings.DecimalPair);
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingType getType();
+  public void check(java.lang.Object, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void check(org.fogofwarlabs.sc4j.manifest.settings.DecimalPair, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting extends org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<java.lang.Double> {
   public java.lang.Double convert(java.lang.Object);
   public java.lang.Double getMaximum();
   public java.lang.Double getMinimum();
+  public java.lang.Double parse(java.lang.String);
   public java.lang.Object convert(java.lang.Object);
   public java.lang.Object toJson(java.lang.Double);
   public java.lang.Object toJson(java.lang.Object);
@@ -303,6 +331,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.SettingType extends j
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType BOOLEAN;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType CHOICE;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType DECIMAL;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType DECIMAL_PAIR;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType DIRECTORY;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType ENUM;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingType FILE;
@@ -340,6 +369,39 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.StringSetting extends
   public void check(java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
 }
 
+public final class org.fogofwarlabs.sc4j.manifest.settings.form.FormField {
+  public boolean isDefault();
+  public boolean isValid();
+  public boolean setInput(java.lang.Object);
+  public java.lang.Object getValue();
+  public java.lang.Object resolveValue();
+  public java.lang.Object toJson(java.lang.Object);
+  public java.lang.String getText();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?> getDefinition();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField(org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition<?>, java.lang.Object);
+  public org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem findProblem();
+  public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult getResult();
+  public void validate();
+}
+
+public final class org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm {
+  public boolean isValid();
+  public int getInvalidCount();
+  public java.util.List<org.fogofwarlabs.sc4j.manifest.settings.form.FormField> getFields();
+  public java.util.Map<java.lang.String, java.lang.Object> toSavedValues();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema getSchema();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField findField(java.lang.String);
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>, java.util.Map<java.lang.String, org.fogofwarlabs.sc4j.manifest.settings.form.FormField>);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
+  public static org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm create(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, java.util.List<org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>>);
+  public void applyTo(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
+  public void resetToDefaults();
+  public void save(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public void validate();
+}
+
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils {
   public static java.util.List<java.lang.String> toArguments(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>);
   public static java.util.Map<java.lang.String, java.lang.Object> parse(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.List<java.lang.String>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -355,6 +417,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueSto
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile getModFile();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile getSharedFile();
   public void write(java.util.Map<java.lang.String, ?>) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public void write(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>) throws java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues {

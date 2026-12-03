@@ -236,14 +236,15 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     /**
-     * Seeks the playback to a tick, as the replay panel's bar asks; a failed seek is reported in the console.
+     * Seeks the playback to a tick over the next updates ({@link ReplayPlayer#requestSeek}), as the replay panel's bar asks; a failed seek is
+     * reported in the console.
      *
      * @param tick the tick, within the replay
      */
     @Override
     public void seek(int tick) {
         try {
-            this.getPlayer().seek(tick);
+            this.getPlayer().requestSeek(tick);
         } catch (IOException | IllegalStateException exception) {
             this.requireScreen().addMessage("The seek failed: " + exception.getMessage());
         }
@@ -260,8 +261,9 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     private void registerCommands(@NotNull DemoGameScreen target) {
         new SessionCommands(this.getPlayer().getPacer(), this.getPlayer()::setPaused, this::leave).register(target.getCommands());
         target.getCommands().register(ConsoleCommand.of("/seek", "<time>", "jump to a game time of the replay")
-                                                    .describe("Plays forward to the game time at once, or goes back to it from the nearest " +
-                                                              "earlier snapshot of the playback. The time is minutes and seconds, or seconds.")
+                                                    .describe("Plays forward to the game time over the next frames, or goes back to it from " +
+                                                              "the nearest earlier snapshot of the playback. The time is minutes and seconds, " +
+                                                              "or seconds.")
                                                     .otherwise("<time>", "jump to the game time", this::answerSeek)
                                                     .availability("in the replay viewer.")
                                                     .example("/seek 2:30"));
@@ -277,12 +279,18 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         }
 
         try {
-            playing.seek(target);
+            playing.requestSeek(target);
         } catch (IOException exception) {
             return "The seek failed: " + exception.getMessage();
         }
 
-        return "At " + GameTimeUtils.format(playing.getTick(), tickRate) + " of " + GameTimeUtils.format(playing.getEndTick(), tickRate) + ".";
+        String endTime = GameTimeUtils.format(playing.getEndTick(), tickRate);
+
+        if (playing.isSeeking()) {
+            return "Seeking to " + GameTimeUtils.format(playing.getSeekTarget(), tickRate) + " of " + endTime + ".";
+        }
+
+        return "At " + GameTimeUtils.format(playing.getTick(), tickRate) + " of " + endTime + ".";
     }
 
     private @NotNull String leave() {

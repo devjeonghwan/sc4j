@@ -488,8 +488,9 @@ public final class GameDefinition {
         /**
          * Puts a terrain layer of every game into storage the game supplies, such as game memory its own code writes as well
          * ({@link TerrainStorage}): the game's layer reads and writes its cells through the storage the factory creates for the game, so it never
-         * goes stale. The layer is one of the map's terrain or one of the mod's own, which this adds ({@link #addTerrainLayer}). Setting the
-         * storage of a layer again replaces its factory.
+         * goes stale. The layer is one of the map's terrain, such as the elevations ({@link TerrainLayerKey#ELEVATION}) or the passability of a
+         * movement layer ({@link TerrainLayerKey#ofPassability}), or one of the mod's own, which this adds ({@link #addTerrainLayer}). Setting
+         * the storage of a layer again replaces its factory.
          *
          * @param key     the layer key
          * @param factory creates the storage of the layer for each game

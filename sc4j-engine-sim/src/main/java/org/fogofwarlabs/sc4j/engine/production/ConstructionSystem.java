@@ -94,7 +94,7 @@ public interface ConstructionSystem extends GameSystem {
 
     /**
      * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
-     * placement rules, as {@link #placeBuilding} checks it.
+     * placement rules with the worker as the builder of the site, as {@link #placeBuilding} checks it.
      *
      * @param worker the worker
      * @param type   the building type

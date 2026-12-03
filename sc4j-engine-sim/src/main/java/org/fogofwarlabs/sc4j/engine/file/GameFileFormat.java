@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.file;
 
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,14 +63,17 @@ public interface GameFileFormat<S extends GameFileSummary> {
 
     /**
      * Creates the recording of a game from its tick on, set as the recorder of the game's simulation before the next tick; a format that
-     * records no games, such as a saved game format, has none.
+     * records no games, such as a saved game format, has none. The start holds what the file needs beside the ticks: the game with its setup and
+     * players, the members of its session with their names, the session's rules and the game's own start data, such as the records of a lobby
+     * that a file header holds. The recording hears the game's ticks and commands and the commands of its session
+     * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder#recordSessionCommand}).
      *
-     * @param game               the game, between ticks
+     * @param start              the start of the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
      * @return the created recording, or {@code null} if the format records no games
-     * @throws IllegalArgumentException if the interval is negative
+     * @throws IllegalArgumentException if the interval is negative, or the start lacks data the format needs
      */
-    default @Nullable GameRecording createRecording(@NotNull Game game, int checkpointInterval) {
+    default @Nullable GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {
         return null;
     }
 

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
@@ -25,8 +26,9 @@ import org.jetbrains.annotations.Nullable;
  * builder.useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(move));
  *}
  * <p>
- * Every unit with an owner may have a rally point. A unit sent to its producer's rally point gets the rally order on the point
- * ({@link OrderSystem#assignOrder}).
+ * Every unit with an owner may have a rally point, on a point or on any unit. A unit sent to its producer's rally point gets the rally order on
+ * the point, or on the target unit at its position ({@link OrderSystem#assignOrder}); a target that left the game leaves the point where it was
+ * last set.
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns, which the
  * unit pool mixes into the state hash.
@@ -45,6 +47,11 @@ public final class StandardRallyPoints implements RallyPoints {
      * The unit column holding the y coordinate of a producer's rally point.
      */
     public static final @NotNull ColumnKey<IntColumn> RALLY_POINT_Y = ColumnKey.ofInt("production.rally-point-y", 0, ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column holding the reference to the unit a producer's rally point targets.
+     */
+    public static final @NotNull ColumnKey<EntityRefColumn<Unit>> RALLY_TARGET = EntityRefColumn.key("production.rally-target", Unit.KIND,
+                                                                                                     ColumnReset.ON_ALLOCATE);
 
     private static <T> @NotNull T requireAttached(@Nullable T value) {
         if (value == null) {
@@ -62,6 +69,7 @@ public final class StandardRallyPoints implements RallyPoints {
     private @Nullable BooleanColumn rallyPointsSet;
     private @Nullable IntColumn rallyPointsX;
     private @Nullable IntColumn rallyPointsY;
+    private @Nullable EntityRefColumn<Unit> rallyTargets;
 
     /**
      * Creates a {@link StandardRallyPoints} instance; it is attached to its game afterwards.
@@ -77,6 +85,7 @@ public final class StandardRallyPoints implements RallyPoints {
         this.rallyPointsSet = null;
         this.rallyPointsX   = null;
         this.rallyPointsY   = null;
+        this.rallyTargets   = null;
     }
 
     /**
@@ -102,9 +111,29 @@ public final class StandardRallyPoints implements RallyPoints {
             return false;
         }
 
-        point.set(requireAttached(this.rallyPointsX).get(index), requireAttached(this.rallyPointsY).get(index));
+        Unit target = requireAttached(this.rallyTargets).get(index);
+
+        if (target != null) {
+            point.set(target.getPositionX(), target.getPositionY());
+        } else {
+            point.set(requireAttached(this.rallyPointsX).get(index), requireAttached(this.rallyPointsY).get(index));
+        }
 
         return true;
+    }
+
+    /**
+     * Finds the unit a producer's rally point targets.
+     *
+     * @param producer the producing unit
+     * @return the target unit, or {@code null} if the producer has no rally point, a point rally point or a target that left the game
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable Unit findRallyTarget(@NotNull Unit producer) {
+        int index = producer.getIndex();
+
+        return requireAttached(this.rallyPointsSet).get(index) ? requireAttached(this.rallyTargets).get(index) : null;
     }
 
 
@@ -113,7 +142,7 @@ public final class StandardRallyPoints implements RallyPoints {
      * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
      * default declares nothing.
      * <p>
-     * Declares the unit columns of the rally points: whether one is set and its coordinates.
+     * Declares the unit columns of the rally points: whether one is set, its coordinates and its target unit.
      *
      * @param registrar receives the columns
      */
@@ -122,6 +151,7 @@ public final class StandardRallyPoints implements RallyPoints {
         registrar.addColumn(Unit.KIND, RALLY_POINT_SET);
         registrar.addColumn(Unit.KIND, RALLY_POINT_X);
         registrar.addColumn(Unit.KIND, RALLY_POINT_Y);
+        registrar.addColumn(Unit.KIND, RALLY_TARGET);
     }
 
     /**
@@ -140,6 +170,7 @@ public final class StandardRallyPoints implements RallyPoints {
         this.rallyPointsSet = pool.getColumn(RALLY_POINT_SET);
         this.rallyPointsX   = pool.getColumn(RALLY_POINT_X);
         this.rallyPointsY   = pool.getColumn(RALLY_POINT_Y);
+        this.rallyTargets   = pool.getColumn(RALLY_TARGET);
     }
 
     /**
@@ -177,6 +208,36 @@ public final class StandardRallyPoints implements RallyPoints {
         requireAttached(this.rallyPointsSet).set(index, true);
         requireAttached(this.rallyPointsX).set(index, x);
         requireAttached(this.rallyPointsY).set(index, y);
+        requireAttached(this.rallyTargets).set(index, null);
+
+        return verdict;
+    }
+
+    /**
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent to the
+     * unit.
+     * <p>
+     * The rally point keeps the target's position as its point, for when the target leaves the game.
+     *
+     * @param producer the producing unit
+     * @param target   the target unit
+     * @return {@link ActionVerdict#ALLOWED} if the rally point was set, else why not, and nothing changed
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @NotNull ActionVerdict setRallyTarget(@NotNull Unit producer, @NotNull Unit target) {
+        ActionVerdict verdict = this.checkRallyPoint(producer);
+
+        if (!verdict.isAllowed()) {
+            return verdict;
+        }
+
+        int index = producer.getIndex();
+
+        requireAttached(this.rallyPointsSet).set(index, true);
+        requireAttached(this.rallyPointsX).set(index, target.getPositionX());
+        requireAttached(this.rallyPointsY).set(index, target.getPositionY());
+        requireAttached(this.rallyTargets).set(index, target);
 
         return verdict;
     }
@@ -190,12 +251,13 @@ public final class StandardRallyPoints implements RallyPoints {
     @Override
     public void clearRallyPoint(@NotNull Unit producer) {
         requireAttached(this.rallyPointsSet).set(producer.getIndex(), false);
+        requireAttached(this.rallyTargets).set(producer.getIndex(), null);
     }
 
     /**
      * Sends a unit a producer made to the producer's rally point, if it has one.
      * <p>
-     * The unit gets the rally order on the point.
+     * The unit gets the rally order on the point, or on the target unit at its position.
      *
      * @param producer the producing unit
      * @param unit     the unit it made
@@ -209,9 +271,14 @@ public final class StandardRallyPoints implements RallyPoints {
             return;
         }
 
-        int rallyX = requireAttached(this.rallyPointsX).get(index);
-        int rallyY = requireAttached(this.rallyPointsY).get(index);
+        Unit target = requireAttached(this.rallyTargets).get(index);
 
-        requireAttached(this.orders).assignOrder(unit, this.rallyOrder, this.rallyTarget.setPoint(rallyX, rallyY));
+        if (target != null) {
+            this.rallyTarget.set(target.getPositionX(), target.getPositionY(), target);
+        } else {
+            this.rallyTarget.setPoint(requireAttached(this.rallyPointsX).get(index), requireAttached(this.rallyPointsY).get(index));
+        }
+
+        requireAttached(this.orders).assignOrder(unit, this.rallyOrder, this.rallyTarget);
     }
 }

@@ -8,6 +8,9 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Says whether an action of a player may happen now, and why not: the one answer the systems give for an order, a training, a research, a
  * construction, a cancel or a rally point. The systems check their rules once and return a verdict; the commands and the computer players act
@@ -68,7 +71,7 @@ public final class ActionVerdict {
          */
         NOT_QUEUEABLE,
         /**
-         * The site of a building does not take it ({@link #getPlacement()}).
+         * The site of a building does not take it ({@link #getPlacement()}): an engine refusal or one the game defines.
          */
         INVALID_SITE
     }
@@ -107,17 +110,9 @@ public final class ActionVerdict {
     public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
 
     /**
-     * The verdicts of the refused sites, by the ordinal of their placement verdict.
+     * The verdicts of the refused sites, one per placement verdict in the order of their first refusal; reads and writes hold its lock.
      */
-    private static final @Nullable ActionVerdict @NotNull [] SITE_VERDICTS = new ActionVerdict[PlacementVerdict.values().length];
-
-    static {
-        for (PlacementVerdict placement : PlacementVerdict.values()) {
-            if (!placement.isPlaceable()) {
-                SITE_VERDICTS[placement.ordinal()] = new ActionVerdict(Reason.INVALID_SITE, null, null, null, placement);
-            }
-        }
-    }
+    private static final @NotNull List<@NotNull ActionVerdict> SITE_VERDICTS = new ArrayList<>();
 
     /**
      * Creates an {@link ActionVerdict} instance of a requirement that is not met.
@@ -155,15 +150,35 @@ public final class ActionVerdict {
     }
 
     /**
-     * Returns the verdict of a site: {@link #ALLOWED} for a site that takes the building, else the shared verdict of the refused site.
+     * Returns the verdict of a site: {@link #ALLOWED} for a site that takes the building, else the shared verdict of the refused site, also of a
+     * refusal the game defines ({@link PlacementVerdict#ofRefusal}).
+     * <p>
+     * The first refusal of a placement verdict creates its verdict; later ones find it by identity among the few refusals there are, so that a
+     * game keeps each refusal as a constant.
      *
      * @param placement the verdict of the placement rules for the site
      * @return the shared verdict of the site
      */
     public static @NotNull ActionVerdict ofSite(@NotNull PlacementVerdict placement) {
-        ActionVerdict verdict = SITE_VERDICTS[placement.ordinal()];
+        if (placement.isPlaceable()) {
+            return ALLOWED;
+        }
 
-        return verdict != null ? verdict : ALLOWED;
+        synchronized (SITE_VERDICTS) {
+            for (int index = 0; index < SITE_VERDICTS.size(); index++) {
+                ActionVerdict verdict = SITE_VERDICTS.get(index);
+
+                if (verdict.placement == placement) {
+                    return verdict;
+                }
+            }
+
+            ActionVerdict created = new ActionVerdict(Reason.INVALID_SITE, null, null, null, placement);
+
+            SITE_VERDICTS.add(created);
+
+            return created;
+        }
     }
 
     private final @NotNull Reason reason;

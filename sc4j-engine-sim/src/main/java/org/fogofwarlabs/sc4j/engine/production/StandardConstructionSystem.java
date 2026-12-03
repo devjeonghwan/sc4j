@@ -30,11 +30,13 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Function;
+
 /**
  * Builds buildings with workers on the buildable tiles of the game's map: the engine default {@link ConstructionSystem}. A mod registers it under
  * {@link ConstructionSystem#KEY} with the build order of its workers, lists it as a tick phase and registers a {@link BuildBehavior} for the build
  * order; the system declares its unit columns ({@link #declareColumns}) and places buildings by {@link StandardPlacementRules} over the terrain of
- * the game's map ({@link Game#findMap()}).
+ * the game's map ({@link Game#findMap()}), or by the game's own placement rules ({@link Builder#setPlacementRulesFactory}).
  * {@snippet :
  * builder.useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(build).build())
  *        .addTickPhase(ConstructionSystem.KEY);
@@ -95,15 +97,17 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
         private @Nullable OrderType buildOrder;
         private int constructionRefundPercent;
         private int constructionStartPercent;
+        private @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
 
         /**
          * Creates a {@link Builder} instance without build order, with the neutral shares: a cancelled construction refunds the whole cost, and a
-         * building starts its construction with its full hit points.
+         * building starts its construction with its full hit points; buildings stand by {@link StandardPlacementRules}.
          */
         public Builder() {
             this.buildOrder                = null;
             this.constructionRefundPercent = PERCENT;
             this.constructionStartPercent  = PERCENT;
+            this.placementRulesFactory     = StandardPlacementRules::new;
         }
 
         /**
@@ -145,6 +149,20 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
         }
 
         /**
+         * Sets how the system creates the rules of where buildings may stand when it is attached, in place of {@link StandardPlacementRules}: for
+         * example rules that refuse a site for a reason of the game's own ({@link PlacementVerdict#ofRefusal}) or attach a footprint to a site
+         * ({@link PlacementRules#findAttachedFootprint}). The checks of the system and its {@link #getPlacementRules()} use the created rules.
+         *
+         * @param placementRulesFactory creates the placement rules of the game, with every system of the game created
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setPlacementRulesFactory(@NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory) {
+            this.placementRulesFactory = placementRulesFactory;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link StandardConstructionSystem} instance with these settings.
          *
          * @return the built {@link StandardConstructionSystem} instance
@@ -165,6 +183,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     private final @Nullable OrderType buildOrder;
     private final int constructionRefundPercent;
     private final int constructionStartPercent;
+    private final @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
 
     private final @NotNull MutableOrderTarget siteTarget;
 
@@ -185,6 +204,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
         this.buildOrder                = builder.buildOrder;
         this.constructionRefundPercent = builder.constructionRefundPercent;
         this.constructionStartPercent  = builder.constructionStartPercent;
+        this.placementRulesFactory     = builder.placementRulesFactory;
 
         this.siteTarget = new MutableOrderTarget();
 
@@ -203,7 +223,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     }
 
     /**
-     * @return the rules of where buildings may stand: the {@link StandardPlacementRules} over the terrain of the game's map
+     * @return the rules of where buildings may stand: the {@link StandardPlacementRules} over the terrain of the game's map, or the game's own
+     *         ({@link Builder#setPlacementRulesFactory})
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -302,9 +323,9 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the placement rules over the terrain of the game's map,
-     * the unit pool with this system's columns, the order system, which gives the build orders, and the combat system, which holds the hit points
-     * of a building under construction.
+     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the placement rules the builder's factory creates
+     * ({@link StandardPlacementRules} over the terrain of the game's map by default), the unit pool with this system's columns, the order system,
+     * which gives the build orders, and the combat system, which holds the hit points of a building under construction.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system
@@ -316,7 +337,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
 
         this.lifecycle            = game.getUnitLifecycle();
         this.rules                = new ProductionRules(game);
-        this.placementRules       = new StandardPlacementRules(game);
+        this.placementRules       = this.placementRulesFactory.apply(game);
         this.unitTypes            = game.getContent().getTable(UnitType.KIND);
         this.unitRegistry         = game.getContent().getDefinition().getTypes(UnitType.KIND);
         this.units                = pool;
@@ -372,6 +393,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     /**
      * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
      * placement rules, as {@link #placeBuilding} checks it.
+     * <p>
+     * The worker is the builder of the site's check, so it does not block its own site unless it is an obstacle.
      *
      * @param worker the worker
      * @param type   the building type
@@ -384,7 +407,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
         ActionVerdict verdict = this.checkConstruction(worker, type);
 
-        return verdict.isAllowed() ? ActionVerdict.ofSite(this.getPlacementRules().checkSite(type, x, y)) : verdict;
+        return verdict.isAllowed() ? ActionVerdict.ofSite(this.getPlacementRules().checkSite(worker, type, x, y, null)) : verdict;
     }
 
     /**

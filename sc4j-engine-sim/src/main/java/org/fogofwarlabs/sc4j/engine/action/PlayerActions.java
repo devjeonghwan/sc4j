@@ -339,6 +339,19 @@ public final class PlayerActions {
     }
 
     /**
+     * Sets the rally point of a player's producer on a unit after checking that the player owns the producer; the rally points check and set it
+     * ({@link RallyPoints#setRallyTarget}).
+     *
+     * @param player   the player
+     * @param producer the producing unit
+     * @param target   the target unit
+     * @return {@link ActionVerdict#ALLOWED} if the rally point was set, else why not
+     */
+    public @NotNull ActionVerdict setRallyTarget(@NotNull Player player, @NotNull Unit producer, @NotNull Unit target) {
+        return producer.getOwner() != player ? ActionVerdict.NOT_OWNED : this.rallyPoints.setRallyTarget(producer, target);
+    }
+
+    /**
      * Makes a player lose: decides a defeat for the player in the outcome of the game ({@link GameOutcome#decide}); a player decided before keeps
      * its outcome.
      *

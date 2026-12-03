@@ -48,6 +48,10 @@ public final class Timeline {
      */
     public static final int DEFAULT_SNAPSHOT_INTERVAL = 1;
     /**
+     * The snapshot tick {@link #findSnapshotTick} gives when the timeline holds no snapshot at or before a tick.
+     */
+    public static final int NO_SNAPSHOT_TICK = -1;
+    /**
      * The value of a tick that names none, above every tick.
      */
     private static final int NO_TICK = Integer.MAX_VALUE;
@@ -239,6 +243,19 @@ public final class Timeline {
         int index = this.findSnapshot(tick);
 
         return index >= 0 && this.getSnapshotTick(index) == tick;
+    }
+
+    /**
+     * Finds the nearest snapshot at or before a tick: a {@link #rewind} to the snapshot's tick restores it and runs no tick, unless an earlier
+     * tick is dirty.
+     *
+     * @param tick the tick
+     * @return the tick of the newest snapshot the timeline holds at or before the tick, or {@link #NO_SNAPSHOT_TICK} if it holds none there
+     */
+    public int findSnapshotTick(int tick) {
+        int index = this.findSnapshot(tick);
+
+        return index >= 0 ? this.getSnapshotTick(index) : NO_SNAPSHOT_TICK;
     }
 
     /**

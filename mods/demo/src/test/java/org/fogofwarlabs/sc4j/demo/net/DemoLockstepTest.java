@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -325,7 +326,7 @@ final class DemoLockstepTest {
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
-                GameRecording recording = format.createRecording(game, CHECKPOINT_INTERVAL);
+                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recording);
                 machines.add(new Machine(game, session, recording));
@@ -363,7 +364,7 @@ final class DemoLockstepTest {
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
                                                                null);
                 GameSession session = SessionFactory.createNetwork(lockstep, peerPlayers.get(peer.getNumber()));
-                GameRecording recording = format.createRecording(game, CHECKPOINT_INTERVAL);
+                GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recording);
                 machines.add(new Machine(game, session, recording));

@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
@@ -130,13 +130,13 @@ public final class StandardClient implements AutoCloseable {
     /**
      * Creates the recording of a game's replay in the run's first replay format.
      *
-     * @param game the game, before its first tick
+     * @param start the start of the game, before its first tick
      * @return the recording, or {@code null} if the run has no replay format or its first one records no games
      */
-    public @Nullable GameRecording createRecording(@NotNull Game game) {
+    public @Nullable GameRecording createRecording(@NotNull RecordingStart start) {
         GameFileFormat<?> format = this.client.getRun().findRecordingFormat();
 
-        return format != null ? format.createRecording(game, CHECKPOINT_INTERVAL) : null;
+        return format != null ? format.createRecording(start, CHECKPOINT_INTERVAL) : null;
     }
 
     /**

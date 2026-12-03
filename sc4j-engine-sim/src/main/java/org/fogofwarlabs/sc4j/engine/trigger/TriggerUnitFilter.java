@@ -13,7 +13,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Names the units a trigger condition counts or a trigger action acts on: the units of a player, optionally of one unit type, with one tag of
- * their type, and whose position lies in a region. The count and unit actions share it, so they select units the same way.
+ * their type, and whose position lies in a region. The count and unit actions share it, so they select units the same way. A run reads the
+ * region as the game has it then ({@link #findCurrentRegion}, {@link TriggerContext#resolveRegion}), so a region the game moves selects at its
+ * new place.
  */
 public final class TriggerUnitFilter {
     private final @NotNull PlayerSelector player;
@@ -64,6 +66,19 @@ public final class TriggerUnitFilter {
         return this.region;
     }
 
+    /**
+     * Returns the region as the game has it now ({@link TriggerContext#resolveRegion}), what {@link #matches} compares the unit positions with
+     * in one run.
+     *
+     * @param context the context of the evaluation
+     * @return the region with its current bounds, or {@code null} for the whole map
+     */
+    public @Nullable WorldRegion findCurrentRegion(@NotNull TriggerContext context) {
+        WorldRegion named = this.region;
+
+        return named != null ? context.resolveRegion(named) : null;
+    }
+
 
     /**
      * Counts the units of the filter's player in a running trigger, in pool order.
@@ -80,10 +95,11 @@ public final class TriggerUnitFilter {
 
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
         TypeTable<UnitType> table = context.getGame().getContent().getTable(UnitType.KIND);
+        WorldRegion area = this.findCurrentRegion(context);
         int count = 0;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (this.matches(table, owner, unit)) {
+            if (this.matches(table, owner, area, unit)) {
                 count++;
             }
         }
@@ -92,16 +108,42 @@ public final class TriggerUnitFilter {
     }
 
     /**
+     * Finds the first unit of the filter's player in pool order that the filter names in a running trigger.
+     *
+     * @param context the context of the evaluation
+     * @return the unit, or {@code null} if the filter names none or its player selector names no player of the game
+     */
+    public @Nullable Unit findFirst(@NotNull TriggerContext context) {
+        Player owner = this.player.resolve(context);
+
+        if (owner == null) {
+            return null;
+        }
+
+        EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
+        TypeTable<UnitType> table = context.getGame().getContent().getTable(UnitType.KIND);
+        WorldRegion area = this.findCurrentRegion(context);
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (this.matches(table, owner, area, unit)) {
+                return unit;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Checks whether a unit is one the filter names.
      *
      * @param table the unit type table of the game
      * @param owner the player the filter's selector names
+     * @param area  the filter's region as the game has it in the run ({@link #findCurrentRegion}), or {@code null} for the whole map
      * @param unit  the unit
      * @return {@code true} if the unit has a type, is owned by the player and matches the type, tag and region, {@code false} otherwise
      */
-    public boolean matches(@NotNull TypeTable<UnitType> table, @NotNull Player owner, @NotNull Unit unit) {
+    public boolean matches(@NotNull TypeTable<UnitType> table, @NotNull Player owner, @Nullable WorldRegion area, @NotNull Unit unit) {
         UnitType type = unit.getType();
-        WorldRegion area = this.region;
 
         return type != null && unit.getOwner() == owner && (this.unitType == null || type == this.unitType) &&
                (this.unitTag == null || table.has(UnitProperties.TAGS, type, this.unitTag)) &&

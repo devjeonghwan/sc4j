@@ -552,18 +552,22 @@ final class DemoClientTest {
             Assertions.assertNotNull(viewerScreen);
             viewerScreen.runCommand("/speed 16");
             viewerScreen.runCommand("/seek " + SEEK_TIME);
+            scenario.runSeek(viewer.getPlayer());
             Assertions.assertEquals(SEEK_TICK, viewer.getPlayer().getTick());
             viewerScreen.runCommand("/seek " + SEEK_BACK_TIME);
+            scenario.runSeek(viewer.getPlayer());
             Assertions.assertEquals(SEEK_BACK_TICK, viewer.getPlayer().getTick(), "a seek back restores the snapshot before it and plays on");
             viewerScreen.runCommand("/seek " + END_TIME);
+            scenario.runSeek(viewer.getPlayer());
             Assertions.assertEquals(viewer.getPlayer().getEndTick(), viewer.getPlayer().getTick());
 
             String lateTime = GameTimeUtils.format(viewer.getPlayer().getEndTick() * LATE_PERCENT / PERCENT, DemoRules.TICK_RATE);
             String endTime = GameTimeUtils.format(viewer.getPlayer().getEndTick(), DemoRules.TICK_RATE);
 
             viewerScreen.runCommand("/seek " + lateTime);
-            Assertions.assertTrue(viewerScreen.getConsole().getLines().contains("At " + lateTime + " of " + endTime + "."),
+            Assertions.assertTrue(viewerScreen.getConsole().getLines().contains("Seeking to " + lateTime + " of " + endTime + "."),
                                   viewerScreen.getConsole().getLines().toString());
+            scenario.runSeek(viewer.getPlayer());
 
             ReplayPanel panel = Assertions.assertInstanceOf(ReplayPanel.class, viewerScreen.getScreen().getHud().findQueueRegionPart(),
                                                             "the console hosts the replay panel");
@@ -605,6 +609,7 @@ final class DemoClientTest {
             }
 
             scenario.click(PointerButton.LEFT, barX, barY);
+            scenario.runSeek(viewer.getPlayer());
 
             Assertions.assertEquals(viewer.getPlayer().getEndTick() / 2.0, viewer.getPlayer().getTick(), viewer.getPlayer().getEndTick() / (double) PERCENT,
                                     "a press on the middle of the bar seeks to the middle of the replay");

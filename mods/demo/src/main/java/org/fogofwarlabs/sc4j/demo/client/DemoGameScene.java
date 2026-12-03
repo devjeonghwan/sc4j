@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
@@ -311,7 +312,7 @@ public final class DemoGameScene implements ClientScene {
             created          = this.demo.getGames().createGame(this.setup);
             person           = created.getPlayer(DemoGames.FIRST_SLOT);
             session          = SessionFactory.createLocal(created, person);
-            startedRecording = this.demo.getReplayFormat().createRecording(created, CHECKPOINT_INTERVAL);
+            startedRecording = this.demo.getReplayFormat().createRecording(RecordingStart.of(created), CHECKPOINT_INTERVAL);
 
             if (startedRecording != null) {
                 session.getSimulation().setRecorder(startedRecording);

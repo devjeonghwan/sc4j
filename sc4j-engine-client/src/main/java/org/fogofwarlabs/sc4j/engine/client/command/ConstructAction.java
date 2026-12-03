@@ -77,6 +77,18 @@ public final class ConstructAction implements CommandAction {
     }
 
     /**
+     * Finds the unit that would place the building whose site the action waits for, so that the screen checks the site with it as the builder
+     * and shows the footprint that comes with the site.
+     *
+     * @param issuer the issuer: the local player and the selection
+     * @return the first selected unit of the local player that may construct the type now, or {@code null} if there is none
+     */
+    @Override
+    public @Nullable Unit findPlacementBuilder(@NotNull CommandIssuer issuer) {
+        return ActorCheckUtils.findActor(issuer, this.check);
+    }
+
+    /**
      * Returns the resources the action spends.
      *
      * @return the cost of the building type in the game's construction system

@@ -370,6 +370,72 @@ final class ReplayPlayerModesTest {
     }
 
     @Test
+    void a_requested_seek_runs_its_ticks_over_the_updates_within_the_budget() throws IOException {
+        Game game = createGame(true);
+        ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
+        SeekLog log = new SeekLog();
+
+        player.addListener(log);
+        player.setPaused(true);
+        player.setSeekBudget(0);
+        player.requestSeek(PAUSED_TICKS);
+
+        Assertions.assertTrue(player.isSeeking());
+        Assertions.assertEquals(PAUSED_TICKS, player.getSeekTarget());
+        Assertions.assertEquals(0, player.getTick(), "the updates run the ticks");
+
+        for (int tick = 1; tick <= PAUSED_TICKS; tick++) {
+            Assertions.assertEquals(1, player.update(0), "a budget of 0 runs one tick per update, paused or not");
+            Assertions.assertEquals(tick, player.getTick());
+        }
+
+        Assertions.assertFalse(player.isSeeking(), "the seek ends at its target");
+        Assertions.assertEquals(ReplayPlayer.NO_SEEK_TARGET, player.getSeekTarget());
+        Assertions.assertEquals(List.of("0>1", "0>2", "0>3"), log.events);
+        Assertions.assertEquals(0, player.update(game.getDefinition().getTickRate().getMilliseconds()), "the paused playback runs no tick");
+
+        player.setSeekBudget(Long.MAX_VALUE);
+        player.requestSeek(1);
+
+        Assertions.assertEquals(0, player.getTick(), "a seek back restores the snapshot before its target at once");
+        Assertions.assertEquals(1, player.update(0));
+        Assertions.assertFalse(player.isSeeking());
+
+        player.requestSeek(END_TICK);
+
+        Assertions.assertEquals(END_TICK - 1, player.update(0), "an unlimited budget runs the whole seek in one update");
+        Assertions.assertFalse(player.isSeeking());
+        Assertions.assertTrue(player.isFinished());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> player.setSeekBudget(-1));
+    }
+
+    @Test
+    void a_requested_seek_back_restarts_at_once_and_a_cancel_keeps_the_reached_tick() throws IOException {
+        List<Game> createdGames = new ArrayList<>();
+        ReplayPlayer player = new ReplayPlayer(() -> createStart(false, createdGames), ReplayPlayer.PauseMode.NO_TICKS, SNAPSHOT_INTERVAL);
+        SeekLog log = new SeekLog();
+
+        player.addListener(log);
+        player.seek(SEEK_TICK);
+        player.setSeekBudget(0);
+        player.requestSeek(PAUSED_TICKS);
+
+        Assertions.assertEquals(List.of("0>1", "0>2", "0>3", "0>4", "0>5", "restart"), log.events, "the restart runs at the request");
+        Assertions.assertEquals(2, createdGames.size());
+        Assertions.assertEquals(0, player.getTick());
+        Assertions.assertEquals(1, player.update(0));
+
+        player.cancelSeek();
+
+        Assertions.assertFalse(player.isSeeking());
+        Assertions.assertEquals(1, player.getTick(), "the playback goes on from the tick the seek reached");
+
+        player.seek(SEEK_TICK);
+
+        Assertions.assertEquals(SEEK_TICK, createdGames.getLast().getSystem(KEY).commands);
+    }
+
+    @Test
     void the_inputs_may_decide_the_end_of_a_replay() throws IOException {
         Game game = createGame(true);
         GameTimeInputs inputs = new GameTimeInputs();

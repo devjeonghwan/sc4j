@@ -38,12 +38,16 @@ import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.function.Function;
+
 /**
  * Tests the construction of the engine default construction system with the build behavior in an engine-only game: the placement check on the
- * terrain and the units, a worker that walks to the site and places the building, the construction time with growing hit points and the
+ * terrain and the units, a builder that blocks its site only when it stays, the game's own placement rules and refusals, a worker that walks to
+ * the site and places the building, the construction time with growing hit points and the
  * completed counts and supply, a cancelled construction refunding its share, units changing their owner, and a complete unit back under
  * construction.
  */
@@ -60,6 +64,59 @@ final class BuildBehaviorTest {
     private static final int REFUND_PERCENT = 75;
     private static final int START_PERCENT = 10;
     private static final int FRAME_LIMIT = 600;
+    private static final int WORKER_SITE_X = 160;
+    private static final int WORKER_SITE_Y = 64;
+    /**
+     * The refusal of the placement rules of a test game.
+     */
+    private static final @NotNull PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("test:too-close");
+
+    /**
+     * Places buildings by the standard rules but refuses every site for a reason of the game's own.
+     */
+    private static final class RefusingRules implements PlacementRules {
+        private final @NotNull PlacementRules standard;
+
+        private RefusingRules(@NotNull Game game) {
+            this.standard = new StandardPlacementRules(game);
+        }
+
+        @Override
+        public int getFootprintWidth(@NotNull UnitType type) {
+            return this.standard.getFootprintWidth(type);
+        }
+
+        @Override
+        public int getFootprintHeight(@NotNull UnitType type) {
+            return this.standard.getFootprintHeight(type);
+        }
+
+        @Override
+        public int getSiteStep(@NotNull UnitType type) {
+            return this.standard.getSiteStep(type);
+        }
+
+        @Override
+        public boolean isPlacementBlocker(@NotNull Unit unit) {
+            return this.standard.isPlacementBlocker(unit);
+        }
+
+        @Override
+        public @Nullable GridTopology findSiteGrid() {
+            return this.standard.findSiteGrid();
+        }
+
+        @Override
+        public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+            return TOO_CLOSE;
+        }
+
+        @Override
+        public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                                   @Nullable Player viewer) {
+            return TOO_CLOSE;
+        }
+    }
 
     private final @NotNull ResourceKind gold;
     private final @NotNull Faction humans;
@@ -107,6 +164,46 @@ final class BuildBehaviorTest {
         Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110));
         Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, MAP_TILES / 2 * TILE_SIZE, 200));
         Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, 10, 200));
+    }
+
+    @Test
+    void the_builder_of_a_site_blocks_it_only_when_it_stays_where_it_stands() {
+        Game game = this.createGame();
+        PlacementRules rules = game.getSystem(ConstructionSystem.KEY).getPlacementRules();
+        Unit worker = this.createUnit(game, this.peasant, WORKER_SITE_X, WORKER_SITE_Y);
+        Unit hall = this.createUnit(game, this.hall, 100, 100);
+        GridTopology grid = rules.findSiteGrid();
+
+        game.getSystem(MovementSystem.KEY).requireMotionState().setImmovable(worker, true);
+
+        Assertions.assertNotNull(grid);
+
+        int column = grid.findColumn(worker.getPositionX(), worker.getPositionY());
+        int row = grid.findRow(worker.getPositionX(), worker.getPositionY());
+
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, WORKER_SITE_X, WORKER_SITE_Y), "an immovable worker blocks");
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, null),
+                              "a worker goes to its own site");
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkCell(this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
+        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(hall, this.farm, 110, 110, null), "a building stays on its place");
+        Assertions.assertNull(rules.findAttachedFootprint(hall, this.farm), "the engine rules attach no footprint");
+    }
+
+    @Test
+    void the_construction_checks_sites_by_the_placement_rules_of_the_game() {
+        Game game = this.createGame(RefusingRules::new);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
+
+        ActionVerdict verdict = construction.checkConstruction(worker, this.farm, 160, 200);
+
+        Assertions.assertInstanceOf(RefusingRules.class, construction.getPlacementRules());
+        Assertions.assertSame(ActionVerdict.Reason.INVALID_SITE, verdict.getReason());
+        Assertions.assertSame(TOO_CLOSE, verdict.getPlacement(), "the game's own refusal reaches the check");
+        Assertions.assertSame(ActionVerdict.ofSite(TOO_CLOSE), verdict);
     }
 
     @Test
@@ -263,6 +360,10 @@ final class BuildBehaviorTest {
     }
 
     private @NotNull Game createGame() {
+        return this.createGame(StandardPlacementRules::new);
+    }
+
+    private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
@@ -276,6 +377,7 @@ final class BuildBehaviorTest {
                         .setBuildOrder(this.build)
                         .setConstructionRefundPercent(REFUND_PERCENT)
                         .setConstructionStartPercent(START_PERCENT)
+                        .setPlacementRulesFactory(placementRulesFactory)
                         .build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addTickPhase(OrderSystem.KEY)

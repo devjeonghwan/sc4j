@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.computer.ComputerSettings;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
@@ -71,8 +72,8 @@ public final class StandardRulesetSettings {
      * world units for building, with the builder staying by its building; moves ending within {@value #DEFAULT_ARRIVAL_DISTANCE} world units, without
      * group arrival; resource search within {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units; no declared requirements; the default computer
      * settings of the gather and attack-move orders, deciding every {@value #DEFAULT_DECISION_INTERVAL} ticks; triggers every tick with the standard
-     * timer count, the map's triggers of the engine map format ({@link StandardMapData#getTriggers()}) and no others; no start resources and no
-     * further behaviors.
+     * timer count, the map's triggers of the engine map format ({@link StandardMapData#getTriggers()}) and no others, which move the map's
+     * locations ({@link StandardMapData#getLocations()}); no start resources and no further behaviors.
      */
     public static final class Builder {
         private final @NotNull StandardOrders orders;
@@ -99,6 +100,7 @@ public final class StandardRulesetSettings {
         private int timerCount;
         private final @NotNull List<@NotNull Trigger> triggers;
         private @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull Trigger>> mapTriggers;
+        private @NotNull Function<@NotNull MapModel, @NotNull List<? extends @NotNull WorldRegion>> mapRegions;
 
         private @NotNull ResourceCost startResources;
 
@@ -132,6 +134,7 @@ public final class StandardRulesetSettings {
             this.timerCount      = StandardTriggerSystem.DEFAULT_TIMER_COUNT;
             this.triggers        = new ArrayList<>();
             this.mapTriggers     = StandardRulesetSettings::findMapTriggers;
+            this.mapRegions      = StandardRulesetSettings::findMapRegions;
 
             this.startResources = ResourceCost.NONE;
         }
@@ -322,6 +325,19 @@ public final class StandardRulesetSettings {
         }
 
         /**
+         * Sets how the regions of a game's map that its triggers move are found ({@link StandardTriggerSystem.Builder#setMovableRegions}), for a
+         * map format of the mod's own.
+         *
+         * @param mapRegions returns the regions of a map the triggers move, in a fixed order, each once
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setMapRegions(@NotNull Function<@NotNull MapModel, @NotNull List<? extends @NotNull WorldRegion>> mapRegions) {
+            this.mapRegions = mapRegions;
+
+            return this;
+        }
+
+        /**
          * Sets the resources every player starts with, set before the map is put into the game.
          *
          * @param startResources the amount of each resource kind
@@ -347,6 +363,12 @@ public final class StandardRulesetSettings {
         StandardMapData data = map.find(StandardMapData.KEY);
 
         return data != null ? data.getTriggers() : List.of();
+    }
+
+    private static @NotNull List<? extends @NotNull WorldRegion> findMapRegions(@NotNull MapModel map) {
+        StandardMapData data = map.find(StandardMapData.KEY);
+
+        return data != null ? data.getLocations() : List.of();
     }
 
     private static int requireNotNegative(int value) {
@@ -389,6 +411,7 @@ public final class StandardRulesetSettings {
     private final int timerCount;
     private final @NotNull List<@NotNull Trigger> triggers;
     private final @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull Trigger>> mapTriggers;
+    private final @NotNull Function<@NotNull MapModel, @NotNull List<? extends @NotNull WorldRegion>> mapRegions;
 
     private final @NotNull ResourceCost startResources;
 
@@ -422,6 +445,7 @@ public final class StandardRulesetSettings {
         this.timerCount      = builder.timerCount;
         this.triggers        = List.copyOf(builder.triggers);
         this.mapTriggers     = builder.mapTriggers;
+        this.mapRegions      = builder.mapRegions;
 
         this.startResources = builder.startResources;
     }
@@ -557,6 +581,13 @@ public final class StandardRulesetSettings {
      */
     public @NotNull Function<@NotNull MapModel, @NotNull List<@NotNull Trigger>> getMapTriggers() {
         return this.mapTriggers;
+    }
+
+    /**
+     * @return how the regions of a game's map that its triggers move are found
+     */
+    public @NotNull Function<@NotNull MapModel, @NotNull List<? extends @NotNull WorldRegion>> getMapRegions() {
+        return this.mapRegions;
     }
 
     /**

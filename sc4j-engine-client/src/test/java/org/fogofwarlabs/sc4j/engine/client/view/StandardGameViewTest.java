@@ -32,6 +32,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
@@ -48,8 +49,9 @@ import java.util.Set;
 /**
  * Tests the engine default game view on the skirmish map: players with their factions and colours, units by object with their read-only state,
  * unit search by point and rectangle, visibility and resources of the local player, the units of a game with only the default systems, which
- * show none of the facets of the missing systems, the facets a game adds or replaces, dying units apart from the units and the unit search, and
- * the views of unit and projectile pools that grow after the view was built.
+ * show none of the facets of the missing systems, the facets a game adds or replaces, a rally point on an enemy unit that shows only what the
+ * owner sees, dying units apart from the units and the unit search, and the views of unit and projectile pools that grow after the view was
+ * built.
  */
 final class StandardGameViewTest {
     private static final int SCOUT_X = 400;
@@ -66,6 +68,9 @@ final class StandardGameViewTest {
     private static final int ARROW_SPEED = 512;
     private static final int ARROW_TURN_RATE = 127;
     private static final int TARGET_SPACING = 32;
+    private static final int ENEMY_SLOT = 1;
+    private static final int RAIDER_DISTANCE = 48;
+    private static final int FOGGED_POSITION = MAP_SIZE - 32;
 
     /**
      * Reads the mark a test game gives each unit.
@@ -233,6 +238,45 @@ final class StandardGameViewTest {
         Assertions.assertEquals(view.getUnits().size(), all.size(), "every unit is found once");
         Assertions.assertEquals(List.of(scout), near);
         Assertions.assertNull(view.findUnitAt(MAP_SIZE / 2, MAP_SIZE / 2));
+    }
+
+    @Test
+    void a_rally_point_on_an_enemy_unit_stays_where_the_owner_last_saw_the_unit() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameView view = skirmish.getView();
+        Game game = skirmish.getSession().getGame();
+        Player local = view.getLocalPlayer();
+        Unit scout = view.findUnitAt(SCOUT_X, SCOUT_Y);
+
+        Assertions.assertNotNull(local);
+        Assertions.assertNotNull(scout);
+
+        Unit raider = SkirmishScenario.spawnUnit(game, game.getPlayer(ENEMY_SLOT), skirmish.getScenario().getScout(), SCOUT_X + RAIDER_DISTANCE,
+                                                 SCOUT_Y);
+
+        Assertions.assertNotNull(raider);
+        Assertions.assertTrue(game.getSystem(RallyPoints.KEY).setRallyTarget(scout, raider).isAllowed());
+        skirmish.runTicks(1);
+
+        RallyPointView rallyPoint = view.getUnitView(scout).find(UnitFacets.RALLY_POINT);
+        int seenX = raider.getPositionX();
+        int seenY = raider.getPositionY();
+
+        Assertions.assertNotNull(rallyPoint);
+        Assertions.assertTrue(view.isUnitVisible(local, raider));
+        Assertions.assertEquals(seenX, rallyPoint.getX(), "the rally point follows a target the owner sees");
+        Assertions.assertEquals(seenY, rallyPoint.getY());
+
+        raider.setPosition(FOGGED_POSITION, FOGGED_POSITION);
+
+        Assertions.assertFalse(view.isUnitVisible(local, raider));
+        Assertions.assertTrue(rallyPoint.isPresent());
+        Assertions.assertEquals(seenX, rallyPoint.getX(), "the rally point stays where the owner last saw its target");
+        Assertions.assertEquals(seenY, rallyPoint.getY());
+
+        raider.setPosition(seenX, seenY);
+
+        Assertions.assertEquals(seenX, rallyPoint.getX());
     }
 
     @Test

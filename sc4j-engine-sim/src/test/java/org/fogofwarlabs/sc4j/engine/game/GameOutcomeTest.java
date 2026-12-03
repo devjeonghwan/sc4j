@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.command.SurrenderCommand;
 import org.fogofwarlabs.sc4j.engine.command.SurrenderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the game outcome decides a player once, announces it to its hooks, ends the game when every participant is decided, and that the
- * surrender command decides a defeat for its player.
+ * Tests that the game outcome decides a player once, announces it to its hooks, ends the game when every participant is decided, keeps a draw
+ * over a snapshot, and that the surrender command decides a defeat for its player.
  */
 final class GameOutcomeTest {
     private static final int SURRENDER_ID = 5;
@@ -46,6 +47,30 @@ final class GameOutcomeTest {
         Assertions.assertTrue(outcome.isGameOver());
         Assertions.assertEquals(List.of("Player 0 DEFEAT", "Player 1 VICTORY"), this.decisions);
         Assertions.assertThrows(IllegalArgumentException.class, () -> outcome.decide(game.getPlayer(2), PlayerOutcome.PLAYING));
+    }
+
+    @Test
+    void a_draw_decides_a_player_ends_the_game_and_survives_a_snapshot() throws IOException {
+        Game game = this.createGame();
+        GameOutcome outcome = game.getOutcome();
+        Player first = game.getPlayer(0);
+        Player second = game.getPlayer(1);
+        StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
+
+        Assertions.assertTrue(outcome.decide(first, PlayerOutcome.DRAW));
+        Assertions.assertTrue(outcome.decide(second, PlayerOutcome.DRAW));
+        Assertions.assertFalse(outcome.decide(second, PlayerOutcome.VICTORY));
+        Assertions.assertTrue(outcome.isGameOver());
+        Assertions.assertEquals(List.of("Player 0 DRAW", "Player 1 DRAW"), this.decisions);
+
+        snapshot.capture(game);
+
+        Game restored = this.createGame();
+
+        snapshot.restore(restored);
+
+        Assertions.assertSame(PlayerOutcome.DRAW, restored.getOutcome().getOutcome(first));
+        Assertions.assertTrue(restored.getOutcome().isGameOver());
     }
 
     @Test

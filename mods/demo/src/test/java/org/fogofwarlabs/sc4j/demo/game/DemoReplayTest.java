@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
@@ -70,7 +71,7 @@ final class DemoReplayTest {
             EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), orders.getCommands(),
                                                                new GameSetupCodec(scenario.getContent().getFactions(), List.of()));
             Game game = scenario.getGames().createGame(scenario.createSetup(SEED));
-            GameRecording recording = format.createRecording(game, CHECKPOINT_INTERVAL);
+            GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
             DemoGameScenario.Outcome live = scenario.play(game, List.of(new WorkerOrders(orders)), recording);
             byte[] contents = recording.write();
             EngineReplay replay = format.read(contents);
@@ -91,7 +92,7 @@ final class DemoReplayTest {
             EngineReplayFormat format = new EngineReplayFormat(DemoGameScenario.createIdentity(), orders.getCommands(),
                                                                new GameSetupCodec(scenario.getContent().getFactions(), List.of()));
             Game game = scenario.getGames().createGame(scenario.createSetup(SEED));
-            GameRecording recording = format.createRecording(game, CHECKPOINT_INTERVAL);
+            GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
             DemoGameScenario.QueueCommands commands = new DemoGameScenario.QueueCommands(scenario.getContent(), TRAIN_TICK, CANCEL_TICK);
             DemoGameScenario.Outcome live = scenario.play(game, List.of(commands), recording);
             byte[] contents = recording.write();

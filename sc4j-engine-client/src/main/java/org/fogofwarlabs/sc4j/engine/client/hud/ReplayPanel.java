@@ -76,7 +76,8 @@ public final class ReplayPanel extends Container implements ReplayControls {
      */
     public interface Viewer {
         /**
-         * Seeks the playback to a tick ({@link ReplayPlayer#seek}) and reports a failed seek.
+         * Seeks the playback to a tick, at once ({@link ReplayPlayer#seek}) or over the next updates ({@link ReplayPlayer#requestSeek}), and
+         * reports a failed seek.
          *
          * @param tick the tick, within the replay
          */

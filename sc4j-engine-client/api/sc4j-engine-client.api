@@ -417,6 +417,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.command.CommandAction {
   public default org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
   public default org.fogofwarlabs.sc4j.engine.content.type.OrderType findOrderType();
   public default org.fogofwarlabs.sc4j.engine.content.type.UnitType findPlacementType();
+  public default org.fogofwarlabs.sc4j.engine.entity.Unit findPlacementBuilder(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer {
@@ -453,6 +454,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.ConstructAction i
   public org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType findPlacementType();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getBuildingType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findPlacementBuilder(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.ControlGroups {
@@ -3506,6 +3508,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.ConstructionView exten
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.ContentNames {
   public abstract java.lang.String getName(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
+  public default java.lang.String findSiteRefusalText(org.fogofwarlabs.sc4j.engine.production.PlacementVerdict);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
@@ -3680,6 +3683,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLaye
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost getGhost();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker);
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findBuilder();
+  public org.fogofwarlabs.sc4j.engine.production.AttachedFootprint findAttachedFootprint();
   public org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite();
   public static final int BLOCKED_GHOST_COLOR = -8355680;
   public static final int GHOST_COLOR = -96;
@@ -3689,6 +3694,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLaye
   public void setGhost(org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public void show(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public void show(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {

@@ -77,34 +77,37 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
         }
 
         /**
-         * Checks whether a site takes a building as a viewer knows it: the terrain under its footprint and the units on it that the viewer
-         * sees.
+         * Checks whether a site takes a building that a builder places, as a viewer knows it: the terrain under its footprint and the units on
+         * it that the viewer sees, the builder only when it stays where it stands.
          *
-         * @param type   the building type
-         * @param x      the x coordinate of the site's center
-         * @param y      the y coordinate of the site's center
-         * @param viewer the player whose view counts, or {@code null} for every unit
+         * @param builder the unit that places the building, or {@code null} for a site without builder
+         * @param type    the building type
+         * @param x       the x coordinate of the site's center
+         * @param y       the y coordinate of the site's center
+         * @param viewer  the player whose view counts, or {@code null} for every unit
          * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
          */
         @Override
-        public @NotNull PlacementVerdict checkSite(@NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+        public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
             return PlacementVerdict.NOT_BUILDABLE;
         }
 
         /**
-         * Checks one cell of the site grid under a building's footprint as a viewer knows it: the cell's terrain and the units the viewer sees
-         * on the part of the footprint the cell covers.
+         * Checks one cell of the site grid under the footprint of a building that a builder places, as a viewer knows it: the cell's terrain
+         * and the units the viewer sees on the part of the footprint the cell covers, the builder only when it stays where it stands.
          *
-         * @param type   the building type
-         * @param x      the x coordinate of the site's center
-         * @param y      the y coordinate of the site's center
-         * @param column the column of the cell on the site grid
-         * @param row    the row of the cell on the site grid
-         * @param viewer the player whose view counts, or {@code null} for every unit
+         * @param builder the unit that places the building, or {@code null} for a site without builder
+         * @param type    the building type
+         * @param x       the x coordinate of the site's center
+         * @param y       the y coordinate of the site's center
+         * @param column  the column of the cell on the site grid
+         * @param row     the row of the cell on the site grid
+         * @param viewer  the player whose view counts, or {@code null} for every unit
          * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
          */
         @Override
-        public @NotNull PlacementVerdict checkCell(@NotNull UnitType type, int x, int y, int column, int row, @Nullable Player viewer) {
+        public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                                   @Nullable Player viewer) {
             return PlacementVerdict.NOT_BUILDABLE;
         }
     }

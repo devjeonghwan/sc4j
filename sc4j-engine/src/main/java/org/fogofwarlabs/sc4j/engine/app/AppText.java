@@ -223,6 +223,10 @@ public enum AppText implements TranslatedText {
      */
     OUTCOME_DEFEAT,
     /**
+     * The title of a drawn game.
+     */
+    OUTCOME_DRAW,
+    /**
      * The length of a game: {@code Game time {0}}.
      */
     OUTCOME_TIME,

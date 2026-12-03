@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -97,7 +98,7 @@ public final class StandardGameScene extends SessionScene {
         Game created = standard.getGames().createGame(this.setup);
         Player person = created.getPlayer(findPersonSlot(this.setup));
         GameSession started = SessionFactory.createLocal(created, person);
-        GameRecording startedRecording = standard.createRecording(created);
+        GameRecording startedRecording = standard.createRecording(RecordingStart.of(created));
 
         if (startedRecording != null) {
             started.getSimulation().setRecorder(startedRecording);
@@ -150,8 +151,12 @@ public final class StandardGameScene extends SessionScene {
         PlayerOutcome outcome = person == null ? null : current.getOutcome().getOutcome(person);
         AppTexts texts = this.getStandard().getTexts();
 
+        AppText title = outcome == PlayerOutcome.VICTORY ? AppText.OUTCOME_VICTORY
+                      : outcome == PlayerOutcome.DRAW ? AppText.OUTCOME_DRAW
+                      : AppText.OUTCOME_DEFEAT;
+
         this.decided = true;
-        this.addMessage(texts.get(outcome == PlayerOutcome.VICTORY ? AppText.OUTCOME_VICTORY : AppText.OUTCOME_DEFEAT));
+        this.addMessage(texts.get(title));
         this.storeReplay();
     }
 

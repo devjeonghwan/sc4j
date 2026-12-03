@@ -4,12 +4,14 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -17,13 +19,15 @@ import java.util.Locale;
 
 /**
  * Tests the engine HUD texts of a locale: every key has an English and a Korean text, another language reads English, and a refused verdict of
- * the game's rules reads as the line of its reason with the content's shown name filled in.
+ * the game's rules reads as the line of its reason with the content's shown name filled in, or as the game's own text of a site refusal.
  */
 final class HudTextsTest {
     private static final @NotNull ContentNames NAMES = type -> type.getId().getName();
     private static final @NotNull ResourceKind GOLD = new ResourceKind(ContentId.of("test", "gold"));
     private static final @NotNull CapacityKind SUPPLY = new CapacityKind(ContentId.of("test", "supply"));
     private static final @NotNull UnitType BARRACKS = new UnitType(ContentId.of("test", "barracks"));
+    private static final @NotNull PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("test:too-close");
+    private static final @NotNull String TOO_CLOSE_TEXT = "Too close to the gold";
 
     @Test
     void every_text_has_an_english_and_a_korean_text() {
@@ -54,5 +58,26 @@ final class HudTextsTest {
         Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.ofSite(PlacementVerdict.BLOCKED), NAMES));
         Assertions.assertEquals("gold 부족", new HudTexts(Locale.KOREAN).describe(ActionVerdict.ofMissingResource(GOLD), NAMES));
         Assertions.assertEquals("Queue is full.", english.format(HudText.MESSAGE, english.describe(ActionVerdict.QUEUE_FULL, NAMES)));
+    }
+
+    @Test
+    void describe_should_read_the_text_of_a_site_refusal_the_game_names() {
+        HudTexts english = new HudTexts(Locale.ENGLISH);
+        ContentNames names = new ContentNames() {
+            @Override
+            public @NotNull String getName(@NotNull ContentType type) {
+                return type.getId().getName();
+            }
+
+            @Override
+            public @Nullable String findSiteRefusalText(@NotNull PlacementVerdict refusal) {
+                return refusal == TOO_CLOSE ? TOO_CLOSE_TEXT : null;
+            }
+        };
+
+        Assertions.assertEquals(TOO_CLOSE_TEXT, english.describe(ActionVerdict.ofSite(TOO_CLOSE), names));
+        Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.ofSite(PlacementVerdict.BLOCKED), names),
+                                "a refusal the game does not name reads the HUD's text");
+        Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.ofSite(TOO_CLOSE), NAMES), "names without refusal texts");
     }
 }

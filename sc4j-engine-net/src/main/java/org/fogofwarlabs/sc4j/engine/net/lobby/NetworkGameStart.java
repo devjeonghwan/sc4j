@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
@@ -200,6 +201,31 @@ public final class NetworkGameStart<A> {
         }
 
         return new SessionRoster(participants, this.localPeer);
+    }
+
+    /**
+     * Creates the start a replay format records of the game on this machine: every member in peer number order with its name in the room and
+     * the game's player of its slot, an observer none, and the session's rules.
+     *
+     * @param game this machine's game, created from the setup, before its first tick
+     * @return the created {@link RecordingStart} instance
+     * @throws IllegalStateException if a participant is no member of the room
+     */
+    public @NotNull RecordingStart createRecordingStart(@NotNull Game game) {
+        RecordingStart.Builder builder = new RecordingStart.Builder(game).setRules(this.rules);
+
+        for (PeerRoute<A> route : this.routes) {
+            LockstepPeer peer = route.getPeer();
+            RoomMember member = this.room.findMember(peer);
+
+            if (member == null) {
+                throw Exceptions.newIllegalStateException("The participant {0} is no member of the room.", peer);
+            }
+
+            builder.addMember(member.getName(), this.findPlayer(game, peer));
+        }
+
+        return builder.build();
     }
 
     /**

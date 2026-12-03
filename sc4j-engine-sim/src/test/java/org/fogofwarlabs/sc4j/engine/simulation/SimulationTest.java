@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -115,6 +116,11 @@ final class SimulationTest {
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
             this.log.add("command " + player.getIndex() + " " + command);
         }
+
+        @Override
+        public <C> void recordSessionCommand(int tick, @Nullable Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            this.log.add("session " + tick + " " + (player != null ? player.getIndex() : "-") + " " + command);
+        }
     }
 
     private static @NotNull Game createGame() {
@@ -192,6 +198,29 @@ final class SimulationTest {
 
         Assertions.assertEquals(List.of("tick 0 " + firstHash, "command 0 5", "tick 1 " + secondHash, "command 0 6"), recorded);
         Assertions.assertEquals(List.of("0 0 5", "1 0 6"), notes);
+    }
+
+    @Test
+    void the_recorder_should_hear_session_commands_at_the_next_tick_without_the_game_running_them() {
+        List<String> notes = new ArrayList<>();
+        List<String> recorded = new ArrayList<>();
+        NoteType type = new NoteType(notes);
+        Simulation simulation = new Simulation(createGame());
+        Player second = simulation.getGame().getPlayer(1);
+        long firstHash = simulation.computeTickHash();
+
+        simulation.recordSessionCommand(second, type, 1);
+        simulation.setRecorder(new LoggingRecorder(recorded));
+        simulation.tick();
+
+        long secondHash = simulation.computeTickHash();
+
+        simulation.recordSessionCommand(second, type, 2);
+        simulation.recordSessionCommand(null, type, 3);
+
+        Assertions.assertEquals(List.of("tick 0 " + firstHash, "session 1 1 2", "session 1 - 3"), recorded);
+        Assertions.assertTrue(notes.isEmpty(), "the game runs no session command");
+        Assertions.assertEquals(secondHash, simulation.computeTickHash());
     }
 
     @Test

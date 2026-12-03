@@ -1038,6 +1038,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         Player player = this.view.getLocalPlayer();
         CommandAction pending = this.issuer.getPendingAction();
         UnitType placed = pending != null ? pending.findPlacementType() : null;
+        Unit builder = pending != null && placed != null ? pending.findPlacementBuilder(this.issuer) : null;
         ThemeTable table = this.themes;
         CursorController controller = this.cursor;
         MinimapDisplay minimap = this.hud.getMinimapDisplay();
@@ -1063,8 +1064,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         if (placed != null) {
-            if (this.placement.getType() != placed) {
-                this.placement.show(placed);
+            if (this.placement.getType() != placed || this.placement.findBuilder() != builder) {
+                this.placement.show(placed, builder);
             }
         } else if (this.placement.isShown()) {
             this.placement.hide();

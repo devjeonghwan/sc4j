@@ -5,7 +5,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Names a rectangle of the world plane with inclusive edges in world units: the engine default {@link WorldRegion} and the shape of the named
- * locations of the engine map format. A unit is in the rectangle when its position is.
+ * locations of the engine map format. A unit is in the rectangle when its position is. Its bounds never change; a game that moves it keeps the
+ * moved bounds in its own state ({@link org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions}).
  */
 public final class RectangleRegion implements WorldRegion {
     /**

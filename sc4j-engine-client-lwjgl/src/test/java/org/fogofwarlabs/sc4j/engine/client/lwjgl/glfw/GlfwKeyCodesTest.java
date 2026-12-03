@@ -77,4 +77,16 @@ final class GlfwKeyCodesTest {
         Assertions.assertEquals(InputEvent.Type.KEY_RELEASED,
                                 GlfwKeyCodes.getInstance().createKeyEvent(GLFW.GLFW_KEY_A, GLFW.GLFW_RELEASE, 0).getType());
     }
+
+    @Test
+    void create_key_event_should_carry_the_character_the_key_types_on_the_layout() {
+        GlfwKeyCodes codes = GlfwKeyCodes.getInstance();
+
+        Assertions.assertEquals('a', codes.createKeyEvent(GLFW.GLFW_KEY_Q, GLFW.GLFW_PRESS, 0, "a").getKeyCharacter(), "an AZERTY layout");
+        Assertions.assertEquals('q', codes.createKeyEvent(GLFW.GLFW_KEY_Q, GLFW.GLFW_PRESS, 0, null).getKeyCharacter());
+        Assertions.assertEquals('q', codes.createKeyEvent(GLFW.GLFW_KEY_Q, GLFW.GLFW_PRESS, 0, "").getKeyCharacter());
+        Assertions.assertEquals('q', codes.createKeyEvent(GLFW.GLFW_KEY_Q, GLFW.GLFW_PRESS, 0, "qq").getKeyCharacter());
+        Assertions.assertEquals(0, codes.createKeyEvent(GLFW.GLFW_KEY_F1, GLFW.GLFW_PRESS, 0, null).getKeyCharacter());
+        Assertions.assertEquals('1', codes.createKeyEvent(GLFW.GLFW_KEY_1, GLFW.GLFW_RELEASE, 0).getKeyCharacter());
+    }
 }

@@ -8,15 +8,20 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderPass;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
@@ -45,8 +50,9 @@ import java.util.Map;
  * Tests the scene flow of an engine-only client without a window: the first scene from the mod's factory, input to the top scene, a requested
  * switch at the next frame, the last frame after a quit request and the scenes closed at the end, the logical units of pointer input at a
  * display scale, lowered until the scene and the engine minimum fit, a scene's own render passes and the frames it presents during a load, the
- * frame limit of the scene's context and the display overrides that leave the saved settings, the input timing, a frame a scene skips, and the
- * settings the engine saves after a frame and at the end of the run.
+ * frame limit of the scene's context and the display overrides that leave the saved settings, the input timing, a frame a scene skips, the
+ * settings the engine saves after a frame and at the end of the run, and the input method's composition and the dropped files the client hands
+ * to what takes them.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -65,6 +71,12 @@ final class SceneClientTest {
     private static final long INPUT_TIME = 1234;
     private static final int LOADING_STEPS = 2;
     private static final int MUSIC_VOLUME = 30;
+    private static final int TEXT_LIMIT = 16;
+    private static final float TEXT_INPUT_SIZE = 40;
+    /**
+     * A composed Hangul syllable.
+     */
+    private static final @NotNull String COMPOSED = "\uD55C";
     private static final @NotNull HeadlessPlatform PLATFORM = new HeadlessPlatform();
 
     /**
@@ -155,6 +167,65 @@ final class SceneClientTest {
         @Override
         public void close() {
             this.events.add(this.name + " close");
+        }
+    }
+
+    /**
+     * Takes text while asked to and records the composition events and file drops it receives; it shows a composition while asked to.
+     */
+    private static final class TypingScene implements ClientScene {
+        private final @NotNull List<@NotNull String> events;
+
+        private boolean takingText;
+        private boolean showing;
+
+        private TypingScene(@NotNull List<@NotNull String> events) {
+            this.events = events;
+
+            this.takingText = false;
+            this.showing    = true;
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) {
+        }
+
+        @Override
+        public void update(long time) {
+        }
+
+        @Override
+        public void draw(@NotNull Canvas surface) {
+        }
+
+        @Override
+        public boolean handleInput(@NotNull InputEvent event) {
+            switch (event.getType()) {
+                case COMPOSITION_CHANGED -> {
+                    TextComposition composition = event.getComposition();
+
+                    this.events.add("changed " + (composition != null ? composition.getText() : ""));
+
+                    return this.showing;
+                }
+                case COMPOSITION_COMMITTED -> this.events.add("committed " + event.getText());
+                case COMPOSITION_CANCELED -> this.events.add("canceled");
+                case FILES_DROPPED -> this.events.add("dropped " + event.getFiles() + " at " + (int) event.getX() + "," + (int) event.getY());
+                default -> {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        @Override
+        public boolean isTakingText() {
+            return this.takingText;
+        }
+
+        @Override
+        public void close() {
         }
     }
 
@@ -550,5 +621,75 @@ final class SceneClientTest {
         }
 
         Assertions.assertEquals(Map.of("uiScale", 150L, "musicVolume", (long) MUSIC_VOLUME), file.read(), "the mod host saves the last change");
+    }
+
+    @Test
+    void the_client_hands_the_composition_and_dropped_files_to_what_takes_them(@TempDir @NotNull Path storage) throws ManifestException,
+                                                                                                                     ModException,
+                                                                                                                     IOException {
+        List<String> events = new ArrayList<>();
+        TypingScene scene = new TypingScene(events);
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        TextComposition composition = new TextComposition(COMPOSED, 0, 1, 1);
+        HeadlessTextInputMethod method;
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            HeadlessHostWindow window = (HeadlessHostWindow) client.getDisplay().getWindow();
+
+            method = window.getTextInputMethod();
+            client.start(started -> scene);
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertFalse(method.isEnabled(), "nothing takes text");
+            Assertions.assertFalse(method.compose(composition));
+
+            scene.takingText = true;
+            client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertTrue(method.isEnabled());
+            Assertions.assertTrue(method.compose(composition));
+            Assertions.assertEquals(0, method.getCancelCount());
+
+            scene.showing = false;
+            method.compose(composition);
+
+            Assertions.assertEquals(1, method.getCancelCount(), "a composition nothing shows is cancelled");
+
+            method.commit(COMPOSED);
+            method.cancel();
+
+            UiLayer modal = new UiLayer("modal", Theme.EMPTY, true);
+
+            client.getLayers().push(modal);
+            client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertFalse(method.isEnabled(), "a modal layer keeps the keys from the scene");
+
+            client.getLayers().remove(modal);
+
+            UiLayer form = new UiLayer("form", Theme.EMPTY, false);
+            TextInput input = new TextInput(TEXT_LIMIT);
+
+            form.setBounds(0, 0, TEXT_INPUT_SIZE, TEXT_INPUT_SIZE);
+            input.setBounds(0, 0, TEXT_INPUT_SIZE, TEXT_INPUT_SIZE);
+            form.add(input);
+            form.setFocused(input);
+            client.getLayers().push(form);
+            client.handleInput(InputEvent.createPointerMoved(POINTER_X, POINTER_Y));
+
+            Assertions.assertTrue(method.isEnabled(), "an input event updates the text input at once");
+
+            method.commit(COMPOSED);
+
+            Assertions.assertEquals(COMPOSED, input.getText(), "a layer that takes text goes first");
+
+            window.setPointerPosition(POINTER_X, POINTER_Y);
+            window.dropFiles(List.of(Path.of("game.rep")));
+        }
+
+        Assertions.assertFalse(method.isEnabled(), "the closed client disables text input");
+        Assertions.assertEquals(List.of("changed " + COMPOSED, "changed " + COMPOSED, "committed " + COMPOSED, "canceled",
+                                        "dropped [game.rep] at " + (int) POINTER_X + "," + (int) POINTER_Y), events);
     }
 }

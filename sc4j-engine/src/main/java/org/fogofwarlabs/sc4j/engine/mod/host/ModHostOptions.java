@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -15,11 +16,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run
- * settings, the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator,
- * the parent class loader of mod jars, the factory of the run's Beacon.Link and the client platform of a windowed launch. Every part but the
- * install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the client platform
- * the caller chooses, for example the runtime's desktop platform.
+ * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run settings,
+ * the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator, the parent class
+ * loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client platform of a windowed launch. Every part but the
+ * install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the client platform the caller
+ * chooses, for example the runtime's desktop platform.
  */
 public final class ModHostOptions {
     /**
@@ -51,12 +52,13 @@ public final class ModHostOptions {
         private @NotNull Translator translator;
         private @NotNull ClassLoader parentClassLoader;
         private @Nullable BeaconLinkFactory beaconLinkFactory;
+        private @Nullable ReleaseStatus releaseStatus;
         private @Nullable ClientPlatform clientPlatform;
 
         /**
          * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
          * computer's installation records, the operating system's locale, no arguments, the unavailable translator, the class loader of the
-         * engine as the parent of mod jars, no Beacon.Link and no client platform.
+         * engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
          *
          * @param install the install
          */
@@ -72,6 +74,7 @@ public final class ModHostOptions {
             this.translator        = Translator.unavailable();
             this.parentClassLoader = ModHost.class.getClassLoader();
             this.beaconLinkFactory = null;
+            this.releaseStatus     = null;
             this.clientPlatform    = null;
         }
 
@@ -172,6 +175,19 @@ public final class ModHostOptions {
         }
 
         /**
+         * Sets the run's release status, which the mod finds in its services
+         * ({@link org.fogofwarlabs.sc4j.engine.mod.ModServices#findReleaseStatus()}).
+         *
+         * @param releaseStatus the release status, or {@code null} for a run without it
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setReleaseStatus(@Nullable ReleaseStatus releaseStatus) {
+            this.releaseStatus = releaseStatus;
+
+            return this;
+        }
+
+        /**
          * Sets the client platform a windowed launch runs on, for example the headless platform of a test.
          *
          * @param clientPlatform the platform, or {@code null} for none: the run has headless tasks only
@@ -215,6 +231,7 @@ public final class ModHostOptions {
     private final @NotNull Translator translator;
     private final @NotNull ClassLoader parentClassLoader;
     private final @Nullable BeaconLinkFactory beaconLinkFactory;
+    private final @Nullable ReleaseStatus releaseStatus;
     private final @Nullable ClientPlatform clientPlatform;
 
     /**
@@ -234,6 +251,7 @@ public final class ModHostOptions {
         this.translator        = builder.translator;
         this.parentClassLoader = builder.parentClassLoader;
         this.beaconLinkFactory = builder.beaconLinkFactory;
+        this.releaseStatus     = builder.releaseStatus;
         this.clientPlatform    = builder.clientPlatform;
     }
 
@@ -298,6 +316,13 @@ public final class ModHostOptions {
      */
     public @Nullable BeaconLinkFactory getBeaconLinkFactory() {
         return this.beaconLinkFactory;
+    }
+
+    /**
+     * @return the run's release status, or {@code null} for a run without it
+     */
+    public @Nullable ReleaseStatus getReleaseStatus() {
+        return this.releaseStatus;
     }
 
     /**

@@ -223,7 +223,7 @@ final class GameScreenTest {
         public void layOut(@NotNull HudLayer hud, float width, float height) {
             float top = height - GAME_PANEL_HEIGHT;
 
-            hud.setViewArea(0, top);
+            hud.setViewInsets(0, 0, 0, GAME_PANEL_HEIGHT);
             hidePart(hud.getResourceDisplay());
             hidePart(hud.getConsolePlate());
             placePart(hud.getMinimapDisplay(), 0, top, GAME_PANEL_HEIGHT);
@@ -573,7 +573,8 @@ final class GameScreenTest {
     }
 
     /**
-     * Holds a game's own HUD: a button of its own in the top left corner and none of the engine parts; counts its layouts.
+     * Holds a game's own HUD: a button of its own in the top left corner over the world, none of the engine parts and no view insets; counts its
+     * layouts.
      */
     private static final class GameHud extends HudLayer {
         private int layoutCount;
@@ -593,7 +594,6 @@ final class GameScreenTest {
         public void layOut(float width, float height) {
             this.layoutCount++;
             this.setBounds(0, 0, width, height);
-            this.setViewArea(GAME_BUTTON_SIZE, height);
         }
     }
 
@@ -859,7 +859,8 @@ final class GameScreenTest {
             draw(screen);
 
             Assertions.assertEquals(0, minimap.getX());
-            Assertions.assertEquals(HEIGHT - GAME_PANEL_HEIGHT, hud.getViewBottom());
+            Assertions.assertEquals(GAME_PANEL_HEIGHT, hud.getViewInsetBottom());
+            Assertions.assertEquals(GAME_PANEL_HEIGHT, screen.getCamera().getViewInsetBottom(), "the camera shows the world above the panel");
             Assertions.assertEquals(GAME_CARD_COLUMNS, card.getCellCount());
             Assertions.assertEquals(1, skinDraws.get(), "the game's skin draws the selection panel");
         }
@@ -1408,6 +1409,9 @@ final class GameScreenTest {
             Assertions.assertSame(bindings, screen.getIssuer().getBindings(), "the screen holds the game's issuer");
             Assertions.assertTrue(hud.isCommanding(), "the screen tells the game's HUD that the local player commands");
             Assertions.assertEquals(1, hud.layoutCount, "the screen lays the game's HUD out");
+            Assertions.assertEquals(screen.getCamera().getViewWidth(), screen.getCamera().getShownWidth(),
+                                    "a HUD that sets no view insets leaves the whole screen to the world");
+            Assertions.assertEquals(screen.getCamera().getViewHeight(), screen.getCamera().getShownHeight());
             Assertions.assertEquals(1, listener.pressCount, "the screen hears the button presses of the game's HUD");
             Assertions.assertEquals(List.of("Not enough gold."), listener.messages, "the game's issuer reports its refusals to the notices");
             Assertions.assertEquals(1, layer.drawCount, "the screen draws the game's world view");

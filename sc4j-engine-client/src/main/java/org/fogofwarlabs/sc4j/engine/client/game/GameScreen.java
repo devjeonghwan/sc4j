@@ -543,7 +543,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         GameSession session = context.getSession();
 
         return new StandardCommandIssuer(session.getLocalPlayer(), session.getCommandSink(), context.getScreenSelection().getSelection(),
-                                         new KeyBindingTable<>(), context.getTargetPicker());
+                                         new KeyBindingTable<>(StandardCommandIssuer.COMPARED_MODIFIERS), context.getTargetPicker());
     }
 
     /**
@@ -940,7 +940,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Sets the command display's buttons and the action of a right press on the map, for example move.
      *
-     * @param buttons       the buttons in grid order
+     * @param buttons       the buttons; a button that names its cell shows there, the others take the free cells row by row
      * @param defaultAction the action of a right press on the map, or {@code null} for none
      */
     public void setCommands(@NotNull List<@NotNull CommandButton> buttons, @Nullable CommandAction defaultAction) {
@@ -1094,8 +1094,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Draws the screen on a canvas that has begun, for a scene that draws more over it: lays the HUD out, places the waiting dialog, then draws the
-     * backdrop over the whole canvas, the world view over all of it and the HUD over the world.
+     * Draws the screen on a canvas that has begun, for a scene that draws more over it: lays the HUD out, gives the camera the edges the HUD
+     * covers as its view insets ({@link Camera#setViewInsets}), places the waiting dialog, then draws the backdrop over the whole canvas, the
+     * world view over all of it and the HUD over the world.
      *
      * @param width  the width of the canvas in logical units
      * @param height the height of the canvas in logical units
@@ -1106,7 +1107,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
         this.camera.setScreenSize(width, height);
         this.hud.layOut(width, height);
-        this.placeWaitingDialog(width);
+        this.camera.setViewInsets(this.hud.getViewInsetLeft(), this.hud.getViewInsetTop(),
+                                  this.hud.getViewInsetRight(), this.hud.getViewInsetBottom());
+        this.placeWaitingDialog(width, height);
 
         if (this.placement.isShown()) {
             this.placement.moveTo(this.input.getPointerX(), this.input.getPointerY());
@@ -1169,7 +1172,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     /**
      * Hands a pointer event to the HUD, the HUD's step of the screen's input route: a pointer move updates the HUD's hover and goes on along the
-     * route; other pointer events and the wheel end at a HUD widget. The HUD takes no keys: its keys are the issuer's hotkeys.
+     * route; other pointer events, the wheel and file drops end at a HUD widget. The HUD takes no keys: its keys are the issuer's hotkeys.
      *
      * @param event the event
      * @return {@code true} if the HUD took the event, {@code false} otherwise
@@ -1181,9 +1184,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             return false;
         }
 
-        boolean pointer = event.isPointerEvent() || event.getType() == InputEvent.Type.WHEEL_SCROLLED;
-
-        return pointer && this.hud.handleInput(event);
+        return event.hasPosition() && this.hud.handleInput(event);
     }
 
     /**
@@ -1332,14 +1333,15 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Places the waiting dialog at the centre of the world the HUD leaves free and keeps it on the client's layer stack while the session waits.
      */
-    private void placeWaitingDialog(int width) {
+    private void placeWaitingDialog(int width, int height) {
         WaitingDialog dialog = this.waitingDialog;
 
         if (dialog == null) {
             return;
         }
 
-        dialog.placeAt(width / HALF, (this.hud.getViewTop() + this.hud.getViewBottom()) / HALF);
+        dialog.placeAt((this.hud.getViewInsetLeft() + width - this.hud.getViewInsetRight()) / HALF,
+                       (this.hud.getViewInsetTop() + height - this.hud.getViewInsetBottom()) / HALF);
 
         if (dialog.isWaiting() == this.layers.contains(dialog)) {
             return;

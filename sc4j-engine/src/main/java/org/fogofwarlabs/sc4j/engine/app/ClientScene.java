@@ -17,7 +17,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A scene that renders with render passes of its own, for example a world renderer, gives a {@link FrameRenderer}
  * ({@link #findFrameRenderer}): it renders into the window's frame before the canvas drawing, and the client draws no background under it. A
- * scene states whether it shows a menu or a game ({@link #getFrameContext}), which chooses the frame limit of the client's main loop.
+ * scene states whether it shows a menu or a game ({@link #getFrameContext}), which chooses the frame limit of the client's main loop. A scene
+ * with an edit control that has the focus takes text ({@link #isTakingText}): the client then enables the window's input method and hands the
+ * scene its composition events.
  */
 public interface ClientScene extends Scene<SceneClient, Canvas> {
     /**
@@ -58,5 +60,17 @@ public interface ClientScene extends Scene<SceneClient, Canvas> {
      */
     default @Nullable FrameRenderer findFrameRenderer() {
         return null;
+    }
+
+    /**
+     * Returns whether an edit control of the scene has the focus, for example a focused text input of its layer ({@link
+     * org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#isTakingText}): while it does, the client enables the window's input method and hands the
+     * scene the composition events ({@link org.fogofwarlabs.sc4j.engine.client.input.InputEvent#isCompositionEvent}). The default is
+     * {@code false}: keys reach the scene as plain keys and typed characters.
+     *
+     * @return {@code true} if the scene takes composed text, {@code false} otherwise
+     */
+    default boolean isTakingText() {
+        return false;
     }
 }

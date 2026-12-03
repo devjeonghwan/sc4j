@@ -198,7 +198,7 @@ public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects exte
 }
 
 public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer {
-  public abstract void play(org.fogofwarlabs.sc4j.engine.content.type.SoundType, int, int);
+  public abstract void play(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.content.type.SoundType, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects {

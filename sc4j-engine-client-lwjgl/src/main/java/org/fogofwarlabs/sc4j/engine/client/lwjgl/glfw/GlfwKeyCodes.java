@@ -172,6 +172,28 @@ public final class GlfwKeyCodes {
     }
 
     /**
+     * Finds the character a key types on the keyboard layout from the name GLFW gives the key: the name when it is one printable character, else
+     * the key's character on a US layout.
+     *
+     * @param key     the engine key
+     * @param keyName the name GLFW gives the key, or {@code null}
+     * @return the Unicode code point, or {@code 0} for a key that types no character
+     */
+    static int findKeyCharacter(@NotNull Key key, @Nullable String keyName) {
+        if (keyName == null || keyName.isEmpty()) {
+            return key.getDefaultCharacter();
+        }
+
+        int character = keyName.codePointAt(0);
+
+        if (Character.charCount(character) != keyName.length() || Character.isISOControl(character)) {
+            return key.getDefaultCharacter();
+        }
+
+        return character;
+    }
+
+    /**
      * @return the shared codes
      */
     public static @NotNull GlfwKeyCodes getInstance() {
@@ -266,9 +288,24 @@ public final class GlfwKeyCodes {
      * @return the created {@link InputEvent} instance
      */
     public @NotNull InputEvent createKeyEvent(int key, int action, int modifiers) {
+        return this.createKeyEvent(key, action, modifiers, null);
+    }
+
+    /**
+     * Creates an {@link InputEvent} instance of a GLFW key event with the character the key types on the keyboard layout.
+     *
+     * @param key       the GLFW key code
+     * @param action    the GLFW action: {@link GLFW#GLFW_PRESS}, {@link GLFW#GLFW_REPEAT} or {@link GLFW#GLFW_RELEASE}
+     * @param modifiers the GLFW modifier bits
+     * @param keyName   the name GLFW gives the key on the keyboard layout ({@link GLFW#glfwGetKeyName}), its typed character, or {@code null}
+     *                  for a key without one: the key types its character on a US layout then ({@link Key#getDefaultCharacter})
+     * @return the created {@link InputEvent} instance
+     */
+    public @NotNull InputEvent createKeyEvent(int key, int action, int modifiers, @Nullable String keyName) {
         InputEvent.Type type = action == GLFW.GLFW_PRESS ? InputEvent.Type.KEY_PRESSED
                                                          : action == GLFW.GLFW_REPEAT ? InputEvent.Type.KEY_REPEATED : InputEvent.Type.KEY_RELEASED;
+        Key named = this.getKey(key);
 
-        return InputEvent.createKey(type, this.getKey(key), this.getModifiers(modifiers));
+        return InputEvent.createKey(type, named, findKeyCharacter(named, keyName), this.getModifiers(modifiers));
     }
 }

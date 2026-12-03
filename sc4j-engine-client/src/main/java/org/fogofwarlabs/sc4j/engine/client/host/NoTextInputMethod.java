@@ -5,8 +5,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Serves a window without platform input method: the default {@link TextInputMethod} off Windows and of offscreen runs and tests. Text arrives
- * as typed characters only; text input is never enabled and no composition events come.
+ * Serves a window without platform input method: the default {@link TextInputMethod} off Windows. Text arrives as typed characters only; text
+ * input is never enabled and no composition events come.
  */
 public final class NoTextInputMethod implements TextInputMethod {
     /**

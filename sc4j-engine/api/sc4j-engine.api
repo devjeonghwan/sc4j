@@ -118,6 +118,7 @@ public interface org.fogofwarlabs.sc4j.engine.app.ClientFactory {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.app.ClientScene extends org.fogofwarlabs.sc4j.engine.client.scene.Scene<org.fogofwarlabs.sc4j.engine.app.SceneClient, org.fogofwarlabs.sc4j.engine.client.render.Canvas> {
+  public default boolean isTakingText();
   public default int getMinimumHeight();
   public default int getMinimumWidth();
   public default org.fogofwarlabs.sc4j.engine.app.FrameContext getFrameContext();
@@ -152,6 +153,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.GameFileEntry {
 
 public final class org.fogofwarlabs.sc4j.engine.app.GameFileListScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public boolean isTakingText();
   public int getMinimumHeight();
   public int getMinimumWidth();
   public java.util.List<org.fogofwarlabs.sc4j.engine.app.GameFileEntry> getEntries();
@@ -194,6 +196,12 @@ public interface org.fogofwarlabs.sc4j.engine.app.GameFileListScene$Source {
 
 public final class org.fogofwarlabs.sc4j.engine.app.GameFileListUtils {
   public static java.util.List<org.fogofwarlabs.sc4j.engine.app.GameFileEntry> list(java.nio.file.Path, java.util.List<? extends org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.KeyStrokeUtils {
+  public static org.fogofwarlabs.sc4j.engine.client.input.Hotkey findHotkey(org.fogofwarlabs.sc4j.manifest.settings.KeyBindings, java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.input.Hotkey toHotkey(org.fogofwarlabs.sc4j.manifest.settings.KeyStroke);
+  public static org.fogofwarlabs.sc4j.manifest.settings.KeyStroke toKeyStroke(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.lang.AutoCloseable {
@@ -425,6 +433,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   protected void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isLeft();
+  public boolean isTakingText();
   public final java.lang.String leave();
   public final void update(long);
   public org.fogofwarlabs.sc4j.engine.app.FrameContext getFrameContext();
@@ -440,6 +449,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.SkirmishSetupScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public boolean isTakingText();
   public org.fogofwarlabs.sc4j.engine.app.scene.SkirmishSetupScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
   public static final int BACK_ID = 11;
@@ -506,6 +516,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implement
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene,org.fogofwarlabs.sc4j.engine.app.GameFileListScene$Listener {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public boolean isTakingText();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
   public static final int OPTIONS_ID = 12;
@@ -666,12 +677,14 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModServices {
   public org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink findBeaconLink();
+  public org.fogofwarlabs.sc4j.catalog.ReleaseStatus findReleaseStatus();
   public static final org.fogofwarlabs.sc4j.engine.mod.ModServices NONE;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder {
   public org.fogofwarlabs.sc4j.engine.mod.ModServices build();
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setBeaconLink(org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink);
+  public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setReleaseStatus(org.fogofwarlabs.sc4j.catalog.ReleaseStatus);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder();
 }
 
@@ -714,6 +727,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public java.lang.ClassLoader getParentClassLoader();
   public java.util.List<java.lang.String> getArguments();
   public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.catalog.ReleaseStatus getReleaseStatus();
   public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform getClientPlatform();
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory getBeaconLinkFactory();
   public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
@@ -737,6 +751,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder 
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setInstallationRecords(org.fogofwarlabs.sc4j.install.records.InstallationRecords);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setLocale(java.util.Locale);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setParentClassLoader(java.lang.ClassLoader);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setReleaseStatus(org.fogofwarlabs.sc4j.catalog.ReleaseStatus);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setSettings(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTranslator(org.fogofwarlabs.sc4j.translate.Translator);
 }

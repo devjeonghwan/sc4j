@@ -77,16 +77,12 @@ final class HudLayerTest {
         private final @NotNull CommandTarget target;
 
         private long updatedMilliseconds;
-        private float topInset;
-        private float bottomInset;
         private boolean closed;
 
         private GameMinimap() {
             this.target = CommandTarget.at(1, 1);
 
             this.updatedMilliseconds = 0;
-            this.topInset            = 0;
-            this.bottomInset         = 0;
             this.closed              = false;
         }
 
@@ -98,12 +94,6 @@ final class HudLayerTest {
         @Override
         public float getMapAspect() {
             return MAP_ASPECT;
-        }
-
-        @Override
-        public void setViewInsets(float topInset, float bottomInset) {
-            this.topInset    = topInset;
-            this.bottomInset = bottomInset;
         }
 
         @Override
@@ -256,8 +246,9 @@ final class HudLayerTest {
             Assertions.assertEquals(List.of("Hello."), console.getLines());
             Assertions.assertEquals(0, resources.getY());
             Assertions.assertEquals(WIDTH, resources.getWidth(), "the resource display runs along the top");
-            Assertions.assertEquals(StandardHudLayout.RESOURCE_BAR_HEIGHT, minimap.topInset);
-            Assertions.assertEquals(StandardHudLayout.PANEL_HEIGHT, minimap.bottomInset);
+            Assertions.assertEquals(StandardHudLayout.RESOURCE_BAR_HEIGHT, screen.getCamera().getViewInsetTop(), "the camera shows the free world");
+            Assertions.assertEquals(StandardHudLayout.PANEL_HEIGHT, screen.getCamera().getViewInsetBottom());
+            Assertions.assertEquals(0, screen.getCamera().getViewInsetLeft());
             Assertions.assertTrue(minimap.getWidth() > minimap.getHeight(), "the layout keeps the minimap's wider aspect");
             Assertions.assertTrue(commands.getWidth() > 0, "the command display has room");
             Assertions.assertEquals(StandardHudLayout.MESSAGE_MARGIN, messages.getX());

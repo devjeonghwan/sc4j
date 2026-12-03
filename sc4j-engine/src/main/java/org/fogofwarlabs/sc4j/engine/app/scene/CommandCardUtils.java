@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -72,7 +73,7 @@ public final class CommandCardUtils {
     public static @NotNull CommandHotkeys createHotkeys() {
         CommandHotkeys hotkeys = new CommandHotkeys();
 
-        hotkeys.setRallyKey(Key.R);
+        hotkeys.setRallyHotkey(Hotkey.of(Key.R));
 
         return hotkeys;
     }
@@ -85,13 +86,14 @@ public final class CommandCardUtils {
      * @return the order buttons in card order
      */
     public static @NotNull List<@NotNull OrderButton> createOrderButtons(@NotNull StandardOrders orders, @NotNull AppTexts texts) {
-        return List.of(new OrderButton(orders.getMove(), null, texts.get(AppText.ORDER_MOVE), Key.M, true, null, UnitTag.STRUCTURE),
-                       new OrderButton(orders.getStop(), null, texts.get(AppText.ORDER_STOP), Key.S, false, null, UnitTag.STRUCTURE),
-                       new OrderButton(orders.getAttack(), orders.getAttackMove(), texts.get(AppText.ORDER_ATTACK), Key.A, true, null,
+        return List.of(new OrderButton(orders.getMove(), null, texts.get(AppText.ORDER_MOVE), Hotkey.of(Key.M), true, null, UnitTag.STRUCTURE),
+                       new OrderButton(orders.getStop(), null, texts.get(AppText.ORDER_STOP), Hotkey.of(Key.S), false, null, UnitTag.STRUCTURE),
+                       new OrderButton(orders.getAttack(), orders.getAttackMove(), texts.get(AppText.ORDER_ATTACK), Hotkey.of(Key.A), true, null,
                                        UnitTag.STRUCTURE),
-                       new OrderButton(orders.getPatrol(), null, texts.get(AppText.ORDER_PATROL), Key.P, true, null, UnitTag.STRUCTURE),
-                       new OrderButton(orders.getHoldPosition(), null, texts.get(AppText.ORDER_HOLD), Key.H, false, null, UnitTag.STRUCTURE),
-                       new OrderButton(orders.getGather(), null, texts.get(AppText.ORDER_GATHER), Key.G, true, UnitTag.WORKER, null));
+                       new OrderButton(orders.getPatrol(), null, texts.get(AppText.ORDER_PATROL), Hotkey.of(Key.P), true, null, UnitTag.STRUCTURE),
+                       new OrderButton(orders.getHoldPosition(), null, texts.get(AppText.ORDER_HOLD), Hotkey.of(Key.H), false, null,
+                                       UnitTag.STRUCTURE),
+                       new OrderButton(orders.getGather(), null, texts.get(AppText.ORDER_GATHER), Hotkey.of(Key.G), true, UnitTag.WORKER, null));
     }
 
     /**

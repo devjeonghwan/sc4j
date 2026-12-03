@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountLock;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
@@ -60,7 +61,8 @@ import java.util.function.Supplier;
  * <ol>
  * <li>open the log, check the command line and paths, read the account folder the command line names ({@code --account}) and start using
  * it, which keeps it from being deleted while the run lasts but never from other runs, and read the seeds it names ({@code --seeds},
- * {@code --seed});</li>
+ * {@code --seed}); set up where the native backends load their libraries from, before any of them loads
+ * ({@code lib/natives} of the runtime's folder, a property already set wins);</li>
  * <li>read and validate the manifest ({@link JarModSource}); resolve the mod's files (the install's, with the settings file, storage and log
  * folders the command line names); once the log is open, connect to the launcher that started the run when the command line names its link
  * ({@code --launcher-link}, with the token of the environment variable {@value LauncherLinkAddress#TOKEN_ENVIRONMENT_VARIABLE}); a link that
@@ -71,7 +73,8 @@ import java.util.function.Supplier;
  * local service;</li>
  * <li>boot the mod in a {@link ModHost} with the player's language ({@code --language}), the mod's arguments and a Beacon.Link factory for the
  * account, the seeds and the peers file ({@code --peers}) when the command line names a seed source (the Beacon.Link opens nothing until the
- * mod opens a session; without an account it plays as a guest);</li>
+ * mod opens a session; without an account it plays as a guest) and the run's release status, which reads the latest SC4J release once when
+ * the mod first asks for it;</li>
  * <li>run the tool the command line names ({@code --tool}), or launch the mod with the launch request of the command line: the headless task
  * ({@code --task}) or the client, the {@code --replay} with the mod's format it is in, and the {@code --join} target;</li>
  * <li>shut down in the reverse order of what was opened.</li>
@@ -147,6 +150,19 @@ public final class RuntimeSession {
         }
 
         return commandLine;
+    }
+
+    private static void configureNativeLibraries(@NotNull InstallLayout install) throws SessionFailure {
+        Path folder;
+
+        try {
+            folder = NativeLibraryUtils.configure(System.getProperties(), install.getRuntimeDirectory());
+        } catch (IOException exception) {
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The native libraries cannot be set up: {0}",
+                                        exception.getMessage());
+        }
+
+        LOGGER.info("NATIVE LIBRARIES: {0}", folder != null ? folder : "from the class path");
     }
 
     private static @NotNull JarModSource readSource(@NotNull Path modJar) throws SessionFailure {
@@ -299,6 +315,8 @@ public final class RuntimeSession {
         InstallLayout install = this.resolveInstall();
         ClientSetup beaconLinkSetup = this.readBeaconLinkSetup(this.useAccount());
 
+        configureNativeLibraries(install);
+
         if (!Files.isRegularFile(modJar)) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The mod jar does not exist: {0}", modJar);
         }
@@ -322,6 +340,7 @@ public final class RuntimeSession {
                                                .setParentClassLoader(this.modParent)
                                                .setBeaconLinkFactory(beaconLinkSetup == null ? null
                                                                                              : identity -> this.createBeaconLink(beaconLinkSetup, identity))
+                                               .setReleaseStatus(toolId == null ? ReleaseStatus.ofRunningVersion() : null)
                                                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder()))
                                                .build();
         ModHost host = openHost(source, options);

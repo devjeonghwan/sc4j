@@ -29,11 +29,12 @@ import java.util.List;
  * routed by query only ({@link #setDispatched}): the stack finds it as the target of an event and keeps its order and modality, but hands it no
  * event.
  * <p>
- * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press goes to, {@link #findHoverAt}
- * the widget the pointer hovers (by default the same), {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace
- * {@link #handleKey} and {@link #handleCharacter}. A layer that hovers while a press is held ({@link #setHoveringWhilePressed}) moves its hover
- * with the pointer during the press. While a layer holds a press, its {@link MoveRouting} says whether it takes every pointer move (the engine
- * rule) or keeps only the press and lets the hover go on to the layer under the pointer ({@link #setMoveRouting}).
+ * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press goes to, {@link #findHoverAt} the
+ * widget the pointer hovers (by default the same), {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace
+ * {@link #handleKey}, {@link #handleCharacter}, {@link #handleComposition} and {@link #isTakingText}. A layer that hovers while a press is held
+ * ({@link #setHoveringWhilePressed}) moves its hover with the pointer during the press. While a layer holds a press, its {@link MoveRouting} says
+ * whether it takes every pointer move (the engine rule) or keeps only the press and lets the hover go on to the layer under the pointer
+ * ({@link #setMoveRouting}).
  * <p>
  * Widgets are addressed as objects; {@link #findWidget(int)} and {@link #findWidget(String)} find one by id or name, for content that names
  * widgets.
@@ -701,6 +702,16 @@ public class UiLayer extends Container {
     }
 
     /**
+     * Returns whether typed text goes to a widget of the layer that edits text, so the client lets the input method compose text: by default
+     * whether the focused widget is shown, enabled and edits text ({@link Widget#isTextInput}).
+     *
+     * @return {@code true} if the layer takes text, {@code false} otherwise
+     */
+    public boolean isTakingText() {
+        return this.keys.isTakingText();
+    }
+
+    /**
      * Moves the focus to the next shown, enabled, focusable widget in drawing order, wrapping around.
      *
      * @return {@code true} if a widget took the focus, {@code false} if none takes it
@@ -718,6 +729,16 @@ public class UiLayer extends Container {
      */
     public boolean handleCharacter(int codePoint) {
         return this.keys.handleCharacter(codePoint);
+    }
+
+    /**
+     * Takes an event of the input method's composition through the layer's key routing: the focused widget only.
+     *
+     * @param event the change, commit or cancel of the composition
+     * @return {@code true} if the layer used the event, {@code false} otherwise
+     */
+    public boolean handleComposition(@NotNull InputEvent event) {
+        return this.keys.handleComposition(event);
     }
 
     /**
@@ -741,11 +762,13 @@ public class UiLayer extends Container {
      * Handles an input event with the left button as the pressing button: a pointer movement drags the held press (and moves the hover of a layer
      * that hovers while pressed) or updates the hovered widget ({@link #findHoverAt}), a left press and release go to {@link #pressAt} and
      * {@link #release}, a press or release of another button is taken on a solid widget only, a key press or repeat goes to {@link #handleKey}
-     * ({@link UiKey#find}), a typed character to {@link #handleCharacter} and a wheel movement to {@link #handleWheel}, one step per wheel unit
-     * toward the user. Pointer positions are relative to the layer's surface; the layer's position is subtracted.
+     * ({@link UiKey#find}), a typed character to {@link #handleCharacter}, a wheel movement to {@link #handleWheel}, one step per wheel unit
+     * toward the user, an event of the input method's composition to {@link #handleComposition}, and dropped files to the widget a press there
+     * goes to ({@link Widget#handleFilesDropped}), else to a solid widget there. Pointer positions are relative to the layer's surface; the
+     * layer's position is subtracted.
      *
      * @param event the event
-     * @return {@code true} if the layer used the event (a modal layer uses every left press and release), {@code false} otherwise
+     * @return {@code true} if the layer used the event (a modal layer uses every left press and release and every drop), {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
         float x = event.getX() - this.getX();
@@ -786,6 +809,21 @@ public class UiLayer extends Container {
                     int steps = (int) -Math.round(event.getVerticalOffset());
 
                     yield steps != 0 && this.handleWheel(steps);
+                }
+                case COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELED -> this.handleComposition(event);
+                case FILES_DROPPED -> {
+                    Widget target = this.findWidgetAt(x, y);
+                    Widget solid = this.findSolidAt(x, y);
+
+                    if (target != null && target.handleFilesDropped(event.getFiles())) {
+                        yield true;
+                    }
+
+                    if (solid != null && solid != target && solid.handleFilesDropped(event.getFiles())) {
+                        yield true;
+                    }
+
+                    yield this.modal || solid != null;
                 }
                 case KEY_RELEASED -> false;
             };

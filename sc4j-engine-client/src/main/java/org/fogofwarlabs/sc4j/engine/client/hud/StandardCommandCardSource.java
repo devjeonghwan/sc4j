@@ -7,7 +7,9 @@ import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
 import org.fogofwarlabs.sc4j.engine.client.command.ProductionOffers;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.command.ResearchAction;
+import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -33,8 +35,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -57,8 +59,10 @@ import java.util.Set;
  *     construction shows only the cancel button.</li>
  * </ul>
  * An order button keeps its own hotkey; a content button, the rally and the cancel button take theirs from the {@link CommandHotkeys}
- * ({@link Builder#setHotkeys}, the game's key bindings), unless an earlier button of the card uses the key. Labels are the content's shown names
- * and the engine texts of the source's locale ({@link HudText#COMMAND_RALLY}, {@link HudText#COMMAND_CANCEL}).
+ * ({@link Builder#setHotkeys}, the game's key bindings). A button whose hotkey an earlier button of the card uses, as the game screen's command
+ * bindings compare it (the modifiers of {@link StandardCommandIssuer#COMPARED_MODIFIERS}; a character as the key that types it on a US layout,
+ * {@link Hotkey#findDefaultKey}), shows without hotkey. Labels are the content's shown names and the engine texts of the source's locale
+ * ({@link HudText#COMMAND_RALLY}, {@link HudText#COMMAND_CANCEL}).
  */
 public final class StandardCommandCardSource implements CommandCardSource {
     /**
@@ -197,6 +201,22 @@ public final class StandardCommandCardSource implements CommandCardSource {
         }
     }
 
+    private static @NotNull CommandButton createButton(@NotNull String label, @Nullable Hotkey hotkey, @NotNull CommandAction action,
+                                                       CommandButton.@NotNull IconLookup icon) {
+        return CommandButton.builder(label, action).setHotkey(hotkey).setIcon(icon).build();
+    }
+
+    /**
+     * Finds the hotkey as the game screen's command bindings compare it: its modifiers within {@link StandardCommandIssuer#COMPARED_MODIFIERS},
+     * and for a character the key that types it on a US layout, if one does.
+     */
+    private static @NotNull Hotkey toComparedHotkey(@NotNull Hotkey hotkey) {
+        int modifiers = hotkey.getModifiers() & StandardCommandIssuer.COMPARED_MODIFIERS;
+        Key key = hotkey.findDefaultKey();
+
+        return key != null ? Hotkey.of(key, modifiers) : hotkey.withModifiers(modifiers);
+    }
+
 
     private final @NotNull Game game;
     private final @NotNull ContentNames names;
@@ -277,12 +297,12 @@ public final class StandardCommandCardSource implements CommandCardSource {
      * @param player    the local player
      * @param selection the selected units in selection order, not empty
      * @param capacity  the number of cells of the command card, which the buttons must not exceed
-     * @return the buttons in grid order
+     * @return the buttons; a button that names its cell shows there, the others take the free cells row by row
      */
     @Override
     public @NotNull List<@NotNull CommandButton> createButtons(@NotNull Player player, @NotNull List<@NotNull Unit> selection, int capacity) {
         List<CommandButton> buttons = new ArrayList<>();
-        Set<Key> usedKeys = EnumSet.noneOf(Key.class);
+        Set<Hotkey> usedKeys = new HashSet<>();
         Unit first = null;
 
         for (Unit unit : selection) {
@@ -301,7 +321,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         CommandButton.IconLookup cancelIcon = icons -> icons.find(HudIcons.COMMAND, HudIcons.CANCEL_COMMAND);
 
         if (first.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
-            this.addButton(buttons, usedKeys, capacity, new CommandButton(cancelLabel, this.hotkeys.getCancelKey(), this.cancelAction, cancelIcon));
+            this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.getCancelHotkey(), this.cancelAction, cancelIcon));
 
             return buttons;
         }
@@ -312,8 +332,8 @@ public final class StandardCommandCardSource implements CommandCardSource {
             OrderType shown = button.getOrderType();
 
             if (this.isShown(button, action, player, selection)) {
-                this.addButton(buttons, usedKeys, capacity, new CommandButton(button.getLabel(), button.getHotkey(), action,
-                                                                              icons -> icons.find(HudIcons.ORDER, shown)));
+                this.addButton(buttons, usedKeys, capacity, createButton(button.getLabel(), button.getHotkey(), action,
+                                                                         icons -> icons.find(HudIcons.ORDER, shown)));
             }
         }
 
@@ -323,8 +343,8 @@ public final class StandardCommandCardSource implements CommandCardSource {
         RallyAction rally = this.rallyAction;
 
         if (rally != null && this.offers.isProducer(first)) {
-            this.addButton(buttons, usedKeys, capacity, new CommandButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.getRallyKey(), rally,
-                                                                          icons -> icons.find(HudIcons.COMMAND, HudIcons.RALLY_COMMAND)));
+            this.addButton(buttons, usedKeys, capacity, createButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.getRallyHotkey(), rally,
+                                                                     icons -> icons.find(HudIcons.COMMAND, HudIcons.RALLY_COMMAND)));
         }
 
         if (this.cancelAction.canCancel(player, first)) {
@@ -333,7 +353,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
                 buttons.removeLast();
             }
 
-            this.addButton(buttons, usedKeys, capacity, new CommandButton(cancelLabel, this.hotkeys.getCancelKey(), this.cancelAction, cancelIcon));
+            this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.getCancelHotkey(), this.cancelAction, cancelIcon));
         }
 
         return buttons;
@@ -365,7 +385,7 @@ public final class StandardCommandCardSource implements CommandCardSource {
         return false;
     }
 
-    private void addProductionButtons(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Key> usedKeys, int capacity,
+    private void addProductionButtons(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Hotkey> usedKeys, int capacity,
                                       @NotNull Player player, @NotNull Unit unit) {
         TrainUnitCommandType trainCommand = this.training;
         ConstructBuildingCommandType constructCommand = this.construction;
@@ -380,13 +400,13 @@ public final class StandardCommandCardSource implements CommandCardSource {
             }
 
             if (action != null) {
-                this.addButton(buttons, usedKeys, capacity, new CommandButton(this.names.getName(type), this.hotkeys.findKey(type), action,
-                                                                              icons -> icons.find(HudIcons.UNIT, type)));
+                this.addButton(buttons, usedKeys, capacity, createButton(this.names.getName(type), this.hotkeys.findHotkey(type), action,
+                                                                         icons -> icons.find(HudIcons.UNIT, type)));
             }
         }
     }
 
-    private void addResearchButtons(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Key> usedKeys, int capacity,
+    private void addResearchButtons(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Hotkey> usedKeys, int capacity,
                                     @NotNull Player player, @NotNull Unit unit) {
         ResearchTechCommandType techCommand = this.techResearch;
         ResearchUpgradeCommandType upgradeCommand = this.upgradeResearch;
@@ -397,8 +417,8 @@ public final class StandardCommandCardSource implements CommandCardSource {
                     ResearchAction action = this.techActions.computeIfAbsent(tech,
                                                                              researched -> ResearchAction.ofTech(this.game, techCommand, researched));
 
-                    this.addButton(buttons, usedKeys, capacity, new CommandButton(this.names.getName(tech), this.hotkeys.findKey(tech), action,
-                                                                                  icons -> icons.find(HudIcons.TECH, tech)));
+                    this.addButton(buttons, usedKeys, capacity, createButton(this.names.getName(tech), this.hotkeys.findHotkey(tech), action,
+                                                                             icons -> icons.find(HudIcons.TECH, tech)));
                 }
             }
         }
@@ -408,22 +428,22 @@ public final class StandardCommandCardSource implements CommandCardSource {
                 if (this.offers.isUpgradeOffered(player, unit, upgrade)) {
                     ResearchAction action = ResearchAction.ofUpgrade(this.game, upgradeCommand, upgrade, player);
 
-                    this.addButton(buttons, usedKeys, capacity, new CommandButton(this.names.getName(upgrade), this.hotkeys.findKey(upgrade), action,
-                                                                                  icons -> icons.find(HudIcons.UPGRADE, upgrade)));
+                    this.addButton(buttons, usedKeys, capacity, createButton(this.names.getName(upgrade), this.hotkeys.findHotkey(upgrade), action,
+                                                                             icons -> icons.find(HudIcons.UPGRADE, upgrade)));
                 }
             }
         }
     }
 
-    private void addButton(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Key> usedKeys, int capacity,
+    private void addButton(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Hotkey> usedKeys, int capacity,
                            @NotNull CommandButton button) {
         if (buttons.size() >= capacity) {
             return;
         }
 
-        Key hotkey = button.getHotkey();
-        boolean free = hotkey == null || usedKeys.add(hotkey);
+        Hotkey hotkey = button.getHotkey();
+        boolean free = hotkey == null || usedKeys.add(toComparedHotkey(hotkey));
 
-        buttons.add(free ? button : new CommandButton(button.getLabel(), null, button.getAction(), button::findIcon));
+        buttons.add(free ? button : createButton(button.getLabel(), null, button.getAction(), button::findIcon));
     }
 }

@@ -304,6 +304,18 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
+     * Returns whether an edit control of the scene has the focus.
+     *
+     * @return {@code true} if the console is open, {@code false} otherwise
+     */
+    @Override
+    public boolean isTakingText() {
+        Console shownConsole = this.console;
+
+        return shownConsole != null && shownConsole.isOpen();
+    }
+
+    /**
      * Opens the game menu over the session: resume closes it, leave leaves the session.
      */
     private void openMenu() {

@@ -122,6 +122,16 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
     }
 
     /**
+     * Returns whether an edit control of the scene has the focus.
+     *
+     * @return {@code true} if a text input of the menu's layer has the focus, {@code false} otherwise
+     */
+    @Override
+    public boolean isTakingText() {
+        return this.layer.isTakingText();
+    }
+
+    /**
      * Called when the user opens an entry.
      * <p>
      * Shows the replay scene of the stored replay.

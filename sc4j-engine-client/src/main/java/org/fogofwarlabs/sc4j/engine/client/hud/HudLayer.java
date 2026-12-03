@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
@@ -9,15 +10,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the HUD of a game screen as one {@link UiLayer} with one part per role ({@link HudPart}), whose widgets it draws and routes in this
- * order: the console plate, the {@link ResourceDisplay}, the {@link MinimapDisplay}, the {@link SelectionDisplay}, a queue region that hosts the
- * {@link ReplayControls}, else the {@link QueueDisplay}, the {@link CommandDisplay} and the {@link MessageDisplay}. A role may stay empty. The
- * engine widgets are the default parts ({@link ConsolePlate}, {@link ResourceBar}, {@link Minimap}, {@link SelectionPanel},
- * {@link ProductionQueuePanel}, {@link ReplayPanel}, {@link CommandCard}, {@link MessagePanel}); a game fills a role with a part of its own
- * ({@link #setMinimapDisplay} and the other setters) or extends this class for a HUD of its own. A {@link HudLayout} places whatever fills the roles
- * ({@link #layOut}), by default the {@link StandardHudLayout}, and tells which rows of the screen the world shows free of the HUD
- * ({@link #getViewTop}, {@link #getViewBottom}). The parts' looks come from the layer's theme, the engine parts' texts from the layer's
- * {@link HudTexts} of the run's locale ({@link #getTexts}).
+ * Holds the HUD of a game screen as one {@link UiLayer} with one part per role ({@link HudPart}), whose widgets it draws and routes in this order:
+ * the console plate, the {@link ResourceDisplay}, the {@link MinimapDisplay}, the {@link SelectionDisplay}, a queue region that hosts the
+ * {@link ReplayControls}, else the {@link QueueDisplay}, the {@link CommandDisplay} and the {@link MessageDisplay}. A role may stay empty. The engine
+ * widgets are the default parts ({@link ConsolePlate}, {@link ResourceBar}, {@link Minimap}, {@link SelectionPanel}, {@link ProductionQueuePanel},
+ * {@link ReplayPanel}, {@link CommandCard}, {@link MessagePanel}); a game fills a role with a part of its own ({@link #setMinimapDisplay} and the
+ * other setters) or extends this class for a HUD of its own. A {@link HudLayout} places whatever fills the roles ({@link #layOut}), by default the
+ * {@link StandardHudLayout}, and sets the edges of the screen the HUD covers for the world, its view insets ({@link #setViewInsets}; none by
+ * default). The parts' looks come from the layer's theme, the engine parts' texts from the layer's {@link HudTexts} of the run's locale
+ * ({@link #getTexts}).
  * <p>
  * The HUD owns its parts: a part a setter replaces leaves the layer and is closed, and {@link #close} closes every part it holds.
  */
@@ -57,8 +58,10 @@ public class HudLayer extends UiLayer {
     private @NotNull HudLayout hudLayout;
     private boolean commanding;
 
-    private float viewTop;
-    private float viewBottom;
+    private float insetLeft;
+    private float insetTop;
+    private float insetRight;
+    private float insetBottom;
 
     /**
      * Creates a {@link HudLayer} instance without parts, with the {@link StandardHudLayout}, an empty queue region and a command display that
@@ -87,8 +90,10 @@ public class HudLayer extends UiLayer {
         this.hudLayout  = new StandardHudLayout();
         this.commanding = true;
 
-        this.viewTop    = 0;
-        this.viewBottom = 0;
+        this.insetLeft   = 0;
+        this.insetTop    = 0;
+        this.insetRight  = 0;
+        this.insetBottom = 0;
 
         this.queueRegion.setStyleKey(HudStyles.QUEUE_PANEL);
         this.queueRegion.setVisible(false);
@@ -324,39 +329,67 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * @return the first logical row of the screen the world shows free of the HUD, from the last layout
+     * @return the covered logical columns at the left edge of the screen, from the last layout
      */
-    public final float getViewTop() {
-        return this.viewTop;
+    public final float getViewInsetLeft() {
+        return this.insetLeft;
     }
 
     /**
-     * @return the logical row below the last row of the screen the world shows free of the HUD, from the last layout
+     * @return the covered logical rows at the top edge of the screen, from the last layout
      */
-    public final float getViewBottom() {
-        return this.viewBottom;
+    public final float getViewInsetTop() {
+        return this.insetTop;
     }
 
     /**
-     * Sets the rows of the screen the world shows free of the HUD: the layout calls it, and the minimap outlines the camera's free rows.
+     * @return the covered logical columns at the right edge of the screen, from the last layout
+     */
+    public final float getViewInsetRight() {
+        return this.insetRight;
+    }
+
+    /**
+     * @return the covered logical rows at the bottom edge of the screen, from the last layout
+     */
+    public final float getViewInsetBottom() {
+        return this.insetBottom;
+    }
+
+    /**
+     * Sets the edges of the screen the HUD covers for the world: the layout calls it; the game screen gives them the camera as its view insets
+     * ({@link org.fogofwarlabs.sc4j.engine.client.camera.Camera#setViewInsets}), and the minimap outlines the camera's free part. Until a
+     * layout sets them the HUD covers nothing, so the world has the whole screen.
      *
-     * @param viewTop    the first free logical row
-     * @param viewBottom the logical row below the last free row
+     * @param left   the covered logical columns at the left edge
+     * @param top    the covered logical rows at the top edge
+     * @param right  the covered logical columns at the right edge
+     * @param bottom the covered logical rows at the bottom edge
+     * @throws IllegalArgumentException if an inset is negative or not finite
      */
-    public final void setViewArea(float viewTop, float viewBottom) {
-        this.viewTop    = viewTop;
-        this.viewBottom = viewBottom;
+    public final void setViewInsets(float left, float top, float right, float bottom) {
+        if (!(left >= 0) || !(top >= 0) || !(right >= 0) || !(bottom >= 0) || Float.isInfinite(left + top + right + bottom)) {
+            throw Exceptions.newIllegalArgumentException("Invalid view insets {0}, {1}, {2}, {3}", left, top, right, bottom);
+        }
+
+        this.insetLeft   = left;
+        this.insetTop    = top;
+        this.insetRight  = right;
+        this.insetBottom = bottom;
     }
 
 
     /**
-     * Lays the HUD out on a screen: makes the layer as large as the screen and lets the layout place the parts.
+     * Lays the HUD out on a screen: makes the layer as large as the screen, clears the view insets (the whole screen free for the world) and lets
+     * the layout place the parts and set the edges it covers ({@link #setViewInsets}). An override that does not set the insets keeps those it
+     * set last, none by default.
      *
      * @param width  the logical width of the screen
      * @param height the logical height of the screen
      */
     public void layOut(float width, float height) {
         this.setBounds(0, 0, width, height);
+        this.setViewInsets(0, 0, 0, 0);
         this.hudLayout.layOut(this, width, height);
     }
 

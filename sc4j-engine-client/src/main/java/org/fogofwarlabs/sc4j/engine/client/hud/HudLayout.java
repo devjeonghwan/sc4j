@@ -4,11 +4,11 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Places the parts of a {@link HudLayer} on the screen, whatever parts fill the roles: the bounds of each part's widget (console plate, resource
- * display, minimap, selection display, the queue region and the part it hosts, command display, message display), what the minimap needs to know
- * of the layout ({@link MinimapDisplay#setViewInsets}), the command display's grid, and the rows of the world the HUD leaves free
- * ({@link HudLayer#setViewArea}). The engine default is {@link StandardHudLayout}; a game supplies its own layout ({@link HudLayer#setHudLayout})
- * for its own arrangement, and hides a part it does not use. The layer gives the command display the layout's grid when the layout or the
- * display is set, so the display's cell count is known before the first layout.
+ * display, minimap, selection display, the queue region and the part it hosts, command display, message display), the command display's grid,
+ * and the edges of the screen the HUD covers for the world ({@link HudLayer#setViewInsets}), which the game screen gives the camera as its view
+ * insets. The engine default is {@link StandardHudLayout}; a game supplies its own layout ({@link HudLayer#setHudLayout}) for its own
+ * arrangement, and hides a part it does not use. The layer gives the command display the layout's grid when the layout or the display is set,
+ * so the display's cell count is known before the first layout.
  */
 public interface HudLayout {
     /**

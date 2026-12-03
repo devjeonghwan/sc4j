@@ -19,7 +19,8 @@ import java.util.function.Consumer;
  * waiting), a right press or Escape cancels it;</li>
  * <li>without a pending action, a right press on the map issues the default action (for example move or attack) at the target.</li>
  * </ul>
- * Shift held queues the commands after the units' current orders. The commands go to the {@link CommandSink} in the order they are issued;
+ * Shift held queues the commands after the units' current orders, so a binding table that leaves Shift out of its compared modifiers
+ * ({@link #COMPARED_MODIFIERS}) runs a bound action queued with Shift. The commands go to the {@link CommandSink} in the order they are issued;
  * no action runs and no default action is issued while the selection is empty. An action the player cannot run now
  * ({@link CommandAction#findRefusal}) neither runs nor waits, and a pending action that became refused is dropped when it would be issued;
  * each refused verdict of the game's rules goes to the refusal listener ({@link #setRefusalListener}). A pending action started with a selection
@@ -31,6 +32,11 @@ import java.util.function.Consumer;
  * {@link InputEvent#createAt}) gives it a picker of those coordinates.
  */
 public final class StandardCommandIssuer implements CommandIssuer {
+    /**
+     * The modifiers the key bindings of an issuer compare: Control, Alt and Super, not Shift, which queues the action of a binding.
+     */
+    public static final int COMPARED_MODIFIERS = KeyModifier.CONTROL.getMask() | KeyModifier.ALT.getMask() | KeyModifier.SUPER.getMask();
+
     private final @Nullable Player player;
     private final @Nullable CommandSink sink;
     private final @NotNull Selection selection;

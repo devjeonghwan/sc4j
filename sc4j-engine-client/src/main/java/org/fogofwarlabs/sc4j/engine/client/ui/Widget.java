@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -8,6 +9,9 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Holds one element of the interface: its bounds relative to its parent {@link Container}, whether it is shown, enabled, hovered, pressed and
@@ -18,7 +22,9 @@ import org.jetbrains.annotations.Nullable;
  * The {@link UiLayer} at the root of the tree routes input to its widgets: a widget says through {@link #isPressable}, {@link #isFocusable},
  * {@link #isSolid} and {@link #contains} what it takes, and acts through {@link #onPressed}, {@link #onDragged}, {@link #onReleased},
  * {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey), {@link #handleKey},
- * {@link #handleCharacter} and {@link #handleWheel}. Positions a widget receives are relative to its own left and top edges. A widget whose
+ * {@link #handleCharacter}, {@link #handleWheel}, the composition of the input method ({@link #isTextInput},
+ * {@link #handleCompositionChanged}, {@link #handleCompositionCommitted}, {@link #handleCompositionCanceled}) and dropped files
+ * ({@link #handleFilesDropped}). Positions a widget receives are relative to its own left and top edges. A widget whose
  * value the user changes reports it ({@link #reportChanged}); the layer's {@link LayerController} hands activations, changes and hovers to the
  * handlers bound to the widget, by the widget itself, its id ({@link #getId}) or its name ({@link #getName}). A widget hears when it joins and
  * leaves a layer ({@link #onAttached}, {@link #onDetached}), so a widget that binds handlers of its own binds them again each time it is hosted.
@@ -388,6 +394,16 @@ public abstract class Widget {
     }
 
     /**
+     * Returns whether the widget edits text, so the client lets the input method compose text while the widget has the focus
+     * ({@link #handleCompositionChanged}). The default is {@code false}.
+     *
+     * @return {@code true} if the widget edits text, {@code false} otherwise
+     */
+    public boolean isTextInput() {
+        return false;
+    }
+
+    /**
      * Returns whether pointer presses of any button on the widget belong to it, so they do not reach what lies under its layer, for example a
      * HUD panel over the world view. The default is {@code false}: a dialog widget takes only the presses it acts on.
      *
@@ -595,6 +611,46 @@ public abstract class Widget {
      * @return {@code true} if the widget used the steps, {@code false} otherwise
      */
     public boolean handleWheel(int steps) {
+        return false;
+    }
+
+    /**
+     * Takes a changed composition of the input method while the widget has the focus: the widget shows it in place of the previous one.
+     *
+     * @param composition the composition; an empty text ends it
+     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it (the client cancels a
+     *         composition nothing shows)
+     */
+    public boolean handleCompositionChanged(@NotNull TextComposition composition) {
+        return false;
+    }
+
+    /**
+     * Takes composed text that is final while the widget has the focus: the widget takes it as typed text in place of its composition.
+     *
+     * @param text the final text, possibly empty
+     * @return {@code true} if the widget took the text, {@code false} to let the layer handle it
+     */
+    public boolean handleCompositionCommitted(@NotNull String text) {
+        return false;
+    }
+
+    /**
+     * Takes the end of a composition without text while the widget has the focus: the widget forgets the composition it shows.
+     *
+     * @return {@code true} if the widget used the cancel, {@code false} to let the layer handle it
+     */
+    public boolean handleCompositionCanceled() {
+        return false;
+    }
+
+    /**
+     * Takes files dropped onto the widget.
+     *
+     * @param files the dropped files in the platform's order; never empty
+     * @return {@code true} if the widget took the files, {@code false} to let the layer handle them
+     */
+    public boolean handleFilesDropped(@NotNull List<@NotNull Path> files) {
         return false;
     }
 

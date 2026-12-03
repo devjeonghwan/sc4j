@@ -200,7 +200,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the services of the run, such as its Beacon.Link
+     * @return the services of the run, such as its Beacon.Link and its release status
      */
     public @NotNull ModServices getServices() {
         return this.services;

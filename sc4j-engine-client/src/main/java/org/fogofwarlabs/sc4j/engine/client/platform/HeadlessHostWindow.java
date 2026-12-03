@@ -20,7 +20,8 @@ import java.util.function.LongSupplier;
 /**
  * Holds a window without a screen: the {@link HostWindow} of the {@link HeadlessPlatform}. It keeps the size of its settings (window
  * coordinates are framebuffer pixels), draws into the picture of an {@link ImageGraphicsDevice}, is always focused, and receives its input from
- * the caller ({@link #post}). Display modes, vertical sync, pointer modes and clips are recorded and change nothing.
+ * the caller ({@link #post}, {@link #dropFiles}, and composed text through its input method, {@link #getTextInputMethod}). Display modes,
+ * vertical sync, pointer modes and clips are recorded and change nothing.
  */
 public final class HeadlessHostWindow implements HostWindow {
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
@@ -105,7 +106,7 @@ public final class HeadlessHostWindow implements HostWindow {
     private @Nullable FileDropListener dropListener;
 
     private final @NotNull List<InputListener> listeners;
-    private @Nullable TextInputMethod textInputMethod;
+    private @Nullable HeadlessTextInputMethod textInputMethod;
 
     /**
      * Creates a {@link HeadlessHostWindow} instance of the settings' size.
@@ -498,16 +499,16 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Returns the window's input method, created on the first call: a {@link NoTextInputMethod}.
+     * Returns the window's input method, created on the first call: a {@link HeadlessTextInputMethod} a test composes text through.
      *
      * @return the input method; one instance per window
      */
     @Override
-    public @NotNull TextInputMethod getTextInputMethod() {
-        TextInputMethod method = this.textInputMethod;
+    public @NotNull HeadlessTextInputMethod getTextInputMethod() {
+        HeadlessTextInputMethod method = this.textInputMethod;
 
         if (method == null) {
-            method               = new NoTextInputMethod();
+            method               = new HeadlessTextInputMethod();
             this.textInputMethod = method;
         }
 

@@ -147,7 +147,7 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // method and field of its main classes outside the internal elements: the packages and classes annotated ApiStatus.Internal, which stay
 // public for the engine's own modules and the runtime. apiDump writes it with the JDK's javap to api/<module>.api
 // (checked in); apiCheck, which "check" (and so "build") runs, fails when the compiled classes differ from that file. The base, the install
-// layout and the manifest are listed too: mods compile against them through the engine. The catalog is the part of the mod API that a mod declares itself;
+// layout and the manifest are listed too: mods compile against them through the engine. The catalog reaches mods through the engine's services;
 // the translation contract is what the engine's mod context gives. The network layer, the Beacon.Link interfaces and the channel chat reach mods
 // through the engine's network modules. Port mapping and the runtime link are published for the launcher, the runtime and the node, and are
 // listed as well.

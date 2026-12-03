@@ -177,9 +177,12 @@ final class TimelineTest {
             timeline.advance(first);
         }
 
+        effects.play();
+
         timeline.confirm(CONFIRMED_TICKS);
         timeline.setInputs(SECOND_ORDER_TICK, replaced);
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
+        effects.play();
 
         Assertions.assertTrue(effects.getSkippedCount() > 0);
         Assertions.assertTrue(effects.getCancelledCount() > 0);

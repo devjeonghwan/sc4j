@@ -2,30 +2,36 @@ package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
 /**
  * Keeps the effects of the ticks that a simulation may still run again, so that a rollback neither plays an effect twice nor keeps one its
- * new run no longer has. Every effect carries a key: its tick, its source (for example a unit) and its kind (for example a sound name). The
- * producer submits each effect of a tick after the tick ran ({@link #submit}); the {@link Simulation} that owns the journal drives it:
+ * new run no longer has, and plays them outside the simulation's ticks. Every effect carries a key: its tick, its source (for example a unit)
+ * and its kind (for example a sound name). The producer submits each effect of a tick after the tick ran ({@link #submit}), usually from a
+ * {@link TickListener}; the journal keeps it until the client's play step ({@link #play}), which the client calls after its driver's ticks
+ * returned, so that no effect plays, and no effect fails, inside a tick. The {@link Simulation} that owns the journal drives the rest:
  * <ul>
- *     <li>an effect submitted for the first time plays at once, even while its tick is not confirmed yet;</li>
+ *     <li>an effect submitted for the first time plays at the next play step, even while its tick is not confirmed yet;</li>
  *     <li>a restore of the game to an earlier tick ({@link Simulation#restore}) marks the effects of the ticks that run again; an effect
  *     submitted again with the same key is a duplicate and is skipped;</li>
- *     <li>once a tick ran again, its marked effects that were not submitted again vanished: they are cancelled ({@link TickEffect#cancel})
- *     and forgotten;</li>
- *     <li>once a tick is confirmed ({@link Simulation#confirm}), no restore reaches it, and its effects are forgotten.</li>
+ *     <li>once a tick ran again, its marked effects that were not submitted again vanished: those that played are cancelled at the next play
+ *     step ({@link TickEffect#cancel}), those that did not play yet never play; both are forgotten;</li>
+ *     <li>once a tick is confirmed ({@link Simulation#confirm}), no restore reaches it, and its effects are forgotten; those that did not play
+ *     yet still play at the next play step.</li>
  * </ul>
- * A driver that never rolls back (a local game, a turn-based network game) confirms each tick after it ran, so every effect simply plays.
- * Presentation that is rebuilt from the game state every tick needs no journal.
+ * A driver that never rolls back (a local game, a turn-based network game) confirms each tick after it ran, so every effect simply plays at
+ * the next play step. Presentation that is rebuilt from the game state every tick needs no journal. A journal whose effects no play step
+ * plays keeps them, so a client that submits effects calls {@link #play} once per frame.
  * <p>
- * The journal is not thread-safe; the simulation and the producer use it on the game's thread.
+ * The journal is not thread-safe; the simulation, the producer and the play step use it on the game's thread.
  */
 public final class TickEffects {
     /**
-     * Holds one played effect with its key.
+     * Holds one submitted effect with its key.
      */
     private static final class Entry {
         private final int tick;
@@ -34,6 +40,7 @@ public final class TickEffects {
         private final @NotNull TickEffect effect;
 
         private boolean current;
+        private boolean played;
 
         private Entry(int tick, @NotNull Object source, @NotNull Object kind, @NotNull TickEffect effect) {
             this.tick   = tick;
@@ -42,6 +49,7 @@ public final class TickEffects {
             this.effect = effect;
 
             this.current = true;
+            this.played  = false;
         }
 
         private boolean hasKey(int tick, @NotNull Object source, @NotNull Object kind) {
@@ -50,22 +58,26 @@ public final class TickEffects {
     }
 
     private final @NotNull List<@NotNull Entry> entries;
+    private final @NotNull ArrayDeque<@NotNull Entry> queue;
 
     private int confirmedTicks;
     private int playedCount;
     private int skippedCount;
     private int cancelledCount;
+    private int droppedCount;
 
     /**
      * Creates a {@link TickEffects} instance without effects, before the first tick. The simulation creates its journal.
      */
     TickEffects() {
         this.entries = new ArrayList<>();
+        this.queue   = new ArrayDeque<>();
 
         this.confirmedTicks = 0;
         this.playedCount    = 0;
         this.skippedCount   = 0;
         this.cancelledCount = 0;
+        this.droppedCount   = 0;
     }
 
     /**
@@ -76,10 +88,17 @@ public final class TickEffects {
     }
 
     /**
-     * @return the effects kept for a rollback: played, of ticks not confirmed yet
+     * @return the effects kept for a rollback: submitted, of ticks not confirmed yet
      */
     public int getPendingCount() {
         return this.entries.size();
+    }
+
+    /**
+     * @return the effects the next play step plays or cancels
+     */
+    public int getQueuedCount() {
+        return this.queue.size();
     }
 
     /**
@@ -97,25 +116,35 @@ public final class TickEffects {
     }
 
     /**
-     * @return the effects cancelled so far because a tick that ran again no longer had them
+     * @return the played effects cancelled so far because a tick that ran again no longer had them
      */
     public int getCancelledCount() {
         return this.cancelledCount;
     }
 
+    /**
+     * @return the effects dropped so far before they played because a tick that ran again no longer had them
+     */
+    public int getDroppedCount() {
+        return this.droppedCount;
+    }
+
 
     /**
-     * Submits an effect of a tick: plays it unless the journal holds an effect of the same key, which a run of the tick before the
-     * rollback played. Within one run of a tick, a second effect of the same key is skipped too.
+     * Submits an effect of a tick: queues it for the next play step unless the journal holds an effect of the same key, which a run of the
+     * tick before the rollback submitted. Within one run of a tick, a second effect of the same key is skipped too. The effect does not play
+     * here: it plays at the next play step, possibly after later ticks, so it takes the values it shows now ({@link TickEffect}).
      *
      * @param tick   the tick of the effect
      * @param source the source of the effect, compared by {@link Object#equals}
      * @param kind   the kind of the effect, compared by {@link Object#equals}
      * @param effect the effect
-     * @return {@code true} if the effect played, {@code false} if it was skipped
+     * @return {@code true} if the effect was queued, {@code false} if it was skipped
      */
     public boolean submit(int tick, @NotNull Object source, @NotNull Object kind, @NotNull TickEffect effect) {
-        if (tick >= this.confirmedTicks) {
+        boolean kept = tick >= this.confirmedTicks;
+
+        if (kept) {
             for (Entry entry : this.entries) {
                 if (entry.hasKey(tick, source, kind)) {
                     entry.current = true;
@@ -124,19 +153,51 @@ public final class TickEffects {
                     return false;
                 }
             }
-
-            this.entries.add(new Entry(tick, source, kind, effect));
         }
 
-        this.playedCount++;
-        effect.play();
+        Entry submitted = new Entry(tick, source, kind, effect);
+
+        if (kept) {
+            this.entries.add(submitted);
+        }
+
+        this.queue.addLast(submitted);
 
         return true;
     }
 
     /**
+     * Plays the effects submitted since the last play step and cancels the played effects that a tick run again no longer has, in the order the
+     * ticks gave them. The client calls it after its driver's ticks returned, outside every tick. An effect leaves the queue before it plays or
+     * is cancelled, so an exception of one reaches the caller and the next play step goes on with the effects after it.
+     *
+     * @return the effects that played
+     */
+    public int play() {
+        int played = 0;
+
+        while (!this.queue.isEmpty()) {
+            Entry entry = this.queue.removeFirst();
+
+            if (entry.played) {
+                this.cancelledCount++;
+                entry.effect.cancel();
+
+                continue;
+            }
+
+            entry.played = true;
+            this.playedCount++;
+            played++;
+            entry.effect.play();
+        }
+
+        return played;
+    }
+
+    /**
      * Marks the effects of the ticks from a tick on, which run again after a rollback: an effect that their new run submits again is a
-     * duplicate, one that it does not submit is cancelled at the end of its tick.
+     * duplicate, one that it does not submit is dropped at the end of its tick.
      *
      * @param tick the first tick that runs again
      */
@@ -149,24 +210,33 @@ public final class TickEffects {
     }
 
     /**
-     * Ends a run of a tick: cancels and forgets the effects of the tick that a rollback marked and its new run did not submit again.
+     * Ends a run of a tick: forgets the effects of the tick that a rollback marked and its new run did not submit again, queues the cancel of
+     * those that played in the order they were submitted and takes those that did not play yet off the queue.
      *
      * @param tick the tick that ran
      */
     void endTick(int tick) {
-        for (int index = this.entries.size() - 1; index >= 0; index--) {
-            Entry entry = this.entries.get(index);
+        for (Iterator<Entry> iterator = this.entries.iterator(); iterator.hasNext(); ) {
+            Entry entry = iterator.next();
 
-            if (entry.tick == tick && !entry.current) {
-                this.entries.remove(index);
-                this.cancelledCount++;
-                entry.effect.cancel();
+            if (entry.tick != tick || entry.current) {
+                continue;
+            }
+
+            iterator.remove();
+
+            if (entry.played) {
+                this.queue.addLast(entry);
+            } else {
+                this.queue.remove(entry);
+                this.droppedCount++;
             }
         }
     }
 
     /**
-     * Confirms the ticks below a count: no rollback reaches them any more, so their effects are final and forgotten.
+     * Confirms the ticks below a count: no rollback reaches them any more, so their effects are final and forgotten; those that did not play
+     * yet still play at the next play step.
      *
      * @param ticks the ticks confirmed so far
      */

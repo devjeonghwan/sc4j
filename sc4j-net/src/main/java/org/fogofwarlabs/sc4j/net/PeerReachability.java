@@ -37,10 +37,12 @@ public interface PeerReachability<A> {
 
 
     /**
-     * Connects a peer: the network opens what it needs to reach it. Connecting a peer again does nothing more.
+     * Connects a peer: the network opens what it needs to reach it. Connecting a peer again does nothing more while its connection is open or
+     * opening; a peer whose connection failed or was closed gets a new one.
      *
      * @param peer the peer's address
-     * @throws IllegalStateException if the network cannot hold another connection or is closed
+     * @throws IllegalArgumentException if the address is the network's own
+     * @throws IllegalStateException    if the network cannot hold another connection or is closed
      */
     void connect(@NotNull A peer);
 

@@ -2068,6 +2068,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public boolean canSnapshot();
   public boolean hasPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public boolean hasSystem(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>);
+  public boolean isLocalPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public int getPlayerCount();
   public int getTick();
   public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayerSlots();
@@ -2104,6 +2105,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public <E extends org.fogofwarlabs.sc4j.engine.entity.Entity> org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E> getEntityFactory(org.fogofwarlabs.sc4j.engine.entity.EntityKind<E>);
   public <E extends org.fogofwarlabs.sc4j.engine.entity.Entity> org.fogofwarlabs.sc4j.engine.game.PoolLayout<E> findPoolLayout(org.fogofwarlabs.sc4j.engine.entity.EntityKind<E>);
   public boolean isCountingUnits();
+  public boolean isLocalPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public int getHookCount();
   public int getSystemCount();
   public int getTickPhaseCount();
@@ -2140,6 +2142,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTerrainLayer(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setCountingUnits(boolean);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setLocalPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, boolean);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setMapPopulator(org.fogofwarlabs.sc4j.engine.map.MapPopulator);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setMaps(org.fogofwarlabs.sc4j.engine.map.MapSource);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, int);
@@ -2708,6 +2711,7 @@ public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnBarrier {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.TurnExchange {
+  public int sendMissingTurns(int);
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn> exchange(int);
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport getTransport();
   public org.fogofwarlabs.sc4j.engine.lockstep.TurnExchange(org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport, org.fogofwarlabs.sc4j.engine.lockstep.TurnSource);
@@ -4681,6 +4685,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements 
   public int getStartTick();
   public int getTick();
   public int update(long);
+  public int update(long, java.util.function.BooleanSupplier);
   public long getSeekBudget();
   public org.fogofwarlabs.sc4j.engine.session.ReplayEnd getEnd();
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode getPauseMode();
@@ -4902,9 +4907,12 @@ public final class org.fogofwarlabs.sc4j.engine.simulation.TickEffects {
   public boolean submit(int, java.lang.Object, java.lang.Object, org.fogofwarlabs.sc4j.engine.simulation.TickEffect);
   public int getCancelledCount();
   public int getConfirmedTicks();
+  public int getDroppedCount();
   public int getPendingCount();
   public int getPlayedCount();
+  public int getQueuedCount();
   public int getSkippedCount();
+  public int play();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.simulation.TickHashListener {

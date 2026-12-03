@@ -185,12 +185,13 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange<A> impleme
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck<A> {
   public boolean isComplete(java.util.Collection<A>);
   public boolean isUnreachable(A);
+  public boolean setPeers(java.util.Collection<A>);
   public java.util.Set<A> findReachedPeers();
   public java.util.Set<A> getPeers();
+  public java.util.Set<A> getRefusedPeers();
   public org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck(org.fogofwarlabs.sc4j.net.PeerReachability<A>);
   public void disconnectPeers();
   public void removeReport(A);
-  public void setPeers(java.util.Collection<A>);
   public void setReport(A, java.util.Collection<A>);
 }
 

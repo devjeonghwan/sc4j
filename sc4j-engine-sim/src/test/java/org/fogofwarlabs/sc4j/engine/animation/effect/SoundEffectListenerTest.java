@@ -49,6 +49,10 @@ final class SoundEffectListenerTest {
         snapshot.capture(scenario.getGame());
         simulation.tick();
 
+        Assertions.assertEquals(List.of(), played, "the sound waits for the play step");
+
+        journal.play();
+
         Assertions.assertEquals(List.of("click " + UNIT_X + " " + UNIT_Y), played);
         Assertions.assertEquals(List.of(unit), sources, "the player gets the entity whose animation made the sound");
         Assertions.assertEquals(0, sounds.getCount());
@@ -56,6 +60,7 @@ final class SoundEffectListenerTest {
         simulation.restore(snapshot);
         simulation.tick();
         simulation.tick();
+        journal.play();
 
         Assertions.assertEquals(List.of("click " + UNIT_X + " " + UNIT_Y), played);
         Assertions.assertEquals(1, journal.getPlayedCount());

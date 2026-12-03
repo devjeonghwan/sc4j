@@ -208,12 +208,11 @@ final class RollbackSessionTest {
         List<RollbackGameScenario.Machine> machines = this.createMachines(new int[]{ROLLBACK_DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK});
         RollbackSession session = machines.get(0).getSession();
+        TickEffects effects = session.getSimulation().getEffects();
 
         session.getSimulation().addTickListener(new StateEffects(session));
-        RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine == 0 || round % SLOW_PERIOD == 0, () -> {
-        });
-
-        TickEffects effects = session.getSimulation().getEffects();
+        RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine == 0 || round % SLOW_PERIOD == 0, effects::play);
+        effects.play();
 
         Assertions.assertTrue(session.getStatistics().getRollbackCount() > 0);
         Assertions.assertTrue(effects.getSkippedCount() > 0);

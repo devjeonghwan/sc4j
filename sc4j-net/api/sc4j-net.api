@@ -212,9 +212,12 @@ public interface org.fogofwarlabs.sc4j.net.discovery.RoomJoin<A> {
 
 public final class org.fogofwarlabs.sc4j.net.discovery.RoomList<A> {
   public boolean isFailed();
+  public boolean isSearching();
   public boolean update();
   public java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A>> getRooms();
+  public long getSearchIntervalMillis();
   public org.fogofwarlabs.sc4j.net.discovery.RoomList(org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A>);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomList(org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A>, org.fogofwarlabs.sc4j.net.NetworkClock, long);
   public void refresh();
 }
 

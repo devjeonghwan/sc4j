@@ -57,7 +57,7 @@ public final class EngineSettings {
 
     private static final @NotNull IntegerSetting UI_SCALE_SETTING = new IntegerSetting("uiScale", UI_SCALE_TEXT, null, false, DEFAULT_UI_SCALE, null,
                                                                                       MINIMUM_UI_SCALE, MAXIMUM_UI_SCALE);
-    private static final @NotNull ChoiceSetting VSYNC_SETTING = new ChoiceSetting("vsync", VSYNC_TEXT, null, false, VSYNC_ON, null,
+    private static final @NotNull ChoiceSetting VSYNC_SETTING = new ChoiceSetting("vsync", VSYNC_TEXT, null, false, VSYNC_OFF, null,
                                                                                  List.of(VSYNC_OFF, VSYNC_ON, VSYNC_ADAPTIVE), false);
     private static final @NotNull ChoiceSetting WINDOW_MODE_SETTING = new ChoiceSetting("windowMode", WINDOW_MODE_TEXT, null, false, WINDOWED,
                                                                                        null, List.of(WINDOWED, BORDERLESS, FULLSCREEN), false);

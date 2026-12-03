@@ -394,18 +394,18 @@ final class SceneClientTest {
             HeadlessHostWindow window = (HeadlessHostWindow) display.getWindow();
 
             Assertions.assertEquals(1, client.getDisplayScale().getUserScale(), TOLERANCE);
-            Assertions.assertEquals(VsyncMode.ON, window.getVsync());
+            Assertions.assertEquals(VsyncMode.OFF, window.getVsync());
 
             settings.set(EngineSettings.UI_SCALE, 150);
             settings.set(EngineSettings.DOUBLE_PRESS_INTERVAL, DOUBLE_PRESS_INTERVAL);
-            display.setVsync(VsyncMode.OFF);
+            display.setVsync(VsyncMode.ON);
             display.setDisplayMode(DisplayMode.BORDERLESS);
             display.setWindowSize(1600, 900);
             display.setFrameLimit(FrameContext.GAME, GAME_FRAME_LIMIT);
 
             Assertions.assertEquals(1.5f, client.getDisplayScale().getUserScale(), TOLERANCE);
             Assertions.assertEquals(DOUBLE_PRESS_INTERVAL, client.getDoublePresses().getTimeLimit());
-            Assertions.assertEquals(VsyncMode.OFF, window.getVsync());
+            Assertions.assertEquals(VsyncMode.ON, window.getVsync());
             Assertions.assertEquals(DisplayMode.BORDERLESS, window.getDisplayMode());
             Assertions.assertEquals(1600, window.getWindowedWidth());
             Assertions.assertEquals(900, window.getWindowedHeight());

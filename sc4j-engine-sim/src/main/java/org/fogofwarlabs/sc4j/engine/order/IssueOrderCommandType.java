@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
@@ -15,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Issues or queues one order of a player's unit: the engine default command that carries a player's orders into the simulation. A mod
@@ -26,11 +31,13 @@ import java.io.IOException;
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the unit (eight bytes, {@link EntityRef#encode()}), the order type
  * index (two bytes), the flags (one byte: {@value #QUEUED_FLAG} for a queued order, {@value #POINT_FLAG} for a target with a point), the target
- * point (four bytes each, {@code 0} without one) and a reference to the target unit (eight bytes, {@link EntityRef#NONE} for none). Executing a
- * command resolves the references against the game's unit pool: a unit whose slot was freed or reused since or an order type index outside the
- * content does nothing; a stale target unit reference becomes no target unit. The game's player actions validate and give the order
- * ({@link PlayerActions#issueOrder}): a unit the issuing player does not own or an order the order system's validator refuses is refused; a
- * queued order is appended, any other replaces the unit's orders.
+ * point (four bytes each, {@code 0} without one), a reference to the target unit (eight bytes, {@link EntityRef#NONE} for none) and the content
+ * operand of the target ({@link OrderTarget#getOperand()}): the index of its kind among the content's kinds plus one ({@value #NO_OPERAND} for
+ * none) and its index in the kind (two bytes each, {@code 0} without one). Executing a command resolves the references against the game's unit
+ * pool: a unit whose slot was freed or reused since or an order type or operand index outside the content does nothing; a stale target unit
+ * reference becomes no target unit. The game's player actions validate and give the order with a request that names this command type
+ * ({@link PlayerActions#issueOrder}, {@link ActionRequest#ofCommand}): a unit the issuing player does not own or an order the order system's
+ * validator refuses is refused; a queued order is appended, any other replaces the unit's orders.
  * <p>
  * Determinism contract: executing a command changes only the ordered unit's orders, through the game's player actions.
  */
@@ -38,7 +45,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 27;
+    public static final int PAYLOAD_LENGTH = 31;
     /**
      * The flag bit of a queued order.
      */
@@ -47,6 +54,10 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      * The flag bit of a target with a point.
      */
     public static final int POINT_FLAG = 2;
+    /**
+     * The encoded operand kind of a target without operand; any other value is the index of the operand's kind plus one.
+     */
+    public static final int NO_OPERAND = 0;
 
     /**
      * The flag bits a command may set.
@@ -79,7 +90,8 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
 
 
     /**
-     * Creates an {@link IssueOrderCommand} instance that orders a unit, encoding the unit, the order type and the target for the game.
+     * Creates an {@link IssueOrderCommand} instance that orders a unit, encoding the unit, the order type and the target with its operand for the
+     * game.
      *
      * @param game      the game the unit belongs to
      * @param unit      the ordered unit
@@ -87,6 +99,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      * @param target    what the order is aimed at
      * @param queued    whether the order is queued after the unit's orders
      * @return the created {@link IssueOrderCommand} instance
+     * @throws IllegalArgumentException if the target carries an operand that is not registered in the game content
      */
     public @NotNull IssueOrderCommand create(@NotNull Game game, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
                                              boolean queued) {
@@ -95,8 +108,27 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         EntityRef<Unit> targetRef = targetUnit != null ? units.createRef(targetUnit) : null;
         boolean point = target.hasPoint();
 
+        ContentType operand = target.getOperand();
+        int operandKindIndex = TypeRegistry.NO_INDEX;
+        int operandIndex = 0;
+
+        if (operand != null) {
+            ContentDefinition definition = game.getContent().getDefinition();
+            ContentKind<?> kind = operand.getKind();
+            int kindIndex = definition.getKinds().indexOf(kind);
+            int typeIndex = kindIndex >= 0 ? definition.getTypes(kind).indexOf(operand) : TypeRegistry.NO_INDEX;
+
+            if (typeIndex == TypeRegistry.NO_INDEX) {
+                throw Exceptions.newIllegalArgumentException("The operand {0} is not registered in the game content.", operand);
+            }
+
+            operandKindIndex = kindIndex;
+            operandIndex     = typeIndex;
+        }
+
         return new IssueOrderCommand(units.createRef(unit), game.getContent().getTable(OrderType.KIND).indexOf(orderType),
                                      point, point ? target.getX() : 0, point ? target.getY() : 0, targetRef,
+                                     operandKindIndex, operandIndex,
                                      queued);
     }
 
@@ -115,6 +147,8 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         int targetX = input.readInt();
         int targetY = input.readInt();
         EntityRef<Unit> targetUnit = EntityRef.decode(input.readLong());
+        int operandKind = input.readUnsignedShort();
+        int operandIndex = input.readUnsignedShort();
 
         if ((flags & ~FLAG_MASK) != 0) {
             throw Exceptions.newIOException("Invalid flags of an order command: {0}", flags);
@@ -124,7 +158,16 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
             throw Exceptions.newIOException("The command names no unit.");
         }
 
-        return new IssueOrderCommand(unit, orderTypeIndex, (flags & POINT_FLAG) != 0, targetX, targetY, targetUnit, (flags & QUEUED_FLAG) != 0);
+        if (operandKind == NO_OPERAND && operandIndex != 0) {
+            throw Exceptions.newIOException("The command names an operand index without operand: {0}", operandIndex);
+        }
+
+        int operandKindIndex = operandKind == NO_OPERAND ? TypeRegistry.NO_INDEX : operandKind - 1;
+
+        return new IssueOrderCommand(unit, orderTypeIndex,
+                                     (flags & POINT_FLAG) != 0, targetX, targetY, targetUnit,
+                                     operandKindIndex, operandIndex,
+                                     (flags & QUEUED_FLAG) != 0);
     }
 
     /**
@@ -136,13 +179,16 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     @Override
     public void write(@NotNull IssueOrderCommand command, @NotNull CommandOutput output) {
         int flags = (command.isQueued() ? QUEUED_FLAG : 0) | (command.hasTargetPoint() ? POINT_FLAG : 0);
+        int operandKind = command.hasOperand() ? command.getOperandKindIndex() + 1 : NO_OPERAND;
 
         output.writeLong(command.getUnit().encode())
               .writeShort(command.getOrderTypeIndex())
               .writeByte(flags)
               .writeInt(command.getTargetX())
               .writeInt(command.getTargetY())
-              .writeLong(EntityRef.encode(command.getTargetUnit()));
+              .writeLong(EntityRef.encode(command.getTargetUnit()))
+              .writeShort(operandKind)
+              .writeShort(command.getOperandIndex());
     }
 
     /**
@@ -155,23 +201,44 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull IssueOrderCommand command) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
-        TypeRegistry<OrderType> orderTypes = game.getContent().getDefinition().getTypes(OrderType.KIND);
+        ContentDefinition definition = game.getContent().getDefinition();
+        TypeRegistry<OrderType> orderTypes = definition.getTypes(OrderType.KIND);
         Unit unit = units.resolve(command.getUnit());
 
         if (unit == null || command.getOrderTypeIndex() >= orderTypes.getCount()) {
             return;
         }
 
-        OrderType orderType = orderTypes.get(command.getOrderTypeIndex());
-        Unit targetUnit = units.resolve(command.getTargetUnit());
-        OrderTarget target;
+        ContentType operand = null;
 
-        if (command.hasTargetPoint()) {
-            target = OrderTarget.of(command.getTargetX(), command.getTargetY(), targetUnit);
-        } else {
-            target = targetUnit != null ? OrderTarget.ofUnit(targetUnit) : OrderTarget.NONE;
+        if (command.hasOperand()) {
+            List<ContentKind<?>> kinds = definition.getKinds();
+
+            if (command.getOperandKindIndex() >= kinds.size()) {
+                return;
+            }
+
+            TypeRegistry<?> operands = definition.getTypes(kinds.get(command.getOperandKindIndex()));
+
+            if (command.getOperandIndex() >= operands.getCount()) {
+                return;
+            }
+
+            operand = operands.get(command.getOperandIndex());
         }
 
-        game.getPlayerActions().issueOrder(player, unit, orderType, target, command.isQueued());
+        OrderType orderType = orderTypes.get(command.getOrderTypeIndex());
+        Unit targetUnit = units.resolve(command.getTargetUnit());
+        MutableOrderTarget target = new MutableOrderTarget();
+
+        if (command.hasTargetPoint()) {
+            target.set(command.getTargetX(), command.getTargetY(), targetUnit);
+        } else if (targetUnit != null) {
+            target.setUnit(targetUnit);
+        }
+
+        target.setOperand(operand);
+
+        game.getPlayerActions().issueOrder(ActionRequest.ofCommand(player, this), unit, orderType, target, command.isQueued());
     }
 }

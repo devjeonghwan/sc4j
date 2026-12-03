@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -33,23 +34,25 @@ final class StandardOrderValidatorTest {
     void target_kinds_decide_the_taken_targets_and_what_is_kept() {
         Game game = this.createGame();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
         StandardOrders types = StandardOrders.find(game.getContent().getDefinition(), "test");
         Unit unit = this.spawnScout(game, game.getPlayer(0));
         Unit other = this.spawnScout(game, game.getPlayer(1));
 
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.issue(unit, types.getAttack(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.issue(unit, types.getPatrol(), OrderTarget.NONE, false));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET,
+                              orders.issue(request, unit, types.getAttack(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.issue(request, unit, types.getPatrol(), OrderTarget.NONE, false));
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, types.getPatrol(), OrderTarget.ofUnit(other), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, types.getPatrol(), OrderTarget.ofUnit(other), false));
         Assertions.assertNull(orders.getOrderTargetUnit(unit), "a point order drops the unit");
         Assertions.assertEquals(other.getPositionX(), orders.getOrderTargetX(unit));
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, types.getStop(), OrderTarget.of(TARGET_X, TARGET_Y, other), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, types.getStop(), OrderTarget.of(TARGET_X, TARGET_Y, other), false));
         Assertions.assertNull(orders.getOrderTargetUnit(unit), "an order without target drops it");
         Assertions.assertEquals(unit.getPositionX(), orders.getOrderTargetX(unit));
         Assertions.assertEquals(unit.getPositionY(), orders.getOrderTargetY(unit));
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, types.getMove(), OrderTarget.of(TARGET_X, TARGET_Y, other), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, types.getMove(), OrderTarget.of(TARGET_X, TARGET_Y, other), false));
         Assertions.assertSame(other, orders.getOrderTargetUnit(unit));
         Assertions.assertEquals(TARGET_X, orders.getOrderTargetX(unit));
     }
@@ -58,6 +61,7 @@ final class StandardOrderValidatorTest {
     void queueable_and_interruptible_rule_the_queue_and_the_current_order() {
         Game game = this.createGame();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
         StandardOrders types = StandardOrders.find(game.getContent().getDefinition(), "test");
         TypeTable<OrderType> table = game.getContent().getTable(OrderType.KIND);
         Unit unit = this.spawnScout(game, game.getPlayer(0));
@@ -65,14 +69,14 @@ final class StandardOrderValidatorTest {
         table.set(OrderProperties.QUEUEABLE, types.getPatrol(), false);
         table.set(OrderProperties.INTERRUPTIBLE, types.getMove(), false);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, types.getMove(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
-        Assertions.assertSame(ActionVerdict.BUSY, orders.issue(unit, types.getStop(), OrderTarget.NONE, false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, types.getMove(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
+        Assertions.assertSame(ActionVerdict.BUSY, orders.issue(request, unit, types.getStop(), OrderTarget.NONE, false));
         Assertions.assertSame(types.getMove(), orders.getOrderType(unit));
 
-        Assertions.assertSame(ActionVerdict.NOT_QUEUEABLE, orders.issue(unit, types.getPatrol(), OrderTarget.ofPoint(UNIT_X, UNIT_Y), true));
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, types.getStop(), OrderTarget.NONE, true));
+        Assertions.assertSame(ActionVerdict.NOT_QUEUEABLE, orders.issue(request, unit, types.getPatrol(), OrderTarget.ofPoint(UNIT_X, UNIT_Y), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, types.getStop(), OrderTarget.NONE, true));
         Assertions.assertEquals(1, orders.getQueuedOrderCount(unit));
-        Assertions.assertSame(ActionVerdict.BUSY, orders.checkOrder(unit, types.getPatrol(), OrderTarget.ofPoint(UNIT_X, UNIT_Y), false));
+        Assertions.assertSame(ActionVerdict.BUSY, orders.checkOrder(request, unit, types.getPatrol(), OrderTarget.ofPoint(UNIT_X, UNIT_Y), false));
     }
 
     private @NotNull Game createGame() {

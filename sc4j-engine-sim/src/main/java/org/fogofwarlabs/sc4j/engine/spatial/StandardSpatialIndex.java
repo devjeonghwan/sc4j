@@ -225,14 +225,14 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     /**
      * Called when a unit in the game has a new type, for example one that morphs into another.
      * <p>
-     * Removes the unit and inserts it with the bounds of its new type.
+     * Removes the unit and inserts it with the bounds of its new type, the bounds of a unit without type for no type.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before
+     * @param unit         the unit with its new type, or with no type
+     * @param previousType the type the unit had before, or {@code null} if it had none
      * @throws IllegalStateException if the system is not attached or the index does not hold the unit
      */
     @Override
-    public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
         this.remove(unit);
         this.insert(unit);
     }

@@ -58,9 +58,10 @@ import java.util.Set;
  * ({@link TerrainLayerKey#TILE}), which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li>
  * <li>{@code neutralSlot}: the player slot that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
  * <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li> <li>{@code units}: preplaced units, objects with {@code type},
- * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount},
- * {@code x}, {@code y}, preplaced units of the neutral slot that come before the {@code units}.</li> <li>{@code locations}: objects with
- * {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (world units, inclusive), read as {@link RectangleRegion}s.</li>
+ * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount}
+ * ({@code 0} or more, {@code 0} for an emptied container that keeps its kind), {@code x}, {@code y}, preplaced units of the neutral slot that come
+ * before the {@code units}.</li> <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom}
+ * (world units, inclusive), read as {@link RectangleRegion}s.</li>
  * <li>{@code victory}:
  * {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of {@link StandardTriggerUtils} that come before the
  * map's own.</li> <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property
@@ -345,8 +346,8 @@ public final class JsonMapLoader implements MapLoader {
             ResourceKind kind = this.findResourceKind(element.getText("kind"), element.getLocation("kind"));
             int amount = element.getInt("amount");
 
-            if (amount < 1) {
-                throw Exceptions.newIOException("{0}: the amount {1} is below 1.", element.getLocation("amount"), amount);
+            if (amount < 0) {
+                throw Exceptions.newIOException("{0}: the amount {1} is negative.", element.getLocation("amount"), amount);
             }
 
             requireOnMap(element, topology);

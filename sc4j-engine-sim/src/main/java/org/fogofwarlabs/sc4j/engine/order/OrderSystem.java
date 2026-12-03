@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -19,13 +21,17 @@ import org.jetbrains.annotations.Nullable;
  * production and construction move a unit to its next order by their own rules ({@link #assignOrder}); what an order does is the
  * {@link OrderBehavior} the mod registers per order type in the order system's {@link OrderRegistry}.
  * <p>
- * An order is aimed at an {@link OrderTarget}: nothing, a point, a unit, or both. {@link #issue} and {@link #checkOrder} run the system's
- * {@link OrderValidator} (the requirement to issue the order, whether it may be queued, whether the current order may be interrupted, whether the
- * target has what the order type's {@link OrderProperties#TARGET_KIND} needs), so every caller is refused by the same rules.
+ * An order is aimed at an {@link OrderTarget}: nothing, a point, a unit, or both, with the content operand the order works with if it has one.
+ * {@link #issue} and {@link #checkOrder} take the request of the order ({@link ActionRequest}: the issuing player, the command that carries it and
+ * whether it is a preview) and run the system's {@link OrderValidator} with it (the requirement to issue the order, whether it may be queued,
+ * whether the current order may be interrupted, whether the target has what the order type's {@link OrderProperties#TARGET_KIND} needs), so every
+ * caller is refused by the same rules. An order the game's rules choose for a unit ({@link #assignOrder}) is not checked: the trusted path of
+ * behaviors, systems and computer players.
  * <p>
  * The order state of a unit is kept by the order system, in unit columns it declares: the current order type ({@link #getOrderType}), its
- * target point and target unit, and the queue of the orders that follow it ({@link #getQueuedOrderCount}). The system keeps of a target what the
- * order type's target kind takes; positions are world units. The engine default is
+ * target point and target unit, its operand ({@link #findOrderOperand}), and the queue of the orders that follow it
+ * ({@link #getQueuedOrderCount}). The system keeps of a target what the order type's target kind takes; positions are world units. The engine
+ * default is
  * {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}, under which no unit takes an order. The system is the tick phase
  * the mod lists where the units' orders run.
  * <p>
@@ -81,6 +87,19 @@ public interface OrderSystem extends GameSystem {
     @Nullable Unit getOrderTargetUnit(@NotNull Unit unit);
 
     /**
+     * Finds the content operand of a unit's current order, such as the building type of a build order ({@link OrderTarget#getOperand()}), so a
+     * behavior reads the operand of the order it runs.
+     * <p>
+     * The default returns {@code null}: a system that keeps no operand of its orders.
+     *
+     * @param unit the unit
+     * @return the operand, or {@code null} if the current order has none or the system keeps no operand
+     */
+    default @Nullable ContentType findOrderOperand(@NotNull Unit unit) {
+        return null;
+    }
+
+    /**
      * Moves the target point of a unit's current order, for a behavior that retargets its order.
      *
      * @param unit    the unit
@@ -109,25 +128,30 @@ public interface OrderSystem extends GameSystem {
     /**
      * Checks whether a unit may take an order now, by the system's {@link OrderValidator}, without giving it.
      *
+     * @param request   the request of the order, handed to the validator as it is
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order would be appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, else why not
      */
-    @NotNull ActionVerdict checkOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued);
+    @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                      boolean queued);
 
     /**
      * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
-     * {@code queued} is appended after them.
+     * {@code queued} is appended after them. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      *
+     * @param request   the request of the order
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
+     *         order is left, else why not
      */
-    @NotNull ActionVerdict issue(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued);
+    @NotNull ActionVerdict issue(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                 boolean queued);
 
     /**
      * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order

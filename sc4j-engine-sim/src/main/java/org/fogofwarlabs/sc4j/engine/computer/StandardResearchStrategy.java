@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
@@ -68,17 +69,17 @@ public final class StandardResearchStrategy implements ResearchStrategy {
 
     private boolean startResearch(@NotNull ComputerContext context, @NotNull Unit producer) {
         PlayerActions actions = context.getActions();
-        Player player = context.getPlayer();
+        ActionRequest request = context.getRequest();
 
         for (TechType tech : this.techs) {
-            if (actions.checkResearch(player, producer, tech).isAllowed()) {
-                return actions.research(player, producer, tech).isAllowed();
+            if (actions.checkResearch(request, producer, tech).isAllowed()) {
+                return actions.research(request, producer, tech).isAllowed();
             }
         }
 
         for (UpgradeType upgrade : this.upgrades) {
-            if (actions.checkUpgrade(player, producer, upgrade).isAllowed()) {
-                return actions.upgrade(player, producer, upgrade).isAllowed();
+            if (actions.checkUpgrade(request, producer, upgrade).isAllowed()) {
+                return actions.upgrade(request, producer, upgrade).isAllowed();
             }
         }
 

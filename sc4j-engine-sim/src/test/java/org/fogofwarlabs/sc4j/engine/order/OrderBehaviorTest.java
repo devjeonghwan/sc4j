@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
@@ -55,12 +56,13 @@ final class OrderBehaviorTest {
         Game game = this.createGame();
         MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
         Unit unit = this.createUnit(game, 20, 20);
 
         Assertions.assertEquals(List.of("idle"), this.starts);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(150, 60), false));
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(150, 140), true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.move, OrderTarget.ofPoint(150, 60), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.move, OrderTarget.ofPoint(150, 140), true));
 
         Assertions.assertEquals(List.of("idle"), this.starts);
         Assertions.assertEquals(150, motion.getMovementDestinationX(unit));
@@ -80,16 +82,17 @@ final class OrderBehaviorTest {
         Game game = this.createGame();
         MotionState motion = game.getSystem(MovementSystem.KEY).getMotionState();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
         Simulation simulation = new Simulation(game);
         Unit unit = this.createUnit(game, 20, 20);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(300, 20), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.move, OrderTarget.ofPoint(300, 20), false));
 
         this.runTicks(game, 20);
 
         Assertions.assertTrue(motion.getCurrentSpeed(unit) > 0);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.stop, OrderTarget.ofPoint(0, 0), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.stop, OrderTarget.ofPoint(0, 0), false));
 
         simulation.tick();
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
@@ -30,9 +31,11 @@ import java.util.List;
 
 /**
  * Carries what the strategies of one computer player read and act through: the game, the player, the settings, the player actions (the one
- * validated way to act, as for a player's commands), the systems the strategies read, the unit types of the player's faction, and what the
- * player knows. The controller creates one per computer player and refreshes it before every decision ({@link #refresh}): the count of the
- * player's units per type and the base.
+ * validated way to act, as for a player's commands) with the player's request, the systems the strategies read, the unit types of the player's
+ * faction, and what the player knows. The request names no command ({@link ActionRequest#of}), so a game's rules tell a computer player's action
+ * from a command; an order the strategy chooses for its own unit outside the rules of the commands takes the trusted path
+ * ({@link PlayerActions#assignOrder}). The controller creates one per computer player and refreshes it before every decision ({@link #refresh}):
+ * the count of the player's units per type and the base.
  * <p>
  * The faction of the player's setup slot names the worker, the town hall and the capacity provider ({@link FactionProperties}); every other
  * structure type ({@link UnitTag#STRUCTURE}) of the faction is a production building, and every other unit type of the faction with a weapon
@@ -45,6 +48,7 @@ public final class ComputerContext {
     private final @NotNull Game game;
     private final @NotNull Player player;
     private final @NotNull ComputerSettings settings;
+    private final @NotNull ActionRequest request;
 
     private final @NotNull PlayerActions actions;
     private final @NotNull OrderSystem orders;
@@ -75,7 +79,8 @@ public final class ComputerContext {
      * @param game     the game
      * @param player   the player
      * @param settings the settings of the computer player
-     * @throws IllegalStateException if the game has no harvest system
+     * @throws IllegalArgumentException if the player is not a player of the game
+     * @throws IllegalStateException    if the game has no harvest system
      */
     public ComputerContext(@NotNull Game game, @NotNull Player player, @NotNull ComputerSettings settings) {
         PlayerSlot slot = game.findSlot(player);
@@ -91,6 +96,7 @@ public final class ComputerContext {
         this.game     = game;
         this.player   = player;
         this.settings = settings;
+        this.request  = game.getPlayerActions().getRequest(player);
 
         this.actions      = game.getPlayerActions();
         this.orders       = game.getSystem(OrderSystem.KEY);
@@ -142,6 +148,13 @@ public final class ComputerContext {
      */
     public @NotNull ComputerSettings getSettings() {
         return this.settings;
+    }
+
+    /**
+     * @return the request the strategies act with: the player's, without command; its preview ({@link ActionRequest#getPreview()}) only checks
+     */
+    public @NotNull ActionRequest getRequest() {
+        return this.request;
     }
 
     /**
@@ -362,6 +375,6 @@ public final class ComputerContext {
      * @return {@code true} if the producer may train the type now without waiting, {@code false} otherwise
      */
     public boolean canTrain(@NotNull UnitType type, @NotNull Unit producer) {
-        return this.actions.checkTraining(this.player, producer, type).isAllowed() && this.production.checkWaiting(producer, type).isAllowed();
+        return this.actions.checkTraining(this.request, producer, type).isAllowed() && this.production.checkWaiting(producer, type).isAllowed();
     }
 }

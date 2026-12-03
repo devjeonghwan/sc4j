@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
@@ -33,7 +35,7 @@ public final class ResearchAction implements CommandAction {
      * @return the created {@link ResearchAction} instance
      */
     public static @NotNull ResearchAction ofTech(@NotNull Game game, @NotNull ResearchTechCommandType commandType, @NotNull TechType tech) {
-        return new ResearchAction(game, tech, commandType, tech, null, null, null);
+        return new ResearchAction(game, tech, commandType, commandType, tech, null, null, null);
     }
 
     /**
@@ -47,7 +49,7 @@ public final class ResearchAction implements CommandAction {
      */
     public static @NotNull ResearchAction ofUpgrade(@NotNull Game game, @NotNull ResearchUpgradeCommandType commandType, @NotNull UpgradeType upgrade,
                                                     @NotNull Player player) {
-        return new ResearchAction(game, upgrade, null, null, commandType, upgrade, player);
+        return new ResearchAction(game, upgrade, commandType, null, null, commandType, upgrade, player);
     }
 
 
@@ -60,11 +62,12 @@ public final class ResearchAction implements CommandAction {
     private final @Nullable Player upgradePlayer;
 
     private final @NotNull PlayerActions actions;
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ResearchSystem research;
     private final @NotNull ActorCheckUtils.ActorCheck check;
 
     private ResearchAction(@NotNull Game game,
-                           @NotNull ContentType researchedType,
+                           @NotNull ContentType researchedType, @NotNull CommandType<?> commandType,
                            @Nullable ResearchTechCommandType techCommandType, @Nullable TechType tech,
                            @Nullable ResearchUpgradeCommandType upgradeCommandType, @Nullable UpgradeType upgrade, @Nullable Player upgradePlayer) {
         this.game               = game;
@@ -75,9 +78,10 @@ public final class ResearchAction implements CommandAction {
         this.upgrade            = upgrade;
         this.upgradePlayer      = upgradePlayer;
 
-        this.actions  = game.getPlayerActions();
-        this.research = game.getSystem(ResearchSystem.KEY);
-        this.check    = this::checkResearch;
+        this.actions        = game.getPlayerActions();
+        this.commandRequest = new CommandRequest(commandType);
+        this.research       = game.getSystem(ResearchSystem.KEY);
+        this.check          = this::checkResearch;
     }
 
     /**
@@ -177,11 +181,12 @@ public final class ResearchAction implements CommandAction {
     private @NotNull ActionVerdict checkResearch(@NotNull Player player, @NotNull Unit unit) {
         TechType researchedTech = this.tech;
         UpgradeType researchedUpgrade = this.upgrade;
+        ActionRequest request = this.commandRequest.getPreview(player);
 
         if (researchedTech != null) {
-            return this.actions.checkResearch(player, unit, researchedTech);
+            return this.actions.checkResearch(request, unit, researchedTech);
         }
 
-        return researchedUpgrade != null ? this.actions.checkUpgrade(player, unit, researchedUpgrade) : ActionVerdict.UNSUPPORTED;
+        return researchedUpgrade != null ? this.actions.checkUpgrade(request, unit, researchedUpgrade) : ActionVerdict.UNSUPPORTED;
     }
 }

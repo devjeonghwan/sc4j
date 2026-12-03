@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
@@ -9,7 +10,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the engine map model: copied start locations and preplaced units, and the typed map data.
+ * Tests the engine map model: copied start locations and preplaced units, the typed map data, and the resources of a preplaced unit.
  */
 final class MapModelTest {
     private static final @NotNull MapDataKey<String> TRIGGERS = MapDataKey.of("test:triggers", String.class);
@@ -44,5 +45,20 @@ final class MapModelTest {
         Assertions.assertNull(model.find(MISSING));
         Assertions.assertThrows(IllegalStateException.class, () -> model.get(MISSING));
         Assertions.assertThrows(UnsupportedOperationException.class, () -> model.getStartLocations().clear());
+    }
+
+    @Test
+    void preplaced_unit_takes_an_emptied_container_and_refuses_amounts_that_do_not_fit_the_kind() {
+        UnitType mine = new UnitType(ContentId.of("test", "mine"));
+        ResourceKind gold = new ResourceKind(ContentId.of("test", "gold"));
+        PreplacedUnit emptied = new PreplacedUnit(mine, 0, 48, 48, gold, 0);
+        PreplacedUnit typeDefault = new PreplacedUnit(mine, 0, 48, 48);
+
+        Assertions.assertSame(gold, emptied.getResourceKind());
+        Assertions.assertEquals(0, emptied.getResourceAmount());
+        Assertions.assertNull(typeDefault.getResourceKind(), "no kind leaves the resources to the type");
+        Assertions.assertEquals(0, typeDefault.getResourceAmount());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new PreplacedUnit(mine, 0, 48, 48, gold, -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new PreplacedUnit(mine, 0, 48, 48, null, 1));
     }
 }

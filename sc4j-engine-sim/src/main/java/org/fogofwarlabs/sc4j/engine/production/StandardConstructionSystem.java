@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
@@ -45,8 +46,10 @@ import java.util.function.Function;
  * A worker may construct a type ({@link #checkConstruction(Unit, UnitType)}) when it has an owner and is complete, the type is a structure
  * ({@link UnitTag#STRUCTURE}), the game's requirement system allows {@link RequirementAction#BUILD_UNIT} for the owner with the worker as actor, and
  * the owner can pay the type's cost and has the capacity it uses; the checks and the payment are the game's {@link ProductionRules}. An ordered
- * worker ({@link #orderConstruction}) gets the build order of the settings on the site, and the type becomes its construction type; its behavior
- * places the building ({@link #placeBuilding}) when it reaches the site and the check still holds with the site's verdict of the placement rules.
+ * worker ({@link #orderConstruction}) gets the build order of the settings on the site, its target carrying the type as operand, and the type
+ * becomes its construction type; the order checks the site only when the settings say so ({@link Builder#setSiteCheckedOnOrder}). The system
+ * carries out the build-order steps itself ({@link ConstructionSteps}): its behavior places the building ({@link #placeBuilding}) when it reaches
+ * the site and the check still holds with the site's verdict of the placement rules.
  * The cost is spent then, and the building is spawned there and stands under construction ({@link UnitLifecycle#beginConstruction}) for its build
  * time with a share of its full hit points ({@link CombatSystem#getMaximumHitPoints}; {@link Builder#setConstructionStartPercent}, the full hit
  * points unless the mod sets a share) that grows each tick to the full hit points. When the time has passed it is completed
@@ -58,7 +61,7 @@ import java.util.function.Function;
  * Determinism contract: the phase visits the units under construction in unit slot order; the system draws no random value and allocates nothing
  * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardConstructionSystem implements ConstructionSystem, UnitLifecycleListener, TickPhase {
+public final class StandardConstructionSystem implements ConstructionSystem, ConstructionSteps, UnitLifecycleListener, TickPhase {
     /**
      * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
      */
@@ -95,16 +98,19 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
      */
     public static final class Builder {
         private @Nullable OrderType buildOrder;
+        private boolean siteCheckedOnOrder;
         private int constructionRefundPercent;
         private int constructionStartPercent;
         private @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
 
         /**
-         * Creates a {@link Builder} instance without build order, with the neutral shares: a cancelled construction refunds the whole cost, and a
-         * building starts its construction with its full hit points; buildings stand by {@link StandardPlacementRules}.
+         * Creates a {@link Builder} instance without build order, whose order leaves the site to the worker's arrival, with the neutral shares: a
+         * cancelled construction refunds the whole cost, and a building starts its construction with its full hit points; buildings stand by
+         * {@link StandardPlacementRules}.
          */
         public Builder() {
             this.buildOrder                = null;
+            this.siteCheckedOnOrder        = false;
             this.constructionRefundPercent = PERCENT;
             this.constructionStartPercent  = PERCENT;
             this.placementRulesFactory     = StandardPlacementRules::new;
@@ -118,6 +124,20 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
          */
         public @NotNull Builder setBuildOrder(@Nullable OrderType buildOrder) {
             this.buildOrder = buildOrder;
+
+            return this;
+        }
+
+        /**
+         * Sets whether an order to construct checks the site ({@link StandardConstructionSystem#isSiteCheckedOnOrder()}): with {@code true} the
+         * order is refused at a site the building cannot stand on now; with {@code false} the site is checked only when the worker places the
+         * building.
+         *
+         * @param siteCheckedOnOrder whether the order checks the site
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setSiteCheckedOnOrder(boolean siteCheckedOnOrder) {
+            this.siteCheckedOnOrder = siteCheckedOnOrder;
 
             return this;
         }
@@ -181,6 +201,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     }
 
     private final @Nullable OrderType buildOrder;
+    private final boolean siteCheckedOnOrder;
     private final int constructionRefundPercent;
     private final int constructionStartPercent;
     private final @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
@@ -202,6 +223,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
 
     private StandardConstructionSystem(@NotNull Builder builder) {
         this.buildOrder                = builder.buildOrder;
+        this.siteCheckedOnOrder        = builder.siteCheckedOnOrder;
         this.constructionRefundPercent = builder.constructionRefundPercent;
         this.constructionStartPercent  = builder.constructionStartPercent;
         this.placementRulesFactory     = builder.placementRulesFactory;
@@ -302,6 +324,28 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
         return requireAttached(this.rules).getCost(type);
     }
 
+    /**
+     * Tells whether an order to construct checks the site, as the settings say ({@link Builder#setSiteCheckedOnOrder}).
+     *
+     * @return {@code true} if the order checks the site, {@code false} if the site is checked when the worker places the building
+     */
+    @Override
+    public boolean isSiteCheckedOnOrder() {
+        return this.siteCheckedOnOrder;
+    }
+
+    /**
+     * Finds the steps of a worker's build order this system carries out.
+     * <p>
+     * The standard system carries out every step itself.
+     *
+     * @return this system
+     */
+    @Override
+    public @NotNull ConstructionSteps findSteps() {
+        return this;
+    }
+
 
     /**
      * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
@@ -392,7 +436,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
 
     /**
      * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
-     * placement rules, as {@link #placeBuilding} checks it.
+     * placement rules with the worker as the builder of the site, as the placement of the building checks it ({@link ConstructionSteps}).
      * <p>
      * The worker is the builder of the site's check, so it does not block its own site unless it is an obstacle.
      *
@@ -437,37 +481,40 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}): the worker goes there and
-     * places the building; the cost is spent when the building is placed.
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
+     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
+     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
+     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * The worker is given the build order of the settings ({@link Builder#setBuildOrder}) on the site through the order system, which checks it
      * ({@link OrderSystem#issue}), and the type becomes its construction type; without a build order nothing is constructed.
      *
-     * @param worker the worker
-     * @param type   the building type
-     * @param x      the x coordinate of the site's center
-     * @param y      the y coordinate of the site's center
-     * @return {@link ActionVerdict#ALLOWED} if the worker got the order, else why not ({@link ActionVerdict#UNSUPPORTED} without build order, the
-     *         verdict of the order system for a refused order), and nothing changed
+     * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param worker  the worker
+     * @param type    the building type
+     * @param x       the x coordinate of the site's center
+     * @param y       the y coordinate of the site's center
+     * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not
+     *         ({@link ActionVerdict#UNSUPPORTED} without build order, the verdict of the order system for a refused order), and nothing changed
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @NotNull ActionVerdict orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
         OrderType order = this.buildOrder;
 
         if (order == null) {
             return ActionVerdict.UNSUPPORTED;
         }
 
-        ActionVerdict verdict = this.checkConstruction(worker, type);
+        ActionVerdict verdict = this.siteCheckedOnOrder ? this.checkConstruction(worker, type, x, y) : this.checkConstruction(worker, type);
 
         if (!verdict.isAllowed()) {
             return verdict;
         }
 
-        ActionVerdict ordered = requireAttached(this.orders).issue(worker, order, this.siteTarget.setPoint(x, y), false);
+        ActionVerdict ordered = requireAttached(this.orders).issue(request, worker, order, this.siteTarget.setPoint(x, y).setOperand(type), false);
 
-        if (!ordered.isAllowed()) {
+        if (!ordered.isAllowed() || request.isPreview()) {
             return ordered;
         }
 
@@ -478,8 +525,9 @@ public final class StandardConstructionSystem implements ConstructionSystem, Uni
     }
 
     /**
-     * Places a building under construction for a worker's owner at a site after checking it ({@link #checkConstruction(Unit, UnitType, int, int)})
-     * and spending its cost; the step of the worker's build order that reached the site.
+     * Places a building under construction for a worker's owner at a site after checking it
+     * ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)}) and spending its cost; the step of the worker's build order that
+     * reached the site.
      * <p>
      * The building stands under construction with the start share of its hit points, as the class description says; a unit pool without a free
      * slot gives the cost back.

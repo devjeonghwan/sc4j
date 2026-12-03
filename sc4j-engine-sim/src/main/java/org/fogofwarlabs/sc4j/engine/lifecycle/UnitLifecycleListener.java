@@ -62,11 +62,12 @@ public interface UnitLifecycleListener {
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
+     * ({@link UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      *
      * @param unit         the unit with its new type
-     * @param previousType the type the unit had before
+     * @param previousType the type the unit had before, or {@code null} if it had none
      */
-    default void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+    default void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
     }
 }

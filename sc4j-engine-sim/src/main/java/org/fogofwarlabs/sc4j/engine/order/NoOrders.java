@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -115,29 +116,33 @@ public final class NoOrders implements OrderSystem, TickPhase {
     /**
      * Checks whether a unit may take an order now, by the system's {@link OrderValidator}, without giving it.
      *
+     * @param request   the request of the order, handed to the validator as it is
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order would be appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#UNSUPPORTED}: no unit takes an order
      */
     @Override
-    public @NotNull ActionVerdict checkOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+    public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
+                                             @NotNull OrderTarget target, boolean queued) {
         return ActionVerdict.UNSUPPORTED;
     }
 
     /**
      * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
-     * {@code queued} is appended after them.
+     * {@code queued} is appended after them. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      *
+     * @param request   the request of the order
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#UNSUPPORTED}: no unit takes an order
      */
     @Override
-    public @NotNull ActionVerdict issue(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+    public @NotNull ActionVerdict issue(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                       boolean queued) {
         return ActionVerdict.UNSUPPORTED;
     }
 

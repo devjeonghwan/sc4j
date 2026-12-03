@@ -63,7 +63,7 @@ public final class StandardEconomyStrategy implements EconomyStrategy {
                 return;
             }
 
-            context.getActions().issueOrder(player, unit, context.getSettings().getGatherOrder(),
+            context.getActions().issueOrder(context.getRequest(), unit, context.getSettings().getGatherOrder(),
                                             context.getScratchTarget().set(container.getPositionX(), container.getPositionY(), container), false);
         }
     }
@@ -73,7 +73,7 @@ public final class StandardEconomyStrategy implements EconomyStrategy {
 
         if (worker != null && context.getCount(worker) < context.getSettings().getWorkerTarget() &&
             context.getProduction().getQueueLength(base) < QUEUE_TARGET && context.canTrain(worker, base)) {
-            context.getActions().train(context.getPlayer(), base, worker);
+            context.getActions().train(context.getRequest(), base, worker);
         }
     }
 }

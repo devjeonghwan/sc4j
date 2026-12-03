@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
@@ -129,6 +130,8 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
             return;
         }
 
-        game.getPlayerActions().build(player, worker, unitTypes.get(command.getBuildingTypeIndex()), command.getSiteX(), command.getSiteY());
+        UnitType type = unitTypes.get(command.getBuildingTypeIndex());
+
+        game.getPlayerActions().build(ActionRequest.ofCommand(player, this), worker, type, command.getSiteX(), command.getSiteY());
     }
 }

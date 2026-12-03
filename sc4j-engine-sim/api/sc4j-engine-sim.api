@@ -1,3 +1,13 @@
+public final class org.fogofwarlabs.sc4j.engine.action.ActionRequest {
+  public boolean isPreview();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.action.ActionRequest getPreview();
+  public org.fogofwarlabs.sc4j.engine.command.CommandType<?> findCommand();
+  public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
+  public static org.fogofwarlabs.sc4j.engine.action.ActionRequest of(org.fogofwarlabs.sc4j.engine.player.Player);
+  public static org.fogofwarlabs.sc4j.engine.action.ActionRequest ofCommand(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandType<?>);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict {
   public boolean isAllowed();
   public boolean isAttainable();
@@ -38,28 +48,42 @@ public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason exte
   public static org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.action.GroupVerdicts {
+  public int getAllowedCount();
+  public int getCount();
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict getVerdict(int);
+  public org.fogofwarlabs.sc4j.engine.action.GroupVerdicts();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType findOrderType(int);
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit(int);
+  public void clear();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.action.PlayerActions {
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.TechType> getResearchOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getConstructionOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getTrainingOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType> getUpgradeOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict build(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancel(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelResearch(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkResearch(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkTraining(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkUpgrade(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueOrder(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict research(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict setRallyPoint(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict setRallyTarget(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict surrender(org.fogofwarlabs.sc4j.engine.player.Player);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict train(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict upgrade(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionRequest getRequest(org.fogofwarlabs.sc4j.engine.player.Player);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict assignOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict build(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancel(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelResearch(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkResearch(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkTraining(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkUpgrade(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueGroupOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean, org.fogofwarlabs.sc4j.engine.action.GroupVerdicts);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueGroupOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean, org.fogofwarlabs.sc4j.engine.order.OrderResolver, org.fogofwarlabs.sc4j.engine.action.GroupVerdicts);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict research(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict setRallyPoint(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict setRallyTarget(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict surrender(org.fogofwarlabs.sc4j.engine.action.ActionRequest);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict train(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict upgrade(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
   public org.fogofwarlabs.sc4j.engine.action.PlayerActions(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
@@ -793,6 +817,7 @@ public final class org.fogofwarlabs.sc4j.engine.computer.ComputerContext {
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityKinds();
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getFightingTypes();
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getProductionTypes();
+  public org.fogofwarlabs.sc4j.engine.action.ActionRequest getRequest();
   public org.fogofwarlabs.sc4j.engine.action.PlayerActions getActions();
   public org.fogofwarlabs.sc4j.engine.computer.ComputerContext(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.computer.ComputerSettings);
   public org.fogofwarlabs.sc4j.engine.computer.ComputerSettings getSettings();
@@ -1660,9 +1685,7 @@ public final class org.fogofwarlabs.sc4j.engine.economy.GatherBehavior implement
 }
 
 public interface org.fogofwarlabs.sc4j.engine.economy.HarvestSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
-  public abstract boolean gather(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract boolean isInReach(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract int deliver(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getCarriedAmount(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getResourceAmount(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getCarriedKind(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -1670,9 +1693,16 @@ public interface org.fogofwarlabs.sc4j.engine.economy.HarvestSystem extends org.
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findDropOff(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findResourceContainer(org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int, int, int);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit getGatherTarget(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract void setGatherTarget(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void setResources(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int);
+  public default org.fogofwarlabs.sc4j.engine.economy.HarvestTrips findTrips();
+  public default org.fogofwarlabs.sc4j.engine.economy.HarvestTrips requireTrips();
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.economy.HarvestSystem> KEY;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.economy.HarvestTrips {
+  public abstract boolean gather(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int deliver(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract void setGatherTarget(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.economy.ReturnResourcesBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
@@ -1707,7 +1737,7 @@ public final class org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem im
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem implements org.fogofwarlabs.sc4j.engine.economy.HarvestSystem,org.fogofwarlabs.sc4j.engine.collision.BlockingHook {
+public final class org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem implements org.fogofwarlabs.sc4j.engine.economy.HarvestSystem,org.fogofwarlabs.sc4j.engine.economy.HarvestTrips,org.fogofwarlabs.sc4j.engine.collision.BlockingHook {
   public boolean gather(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isInReach(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int deliver(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -1716,6 +1746,7 @@ public final class org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem im
   public org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer answerBlocking(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getCarriedKind(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.economy.HarvestTrips findTrips();
   public org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem(int);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findDropOff(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findResourceContainer(org.fogofwarlabs.sc4j.engine.content.type.ResourceKind, int, int, int);
@@ -3250,14 +3281,17 @@ public final class org.fogofwarlabs.sc4j.engine.order.GroupArrival {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand {
+  public boolean hasOperand();
   public boolean hasTargetPoint();
   public boolean isQueued();
+  public int getOperandIndex();
+  public int getOperandKindIndex();
   public int getOrderTypeIndex();
   public int getTargetX();
   public int getTargetY();
   public org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit> getTargetUnit();
   public org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnit();
-  public org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand(org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit>, int, boolean, int, int, org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit>, boolean);
+  public org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand(org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit>, int, boolean, int, int, org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit>, int, int, boolean);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType implements org.fogofwarlabs.sc4j.engine.command.CommandType<org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand> {
@@ -3266,7 +3300,8 @@ public final class org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType impl
   public org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand create(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
   public org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand read(org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType(int);
-  public static final int PAYLOAD_LENGTH = 27;
+  public static final int NO_OPERAND = 0;
+  public static final int PAYLOAD_LENGTH = 31;
   public static final int POINT_FLAG = 2;
   public static final int QUEUED_FLAG = 1;
   public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, java.lang.Object);
@@ -3286,6 +3321,7 @@ public final class org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget extends
   public org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget set(int, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget set(org.fogofwarlabs.sc4j.engine.order.OrderTarget);
   public org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget setNone();
+  public org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget setOperand(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
   public org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget setPoint(int, int);
   public org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget setUnit(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget();
@@ -3295,8 +3331,8 @@ public final class org.fogofwarlabs.sc4j.engine.order.NoOrders implements org.fo
   public int getOrderTargetX(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getOrderTargetY(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getQueuedOrderCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issue(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issue(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit getOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.order.NoOrders();
@@ -3333,12 +3369,17 @@ public final class org.fogofwarlabs.sc4j.engine.order.OrderRegistry<B extends or
   public void register(org.fogofwarlabs.sc4j.engine.content.type.OrderType, B);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.order.OrderResolver {
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.OrderType resolve(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public static final org.fogofwarlabs.sc4j.engine.order.OrderResolver REQUESTED;
+}
+
 public interface org.fogofwarlabs.sc4j.engine.order.OrderSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
   public abstract int getOrderTargetX(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getOrderTargetY(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getQueuedOrderCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
-  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict issue(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict issue(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
   public abstract org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit getOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void assignOrder(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
@@ -3347,26 +3388,31 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderSystem extends org.fogo
   public abstract void setOrderTarget(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
   public abstract void setOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void update(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default org.fogofwarlabs.sc4j.engine.content.type.ContentType findOrderOperand(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.order.OrderSystem> KEY;
   public static final org.fogofwarlabs.sc4j.engine.hook.HookPoint<org.fogofwarlabs.sc4j.engine.order.FollowTargetHook> FOLLOW_TARGET;
 }
 
 public class org.fogofwarlabs.sc4j.engine.order.OrderTarget {
+  public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T findOperand(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
   public boolean hasPoint();
   public boolean hasUnit();
   public boolean isNone();
   public int getX();
   public int getY();
   public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentType getOperand();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.order.OrderTarget NONE;
   public static org.fogofwarlabs.sc4j.engine.order.OrderTarget of(int, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public static org.fogofwarlabs.sc4j.engine.order.OrderTarget of(int, int, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.ContentType);
+  public static org.fogofwarlabs.sc4j.engine.order.OrderTarget ofOperand(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
   public static org.fogofwarlabs.sc4j.engine.order.OrderTarget ofPoint(int, int);
   public static org.fogofwarlabs.sc4j.engine.order.OrderTarget ofUnit(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.order.OrderValidator {
-  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implements org.fogofwarlabs.sc4j.engine.order.OrderSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
@@ -3374,8 +3420,9 @@ public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implem
   public int getOrderTargetX(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getOrderTargetY(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getQueuedOrderCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issue(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issue(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentType findOrderOperand(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getIdleOrder(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit getOrderTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -3401,7 +3448,7 @@ public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implem
 }
 
 public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderValidator implements org.fogofwarlabs.sc4j.engine.order.OrderValidator {
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
   public org.fogofwarlabs.sc4j.engine.order.StandardOrderValidator(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
@@ -3586,6 +3633,12 @@ public final class org.fogofwarlabs.sc4j.engine.production.ConstructBuildingComm
   public void write(org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.production.ConstructionSteps {
+  public abstract org.fogofwarlabs.sc4j.engine.entity.Unit placeBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public abstract void clearConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract void setConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.production.ConstructionSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
   public abstract boolean cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract boolean isNearSite(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
@@ -3593,14 +3646,14 @@ public interface org.fogofwarlabs.sc4j.engine.production.ConstructionSystem exte
   public abstract int getConstructionTotalTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
-  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public abstract org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract org.fogofwarlabs.sc4j.engine.content.type.UnitType getConstructionType(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit getConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract org.fogofwarlabs.sc4j.engine.entity.Unit placeBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public abstract org.fogofwarlabs.sc4j.engine.production.PlacementRules getPlacementRules();
-  public abstract void clearConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract void setConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default boolean isSiteCheckedOnOrder();
+  public default org.fogofwarlabs.sc4j.engine.production.ConstructionSteps findSteps();
+  public default org.fogofwarlabs.sc4j.engine.production.ConstructionSteps requireSteps();
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.production.ConstructionSystem> KEY;
 }
 
@@ -3611,17 +3664,14 @@ public final class org.fogofwarlabs.sc4j.engine.production.NoConstruction implem
   public int getConstructionTotalTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getConstructionType(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit getConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.entity.Unit placeBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.production.NoConstruction();
   public org.fogofwarlabs.sc4j.engine.production.PlacementRules getPlacementRules();
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
-  public void clearConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void run(org.fogofwarlabs.sc4j.engine.game.Game);
-  public void setConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.NoProduction implements org.fogofwarlabs.sc4j.engine.production.ProductionSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
@@ -3845,18 +3895,20 @@ public final class org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandT
   public void write(org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem implements org.fogofwarlabs.sc4j.engine.production.ConstructionSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public final class org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem implements org.fogofwarlabs.sc4j.engine.production.ConstructionSystem,org.fogofwarlabs.sc4j.engine.production.ConstructionSteps,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isNearSite(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
+  public boolean isSiteCheckedOnOrder();
   public int getConstructionRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getConstructionTotalTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getConstructionType(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit getConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit placeBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
+  public org.fogofwarlabs.sc4j.engine.production.ConstructionSteps findSteps();
   public org.fogofwarlabs.sc4j.engine.production.PlacementRules getPlacementRules();
   public static final org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.IntColumn> CONSTRUCTION_REMAINING_TIME;
   public static final org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.IntColumn> CONSTRUCTION_TYPE;
@@ -3875,6 +3927,7 @@ public final class org.fogofwarlabs.sc4j.engine.production.StandardConstructionS
   public org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem$Builder setConstructionRefundPercent(int);
   public org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem$Builder setConstructionStartPercent(int);
   public org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem$Builder setPlacementRulesFactory(java.util.function.Function<org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.production.PlacementRules>);
+  public org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem$Builder setSiteCheckedOnOrder(boolean);
   public org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem$Builder();
 }
 
@@ -4403,6 +4456,7 @@ public interface org.fogofwarlabs.sc4j.engine.rules.modifier.StatModifier<S exte
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery<S extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> {
+  public S findSubject();
   public S getSubject();
   public org.fogofwarlabs.sc4j.engine.content.table.GameContent getContent();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getUnitType();

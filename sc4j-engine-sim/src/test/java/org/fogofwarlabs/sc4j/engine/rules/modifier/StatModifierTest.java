@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the engine stat modifiers and their application in registration order.
+ * Tests the engine stat modifiers and their application in registration order, a query without subject included.
  */
 final class StatModifierTest {
     private static final @NotNull Player OWNER = new Player(1);
@@ -42,6 +42,7 @@ final class StatModifierTest {
     private static final int DOUBLING = 2;
     private static final int MAXIMUM_LEVEL = 3;
     private static final int BLADES_LEVEL = 3;
+    private static final int PLATING_LEVEL = 2;
     private static final int SPEED_BONUS = 5;
     private static final int HIT_POINT_BONUS = 10;
 
@@ -100,10 +101,10 @@ final class StatModifierTest {
         Game game = Game.create(this.definition.build(), createSetup());
         GameContent content = game.getContent();
 
-        content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.plating, 2);
+        content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.plating, PLATING_LEVEL);
         content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.blades, BLADES_LEVEL);
 
-        Assertions.assertEquals(BASE_ARMOR + 2, applyUnitStat(game, Stat.ARMOR, OWNER, this.soldier, BASE_ARMOR));
+        Assertions.assertEquals(BASE_ARMOR + PLATING_LEVEL, applyUnitStat(game, Stat.ARMOR, OWNER, this.soldier, BASE_ARMOR));
         Assertions.assertEquals(BASE_ARMOR, applyUnitStat(game, Stat.ARMOR, OTHER, this.soldier, BASE_ARMOR));
         Assertions.assertEquals(BASE_DAMAGE + BLADES_LEVEL * DAMAGE_BONUS,
                                 applyStat(game, Stat.WEAPON_DAMAGE, OWNER, this.sword, this.soldier, BASE_DAMAGE));
@@ -164,5 +165,23 @@ final class StatModifierTest {
         Assertions.assertEquals(SPEED_BONUS, applyUnitStat(game, Stat.TOP_SPEED, OWNER, this.scout, 0));
         Assertions.assertEquals(0, applyUnitStat(game, Stat.TOP_SPEED, OWNER, this.soldier, 0));
         Assertions.assertEquals(HIT_POINT_BONUS, applyUnitStat(game, Stat.HIT_POINTS, OWNER, this.soldier, 0));
+    }
+
+    @Test
+    void a_query_without_subject_gets_only_the_modifiers_of_every_subject() {
+        this.registry.addModifier(Stat.WEAPON_DAMAGE, new UpgradeLevelModifier<>(this.blades, DAMAGE_BONUS, this.sword));
+        this.registry.addModifier(Stat.WEAPON_DAMAGE, new UpgradeLevelModifier<>(this.plating, 1));
+
+        Game game = Game.create(this.definition.build(), createSetup());
+        GameContent content = game.getContent();
+        StatQuery<WeaponType> query = new StatQuery<WeaponType>(game).set(OWNER, null, this.scout, null);
+
+        content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.plating, PLATING_LEVEL);
+        content.getPlayerTable(UpgradeType.KIND).set(PlayerProperties.UPGRADE_LEVEL, OWNER, this.blades, BLADES_LEVEL);
+
+        Assertions.assertNull(query.findSubject());
+        Assertions.assertThrows(IllegalStateException.class, query::getSubject);
+        Assertions.assertSame(this.scout, query.getUnitType());
+        Assertions.assertEquals(BASE_DAMAGE + PLATING_LEVEL, game.getContentDefinition().getRules().apply(Stat.WEAPON_DAMAGE, query, BASE_DAMAGE));
     }
 }

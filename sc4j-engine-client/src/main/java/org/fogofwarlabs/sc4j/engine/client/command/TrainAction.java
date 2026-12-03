@@ -26,6 +26,7 @@ public final class TrainAction implements CommandAction {
     private final @NotNull UnitType unitType;
 
     private final @NotNull PlayerActions actions;
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ProductionSystem production;
     private final @NotNull ActorCheckUtils.ActorCheck check;
 
@@ -41,9 +42,10 @@ public final class TrainAction implements CommandAction {
         this.commandType = commandType;
         this.unitType    = unitType;
 
-        this.actions    = game.getPlayerActions();
-        this.production = game.getSystem(ProductionSystem.KEY);
-        this.check      = this::checkTraining;
+        this.actions        = game.getPlayerActions();
+        this.commandRequest = new CommandRequest(commandType);
+        this.production     = game.getSystem(ProductionSystem.KEY);
+        this.check          = this::checkTraining;
     }
 
     /**
@@ -148,6 +150,6 @@ public final class TrainAction implements CommandAction {
      * @return the verdict
      */
     private @NotNull ActionVerdict checkTraining(@NotNull Player player, @NotNull Unit unit) {
-        return this.actions.checkTraining(player, unit, this.unitType);
+        return this.actions.checkTraining(this.commandRequest.getPreview(player), unit, this.unitType);
     }
 }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
@@ -123,6 +124,6 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
             return;
         }
 
-        game.getPlayerActions().train(player, producer, unitTypes.get(command.getUnitTypeIndex()));
+        game.getPlayerActions().train(ActionRequest.ofCommand(player, this), producer, unitTypes.get(command.getUnitTypeIndex()));
     }
 }

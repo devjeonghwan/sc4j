@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.collision.BlockingHook;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
@@ -15,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.economy.GatherBehavior;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -290,8 +292,8 @@ final class SystemReplacementTest {
     }
 
     /**
-     * Holds the resources of containers in two unit columns; a worker takes a whole container in one gathering and delivers nothing. Harvesting
-     * workers do not block each other.
+     * Holds the resources of containers in two unit columns: a harvest view without gathering trips, so the standard gather and return orders do
+     * nothing. Harvesting workers do not block each other.
      */
     private static final class MinimalHarvestSystem implements HarvestSystem, BlockingHook {
         private @Nullable Game game;
@@ -374,22 +376,6 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public void setGatherTarget(@NotNull Unit worker, @Nullable Unit container) {
-        }
-
-        @Override
-        public boolean gather(@NotNull Unit worker, @NotNull Unit container) {
-            requireValue(this.amounts).set(container.getIndex(), 0);
-
-            return true;
-        }
-
-        @Override
-        public int deliver(@NotNull Unit worker) {
-            return 0;
-        }
-
-        @Override
         public @NotNull CollisionAnswer answerBlocking(@NotNull Unit unit, @NotNull Unit otherUnit) {
             return CollisionAnswer.NONE;
         }
@@ -416,11 +402,12 @@ final class SystemReplacementTest {
         Unit keep = this.findUnit(game, wardens, this.scenario.getKeep());
         Unit mine = this.findUnit(game, game.getPlayer(2), this.scenario.getGoldMine());
         InstantProductionSystem production = (InstantProductionSystem) game.getSystem(ProductionSystem.KEY);
+        PlayerActions actions = game.getPlayerActions();
 
         Assertions.assertTrue(game.getSystem(HarvestSystem.KEY).getResourceAmount(mine) > 0, "the map placement fills the mod's containers");
-        Assertions.assertSame(ActionVerdict.NOT_OWNED, game.getPlayerActions().setRallyPoint(raiders, keep, RALLY_X, RALLY_Y));
-        Assertions.assertSame(ActionVerdict.ALLOWED, game.getPlayerActions().setRallyPoint(wardens, keep, RALLY_X, RALLY_Y));
-        Assertions.assertSame(ActionVerdict.ALLOWED, game.getPlayerActions().train(wardens, keep, this.scenario.getKeeper()));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.setRallyPoint(actions.getRequest(raiders), keep, RALLY_X, RALLY_Y));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.setRallyPoint(actions.getRequest(wardens), keep, RALLY_X, RALLY_Y));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(actions.getRequest(wardens), keep, this.scenario.getKeeper()));
 
         Unit trained = this.findLastUnit(game, wardens, this.scenario.getKeeper());
 
@@ -453,6 +440,16 @@ final class SystemReplacementTest {
 
         Assertions.assertSame(PlayerOutcome.DEFEAT, game.getOutcome().getOutcome(raiders), "the triggers see the mod's kills");
         Assertions.assertSame(PlayerOutcome.VICTORY, game.getOutcome().getOutcome(wardens));
+    }
+
+    @Test
+    void a_harvest_view_without_trips_refuses_the_trip_operations() throws IOException {
+        Game game = this.createGame();
+        HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
+
+        Assertions.assertNull(harvest.findTrips());
+        Assertions.assertThrows(IllegalStateException.class, harvest::requireTrips);
+        Assertions.assertThrows(IllegalStateException.class, () -> new GatherBehavior(harvest, this.scenario.getMove(), 0));
     }
 
     private @NotNull Game createGame() throws IOException {

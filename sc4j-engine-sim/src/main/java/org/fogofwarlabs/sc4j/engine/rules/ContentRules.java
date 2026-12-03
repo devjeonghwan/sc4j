@@ -147,7 +147,7 @@ public final class ContentRules {
      *
      * @param <S>   the subject identity type
      * @param stat  the stat
-     * @param query the query: the player, the subject and the unit the value is for
+     * @param query the query: the player, the subject if it names one ({@link StatQuery#findSubject()}) and the unit the value is for
      * @param value the table value
      * @return the modified value
      * @throws IllegalArgumentException if the stat is not registered in the content

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -19,6 +20,7 @@ public final class RallyAction implements CommandAction {
     private final @NotNull SetRallyPointCommandType commandType;
 
     private final @NotNull PlayerActions actions;
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ProductionOffers offers;
     private final @NotNull ActorCheckUtils.ActorCheck check;
 
@@ -32,9 +34,10 @@ public final class RallyAction implements CommandAction {
         this.game        = game;
         this.commandType = commandType;
 
-        this.actions = game.getPlayerActions();
-        this.offers  = new ProductionOffers(game);
-        this.check   = this::checkRallyPoint;
+        this.actions        = game.getPlayerActions();
+        this.commandRequest = new CommandRequest(commandType);
+        this.offers         = new ProductionOffers(game);
+        this.check          = this::checkRallyPoint;
     }
 
     /**
@@ -74,11 +77,12 @@ public final class RallyAction implements CommandAction {
         }
 
         Player player = issuer.requirePlayer();
+        ActionRequest request = this.commandRequest.getPreview(player);
         Unit targetUnit = target.getUnit();
         boolean issued = false;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
-            if (unit.getOwner() != player || !this.isProducer(unit) || !this.actions.checkRallyPoint(player, unit).isAllowed()) {
+            if (unit.getOwner() != player || !this.isProducer(unit) || !this.actions.checkRallyPoint(request, unit).isAllowed()) {
                 continue;
             }
 
@@ -116,6 +120,6 @@ public final class RallyAction implements CommandAction {
      * @return the verdict
      */
     private @NotNull ActionVerdict checkRallyPoint(@NotNull Player player, @NotNull Unit unit) {
-        return this.isProducer(unit) ? this.actions.checkRallyPoint(player, unit) : ActionVerdict.UNSUPPORTED;
+        return this.isProducer(unit) ? this.actions.checkRallyPoint(this.commandRequest.getPreview(player), unit) : ActionVerdict.UNSUPPORTED;
     }
 }

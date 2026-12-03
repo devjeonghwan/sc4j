@@ -20,7 +20,7 @@ public final class TechResearchedModifier<S extends ContentType> implements Stat
      *
      * @param tech     the tech
      * @param bonus    the bonus added while the tech is researched
-     * @param subjects the subjects it applies to; none applies it to every subject
+     * @param subjects the subjects it applies to; none applies it to every subject and to a query without subject
      */
     @SafeVarargs
     public TechResearchedModifier(@NotNull TechType tech, int bonus, @NotNull S @NotNull ... subjects) {
@@ -32,13 +32,14 @@ public final class TechResearchedModifier<S extends ContentType> implements Stat
     /**
      * Applies this modifier to a value.
      *
-     * @param query the query: the game content, the player, the subject and the unit the value is for
+     * @param query the query: the game content, the player, the subject if it names one ({@link StatQuery#findSubject()}) and the unit the value
+     *              is for
      * @param value the value before this modifier
      * @return the value after this modifier
      */
     @Override
     public int apply(@NotNull StatQuery<S> query, int value) {
-        if (!this.subjects.contains(query.getSubject()) ||
+        if (!this.subjects.contains(query.findSubject()) ||
             !query.getContent().getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, query.getPlayer(), this.tech)) {
             return value;
         }

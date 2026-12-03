@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds an {@link OrderTarget} whose values change: the reusable form a behavior, a system or a computer player keeps for the orders it gives in a
- * hot path. It is refilled before each order; the order system copies what it keeps, so the same instance serves the next order.
+ * hot path. It is refilled before each order; the order system copies what it keeps, so the same instance serves the next order. Aiming the target
+ * drops its operand; an operand is set after the aim ({@link #setOperand}).
  */
 public final class MutableOrderTarget extends OrderTarget {
     /**
@@ -68,7 +70,7 @@ public final class MutableOrderTarget extends OrderTarget {
     }
 
     /**
-     * Copies the values of another target.
+     * Copies the values of another target, its operand included.
      *
      * @param target the target to copy
      * @return this instance for chaining
@@ -79,6 +81,20 @@ public final class MutableOrderTarget extends OrderTarget {
         } else {
             this.assign(false, 0, 0, target.getUnit());
         }
+
+        this.assignOperand(target.getOperand());
+
+        return this;
+    }
+
+    /**
+     * Sets the content operand of the order, keeping the aim.
+     *
+     * @param operand the content operand, or {@code null} for none
+     * @return this instance for chaining
+     */
+    public @NotNull MutableOrderTarget setOperand(@Nullable ContentType operand) {
+        this.assignOperand(operand);
 
         return this;
     }

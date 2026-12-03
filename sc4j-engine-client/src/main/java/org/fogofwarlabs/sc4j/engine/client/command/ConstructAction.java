@@ -18,10 +18,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Constructs a building with a selected worker: a targeted action whose target is the building's site, which submits one
  * {@link ConstructBuildingCommandType} command for the first selected unit of the local player the game's rules let construct the type now
- * ({@link PlayerActions#checkConstruction}); the game checks the site when the worker places the building. While the action waits for its site,
- * the game screen shows the building's footprint by the game's placement rules. The action is refused ({@link #findRefusal}) while no selected
- * unit may construct the type, with the verdict of the first selected unit that could construct it later, else of the first selected unit of the
- * player.
+ * ({@link PlayerActions#checkConstruction}). It refuses a site the order would be refused at: the preview of the build action the command
+ * executes ({@link PlayerActions#build}), which checks the site when the construction system checks it as the order is given
+ * ({@link ConstructionSystem#isSiteCheckedOnOrder()}); otherwise the game checks the site when the worker places the building. While the action
+ * waits for its site, the game screen shows the building's footprint by the game's placement rules. The action is refused ({@link #findRefusal})
+ * while no selected unit may construct the type, with the verdict of the first selected unit that could construct it later, else of the first
+ * selected unit of the player.
  */
 public final class ConstructAction implements CommandAction {
     private final @NotNull Game game;
@@ -29,6 +31,7 @@ public final class ConstructAction implements CommandAction {
     private final @NotNull UnitType buildingType;
 
     private final @NotNull PlayerActions actions;
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ConstructionSystem construction;
     private final @NotNull ProductionSystem production;
     private final @NotNull ActorCheckUtils.ActorCheck check;
@@ -45,10 +48,11 @@ public final class ConstructAction implements CommandAction {
         this.commandType  = commandType;
         this.buildingType = buildingType;
 
-        this.actions      = game.getPlayerActions();
-        this.construction = game.getSystem(ConstructionSystem.KEY);
-        this.production   = game.getSystem(ProductionSystem.KEY);
-        this.check        = this::checkConstruction;
+        this.actions        = game.getPlayerActions();
+        this.commandRequest = new CommandRequest(commandType);
+        this.construction   = game.getSystem(ConstructionSystem.KEY);
+        this.production     = game.getSystem(ProductionSystem.KEY);
+        this.check          = this::checkConstruction;
     }
 
     /**
@@ -114,13 +118,13 @@ public final class ConstructAction implements CommandAction {
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
      * Submits one construction command at the target's position for the first selected unit of the local player that may construct the type
-     * now.
+     * now, if the preview of the build action the command executes allows it ({@link PlayerActions#build}).
      *
      * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
      * @param queued     whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target, {@code false} if it refused it: here without target or without a unit that may
-     *         construct the type
+     * @return {@code true} if the action took the target, {@code false} if it refused it: here without target, without a unit that may
+     *         construct the type or at a site the order would be refused at
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
@@ -130,7 +134,14 @@ public final class ConstructAction implements CommandAction {
             return false;
         }
 
-        issuer.submit(this.commandType, this.commandType.create(this.game, worker, this.buildingType, target.getX(), target.getY()));
+        int x = target.getX();
+        int y = target.getY();
+
+        if (!this.actions.build(this.commandRequest.getPreview(issuer.requirePlayer()), worker, this.buildingType, x, y).isAllowed()) {
+            return false;
+        }
+
+        issuer.submit(this.commandType, this.commandType.create(this.game, worker, this.buildingType, x, y));
 
         return true;
     }
@@ -158,6 +169,6 @@ public final class ConstructAction implements CommandAction {
      * @return the verdict
      */
     private @NotNull ActionVerdict checkConstruction(@NotNull Player player, @NotNull Unit unit) {
-        return this.actions.checkConstruction(player, unit, this.buildingType);
+        return this.actions.checkConstruction(this.commandRequest.getPreview(player), unit, this.buildingType);
     }
 }

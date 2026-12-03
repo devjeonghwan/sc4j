@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
@@ -8,7 +9,10 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -48,16 +52,18 @@ import java.util.function.Function;
  *        .addTickPhase(OrderSystem.KEY);
  *}
  * <p>
- * The current order of a unit (type, target point, target unit) and the ends of its queue are unit columns. An issued order is checked by the
- * validator ({@link StandardOrderValidator} by default); an assigned order is not. Issuing or assigning an order empties the unit's queue and
- * makes the order current. Issuing a queued order appends it, taken from the system's pool of queued orders, whose size is the pool capacity
+ * The current order of a unit (type, target point, target unit, operand) and the ends of its queue are unit columns. An issued order is checked
+ * by the validator ({@link StandardOrderValidator} by default); an assigned order is not. Issuing or assigning an order empties the unit's queue
+ * and makes the order current. Issuing a queued order appends it, taken from the system's pool of queued orders, whose size is the pool capacity
  * {@link #QUEUED_ORDERS} of the game. Of a target the system keeps what the order type's target kind takes ({@link OrderProperties#TARGET_KIND}):
  * nothing for {@link OrderTargetKind#NONE} (the target point is the unit's position), the point for {@link OrderTargetKind#POINT} (a unit target
  * stands for its position), the point and the unit otherwise (the point of a unit without point is the unit's position); a target of nothing aims
- * at the unit's position. Finishing the current order makes the first queued order current, or, with an empty queue, the idle order of
- * the unit's type ({@link UnitProperties#IDLE_ORDER}), targeted at the unit's position, whoever owns the unit; a controller that idles its units
- * otherwise issues its own orders. Whenever issuing or finishing made an order current, the system starts it ({@link OrderBehavior#start}). The
- * update runs the behavior of the current order type; a unit without order type, or whose type has no behavior, does nothing.
+ * at the unit's position. It keeps the target's content operand whatever the target kind, for the current and for each queued order, so a
+ * behavior reads the operand of the order it runs ({@link #findOrderOperand}). Finishing the current order makes the first queued order current,
+ * or, with an empty queue, the idle order of the unit's type ({@link UnitProperties#IDLE_ORDER}), targeted at the unit's position, whoever owns
+ * the unit; a controller that idles its units otherwise issues its own orders. Whenever issuing or finishing made an order current, the system
+ * starts it ({@link OrderBehavior#start}). The update runs the behavior of the current order type; a unit without order type, or whose type has
+ * no behavior, does nothing.
  * <p>
  * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a completed unit gets its idle order, a unit that changes owner loses its
  * orders and gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
@@ -84,6 +90,16 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> ORDER_TARGET_UNIT = EntityRefColumn.key("order.target-unit", Unit.KIND,
                                                                                                           ColumnReset.ON_ALLOCATE);
     /**
+     * The unit column of the index of the current order's operand kind among the content's kinds, {@link TypeRegistry#NO_INDEX} for no operand.
+     */
+    private static final @NotNull ColumnKey<IntColumn> ORDER_OPERAND_KIND = ColumnKey.ofInt("order.operand-kind", TypeRegistry.NO_INDEX,
+                                                                                            ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column of the index of the current order's operand in the registry of its kind, {@link TypeRegistry#NO_INDEX} for no operand.
+     */
+    private static final @NotNull ColumnKey<IntColumn> ORDER_OPERAND = ColumnKey.ofInt("order.operand", TypeRegistry.NO_INDEX,
+                                                                                       ColumnReset.ON_ALLOCATE);
+    /**
      * The unit column of the slot of the first queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> FIRST_ORDER = ColumnKey.ofInt("order.first-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
@@ -96,6 +112,17 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      */
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> QUEUED_TARGET_UNIT = EntityRefColumn.key("order.queued-target-unit", Unit.KIND,
                                                                                                            ColumnReset.ON_ALLOCATE);
+    /**
+     * The column of the pool of queued orders that holds the index of each queued order's operand kind, {@link TypeRegistry#NO_INDEX} for none.
+     */
+    private static final @NotNull ColumnKey<IntColumn> QUEUED_OPERAND_KIND = ColumnKey.ofInt("order.queued-operand-kind", TypeRegistry.NO_INDEX,
+                                                                                             ColumnReset.ON_ALLOCATE);
+    /**
+     * The column of the pool of queued orders that holds the index of each queued order's operand in its kind, {@link TypeRegistry#NO_INDEX} for
+     * none.
+     */
+    private static final @NotNull ColumnKey<IntColumn> QUEUED_OPERAND = ColumnKey.ofInt("order.queued-operand", TypeRegistry.NO_INDEX,
+                                                                                        ColumnReset.ON_ALLOCATE);
 
     /**
      * Carries the game, the order system and the scratch target to a behavior.
@@ -170,6 +197,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private final @NotNull Function<@NotNull Game, @NotNull OrderValidator> validatorFactory;
 
     private @Nullable EntityPool<Unit> units;
+    private @Nullable ContentDefinition content;
     private @Nullable TypeRegistry<OrderType> orderTypes;
     private @NotNull OrderTargetKind @Nullable [] targetKinds;
     private @Nullable TypeTable<UnitType> unitTypes;
@@ -181,11 +209,15 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private @Nullable IntColumn targetsX;
     private @Nullable IntColumn targetsY;
     private @Nullable EntityRefColumn<Unit> targetUnits;
+    private @Nullable IntColumn operandKinds;
+    private @Nullable IntColumn operands;
     private @Nullable IntColumn firstOrders;
     private @Nullable IntColumn lastOrders;
 
     private @Nullable EntityAllocator<QueuedOrder> queuedOrders;
     private @Nullable EntityRefColumn<Unit> queuedTargetUnits;
+    private @Nullable IntColumn queuedOperandKinds;
+    private @Nullable IntColumn queuedOperands;
 
     /**
      * Creates a {@link StandardOrderSystem} instance that checks orders with the engine default {@link StandardOrderValidator}; it holds no
@@ -209,6 +241,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.validatorFactory = validatorFactory;
 
         this.units       = null;
+        this.content     = null;
         this.orderTypes  = null;
         this.targetKinds = null;
         this.unitTypes   = null;
@@ -220,11 +253,15 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.targetsX     = null;
         this.targetsY     = null;
         this.targetUnits  = null;
+        this.operandKinds = null;
+        this.operands     = null;
         this.firstOrders  = null;
         this.lastOrders   = null;
 
-        this.queuedOrders      = null;
-        this.queuedTargetUnits = null;
+        this.queuedOrders       = null;
+        this.queuedTargetUnits  = null;
+        this.queuedOperandKinds = null;
+        this.queuedOperands     = null;
     }
 
     /**
@@ -307,6 +344,22 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
+     * Finds the content operand of a unit's current order, such as the building type of a build order ({@link OrderTarget#getOperand()}).
+     * <p>
+     * The operand the order was given or assigned with, or the one its queued order carried; an idle order has none.
+     *
+     * @param unit the unit
+     * @return the operand, or {@code null} if the current order has none
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public @Nullable ContentType findOrderOperand(@NotNull Unit unit) {
+        int index = unit.getIndex();
+
+        return this.resolveOperand(requireAttached(this.operandKinds).get(index), requireAttached(this.operands).get(index));
+    }
+
+    /**
      * Moves the target point of a unit's current order, for a behavior that retargets its order.
      *
      * @param unit    the unit
@@ -357,14 +410,15 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
      * default declares nothing.
      * <p>
-     * Declares the order columns of the units: the current order type, target point and target unit, the ends of the queue, and the patrol
-     * origin of the engine's {@link PatrolBehavior}.
+     * Declares the order columns of the units: the current order type, target point, target unit and operand, the ends of the queue, and the
+     * patrol origin of the engine's {@link PatrolBehavior}.
      *
      * @param registrar receives the columns
      */
     @Override
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
-        for (ColumnKey<?> key : List.of(ORDER_TYPE, ORDER_TARGET_X, ORDER_TARGET_Y, ORDER_TARGET_UNIT, FIRST_ORDER, LAST_ORDER,
+        for (ColumnKey<?> key : List.of(ORDER_TYPE, ORDER_TARGET_X, ORDER_TARGET_Y, ORDER_TARGET_UNIT, ORDER_OPERAND_KIND, ORDER_OPERAND,
+                                        FIRST_ORDER, LAST_ORDER,
                                         PatrolBehavior.PATROL_ORIGIN_X, PatrolBehavior.PATROL_ORIGIN_Y)) {
             registrar.addColumn(Unit.KIND, key);
         }
@@ -381,7 +435,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      */
     @Override
     public void attach(@NotNull Game game) {
-        TypeRegistry<OrderType> attachedOrderTypes = game.getContent().getDefinition().getTypes(OrderType.KIND);
+        ContentDefinition definition = game.getContent().getDefinition();
+        TypeRegistry<OrderType> attachedOrderTypes = definition.getTypes(OrderType.KIND);
         OrderRegistry<OrderBehavior<OrderContext>> registry = new OrderRegistry<>(attachedOrderTypes);
 
         this.registration.accept(game, registry);
@@ -396,9 +451,11 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
 
         EntityPool<Unit> unitPool = game.getPool(Unit.KIND);
         EntityAllocator<QueuedOrder> queuedAllocator = new EntityAllocator<>(game.getPoolCapacities().get(QUEUED_ORDERS), QueuedOrder::new,
-                                                                             StandardSlotPolicy.REUSE_RECENT, List.of(QUEUED_TARGET_UNIT));
+                                                                             StandardSlotPolicy.REUSE_RECENT,
+                                                                             List.of(QUEUED_TARGET_UNIT, QUEUED_OPERAND_KIND, QUEUED_OPERAND));
 
         this.units       = unitPool;
+        this.content     = definition;
         this.orderTypes  = attachedOrderTypes;
         this.targetKinds = kinds;
         this.unitTypes   = game.getContent().getTable(UnitType.KIND);
@@ -410,11 +467,15 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.targetsX     = unitPool.getColumn(ORDER_TARGET_X);
         this.targetsY     = unitPool.getColumn(ORDER_TARGET_Y);
         this.targetUnits  = unitPool.getColumn(ORDER_TARGET_UNIT);
+        this.operandKinds = unitPool.getColumn(ORDER_OPERAND_KIND);
+        this.operands     = unitPool.getColumn(ORDER_OPERAND);
         this.firstOrders  = unitPool.getColumn(FIRST_ORDER);
         this.lastOrders   = unitPool.getColumn(LAST_ORDER);
 
-        this.queuedOrders      = queuedAllocator;
-        this.queuedTargetUnits = queuedAllocator.getPool().getColumn(QUEUED_TARGET_UNIT);
+        this.queuedOrders       = queuedAllocator;
+        this.queuedTargetUnits  = queuedAllocator.getPool().getColumn(QUEUED_TARGET_UNIT);
+        this.queuedOperandKinds = queuedAllocator.getPool().getColumn(QUEUED_OPERAND_KIND);
+        this.queuedOperands     = queuedAllocator.getPool().getColumn(QUEUED_OPERAND);
 
         this.queuedTargetUnits.bind(unitPool);
     }
@@ -422,38 +483,48 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Checks whether a unit may take an order now, by the system's {@link OrderValidator}, without giving it.
      *
+     * @param request   the request of the order, handed to the validator as it is
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order would be appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, else why not
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @NotNull ActionVerdict checkOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
-        return requireAttached(this.validator).check(unit, orderType, target, queued);
+    public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
+                                             @NotNull OrderTarget target, boolean queued) {
+        return requireAttached(this.validator).check(request, unit, orderType, target, queued);
     }
 
     /**
      * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
-     * {@code queued} is appended after them.
+     * {@code queued} is appended after them. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * A replacing order empties the queue, becomes current and starts; a queued order takes a queued order from the pool, and with none left it
-     * is not queued.
+     * is not queued, which a preview of a queued order answers too. The order keeps the target's operand ({@link #findOrderOperand}).
      *
+     * @param request   the request of the order
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
-     * @throws IllegalStateException if the system is not attached
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
+     *         order is left, else why not
+     * @throws IllegalArgumentException if the order is given and the target's operand is not registered in the game content
+     * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public @NotNull ActionVerdict issue(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
-        ActionVerdict verdict = this.checkOrder(unit, orderType, target, queued);
+    public @NotNull ActionVerdict issue(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                       boolean queued) {
+        ActionVerdict verdict = this.checkOrder(request, unit, orderType, target, queued);
 
         if (!verdict.isAllowed()) {
             return verdict;
+        }
+
+        if (request.isPreview()) {
+            return queued && !this.hasQueueRoom() ? ActionVerdict.QUEUE_FULL : verdict;
         }
 
         if (queued) {
@@ -469,12 +540,13 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
      * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point).
      * <p>
-     * The queued orders return to the pool, the order becomes current and starts.
+     * The queued orders return to the pool, the order becomes current with the target's operand and starts.
      *
      * @param unit      the unit
      * @param orderType the order type
      * @param target    what the order is aimed at
-     * @throws IllegalStateException if the system is not attached
+     * @throws IllegalArgumentException if the target's operand is not registered in the game content
+     * @throws IllegalStateException    if the system is not attached
      */
     @Override
     public void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
@@ -486,8 +558,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Ends a unit's current order; the next queued order, or the idle order of the unit's type, becomes current.
      * <p>
-     * The first queued order returns to the pool once it is current; the idle order targets the unit's position. The system starts the new
-     * current order.
+     * The first queued order returns to the pool once it is current, with its operand; the idle order targets the unit's position, without
+     * operand. The system starts the new current order.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -502,7 +574,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         int firstSlot = first.get(index);
 
         if (firstSlot == QueuedOrder.NONE) {
-            this.setCurrentOrder(unit, this.getIdleOrder(unit), unit.getPositionX(), unit.getPositionY(), null);
+            this.setCurrentOrder(unit, this.getIdleOrder(unit), unit.getPositionX(), unit.getPositionY(), null,
+                                 TypeRegistry.NO_INDEX, TypeRegistry.NO_INDEX);
             this.startOrder(unit);
 
             return;
@@ -519,7 +592,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
             pool.get(next).setPrevious(QueuedOrder.NONE);
         }
 
-        this.setCurrentOrder(unit, order.getType(), order.getTargetX(), order.getTargetY(), requireAttached(this.queuedTargetUnits).get(firstSlot));
+        this.setCurrentOrder(unit, order.getType(), order.getTargetX(), order.getTargetY(), requireAttached(this.queuedTargetUnits).get(firstSlot),
+                             requireAttached(this.queuedOperandKinds).get(firstSlot), requireAttached(this.queuedOperands).get(firstSlot));
         this.freeOrder(order);
         this.startOrder(unit);
     }
@@ -573,7 +647,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Removes the current and the queued orders of a unit; the queued orders return to the order pool.
      * <p>
-     * The current order becomes no order type, target point {@code (0, 0)} and no target unit.
+     * The current order becomes no order type, target point {@code (0, 0)}, no target unit and no operand.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -583,7 +657,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         requireAttached(this.behaviors);
 
         this.clearQueue(unit);
-        this.setCurrentOrder(unit, null, 0, 0, null);
+        this.setCurrentOrder(unit, null, 0, 0, null, TypeRegistry.NO_INDEX, TypeRegistry.NO_INDEX);
     }
 
     /**
@@ -663,24 +737,37 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         requireAttached(this.queuedOrders).readSnapshot(reader);
     }
 
-    private void setCurrentOrder(@NotNull Unit unit, @Nullable OrderType orderType, int targetX, int targetY, @Nullable Unit targetUnit) {
+    private void setCurrentOrder(@NotNull Unit unit, @Nullable OrderType orderType,
+                                 int targetX, int targetY, @Nullable Unit targetUnit,
+                                 int operandKindIndex, int operandIndex) {
         int index = unit.getIndex();
 
         requireAttached(this.currentTypes).set(index, requireAttached(this.orderTypes).requireIndex(orderType));
         requireAttached(this.targetsX).set(index, targetX);
         requireAttached(this.targetsY).set(index, targetY);
         requireAttached(this.targetUnits).set(index, targetUnit);
+        requireAttached(this.operandKinds).set(index, operandKindIndex);
+        requireAttached(this.operands).set(index, operandIndex);
     }
 
     private void replaceOrders(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
         OrderTargetKind kind = this.getTargetKind(orderType);
+        ContentType operand = target.getOperand();
+        int operandIndex = requireAttached(this.content).requireIndex(operand);
+        int operandKindIndex = this.getOperandKindIndex(operand);
 
         this.clearQueue(unit);
-        this.setCurrentOrder(unit, orderType, getTargetX(kind, unit, target), getTargetY(kind, unit, target), getTargetUnit(kind, target));
+        this.setCurrentOrder(unit, orderType,
+                             getTargetX(kind, unit, target), getTargetY(kind, unit, target), getTargetUnit(kind, target),
+                             operandKindIndex, operandIndex);
         this.startOrder(unit);
     }
 
     private boolean appendOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
+        ContentType operand = target.getOperand();
+        int operandIndex = requireAttached(this.content).requireIndex(operand);
+        int operandKindIndex = this.getOperandKindIndex(operand);
+
         EntityAllocator<QueuedOrder> allocator = requireAttached(this.queuedOrders);
         EntityPool<QueuedOrder> pool = allocator.getPool();
         QueuedOrder order = allocator.allocate();
@@ -697,6 +784,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         order.set(orderType, getTargetX(kind, unit, target), getTargetY(kind, unit, target));
         order.setPrevious(lastSlot);
         requireAttached(this.queuedTargetUnits).set(order.getIndex(), getTargetUnit(kind, target));
+        requireAttached(this.queuedOperandKinds).set(order.getIndex(), operandKindIndex);
+        requireAttached(this.queuedOperands).set(order.getIndex(), operandIndex);
 
         if (lastSlot == QueuedOrder.NONE) {
             requireAttached(this.firstOrders).set(index, order.getIndex());
@@ -709,8 +798,45 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         return true;
     }
 
+    /**
+     * Tells whether a queued order could be appended now: the pool of queued orders has a free slot or grows by itself.
+     */
+    private boolean hasQueueRoom() {
+        EntityPool<QueuedOrder> pool = requireAttached(this.queuedOrders).getPool();
+
+        return pool.getFirstFree() != null || pool.getGrowth().getGrownCapacity(pool.getCapacity()) > pool.getCapacity();
+    }
+
     private @NotNull OrderTargetKind getTargetKind(@NotNull OrderType orderType) {
         return requireAttached(this.targetKinds)[requireAttached(this.orderTypes).requireIndex(orderType)];
+    }
+
+    /**
+     * Returns the index of an operand's kind among the content's kinds, {@link TypeRegistry#NO_INDEX} for no operand.
+     */
+    private int getOperandKindIndex(@Nullable ContentType operand) {
+        if (operand == null) {
+            return TypeRegistry.NO_INDEX;
+        }
+
+        int kindIndex = requireAttached(this.content).getKinds().indexOf(operand.getKind());
+
+        if (kindIndex < 0) {
+            throw Exceptions.newIllegalArgumentException("The operand {0} is not registered in the game content.", operand);
+        }
+
+        return kindIndex;
+    }
+
+    private @Nullable ContentType resolveOperand(int operandKindIndex, int operandIndex) {
+        if (operandKindIndex == TypeRegistry.NO_INDEX) {
+            return null;
+        }
+
+        ContentDefinition definition = requireAttached(this.content);
+        ContentKind<?> kind = definition.getKinds().get(operandKindIndex);
+
+        return definition.getTypes(kind).get(operandIndex);
     }
 
     private void startOrder(@NotNull Unit unit) {
@@ -747,6 +873,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private void freeOrder(@NotNull QueuedOrder order) {
         order.set(null, 0, 0);
         requireAttached(this.queuedTargetUnits).set(order.getIndex(), null);
+        requireAttached(this.queuedOperandKinds).set(order.getIndex(), TypeRegistry.NO_INDEX);
+        requireAttached(this.queuedOperands).set(order.getIndex(), TypeRegistry.NO_INDEX);
         requireAttached(this.queuedOrders).free(order);
     }
 }

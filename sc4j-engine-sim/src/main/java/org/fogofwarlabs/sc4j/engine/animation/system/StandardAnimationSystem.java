@@ -266,8 +266,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
             VisualBinding<?> binding = this.bindings[index];
 
             if (game.hasPool(binding.getKind())) {
-                this.visuals[index] = new VisualState(game.getPool(binding.getKind()), definition.getTypes(VisualType.KIND), definition.getAnimations(),
-                                                      this.columns[index]);
+                this.visuals[index] = new VisualState(game.getPool(binding.getKind()), definition, this.columns[index]);
 
                 binding.attach(game);
             }

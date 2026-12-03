@@ -307,7 +307,6 @@ public interface org.fogofwarlabs.sc4j.engine.animation.system.AnimationInterpre
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner implements org.fogofwarlabs.sc4j.engine.animation.system.AnimationInterpreter {
-  public boolean countDown(org.fogofwarlabs.sc4j.engine.animation.system.VisualState, org.fogofwarlabs.sc4j.engine.entity.Entity);
   public boolean start(org.fogofwarlabs.sc4j.engine.animation.system.VisualState, org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.animation.AnimationSet, org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
   public boolean update(org.fogofwarlabs.sc4j.engine.animation.system.VisualState, org.fogofwarlabs.sc4j.engine.entity.Entity);
   public boolean update(org.fogofwarlabs.sc4j.engine.animation.system.VisualState, org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.animation.InstructionBudget);
@@ -328,6 +327,14 @@ public interface org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem e
   public abstract void stop(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public abstract void update(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem> KEY;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.animation.system.ContextStack<C> {
+  public C enter();
+  public C findCurrent();
+  public int getDepth();
+  public org.fogofwarlabs.sc4j.engine.animation.system.ContextStack(java.util.function.Supplier<? extends C>);
+  public void exit();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException extends java.lang.IllegalStateException {
@@ -392,6 +399,7 @@ public interface org.fogofwarlabs.sc4j.engine.animation.system.VisualBinding<E e
 
 public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns {
   public int getCallStackCapacity();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>> getKeys();
   public org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns(int, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
   public org.fogofwarlabs.sc4j.engine.column.ColumnReset getReset();
   public void declare(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar, org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
@@ -399,6 +407,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns {
 
 public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualState {
   public boolean contains(org.fogofwarlabs.sc4j.engine.entity.Entity);
+  public boolean countDown(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public boolean isRunning(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public int getCallDepth(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public int getCallEntry(org.fogofwarlabs.sc4j.engine.entity.Entity, int);
@@ -413,6 +422,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualState {
   public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram getProgram(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationSet getAnimationSet(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns getColumns();
+  public org.fogofwarlabs.sc4j.engine.animation.system.VisualState(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<?>, org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition, org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns);
   public org.fogofwarlabs.sc4j.engine.animation.system.VisualState(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<?>, org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<org.fogofwarlabs.sc4j.engine.content.type.VisualType>, org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary, org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns);
   public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getAnimationKind(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType(org.fogofwarlabs.sc4j.engine.entity.Entity);
@@ -430,6 +440,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualState {
   public void setWait(org.fogofwarlabs.sc4j.engine.entity.Entity, int);
   public void start(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.animation.AnimationSet, org.fogofwarlabs.sc4j.engine.content.type.AnimationKind, org.fogofwarlabs.sc4j.engine.animation.AnimationProgram, int);
   public void startKeepingCallStack(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.animation.AnimationSet, org.fogofwarlabs.sc4j.engine.content.type.AnimationKind, org.fogofwarlabs.sc4j.engine.animation.AnimationProgram, int);
+  public void startRaw(org.fogofwarlabs.sc4j.engine.entity.Entity, int, int, int, int, boolean);
   public void stop(org.fogofwarlabs.sc4j.engine.entity.Entity);
 }
 
@@ -1512,6 +1523,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T exte
   public java.lang.String getKindName();
   public java.util.List<T> getTypes();
   public org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry(java.lang.String);
+  public static <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T> of(java.lang.String, java.util.List<? extends T>);
   public static final int NO_INDEX = -1;
   public void freeze();
 }
@@ -1815,6 +1827,13 @@ public final class org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState extend
   public static org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule> {
+  public static final org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule REFUSE;
+  public static final org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule REUSE;
+  public static org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public E allocate();
   public boolean grow();
@@ -1921,6 +1940,7 @@ public interface org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy {
   public abstract void initialize(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int);
   public abstract void release(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int);
   public default int advanceGeneration(int);
+  public default org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule getAllocatedSlotRule();
   public default org.fogofwarlabs.sc4j.engine.entity.pool.GenerationTiming getGenerationTiming();
   public default void append(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int, int);
   public default void onColumnsCreated(org.fogofwarlabs.sc4j.engine.column.ColumnTable);
@@ -2983,7 +3003,6 @@ public final class org.fogofwarlabs.sc4j.engine.movement.MotionModel {
   public int calculateStoppingDistance(org.fogofwarlabs.sc4j.engine.movement.MotionProfileSource, org.fogofwarlabs.sc4j.engine.movement.MotionState, org.fogofwarlabs.sc4j.engine.entity.PositionedEntity);
   public int getBrakingCheckDistance();
   public int getBrakingMarginPercent();
-  public int getInstantStopSpeed();
   public int getVectorX(int, int);
   public int getVectorY(int, int);
   public org.fogofwarlabs.sc4j.engine.movement.DirectionResolution getDirectionResolution();
@@ -3001,7 +3020,6 @@ public final class org.fogofwarlabs.sc4j.engine.movement.MotionModel$Builder {
   public org.fogofwarlabs.sc4j.engine.movement.MotionModel build();
   public org.fogofwarlabs.sc4j.engine.movement.MotionModel$Builder setBrakingCheckDistance(int);
   public org.fogofwarlabs.sc4j.engine.movement.MotionModel$Builder setBrakingMarginPercent(int);
-  public org.fogofwarlabs.sc4j.engine.movement.MotionModel$Builder setInstantStopSpeed(int);
   public org.fogofwarlabs.sc4j.engine.movement.MotionModel$Builder(int);
 }
 
@@ -3080,7 +3098,6 @@ public interface org.fogofwarlabs.sc4j.engine.movement.MotionStep {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.movement.MovementControl extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.movement.MovementControl> {
-  public static final org.fogofwarlabs.sc4j.engine.movement.MovementControl ANIMATION;
   public static final org.fogofwarlabs.sc4j.engine.movement.MovementControl INSTANT_STOP;
   public static final org.fogofwarlabs.sc4j.engine.movement.MovementControl MOTION_PROFILE;
   public static org.fogofwarlabs.sc4j.engine.movement.MovementControl valueOf(java.lang.String);

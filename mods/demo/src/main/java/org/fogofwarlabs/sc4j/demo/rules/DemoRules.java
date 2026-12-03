@@ -32,9 +32,8 @@ import org.jetbrains.annotations.NotNull;
  * {@value #REACH} world units; a move ends within {@value #ARRIVAL_DISTANCE} world units, or {@value #GROUP_ARRIVAL_DISTANCE} for a unit that
  * touches its standing group; the computer players decide every {@value #DECISION_INTERVAL} ticks.
  * <p>
- * Motion: {@value #DIRECTION_COUNT} directions per turn; a unit slower than {@value #INSTANT_STOP_SPEED} (fixed-point) stops at once at its
- * destination; a unit within {@value #BRAKING_CHECK_DISTANCE} world units of its waypoint brakes for a turn that takes longer than
- * {@value #BRAKING_MARGIN_PERCENT} percent of the way left.
+ * Motion: {@value #DIRECTION_COUNT} directions per turn; a unit brakes to a halt at its destination; a unit within {@value #BRAKING_CHECK_DISTANCE}
+ * world units of its waypoint brakes for a turn that takes longer than {@value #BRAKING_MARGIN_PERCENT} percent of the way left.
  * <p>
  * The demo's games run {@value #TICK_MILLISECONDS} milliseconds per tick at normal speed ({@link #TICK_RATE}).
  */
@@ -59,10 +58,6 @@ public final class DemoRules {
      * The number of directions of a full turn of the units and projectiles.
      */
     public static final int DIRECTION_COUNT = 256;
-    /**
-     * The speed, fixed-point, below which a unit stops at once at its destination.
-     */
-    public static final int INSTANT_STOP_SPEED = 192;
     /**
      * The distance in world units to its waypoint within which a unit brakes for a turn.
      */
@@ -121,8 +116,7 @@ public final class DemoRules {
      * @param maps    the demo's maps, which the game setups name
      */
     public DemoRules(@NotNull DemoContent content, @NotNull DemoMaps maps) {
-        MotionModel motionModel = new MotionModel.Builder(DIRECTION_COUNT).setInstantStopSpeed(INSTANT_STOP_SPEED)
-                                                                          .setBrakingCheckDistance(BRAKING_CHECK_DISTANCE)
+        MotionModel motionModel = new MotionModel.Builder(DIRECTION_COUNT).setBrakingCheckDistance(BRAKING_CHECK_DISTANCE)
                                                                           .setBrakingMarginPercent(BRAKING_MARGIN_PERCENT)
                                                                           .build();
         StandardRulesetSettings settings = new StandardRulesetSettings.Builder(content.getOrders().getStandardOrders())

@@ -14,7 +14,9 @@ public enum MovementFlag {
      */
     ACCELERATING,
     /**
-     * The object is braking; cleared by a new destination.
+     * The object is braking, as a game's own motion algorithm marks it. The engine's motion model never sets it: it clears it when it stops an
+     * object at once ({@link MovementControl#INSTANT_STOP}); the standard movement system clears it with a new destination and a stop, the
+     * standard projectile system with a new destination.
      */
     BRAKING,
     /**

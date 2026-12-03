@@ -470,27 +470,6 @@ final class AnimationRunnerTest {
     }
 
     @Test
-    void count_down_should_count_only_a_waiting_running_entity_down() {
-        AnimationScenario scenario = createScenario(List.of(new Wait(3), End.INSTANCE));
-        VisualState state = scenario.getState();
-        Unit unit = scenario.spawnUnit(0, 0);
-        Unit other = scenario.spawnUnit(0, 0);
-        AnimationRunner runner = createRunner(NO_SERVICES, INSTRUCTION_LIMIT);
-
-        start(runner, scenario, unit);
-
-        Assertions.assertFalse(runner.countDown(state, unit));
-
-        runner.update(state, unit);
-
-        Assertions.assertTrue(runner.countDown(state, unit));
-        Assertions.assertTrue(runner.countDown(state, unit));
-        Assertions.assertEquals(0, state.getWait(unit));
-        Assertions.assertFalse(runner.countDown(state, unit));
-        Assertions.assertFalse(runner.countDown(state, other));
-    }
-
-    @Test
     void start_should_report_a_kind_the_set_does_not_have() {
         AnimationScenario scenario = createScenario(List.of(End.INSTANCE));
         Unit unit = scenario.spawnUnit(0, 0);

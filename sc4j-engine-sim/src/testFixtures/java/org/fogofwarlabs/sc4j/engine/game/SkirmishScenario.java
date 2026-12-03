@@ -86,8 +86,8 @@ public final class SkirmishScenario {
      */
     public static final int START_GOLD = 50;
     /**
-     * The motion model of the units and projectiles: 256 directions, an instant stop below three quarters of a pixel per tick, braking for a
-     * turn within 32 world units of a waypoint with a margin of one and a half.
+     * The motion model of the units and projectiles: 256 directions, braking for a turn within 32 world units of a waypoint with a margin of one
+     * and a half.
      */
     public static final @NotNull MotionModel MOTION_MODEL;
     /**
@@ -120,7 +120,6 @@ public final class SkirmishScenario {
     private static final int PROJECTILE_LIMIT = 200;
     private static final int MAXIMUM_FLIGHT_TIME = 120;
     private static final int DIRECTION_COUNT = 256;
-    private static final int INSTANT_STOP_SPEED = 192;
     private static final int BRAKING_CHECK_DISTANCE = 32;
     private static final int BRAKING_MARGIN_PERCENT = 150;
     private static final int INNER_SPLASH_PERCENT = 100;
@@ -139,8 +138,7 @@ public final class SkirmishScenario {
     private static final int FIGURE_BLOCK_LENGTH = 3;
 
     static {
-        MOTION_MODEL = new MotionModel.Builder(DIRECTION_COUNT).setInstantStopSpeed(INSTANT_STOP_SPEED)
-                                                               .setBrakingCheckDistance(BRAKING_CHECK_DISTANCE)
+        MOTION_MODEL = new MotionModel.Builder(DIRECTION_COUNT).setBrakingCheckDistance(BRAKING_CHECK_DISTANCE)
                                                                .setBrakingMarginPercent(BRAKING_MARGIN_PERCENT)
                                                                .build();
     }

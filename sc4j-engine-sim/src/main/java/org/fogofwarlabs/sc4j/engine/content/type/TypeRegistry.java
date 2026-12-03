@@ -27,6 +27,29 @@ public final class TypeRegistry<T extends ContentType> {
      */
     public static final int NO_INDEX = TypeIndexTable.NO_VALUE;
 
+    /**
+     * Creates a frozen {@link TypeRegistry} instance of a fixed list of identities, for identities that no content definition holds, such as the
+     * visual types of a pool outside a game ({@link org.fogofwarlabs.sc4j.engine.animation.system.VisualState}): the index of an identity is its
+     * position in the list. Every part that keeps the same instance shares its indices.
+     *
+     * @param <T>      the identity type
+     * @param kindName the name of the content kind, for diagnostics
+     * @param types    the identities in index order
+     * @return the created {@link TypeRegistry} instance, frozen
+     * @throws IllegalArgumentException if an identity or a content id is listed twice
+     */
+    public static <T extends ContentType> @NotNull TypeRegistry<T> of(@NotNull String kindName, @NotNull List<? extends @NotNull T> types) {
+        TypeRegistry<T> registry = new TypeRegistry<>(kindName);
+
+        for (T type : types) {
+            registry.register(type);
+        }
+
+        registry.freeze();
+
+        return registry;
+    }
+
     private final @NotNull String kindName;
 
     private final @NotNull List<@NotNull T> types;

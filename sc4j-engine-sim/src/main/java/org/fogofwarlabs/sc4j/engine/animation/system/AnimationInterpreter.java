@@ -16,6 +16,9 @@ import org.jetbrains.annotations.NotNull;
  * entry for them ({@link VisualState#setRawProgram}). Such a game starts its own programs through its own interpreter and lets its bindings
  * select no animation ({@link VisualBinding#selectAnimation}).
  * <p>
+ * An interpreter reuses the parts of the engine runner that do not depend on the programs: the raw start ({@link VisualState#startRaw}), the
+ * wait countdown of an update ({@link VisualState#countDown}) and the contexts of nested updates ({@link ContextStack}).
+ * <p>
  * Determinism contract: an interpreter changes the visual state and, through the effect services, the game; it draws random values only from
  * the game generator, and the system calls it only in the order its own contract gives.
  */

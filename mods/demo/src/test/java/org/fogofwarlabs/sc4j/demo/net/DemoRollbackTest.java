@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -26,7 +27,6 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionKind;
@@ -63,7 +63,7 @@ final class DemoRollbackTest {
     private static final int LOSS_PERCENT = 5;
 
     /**
-     * Holds one machine of a game in this JVM: its room's started network game, its replay recorder and the state hash after the latest run of
+     * Holds one machine of a game in this JVM: its room's started network game, its recording and the state hash after the latest run of
      * every tick.
      */
     private static final class Machine {
@@ -71,7 +71,7 @@ final class DemoRollbackTest {
         private final @NotNull Game game;
         private final @NotNull GameSession gameSession;
         private final @NotNull NetworkSession session;
-        private final @NotNull ReplayRecorder recorder;
+        private final @NotNull GameRecording recording;
 
         private final @NotNull List<@NotNull Long> tickHashes;
         private boolean ordered;
@@ -81,18 +81,18 @@ final class DemoRollbackTest {
             Game startedGame = started.getGame();
             GameSession startedSession = started.getSession();
             NetworkSession startedNetwork = started.getNetworkSession();
-            ReplayRecorder startedRecorder = room.getRecorder();
+            GameRecording startedRecording = room.getRecording();
 
             Assertions.assertNotNull(startedGame, "the room's game started");
             Assertions.assertNotNull(startedSession, "the room's game started");
             Assertions.assertNotNull(startedNetwork, "the room's game started");
-            Assertions.assertNotNull(startedRecorder, "the room's game started");
+            Assertions.assertNotNull(startedRecording, "the room's game started");
 
             this.network     = started;
             this.game        = startedGame;
             this.gameSession = startedSession;
             this.session     = startedNetwork;
-            this.recorder    = startedRecorder;
+            this.recording   = startedRecording;
 
             this.tickHashes = new ArrayList<>();
             this.ordered    = false;
@@ -161,13 +161,13 @@ final class DemoRollbackTest {
 
     private static void assertSameGame(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format, @NotNull Machine first,
                                        @NotNull Machine second) throws IOException {
-        byte[] firstReplay = format.write(first.recorder.createReplay());
+        byte[] firstReplay = first.recording.write();
         EngineReplay replay = format.read(firstReplay);
-        List<Long> playedBack = scenario.playBack(replay, replay.createInputs(null)).getTickHashes();
+        List<Long> playedBack = scenario.playBack(format.readPlayback(firstReplay)).getTickHashes();
 
         Assertions.assertEquals(TICK_COUNT, first.tickHashes.size(), "a state hash after every tick");
         Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-        Assertions.assertArrayEquals(firstReplay, format.write(second.recorder.createReplay()), "both machines record the same replay");
+        Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
         Assertions.assertEquals(COMMAND_COUNT, replay.getCommandCount(), "the scout orders of both people");
         Assertions.assertEquals(first.tickHashes, playedBack.subList(0, TICK_COUNT), "the replay plays the game back");
         Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getMismatchCount());

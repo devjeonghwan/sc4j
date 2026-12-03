@@ -9,6 +9,8 @@ import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.task.TaskArguments;
@@ -18,7 +20,6 @@ import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.replay.*;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionKind;
@@ -50,8 +51,8 @@ import java.util.concurrent.locks.LockSupport;
  *     host opens a room on any free port and writes its lobby port to the given file, the joiner joins the room at the address
  *     {@code --join} names; each machine's slot is a computer player every machine runs, and the person at each machine sends its first worker
  *     to scout the other start location at tick {@value #NETWORK_ORDER_TICK}, a command that travels with the turns and runs on both
- *     machines at the same tick. Each machine writes the replay to {@value #NETWORK_REPLAY_NAME} in the mod's replay folder
- *     ({@link ModFiles#getReplaysDirectory()});</li>
+ *     machines at the same tick. Each machine writes the replay in the run's first replay format to {@value #NETWORK_REPLAY_BASE_NAME} with the
+ *     format's file name extension in the mod's replay folder ({@link ModRun#writeReplay}, {@link ModFiles#getReplaysDirectory()});</li>
  *     <li>with {@value #BEACON_LINK_HOST_ARGUMENT} or {@value #BEACON_LINK_JOIN_ARGUMENT}, it plays the same network game over Beacon.Link:
  *     both machines open a Beacon.Link session with the nodes of the runtime's command line ({@code --seed host:port}; a node on the loopback
  *     address keeps every socket on it), the host publishes a room, the joiner searches the rooms of the demo until it finds one and joins it;
@@ -72,9 +73,9 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     public static final @NotNull String NAME = "network-game";
     /**
-     * The file name of the replay of the last played network game in the mod's replay folder.
+     * The file name of the replay of the last played network game in the mod's replay folder, without the file name extension of the format.
      */
-    public static final @NotNull String NETWORK_REPLAY_NAME = "last-network-game." + EngineReplayFormat.FILE_EXTENSION;
+    public static final @NotNull String NETWORK_REPLAY_BASE_NAME = "last-network-game";
     /**
      * The argument that names the map.
      */
@@ -154,7 +155,6 @@ public final class DemoNetworkTask implements HeadlessTask {
 
     private final @NotNull DemoContent content;
     private final @NotNull DemoMaps maps;
-    private final @NotNull ModFiles files;
     private final @NotNull Logger logger;
 
     /**
@@ -162,13 +162,11 @@ public final class DemoNetworkTask implements HeadlessTask {
      *
      * @param content the demo's content
      * @param maps    the demo's maps
-     * @param files   the mod's files
      * @param logger  the logger of the mod
      */
-    public DemoNetworkTask(@NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull ModFiles files, @NotNull Logger logger) {
+    public DemoNetworkTask(@NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull Logger logger) {
         this.content = content;
         this.maps    = maps;
-        this.files   = files;
         this.logger  = logger;
     }
 
@@ -194,8 +192,10 @@ public final class DemoNetworkTask implements HeadlessTask {
         TaskArguments arguments = TaskArguments.parse(NAME, run.getContext().getArguments(), VALUE_OPTIONS, FLAGS);
         DemoGames games = new DemoGames(run.getGameDefinition(), this.content, this.maps);
 
-        if (!(run.getReplayFormats().getFirst() instanceof EngineReplayFormat format)) {
-            throw ModException.create("The demo records replays of the engine format only.");
+        GameFileFormat<?> format = run.findRecordingFormat();
+
+        if (format == null) {
+            throw ModException.create("The demo run has no replay format.");
         }
 
         Path hostFile = arguments.findPath(HOST_ARGUMENT);
@@ -243,7 +243,7 @@ public final class DemoNetworkTask implements HeadlessTask {
      * Plays a network game of two machines on the loopback address: hosts or joins the room, waits until both members have the map and are
      * ready, plays the started game to its end, leaves it and writes the replay.
      */
-    private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format,
+    private @NotNull Game playNetworkGame(@NotNull DemoGames games, @NotNull GameFileFormat<?> format,
                                           @NotNull ModRun run, @Nullable JoinTarget join,
                                           @NotNull MapReference map, long seed, @Nullable Path hostFile, boolean rollback, int jitterMillis,
                                           @NotNull TickHashLog tickHashes) throws ModException, IOException {
@@ -286,7 +286,7 @@ public final class DemoNetworkTask implements HeadlessTask {
             throw exception;
         }
 
-        return this.playStartedGame(games, format, map, lobby, start, tickHashes);
+        return this.playStartedGame(games, run, map, lobby, start, tickHashes);
     }
 
     /**
@@ -294,7 +294,7 @@ public final class DemoNetworkTask implements HeadlessTask {
      * searches and joins the first room of the demo, waits until both members have the map, are ready and connected, plays the started game
      * to its end, leaves it and writes the replay.
      */
-    private @NotNull Game playLinkGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull ModRun run,
+    private @NotNull Game playLinkGame(@NotNull DemoGames games, @NotNull GameFileFormat<?> format, @NotNull ModRun run,
                                        @NotNull MapReference map, long seed, boolean host, boolean rollback,
                                        @NotNull TickHashLog tickHashes) throws ModException, IOException {
         BeaconLink beaconLink = run.getServices().findBeaconLink();
@@ -335,7 +335,7 @@ public final class DemoNetworkTask implements HeadlessTask {
             throw exception;
         }
 
-        return this.playStartedGame(games, format, map, lobby, start, tickHashes);
+        return this.playStartedGame(games, run, map, lobby, start, tickHashes);
     }
 
     private void waitForRegistration(@NotNull BeaconLinkSession session, long deadline) throws ModException, IOException {
@@ -383,7 +383,7 @@ public final class DemoNetworkTask implements HeadlessTask {
     /**
      * Plays the room's started game to its end, leaves it, writes the replay and closes the room.
      */
-    private <A> @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull EngineReplayFormat format, @NotNull MapReference map,
+    private <A> @NotNull Game playStartedGame(@NotNull DemoGames games, @NotNull ModRun run, @NotNull MapReference map,
                                               @NotNull DemoLobby<A> lobby, @NotNull NetworkGameStart<A> start,
                                               @NotNull TickHashLog tickHashes) throws ModException, IOException {
         try (lobby) {
@@ -391,15 +391,19 @@ public final class DemoNetworkTask implements HeadlessTask {
             Game game = network.getGame();
             GameSession session = network.getSession();
             NetworkSession networkSession = network.getNetworkSession();
-            ReplayRecorder recorder = lobby.getRecorder();
+            GameRecording recording = lobby.getRecording();
 
-            if (game == null || session == null || networkSession == null || recorder == null) {
+            if (game == null || session == null || networkSession == null) {
                 throw Exceptions.newIllegalStateException("The room's game has not started.");
             }
 
             this.playNetworkTicks(network, game, session, networkSession, games, tickHashes);
             network.finish();
-            TaskOutputUtils.writeFile(this.files.getReplaysDirectory().resolve(NETWORK_REPLAY_NAME), format.write(recorder.createReplay()));
+
+            if (recording != null) {
+                run.writeReplay(recording, NETWORK_REPLAY_BASE_NAME);
+            }
+
             this.logger.info("DEMO: network game on {0} with seed {1} ended after {2} ticks: {3}", map.getName(), start.getSetup().getSeed(),
                              game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
 

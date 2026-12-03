@@ -22,18 +22,19 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -41,8 +42,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -56,9 +55,9 @@ import java.util.Map;
  * the speed of the options ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and
  * while it waits for an overdue
  * machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play and show after each game
- * tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded through the engine replay format and stored in
- * the replay folder of the mod storage when the game ends or is left, for a network game on every machine with the same contents; then the
- * outcome screen shows.
+ * tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay format
+ * ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod storage when the game ends or is left, for a network game on
+ * every machine with the same contents; then the outcome screen shows.
  * <p>
  * Escape that cancels nothing, or F10, opens the game menu ({@value #MENU_DIALOG}) over the game, which pauses a local game while it is
  * open: Resume closes it, Options opens the options over it ({@link OptionsPopup}; a changed scroll speed applies to the game at once),
@@ -180,7 +179,7 @@ public final class DemoGameScene implements ClientScene {
 
     private @Nullable Game game;
     private @Nullable GameSession session;
-    private @Nullable ReplayRecorder recorder;
+    private @Nullable GameRecording recording;
     private @Nullable DemoGameScreen screen;
     private @Nullable DemoNotifications notifications;
 
@@ -221,7 +220,7 @@ public final class DemoGameScene implements ClientScene {
 
         this.game          = null;
         this.session       = null;
-        this.recorder      = null;
+        this.recording     = null;
         this.screen        = null;
         this.notifications = null;
 
@@ -279,8 +278,8 @@ public final class DemoGameScene implements ClientScene {
     /**
      * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
      * <p>
-     * Creates the game and its local session with the replay recorder (a network game brings its own), and the screen with its command card
-     * and commands, and plays the game music.
+     * Creates the game and its local session with the recording of the demo's replay format (a network game brings its own), and the screen with
+     * its command card and commands, and plays the game music.
      *
      * @param context the client's shared services
      * @throws IOException if the map's tileset cannot be read
@@ -294,28 +293,29 @@ public final class DemoGameScene implements ClientScene {
         Game created;
         Player person;
         GameSession session;
-        ReplayRecorder startedRecorder;
+        GameRecording startedRecording;
 
         if (networkRoom != null && networkGame != null) {
             Game startedGame = networkGame.getGame();
             GameSession startedSession = networkGame.getSession();
-            ReplayRecorder roomRecorder = networkRoom.getRecorder();
 
-            if (startedGame == null || startedSession == null || roomRecorder == null) {
+            if (startedGame == null || startedSession == null) {
                 throw Exceptions.newIllegalStateException("The room's game has not started.");
             }
 
-            created         = startedGame;
-            person          = networkGame.getLocalPlayer();
-            session         = startedSession;
-            startedRecorder = roomRecorder;
+            created          = startedGame;
+            person           = networkGame.getLocalPlayer();
+            session          = startedSession;
+            startedRecording = networkRoom.getRecording();
         } else {
-            created         = this.demo.getGames().createGame(this.setup);
-            person          = created.getPlayer(DemoGames.FIRST_SLOT);
-            session         = SessionFactory.createLocal(created, person);
-            startedRecorder = this.demo.getReplayFormat().createRecorder(created, CHECKPOINT_INTERVAL);
+            created          = this.demo.getGames().createGame(this.setup);
+            person           = created.getPlayer(DemoGames.FIRST_SLOT);
+            session          = SessionFactory.createLocal(created, person);
+            startedRecording = this.demo.getReplayFormat().createRecording(created, CHECKPOINT_INTERVAL);
 
-            session.getSimulation().setRecorder(startedRecorder);
+            if (startedRecording != null) {
+                session.getSimulation().setRecorder(startedRecording);
+            }
         }
 
         DemoGameScreen startedScreen = new DemoGameScreen(this.demo, session, map, person);
@@ -356,7 +356,7 @@ public final class DemoGameScene implements ClientScene {
 
         this.game          = created;
         this.session       = session;
-        this.recorder      = startedRecorder;
+        this.recording     = startedRecording;
         this.screen        = startedScreen;
         this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, startedScreen.getView(),
                                                                            session.getSimulation().getEffects());
@@ -530,30 +530,27 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Stores the replay recorded so far in the replay folder of the mod storage.
+     * Stores the replay recorded so far in the replay folder of the mod storage, named with the file name extension of the demo's replay format
+     * ({@link ModRun#writeReplay}).
      *
      * @return the replay's file name, or an empty text if it cannot be stored
      */
     private @NotNull String storeReplay() {
-        ReplayRecorder current = this.recorder;
+        GameRecording current = this.recording;
 
         if (current == null || this.ended) {
             return "";
         }
 
-        String name = REPLAY_PREFIX + this.setup.getSeed() + "." + EngineReplayFormat.FILE_EXTENSION;
-        Path file = this.demo.getClient().getRun().getContext().getFiles().getReplaysDirectory().resolve(name);
+        String baseName = REPLAY_PREFIX + this.setup.getSeed();
 
         try {
-            Files.createDirectories(file.getParent());
-            Files.write(file, this.demo.getReplayFormat().write(current.createReplay()));
+            return this.demo.getClient().getRun().writeReplay(current, baseName);
         } catch (IOException exception) {
-            LOGGER.warning("REPLAY NOT STORED: {0} ({1})", file, exception.getMessage());
+            LOGGER.warning("REPLAY NOT STORED: {0} ({1})", baseName, exception.getMessage());
 
             return "";
         }
-
-        return name;
     }
 
     private @NotNull Game requireGame() {

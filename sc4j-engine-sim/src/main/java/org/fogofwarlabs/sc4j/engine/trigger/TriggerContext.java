@@ -8,7 +8,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Carries what a {@link TriggerCondition} or {@link TriggerAction} reads besides its own fields while a trigger system evaluates triggers: the
- * game (its systems, unit lifecycle, player relations and outcome) and the player whose triggers run. A game keeps further state of its triggers
+ * game (its systems, unit lifecycle, player relations and outcome), the player whose triggers run and the time the waits count down by in the
+ * update that runs, which states the wait unit of the triggers ({@link #getWaitCountdown()}). A game keeps further state of its triggers
  * (switches, counters) in its own system and reaches it through the game.
  * <p>
  * The timers ({@link TriggerTimers}) and the messages ({@link TriggerMessages}) are optional services: a context without them returns
@@ -28,6 +29,21 @@ public interface TriggerContext {
      * @return the player whose triggers run, or {@code null} outside the triggers of a player
      */
     @Nullable Player getCurrentPlayer();
+
+    /**
+     * Returns the time by which the trigger system counts the waits of its running triggers down in the update that runs ({@link TriggerWait}),
+     * in the wait unit of its triggers: the unit of the wait actions' times
+     * ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}) and of the remaining waits. A game whose waits count another unit than
+     * ticks gives the time of an update in its unit, which may change from one update to the next, such as the duration of a tick at the game
+     * speed.
+     * <p>
+     * The default returns {@code 1}: waits in ticks, counted down by a trigger system that runs every tick.
+     *
+     * @return the time of the update, in the wait unit
+     */
+    default int getWaitCountdown() {
+        return 1;
+    }
 
     /**
      * Finds the timers of the trigger system.

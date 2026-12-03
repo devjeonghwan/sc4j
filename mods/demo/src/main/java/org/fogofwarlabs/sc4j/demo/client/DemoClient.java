@@ -26,8 +26,8 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
@@ -299,17 +299,17 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the format the demo records its replays in: the engine replay format, the first the demo registers
-     * @throws IllegalStateException if the launch has no engine replay format
+     * @return the format the demo records its replays in: the first replay format of the run ({@link ModRun#findRecordingFormat()})
+     * @throws IllegalStateException if the run has no replay format
      */
-    public @NotNull EngineReplayFormat getReplayFormat() {
-        for (GameFileFormat<?> format : this.client.getRun().getReplayFormats()) {
-            if (format instanceof EngineReplayFormat engine) {
-                return engine;
-            }
+    public @NotNull GameFileFormat<?> getReplayFormat() {
+        GameFileFormat<?> format = this.client.getRun().findRecordingFormat();
+
+        if (format == null) {
+            throw Exceptions.newIllegalStateException("The demo run has no replay format.");
         }
 
-        throw Exceptions.newIllegalStateException("The demo launch has no engine replay format.");
+        return format;
     }
 
 

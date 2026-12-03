@@ -2805,16 +2805,8 @@ public final class org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData 
   public java.util.List<org.fogofwarlabs.sc4j.engine.map.RectangleRegion> getLocations();
   public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger> getTriggers();
   public org.fogofwarlabs.sc4j.engine.map.RectangleRegion findLocation(java.lang.String);
-  public org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData(java.lang.String, org.fogofwarlabs.sc4j.engine.map.format.json.TileCodeGrid, java.util.List<org.fogofwarlabs.sc4j.engine.map.RectangleRegion>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger>);
-  public org.fogofwarlabs.sc4j.engine.map.format.json.TileCodeGrid getTileCodes();
+  public org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.map.RectangleRegion>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger>);
   public static final org.fogofwarlabs.sc4j.engine.map.MapDataKey<org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData> KEY;
-}
-
-public final class org.fogofwarlabs.sc4j.engine.map.format.json.TileCodeGrid {
-  public char getCode(int, int);
-  public int getHeight();
-  public int getWidth();
-  public org.fogofwarlabs.sc4j.engine.map.format.json.TileCodeGrid(java.util.List<java.lang.String>);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.grid.CellRange {
@@ -5105,15 +5097,18 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector {
 public interface org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger {
   public abstract boolean isDone();
   public abstract boolean isRepeating();
+  public abstract boolean isRunningActions();
   public abstract boolean isWaiting();
   public abstract int getActionIndex();
-  public abstract int getWaitRemaining();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public abstract org.fogofwarlabs.sc4j.engine.trigger.Trigger getTrigger();
+  public abstract org.fogofwarlabs.sc4j.engine.trigger.TriggerWait getWait();
   public abstract void setActionIndex(int);
   public abstract void setDone(boolean);
   public abstract void setRepeating(boolean);
-  public abstract void setWait(boolean, int);
+  public abstract void setRunningActions(boolean);
+  public abstract void setWaiting(boolean);
+  public default boolean canStartWait();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory {
@@ -5123,18 +5118,20 @@ public interface org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory {
 public final class org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger implements org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean isDone();
   public boolean isRepeating();
+  public boolean isRunningActions();
   public boolean isWaiting();
   public int getActionIndex();
-  public int getWaitRemaining();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger(org.fogofwarlabs.sc4j.engine.trigger.Trigger, org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.trigger.Trigger getTrigger();
+  public org.fogofwarlabs.sc4j.engine.trigger.TriggerWait getWait();
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void setActionIndex(int);
   public void setDone(boolean);
   public void setRepeating(boolean);
-  public void setWait(boolean, int);
+  public void setRunningActions(boolean);
+  public void setWaiting(boolean);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
@@ -5159,6 +5156,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Bu
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setRunningTriggerFactory(org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setTimerCount(int);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setTimers(org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers);
+  public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder setWaitUnit(org.fogofwarlabs.sc4j.engine.trigger.TriggerWaitUnit);
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder();
 }
 
@@ -5207,6 +5205,7 @@ public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition {
 public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerContext {
   public abstract org.fogofwarlabs.sc4j.engine.game.Game getGame();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getCurrentPlayer();
+  public default int getWaitCountdown();
   public default org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages findMessages();
   public default org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages requireMessages();
   public default org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers findTimers();
@@ -5248,6 +5247,20 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter {
   public org.fogofwarlabs.sc4j.engine.map.WorldRegion getRegion();
   public org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector getPlayer();
   public org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter(org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.content.type.UnitTag, org.fogofwarlabs.sc4j.engine.map.WorldRegion);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerWait {
+  public abstract boolean isRunning();
+  public abstract int getRemaining();
+  public abstract void countDown(int);
+  public abstract void end();
+  public abstract void start(int);
+  public static final int WITHOUT_EXPIRY = 2147483647;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerWaitUnit {
+  public abstract int convertTicks(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public static final org.fogofwarlabs.sc4j.engine.trigger.TriggerWaitUnit TICKS;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.action.CreateUnitsAction implements org.fogofwarlabs.sc4j.engine.trigger.TriggerAction {
@@ -5311,7 +5324,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction im
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction implements org.fogofwarlabs.sc4j.engine.trigger.TriggerAction {
   public boolean execute(org.fogofwarlabs.sc4j.engine.trigger.TriggerContext, org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger);
-  public int getTicks();
+  public int getTime();
   public org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction(int);
 }
 

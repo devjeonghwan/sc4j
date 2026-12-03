@@ -22,7 +22,7 @@ import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -200,7 +200,7 @@ public final class StandardGameView implements GameView {
 
     private final @NotNull Game game;
     private final @Nullable Player localPlayer;
-    private final @NotNull TerrainGrid terrain;
+    private final @NotNull GameTerrain terrain;
     private final @NotNull List<@NotNull ResourceKind> resourceKinds;
 
     private final @NotNull List<@NotNull Player> players;
@@ -231,7 +231,7 @@ public final class StandardGameView implements GameView {
 
         this.game          = game;
         this.localPlayer   = builder.localPlayer;
-        this.terrain       = game.getMap().getTerrain();
+        this.terrain       = game.getTerrain();
         this.resourceKinds = builder.resourceKinds;
 
         this.players     = createPlayers(game);
@@ -300,10 +300,11 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the terrain of the map
+     * @return the terrain of the game, which changes while the game runs: the layers that draw it hear its changes
+     *         ({@link GameTerrain#addListener}); its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()})
      */
     @Override
-    public @NotNull TerrainGrid getTerrain() {
+    public @NotNull GameTerrain getTerrain() {
         return this.terrain;
     }
 

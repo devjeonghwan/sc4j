@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -15,8 +16,6 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayInputs;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -324,25 +323,24 @@ public final class DemoGameScenario implements Closeable {
     }
 
     /**
-     * Plays a replay back with the engine replay player in a game of its setup, brought to its start, until the replay's end tick.
+     * Plays a replay back with the player of its playback ({@link GamePlayback#createPlayer}) in a game of the demo, until the replay's end, and
+     * fails if the playback misses a state hash checkpoint of the recording.
      *
-     * @param replay the replay
-     * @param inputs the replay's inputs
+     * @param playback the playback of the replay, read through its format
      * @return what the replayed game ended with
-     * @throws IOException if the replay's start snapshot does not restore
+     * @throws IOException if the replay's start does not restore
      */
-    public @NotNull Outcome playBack(@NotNull EngineReplay replay, @NotNull ReplayInputs inputs) throws IOException {
-        Game game = this.games.createGame(replay.getSetup());
-
-        replay.restoreStart(game);
-
-        ReplayPlayer player = new ReplayPlayer(game, inputs, replay.getEndTick());
+    public @NotNull Outcome playBack(@NotNull GamePlayback playback) throws IOException {
+        ReplayPlayer player = playback.createPlayer(this.games::createGame, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
         Simulation simulation = player.getSimulation();
+        Game game = simulation.getGame();
         List<Long> tickHashes = new ArrayList<>();
 
         while (player.runTick()) {
             tickHashes.add(simulation.computeTickHash());
         }
+
+        Assertions.assertEquals(0, player.getMismatchCount(), "the playback reaches every checkpoint of the recording");
 
         return new Outcome(game.getClock().getGameTime(), tickHashes, this.describeOutcomes(game), Set.of());
     }

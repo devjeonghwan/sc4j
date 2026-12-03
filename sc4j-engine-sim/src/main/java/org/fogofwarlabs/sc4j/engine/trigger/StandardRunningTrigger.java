@@ -13,12 +13,71 @@ import java.io.IOException;
 /**
  * Holds the execution state of one trigger for one player in its own fields: the engine default {@link RunningTrigger}, which the standard trigger
  * system creates unless the game creates its own ({@link StandardTriggerSystem.Builder#setRunningTriggerFactory}) and which it hashes and
- * snapshots.
+ * snapshots. Its wait is its own ({@link #getWait()}): one wait per trigger and player, which no other running trigger blocks.
  */
 public final class StandardRunningTrigger implements RunningTrigger, StateHashContributor, SnapshotContributor {
+    /**
+     * Holds the wait of the running trigger in the running trigger's fields.
+     */
+    private final class OwnWait implements TriggerWait {
+        /**
+         * @return {@code true} if the wait runs, so its owner waits, {@code false} otherwise
+         */
+        @Override
+        public boolean isRunning() {
+            return StandardRunningTrigger.this.waitRemaining > 0;
+        }
+
+        /**
+         * @return the time the wait still runs, in the wait unit: {@code 0} if it does not run or ran out, {@link #WITHOUT_EXPIRY} for a wait
+         *         without expiry
+         */
+        @Override
+        public int getRemaining() {
+            return StandardRunningTrigger.this.waitRemaining;
+        }
+
+        /**
+         * Starts the wait: the owner waits for a time.
+         *
+         * @param time the time, in the wait unit; {@code 0} or less starts no wait, {@link #WITHOUT_EXPIRY} waits until the game ends the wait
+         */
+        @Override
+        public void start(int time) {
+            StandardRunningTrigger.this.waitRemaining = Math.max(0, time);
+        }
+
+        /**
+         * Ends the wait: the owner no longer waits.
+         */
+        @Override
+        public void end() {
+            StandardRunningTrigger.this.waitRemaining = 0;
+        }
+
+
+        /**
+         * Counts the wait down by a time, to {@code 0} at the least: a wait that runs out no longer runs. A wait that does not run and a wait of
+         * {@link #WITHOUT_EXPIRY} stay as they are.
+         *
+         * @param time the time that passed, in the wait unit
+         */
+        @Override
+        public void countDown(int time) {
+            int remaining = StandardRunningTrigger.this.waitRemaining;
+
+            if (remaining != WITHOUT_EXPIRY) {
+                StandardRunningTrigger.this.waitRemaining = Math.max(0, remaining - time);
+            }
+        }
+    }
+
+
     private final @NotNull Trigger trigger;
     private final @NotNull Player player;
+    private final @NotNull TriggerWait wait;
 
+    private boolean runningActions;
     private int actionIndex;
     private int waitRemaining;
     private boolean waiting;
@@ -34,12 +93,14 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     public StandardRunningTrigger(@NotNull Trigger trigger, @NotNull Player player) {
         this.trigger = trigger;
         this.player  = player;
+        this.wait    = new OwnWait();
 
-        this.actionIndex   = 0;
-        this.waitRemaining = 0;
-        this.waiting       = false;
-        this.repeating     = trigger.isRepeating();
-        this.done          = false;
+        this.runningActions = false;
+        this.actionIndex    = 0;
+        this.waitRemaining  = 0;
+        this.waiting        = false;
+        this.repeating      = trigger.isRepeating();
+        this.done           = false;
     }
 
     /**
@@ -59,7 +120,26 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * @return the index of the action the next run resumes at, {@code 0} when the trigger tests its conditions first
+     * @return {@code true} if the conditions of the trigger held and its actions run until the last one finished, so the next run resumes at the
+     *         action index without testing the conditions, {@code false} if the next run tests the conditions first
+     */
+    @Override
+    public boolean isRunningActions() {
+        return this.runningActions;
+    }
+
+    /**
+     * Sets whether the conditions of the trigger held and its actions run until the last one finished.
+     *
+     * @param runningActions whether the actions run
+     */
+    @Override
+    public void setRunningActions(boolean runningActions) {
+        this.runningActions = runningActions;
+    }
+
+    /**
+     * @return the index of the action the next run resumes at, {@code 0} while the actions do not run
      */
     @Override
     public int getActionIndex() {
@@ -69,7 +149,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     /**
      * Sets the index of the action the next run resumes at.
      *
-     * @param actionIndex the action index, {@code 0} to test the conditions first
+     * @param actionIndex the action index, {@code 0} while the actions do not run
      */
     @Override
     public void setActionIndex(int actionIndex) {
@@ -77,7 +157,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * @return {@code true} if a wait action of the trigger is waiting, {@code false} otherwise
+     * @return {@code true} if a wait action of the trigger started a wait and waits for it to end, {@code false} otherwise
      */
     @Override
     public boolean isWaiting() {
@@ -85,23 +165,26 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * @return the ticks the waiting action still waits
+     * Sets whether a wait action of the trigger started a wait and waits for it to end.
+     *
+     * @param waiting whether the wait action waits
      */
     @Override
-    public int getWaitRemaining() {
-        return this.waitRemaining;
+    public void setWaiting(boolean waiting) {
+        this.waiting = waiting;
     }
 
     /**
-     * Sets the wait of a wait action.
+     * Returns the wait the wait actions of the trigger start and wait for: the trigger's own, or the wait of an owner wider than the trigger that
+     * the running triggers of the owner share. A running trigger returns the same wait from the time its trigger system takes it on.
+     * <p>
+     * Always returns the trigger's own wait, held in its fields.
      *
-     * @param waiting       whether the action waits
-     * @param waitRemaining the ticks it still waits
+     * @return the wait
      */
     @Override
-    public void setWait(boolean waiting, int waitRemaining) {
-        this.waiting       = waiting;
-        this.waitRemaining = waitRemaining;
+    public @NotNull TriggerWait getWait() {
+        return this.wait;
     }
 
     /**
@@ -142,12 +225,13 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
 
 
     /**
-     * Mixes the execution state into a state hash: the action index, the wait, the repeating and the done flag.
+     * Mixes the execution state into a state hash: the running actions flag, the action index, the wait, the repeating and the done flag.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mixBoolean(this.runningActions);
         hash.mix(this.actionIndex);
         hash.mix(this.waitRemaining);
         hash.mixBoolean(this.waiting);
@@ -156,12 +240,14 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * Writes this part of the simulation state: the action index, the remaining wait, the waiting, repeating and done flags.
+     * Writes this part of the simulation state: the running actions flag, the action index, the remaining wait, the waiting, repeating and done
+     * flags.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.runningActions);
         writer.writeInt(this.actionIndex);
         writer.writeInt(this.waitRemaining);
         writer.writeBoolean(this.waiting);
@@ -177,10 +263,11 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.actionIndex   = reader.readInt();
-        this.waitRemaining = reader.readInt();
-        this.waiting       = reader.readBoolean();
-        this.repeating     = reader.readBoolean();
-        this.done          = reader.readBoolean();
+        this.runningActions = reader.readBoolean();
+        this.actionIndex    = reader.readInt();
+        this.waitRemaining  = reader.readInt();
+        this.waiting        = reader.readBoolean();
+        this.repeating      = reader.readBoolean();
+        this.done           = reader.readBoolean();
     }
 }

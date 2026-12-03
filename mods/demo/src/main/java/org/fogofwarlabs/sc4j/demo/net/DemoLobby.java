@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
@@ -16,8 +18,6 @@ import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -41,8 +41,9 @@ import java.util.List;
  * the machine's Beacon.Link session, whose host publishes the room in its {@link LinkRoomDirectory}. A room has the two player slots and the
  * turn-based rules of its turn rate ({@link #createRoom}); the host chooses its name, its turn rate and over Beacon.Link a password, and the
  * room's published description carries the turn rate, so a room list shows it. The host starts the game, and every machine's network game
- * creates its game, transport and session from the start, with a replay recorder of the confirmed ticks on the game's simulation
- * ({@link #getRecorder()}). Every machine records the same commands at the same ticks, so the replays of one game are equal on every machine.
+ * creates its game, transport and session from the start, with the recording of the confirmed ticks in the room's replay format on the game's
+ * simulation ({@link #getRecording()}, {@link GameFileFormat#createRecording} through the network game's recorder). Every machine records the
+ * same commands at the same ticks, so the replays of one game are equal on every machine.
  * <p>
  * The room is polled on the thread that drives it and never blocks.
  *
@@ -55,23 +56,23 @@ public final class DemoLobby<A> implements Closeable {
     public static final int CHECKPOINT_INTERVAL = 100;
 
     /**
-     * Gives the network game the game link of the settings, the transport's timing and the replay recorder of the game.
+     * Gives the network game the game link of the settings, the transport's timing and the recording of the game in the replay format.
      *
      * @param <A> the type of the network's addresses
      */
     private static final class DemoGameFactory<A> implements NetworkGameFactory<A> {
         private final @NotNull DemoNetworkSettings settings;
         private final @NotNull NetworkClock clock;
-        private final @NotNull EngineReplayFormat format;
+        private final @NotNull GameFileFormat<?> format;
 
-        private @Nullable ReplayRecorder recorder;
+        private @Nullable GameRecording recording;
 
-        private DemoGameFactory(@NotNull DemoNetworkSettings settings, @NotNull NetworkClock clock, @NotNull EngineReplayFormat format) {
+        private DemoGameFactory(@NotNull DemoNetworkSettings settings, @NotNull NetworkClock clock, @NotNull GameFileFormat<?> format) {
             this.settings = settings;
             this.clock    = clock;
             this.format   = format;
 
-            this.recorder = null;
+            this.recording = null;
         }
 
         /**
@@ -95,16 +96,18 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * Creates the replay recorder of the game, which records the confirmed ticks.
+         * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder.
+         * <p>
+         * Creates the recording of the game in the replay format, which records the confirmed ticks.
          *
          * @param game this machine's game, created from the start's setup, before its first tick
-         * @return the created recorder
+         * @return the created recording, or {@code null} if the format records no games
          */
         @Override
-        public @NotNull ReplayRecorder createRecorder(@NotNull Game game) {
-            ReplayRecorder created = this.format.createRecorder(game, CHECKPOINT_INTERVAL);
+        public @Nullable GameRecording createRecorder(@NotNull Game game) {
+            GameRecording created = this.format.createRecording(game, CHECKPOINT_INTERVAL);
 
-            this.recorder = created;
+            this.recording = created;
 
             return created;
         }
@@ -153,7 +156,7 @@ public final class DemoLobby<A> implements Closeable {
      */
     public static @NotNull DemoLobby<InetSocketAddress> host(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity,
                                                              @NotNull DemoGames games, @NotNull String name, @NotNull String roomName,
-                                                             @NotNull MapReference map, @NotNull EngineReplayFormat format,
+                                                             @NotNull MapReference map, @NotNull GameFileFormat<?> format,
                                                              @NotNull NetworkClock clock) throws IOException {
         LanNetwork network = LanNetwork.open(settings.getHostAddress());
 
@@ -195,7 +198,7 @@ public final class DemoLobby<A> implements Closeable {
      */
     public static @NotNull DemoLobby<LinkParticipant> host(@NotNull BeaconLinkSession session, @NotNull ModIdentity identity, @NotNull DemoGames games,
                                                            @NotNull String name, @NotNull String roomName, @NotNull MapReference map, int capacity,
-                                                           int turnRate, @NotNull String password, @NotNull EngineReplayFormat format,
+                                                           int turnRate, @NotNull String password, @NotNull GameFileFormat<?> format,
                                                            @NotNull NetworkClock clock) throws IOException {
         LinkNetwork network = new LinkNetwork(session);
         DemoRoomRules rules = new DemoRoomRules(games);
@@ -228,7 +231,7 @@ public final class DemoLobby<A> implements Closeable {
      */
     public static @NotNull DemoLobby<InetSocketAddress> join(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity,
                                                              @NotNull DemoGames games, @NotNull String name, @NotNull InetSocketAddress hostAddress,
-                                                             @NotNull EngineReplayFormat format, @NotNull NetworkClock clock) throws IOException {
+                                                             @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock) throws IOException {
         LanNetwork network = LanNetwork.open(settings.getJoinAddress());
 
         try {
@@ -262,7 +265,7 @@ public final class DemoLobby<A> implements Closeable {
      */
     public static @NotNull DemoLobby<LinkParticipant> join(@NotNull BeaconLinkSession session, @NotNull FoundRoom<LinkParticipant> room,
                                                            @NotNull ModIdentity identity, @NotNull DemoGames games, @NotNull String name,
-                                                           @NotNull String password, @NotNull EngineReplayFormat format, @NotNull NetworkClock clock) {
+                                                           @NotNull String password, @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock) {
         LinkNetwork network = new LinkNetwork(session);
         RoomJoin<LinkParticipant> join = new LinkRoomDirectory(network).join(room, password);
         LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, clock, identity, games.getContent().createSetupCodec(), games.getMaps(),
@@ -309,10 +312,10 @@ public final class DemoLobby<A> implements Closeable {
     }
 
     /**
-     * @return the replay recorder of the started game, or {@code null} before the start
+     * @return the recording of the started game in the replay format, or {@code null} before the start or if the format records no games
      */
-    public @Nullable ReplayRecorder getRecorder() {
-        return this.factory.recorder;
+    public @Nullable GameRecording getRecording() {
+        return this.factory.recording;
     }
 
     /**

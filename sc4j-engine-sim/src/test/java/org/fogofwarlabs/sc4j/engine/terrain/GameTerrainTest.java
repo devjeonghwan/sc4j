@@ -143,6 +143,7 @@ final class GameTerrainTest {
         GameTerrain terrain = game.getTerrain();
         List<String> changes = new ArrayList<>();
         long hash = game.computeStateHash();
+        int mapTile = terrain.get(TerrainLayerKey.TILE, 0, 3);
 
         terrain.addListener((key, firstColumn, firstRow, lastColumn, lastRow) -> changes.add(key + " " + firstColumn + "," + firstRow + "-" +
                                                                                              lastColumn + "," + lastRow));
@@ -162,7 +163,7 @@ final class GameTerrainTest {
         snapshot.restore(game);
 
         Assertions.assertEquals(0, terrain.get(CREEP, 3, 3));
-        Assertions.assertEquals(0, terrain.get(TerrainLayerKey.TILE, 0, 3));
+        Assertions.assertEquals(mapTile, terrain.get(TerrainLayerKey.TILE, 0, 3), "the tile code of the map");
         Assertions.assertEquals(hash, game.computeStateHash());
         Assertions.assertEquals(4, changes.size(), "a restore is heard once per layer it changed");
     }

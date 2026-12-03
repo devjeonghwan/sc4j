@@ -267,17 +267,20 @@ final class TriggerSystemTest {
      */
     private static @NotNull TriggerAction createWait(int runs) {
         return (context, running) -> {
+            TriggerWait wait = running.getWait();
+
             if (!running.isWaiting()) {
-                running.setWait(true, runs);
+                wait.start(runs);
+                running.setWaiting(true);
             }
 
-            if (running.getWaitRemaining() > 0) {
-                running.setWait(true, running.getWaitRemaining() - 1);
+            if (wait.isRunning()) {
+                wait.countDown(1);
 
                 return false;
             }
 
-            running.setWait(false, 0);
+            running.setWaiting(false);
 
             return true;
         };

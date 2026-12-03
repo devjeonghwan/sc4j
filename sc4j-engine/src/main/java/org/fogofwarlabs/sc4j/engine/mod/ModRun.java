@@ -2,9 +2,11 @@ package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -14,13 +16,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
  * Holds what a loaded mod's run is given: the mod's context, the identity computed for the run, the definition of the mod's games and the
  * games the engine creates from it, the provider of its resources, the formats of its replays and saved games created with the run's
  * identity, the values of its in-game options, and the services of the run. The mod host creates it once the mod is loaded and hands it to the
- * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}.
+ * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}. The first replay format is the one the mod
+ * records in ({@link #findRecordingFormat()}), and a recorded replay is written to the mod's replay folder under a name of that format
+ * ({@link #writeReplay}).
  * <p>
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
  * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
@@ -28,6 +34,8 @@ import java.util.List;
  * for a mod that needs them on disk before a step of its own.
  */
 public final class ModRun {
+    private static final char FILE_EXTENSION_SEPARATOR = '.';
+
     private final @NotNull ModContext context;
     private final @NotNull ModIdentity identity;
 
@@ -170,6 +178,14 @@ public final class ModRun {
     }
 
     /**
+     * @return the format the mod records its replays in, the first of its replay formats ({@link #getReplayFormats()}), or {@code null} if the
+     *         mod registered none
+     */
+    public @Nullable GameFileFormat<?> findRecordingFormat() {
+        return this.replayFormats.isEmpty() ? null : this.replayFormats.getFirst();
+    }
+
+    /**
      * @return the formats of the mod's saved games in registration order, created with the run's identity
      */
     public @NotNull List<@NotNull GameFileFormat<?>> getSaveFormats() {
@@ -188,6 +204,34 @@ public final class ModRun {
      */
     public @NotNull ModServices getServices() {
         return this.services;
+    }
+
+
+    /**
+     * Writes a recorded replay to the mod's replay folder ({@link ModFiles#getReplaysDirectory()}), the folder created when missing, as the
+     * file of a base name with the file name extension of the format the mod records in ({@link #findRecordingFormat()}), which created the
+     * recording; a file of the name is replaced.
+     *
+     * @param recording the recording, created by the format the mod records in ({@link GameFileFormat#createRecording})
+     * @param baseName  the file name without the extension, such as {@code game-1}
+     * @return the file name of the written replay in the replay folder, such as {@code game-1.sc4r}
+     * @throws IOException           if the file cannot be written
+     * @throws IllegalStateException if the mod registered no replay format
+     */
+    public @NotNull String writeReplay(@NotNull GameRecording recording, @NotNull String baseName) throws IOException {
+        GameFileFormat<?> format = this.findRecordingFormat();
+
+        if (format == null) {
+            throw Exceptions.newIllegalStateException("The mod {0} registered no replay format.", this.context.getManifest().getId());
+        }
+
+        String name = baseName + FILE_EXTENSION_SEPARATOR + format.getFileExtension();
+        Path folder = this.context.getFiles().getReplaysDirectory();
+
+        Files.createDirectories(folder);
+        Files.write(folder.resolve(name), recording.write());
+
+        return name;
     }
 
 

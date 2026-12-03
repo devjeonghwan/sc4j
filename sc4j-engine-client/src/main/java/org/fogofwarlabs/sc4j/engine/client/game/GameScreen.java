@@ -463,7 +463,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
         /**
          * Sets the factory of the world view; the screen's placement layer ({@link PartContext#getPlacement}) is there for it to include, and the
-         * screen applies its theme to the world view's layers and the placement layer.
+         * screen applies its theme to the world view's layers and the placement layer. A game's world view takes the place of the engine one with
+         * its terrain and unit layers ({@link #setTerrainLayer}, {@link #setUnitLayer}), so the screen creates no colour terrain layer.
          *
          * @param factory the factory, or {@code null} for the engine world view
          * @return this instance for chaining
@@ -546,17 +547,17 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Creates the engine world view: the terrain and unit layers (the colour terrain and the footprint units without them), the selection layer of
-     * the selection part, the rally points of the selection, the placement footprint and the fog.
+     * Creates the engine world view: the terrain and unit layers (the footprint units without a unit layer), the selection layer of the selection
+     * part, the rally points of the selection, the placement footprint and the fog.
      */
     private static @NotNull WorldView createStandardWorldView(@NotNull PartContext context,
-                                                              @Nullable WorldLayer terrainLayer, @Nullable WorldLayer unitLayer) {
+                                                              @NotNull WorldLayer terrainLayer, @Nullable WorldLayer unitLayer) {
         Canvas canvas = context.getCanvas();
         GameView view = context.getView();
         ScreenSelection selection = context.getScreenSelection();
         List<WorldLayer> worldLayers = new ArrayList<>();
 
-        worldLayers.add(terrainLayer != null ? terrainLayer : new TerrainLayer(canvas, view, context.getTerrainColors()));
+        worldLayers.add(terrainLayer);
         worldLayers.add(unitLayer != null ? unitLayer : new UnitLayer(canvas, view));
         worldLayers.add(new SelectionLayer(canvas, view, selection.getSelection(), selection.getDrag()));
         worldLayers.add(new RallyLayer(canvas, view, selection.getSelection()));
@@ -627,6 +628,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull ScreenSelection selection;
     private final @NotNull CommandIssuer issuer;
     private final @NotNull PlacementLayer placement;
+    private final @Nullable TerrainLayer standardTerrainLayer;
     private final @NotNull WorldView worldView;
     private final @NotNull HudLayer hud;
     private final @Nullable WaitingDialog waitingDialog;
@@ -658,8 +660,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         GameSession shownSession = builder.session;
         GameView shownView = builder.view;
         NetworkSession network = shownSession.getNetworkSession();
-        WorldLayer terrainLayer = builder.terrainLayer;
-        WorldLayer unitLayer = builder.unitLayer;
+        PartFactory<WorldView> worldViewFactory = builder.worldViewFactory;
+        TerrainLayer standardTerrain = null;
+
+        if (worldViewFactory == null) {
+            WorldLayer givenTerrain = builder.terrainLayer;
+            WorldLayer unitLayer = builder.unitLayer;
+            WorldLayer terrainLayer;
+
+            if (givenTerrain != null) {
+                terrainLayer = givenTerrain;
+            } else {
+                standardTerrain = new TerrainLayer(builder.canvas, shownView, builder.terrainColors);
+                terrainLayer    = standardTerrain;
+            }
+
+            worldViewFactory = parts -> createStandardWorldView(parts, terrainLayer, unitLayer);
+        }
 
         this.session       = shownSession;
         this.view          = shownView;
@@ -676,7 +693,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.selection              = create(context, builder.selectionFactory, GameScreen::createStandardSelection);
         this.issuer                 = create(context, builder.issuerFactory, GameScreen::createStandardIssuer);
         this.placement              = new PlacementLayer(this.canvas, shownView, this.selection.getPicker());
-        this.worldView              = create(context, builder.worldViewFactory, parts -> createStandardWorldView(parts, terrainLayer, unitLayer));
+        this.standardTerrainLayer   = standardTerrain;
+        this.worldView              = worldViewFactory.create(context);
         this.hud                    = create(context, builder.hudFactory, GameScreen::createStandardHud);
         this.waitingDialog          = network != null ? new WaitingDialog(network, this.font, this.texts, createFontTheme(this.font)) : null;
         this.notices                = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
@@ -1334,12 +1352,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Disposes resources: stops hearing the simulation's production waits, takes the waiting dialog off the layer stack and closes the HUD's
-     * parts (the minimap's uploaded image).
+     * Disposes resources: stops hearing the simulation's production waits, takes the waiting dialog off the layer stack, closes the HUD's parts
+     * (the minimap's uploaded image) and the colour terrain layer the screen created, which stops hearing the terrain.
      */
     @Override
     public void close() {
         WaitingDialog dialog = this.waitingDialog;
+        TerrainLayer terrainLayer = this.standardTerrainLayer;
 
         IgnoreException.execute(
                 () -> this.simulation.removeTickListener(this.waitListener),
@@ -1348,7 +1367,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                         this.layers.remove(dialog);
                     }
                 },
-                this.hud::close
+                this.hud::close,
+                () -> {
+                    if (terrainLayer != null) {
+                        terrainLayer.close();
+                    }
+                }
         );
     }
 }

@@ -3512,7 +3512,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public abstract org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
-  public abstract org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid getTerrain();
+  public abstract org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
   public abstract void findUnits(int, int, int, int, java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public default int getMapHeight();
   public default int getMapWidth();
@@ -3586,7 +3586,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView imp
   public org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
   public org.fogofwarlabs.sc4j.engine.production.PlacementRules findPlacementRules();
-  public org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid getTerrain();
+  public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
   public static final java.util.List<java.lang.Integer> DEFAULT_TEAM_COLORS;
   public void findUnits(int, int, int, int, java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
 }
@@ -3715,24 +3715,40 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors {
-  public int getColor(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, int, int);
-  public int getDrawColor(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, int, int);
-  public int getImageHeight(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
-  public int getImageWidth(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
-  public int[] createImage(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
-  public int[] createImage(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, int, int);
+  public int getColor(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, int, int);
+  public int getDrawColor(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, int, int);
+  public int getImageHeight(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
+  public int getImageWidth(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
+  public int[] createImage(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
+  public int[] createImage(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, int, int);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey> getColorLayers(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain);
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors(int[], int);
-  public static int[] findPixelTiles(org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, int, int);
+  public static int[] findPixelTiles(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, int, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
+  public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCache implements org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener,java.lang.AutoCloseable {
+  public int get(int, int);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCache(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, java.util.List<org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey>, org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCache$Source);
+  public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
+  public void clear();
+  public void close();
+  public void onTerrainChanged(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, int, int, int, int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCache$Source {
+  public abstract int computeTile(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, int, int);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend, org.fogofwarlabs.sc4j.engine.map.format.json.TileCodeGrid);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend);
+  public static final int NO_TILE = -1;
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
 }

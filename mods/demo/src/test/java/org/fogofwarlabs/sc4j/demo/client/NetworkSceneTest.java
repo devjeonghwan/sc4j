@@ -32,7 +32,6 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
@@ -334,7 +333,7 @@ final class NetworkSceneTest {
             host.runFrame();
             joiner.runFrame();
 
-            String replayName = "game-" + hostState.getSetup().getSeed() + "." + EngineReplayFormat.FILE_EXTENSION;
+            String replayName = "game-" + hostState.getSetup().getSeed() + "." + hostDemo.getReplayFormat().getFileExtension();
             Path hostReplay = directory.resolve("host").resolve(ModFiles.REPLAYS_FOLDER).resolve(replayName);
 
             Assertions.assertTrue(Files.isRegularFile(hostReplay), "the host stored the network game's replay");

@@ -12,15 +12,15 @@ import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
-import org.fogofwarlabs.sc4j.engine.replay.ReplayInputs;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
@@ -34,9 +34,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plays a replay of the engine format back on the {@link DemoGameScreen}: the replay's game in a replay session without local player (every
- * unit shown), driven by the engine {@link ReplayPlayer} at the speed steps of its pacer, pausable and seekable; the
- * player keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The console's queue region holds the engine
+ * Plays a replay back on the {@link DemoGameScreen} through the replay format of the run that recognizes it ({@link GameFileFormat#find},
+ * {@link GameFileFormat#readPlayback}): the replay's game in a replay session without local player (every unit shown), driven by the engine
+ * {@link ReplayPlayer} of the playback ({@link GamePlayback#createPlayer}) at the speed steps of its pacer, pausable and seekable; the player
+ * keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for the seeks back. The console's queue region holds the engine
  * {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek and buttons to pause, change the speed and
  * follow the next player; the top bar shows the followed player's resources and supply, named by its faction. The status line names the
  * checkpoints the playback missed.
@@ -60,7 +61,6 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     private final @NotNull MainMenuScene menu;
     private final @NotNull Path file;
 
-    private @Nullable ReplayInputs inputs;
     private @Nullable ReplayPlayer player;
     private @Nullable DemoGameScreen screen;
 
@@ -81,7 +81,6 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         this.menu = menu;
         this.file = file;
 
-        this.inputs = null;
         this.player = null;
         this.screen = null;
 
@@ -139,33 +138,30 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     /**
      * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
      * <p>
-     * Reads the replay, creates its game at the replay's start in a replay session driven by a replay player with the replay's inputs, the
-     * screen with the playback commands, and plays the game music.
+     * Reads the replay through the replay format that recognizes it, creates its player at the replay's start of a new game in a replay
+     * session, the screen with the playback commands, and plays the game music.
      *
      * @param context the client's shared services
-     * @throws IOException if the replay or the map's tileset cannot be read, the demo has no map of the replay or its start does not restore
+     * @throws IOException if the replay or the map's tileset cannot be read, the run has no replay format that plays it, the demo has no map of
+     *                     the replay or its start does not restore
      */
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
-        EngineReplay read = this.demo.getReplayFormat().read(Files.readAllBytes(this.file));
-        Game created;
+        GamePlayback read = this.readPlayback(context);
+        ReplayPlayer playing;
         MapModel map;
 
         try {
-            created = this.demo.getGames().createGame(read.getSetup());
             map     = this.demo.getMaps().require(read.getSetup());
+            playing = read.createPlayer(this.demo.getGames()::createGame, SNAPSHOT_INTERVAL);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "The replay {0} is of a map the demo does not have.", this.file);
         }
 
-        read.restoreStart(created);
-
-        ReplayInputs started = read.createInputs(null);
-        ReplayPlayer playing = new ReplayPlayer(created, started, read.getEndTick(), SNAPSHOT_INTERVAL);
+        Game created = playing.getSimulation().getGame();
         GameSession session = SessionFactory.createReplay(playing);
         DemoGameScreen shown = new DemoGameScreen(this.demo, session, map, created.getPlayer(DemoGames.FIRST_SLOT));
 
-        this.inputs = started;
         this.player = playing;
         this.screen = shown;
 
@@ -209,7 +205,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      */
     @Override
     public void draw(@NotNull Canvas surface) throws IOException {
-        int mismatches = this.requireInputs().getMismatchCount();
+        int mismatches = this.getPlayer().getMismatchCount();
         String status = mismatches > 0 ? STATUS + "  " + mismatches + " checkpoints missed" : STATUS;
 
         this.requireScreen().draw(surface, status);
@@ -295,14 +291,19 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         return "Left the replay.";
     }
 
-    private @NotNull ReplayInputs requireInputs() {
-        ReplayInputs current = this.inputs;
+    /**
+     * Reads the replay for playback through the replay format of the run that recognizes its contents.
+     */
+    private @NotNull GamePlayback readPlayback(@NotNull SceneClient context) throws IOException {
+        byte[] contents = Files.readAllBytes(this.file);
+        GameFileFormat<?> format = GameFileFormat.find(context.getRun().getReplayFormats(), contents);
+        GamePlayback playback = format != null ? format.readPlayback(contents) : null;
 
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The replay viewer is not open.");
+        if (playback == null) {
+            throw Exceptions.newIOException("The demo has no replay format that plays {0}.", this.file);
         }
 
-        return current;
+        return playback;
     }
 
     private @NotNull DemoGameScreen requireScreen() {

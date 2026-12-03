@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
@@ -15,7 +16,8 @@ import org.jetbrains.annotations.Nullable;
  * client adds it to the simulation that runs its game ({@code simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(),
  * handler))}) instead of scanning the producers every frame; the handler hears the waits at the journal's play step, which the client calls
  * after its ticks ({@link TickEffects#play()}). By then later ticks may have run: a producer freed before the play step, whose slot another
- * unit may have taken, is not told.
+ * unit may have taken, is not told. The waits of a setup tick are submitted with the tick {@link TickEffects#SETUP_TICK} and told at the next
+ * play step, for a listener added before the setup ticks.
  * <p>
  * The listener finds the production system of a game once and keeps it while the game stays the same.
  */
@@ -62,6 +64,19 @@ public final class ProductionWaitListener implements TickListener {
 
 
     /**
+     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick runs once and never again: the effects
+     * it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
+     * <p>
+     * Submits every wait that started in the setup tick to the journal and drops them.
+     *
+     * @param game the game in its state after the setup tick
+     */
+    @Override
+    public void onSetupTick(@NotNull Game game) {
+        this.submitWaits(game, TickEffects.SETUP_TICK);
+    }
+
+    /**
      * Called after a tick ran, for the first time or again after a restore.
      * <p>
      * Submits every wait that started in the tick to the journal and drops them. Each wait keeps a reference to its producer and tells the
@@ -72,6 +87,29 @@ public final class ProductionWaitListener implements TickListener {
      */
     @Override
     public void onTick(@NotNull Game game, int tick) {
+        this.submitWaits(game, tick);
+    }
+
+    /**
+     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale.
+     * <p>
+     * Drops the waits of the run the restore discarded.
+     *
+     * @param game the game in its restored state
+     * @param tick the tick that runs next
+     */
+    @Override
+    public void onRestore(@NotNull Game game, int tick) {
+        this.findWaitsOf(game).clear();
+    }
+
+    /**
+     * Submits every wait the game holds to the journal with a tick and drops them.
+     *
+     * @param game the game
+     * @param tick the tick of the waits, {@link TickEffects#SETUP_TICK} for the waits of a setup tick
+     */
+    private void submitWaits(@NotNull Game game, int tick) {
         ProductionWaits gameWaits = this.findWaitsOf(game);
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
@@ -88,19 +126,6 @@ public final class ProductionWaitListener implements TickListener {
         }
 
         gameWaits.clear();
-    }
-
-    /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale.
-     * <p>
-     * Drops the waits of the run the restore discarded.
-     *
-     * @param game the game in its restored state
-     * @param tick the tick that runs next
-     */
-    @Override
-    public void onRestore(@NotNull Game game, int tick) {
-        this.findWaitsOf(game).clear();
     }
 
     private @NotNull ProductionWaits findWaitsOf(@NotNull Game game) {

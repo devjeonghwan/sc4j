@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -81,9 +82,10 @@ public interface GamePlayback {
      * <p>
      * The default creates a game from {@link #createSetup()}, brings it to the replay's start ({@link #restoreStart}) and returns it with the
      * replay's inputs ({@link #createInputs}) up to {@link #getEndTick()}. A game whose playback drives itself creates the simulation of the game
-     * ({@link Simulation}), runs its setup ticks on it ({@link Simulation#setupTick()}), adds its tick listener ({@link Simulation#addTickListener})
-     * and returns it with its own inputs and end; inputs that compare checkpoints implement {@link PlaybackInputs}
-     * ({@link ReplayPlayer#getMismatchCount()}).
+     * ({@link Simulation}), adds its tick listeners ({@link Simulation#addTickListener}), which then hear the setup ticks too
+     * ({@link TickListener#onSetupTick}), runs its setup ticks on it ({@link Simulation#setupTick()}) and returns it with its own inputs and end;
+     * inputs that compare checkpoints implement {@link PlaybackInputs} ({@link ReplayPlayer#getMismatchCount()}). A listener added to the
+     * returned simulation hears none of the start's setup ticks.
      *
      * @param games creates the game from its setup
      * @return the created start

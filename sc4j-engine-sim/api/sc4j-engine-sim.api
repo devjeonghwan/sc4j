@@ -219,6 +219,7 @@ public interface org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects e
 public final class org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener implements org.fogofwarlabs.sc4j.engine.simulation.TickListener {
   public org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener(org.fogofwarlabs.sc4j.engine.simulation.TickEffects, org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer);
   public void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public void onSetupTick(org.fogofwarlabs.sc4j.engine.game.Game);
   public void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
 }
 
@@ -3803,6 +3804,7 @@ public interface org.fogofwarlabs.sc4j.engine.production.ProductionSystem extend
 public final class org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener implements org.fogofwarlabs.sc4j.engine.simulation.TickListener {
   public org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener(org.fogofwarlabs.sc4j.engine.simulation.TickEffects, org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener$Handler);
   public void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public void onSetupTick(org.fogofwarlabs.sc4j.engine.game.Game);
   public void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
 }
 
@@ -4991,6 +4993,7 @@ public final class org.fogofwarlabs.sc4j.engine.simulation.TickEffects {
   public int getQueuedCount();
   public int getSkippedCount();
   public int play();
+  public static final int SETUP_TICK = -1;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.simulation.TickHashListener {
@@ -5006,6 +5009,7 @@ public interface org.fogofwarlabs.sc4j.engine.simulation.TickInputs {
 public interface org.fogofwarlabs.sc4j.engine.simulation.TickListener {
   public abstract void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
   public default void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public default void onSetupTick(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.simulation.TickRecorder extends org.fogofwarlabs.sc4j.engine.command.CommandSink {

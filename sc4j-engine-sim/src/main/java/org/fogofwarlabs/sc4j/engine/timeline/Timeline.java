@@ -40,7 +40,7 @@ import java.io.UncheckedIOException;
  * simulation itself ({@link Simulation#confirm}).
  * <p>
  * Determinism contract: the game state is complete in the game's snapshot, the inputs of a tick depend only on the tick and the game, and a
- * tick listener only reads. The timeline is not thread-safe; it runs on the game's thread.
+ * tick listener writes nothing the snapshot or the state hash covers. The timeline is not thread-safe; it runs on the game's thread.
  */
 public final class Timeline {
     /**

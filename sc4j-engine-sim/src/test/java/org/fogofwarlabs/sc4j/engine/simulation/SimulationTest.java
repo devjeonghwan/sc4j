@@ -21,7 +21,7 @@ import java.util.function.LongSupplier;
 /**
  * Tests that a {@link Simulation} runs the commands of its inputs at each tick, in input order and submission order, before the game time
  * advances; that its recorder hears each recorded tick once at the command point; and that its listeners, periodic hashes and effect journal
- * follow its ticks and restores.
+ * follow its setup ticks, ticks and restores.
  */
 final class SimulationTest {
     private static final int TICK_COUNT = 4;
@@ -266,5 +266,39 @@ final class SimulationTest {
         Assertions.assertEquals(TICK_COUNT, played[0], "the effect of the tick that ran again is a duplicate");
         Assertions.assertEquals(1, simulation.getEffects().getSkippedCount());
         Assertions.assertEquals(1, simulation.getEffects().getPendingCount(), "the effect of the unconfirmed tick that did not run again yet");
+    }
+
+    @Test
+    void setup_tick_should_tell_the_listeners_whose_effects_play_at_the_next_play_step() {
+        Simulation simulation = new Simulation(createGame());
+        TickEffects effects = simulation.getEffects();
+        List<String> log = new ArrayList<>();
+
+        simulation.addTickListener(new TickListener() {
+            @Override
+            public void onSetupTick(@NotNull Game game) {
+                log.add("setup " + game.getClock().getTick());
+                effects.submit(TickEffects.SETUP_TICK, "source", "kind", () -> log.add("play setup"));
+            }
+
+            @Override
+            public void onTick(@NotNull Game game, int tick) {
+                log.add("tick " + tick);
+                effects.submit(tick, "source", "kind", () -> log.add("play tick " + tick));
+            }
+        });
+
+        simulation.setupTick();
+        simulation.setupTick();
+
+        Assertions.assertEquals(List.of("setup 0", "setup 0"), log, "the effects wait for the play step");
+        Assertions.assertEquals(0, effects.getPendingCount(), "the effects of a setup tick are final");
+        Assertions.assertEquals(2, effects.play(), "each setup tick's effect plays");
+
+        simulation.tick();
+        effects.play();
+
+        Assertions.assertEquals(List.of("setup 0", "setup 0", "play setup", "play setup", "tick 0", "play tick 0"), log);
+        Assertions.assertEquals(0, effects.getSkippedCount(), "no effect of a setup tick is a duplicate of the first tick's");
     }
 }

@@ -24,12 +24,20 @@ import java.util.Objects;
  *     yet still play at the next play step.</li>
  * </ul>
  * A driver that never rolls back (a local game, a turn-based network game) confirms each tick after it ran, so every effect simply plays at
- * the next play step. Presentation that is rebuilt from the game state every tick needs no journal. A journal whose effects no play step
- * plays keeps them, so a client that submits effects calls {@link #play} once per frame.
+ * the next play step. The effects of a setup tick, which runs once before the first tick ({@link TickListener#onSetupTick}), are submitted
+ * with the tick {@link #SETUP_TICK}: the journal never keeps them and plays them at the next play step. Presentation that is rebuilt from
+ * the game state every tick needs no journal. A journal whose effects no play step plays keeps them, so a client that submits effects calls
+ * {@link #play} once per frame.
  * <p>
  * The journal is not thread-safe; the simulation, the producer and the play step use it on the game's thread.
  */
 public final class TickEffects {
+    /**
+     * The tick of the effects of a setup tick ({@link Simulation#setupTick}): below every tick, so that the journal plays them at the next play
+     * step and never keeps them for a restore.
+     */
+    public static final int SETUP_TICK = -1;
+
     /**
      * Holds one submitted effect with its key.
      */
@@ -132,10 +140,11 @@ public final class TickEffects {
 
     /**
      * Submits an effect of a tick: queues it for the next play step unless the journal holds an effect of the same key, which a run of the
-     * tick before the rollback submitted. Within one run of a tick, a second effect of the same key is skipped too. The effect does not play
-     * here: it plays at the next play step, possibly after later ticks, so it takes the values it shows now ({@link TickEffect}).
+     * tick before the rollback submitted. Within one run of a tick, a second effect of the same key is skipped too. The journal holds no effect
+     * of a confirmed tick or of a setup tick, so each of their effects is queued. The effect does not play here: it plays at the next play step,
+     * possibly after later ticks, so it takes the values it shows now ({@link TickEffect}).
      *
-     * @param tick   the tick of the effect
+     * @param tick   the tick of the effect, {@link #SETUP_TICK} for an effect of a setup tick
      * @param source the source of the effect, compared by {@link Object#equals}
      * @param kind   the kind of the effect, compared by {@link Object#equals}
      * @param effect the effect

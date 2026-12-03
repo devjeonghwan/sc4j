@@ -8,13 +8,13 @@ import javafx.scene.layout.Priority;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
-import org.fogofwarlabs.sc4j.launcher.form.FormField;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.ui.ButtonRole;
 import org.fogofwarlabs.sc4j.launcher.ui.ButtonUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.LayoutUtils;
 import org.fogofwarlabs.sc4j.launcher.ui.Spacing;
 import org.fogofwarlabs.sc4j.manifest.settings.FileSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

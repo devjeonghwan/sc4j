@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -27,6 +28,7 @@ import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -37,11 +39,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the queue panel hosted in the engine game screen's console: it shows the queue of the one selected producer of the local player, a
- * press on a filled slot cancels that entry through the game's command queue (the entries behind it move up and the cost comes back), a press
- * beside the filled slots cancels nothing, and with no producer selected it takes no press and the console draws no queue region. In a narrow
- * region the slots wrap into rows of readable slots, and a building under construction shows one slot of the queue slots' size. When a front
- * entry waits for supply, the screen tells its listener once.
+ * Tests the queue panel hosted in the engine game screen's console: it shows the queue of the one selected producer of the local player, a press on a
+ * filled slot cancels that entry through the game's command queue (the entries behind it move up and the cost comes back), a press beside the filled
+ * slots cancels nothing, and with no producer selected it takes no press and the console draws no queue region. A panel that replay controls put out
+ * of the queue region cancels through its slots again once it is hosted again. In a narrow region the slots wrap into rows of readable slots, and a
+ * building under construction shows one slot of the queue slots' size. When a front entry waits for supply, the screen tells its listener once.
  */
 final class ProductionQueuePanelTest {
     private static final int WIDTH = 800;
@@ -75,6 +77,27 @@ final class ProductionQueuePanelTest {
         @Override
         public void onProductionWaiting(@NotNull Unit producer, @NotNull ActionVerdict refusal, @NotNull String message) {
             this.messages.add(message);
+        }
+    }
+
+    /**
+     * Takes the queue region with an empty panel and controls no replay player.
+     */
+    private static final class RegionControls implements ReplayControls {
+        private final @NotNull Panel widget;
+
+        private RegionControls() {
+            this.widget = new Panel();
+        }
+
+        @Override
+        public @NotNull Widget getWidget() {
+            return this.widget;
+        }
+
+        @Override
+        public @NotNull ReplayPlayer getPlayer() {
+            return Assertions.fail("The HUD asks its replay controls for no player.");
         }
     }
 
@@ -240,6 +263,57 @@ final class ProductionQueuePanelTest {
             Assertions.assertNull(panel.findShownUnit());
             Assertions.assertFalse(panel.isVisible(), "a panel without a shown queue is hidden");
             Assertions.assertEquals(-1, panel.findSlotAt(secondX, secondY), "a hidden panel has no slot to press");
+        }
+    }
+
+    @Test
+    void a_panel_hosted_again_after_the_replay_controls_leave_cancels_through_its_slots_again() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        SkirmishScenario content = skirmish.getScenario();
+        GameSession session = skirmish.getSession();
+        Game game = session.getGame();
+        Player player = session.getLocalPlayer();
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        LocalInputs queue = (LocalInputs) session.getCommandSink();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        Assertions.assertNotNull(player);
+        Assertions.assertNotNull(queue);
+
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(keep);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
+        production.enqueueUnit(keep, content.getKeeper());
+        production.enqueueUnit(keep, content.getKeeper());
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
+            ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
+                                                                  type -> type.getId().getName(), screen.getTexts());
+            HudLayer hud = screen.getHud();
+            RegionControls controls = new RegionControls();
+
+            hud.setQueueDisplay(panel);
+            panel.setCancelAction(new CancelAction(game, new CancelProductionCommandType(CANCEL_ID), null));
+            SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+            hud.setReplayControls(controls);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertSame(controls, hud.findQueueRegionPart());
+            Assertions.assertNull(panel.getLayer(), "the replay controls take the queue region");
+
+            hud.setReplayControls(null);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            float[] secondSlot = findSlot(screen, panel, 1);
+
+            Assertions.assertSame(hud, panel.getLayer(), "the panel is hosted again");
+
+            press(screen, (secondSlot[0] + secondSlot[2]) / HALF_DIVISOR, (secondSlot[1] + secondSlot[3]) / HALF_DIVISOR);
+
+            Assertions.assertEquals(1, queue.getQueuedCount(), "the slot of the hosted panel submits its cancel again");
         }
     }
 

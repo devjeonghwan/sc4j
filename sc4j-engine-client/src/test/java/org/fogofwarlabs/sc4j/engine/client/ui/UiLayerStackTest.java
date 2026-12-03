@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, the
  * pointer target and hover a client with its own input procedures asks for without dispatching, the layers routed by query only, the hover of a
- * layer with its own hover test, and the layers in a coordinate space of their own that a renderer draws.
+ * layer with its own hover test, the routing of a pointer move while a layer holds a press, and the layers in a coordinate space of their own that
+ * a renderer draws.
  */
 final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
@@ -86,6 +87,44 @@ final class UiLayerStackTest {
             this.keys++;
 
             return true;
+        }
+    }
+
+    /**
+     * Counts the pointer moves it is dragged by.
+     */
+    private static final class DraggedButton extends Button {
+        private int drags;
+
+        private DraggedButton(@NotNull String text) {
+            super(text);
+
+            this.drags = 0;
+        }
+
+        @Override
+        protected void onDragged(float x, float y) {
+            this.drags++;
+        }
+    }
+
+    /**
+     * Counts the pointer moves that drag its press while the hover goes on to another layer.
+     */
+    private static final class HeldMoveLayer extends UiLayer {
+        private int heldMoves;
+
+        private HeldMoveLayer(@NotNull String name) {
+            super(name, Theme.EMPTY, false);
+
+            this.heldMoves = 0;
+        }
+
+        @Override
+        protected void handleHeldMove(@NotNull InputEvent event) {
+            this.heldMoves++;
+
+            super.handleHeldMove(event);
         }
     }
 
@@ -328,6 +367,82 @@ final class UiLayerStackTest {
         stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, firstX, y));
 
         Assertions.assertEquals(List.of("first"), activated, "only the release on the pressed widget activates it");
+    }
+
+    @Test
+    void a_layer_that_lets_the_hover_go_on_keeps_its_press_while_the_layer_under_the_pointer_hovers() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        UiLayer lower = createLayer("lower", 0, 0, false, activated);
+        HeldMoveLayer upper = new HeldMoveLayer("upper");
+        DraggedButton pressed = new DraggedButton("upper");
+        Widget lowerButton = lower.getChildren().getFirst();
+        float lowerX = BUTTON_SIZE / 2;
+        float upperX = LAYER_SIZE * 2 + BUTTON_SIZE / 2;
+        float y = BUTTON_SIZE / 2;
+
+        upper.setBounds(LAYER_SIZE * 2, 0, LAYER_SIZE, LAYER_SIZE);
+        pressed.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
+        upper.add(pressed);
+        upper.getController().bindAll().onActivated(widget -> activated.add("upper"));
+        stack.push(lower);
+        stack.push(upper);
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
+        stack.handleInput(InputEvent.createPointerMoved(lowerX, y));
+
+        UiPointerTarget held = stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, lowerX, y);
+
+        Assertions.assertSame(UiLayer.MoveRouting.PRESS_HOLDER, upper.getMoveRouting(), "the engine rule is the default");
+        Assertions.assertEquals(1, pressed.drags);
+        Assertions.assertEquals(0, upper.heldMoves, "the press holder takes the move through its input handling");
+        Assertions.assertNull(lower.getHovered(), "the press holder takes the move");
+        Assertions.assertNotNull(held);
+        Assertions.assertSame(upper, held.getLayer());
+
+        stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, upperX, y));
+        upper.setMoveRouting(UiLayer.MoveRouting.HOVER_UNDER_POINTER);
+        upper.setHoveringWhilePressed(true);
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
+
+        Assertions.assertTrue(stack.handleInput(InputEvent.createPointerMoved(lowerX, y)));
+
+        UiPointerTarget passed = stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, lowerX, y);
+        UiPointerTarget release = stack.findPointerTarget(InputEvent.Type.BUTTON_RELEASED, lowerX, y);
+
+        Assertions.assertEquals(2, pressed.drags, "the press holder still drags its widget");
+        Assertions.assertEquals(1, upper.heldMoves, "the press holder's own handling of a held move drags it");
+        Assertions.assertSame(pressed, upper.getPressed());
+        Assertions.assertSame(upper, stack.findPressHolder());
+        Assertions.assertSame(lowerButton, lower.getHovered(), "the hover goes on to the layer under the pointer");
+        Assertions.assertNull(upper.getHovered());
+        Assertions.assertNotNull(passed);
+        Assertions.assertSame(lower, passed.getLayer(), "the move target answers by the same rule");
+        Assertions.assertSame(lowerButton, passed.findWidget());
+        Assertions.assertNotNull(release);
+        Assertions.assertSame(pressed, release.findWidget(), "the release still goes to the press holder");
+
+        stack.handleInput(InputEvent.createPointerMoved(upperX, y));
+
+        Assertions.assertSame(pressed, upper.getHovered(), "back over the holder, its hover follows the pointer");
+        Assertions.assertNull(lower.getHovered());
+
+        stack.handleInput(InputEvent.createPointerMoved(lowerX, y));
+        stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, lowerX, y));
+
+        Assertions.assertEquals(List.of("upper"), activated, "a release away from the pressed widget activates nothing");
+
+        stack.hover(null);
+        lower.setDispatched(false);
+        upper.setDispatched(false);
+        upper.press(pressed, BUTTON_SIZE / 2, y);
+
+        Assertions.assertFalse(stack.handleInput(InputEvent.createPointerMoved(lowerX, y)), "layers routed by query leave the move to the scene");
+        Assertions.assertNull(lower.getHovered());
+
+        stack.hover(stack.findPointerTarget(InputEvent.Type.POINTER_MOVED, lowerX, y));
+
+        Assertions.assertSame(lowerButton, lower.getHovered(), "the client moves the hover to the layer under the pointer");
+        Assertions.assertSame(pressed, upper.getPressed());
     }
 
     @Test

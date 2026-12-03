@@ -132,19 +132,35 @@ public final class SettingValueStore {
      * @throws SettingValuesException if the existing shared settings value file is not valid JSON or not in the settings value format
      */
     public void write(@NotNull Map<@NotNull String, ?> savedValues) throws IOException, SettingValuesException {
+        this.write(this.schema, savedValues);
+    }
+
+    /**
+     * Saves the values of some of the store's settings, for example the ones a form shows: each setting of the written schema is saved as
+     * {@link #write(Map)} saves it, and every other setting keeps the value its settings value file holds. A mod settings value file that holds
+     * no settings values (not valid JSON or not in the settings value format) keeps no value and is replaced.
+     *
+     * @param written     the settings whose values are saved; a setting the store does not hold is not saved
+     * @param savedValues the JSON values by setting key, as the settings value file stores them
+     * @throws IOException            if a file cannot be read or written
+     * @throws SettingValuesException if the existing shared settings value file is not valid JSON or not in the settings value format
+     */
+    public void write(@NotNull SettingsSchema written, @NotNull Map<@NotNull String, ?> savedValues) throws IOException, SettingValuesException {
+        Map<String, Object> keptValues = this.readKeptValues(written);
         Map<String, Object> modValues = new LinkedHashMap<>();
         Map<String, Object> sharedValues = this.shared ? new LinkedHashMap<>(this.sharedFile.read()) : new LinkedHashMap<>();
 
         for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
             String sharedName = definition.getSharedName();
-            Object value = savedValues.get(definition.getName());
+            boolean saved = written.findDefinition(definition.getName()) != null;
+            Object value = saved ? savedValues.get(definition.getName()) : keptValues.get(definition.getName());
 
-            if (sharedName != null && value == null) {
-                sharedValues.remove(sharedName);
-            } else if (sharedName != null) {
-                sharedValues.put(sharedName, value);
-            } else if (value != null) {
+            if (sharedName == null && value != null) {
                 modValues.put(definition.getName(), value);
+            } else if (sharedName != null && saved && value == null) {
+                sharedValues.remove(sharedName);
+            } else if (sharedName != null && saved) {
+                sharedValues.put(sharedName, value);
             }
         }
 
@@ -152,6 +168,32 @@ public final class SettingValueStore {
 
         if (this.shared) {
             this.sharedFile.write(sharedValues);
+        }
+    }
+
+    /**
+     * Reads the values of the mod's own settings that a save of some settings keeps.
+     *
+     * @param written the settings whose values are saved
+     * @return the values of the mod's settings value file, empty when every setting of the mod's own is written or the file holds no settings
+     *         values
+     * @throws IOException if the file exists but cannot be read
+     */
+    private @NotNull Map<@NotNull String, @NotNull Object> readKeptValues(@NotNull SettingsSchema written) throws IOException {
+        boolean keeping = false;
+
+        for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
+            keeping |= definition.getSharedName() == null && written.findDefinition(definition.getName()) == null;
+        }
+
+        if (!keeping) {
+            return Map.of();
+        }
+
+        try {
+            return this.modFile.read();
+        } catch (SettingValuesException exception) {
+            return Map.of();
         }
     }
 }

@@ -32,7 +32,9 @@ import java.util.List;
  * A game whose layers follow other rules extends this class: {@link #findWidgetAt} chooses the widget a press goes to, {@link #findHoverAt}
  * the widget the pointer hovers (by default the same), {@link #isFocusedOnPress} whether a press moves the focus; its own key routing can replace
  * {@link #handleKey} and {@link #handleCharacter}. A layer that hovers while a press is held ({@link #setHoveringWhilePressed}) moves its hover
- * with the pointer during the press.
+ * with the pointer during the press. While a layer holds a press, its {@link MoveRouting} says whether it takes every pointer move (the engine
+ * rule) or keeps only the press and lets the hover go on to the layer under the pointer ({@link #setMoveRouting}).
+ * <p>
  * Widgets are addressed as objects; {@link #findWidget(int)} and {@link #findWidget(String)} find one by id or name, for content that names
  * widgets.
  */
@@ -62,12 +64,30 @@ public class UiLayer extends Container {
         FILL
     }
 
+    /**
+     * Names how the stack routes a pointer move while the layer holds a press ({@link #setMoveRouting}).
+     */
+    public enum MoveRouting {
+        /**
+         * The layer takes the move, the engine rule: it drags its pressed widget and, when it hovers while pressed
+         * ({@link #isHoveringWhilePressed}), moves its hover; every other layer hovers nothing.
+         */
+        PRESS_HOLDER,
+        /**
+         * The press stays with the layer and the hover goes on: the layer drags its pressed widget, and the move hovers as if no layer held a
+         * press, in the first layer, top first, that is modal or hovers a widget under the pointer ({@link #findHoverAt}); every other layer
+         * hovers nothing. When that layer is the press holder itself, its hover follows {@link #isHoveringWhilePressed}.
+         */
+        HOVER_UNDER_POINTER
+    }
+
     private final boolean modal;
     private @NotNull Placement placement;
     private float margin;
     private @Nullable UiSpace space;
     private boolean dispatched;
     private boolean hoveringWhilePressed;
+    private @NotNull MoveRouting moveRouting;
 
     private final @NotNull LayerController controller;
     private final @NotNull KeyRouter keys;
@@ -80,7 +100,7 @@ public class UiLayer extends Container {
 
     /**
      * Creates an empty {@link UiLayer} instance at the origin with the fixed placement and a controller without bindings, dispatched by its
-     * stack and keeping its hover while a press is held.
+     * stack, keeping its hover while a press is held and taking every pointer move while it holds a press ({@link MoveRouting#PRESS_HOLDER}).
      *
      * @param name  the layer name, its widget name ({@link #getName}), for diagnostics
      * @param theme the theme its widgets draw in
@@ -94,6 +114,7 @@ public class UiLayer extends Container {
         this.space                = null;
         this.dispatched           = true;
         this.hoveringWhilePressed = false;
+        this.moveRouting          = MoveRouting.PRESS_HOLDER;
 
         this.controller = new LayerController(this);
         this.keys       = new KeyRouter(this);
@@ -199,6 +220,25 @@ public class UiLayer extends Container {
      */
     public final void setHoveringWhilePressed(boolean hoveringWhilePressed) {
         this.hoveringWhilePressed = hoveringWhilePressed;
+    }
+
+    /**
+     * @return how the stack routes a pointer move while the layer holds a press
+     */
+    public final @NotNull MoveRouting getMoveRouting() {
+        return this.moveRouting;
+    }
+
+    /**
+     * Sets how the stack routes a pointer move while the layer holds a press: the layer takes every move ({@link MoveRouting#PRESS_HOLDER}, the
+     * engine rule), or it keeps the press and the hover goes on to the layer under the pointer ({@link MoveRouting#HOVER_UNDER_POINTER}), for
+     * example for dialogs whose hover follows the pointer across dialogs during a press. The stack's pointer target of a move
+     * ({@link UiLayerStack#findPointerTarget}) answers by the same rule.
+     *
+     * @param moveRouting the routing of a pointer move during the layer's press
+     */
+    public final void setMoveRouting(@NotNull MoveRouting moveRouting) {
+        this.moveRouting = moveRouting;
     }
 
     /**
@@ -388,7 +428,10 @@ public class UiLayer extends Container {
      * Puts a widget in the place of a widget of this layer: content that turns a built widget into a richer one (a list its screen fills, a
      * widget a game attaches) uses it instead of a factory. The replacement takes the replaced widget's place in drawing order, its id, name, bounds,
      * shown, enabled and text state, its children (a container's), and the hover, press and focus it held (the focus only when the replacement
-     * takes it); then {@link Widget#onReplacing} lets the replacement take over its own state. The replaced widget leaves the layer.
+     * takes it); then {@link Widget#onReplacing} lets the replacement take over its own state. A replace is the replaced tree leaving the layer
+     * and the replacement's tree joining it: the bindings of the replaced widget and its children end ({@link LayerController#bind(Widget)};
+     * the bindings by id and name hold on), every widget of the replaced tree hears {@link Widget#onDetached}, and the replacement and the
+     * children it took hear {@link Widget#onAttached}, so a widget that binds its own handlers or its children's binds them once again.
      *
      * @param <T>         the class of the replacement
      * @param widget      a widget of this layer
@@ -428,6 +471,7 @@ public class UiLayer extends Container {
         }
 
         parent.replaceChild(widget, replacement);
+        widget.detachTree(this);
 
         if (widget instanceof Container source && replacement instanceof Container target) {
             source.moveChildrenTo(target);
@@ -435,6 +479,7 @@ public class UiLayer extends Container {
         }
 
         replacement.onReplacing(widget);
+        replacement.attachTree(this);
 
         if (wasHovered) {
             this.hovered = replacement;
@@ -674,6 +719,7 @@ public class UiLayer extends Container {
     public boolean handleCharacter(int codePoint) {
         return this.keys.handleCharacter(codePoint);
     }
+
     /**
      * Takes wheel steps: the hovered widget, else the focused one.
      *
@@ -746,6 +792,18 @@ public class UiLayer extends Container {
         } finally {
             this.modifiers = 0;
         }
+    }
+
+    /**
+     * Handles a pointer move while the layer holds a press and the hover goes on to another layer ({@link MoveRouting#HOVER_UNDER_POINTER}):
+     * the move drags the pressed widget, and the layer's hover stays as the stack set it. A layer that handles its input by procedures of its own
+     * ({@link #handleInput}) takes these moves here too. The pointer position is relative to the layer's surface; the layer's position is
+     * subtracted.
+     *
+     * @param event the pointer move
+     */
+    protected void handleHeldMove(@NotNull InputEvent event) {
+        this.drag(event.getX() - this.getX(), event.getY() - this.getY());
     }
 
     private boolean movePointer(float x, float y) {

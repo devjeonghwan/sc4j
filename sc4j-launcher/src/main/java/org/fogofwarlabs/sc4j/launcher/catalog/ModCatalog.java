@@ -33,8 +33,9 @@ import java.util.*;
  * whose images are missing, whose engine version this release does not support, whose id another jar also declares, or that
  * requires a mod ({@link ModManifest#getRequirements()}) that is not installed, installed in more than one jar or installed in a version
  * that does not satisfy the requirement ({@link RequirementIssue}) is an {@link ModStatus#ERROR}. A readable mod whose saved settings
- * ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are missing, unreadable or fail the
- * schema is a {@link ModStatus#WARNING}. Every other mod is {@link ModStatus#READY}.
+ * ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are unreadable, or whose settings the
+ * launcher's form shows ({@link ModManifest#getLauncherSettings()}) are missing or fail their checks, is a {@link ModStatus#WARNING}. Every
+ * other mod is {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
  * ({@link SettingValueStore#resolve}).
@@ -232,7 +233,7 @@ public final class ModCatalog {
     private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull ModManifest manifest,
                                           @NotNull List<@NotNull ModIssue> issues) {
         SettingValueStore store = createSettingValueStore(install, manifest);
-        SettingsSchema schema = manifest.getRunSettings();
+        SettingsSchema schema = manifest.getLauncherSettings();
         Map<String, Object> savedValues;
 
         try {

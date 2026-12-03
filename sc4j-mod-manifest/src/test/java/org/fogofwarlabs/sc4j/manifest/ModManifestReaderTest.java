@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
@@ -116,6 +117,15 @@ final class ModManifestReaderTest {
     private static @NotNull String createManifestWithEngineDefaults(@NotNull String defaults) {
         return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
                                       "\"website\": \"https://example.org\",\n  \"engineDefaults\": " + defaults + ",");
+    }
+
+    private static @NotNull String createManifestWithEngineSettings(@NotNull String engineSettings) {
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"engineSettings\": " + engineSettings + ",");
+    }
+
+    private static @NotNull List<@NotNull String> listNames(@NotNull SettingsSchema schema) {
+        return schema.getDefinitions().stream().map(SettingDefinition::getName).toList();
     }
 
     private static @NotNull String createFolder(@NotNull String id, @NotNull String path) {
@@ -357,6 +367,34 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(List.of("engineDefaults.frameRate", "engineDefaults.gameFrameLimit", "engineDefaults.vsync", "engineDefaults.uiScale"),
                                 subjects);
         Assertions.assertTrue(parseInvalid(createManifestWithEngineDefaults("[]")).hasProblem(ProblemCode.FIELD_TYPE));
+    }
+
+    @Test
+    void parse_should_read_the_engine_settings_the_launcher_shows_in_listed_order() throws ManifestException {
+        String shownWithDefaults = "[\"musicVolume\", \"uiScale\"],\n  \"engineDefaults\": {\"musicVolume\": 70}";
+        ModManifest manifest = ModManifestReader.parse(createManifestWithEngineSettings(shownWithDefaults).getBytes(StandardCharsets.UTF_8));
+        ModManifest plain = ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8));
+        SettingDefinition<Integer> music = manifest.getLauncherSettings().findDefinition(EngineSettings.MUSIC_VOLUME);
+
+        Assertions.assertEquals(List.of("musicVolume", "uiScale"), listNames(manifest.getShownEngineSettings()));
+        Assertions.assertEquals(List.of("gameFolder", "dataDirectory", "locale", "musicVolume", "uiScale"),
+                                listNames(manifest.getLauncherSettings()));
+        Assertions.assertNotNull(music);
+        Assertions.assertEquals(70, music.getDefaultValue(), "a shown engine setting has the mod's default");
+        Assertions.assertEquals(listNames(manifest.getSettings().merge(EngineSettings.SCHEMA)), listNames(manifest.getRunSettings()),
+                                "the runtime still has every engine setting");
+        Assertions.assertEquals(List.of(), listNames(plain.getShownEngineSettings()), "a manifest shows no engine setting by default");
+        Assertions.assertEquals(listNames(plain.getSettings()), listNames(plain.getLauncherSettings()));
+    }
+
+    @Test
+    void parse_should_reject_unknown_and_repeated_engine_settings() {
+        List<ValidationProblem> problems = parseInvalid(createManifestWithEngineSettings("[\"frameRate\", \"vsync\", \"vsync\"]")).getProblems();
+
+        Assertions.assertEquals(List.of("engineSettings[0]", "engineSettings[2]"), problems.stream().map(ValidationProblem::getSubject).toList());
+        Assertions.assertEquals(List.of(ProblemCode.SETTING_INVALID, ProblemCode.SETTING_DUPLICATE),
+                                problems.stream().map(ValidationProblem::getCode).toList());
+        Assertions.assertTrue(parseInvalid(createManifestWithEngineSettings("\"vsync\"")).hasProblem(ProblemCode.FIELD_TYPE));
     }
 
     @Test

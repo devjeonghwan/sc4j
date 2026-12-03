@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -19,11 +21,19 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the visual state of an entity kind as columns of its pool: the visual type that resets the animation, starting and stopping, the pool
- * membership, slot reuse and a state snapshot round trip of animated units.
+ * Tests the visual state of an entity kind as columns of its pool: the visual type that resets or keeps the animation, starting with a cleared
+ * or a kept call stack, stopping, the writers of every animation value with raw values, the pool membership, slot reuse and a state snapshot
+ * round trip of animated units.
  */
 final class VisualStateTest {
     private static final int CALL_STACK_CAPACITY = 1;
+    private static final int LARGE_CALL_STACK_CAPACITY = 2;
+    private static final int RETURN_POSITION = 2;
+    private static final int RAW_SET = 0x0301;
+    private static final int RAW_KIND = 0x0B;
+    private static final int RAW_PROGRAM = 0x1234;
+    private static final int RAW_POSITION = 0x01A0;
+    private static final int RAW_WAIT = 2;
     private static final int INSTRUCTION_LIMIT = 100;
     private static final int SHOWN_FRAME = 3;
     private static final int SNAPSHOT_TICK = 5;
@@ -64,6 +74,95 @@ final class VisualStateTest {
         state.setVisualType(unit, null);
 
         Assertions.assertNull(state.getVisualType(unit));
+    }
+
+    @Test
+    void set_visual_type_keeping_animation_should_keep_the_frame_and_the_animation() {
+        AnimationScenario scenario = createScenario();
+        VisualState state = scenario.getState();
+        Unit unit = scenario.spawnUnit(0, 0);
+
+        state.setVisualType(unit, scenario.getVisualType());
+        state.setFrame(unit, SHOWN_FRAME);
+        state.start(unit, scenario.getSet(), AnimationKind.IDLE, scenario.getProgram(), 1);
+        state.setVisualTypeKeepingAnimation(unit, scenario.getOtherVisualType());
+
+        Assertions.assertSame(scenario.getOtherVisualType(), state.getVisualType(unit));
+        Assertions.assertEquals(SHOWN_FRAME, state.getFrame(unit));
+        Assertions.assertSame(AnimationKind.IDLE, state.getAnimationKind(unit));
+        Assertions.assertSame(scenario.getProgram(), state.getProgram(unit));
+        Assertions.assertEquals(1, state.getPosition(unit));
+        Assertions.assertTrue(state.isRunning(unit));
+    }
+
+    @Test
+    void start_keeping_call_stack_should_keep_its_depth_and_entries() {
+        AnimationProgram program = AnimationScenario.createProgram(List.of(new ShowFrame(SHOWN_FRAME), new Wait(2), End.INSTANCE));
+        AnimationScenario scenario = new AnimationScenario(program, NO_SERVICES, LARGE_CALL_STACK_CAPACITY);
+        VisualState state = scenario.getState();
+        Unit unit = scenario.spawnUnit(0, 0);
+
+        state.setVisualType(unit, scenario.getVisualType());
+        state.setCallEntry(unit, 0, RETURN_POSITION);
+        state.setCallDepth(unit, 1);
+        state.setWait(unit, RAW_WAIT);
+        state.startKeepingCallStack(unit, scenario.getSet(), AnimationKind.IDLE, program, 1);
+
+        Assertions.assertEquals(1, state.getPosition(unit));
+        Assertions.assertEquals(0, state.getWait(unit));
+        Assertions.assertTrue(state.isRunning(unit));
+        Assertions.assertEquals(1, state.getCallDepth(unit));
+        Assertions.assertEquals(RETURN_POSITION, state.getCallEntry(unit, 0));
+
+        state.start(unit, scenario.getSet(), AnimationKind.IDLE, program, 0);
+
+        Assertions.assertEquals(0, state.getCallDepth(unit));
+    }
+
+    @Test
+    void writers_should_set_every_animation_value_raw() {
+        AnimationScenario scenario = createScenario();
+        VisualState state = scenario.getState();
+        Unit unit = scenario.spawnUnit(0, 0);
+
+        state.setRawAnimationSet(unit, RAW_SET);
+        state.setRawAnimationKind(unit, RAW_KIND);
+        state.setRawProgram(unit, RAW_PROGRAM);
+        state.setPosition(unit, RAW_POSITION);
+        state.setWait(unit, RAW_WAIT);
+        state.setCallEntry(unit, 0, RAW_POSITION);
+        state.setCallDepth(unit, 1);
+        state.setRunning(unit, true);
+
+        Assertions.assertEquals(RAW_SET, state.getRawAnimationSet(unit));
+        Assertions.assertEquals(RAW_KIND, state.getRawAnimationKind(unit));
+        Assertions.assertEquals(RAW_PROGRAM, state.getRawProgram(unit));
+        Assertions.assertEquals(RAW_POSITION, state.getPosition(unit));
+        Assertions.assertEquals(RAW_WAIT, state.getWait(unit));
+        Assertions.assertEquals(1, state.getCallDepth(unit));
+        Assertions.assertEquals(RAW_POSITION, state.getCallEntry(unit, 0));
+        Assertions.assertTrue(state.isRunning(unit));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> state.getProgram(unit), "a raw program is no library index");
+
+        state.setRunning(unit, false);
+
+        Assertions.assertFalse(state.isRunning(unit));
+        Assertions.assertEquals(RAW_POSITION, state.getPosition(unit));
+    }
+
+    @Test
+    void writers_should_reject_values_out_of_range() {
+        AnimationScenario scenario = createScenario();
+        VisualState state = scenario.getState();
+        Unit unit = scenario.spawnUnit(0, 0);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> state.setWait(unit, -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> state.setCallDepth(unit, -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> state.setCallDepth(unit, CALL_STACK_CAPACITY + 1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> state.setCallEntry(unit, -1, 0));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> state.setCallEntry(unit, CALL_STACK_CAPACITY, 0));
+        Assertions.assertEquals(0, state.getWait(unit));
+        Assertions.assertEquals(0, state.getCallDepth(unit));
     }
 
     @Test
@@ -113,6 +212,7 @@ final class VisualStateTest {
 
         Unit reused = scenario.spawnUnit(0, 0);
 
+        Assertions.assertSame(ColumnReset.ON_ALLOCATE, state.getColumns().getReset());
         Assertions.assertSame(unit, reused);
         Assertions.assertNull(state.getVisualType(reused));
         Assertions.assertEquals(0, state.getFrame(reused));

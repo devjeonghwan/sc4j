@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * Builds an engine-only game whose units play one animation program: the program is the {@link AnimationKind#IDLE} animation of one set, two
  * visuals name the set, a unit type shows the first visual, and the standard animation system binds the units with the given services and call
- * stack capacity and runs as the only tick phase.
+ * stack capacity, or as a given builder configures it, and runs as the only tick phase.
  */
 public final class AnimationScenario {
     /**
@@ -59,18 +59,27 @@ public final class AnimationScenario {
      * @param callStackCapacity the call stack capacity of the animation system
      */
     public AnimationScenario(@NotNull AnimationProgram program, @NotNull AnimationServices services, int callStackCapacity) {
+        this(program, new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+                                                           .setServices(services)
+                                                           .setCallStackCapacity(callStackCapacity));
+    }
+
+    /**
+     * Creates an {@link AnimationScenario} instance with a game of one human player and no units, animated by the system the builder builds.
+     *
+     * @param program    the program the units play
+     * @param animations the builder of the animation system, with its bindings, services, interpreter and call stack capacity
+     */
+    public AnimationScenario(@NotNull AnimationProgram program, @NotNull StandardAnimationSystem.Builder animations) {
         this.program         = program;
         this.set             = new AnimationSet.Builder(ContentId.of("test", "figure")).setAnimation(AnimationKind.IDLE, program, 0).build();
         this.visualType      = new VisualType(ContentId.of("test", "figure"));
         this.otherVisualType = new VisualType(ContentId.of("test", "other-figure"));
         this.unitType        = new UnitType(ContentId.of("test", "figure"));
 
-        StandardAnimationSystem animations = new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
-                                                                                  .setServices(services)
-                                                                                  .setCallStackCapacity(callStackCapacity)
-                                                                                  .build();
+        StandardAnimationSystem system = animations.build();
         GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                                                                     .useSystem(AnimationSystem.KEY, context -> animations)
+                                                                     .useSystem(AnimationSystem.KEY, context -> system)
                                                                      .addTickPhase(AnimationSystem.KEY);
         ContentRegistry content = builder.getContent();
         TypeDefinition<VisualType> visual = new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.ANIMATION_SET, this.set).build();

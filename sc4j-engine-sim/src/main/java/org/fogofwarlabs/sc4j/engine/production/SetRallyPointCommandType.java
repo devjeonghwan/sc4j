@@ -21,7 +21,7 @@ import java.io.IOException;
  * sink.submit(player, rally, rally.create(game, producer, x, y));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the rally
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the rally
  * point's x and y (four bytes each). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or
  * reused since does nothing. Otherwise the game's player actions set the rally point ({@link PlayerActions#setRallyPoint}), which refuses a unit
  * the issuing player does not own and a game without rally points ({@link RallyPoints}).
@@ -32,7 +32,7 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 12;
+    public static final int PAYLOAD_LENGTH = 16;
 
     private final int id;
 
@@ -81,7 +81,7 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
      */
     @Override
     public @NotNull SetRallyPointCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
+        EntityRef<Unit> producer = EntityRef.decode(input.readLong());
         int x = input.readInt();
         int y = input.readInt();
 
@@ -100,7 +100,7 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
      */
     @Override
     public void write(@NotNull SetRallyPointCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducer().encode())
+        output.writeLong(command.getProducer().encode())
               .writeInt(command.getX())
               .writeInt(command.getY());
     }

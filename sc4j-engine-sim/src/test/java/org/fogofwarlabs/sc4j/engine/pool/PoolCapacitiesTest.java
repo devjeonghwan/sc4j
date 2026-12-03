@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.pool;
 
-import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -21,8 +21,8 @@ final class PoolCapacitiesTest {
         Assertions.assertEquals(100, capacities.get(ORDERS));
         Assertions.assertEquals(Integer.MAX_VALUE, capacities.get(PATHS));
         Assertions.assertEquals(0, new PoolCapacities.Builder().set(ORDERS, 0).build().get(ORDERS));
-        Assertions.assertEquals(EntityRef.MAXIMUM_SLOT_INDEX, units.getMaximum());
-        Assertions.assertEquals(EntityRef.MAXIMUM_SLOT_INDEX, new PoolCapacities.Builder().set(units, EntityRef.MAXIMUM_SLOT_INDEX).build().get(units));
+        Assertions.assertEquals(EntityPool.MAXIMUM_CAPACITY, units.getMaximum());
+        Assertions.assertEquals(EntityPool.MAXIMUM_CAPACITY, new PoolCapacities.Builder().set(units, EntityPool.MAXIMUM_CAPACITY).build().get(units));
     }
 
     @Test
@@ -32,7 +32,7 @@ final class PoolCapacitiesTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PoolCapacities.Builder().set(ORDERS, 101));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PoolCapacities.Builder().set(ORDERS, -1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PoolCapacities.Builder().set(PATHS, -1));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new PoolCapacities.Builder().set(units, EntityRef.MAXIMUM_SLOT_INDEX + 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new PoolCapacities.Builder().set(units, EntityPool.MAXIMUM_CAPACITY + 1));
     }
 
     @Test

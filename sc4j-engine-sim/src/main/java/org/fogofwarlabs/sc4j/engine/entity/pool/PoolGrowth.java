@@ -11,9 +11,9 @@ import org.jetbrains.annotations.NotNull;
  * factory and the column defaults, and the slot policy links them into the free list ({@link SlotPolicy#append}). The capacity is part of the pool's
  * state hash and snapshot; a snapshot restores the capacity it was taken with.
  * <p>
- * Every per-entity state of a growable kind is a column of its pool or a field of its entities, which grow with the pool; a system that sizes
- * arrays of its own by the pool capacity when it attaches does not follow a growth. A pool layout creates the growth of each game
- * ({@code engine.game.PoolLayout#createGrowth}), so a growth may read the state of a system of its game.
+ * The columns and the entities of a pool grow with it, and a part of the game that sizes arrays of its own by the capacity follows every growth
+ * and every restored capacity through a capacity listener ({@link PoolCapacityListener}); the standard systems do. A pool layout creates the growth
+ * of each game ({@code engine.game.PoolLayout#createGrowth}), so a growth may read the state of a system of its game.
  * <p>
  * Determinism contract: the grown capacity depends only on the current capacity and on game state that the game hashes and snapshots.
  */

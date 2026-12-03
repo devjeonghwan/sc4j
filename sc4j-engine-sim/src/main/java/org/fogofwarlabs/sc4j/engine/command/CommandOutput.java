@@ -67,6 +67,16 @@ public final class CommandOutput {
     }
 
     /**
+     * Appends a little-endian QWORD.
+     *
+     * @param value the value
+     * @return this instance for chaining
+     */
+    public @NotNull CommandOutput writeLong(long value) {
+        return this.writeUnsigned(value, Long.BYTES);
+    }
+
+    /**
      * Appends the low bytes of a value, little-endian.
      *
      * @param value the value

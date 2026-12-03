@@ -11,9 +11,9 @@ import org.fogofwarlabs.sc4j.engine.economy.UnlimitedEconomy;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
-import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
@@ -256,7 +256,7 @@ public final class GameDefinition {
          * Sets the pool capacity of an entity kind ({@link EntityKind#getPoolCapacityKey()}) of every game; a game setup may replace it.
          *
          * @param kind     the entity kind
-         * @param capacity the pool capacity, {@code 0} up to {@link EntityRef#MAXIMUM_SLOT_INDEX}
+         * @param capacity the pool capacity, {@code 0} up to {@link EntityPool#MAXIMUM_CAPACITY}
          * @return this instance for chaining
          * @throws IllegalArgumentException if the pool capacity is out of range
          * @throws IllegalStateException    if the builder is closed

@@ -5,82 +5,36 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
-import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
-import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 /**
  * Holds the visual component of the entities of one pool: the visual type each entity shows and its frame, and the running animation that
  * shows the frames (the animation set and kind that were started, the running program, the position of the next instruction, the wait timer,
  * the call stack and the running flag). The values are columns of the pool that the animation system declares for each animated kind
- * ({@link #declareColumns}); the pool resets them when a slot is allocated and hashes and snapshots them with the pool, so a reused slot shows
- * nothing until the animation system gives it its visual.
+ * ({@link VisualColumns}); the pool hashes and snapshots them with the pool and resets them when a slot is allocated, unless the kind keeps
+ * them ({@link VisualBinding#getColumnReset()}): then a reused slot holds what its previous use left until the game initializes it.
  * <p>
- * The client draws an entity from {@link #getVisualType} and {@link #getFrame}; the running animation is read for tools and diagnostics and
- * changed by the {@link AnimationRunner}. Positions are program positions; a game whose own scripts address code by byte offset converts with
- * its own map between offsets and positions. Reads and writes are array accesses that allocate nothing.
+ * The state is the contract between the animation system, its interpreter ({@link AnimationInterpreter}) and the client. The client draws an
+ * entity from {@link #getVisualType} and {@link #getFrame}; the interpreter reads and writes every animation value. The engine
+ * {@link AnimationRunner} keeps the set, kind and program as registry indices of the content's {@link AnimationLibrary} and the positions as
+ * program positions. A game's own interpreter may keep values of its own in the same columns, such as its own program identity and byte
+ * offsets, and reads and writes them raw ({@link #getRawProgram}, {@link #setRawProgram}); {@link #getAnimationSet}, {@link #getAnimationKind}
+ * and {@link #getProgram} resolve library indices only. Reads and writes are array accesses that allocate nothing.
  */
 public final class VisualState {
     private static final int NO_INDEX = TypeRegistry.NO_INDEX;
 
-    private static final @NotNull ColumnKey<IntColumn> VISUAL_TYPE = ColumnKey.ofInt("visual.type", NO_INDEX, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> FRAME = ColumnKey.ofInt("visual.frame", 0, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> ANIMATION_SET = ColumnKey.ofInt("visual.animation-set", NO_INDEX, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> ANIMATION_KIND = ColumnKey.ofInt("visual.animation-kind", NO_INDEX, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> PROGRAM = ColumnKey.ofInt("visual.program", NO_INDEX, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> POSITION = ColumnKey.ofInt("visual.position", 0, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> WAIT = ColumnKey.ofInt("visual.wait", 0, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<IntColumn> CALL_DEPTH = ColumnKey.ofInt("visual.call-depth", 0, ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<BooleanColumn> RUNNING = ColumnKey.ofBoolean("visual.running", false, ColumnReset.ON_ALLOCATE);
-
-    /**
-     * The visual columns in declaration order, before the call stack column.
-     */
-    private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(VISUAL_TYPE, FRAME, ANIMATION_SET, ANIMATION_KIND, PROGRAM, POSITION,
-                                                                                WAIT, CALL_DEPTH, RUNNING);
-
-    /**
-     * Creates the key of the call stack column: one value per return position. An animation system creates one key for the call stack capacity
-     * of its programs and uses it for every kind it animates.
-     *
-     * @param capacity the number of return positions each call stack holds, at least {@code 1}
-     * @return the created key
-     * @throws IllegalArgumentException if the capacity is below {@code 1}
-     */
-    public static @NotNull ColumnKey<IntColumn> createCallStackKey(int capacity) {
-        return ColumnKey.ofInts("visual.call-stack", capacity, 0, ColumnReset.ON_ALLOCATE);
-    }
-
-    /**
-     * Declares the visual columns for an entity kind. The animation system that animates the entities of the kind calls this from its own column
-     * declaration.
-     *
-     * @param registrar receives the columns
-     * @param kind      the entity kind whose entities show a visual
-     * @param callStack the key of the call stack column ({@link #createCallStackKey})
-     */
-    public static void declareColumns(@NotNull ColumnRegistrar registrar, @NotNull EntityKind<?> kind, @NotNull ColumnKey<IntColumn> callStack) {
-        for (ColumnKey<?> key : COLUMNS) {
-            registrar.addColumn(kind, key);
-        }
-
-        registrar.addColumn(kind, callStack);
-    }
-
     private final @NotNull EntityPool<?> pool;
     private final @NotNull TypeRegistry<VisualType> visualTypes;
     private final @NotNull AnimationLibrary library;
+    private final @NotNull VisualColumns columns;
 
     private final @NotNull IntColumn visualType;
     private final @NotNull IntColumn frame;
@@ -89,37 +43,38 @@ public final class VisualState {
     private final @NotNull IntColumn animationKind;
     private final @NotNull IntColumn program;
     private final @NotNull IntColumn position;
-    private final @NotNull IntColumn wait;
+    private final @NotNull IntColumn waitTimer;
     private final @NotNull IntColumn callDepth;
     private final @NotNull IntColumn callStack;
     private final @NotNull BooleanColumn running;
 
     /**
-     * Creates a {@link VisualState} instance over the visual columns of a pool ({@link #declareColumns}).
+     * Creates a {@link VisualState} instance over the visual columns of a pool ({@link VisualColumns#declare}).
      *
      * @param pool        the pool whose kind declares the visual columns
      * @param visualTypes the visual type registry of the game's content
-     * @param library     the animation library of the game's content, whose sets, kinds and programs the entities run
-     * @param callStack   the key of the call stack column the kind declares
-     * @throws IllegalArgumentException if the pool has no visual columns
+     * @param library     the animation library of the game's content, whose sets, kinds and programs the engine runner runs
+     * @param columns     the keys of the visual columns the kind declares
+     * @throws IllegalArgumentException if the pool has no visual columns of the keys
      */
     public VisualState(@NotNull EntityPool<?> pool, @NotNull TypeRegistry<VisualType> visualTypes, @NotNull AnimationLibrary library,
-                       @NotNull ColumnKey<IntColumn> callStack) {
+                       @NotNull VisualColumns columns) {
         this.pool        = pool;
         this.visualTypes = visualTypes;
         this.library     = library;
+        this.columns     = columns;
 
-        this.visualType = pool.getColumn(VISUAL_TYPE);
-        this.frame      = pool.getColumn(FRAME);
+        this.visualType = pool.getColumn(columns.getVisualType());
+        this.frame      = pool.getColumn(columns.getFrame());
 
-        this.animationSet  = pool.getColumn(ANIMATION_SET);
-        this.animationKind = pool.getColumn(ANIMATION_KIND);
-        this.program       = pool.getColumn(PROGRAM);
-        this.position      = pool.getColumn(POSITION);
-        this.wait          = pool.getColumn(WAIT);
-        this.callDepth     = pool.getColumn(CALL_DEPTH);
-        this.callStack     = pool.getColumn(callStack);
-        this.running       = pool.getColumn(RUNNING);
+        this.animationSet  = pool.getColumn(columns.getAnimationSet());
+        this.animationKind = pool.getColumn(columns.getAnimationKind());
+        this.program       = pool.getColumn(columns.getProgram());
+        this.position      = pool.getColumn(columns.getPosition());
+        this.waitTimer     = pool.getColumn(columns.getWaitTimer());
+        this.callDepth     = pool.getColumn(columns.getCallDepth());
+        this.callStack     = pool.getColumn(columns.getCallStack());
+        this.running       = pool.getColumn(columns.getRunning());
     }
 
     /**
@@ -130,10 +85,17 @@ public final class VisualState {
     }
 
     /**
-     * @return the animation library whose sets, kinds and programs the entities run
+     * @return the animation library whose sets, kinds and programs the engine runner runs
      */
     public @NotNull AnimationLibrary getLibrary() {
         return this.library;
+    }
+
+    /**
+     * @return the keys of the visual columns, which say whether the values reset when a slot is allocated
+     */
+    public @NotNull VisualColumns getColumns() {
+        return this.columns;
     }
 
     /**
@@ -142,6 +104,17 @@ public final class VisualState {
     public int getCallStackCapacity() {
         return this.callStack.getWidth();
     }
+
+    /**
+     * Checks whether an entity is an entity of the pool of this state.
+     *
+     * @param entity the entity
+     * @return {@code true} if the entity is the pool's entity of its slot, {@code false} otherwise
+     */
+    public boolean contains(@NotNull Entity entity) {
+        return this.pool.contains(entity);
+    }
+
 
     /**
      * Returns the visual type an entity shows.
@@ -170,9 +143,21 @@ public final class VisualState {
         this.animationKind.set(index, NO_INDEX);
         this.program.set(index, NO_INDEX);
         this.position.set(index, 0);
-        this.wait.set(index, 0);
+        this.waitTimer.set(index, 0);
         this.callDepth.set(index, 0);
         this.running.set(index, false);
+    }
+
+    /**
+     * Sets the visual type an entity shows and keeps its frame and its animation, for a game whose rule changes the picture of a running
+     * animation.
+     *
+     * @param entity the entity of the pool
+     * @param type   the visual type, registered in the game content, or {@code null} for none
+     * @throws IllegalArgumentException if the visual type is not registered
+     */
+    public void setVisualTypeKeepingAnimation(@NotNull Entity entity, @Nullable VisualType type) {
+        this.visualType.set(entity.getIndex(), this.visualTypes.requireIndex(type));
     }
 
     /**
@@ -195,14 +180,36 @@ public final class VisualState {
         this.frame.set(entity.getIndex(), frame);
     }
 
+
     /**
      * Returns the animation set an entity was started with.
      *
      * @param entity the entity of the pool
      * @return the set, or {@code null} if no animation was started since the entity got its visual
+     * @throws IndexOutOfBoundsException if the column holds a value of a game's own interpreter that is no registry index of the library
      */
     public @Nullable AnimationSet getAnimationSet(@NotNull Entity entity) {
         return this.library.getSets().resolve(this.animationSet.get(entity.getIndex()));
+    }
+
+    /**
+     * Returns the value of the animation set column of an entity.
+     *
+     * @param entity the entity of the pool
+     * @return the registry index of the set in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of a game's own interpreter
+     */
+    public int getRawAnimationSet(@NotNull Entity entity) {
+        return this.animationSet.get(entity.getIndex());
+    }
+
+    /**
+     * Sets the value of the animation set column of an entity, for a game's own interpreter.
+     *
+     * @param entity the entity of the pool
+     * @param value  the registry index of a set in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own
+     */
+    public void setRawAnimationSet(@NotNull Entity entity, int value) {
+        this.animationSet.set(entity.getIndex(), value);
     }
 
     /**
@@ -210,9 +217,30 @@ public final class VisualState {
      *
      * @param entity the entity of the pool
      * @return the kind, or {@code null} if no animation was started since the entity got its visual
+     * @throws IndexOutOfBoundsException if the column holds a value of a game's own interpreter that is no registry index of the library
      */
     public @Nullable AnimationKind getAnimationKind(@NotNull Entity entity) {
         return this.library.getKinds().resolve(this.animationKind.get(entity.getIndex()));
+    }
+
+    /**
+     * Returns the value of the animation kind column of an entity.
+     *
+     * @param entity the entity of the pool
+     * @return the registry index of the kind in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of a game's own interpreter
+     */
+    public int getRawAnimationKind(@NotNull Entity entity) {
+        return this.animationKind.get(entity.getIndex());
+    }
+
+    /**
+     * Sets the value of the animation kind column of an entity, for a game's own interpreter.
+     *
+     * @param entity the entity of the pool
+     * @param value  the registry index of a kind in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own
+     */
+    public void setRawAnimationKind(@NotNull Entity entity, int value) {
+        this.animationKind.set(entity.getIndex(), value);
     }
 
     /**
@@ -220,19 +248,53 @@ public final class VisualState {
      *
      * @param entity the entity of the pool
      * @return the program, or {@code null} if no animation was started since the entity got its visual
+     * @throws IndexOutOfBoundsException if the column holds a value of a game's own interpreter that is no registry index of the library
      */
     public @Nullable AnimationProgram getProgram(@NotNull Entity entity) {
         return this.getProgram(entity.getIndex());
     }
 
     /**
+     * Returns the value of the program column of an entity.
+     *
+     * @param entity the entity of the pool
+     * @return the registry index of the program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of a game's own interpreter,
+     *         such as its own program identity
+     */
+    public int getRawProgram(@NotNull Entity entity) {
+        return this.program.get(entity.getIndex());
+    }
+
+    /**
+     * Sets the value of the program column of an entity, for a game's own interpreter.
+     *
+     * @param entity the entity of the pool
+     * @param value  the registry index of a program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own, such
+     *               as its own program identity
+     */
+    public void setRawProgram(@NotNull Entity entity, int value) {
+        this.program.set(entity.getIndex(), value);
+    }
+
+    /**
      * Returns the position of the next instruction of an entity.
      *
      * @param entity the entity of the pool
-     * @return the position, which may be the program length after the last instruction paused or ended the program
+     * @return the position: a program position for the engine runner, which may be the program length after the last instruction paused or
+     *         ended the program, or a value of a game's own interpreter, such as a byte offset
      */
     public int getPosition(@NotNull Entity entity) {
         return this.position.get(entity.getIndex());
+    }
+
+    /**
+     * Sets the position of the next instruction of an entity.
+     *
+     * @param entity   the entity of the pool
+     * @param position the position: a program position for the engine runner, or a value of a game's own interpreter, such as a byte offset
+     */
+    public void setPosition(@NotNull Entity entity, int position) {
+        this.position.set(entity.getIndex(), position);
     }
 
     /**
@@ -242,7 +304,22 @@ public final class VisualState {
      * @return the number of later updates that only count down before the program goes on
      */
     public int getWait(@NotNull Entity entity) {
-        return this.wait.get(entity.getIndex());
+        return this.waitTimer.get(entity.getIndex());
+    }
+
+    /**
+     * Sets the wait timer of an entity.
+     *
+     * @param entity the entity of the pool
+     * @param wait   the number of later updates that only count down before the program goes on, at least {@code 0}
+     * @throws IllegalArgumentException if the wait is negative
+     */
+    public void setWait(@NotNull Entity entity, int wait) {
+        if (wait < 0) {
+            throw Exceptions.newIllegalArgumentException("A wait timer cannot be negative: {0}", wait);
+        }
+
+        this.waitTimer.set(entity.getIndex(), wait);
     }
 
     /**
@@ -253,6 +330,21 @@ public final class VisualState {
      */
     public int getCallDepth(@NotNull Entity entity) {
         return this.callDepth.get(entity.getIndex());
+    }
+
+    /**
+     * Sets the call depth of an entity; the entries below the depth are the return positions in use.
+     *
+     * @param entity the entity of the pool
+     * @param depth  the number of return positions on its call stack, {@code 0} up to {@link #getCallStackCapacity()}
+     * @throws IllegalArgumentException if the depth is out of range
+     */
+    public void setCallDepth(@NotNull Entity entity, int depth) {
+        if (depth < 0 || depth > this.callStack.getWidth()) {
+            throw Exceptions.newIllegalArgumentException("The call depth must be 0..{0}: {1}", this.callStack.getWidth(), depth);
+        }
+
+        this.callDepth.set(entity.getIndex(), depth);
     }
 
     /**
@@ -268,6 +360,19 @@ public final class VisualState {
     }
 
     /**
+     * Sets one return position on the call stack of an entity; the call depth stays.
+     *
+     * @param entity         the entity of the pool
+     * @param level          the level, {@code 0} (the oldest) up to {@link #getCallStackCapacity()} minus one
+     * @param returnPosition the return position
+     * @throws IndexOutOfBoundsException if the level is out of range
+     */
+    public void setCallEntry(@NotNull Entity entity, int level, int returnPosition) {
+        this.checkCallLevel(level);
+        this.callStack.set(entity.getIndex(), level, returnPosition);
+    }
+
+    /**
      * Checks whether an entity runs its program.
      *
      * @param entity the entity of the pool
@@ -277,16 +382,16 @@ public final class VisualState {
         return this.running.get(entity.getIndex());
     }
 
-
     /**
-     * Checks whether an entity is an entity of the pool of this state.
+     * Sets whether an entity runs its program; the other values stay.
      *
-     * @param entity the entity
-     * @return {@code true} if the entity is the pool's entity of its slot, {@code false} otherwise
+     * @param entity  the entity of the pool
+     * @param running whether the program runs
      */
-    public boolean contains(@NotNull Entity entity) {
-        return this.pool.contains(entity);
+    public void setRunning(@NotNull Entity entity, boolean running) {
+        this.running.set(entity.getIndex(), running);
     }
+
 
     /**
      * Starts an animation on an entity: sets its set, kind, program and position, clears its wait timer and call stack and marks it running. No
@@ -301,19 +406,24 @@ public final class VisualState {
      */
     public void start(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program,
                       int startPosition) {
-        if (!program.contains(startPosition)) {
-            throw Exceptions.newIllegalArgumentException("The position {0} lies outside the program {1}.", startPosition, program);
-        }
+        this.begin(entity, set, kind, program, startPosition);
+        this.callDepth.set(entity.getIndex(), 0);
+    }
 
-        int index = entity.getIndex();
-
-        this.animationSet.set(index, this.library.getSets().requireIndex(set));
-        this.animationKind.set(index, this.library.getKinds().requireIndex(kind));
-        this.program.set(index, this.library.getPrograms().requireIndex(program));
-        this.position.set(index, startPosition);
-        this.wait.set(index, 0);
-        this.callDepth.set(index, 0);
-        this.running.set(index, true);
+    /**
+     * Starts an animation on an entity as {@link #start} does but keeps its call stack, for a game whose rule keeps the return positions across
+     * the starts of its animations. No instruction runs.
+     *
+     * @param entity        the entity of the pool
+     * @param set           the animation set, registered in the library
+     * @param kind          the kind, registered in the library
+     * @param program       the program, registered in the library
+     * @param startPosition the start position in the program
+     * @throws IllegalArgumentException if the position lies outside the program or the set, kind or program is not registered in the library
+     */
+    public void startKeepingCallStack(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind,
+                                      @NotNull AnimationProgram program, int startPosition) {
+        this.begin(entity, set, kind, program, startPosition);
     }
 
     /**
@@ -355,11 +465,11 @@ public final class VisualState {
     }
 
     int getWait(int index) {
-        return this.wait.get(index);
+        return this.waitTimer.get(index);
     }
 
     void setWait(int index, int wait) {
-        this.wait.set(index, wait);
+        this.waitTimer.set(index, wait);
     }
 
     boolean isRunning(int index) {
@@ -375,14 +485,34 @@ public final class VisualState {
     }
 
     int getCallEntry(int index, int level) {
-        if (level < 0 || level >= this.callStack.getWidth()) {
-            throw Exceptions.newIndexOutOfBoundsException("The call stack level must be 0..{0}: {1}", this.callStack.getWidth() - 1, level);
-        }
+        this.checkCallLevel(level);
 
         return this.callStack.get(index, level);
     }
 
     void setCallEntry(int index, int level, int returnPosition) {
         this.callStack.set(index, level, returnPosition);
+    }
+
+    private void begin(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program,
+                       int startPosition) {
+        if (!program.contains(startPosition)) {
+            throw Exceptions.newIllegalArgumentException("The position {0} lies outside the program {1}.", startPosition, program);
+        }
+
+        int index = entity.getIndex();
+
+        this.animationSet.set(index, this.library.getSets().requireIndex(set));
+        this.animationKind.set(index, this.library.getKinds().requireIndex(kind));
+        this.program.set(index, this.library.getPrograms().requireIndex(program));
+        this.position.set(index, startPosition);
+        this.waitTimer.set(index, 0);
+        this.running.set(index, true);
+    }
+
+    private void checkCallLevel(int level) {
+        if (level < 0 || level >= this.callStack.getWidth()) {
+            throw Exceptions.newIndexOutOfBoundsException("The call stack level must be 0..{0}: {1}", this.callStack.getWidth() - 1, level);
+        }
     }
 }

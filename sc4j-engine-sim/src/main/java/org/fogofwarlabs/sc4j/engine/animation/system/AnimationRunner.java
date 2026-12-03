@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.animation.InstructionBudget;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,9 +21,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Runs the animation programs of the visual components of a game ({@link VisualState}): starts animations and updates entities one at a time,
- * with reused {@link AnimationContext}s, so running allocates nothing. The context of an update holds the entity and its state, so no
- * instruction looks them up.
+ * Runs the animation programs of the content's animation library on the visual components of a game ({@link VisualState}), the engine default
+ * {@link AnimationInterpreter}: starts animations and updates entities one at a time, with reused {@link AnimationContext}s, so running allocates
+ * nothing. The context of an update holds the entity and its state, so no instruction looks them up.
  * <p>
  * An update of an entity that runs its program does exactly one of these:
  * <ul>
@@ -48,11 +49,16 @@ import java.util.Arrays;
  * that runs past the end of its program fails with an {@link IllegalStateException}; the stored wait timer is then the one before the update,
  * while call stack changes and what the instructions did to the game remain.
  */
-public final class AnimationRunner {
+public final class AnimationRunner implements AnimationInterpreter {
     /**
      * The default number of instructions one update may run, the nested updates its instructions start included.
      */
     public static final int DEFAULT_INSTRUCTION_LIMIT = 65_536;
+    /**
+     * The factory of the engine runner, the default interpreter of the {@link StandardAnimationSystem}: it creates an {@link AnimationRunner}
+     * instance for the animation system of one game, drawing from the game generator.
+     */
+    public static final @NotNull AnimationInterpreter.Factory FACTORY = AnimationRunner::create;
 
     /**
      * The number of contexts a runner creates at first, one per nesting level of updates.
@@ -154,7 +160,7 @@ public final class AnimationRunner {
 
         /**
          * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another
-         * part of the game reads the remaining count
+         *         part of the game reads the remaining count
          */
         @Override
         public @NotNull InstructionBudget getInstructionBudget() {
@@ -359,6 +365,10 @@ public final class AnimationRunner {
         }
     }
 
+    private static @NotNull AnimationRunner create(@NotNull Game game, @NotNull AnimationServices services, int instructionLimit) {
+        return new AnimationRunner(services, game.getRandom(), instructionLimit);
+    }
+
     private final @NotNull AnimationServices services;
     private final @NotNull DeterministicRandom random;
 
@@ -393,8 +403,9 @@ public final class AnimationRunner {
     }
 
     /**
-     * @return the number of instructions one update may run, the nested updates its instructions start included
+     * @return the number of instructions one update of an entity may run, the nested updates its instructions start included
      */
+    @Override
     public int getInstructionLimit() {
         return this.instructionLimit;
     }
@@ -416,6 +427,7 @@ public final class AnimationRunner {
      * @param kind   the kind
      * @return {@code true} if the set has the animation and it was started, {@code false} if the set has none and the state is unchanged
      */
+    @Override
     public boolean start(@NotNull VisualState state, @NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind) {
         AnimationProgram program = set.getProgram(kind);
 
@@ -436,7 +448,7 @@ public final class AnimationRunner {
      * @param state  the visual state of the entity's pool
      * @param entity the entity
      * @return {@code true} if the entity waited and its timer was counted down, {@code false} if an update would run instructions or the entity
-     * does not run its program
+     *         does not run its program
      */
     public boolean countDown(@NotNull VisualState state, @NotNull Entity entity) {
         int index = entity.getIndex();
@@ -461,6 +473,7 @@ public final class AnimationRunner {
      * @throws InstructionBudgetExhaustedException if the budget is used up before an instruction
      * @throws IllegalStateException               if the update runs past the end of the program, or an instruction fails
      */
+    @Override
     public boolean update(@NotNull VisualState state, @NotNull Entity entity) {
         return this.run(state, entity, null);
     }

@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.UnlimitedEconomy;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
-import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -324,7 +323,7 @@ final class GameDefinitionTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> setup.addPlayer(first));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PlayerSlot(-1, ControllerKind.HUMAN, 0, 0, null));
         Assertions.assertThrows(IllegalArgumentException.class, () -> definition.setPoolCapacity(Unit.KIND, -1));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> definition.setPoolCapacity(Unit.KIND, EntityRef.MAXIMUM_SLOT_INDEX + 1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> definition.setPoolCapacity(Unit.KIND, EntityPool.MAXIMUM_CAPACITY + 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> definition.setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, -1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> GameOption.of("count", int.class, 1));
     }

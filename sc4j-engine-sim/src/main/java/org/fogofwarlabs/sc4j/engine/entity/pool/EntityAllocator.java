@@ -178,7 +178,7 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      * Sets the generation of a slot as it is, for example when a saved game is restored.
      *
      * @param index      the entity index, the index base up to the base plus the capacity minus one
-     * @param generation the generation, masked to {@code 16} bits
+     * @param generation the generation
      */
     public void setGeneration(int index, int generation) {
         this.pool.setGeneration(index, generation);

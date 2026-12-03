@@ -24,7 +24,7 @@ import java.io.IOException;
  * sink.submit(player, train, train.create(game, producer, type));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the unit
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the unit
  * type index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a
  * unit type index outside the content does nothing. Otherwise the game's player actions validate and queue the type
  * ({@link PlayerActions#train}), which refuses a unit the issuing player does not own, what the requirements do not allow, a full queue or a
@@ -36,7 +36,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 6;
+    public static final int PAYLOAD_LENGTH = 10;
 
     private final int id;
 
@@ -84,7 +84,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      */
     @Override
     public @NotNull TrainUnitCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
+        EntityRef<Unit> producer = EntityRef.decode(input.readLong());
         int unitTypeIndex = input.readUnsignedShort();
 
         if (producer == null) {
@@ -102,7 +102,7 @@ public final class TrainUnitCommandType implements CommandType<TrainUnitCommand>
      */
     @Override
     public void write(@NotNull TrainUnitCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducer().encode())
+        output.writeLong(command.getProducer().encode())
               .writeShort(command.getUnitTypeIndex());
     }
 

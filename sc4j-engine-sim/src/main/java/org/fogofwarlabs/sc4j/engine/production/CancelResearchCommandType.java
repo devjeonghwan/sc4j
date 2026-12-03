@@ -21,10 +21,10 @@ import java.io.IOException;
  * sink.submit(player, cancelResearch, cancelResearch.create(game, producer));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer ({@link EntityRef#encode()}). Executing a command
- * resolves the handle against the game's unit pool: a unit whose slot was freed or reused since does nothing. Otherwise the game's player actions
- * cancel the research ({@link PlayerActions#cancelResearch}), which refuses a unit the issuing player does not own; a producer without research
- * does nothing. The refund is the research system's.
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}). Executing a
+ * command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since does nothing. Otherwise the game's player
+ * actions cancel the research ({@link PlayerActions#cancelResearch}), which refuses a unit the issuing player does not own; a producer without
+ * research does nothing. The refund is the research system's.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.
  */
@@ -32,7 +32,7 @@ public final class CancelResearchCommandType implements CommandType<CancelResear
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 4;
+    public static final int PAYLOAD_LENGTH = 8;
 
     private final int id;
 
@@ -79,7 +79,7 @@ public final class CancelResearchCommandType implements CommandType<CancelResear
      */
     @Override
     public @NotNull CancelResearchCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
+        EntityRef<Unit> producer = EntityRef.decode(input.readLong());
 
         if (producer == null) {
             throw Exceptions.newIOException("The command names no producer.");
@@ -96,7 +96,7 @@ public final class CancelResearchCommandType implements CommandType<CancelResear
      */
     @Override
     public void write(@NotNull CancelResearchCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducer().encode());
+        output.writeLong(command.getProducer().encode());
     }
 
     /**

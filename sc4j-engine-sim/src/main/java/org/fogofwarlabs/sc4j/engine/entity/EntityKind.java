@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.entity;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
 import org.jetbrains.annotations.NotNull;
 
@@ -12,7 +13,7 @@ import java.util.regex.Pattern;
  * pool per registered kind. The engine kinds are {@link Unit#KIND} and {@link Projectile#KIND}; a mod declares its own kinds the same way. Kinds
  * compare by identity.
  * <p>
- * The kind's pool capacity ({@link #getPoolCapacityKey()}) is named like the kind and goes up to {@link EntityRef#MAXIMUM_SLOT_INDEX}.
+ * The kind's pool capacity ({@link #getPoolCapacityKey()}) is named like the kind and goes up to {@link EntityPool#MAXIMUM_CAPACITY}.
  *
  * @param <E> the entity type
  */
@@ -47,7 +48,7 @@ public final class EntityKind<E extends Entity> {
         this.name    = requireName(name);
         this.factory = factory;
 
-        this.poolCapacityKey = new PoolCapacityKey(name, EntityRef.MAXIMUM_SLOT_INDEX);
+        this.poolCapacityKey = new PoolCapacityKey(name, EntityPool.MAXIMUM_CAPACITY);
     }
 
     /**

@@ -23,7 +23,7 @@ import java.io.IOException;
  * sink.submit(player, research, research.create(game, producer, tech));
  *}
  * <p>
- * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (four bytes, {@link EntityRef#encode()}) and the tech
+ * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the tech
  * index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or a tech
  * index outside the content does nothing. Otherwise the game's player actions validate and start the research ({@link PlayerActions#research}),
  * which refuses a unit the issuing player does not own and what the research system does not allow ({@link ResearchSystem#checkResearch}).
@@ -34,7 +34,7 @@ public final class ResearchTechCommandType implements CommandType<ResearchTechCo
     /**
      * The length of the encoded payload in bytes.
      */
-    public static final int PAYLOAD_LENGTH = 6;
+    public static final int PAYLOAD_LENGTH = 10;
 
     private final int id;
 
@@ -83,7 +83,7 @@ public final class ResearchTechCommandType implements CommandType<ResearchTechCo
      */
     @Override
     public @NotNull ResearchTechCommand read(@NotNull CommandInput input) throws IOException {
-        EntityRef<Unit> producer = EntityRef.decode(input.readInt());
+        EntityRef<Unit> producer = EntityRef.decode(input.readLong());
         int techIndex = input.readUnsignedShort();
 
         if (producer == null) {
@@ -101,7 +101,7 @@ public final class ResearchTechCommandType implements CommandType<ResearchTechCo
      */
     @Override
     public void write(@NotNull ResearchTechCommand command, @NotNull CommandOutput output) {
-        output.writeInt(command.getProducer().encode())
+        output.writeLong(command.getProducer().encode())
               .writeShort(command.getTechIndex());
     }
 

@@ -81,6 +81,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer impleme
   public float getVolume();
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer(org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel, org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer(org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel, org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, float, float, float, long);
+  public org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource getVolumeSource();
   public static final float DEFAULT_DUCKED_LEVEL = 0.75f;
   public static final float DEFAULT_FADE_IN_STEP = 0.05f;
   public static final float DEFAULT_FADE_OUT_STEP = 0.1f;
@@ -91,6 +92,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer impleme
   public void play(org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer, boolean);
   public void setDucked(boolean);
   public void setVolume(float, boolean);
+  public void setVolumeSource(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource);
   public void startFadeIn();
   public void stop();
   public void update(long);
@@ -177,6 +179,16 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice {
   public abstract void setPan(float);
   public abstract void start();
   public abstract void stop();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource {
+  public abstract float getGain();
+  public abstract void addListener(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource$Listener);
+  public abstract void removeListener(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource$Listener);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource$Listener {
+  public abstract void onGainChanged(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.audio.WaveData {
@@ -860,6 +872,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.display.UiSurface) throws java.io.IOException;
   public void drawContent(int, int) throws java.io.IOException;
+  public void layOut(int, int);
+  public void playEffects();
   public void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public void setBackdrop(org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle);
   public void setCommandCardSource(org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
@@ -873,10 +887,15 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String);
   public void update(long);
   public void update(long, int);
+  public void updateCursor();
+  public void updateParts(long);
+  public void updateParts(long, int);
+  public void updatePlacement();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen build();
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setCamera(org.fogofwarlabs.sc4j.engine.client.camera.Camera);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setCameraDriver(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setHud(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.hud.HudLayer>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setInput(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenInput>);
@@ -1276,6 +1295,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate extends 
   public boolean isSolid();
   public org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate();
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.hud.HudArea extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  public boolean isSolid();
+  public org.fogofwarlabs.sc4j.engine.client.hud.HudArea();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.HudIcons {

@@ -6,10 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays the tracks of a client on one {@link MusicChannel} and sets the gain of its music {@link AudioBus}: the volume from the settings,
- * ducking (a lower level while something else should be heard) and fades. A fade-in raises the level by a step each period, advanced by
- * {@link #update(long)} on the interface clock; a fade-out lowers it by a step each period the same way and stops the music once it is silent,
- * without blocking the caller.
+ * Plays the tracks of a client on one {@link MusicChannel} and sets the gain of its music {@link AudioBus}: the volume (set with
+ * {@link #setVolume}, or the gain of a {@link VolumeSource} the player follows, {@link #setVolumeSource}), ducking (a lower level while something
+ * else should be heard) and fades. A fade-in raises the level by a step each period, advanced by {@link #update(long)} on the interface clock; a
+ * fade-out lowers it by a step each period the same way and stops the music once it is silent, without blocking the caller.
  * The bus gain is {@code volume * (ducked ? duckedLevel : 1) * fadeLevel}, at most {@code 1}.
  * <p>
  * A player without a channel (no sound output) keeps its state and plays nothing. The mod keeps its track lists and chooses the next track:
@@ -43,6 +43,9 @@ public final class MusicPlayer implements AutoCloseable {
     private final float fadeInStep;
     private final float fadeOutStep;
     private final long fadePeriodMilliseconds;
+
+    private final VolumeSource.@NotNull Listener volumeListener;
+    private @Nullable VolumeSource volumeSource;
 
     /**
      * Whether a track was started and not stopped, including while silent.
@@ -99,6 +102,9 @@ public final class MusicPlayer implements AutoCloseable {
         this.fadeOutStep            = fadeOutStep;
         this.fadePeriodMilliseconds = fadePeriodMilliseconds;
 
+        this.volumeListener = this::followVolume;
+        this.volumeSource   = null;
+
         this.active  = false;
         this.ducked  = false;
         this.volume  = FULL_LEVEL;
@@ -149,6 +155,42 @@ public final class MusicPlayer implements AutoCloseable {
      */
     public boolean isFadingOut() {
         return this.fadingOut;
+    }
+
+    /**
+     * @return the volume the player follows, or {@code null} while its volume is the one set with {@link #setVolume}
+     */
+    public @Nullable VolumeSource getVolumeSource() {
+        return this.volumeSource;
+    }
+
+    /**
+     * Sets the volume the player follows, for example a volume setting with an on/off switch: from then on the volume is the source's gain, at
+     * once and at every change, audible while the gain is above {@code 0}, and the ducking and the fades multiply it as they multiply a volume
+     * set with {@link #setVolume}. Each change ends a fade-in as {@link #setVolume} does, and a silent gain stops the track; the mod starts a
+     * track again when the gain rises, which it hears as a listener of the source added after the player. The player stops following the source
+     * it followed before; without a source it keeps its last volume. A volume set with {@link #setVolume} meanwhile holds until the source's next
+     * change.
+     *
+     * @param volumeSource the volume to follow, or {@code null} to follow none
+     */
+    public void setVolumeSource(@Nullable VolumeSource volumeSource) {
+        VolumeSource previous = this.volumeSource;
+
+        if (previous == volumeSource) {
+            return;
+        }
+
+        if (previous != null) {
+            previous.removeListener(this.volumeListener);
+        }
+
+        this.volumeSource = volumeSource;
+
+        if (volumeSource != null) {
+            volumeSource.addListener(this.volumeListener);
+            this.followVolume(volumeSource);
+        }
     }
 
     /**
@@ -313,6 +355,20 @@ public final class MusicPlayer implements AutoCloseable {
         this.applyGain();
     }
 
+    /**
+     * Takes the gain of the followed volume as the volume, audible while above {@code 0}, and stops the track at a silent gain.
+     */
+    private void followVolume(@NotNull VolumeSource source) {
+        float gain = source.getGain();
+        boolean audible = gain > 0;
+
+        this.setVolume(gain, audible);
+
+        if (!audible) {
+            this.stop();
+        }
+    }
+
     private void applyGain() {
         AudioBus output = this.bus;
 
@@ -327,13 +383,14 @@ public final class MusicPlayer implements AutoCloseable {
 
 
     /**
-     * Disposes resources: stops the music and closes the music channel; the bus and the mixer stay open.
+     * Disposes resources: stops following the volume source, stops the music and closes the music channel; the bus and the mixer stay open.
      */
     @Override
     public void close() {
         MusicChannel output = this.channel;
 
         IgnoreException.execute(
+                () -> this.setVolumeSource(null),
                 this::stop,
                 () -> {
                     if (output != null) {

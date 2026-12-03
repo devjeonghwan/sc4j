@@ -3,7 +3,8 @@
  * ({@link org.fogofwarlabs.sc4j.engine.client.audio.AudioBus}), sound channels with replaceable channel rules
  * ({@link org.fogofwarlabs.sc4j.engine.client.audio.SoundChannels}, {@link org.fogofwarlabs.sc4j.engine.client.audio.ChannelPolicy},
  * {@link org.fogofwarlabs.sc4j.engine.client.audio.SoundCue}), music channels and the music player with ducking and fades
- * ({@link org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer}), decoded samples and the sound decoder of the platform
+ * ({@link org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer}), the volumes the user sets that a bus or the music player follows
+ * ({@link org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource}), decoded samples and the sound decoder of the platform
  * ({@link org.fogofwarlabs.sc4j.engine.client.audio.WaveData}, {@link org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder}), streams,
  * positional volume and stereo position ({@link org.fogofwarlabs.sc4j.engine.client.audio.SoundPositioning}) and the fade factor of the
  * sound in the background ({@link org.fogofwarlabs.sc4j.engine.client.audio.MasterFade}); and its output backend, the

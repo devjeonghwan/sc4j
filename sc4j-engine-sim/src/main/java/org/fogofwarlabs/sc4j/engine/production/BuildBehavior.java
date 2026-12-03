@@ -12,10 +12,10 @@ import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Walks a worker to a building site and places the building there with the construction system: the engine default behavior of a worker's
- * build order. A mod registers it for the build order type of its construction settings ({@link StandardConstructionSystem.Builder#setBuildOrder})
- * with the reach of its workers and whether a worker stays at the building until it is complete; the construction system issues the order
- * ({@link ConstructionSystem#orderConstruction}).
+ * Walks a worker to a building site and places the building there with a construction system that carries out the build-order steps
+ * ({@link ConstructionSystem#requireSteps()}): the engine default behavior of a worker's build order. A mod registers it for the build order type
+ * of its construction settings ({@link StandardConstructionSystem.Builder#setBuildOrder}) with the reach of its workers and whether a worker stays
+ * at the building until it is complete; the construction system issues the order ({@link ConstructionSystem#orderConstruction}).
  * {@snippet :
  * behaviors.register(build, new BuildBehavior(game.getSystem(ConstructionSystem.KEY), 8, true));
  *}
@@ -25,25 +25,28 @@ import org.jetbrains.annotations.NotNull;
  * behavior keeps workers there, and ends the order otherwise or once the building is complete or gone; a worker without construction type ends
  * the order; a worker out of reach of the site ({@link ConstructionSystem#isNearSite}) walks to it and ends the order when the site cannot
  * be reached ({@link PathfindingSystem#isReachable}) or it stands still out of reach; a worker in reach stops and
- * places the building ({@link ConstructionSystem#placeBuilding}), and ends the order when the placement fails (the site is blocked or the
+ * places the building ({@link ConstructionSteps#placeBuilding}), and ends the order when the placement fails (the site is blocked or the
  * owner cannot pay) or when it does not stay. An ended order clears the worker's construction.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
 public final class BuildBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull ConstructionSystem construction;
+    private final @NotNull ConstructionSteps steps;
     private final int reach;
     private final boolean builderStays;
 
     /**
      * Creates a {@link BuildBehavior} instance.
      *
-     * @param construction the construction system of the game
+     * @param construction the construction system of the game, which carries out the build-order steps
      * @param reach        the largest distance in world units between a worker and the building's footprint at which it places the building
      * @param builderStays whether a worker stays by its building until it is complete, instead of leaving once it is placed
+     * @throws IllegalStateException if the construction system carries out no build-order steps
      */
     public BuildBehavior(@NotNull ConstructionSystem construction, int reach, boolean builderStays) {
         this.construction = construction;
+        this.steps        = construction.requireSteps();
         this.reach        = reach;
         this.builderStays = builderStays;
     }
@@ -94,7 +97,7 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
 
         movement.stop(unit);
 
-        Unit placed = this.construction.placeBuilding(unit, type, siteX, siteY);
+        Unit placed = this.steps.placeBuilding(unit, type, siteX, siteY);
 
         if (placed == null || !this.builderStays) {
             this.end(context, unit);
@@ -102,11 +105,11 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
             return;
         }
 
-        this.construction.setConstructedBuilding(unit, placed);
+        this.steps.setConstructedBuilding(unit, placed);
     }
 
     private void end(@NotNull OrderContext context, @NotNull Unit unit) {
-        this.construction.clearConstruction(unit);
+        this.steps.clearConstruction(unit);
         context.getOrders().finishOrder(unit);
     }
 }

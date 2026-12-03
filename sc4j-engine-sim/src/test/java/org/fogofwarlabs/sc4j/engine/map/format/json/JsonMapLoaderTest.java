@@ -35,8 +35,8 @@ import java.util.List;
 
 /**
  * Tests the engine map format: the skirmish map reads into its terrain, start locations, preplaced units, resources, locations and triggers,
- * a move-location action reads its destination and unit filter, broken maps fail with the location of the broken field, and maps of another
- * format version are refused.
+ * a move-location action reads its destination and unit filter, an emptied container keeps its kind, broken maps fail with the location of the
+ * broken field, and maps of another format version are refused.
  */
 final class JsonMapLoaderTest {
     private static final @NotNull String MINIMAL_MAP = """
@@ -193,6 +193,15 @@ final class JsonMapLoaderTest {
     }
 
     @Test
+    void read_should_keep_the_kind_of_an_emptied_container() throws IOException {
+        MapModel map = this.read(", \"resources\": [{\"type\": \"test:gold-mine\", \"kind\": \"test:gold\", \"amount\": 0, \"x\": 1, \"y\": 1}]");
+        PreplacedUnit container = map.getPreplacedUnits().getFirst();
+
+        Assertions.assertSame(this.gold, container.getResourceKind());
+        Assertions.assertEquals(0, container.getResourceAmount());
+    }
+
+    @Test
     void read_should_name_the_broken_field_of_a_map() throws IOException {
         Assertions.assertEquals(2, this.read("").getTerrain().getTileGrid().getRowCount());
 
@@ -202,7 +211,8 @@ final class JsonMapLoaderTest {
         this.assertBroken(", \"triggers\": [{\"players\": \"all\", \"actions\": [{\"type\": \"explode\"}]}]", "triggers[0].actions[0].type");
         this.assertBroken(", \"triggers\": [{\"players\": [], \"actions\": []}]", "triggers[0].players");
         this.assertBroken(", \"victory\": \"conquest\"", "victory");
-        this.assertBroken(", \"resources\": [{\"type\": \"test:gold-mine\", \"kind\": \"test:gold\", \"amount\": 0, \"x\": 1, \"y\": 1}]", "resources[0].amount");
+        this.assertBroken(", \"resources\": [{\"type\": \"test:gold-mine\", \"kind\": \"test:gold\", \"amount\": -1, \"x\": 1, \"y\": 1}]",
+                          "resources[0].amount");
 
         byte[] otherFormat = "{\"format\": \"other\", \"version\": 1}".getBytes(StandardCharsets.UTF_8);
         IOException format = Assertions.assertThrows(IOException.class, () -> this.loader.read(otherFormat, "other.json"));

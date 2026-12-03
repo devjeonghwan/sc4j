@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -82,7 +83,7 @@ final class UnitLifecycleTest {
         }
 
         @Override
-        public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+        public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
             this.calls.add(this.name + " type " + unit.getIndex() + " " + previousType + " " + unit.getType());
         }
     }
@@ -377,6 +378,35 @@ final class UnitLifecycleTest {
         Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.tower));
         Assertions.assertThrows(IllegalArgumentException.class, () -> lifecycle.setType(unit, this.unregistered));
         Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.setType(new Unit(1), this.tower));
+    }
+
+    @Test
+    void set_type_should_move_a_unit_to_no_type_and_back_with_a_notice() {
+        Game game = this.createGame();
+        Player owner = game.getPlayer(0);
+        UnitLifecycle lifecycle = game.getUnitLifecycle();
+        Unit unit = lifecycle.spawn(owner, this.soldier, POSITION_X, POSITION_Y);
+
+        Assertions.assertNotNull(unit);
+
+        this.calls.clear();
+        lifecycle.setType(unit, null);
+
+        Assertions.assertNull(unit.getType());
+        Assertions.assertEquals(TypeRegistry.NO_INDEX, unit.getTypeIndex());
+        Assertions.assertEquals(List.of("first type 1 test:soldier null", "second type 1 test:soldier null"), this.calls);
+        Assertions.assertEquals(0, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.soldier));
+
+        this.calls.clear();
+        lifecycle.setType(unit, null);
+
+        Assertions.assertEquals(List.of(), this.calls, "no type again changes nothing");
+
+        lifecycle.setType(unit, this.tower);
+
+        Assertions.assertSame(this.tower, unit.getType());
+        Assertions.assertEquals(List.of("first type 1 null test:tower", "second type 1 null test:tower"), this.calls);
+        Assertions.assertEquals(1, getCount(game, PlayerProperties.UNIT_COUNT, owner, this.tower));
     }
 
     private @NotNull Game createGame() {

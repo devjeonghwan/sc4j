@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -27,7 +28,8 @@ import org.jetbrains.annotations.NotNull;
  *     <li>an order whose {@link RequirementAction#ISSUE_ORDER} requirement for the unit's owner, with the unit as actor, is not met.</li>
  * </ul>
  * The target kinds are constant per content and read once; queueable and interruptible are read from the game's order type table, so a game may
- * change them.
+ * change them. Every request gets the same checks, whatever command carries it and whether it is a preview; the operand of the target is not
+ * checked.
  */
 public final class StandardOrderValidator implements OrderValidator {
     private static boolean isTaken(@NotNull OrderTargetKind kind, @NotNull OrderTarget target) {
@@ -72,14 +74,16 @@ public final class StandardOrderValidator implements OrderValidator {
      * <p>
      * Checks as the class description says.
      *
+     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, else why not
      */
     @Override
-    public @NotNull ActionVerdict check(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+    public @NotNull ActionVerdict check(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                        boolean queued) {
         Player owner = unit.getOwner();
         int typeIndex = this.orderTypes.indexOf(orderType);
 

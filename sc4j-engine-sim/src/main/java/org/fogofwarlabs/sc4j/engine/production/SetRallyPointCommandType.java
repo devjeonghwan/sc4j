@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
@@ -144,9 +145,9 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
         }
 
         if (target != null) {
-            game.getPlayerActions().setRallyTarget(player, producer, target);
+            game.getPlayerActions().setRallyTarget(ActionRequest.ofCommand(player, this), producer, target);
         } else {
-            game.getPlayerActions().setRallyPoint(player, producer, command.getX(), command.getY());
+            game.getPlayerActions().setRallyPoint(ActionRequest.ofCommand(player, this), producer, command.getX(), command.getY());
         }
     }
 }

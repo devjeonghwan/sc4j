@@ -83,6 +83,8 @@ final class StandardHarvestSystemTest {
         Unit second = this.createUnit(game, 1, this.mine, 100, 220);
         Unit worker = this.createUnit(game, 0, this.peasant, 140, 100);
 
+        Assertions.assertSame(harvest, harvest.findTrips(), "the standard system carries out the trips");
+
         harvest.setResources(first, this.gold, 20);
         harvest.setResources(second, this.gold, GATHER_AMOUNT);
 

@@ -21,11 +21,12 @@ import org.jetbrains.annotations.Nullable;
  * {@link MapPopulator}, which a game definition uses unless it sets another one.
  * <p>
  * The order: the map's content settings ({@link MapModel#getContentSettings()}); the preplaced units in map order for the players of their slots,
- * a resource container filled with its resources through the harvest system if the game has one; then, for every player slot of the setup in
- * ascending order that has a faction and a start location on the map, the faction's town hall at the start location and each start unit of the
- * faction at the free position nearest to it ({@link FactionProperties#TOWN_HALL}, {@link FactionProperties#START_UNITS}). Every unit is spawned
- * complete at the free position nearest to its map position that the collision system finds (its map position in a game without collision). A
- * unit whose slot the game does not have, or that finds no free position, is not placed.
+ * a resource container that names a kind filled with its resources through the harvest system if the game has one (an amount of {@code 0}
+ * empties it); then, for every player slot of the setup in ascending order that has a faction and a start location on the map, the faction's
+ * town hall at the start location and each start unit of the faction at the free position nearest to it ({@link FactionProperties#TOWN_HALL},
+ * {@link FactionProperties#START_UNITS}). Every unit is spawned complete at the free position nearest to its map position that the collision
+ * system finds (its map position in a game without collision). A unit whose slot the game does not have, or that finds no free position, is not
+ * placed.
  */
 public final class StandardMapPopulator implements MapPopulator {
     /**

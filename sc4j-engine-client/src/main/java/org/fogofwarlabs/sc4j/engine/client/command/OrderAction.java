@@ -25,6 +25,7 @@ public final class OrderAction implements CommandAction {
     private final boolean targeted;
 
     private final @NotNull PlayerActions actions;
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ActorCheckUtils.ActorCheck check;
     private final @NotNull MutableOrderTarget scratchTarget;
 
@@ -57,9 +58,10 @@ public final class OrderAction implements CommandAction {
         this.pointOrderType = pointOrderType;
         this.targeted       = targeted;
 
-        this.actions       = game.getPlayerActions();
-        this.check         = this::checkOrder;
-        this.scratchTarget = new MutableOrderTarget();
+        this.actions        = game.getPlayerActions();
+        this.commandRequest = new CommandRequest(commandType);
+        this.check          = this::checkOrder;
+        this.scratchTarget  = new MutableOrderTarget();
     }
 
     /**
@@ -120,7 +122,7 @@ public final class OrderAction implements CommandAction {
                 orderTarget.setPoint(unit.getPositionX(), unit.getPositionY());
             }
 
-            if (!this.actions.checkOrder(player, unit, issuedType, orderTarget, queued).isAllowed()) {
+            if (!this.actions.checkOrder(this.commandRequest.getPreview(player), unit, issuedType, orderTarget, queued).isAllowed()) {
                 continue;
             }
 
@@ -156,6 +158,6 @@ public final class OrderAction implements CommandAction {
     public @NotNull ActionVerdict checkOrder(@NotNull Player player, @NotNull Unit unit) {
         MutableOrderTarget target = this.scratchTarget.set(unit.getPositionX(), unit.getPositionY(), unit);
 
-        return this.actions.checkOrder(player, unit, this.orderType, target, false);
+        return this.actions.checkOrder(this.commandRequest.getPreview(player), unit, this.orderType, target, false);
     }
 }

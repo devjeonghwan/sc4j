@@ -11,12 +11,13 @@ import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Brings what a worker carries to the nearest drop-off with the standard harvest system and sends the worker back to its container: the engine
- * default behavior of a worker's return order. A mod registers it for its return order type with the gather order ({@link GatherBehavior}).
+ * Brings what a worker carries to the nearest drop-off with a harvest system that carries out the gathering trips
+ * ({@link HarvestSystem#requireTrips()}) and sends the worker back to its container: the engine default behavior of a worker's return order. A mod
+ * registers it for its return order type with the gather order ({@link GatherBehavior}).
  * <p>
  * When the order starts, the nearest drop-off ({@link HarvestSystem#findDropOff}) becomes the order's target unit. Each update: a worker
  * that carries nothing goes back to gathering; a worker whose drop-off is gone looks for the nearest one again and ends the order without one; a
- * worker out of reach walks to the drop-off; a worker in reach delivers ({@link HarvestSystem#deliver}) and gets the gather order on its
+ * worker out of reach walks to the drop-off; a worker in reach delivers ({@link HarvestTrips#deliver}) and gets the gather order on its
  * container. Going back to gathering: a worker whose container still holds resources gets the gather order on it
  * ({@link HarvestSystem#getGatherTarget}); any other gets the gather order at its own position without a container, so that it looks
  * for the nearest container from there.
@@ -25,16 +26,19 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull HarvestSystem harvest;
+    private final @NotNull HarvestTrips trips;
     private final @NotNull OrderType gatherOrder;
 
     /**
      * Creates a {@link ReturnResourcesBehavior} instance.
      *
-     * @param harvest     the harvest system of the game
+     * @param harvest     the harvest system of the game, which carries out the gathering trips
      * @param gatherOrder the order type a worker gets to go back to its container
+     * @throws IllegalStateException if the harvest system carries out no gathering trips
      */
     public ReturnResourcesBehavior(@NotNull HarvestSystem harvest, @NotNull OrderType gatherOrder) {
         this.harvest     = harvest;
+        this.trips       = harvest.requireTrips();
         this.gatherOrder = gatherOrder;
     }
 
@@ -95,7 +99,7 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
         }
 
         movement.stop(unit);
-        this.harvest.deliver(unit);
+        this.trips.deliver(unit);
         this.returnToGathering(context, unit);
     }
 

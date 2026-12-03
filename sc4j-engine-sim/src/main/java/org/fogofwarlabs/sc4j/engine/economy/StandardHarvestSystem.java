@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the resources of containers and workers in unit columns and carries out the gathering and delivery steps of the engine
+ * Holds the resources of containers and workers in unit columns and carries out the gathering trip steps ({@link HarvestTrips}) of the engine
  * {@link GatherBehavior} and {@link ReturnResourcesBehavior}: the engine default {@link HarvestSystem}. A mod registers it under
  * {@link HarvestSystem#KEY} with the reach of its workers and registers the two behaviors for its gather and return orders; the system declares
  * its unit columns ({@link #declareColumns}) and measures the reach between the unit bounds of the game ({@link Game#getUnitBounds()}).
@@ -48,16 +48,17 @@ import java.util.List;
  * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEPLETED}). A worker delivers at a drop-off within its reach: the nearest completed unit of
  * its owner whose type has the tag {@link UnitTag#RESOURCE_DEPOT} and accepts the carried kind ({@link UnitProperties#ACCEPTED_RESOURCES}, every kind
  * when it names none); what it carries is added to the owner's amount of the kind ({@link EconomySystem#setAmount}). Distances of the searches are
- * the Euclidean distances between the unit positions; equally near units go in slot order.
+ * the Euclidean distances between the unit positions; the searches visit the units in the allocation order of the unit pool
+ * ({@link EntityPool#getFirstUsed()}), and the first visited of equally near units is found.
  * <p>
  * As a {@link CollisionSystem#BLOCKING} hook, the system lets two harvesting workers (each has a container to gather from or carries
  * resources) pass each other, so that workers going to and coming from a container do not block each other; for any other pair it gives no
  * answer.
  * <p>
- * Determinism contract: the system draws no random value and allocates nothing after it is attached; searches visit the pool in slot order. Its
- * state is in its unit columns, which the unit pool mixes into the state hash.
+ * Determinism contract: the system draws no random value and allocates nothing after it is attached; searches visit the pool in allocation
+ * order. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardHarvestSystem implements HarvestSystem, BlockingHook {
+public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
     /**
      * The gap in world units within which a worker gathers and delivers in the standard ruleset.
      */
@@ -237,7 +238,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * Returns the kind of resource a container holds.
      *
      * @param container the container unit
-     * @return the kind, or {@code null} if the unit holds no resources
+     * @return the kind, or {@code null} if the unit is no resource container; an emptied container (amount {@code 0}) keeps its kind
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -249,7 +250,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * Returns the amount a container holds.
      *
      * @param container the container unit
-     * @return the amount, {@code 0} if the unit holds no resources
+     * @return the amount, {@code 0} if the unit is no resource container or is emptied
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -283,12 +284,14 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
 
     /**
      * Finds the resource container nearest to a point that holds resources.
+     * <p>
+     * The search visits the units in the allocation order of the unit pool.
      *
      * @param kind  the kind of resource, or {@code null} for any
      * @param x     the x coordinate of the point
      * @param y     the y coordinate of the point
      * @param range the largest distance in world units from the point
-     * @return the container, the first in slot order among equally near ones, or {@code null} if none is within the range
+     * @return the container, the first the search visits among equally near ones, or {@code null} if none is within the range
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -335,7 +338,6 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
 
     /**
      * Checks whether a worker is close enough to a container or drop-off to gather or deliver.
-     *
      * <p>
      * The standard reach is the reach of the settings between the bounds of the two units.
      *
@@ -360,6 +362,18 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
         Unit container = requireAttached(this.gatherTargets).get(worker.getIndex());
 
         return container != null && this.getResourceAmount(container) > 0 ? container : null;
+    }
+
+    /**
+     * Finds the steps of a worker's gathering trip this system carries out.
+     * <p>
+     * The standard system carries out every step itself.
+     *
+     * @return this system
+     */
+    @Override
+    public @NotNull HarvestTrips findTrips() {
+        return this;
     }
 
     /**
@@ -461,7 +475,7 @@ public final class StandardHarvestSystem implements HarvestSystem, BlockingHook 
      * the kind the worker carries.
      *
      * @param worker the worker
-     * @return the drop-off, the first in slot order among equally near ones, or {@code null} if the owner has none
+     * @return the drop-off, the first in allocation order among equally near ones, or {@code null} if the owner has none
      * @throws IllegalStateException if the system is not attached
      */
     @Override

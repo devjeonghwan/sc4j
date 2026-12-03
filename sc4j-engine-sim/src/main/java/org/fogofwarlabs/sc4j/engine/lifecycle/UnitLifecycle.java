@@ -370,13 +370,17 @@ public final class UnitLifecycle {
     /**
      * Changes the type of a unit in the game together with the type's index in the game's content ({@link Unit#getTypeIndex()}) and announces
      * the change ({@link UnitLifecycleListener#onTypeChanged}). Setting the unit's own type does nothing.
+     * <p>
+     * A unit may be moved to no type ({@code null}, the index {@link TypeRegistry#NO_INDEX}) and back: a game whose own type value of a unit
+     * leaves its content keeps that value itself and moves the unit to no type, so the systems read a unit without type values. The listeners
+     * hear of every change, to and from no type.
      *
      * @param unit the unit, in the game
-     * @param type the new type, registered in the game's content
+     * @param type the new type, registered in the game's content, or {@code null} for no type
      * @throws IllegalArgumentException if the type is not registered in the game's content
      * @throws IllegalStateException    if the unit is not in the game
      */
-    public void setType(@NotNull Unit unit, @NotNull UnitType type) {
+    public void setType(@NotNull Unit unit, @Nullable UnitType type) {
         this.checkInGame(unit);
 
         int typeIndex = this.unitTypes.requireIndex(type);
@@ -387,10 +391,6 @@ public final class UnitLifecycle {
         }
 
         unit.setType(type, typeIndex);
-
-        if (previousType == null) {
-            return;
-        }
 
         for (UnitLifecycleListener listener : this.listeners) {
             listener.onTypeChanged(unit, previousType);

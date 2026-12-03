@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -7,6 +9,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Names what an order is aimed at: nothing, a point, a unit, or a point and a unit (a unit pointed at a position, such as a click on a unit).
  * Positions are world units. A target of a unit without a point stands at the unit's position.
+ * <p>
+ * A target may carry a content operand of the order ({@link #getOperand()}): the content type the order works with, such as the building type of
+ * a build order or the type a unit morphs into. The validator checks it, the order system keeps it with the order
+ * ({@link OrderSystem#findOrderOperand}), and what an order does with it is the game's.
  * <p>
  * The factories create read-only targets; a caller that gives orders in a hot path keeps one {@link MutableOrderTarget} and refills it for each
  * order, so giving an order allocates nothing. The order system copies what it keeps of a target, so a caller may change or reuse it after the
@@ -56,9 +62,37 @@ public class OrderTarget {
      * @return the created {@link OrderTarget} instance
      */
     public static @NotNull OrderTarget of(int x, int y, @Nullable Unit unit) {
+        return of(x, y, unit, null);
+    }
+
+    /**
+     * Creates an {@link OrderTarget} instance of a point and, if there is one, a unit at it, with a content operand.
+     *
+     * @param x       the x coordinate of the point
+     * @param y       the y coordinate of the point
+     * @param unit    the target unit, or {@code null} for a point target
+     * @param operand the content operand of the order, or {@code null} for none
+     * @return the created {@link OrderTarget} instance
+     */
+    public static @NotNull OrderTarget of(int x, int y, @Nullable Unit unit, @Nullable ContentType operand) {
         OrderTarget target = new OrderTarget();
 
         target.assign(true, x, y, unit);
+        target.assignOperand(operand);
+
+        return target;
+    }
+
+    /**
+     * Creates an {@link OrderTarget} instance aimed at nothing that carries a content operand, such as the type a unit morphs into.
+     *
+     * @param operand the content operand of the order
+     * @return the created {@link OrderTarget} instance
+     */
+    public static @NotNull OrderTarget ofOperand(@NotNull ContentType operand) {
+        OrderTarget target = new OrderTarget();
+
+        target.assignOperand(operand);
 
         return target;
     }
@@ -68,6 +102,8 @@ public class OrderTarget {
     private int y;
     private @Nullable Unit unit;
 
+    private @Nullable ContentType operand;
+
     /**
      * Creates an {@link OrderTarget} instance aimed at nothing. Only the factories and {@link MutableOrderTarget} create targets.
      */
@@ -76,6 +112,8 @@ public class OrderTarget {
         this.x     = 0;
         this.y     = 0;
         this.unit  = null;
+
+        this.operand = null;
     }
 
     /**
@@ -124,20 +162,44 @@ public class OrderTarget {
         return this.unit;
     }
 
+    /**
+     * @return the content operand of the order, such as the building type of a build order, or {@code null} if the target carries none
+     */
+    public @Nullable ContentType getOperand() {
+        return this.operand;
+    }
 
     /**
-     * @return the point and the unit, for diagnostics
+     * Finds the content operand of the order if it is of a kind.
+     *
+     * @param <T>  the type class of the kind
+     * @param kind the content kind
+     * @return the operand, or {@code null} if the target carries none or one of another kind
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends ContentType> @Nullable T findOperand(@NotNull ContentKind<T> kind) {
+        ContentType value = this.operand;
+
+        // An identity of a kind is an instance of the kind's type class.
+        return value != null && value.getKind() == kind ? (T) value : null;
+    }
+
+
+    /**
+     * @return the point, the unit and the operand, for diagnostics
      */
     @Override
     public @NotNull String toString() {
         Unit target = this.unit;
+        ContentType value = this.operand;
         String unitText = target != null ? "unit " + target.getIndex() : "no unit";
+        String operandText = value != null ? ", " + value : "";
 
-        return this.point ? "(" + this.x + ", " + this.y + ", " + unitText + ")" : "(" + unitText + ")";
+        return this.point ? "(" + this.x + ", " + this.y + ", " + unitText + operandText + ")" : "(" + unitText + operandText + ")";
     }
 
     /**
-     * Replaces the values of the target.
+     * Replaces the point and the unit of the target and drops its operand.
      *
      * @param point whether the target names a point of its own
      * @param x     the x coordinate of the point, {@code 0} without one
@@ -149,5 +211,16 @@ public class OrderTarget {
         this.x     = x;
         this.y     = y;
         this.unit  = unit;
+
+        this.operand = null;
+    }
+
+    /**
+     * Replaces the content operand of the target.
+     *
+     * @param operand the content operand, or {@code null} for none
+     */
+    final void assignOperand(@Nullable ContentType operand) {
+        this.operand = operand;
     }
 }

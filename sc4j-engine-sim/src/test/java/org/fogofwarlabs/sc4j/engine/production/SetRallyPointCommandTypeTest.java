@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
@@ -108,8 +109,10 @@ final class SetRallyPointCommandTypeTest {
         Assertions.assertTrue(rallyPoints.getRallyPoint(producer, point));
         Assertions.assertEquals(lastX, point.getX());
 
-        Assertions.assertEquals(ActionVerdict.NOT_OWNED, game.getPlayerActions().setRallyTarget(game.getPlayer(1), producer, producer));
-        Assertions.assertEquals(ActionVerdict.ALLOWED, game.getPlayerActions().setRallyTarget(game.getPlayer(0), producer, producer));
+        PlayerActions actions = game.getPlayerActions();
+
+        Assertions.assertEquals(ActionVerdict.NOT_OWNED, actions.setRallyTarget(actions.getRequest(game.getPlayer(1)), producer, producer));
+        Assertions.assertEquals(ActionVerdict.ALLOWED, actions.setRallyTarget(actions.getRequest(game.getPlayer(0)), producer, producer));
         Assertions.assertSame(producer, rallyPoints.findRallyTarget(producer));
 
         rallyPoints.clearRallyPoint(producer);

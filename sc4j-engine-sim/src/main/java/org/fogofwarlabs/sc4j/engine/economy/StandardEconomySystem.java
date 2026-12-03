@@ -493,14 +493,15 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     /**
      * Called when a unit in the game has a new type, for example one that morphs into another.
      * <p>
-     * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous type to the new one.
+     * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous type to the new one; no type uses
+     * and provides none.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before
+     * @param unit         the unit with its new type, or with no type
+     * @param previousType the type the unit had before, or {@code null} if it had none
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
         this.addCapacities(unit.getOwner(), previousType, unit.isComplete(), -1);
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }

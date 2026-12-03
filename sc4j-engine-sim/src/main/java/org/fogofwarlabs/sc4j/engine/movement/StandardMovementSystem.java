@@ -394,14 +394,14 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     /**
      * Called when a unit in the game has a new type, for example one that morphs into another.
      * <p>
-     * Gives the unit the motion profile of its new type and recalculates its speed.
+     * Gives the unit the motion profile of its new type, none for no type, and recalculates its speed.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before
+     * @param unit         the unit with its new type, or with no type
+     * @param previousType the type the unit had before, or {@code null} if it had none
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
         this.setMotionProfile(unit);
         this.recalculateSpeed(unit);
     }

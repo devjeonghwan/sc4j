@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -24,9 +26,13 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
 /**
  * Tests the engine order action: one order command per selected unit, to the pointed target or the unit's own position, executed by the game as
- * the player's orders, and the point order type of an action on a position without a unit.
+ * the player's orders, the point order type of an action on a position without a unit, and the check of an order by a preview of its command.
  */
 final class OrderActionTest {
     private static final int COMMAND_ID = 3;
@@ -151,6 +157,30 @@ final class OrderActionTest {
         Assertions.assertSame(this.attackMove, attackAction.getPointOrderType());
     }
 
+    @Test
+    void issue_should_check_an_order_by_a_preview_of_its_command() {
+        List<ActionRequest> requests = new ArrayList<>();
+        Game game = this.createGame(current -> (request, unit, orderType, target, queued) -> {
+            requests.add(request);
+
+            return ActionVerdict.ALLOWED;
+        });
+        Unit unit = this.createUnit(game);
+        OrderedSelection selection = new OrderedSelection(CAPACITY);
+        ExecutingSink sink = new ExecutingSink(game);
+        CommandIssuer issuer = new StandardCommandIssuer(game.getPlayer(0), sink, selection, new KeyBindingTable<>(), (x, y) -> null);
+
+        selection.select(unit);
+        new OrderAction(game, this.commands, this.move, true).issue(issuer, CommandTarget.at(TARGET_X, TARGET_Y), false);
+
+        Assertions.assertEquals(2, requests.size());
+        Assertions.assertTrue(requests.get(0).isPreview(), "the action checks first");
+        Assertions.assertSame(this.commands, requests.get(0).findCommand());
+        Assertions.assertFalse(requests.get(1).isPreview(), "the game executes the command");
+        Assertions.assertSame(this.commands, requests.get(1).findCommand());
+        Assertions.assertSame(game.getPlayer(0), requests.get(1).getPlayer());
+    }
+
     private @NotNull Unit createUnit(@NotNull Game game) {
         Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.soldier, START_X, START_Y);
 
@@ -160,12 +190,17 @@ final class OrderActionTest {
     }
 
     private @NotNull Game createGame() {
+        return this.createGame(StandardOrderValidator::new);
+    }
+
+    private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull OrderValidator> validators) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 4)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0))));
+                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0)),
+                                                                               validators));
 
         builder.getContent().register(this.move);
         builder.getContent().register(this.attack);

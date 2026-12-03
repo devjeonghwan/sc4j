@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.rules;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
@@ -86,11 +87,12 @@ final class StandardRulesetTest {
         Simulation simulation = new Simulation(game);
         Player player = game.getPlayer(0);
         Unit scout = SkirmishScenario.spawnUnit(game, player, this.scenario.getScout(), UNIT_X, UNIT_Y);
+        PlayerActions actions = game.getPlayerActions();
 
         Assertions.assertNotNull(scout);
         Assertions.assertInstanceOf(UnlimitedEconomy.class, game.getSystem(EconomySystem.KEY));
         Assertions.assertEquals(economyIndex, this.findSystemIndex(definition, EconomySystem.KEY), "the replacement keeps the position");
-        Assertions.assertSame(ActionVerdict.ALLOWED, game.getPlayerActions().issueOrder(player, scout, dance, OrderTarget.NONE, false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.issueOrder(actions.getRequest(player), scout, dance, OrderTarget.NONE, false));
 
         for (int tick = 0; tick < TICKS; tick++) {
             simulation.tick();

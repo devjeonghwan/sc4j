@@ -103,9 +103,10 @@ import java.util.function.BiConsumer;
  * <p>
  * The behaviors ({@link StandardOrders}): guard ({@link GuardBehavior} with the attack order), move ({@link MoveBehavior}), stop
  * ({@link StopBehavior}), attack ({@link AttackBehavior}), attack-move ({@link AttackMoveBehavior}), patrol ({@link PatrolBehavior}), hold position
- * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order), return resources ({@link ReturnResourcesBehavior} with the
- * gather order) and build ({@link BuildBehavior}); moves and attack-moves end for a unit that arrives with its group ({@link GroupArrival}) when
- * the settings give a group arrival distance. The settings' own registrations run after them.
+ * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order) and return resources ({@link ReturnResourcesBehavior} with
+ * the gather order) for a harvest system with gathering trips ({@link HarvestSystem#findTrips()}), and build ({@link BuildBehavior}) for a
+ * construction system with build-order steps ({@link ConstructionSystem#findSteps()}); moves and attack-moves end for a unit that arrives with its
+ * group ({@link GroupArrival}) when the settings give a group arrival distance. The settings' own registrations run after them.
  * <p>
  * The commands are the settings' {@link StandardCommands}; a mod returns their registry as the commands of its games ({@link #getCommands()}).
  */
@@ -207,6 +208,7 @@ public final class StandardRuleset {
         StandardOrders orders = this.settings.getOrders();
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         int arrivalDistance = this.settings.getArrivalDistance();
         int groupArrivalDistance = this.settings.getGroupArrivalDistance();
         GroupArrival groupArrival = groupArrivalDistance > 0 ? new GroupArrival(groupArrivalDistance) : null;
@@ -218,10 +220,15 @@ public final class StandardRuleset {
         behaviors.register(orders.getAttackMove(), new AttackMoveBehavior(combat, arrivalDistance, groupArrival));
         behaviors.register(orders.getPatrol(), new PatrolBehavior(game, combat, arrivalDistance));
         behaviors.register(orders.getHoldPosition(), new HoldPositionBehavior(combat));
-        behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
-        behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
-        behaviors.register(orders.getBuild(), new BuildBehavior(game.getSystem(ConstructionSystem.KEY), this.settings.getBuildReach(),
-                                                                this.settings.isBuilderStaying()));
+
+        if (harvest.findTrips() != null) {
+            behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
+            behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
+        }
+
+        if (construction.findSteps() != null) {
+            behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
+        }
 
         for (BiConsumer<Game, OrderRegistry<OrderBehavior<OrderContext>>> registration : this.settings.getBehaviors()) {
             registration.accept(game, behaviors);

@@ -110,13 +110,13 @@ final class UnitProgressListener implements UnitLifecycleListener {
     /**
      * Called when a unit in the game has a new type, for example one that morphs into another.
      * <p>
-     * Moves the unit's counts from the previous type to the new one.
+     * Moves the unit's counts from the previous type to the new one; a unit without type is counted under none.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before
+     * @param unit         the unit with its new type, or with no type
+     * @param previousType the type the unit had before, or {@code null} if it had none
      */
     @Override
-    public void onTypeChanged(@NotNull Unit unit, @NotNull UnitType previousType) {
+    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
         this.addCounts(unit.getOwner(), previousType, unit.isComplete(), -1);
         this.addCounts(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }

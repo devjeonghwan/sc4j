@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
@@ -127,7 +128,7 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
         Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
         if (producer != null) {
-            game.getPlayerActions().cancel(player, producer, command.getSlot());
+            game.getPlayerActions().cancel(ActionRequest.ofCommand(player, this), producer, command.getSlot());
         }
     }
 }

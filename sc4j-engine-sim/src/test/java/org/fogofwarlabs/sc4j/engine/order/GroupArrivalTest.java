@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
@@ -62,6 +63,7 @@ final class GroupArrivalTest {
     void a_group_sent_to_one_point_stops_around_it() {
         Game game = this.createGame();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
         Simulation simulation = new Simulation(game);
         List<Unit> group = new ArrayList<>();
 
@@ -70,7 +72,7 @@ final class GroupArrivalTest {
         }
 
         for (Unit unit : group) {
-            Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(unit, this.move, OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, this.move, OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
         }
 
         int tick = 0;

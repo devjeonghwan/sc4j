@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
@@ -54,11 +55,12 @@ final class FollowBehaviorTest {
     void followers_move_after_their_target_and_stop_in_range() {
         Game game = this.createGame();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
         Simulation simulation = new Simulation(game);
         Unit target = this.createUnit(game, this.soldier, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(follower, this.follow, OrderTarget.ofUnit(target), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, follower, this.follow, OrderTarget.ofUnit(target), false));
 
         for (int tick = 0; tick < FRAME_LIMIT; tick++) {
             simulation.tick();
@@ -74,11 +76,12 @@ final class FollowBehaviorTest {
     void a_follow_target_hook_takes_a_target_the_unit_uses() {
         Game game = this.createGame();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ActionRequest request = ActionRequest.of(game.getPlayer(0));
         Simulation simulation = new Simulation(game);
         Unit target = this.createUnit(game, this.transport, 200, 40);
         Unit follower = this.createUnit(game, this.soldier, 20, 40);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(follower, this.follow, OrderTarget.ofUnit(target), false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, follower, this.follow, OrderTarget.ofUnit(target), false));
 
         simulation.tick();
 

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -14,11 +16,16 @@ import org.jetbrains.annotations.Nullable;
  * Builds buildings with workers: a worker gets the order to construct a building at a site, walks there and places it by the placement rules
  * ({@link #getPlacementRules()}); the building then stands under construction until the system's tick phase completes it, unless its construction
  * is cancelled. Commands and computer players order constructions through the player actions
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}); the worker's build order behavior ({@link BuildBehavior}) carries the steps out.
+ * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}).
+ * <p>
+ * The interface is the view of the constructions (types, buildings, times, costs), their checks and their orders. The steps of a worker's build
+ * order are optional ({@link #findSteps()}): the engine build order ({@link BuildBehavior}) carries them out with a system that has them, and a
+ * game whose workers build by orders of its own implements the view, the checks and the orders alone.
  * <p>
  * Whether a worker may build a type is one check ({@link #checkConstruction}), with the site's verdict when a site is named; the order, the
- * placement, the client's buttons and footprint and the computer players read it. A game without construction system gets
- * {@link NoConstruction}, under which no worker builds.
+ * placement, the client's buttons and footprint and the computer players read it. Whether the order checks the site as well is the
+ * implementation's ({@link #isSiteCheckedOnOrder()}). A game without construction system gets {@link NoConstruction}, under which no worker
+ * builds.
  * <p>
  * Positions are world units; a site is the center of the building's footprint.
  * <p>
@@ -81,6 +88,19 @@ public interface ConstructionSystem extends GameSystem {
      */
     @NotNull ResourceCost getCost(@NotNull UnitType type);
 
+    /**
+     * Tells whether an order to construct checks the site ({@link #orderConstruction}).
+     * <p>
+     * The default returns {@code false}: the site is checked when the worker places the building.
+     *
+     * @return {@code true} if an order is refused whose site the check with the site refuses now
+     *         ({@link #checkConstruction(Unit, UnitType, int, int)}), {@code false} if the order checks the worker and the type alone and the site is
+     *         checked when the building is placed
+     */
+    default boolean isSiteCheckedOnOrder() {
+        return false;
+    }
+
 
     /**
      * Checks whether a worker may construct a building type now, wherever its site will be, by the rules {@link #orderConstruction} applies. The
@@ -94,7 +114,7 @@ public interface ConstructionSystem extends GameSystem {
 
     /**
      * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
-     * placement rules with the worker as the builder of the site, as {@link #placeBuilding} checks it.
+     * placement rules with the worker as the builder of the site, as the placement of the building checks it ({@link ConstructionSteps}).
      *
      * @param worker the worker
      * @param type   the building type
@@ -117,43 +137,19 @@ public interface ConstructionSystem extends GameSystem {
     boolean isNearSite(@NotNull Unit worker, @NotNull UnitType type, int x, int y, int reach);
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}): the worker goes there and
-     * places the building; the cost is spent when the building is placed.
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
+     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
+     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
+     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      *
-     * @param worker the worker
-     * @param type   the building type
-     * @param x      the x coordinate of the site's center
-     * @param y      the y coordinate of the site's center
-     * @return {@link ActionVerdict#ALLOWED} if the worker got the order, else why not, and nothing changed
+     * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param worker  the worker
+     * @param type    the building type
+     * @param x       the x coordinate of the site's center
+     * @param y       the y coordinate of the site's center
+     * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
      */
-    @NotNull ActionVerdict orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y);
-
-    /**
-     * Places a building under construction for a worker's owner at a site after checking it ({@link #checkConstruction(Unit, UnitType, int, int)})
-     * and spending its cost; the step of the worker's build order that reached the site.
-     *
-     * @param worker the worker, the actor of the check
-     * @param type   the building type
-     * @param x      the x coordinate of the site's center
-     * @param y      the y coordinate of the site's center
-     * @return the building, or {@code null} if no building is placed
-     */
-    @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y);
-
-    /**
-     * Sets the building a worker constructs, after the worker placed it and stays by it.
-     *
-     * @param worker   the worker
-     * @param building the building
-     */
-    void setConstructedBuilding(@NotNull Unit worker, @NotNull Unit building);
-
-    /**
-     * Clears the construction type and the constructed building of a worker, when its build order ends.
-     *
-     * @param worker the worker
-     */
-    void clearConstruction(@NotNull Unit worker);
+    @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y);
 
     /**
      * Cancels the construction of a building under construction: the owner gets a share of its cost back and the building leaves the game.
@@ -162,4 +158,32 @@ public interface ConstructionSystem extends GameSystem {
      * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction
      */
     boolean cancelConstruction(@NotNull Unit building);
+
+
+    /**
+     * Finds the steps of a worker's build order this system carries out.
+     * <p>
+     * The default returns {@code null}: a system whose workers build by orders of the game's own.
+     *
+     * @return the build-order steps, or {@code null} if the system carries out none
+     */
+    default @Nullable ConstructionSteps findSteps() {
+        return null;
+    }
+
+    /**
+     * Returns the steps of a worker's build order this system carries out.
+     *
+     * @return the build-order steps
+     * @throws IllegalStateException if the system carries out no build-order steps
+     */
+    default @NotNull ConstructionSteps requireSteps() {
+        ConstructionSteps steps = this.findSteps();
+
+        if (steps == null) {
+            throw Exceptions.newIllegalStateException("The construction system {0} carries out no build-order steps.", this.getClass().getName());
+        }
+
+        return steps;
+    }
 }

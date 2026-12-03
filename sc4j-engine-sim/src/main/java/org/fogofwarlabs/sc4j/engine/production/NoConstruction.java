@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -13,8 +14,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Builds nothing: the {@link ConstructionSystem} of a game without construction, which the game definition registers when the mod registers none.
- * No worker constructs, every construction is {@link ActionVerdict#UNSUPPORTED}, and its placement rules take no site. It keeps no state, and its
- * phase does nothing.
+ * No worker constructs, every construction is {@link ActionVerdict#UNSUPPORTED}, and its placement rules take no site. It keeps no state, carries
+ * out no build-order steps, and its phase does nothing.
  */
 public final class NoConstruction implements ConstructionSystem, TickPhase {
     /**
@@ -211,7 +212,7 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
 
     /**
      * Checks whether a worker may construct a building type at a site now: {@link #checkConstruction(Unit, UnitType)}, then the site by the
-     * placement rules, as {@link #placeBuilding} checks it.
+     * placement rules with the worker as the builder of the site, as the placement of the building checks it ({@link ConstructionSteps}).
      *
      * @param worker the worker
      * @param type   the building type
@@ -240,56 +241,21 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}): the worker goes there and
-     * places the building; the cost is spent when the building is placed.
+     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType)}, with the site when the
+     * system checks it on order, {@link #isSiteCheckedOnOrder()}): the worker goes there and places the building; the cost is spent when the
+     * building is placed. The build order is issued with the request, its target carrying the building type as operand. A preview request
+     * ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      *
-     * @param worker the worker
-     * @param type   the building type
-     * @param x      the x coordinate of the site's center
-     * @param y      the y coordinate of the site's center
+     * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param worker  the worker
+     * @param type    the building type
+     * @param x       the x coordinate of the site's center
+     * @param y       the y coordinate of the site's center
      * @return {@link ActionVerdict#UNSUPPORTED}: no worker constructs
      */
     @Override
-    public @NotNull ActionVerdict orderConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y) {
         return ActionVerdict.UNSUPPORTED;
-    }
-
-    /**
-     * Places a building under construction for a worker's owner at a site after checking it ({@link #checkConstruction(Unit, UnitType, int, int)})
-     * and spending its cost; the step of the worker's build order that reached the site.
-     *
-     * @param worker the worker, the actor of the check
-     * @param type   the building type
-     * @param x      the x coordinate of the site's center
-     * @param y      the y coordinate of the site's center
-     * @return {@code null}: no building is placed
-     */
-    @Override
-    public @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
-        return null;
-    }
-
-    /**
-     * Sets the building a worker constructs, after the worker placed it and stays by it.
-     * <p>
-     * No worker constructs, so nothing changes.
-     *
-     * @param worker   the worker
-     * @param building the building
-     */
-    @Override
-    public void setConstructedBuilding(@NotNull Unit worker, @NotNull Unit building) {
-    }
-
-    /**
-     * Clears the construction type and the constructed building of a worker, when its build order ends.
-     * <p>
-     * No worker constructs, so nothing changes.
-     *
-     * @param worker the worker
-     */
-    @Override
-    public void clearConstruction(@NotNull Unit worker) {
     }
 
     /**

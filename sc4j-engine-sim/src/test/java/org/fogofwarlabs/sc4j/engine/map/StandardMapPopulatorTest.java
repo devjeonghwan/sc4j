@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests how a map is put into a new game: the engine default populator applies the map's content settings after the game's initializers, places
- * the resource containers with their resources and the start units of every faction through the unit lifecycle, and a game definition can
- * set another populator or none.
+ * the resource containers with their resources (an emptied one with its kind and nothing in it) and the start units of every faction through
+ * the unit lifecycle, and a game definition can set another populator or none.
  */
 final class StandardMapPopulatorTest {
     private static final int MAP_TILES = 24;
@@ -38,7 +38,7 @@ final class StandardMapPopulatorTest {
 
     @Test
     void the_default_populator_places_containers_and_start_units_after_the_initializers() {
-        Game game = Game.create(this.scenario.createDefinition(this.createMap()).build(), this.createSetup());
+        Game game = Game.create(this.scenario.createDefinition(this.createMap(MINE_AMOUNT)).build(), this.createSetup());
         HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
         Unit mine = findUnit(game, this.scenario.getGoldMine());
 
@@ -54,8 +54,20 @@ final class StandardMapPopulatorTest {
     }
 
     @Test
+    void an_emptied_container_keeps_its_kind_and_holds_nothing() {
+        Game game = Game.create(this.scenario.createDefinition(this.createMap(0)).build(), this.createSetup());
+        HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
+        Unit mine = findUnit(game, this.scenario.getGoldMine());
+
+        Assertions.assertNotNull(mine);
+        Assertions.assertSame(this.scenario.getGold(), harvest.getResourceKind(mine));
+        Assertions.assertEquals(0, harvest.getResourceAmount(mine));
+    }
+
+    @Test
     void a_definition_without_populator_puts_nothing_into_the_game() {
-        Game game = Game.create(this.scenario.createDefinition(this.createMap()).setMapPopulator(MapPopulator.NONE).build(), this.createSetup());
+        Game game = Game.create(this.scenario.createDefinition(this.createMap(MINE_AMOUNT)).setMapPopulator(MapPopulator.NONE).build(),
+                                this.createSetup());
 
         Assertions.assertEquals(0, countUnits(game));
         Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(0),
@@ -85,13 +97,13 @@ final class StandardMapPopulatorTest {
         return null;
     }
 
-    private @NotNull MapModel createMap() {
+    private @NotNull MapModel createMap(int mineAmount) {
         ContentSettings settings = new ContentSettings.Builder().setPlayer(0, this.scenario.getKeeper(), PlayerProperties.UNIT_AVAILABLE, false)
                                                                 .build();
 
         return new MapModel.Builder("populated", SkirmishScenario.createOpenTerrain(MAP_TILES, MAP_TILES))
                 .addStartLocation(new StartLocation(0, START_X, START_X))
-                .addPreplacedUnit(new PreplacedUnit(this.scenario.getGoldMine(), NEUTRAL_SLOT, MINE_X, MINE_X, this.scenario.getGold(), MINE_AMOUNT))
+                .addPreplacedUnit(new PreplacedUnit(this.scenario.getGoldMine(), NEUTRAL_SLOT, MINE_X, MINE_X, this.scenario.getGold(), mineAmount))
                 .setContentSettings(settings)
                 .build();
     }

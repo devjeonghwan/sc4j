@@ -466,8 +466,8 @@ final class SelectionPanelTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
 
         for (int step = 1; step <= SITE_TRIES && building == null; step++) {
-            building = construction.placeBuilding(worker, content.getKeep(), UNIT_X + step * SkirmishScenario.TILE_SIZE,
-                                                  UNIT_Y + step * SkirmishScenario.TILE_SIZE);
+            building = construction.requireSteps().placeBuilding(worker, content.getKeep(), UNIT_X + step * SkirmishScenario.TILE_SIZE,
+                                                                 UNIT_Y + step * SkirmishScenario.TILE_SIZE);
         }
 
         Assertions.assertNotNull(building);

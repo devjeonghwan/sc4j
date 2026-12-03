@@ -200,7 +200,8 @@ final class DemoClientTest {
                               .filter(type -> type.getId().getName().equals(LARDER)).findFirst().orElseThrow();
 
         for (int attempt = 1; attempt <= SITE_TRIES; attempt++) {
-            Unit building = construction.placeBuilding(worker, larder, townHall.getX() + SITE_STEP * attempt, townHall.getY() + SITE_STEP * attempt);
+            int offset = SITE_STEP * attempt;
+            Unit building = construction.requireSteps().placeBuilding(worker, larder, townHall.getX() + offset, townHall.getY() + offset);
 
             if (building != null) {
                 return building;

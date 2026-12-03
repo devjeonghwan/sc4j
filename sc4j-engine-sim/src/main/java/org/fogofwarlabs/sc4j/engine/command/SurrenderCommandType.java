@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
@@ -78,6 +79,6 @@ public final class SurrenderCommandType implements CommandType<SurrenderCommand>
      */
     @Override
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull SurrenderCommand command) {
-        game.getPlayerActions().surrender(player);
+        game.getPlayerActions().surrender(ActionRequest.ofCommand(player, this));
     }
 }

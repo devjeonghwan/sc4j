@@ -114,7 +114,7 @@ final class CancelProductionCommandTypeTest {
         Player owner = game.getPlayer(0);
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
         Unit worker = this.createUnit(game, 0, this.soldier);
-        Unit building = construction.placeBuilding(worker, this.tower, SITE_X, SITE_Y);
+        Unit building = construction.requireSteps().placeBuilding(worker, this.tower, SITE_X, SITE_Y);
 
         Assertions.assertNotNull(building);
         Assertions.assertTrue(building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION);

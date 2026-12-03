@@ -159,7 +159,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
                 }
             }
 
-            if (chosen != null && context.getActions().train(player, producer, chosen).isAllowed()) {
+            if (chosen != null && context.getActions().train(context.getRequest(), producer, chosen).isAllowed()) {
                 context.addCount(chosen);
             }
         }
@@ -192,7 +192,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == player && context.isFighter(unit) && context.isIdle(unit)) {
-                context.getActions().issueOrder(player, unit, context.getSettings().getAttackMoveOrder(),
+                context.getActions().issueOrder(context.getRequest(), unit, context.getSettings().getAttackMoveOrder(),
                                                 context.getScratchTarget().setPoint(this.targetPoint.getX(), this.targetPoint.getY()), false);
             }
         }

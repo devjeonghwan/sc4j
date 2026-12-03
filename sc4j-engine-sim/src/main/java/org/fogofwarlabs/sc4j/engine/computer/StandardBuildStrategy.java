@@ -223,12 +223,12 @@ public final class StandardBuildStrategy implements BuildStrategy {
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() != player || unit.getType() != context.getWorkerType() || context.getConstruction().getConstructionType(unit) != null ||
-                !context.getActions().checkConstruction(player, unit, type).isAllowed()) {
+                !context.getActions().checkConstruction(context.getRequest(), unit, type).isAllowed()) {
                 continue;
             }
 
             if (!this.findBuildSite(context, type, base, buildSite) ||
-                !context.getActions().build(player, unit, type, buildSite.getX(), buildSite.getY()).isAllowed()) {
+                !context.getActions().build(context.getRequest(), unit, type, buildSite.getX(), buildSite.getY()).isAllowed()) {
                 return false;
             }
 

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
@@ -257,19 +258,23 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
 
     /**
      * Creates the recording of a game from its tick on, set as the recorder of the game's simulation before the next tick; a format that
-     * records no games, such as a saved game format, has none.
+     * records no games, such as a saved game format, has none. The start holds what the file needs beside the ticks: the game with its setup and
+     * players, the members of its session with their names, the session's rules and the game's own start data, such as the records of a lobby
+     * that a file header holds. The recording hears the game's ticks and commands and the commands of its session
+     * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder#recordSessionCommand}).
      * <p>
-     * The recording is a {@link #createRecorder recorder} of the engine replay format that writes its replay with {@link #write}.
+     * The recording is a {@link #createRecorder recorder} of the engine replay format of the start's game that writes its replay with
+     * {@link #write}; the engine replay keeps the game's setup and ticks only, so it records neither the members nor the session's commands.
      *
-     * @param game               the game, between ticks
+     * @param start              the start of the game, between ticks
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
      * @return the created recording
      * @throws IllegalArgumentException if the interval is negative
      * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot
      */
     @Override
-    public @NotNull GameRecording createRecording(@NotNull Game game, int checkpointInterval) {
-        return new Recording(this, this.createRecorder(game, checkpointInterval));
+    public @NotNull GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {
+        return new Recording(this, this.createRecorder(start.getGame(), checkpointInterval));
     }
 
     /**

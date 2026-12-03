@@ -3,18 +3,25 @@ package org.fogofwarlabs.sc4j.engine.lockstep;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Tests the engine lockstep session over the in-memory transport: two engine peers playing the skirmish game run the same commands at the same
  * tick and reach the same state hash every tick, a peer waits at the all-turns barrier, a peer whose game differs is reported as a
- * desync by every participant, and a peer that leaves is reported at the same tick by every other participant.
+ * desync by every participant, and a peer that leaves is reported at the same tick by every other participant, whose recorder keeps the
+ * departure as a session command.
  */
 final class LockstepSessionTest {
     private static final int FRAME_COUNT = 1500;
@@ -25,6 +32,33 @@ final class LockstepSessionTest {
     private static final int LEAVE_REASON = 7;
     // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
     private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
+
+    /**
+     * Keeps the session commands a simulation records, each as its tick, its player and the command.
+     */
+    private static final class SessionCommandLog implements TickRecorder {
+        private final @NotNull List<@NotNull String> lines;
+
+        private SessionCommandLog() {
+            this.lines = new ArrayList<>();
+        }
+
+        @Override
+        public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+        }
+
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+        }
+
+        @Override
+        public <C> void recordSessionCommand(int tick, @Nullable Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            Assertions.assertSame(DepartureCommandType.INSTANCE, type);
+
+            this.lines.add(tick + " " + player + " " + command);
+        }
+    }
+
 
     private final @NotNull LockstepGameScenario scenario;
 
@@ -102,6 +136,10 @@ final class LockstepSessionTest {
                 this.scenario.createMachine(third, network.getTransport(third), LockstepGameScenario.SEED, THIRD_ORDER_TICK)
         );
 
+        SessionCommandLog recorded = new SessionCommandLog();
+        Player leaver = this.scenario.getScoutPlayer(machines.get(0).getGame());
+
+        machines.get(0).setRecorder(recorded);
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
@@ -112,6 +150,8 @@ final class LockstepSessionTest {
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertEquals(List.of(), machines.get(1).getDepartures());
         Assertions.assertEquals(3, machines.get(0).getExecuted());
+        Assertions.assertEquals(List.of(DEPARTURE_TICK + " " + leaver + " LEFT (" + LEAVE_REASON + ")"), recorded.lines,
+                                "the recorder keeps the departure as a session command with the leaver's player");
     }
 
     private int findFirstCommandId() {

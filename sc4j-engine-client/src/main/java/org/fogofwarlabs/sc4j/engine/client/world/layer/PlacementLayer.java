@@ -7,8 +7,10 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +24,10 @@ import org.jetbrains.annotations.Nullable;
  * each cell of the grid the footprint covers in the cell's own shape through the projection (squares on a square grid, diamonds on an isometric
  * one), green where the rules place the cell ({@link PlacementRules#checkCell}) and red where they do not, the mod's {@link PlacementGhost} of the
  * building over them ({@link #setGhost}) and the footprint's outline, green when the rules take the site ({@link PlacementRules#checkSite}) and red
- * otherwise. Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
+ * otherwise. The unit that places the building ({@link #show(UnitType, Unit)}) is the builder of every check, so a worker does not block its own
+ * site, and a footprint that comes with the site ({@link PlacementRules#findAttachedFootprint}), such as an add-on, is drawn the same way at its
+ * offset.
+ * Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
  * build command. The cell and outline colours are the theme's {@link WorldStyles} ({@link #setTheme}). A view without placement rules shows no
  * footprint: the build command then takes the target the pointer picks, and the game alone decides the site.
  */
@@ -54,6 +59,8 @@ public final class PlacementLayer implements WorldLayer {
     private int blockedOutlineColor;
 
     private @Nullable UnitType type;
+    private @Nullable Unit builder;
+    private @Nullable AttachedFootprint attached;
     private int footprintWidth;
     private int footprintHeight;
     private int left;
@@ -82,6 +89,8 @@ public final class PlacementLayer implements WorldLayer {
         this.blockedOutlineColor   = Theme.EMPTY.getColor(WorldStyles.BLOCKED_OUTLINE_COLOR);
 
         this.type            = null;
+        this.builder         = null;
+        this.attached        = null;
         this.footprintWidth  = 0;
         this.footprintHeight = 0;
         this.left            = 0;
@@ -100,6 +109,20 @@ public final class PlacementLayer implements WorldLayer {
      */
     public @Nullable UnitType getType() {
         return this.type;
+    }
+
+    /**
+     * @return the unit that places the shown building, or {@code null} while none is shown or the site has no builder
+     */
+    public @Nullable Unit findBuilder() {
+        return this.builder;
+    }
+
+    /**
+     * @return the footprint that comes with the shown site, such as an add-on, or {@code null} if it has none or none is shown
+     */
+    public @Nullable AttachedFootprint findAttachedFootprint() {
+        return this.attached;
     }
 
     /**
@@ -147,12 +170,23 @@ public final class PlacementLayer implements WorldLayer {
 
 
     /**
-     * Shows the footprint of a building type until {@link #hide}, at the size the game's placement rules give it; a view without placement
-     * rules shows none.
+     * Shows the footprint of a building type without builder until {@link #hide}, at the size the game's placement rules give it; a view without
+     * placement rules shows none.
      *
      * @param type the building type
      */
     public void show(@NotNull UnitType type) {
+        this.show(type, null);
+    }
+
+    /**
+     * Shows the footprint of a building type that a builder places until {@link #hide}, at the size the game's placement rules give it, with the
+     * footprint that comes with the site; a view without placement rules shows none.
+     *
+     * @param type    the building type
+     * @param builder the unit that places the building, or {@code null} for a site without builder
+     */
+    public void show(@NotNull UnitType type, @Nullable Unit builder) {
         PlacementRules rules = this.view.findPlacementRules();
 
         if (rules == null) {
@@ -160,6 +194,8 @@ public final class PlacementLayer implements WorldLayer {
         }
 
         this.type            = type;
+        this.builder         = builder;
+        this.attached        = rules.findAttachedFootprint(builder, type);
         this.footprintWidth  = Math.max(rules.getFootprintWidth(type), 1);
         this.footprintHeight = Math.max(rules.getFootprintHeight(type), 1);
     }
@@ -168,7 +204,9 @@ public final class PlacementLayer implements WorldLayer {
      * Hides the footprint.
      */
     public void hide() {
-        this.type = null;
+        this.type     = null;
+        this.builder  = null;
+        this.attached = null;
     }
 
     /**
@@ -212,7 +250,7 @@ public final class PlacementLayer implements WorldLayer {
             return PlacementVerdict.NOT_BUILDABLE;
         }
 
-        return rules.checkSite(shown, this.getCenterX(), this.getCenterY(), this.view.getLocalPlayer());
+        return rules.checkSite(this.builder, shown, this.getCenterX(), this.getCenterY(), this.view.getLocalPlayer());
     }
 
     /**
@@ -225,8 +263,9 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Draws the layer for a frame: each cell of the site grid under the shown footprint in its own shape and the colour of its verdict, the ghost
-     * of the building over them and the footprint's outline in the colour of the site's verdict.
+     * Draws the layer for a frame: each cell of the site grid under the shown footprint and under the footprint that comes with the site in its
+     * own shape and the colour of its verdict, the ghosts of the buildings over them and the footprints' outlines in the colour of the site's
+     * verdict.
      *
      * @param viewport the frame's viewport
      */
@@ -239,23 +278,43 @@ public final class PlacementLayer implements WorldLayer {
             return;
         }
 
-        GridTopology grid = rules.findSiteGrid();
         boolean placeable = this.checkSite().isPlaceable();
-        int right = this.left + this.footprintWidth - 1;
-        int bottom = this.top + this.footprintHeight - 1;
+        AttachedFootprint shownAttached = this.attached;
+
+        this.drawFootprint(viewport, rules, shown, this.getCenterX(), this.getCenterY(), placeable);
+
+        if (shownAttached != null) {
+            this.drawFootprint(viewport, rules, shownAttached.getType(), shownAttached.getCenterX(this.getCenterX()),
+                               shownAttached.getCenterY(this.getCenterY()), placeable);
+        }
+    }
+
+    /**
+     * Draws one footprint centered on a point: its cells of the site grid in the colours of their verdicts, the ghost of its building and its
+     * outline in the colour of the site's verdict.
+     */
+    private void drawFootprint(@NotNull ViewTransform viewport, @NotNull PlacementRules rules, @NotNull UnitType shown, int centerX, int centerY,
+                               boolean placeable) {
+        GridTopology grid = rules.findSiteGrid();
+        int width = Math.max(rules.getFootprintWidth(shown), 1);
+        int height = Math.max(rules.getFootprintHeight(shown), 1);
+        int footprintLeft = centerX - width / HALF_DIVISOR;
+        int footprintTop = centerY - height / HALF_DIVISOR;
+        int right = footprintLeft + width - 1;
+        int bottom = footprintTop + height - 1;
 
         if (grid != null) {
             CellRange range = this.footprintCells;
 
-            range.set(grid, this.left, this.top, right, bottom);
+            range.set(grid, footprintLeft, footprintTop, right, bottom);
 
             for (int row = range.getFirstRow(); row <= range.getLastRow(); row++) {
                 for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
-                    if (!grid.overlaps(column, row, this.left, this.top, right, bottom)) {
+                    if (!grid.overlaps(column, row, footprintLeft, footprintTop, right, bottom)) {
                         continue;
                     }
 
-                    PlacementVerdict verdict = rules.checkCell(shown, this.getCenterX(), this.getCenterY(), column, row, this.view.getLocalPlayer());
+                    PlacementVerdict verdict = rules.checkCell(this.builder, shown, centerX, centerY, column, row, this.view.getLocalPlayer());
 
                     this.cellOutlines.outlineCell(viewport, grid, column, row, this.corners);
                     this.canvas.fillQuadrilateral(this.corners, verdict.isPlaceable() ? this.placeableColor : this.blockedColor);
@@ -266,10 +325,10 @@ public final class PlacementLayer implements WorldLayer {
         PlacementGhost current = this.ghost;
 
         if (current != null) {
-            current.drawGhost(viewport, shown, this.getCenterX(), this.getCenterY(), placeable ? GHOST_COLOR : BLOCKED_GHOST_COLOR);
+            current.drawGhost(viewport, shown, centerX, centerY, placeable ? GHOST_COLOR : BLOCKED_GHOST_COLOR);
         }
 
-        viewport.outlineOnScreen(this.left, this.top, this.left + this.footprintWidth, this.top + this.footprintHeight, this.corners);
+        viewport.outlineOnScreen(footprintLeft, footprintTop, footprintLeft + width, footprintTop + height, this.corners);
         this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, placeable ? this.placeableOutlineColor : this.blockedOutlineColor);
     }
 }

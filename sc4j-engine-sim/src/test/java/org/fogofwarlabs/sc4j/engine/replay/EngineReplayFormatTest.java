@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -67,7 +68,7 @@ final class EngineReplayFormatTest {
         GameFileFormat<?> fileFormat = this.format;
         Game recordedGame = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         Simulation recording = new Simulation(recordedGame);
-        GameRecording recorder = fileFormat.createRecording(recordedGame, ReplayGameScenario.CHECKPOINT_INTERVAL);
+        GameRecording recorder = fileFormat.createRecording(RecordingStart.of(recordedGame), ReplayGameScenario.CHECKPOINT_INTERVAL);
 
         Assertions.assertNotNull(recorder);
 

@@ -11,8 +11,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Sets the rally point of the selected producers: a targeted action that submits one {@link SetRallyPointCommandType} command for each selected
- * producer of the local player ({@link #isProducer}) at the target (the target unit's position for a unit target). The action is refused while
- * no selected producer may have a rally point now ({@link PlayerActions#checkRallyPoint}).
+ * producer of the local player ({@link #isProducer}) on the target: the target unit for a unit target, else the target's point. The action is
+ * refused while no selected producer may have a rally point now ({@link PlayerActions#checkRallyPoint}).
  */
 public final class RallyAction implements CommandAction {
     private final @NotNull Game game;
@@ -60,7 +60,7 @@ public final class RallyAction implements CommandAction {
      * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
-     * Sets the rally point of every selected producer of the local player that may have one now.
+     * Sets the rally point of every selected producer of the local player that may have one now, on the target unit or the target's point.
      *
      * @param issuer the issuer: the local player, the selection and the command sink
      * @param target     the target the player pointed at, or {@code null} for an action without a target
@@ -75,15 +75,20 @@ public final class RallyAction implements CommandAction {
 
         Player player = issuer.requirePlayer();
         Unit targetUnit = target.getUnit();
-        int x = targetUnit != null ? targetUnit.getPositionX() : target.getX();
-        int y = targetUnit != null ? targetUnit.getPositionY() : target.getY();
         boolean issued = false;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
-            if (unit.getOwner() == player && this.isProducer(unit) && this.actions.checkRallyPoint(player, unit).isAllowed()) {
-                issuer.submit(this.commandType, this.commandType.create(this.game, unit, x, y));
-                issued = true;
+            if (unit.getOwner() != player || !this.isProducer(unit) || !this.actions.checkRallyPoint(player, unit).isAllowed()) {
+                continue;
             }
+
+            if (targetUnit != null) {
+                issuer.submit(this.commandType, this.commandType.create(this.game, unit, targetUnit));
+            } else {
+                issuer.submit(this.commandType, this.commandType.create(this.game, unit, target.getX(), target.getY()));
+            }
+
+            issued = true;
         }
 
         return issued;

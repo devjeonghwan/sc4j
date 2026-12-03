@@ -94,9 +94,9 @@ import java.util.function.BiConsumer;
  * {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements, {@link StandardCombatSystem},
  * {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point), {@link StandardProductionSystem},
  * {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order), {@link StandardHarvestSystem},
- * {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's), {@link StandardComputerPlayerSystem} with
- * {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and projectile visuals, the standard sound, movement and weapon
- * effects). The harvest system is the collision system's {@link CollisionSystem#BLOCKING} hook.
+ * {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the map's regions),
+ * {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and projectile visuals,
+ * the standard sound, movement and weapon effects). The harvest system is the collision system's {@link CollisionSystem#BLOCKING} hook.
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
  * projectiles, visibility, triggers, animations.
@@ -235,7 +235,7 @@ public final class StandardRuleset {
                                                                                     .addTriggers(this.settings.getTriggers());
 
         if (map != null) {
-            triggers.addTriggers(this.settings.getMapTriggers().apply(map));
+            triggers.addTriggers(this.settings.getMapTriggers().apply(map)).setMovableRegions(this.settings.getMapRegions().apply(map));
         }
 
         return triggers.build();

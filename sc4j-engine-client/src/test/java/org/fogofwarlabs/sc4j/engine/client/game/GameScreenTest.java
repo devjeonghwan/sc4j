@@ -61,7 +61,9 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
@@ -93,8 +95,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * on a hidden window selects with the pointer and issues commands from the command card, the hotkeys, the world view and the minimap through the
  * local command queue. Drawn on its own, the screen lays out in the logical units of the frame's surface, a press on a button and a refused action
  * reach the HUD listener, and its console lays its sections out a gap apart at any size, with a hosted queue panel between the selection panel and
- * the command card. A drag of the minimap or the selection box takes its release over any part of the HUD and ends when a modal scene opens. A
- * game builds the screen with parts of its own beside the engine parts.
+ * the command card. A drag of the minimap or the selection box takes its release over any part of the HUD and ends when a modal scene opens. The
+ * placement footprint checks its site with the builder and draws the footprint the rules attach to the site. A game builds the screen with parts
+ * of its own beside the engine parts.
  */
 final class GameScreenTest {
     private static final int WIDTH = 800;
@@ -142,6 +145,10 @@ final class GameScreenTest {
      * The answer of a forwarding view for a method it forwards.
      */
     private static final @NotNull Object NOT_ANSWERED = new Object();
+    /**
+     * The number of arguments of the placement rules' cell check with a builder.
+     */
+    private static final int CHECK_CELL_ARGUMENTS = 7;
     private static final @NotNull TextColorHook NO_COLOR_CODES = new TextColorHook() {
         @Override
         public boolean isColorCode(int codePoint) {
@@ -1102,6 +1109,8 @@ final class GameScreenTest {
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertSame(keepType, placement.getType(), "the waiting construction shows the building's footprint");
+            Assertions.assertSame(worker, placement.findBuilder(), "the worker that would build is the builder of the site's checks");
+            Assertions.assertNull(placement.findAttachedFootprint(), "the engine rules attach no footprint");
             Assertions.assertFalse(placement.isBuildable(), "a site over the standing keep is blocked");
             Assertions.assertEquals(List.of(keepType.getId().getName() + " " + Integer.toHexString(PlacementLayer.BLOCKED_GHOST_COLOR)), ghosts);
 
@@ -1112,6 +1121,77 @@ final class GameScreenTest {
 
             Assertions.assertTrue(placement.isBuildable(), "free buildable ground takes the building");
             Assertions.assertEquals(List.of(keepType.getId().getName() + " " + Integer.toHexString(PlacementLayer.GHOST_COLOR)), ghosts);
+        }
+    }
+
+    @Test
+    void game_screen_draws_the_footprint_that_comes_with_the_site_at_its_offset_with_the_builder() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        Game game = session.getGame();
+        Player player = session.getLocalPlayer();
+        UnitType keepType = skirmish.getScenario().getKeep();
+        UnitType granaryType = skirmish.getScenario().getGranary();
+        PlacementRules standard = skirmish.getView().findPlacementRules();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        List<String> ghosts = new ArrayList<>();
+        List<String> cells = new ArrayList<>();
+
+        Assertions.assertNotNull(player);
+        Assertions.assertNotNull(standard);
+
+        Unit worker = SkirmishScenario.spawnUnit(game, player, skirmish.getScenario().getKeeper(), GROUND_X, GROUND_Y);
+        ConstructAction construct = new ConstructAction(game, new ConstructBuildingCommandType(CONSTRUCT_ID), keepType);
+        int offsetX = standard.getFootprintWidth(keepType) / 2 + standard.getFootprintWidth(granaryType) / 2;
+        AttachedFootprint attached = new AttachedFootprint(granaryType, offsetX, 0);
+        PlacementRules attaching = forward(PlacementRules.class, standard, (method, arguments) -> {
+            if (method.getName().equals("findAttachedFootprint")) {
+                return attached;
+            }
+
+            if (method.getName().equals("checkCell") && arguments != null && arguments.length == CHECK_CELL_ARGUMENTS) {
+                cells.add(((UnitType) arguments[1]).getId().getName() + " " + arguments[2] + " " + arguments[3] + " " + (arguments[0] == worker));
+            }
+
+            return NOT_ANSWERED;
+        });
+        GameView view = forward(GameView.class, skirmish.getView(),
+                                (method, arguments) -> method.getName().equals("findPlacementRules") ? attaching : NOT_ANSWERED);
+
+        Assertions.assertNotNull(worker);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), GOLD);
+        // A frame lets the player see the new unit.
+        session.runTick();
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), font)) {
+            PlacementLayer placement = screen.getPlacement();
+            Camera camera = screen.getCamera();
+
+            placement.setGhost((viewport, type, x, y, color) -> ghosts.add(type.getId().getName() + " " + x + " " + y));
+            SkirmishSessionScenario.getOrderedSelection(screen).select(worker);
+            screen.getIssuer().run(construct, false);
+            screen.update(0);
+            screen.handleInput(InputEvent.createPointerMoved((FREE_SITE_X - camera.getX()) * camera.getZoom(),
+                                                             (FREE_SITE_Y - camera.getY()) * camera.getZoom()));
+            ghosts.clear();
+            cells.clear();
+            draw(screen);
+
+            int siteX = placement.getCenterX();
+            int siteY = placement.getCenterY();
+            int attachedX = attached.getCenterX(siteX);
+            int attachedY = attached.getCenterY(siteY);
+
+            Assertions.assertSame(attached, placement.findAttachedFootprint(), "the rules attach the footprint to the builder's site");
+            Assertions.assertEquals(siteX + offsetX, attachedX);
+            Assertions.assertEquals(List.of(keepType.getId().getName() + " " + siteX + " " + siteY,
+                                            granaryType.getId().getName() + " " + attachedX + " " + attachedY), ghosts,
+                                    "the attached footprint is drawn beside the site");
+            Assertions.assertTrue(cells.contains(keepType.getId().getName() + " " + siteX + " " + siteY + " true"), cells.toString());
+            Assertions.assertTrue(cells.contains(granaryType.getId().getName() + " " + attachedX + " " + attachedY + " true"),
+                                  "the cells of the attached footprint are checked at its centre with the builder: " + cells);
         }
     }
 

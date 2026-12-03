@@ -32,8 +32,9 @@ import java.util.List;
  * Plays a replay back: the engine default replay scene. The replay's game runs in a replay session without local player (every unit shown),
  * driven by the {@link ReplayPlayer} the replay creates ({@link GamePlayback#createPlayer}), which keeps a state snapshot every
  * {@value #SNAPSHOT_INTERVAL} ticks for the seeks back, or restarts a game that cannot snapshot: the scene then shows the new game from the next
- * update on. The console's queue region holds the engine {@link ReplayPanel}; the status line names the checkpoints the playback missed. Slash
- * commands: the session commands and {@code /seek} (a game time).
+ * update on. A seek runs over the next updates ({@link ReplayPlayer#requestSeek}), so the scene keeps drawing its frames while a long seek runs.
+ * The console's queue region holds the engine {@link ReplayPanel}; the status line names the checkpoints the playback missed. Slash commands: the
+ * session commands and {@code /seek} (a game time).
  */
 public final class StandardReplayScene extends SessionScene implements ReplayPanel.Viewer, ReplayPlayer.Listener {
     /**
@@ -179,17 +180,17 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     @Override
     protected void registerCommands(@NotNull ConsoleCommandRegistry commands) {
         commands.register(ConsoleCommand.of("/seek", "<time>", "jump to a game time of the replay")
-                                        .describe("Plays forward to the game time at once, or goes back to it from the nearest earlier snapshot " +
-                                                  "of the playback, or from the start of the replay for a game without snapshots. The time " +
-                                                  "is minutes and seconds, or seconds.")
+                                        .describe("Plays forward to the game time over the next frames, or goes back to it from the nearest " +
+                                                  "earlier snapshot of the playback, or from the start of the replay for a game without " +
+                                                  "snapshots. The time is minutes and seconds, or seconds.")
                                         .otherwise("<time>", "jump to the game time", this::answerSeek)
                                         .availability("in a replay.")
                                         .example("/seek 2:30"));
     }
 
     /**
-     * Runs the session for the time since the last update: shows the new game of a restarted playback, then plays the ticks the time allows at
-     * the playback speed.
+     * Runs the session for the time since the last update: shows the new game of a restarted playback, then runs the ticks of a running seek or
+     * plays the ticks the time allows at the playback speed.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      */
@@ -231,14 +232,16 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     }
 
     /**
-     * Seeks the playback to a tick ({@link ReplayPlayer#seek}) and reports a failed seek.
+     * Seeks the playback to a tick and reports a failed seek.
+     * <p>
+     * The seek runs over the next updates ({@link ReplayPlayer#requestSeek}).
      *
      * @param tick the tick, within the replay
      */
     @Override
     public void seek(int tick) {
         try {
-            this.getPlayer().seek(tick);
+            this.getPlayer().requestSeek(tick);
         } catch (IOException | IllegalStateException | UnsupportedOperationException exception) {
             this.addMessage(exception.getMessage() == null ? exception.toString() : exception.getMessage());
         }
@@ -260,11 +263,17 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
         }
 
         try {
-            playing.seek(target);
+            playing.requestSeek(target);
         } catch (IOException | UnsupportedOperationException exception) {
             return "The seek failed: " + exception.getMessage();
         }
 
-        return GameTimeUtils.format(playing.getTick(), tickRate) + " / " + GameTimeUtils.format(playing.getEndTick(), tickRate);
+        String endTime = GameTimeUtils.format(playing.getEndTick(), tickRate);
+
+        if (playing.isSeeking()) {
+            return "Seeking to " + GameTimeUtils.format(playing.getSeekTarget(), tickRate) + " / " + endTime;
+        }
+
+        return GameTimeUtils.format(playing.getTick(), tickRate) + " / " + endTime;
     }
 }

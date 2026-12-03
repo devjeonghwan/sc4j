@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
 import org.fogofwarlabs.sc4j.engine.trigger.action.CreateUnitsAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.DisplayTextAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.GiveUnitsAction;
+import org.fogofwarlabs.sc4j.engine.trigger.action.MoveRegionAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.OutcomeAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.RemoveUnitsAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.RepeatTriggerAction;
@@ -45,11 +46,12 @@ import java.util.Map;
  *     filter {@code player}, {@code unitType}, {@code unitTag}, {@code location}; {@code comparison}, {@code amount}); {@code opponents-defeated}
  *     ({@code player}); {@code timer} ({@code timer}, {@code comparison}, {@code amount}); {@code resource-amount} ({@code player},
  *     {@code resourceKind}, {@code comparison}, {@code amount}).</li>
- *     <li>Actions: {@code victory}, {@code defeat} ({@code player}); {@code display-message} ({@code player}, {@code text}); {@code set-timer}
- *     ({@code timer}, {@code amount}); {@code wait} ({@code amount}); {@code repeat-trigger}; {@code create-units} ({@code player},
+ *     <li>Actions: {@code victory}, {@code defeat}, {@code draw} ({@code player}); {@code display-message} ({@code player}, {@code text});
+ *     {@code set-timer} ({@code timer}, {@code amount}); {@code wait} ({@code amount}); {@code repeat-trigger}; {@code create-units} ({@code player},
  *     {@code unitType}, {@code location}, {@code amount}, default {@code 1}); {@code remove-units} (the unit filter; {@code amount}, default all);
- *     {@code give-units} (the unit filter, {@code targetPlayer}; {@code amount}, default all); {@code set-relation} ({@code player},
- *     {@code otherPlayer}, {@code relation}: {@code "ally"}, {@code "neutral"} or {@code "enemy"}).</li>
+ *     {@code give-units} (the unit filter, {@code targetPlayer}; {@code amount}, default all); {@code move-location} (the unit filter,
+ *     {@code destination}: the location it centres on the filter's first unit); {@code set-relation} ({@code player}, {@code otherPlayer},
+ *     {@code relation}: {@code "ally"}, {@code "neutral"} or {@code "enemy"}).</li>
  * </ul>
  */
 public final class JsonTriggerTypes {
@@ -130,6 +132,7 @@ public final class JsonTriggerTypes {
 
         builder.addAction("victory", fields -> new OutcomeAction(fields.getPlayer("player"), PlayerOutcome.VICTORY));
         builder.addAction("defeat", fields -> new OutcomeAction(fields.getPlayer("player"), PlayerOutcome.DEFEAT));
+        builder.addAction("draw", fields -> new OutcomeAction(fields.getPlayer("player"), PlayerOutcome.DRAW));
         builder.addAction("display-message", fields -> new DisplayTextAction(fields.getPlayer("player"), fields.getText("text", "")));
         builder.addAction("set-timer", fields -> new SetTimerAction(readTimer(fields), fields.getInt("amount", 0)));
         builder.addAction("wait", fields -> new WaitAction(fields.getInt("amount", 0)));
@@ -139,6 +142,7 @@ public final class JsonTriggerTypes {
         builder.addAction("remove-units", fields -> new RemoveUnitsAction(fields.getUnitFilter(), fields.getInt("amount", RemoveUnitsAction.ALL_UNITS)));
         builder.addAction("give-units", fields -> new GiveUnitsAction(fields.getUnitFilter(), fields.getPlayer("targetPlayer"),
                                                                       fields.getInt("amount", RemoveUnitsAction.ALL_UNITS)));
+        builder.addAction("move-location", fields -> new MoveRegionAction(fields.requireRegion("destination"), fields.getUnitFilter()));
         builder.addAction("set-relation", fields -> new SetRelationAction(fields.getPlayer("player"), fields.getPlayer("otherPlayer"),
                                                                           readRelation(fields)));
 

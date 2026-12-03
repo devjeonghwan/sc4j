@@ -97,7 +97,7 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
      * Decides about a player and announces it to the {@link #PLAYER_DECIDED} hooks in registration order; a decided player keeps its outcome.
      *
      * @param player  the player
-     * @param outcome the outcome, {@link PlayerOutcome#VICTORY} or {@link PlayerOutcome#DEFEAT}
+     * @param outcome the outcome, {@link PlayerOutcome#VICTORY}, {@link PlayerOutcome#DEFEAT} or {@link PlayerOutcome#DRAW}
      * @return {@code true} if the player was playing and is decided now, {@code false} if it was decided before
      * @throws IllegalArgumentException  if the outcome is {@link PlayerOutcome#PLAYING}
      * @throws IndexOutOfBoundsException if the player is not a player of the game

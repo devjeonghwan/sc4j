@@ -219,7 +219,7 @@ public final class TerrainGrid {
         TerrainLayer passability = this.findPassability(layer);
 
         if (passability == null) {
-            TerrainLayerKey key = new TerrainLayerKey("sc4j.passability." + this.movementLayers.size(), TerrainLayerKey.Grid.WALK_CELLS, 1);
+            TerrainLayerKey key = TerrainLayerKey.ofPassability(layer);
 
             this.movementLayers.add(layer);
             this.passabilityKeys.add(key);

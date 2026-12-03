@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Keeps no rally points: the {@link RallyPoints} of a game without them, which the game definition registers when the mod registers none. Setting
@@ -27,6 +28,17 @@ public final class NoRallyPoints implements RallyPoints {
     @Override
     public boolean getRallyPoint(@NotNull Unit producer, @NotNull MutablePoint point) {
         return false;
+    }
+
+    /**
+     * Finds the unit a producer's rally point targets.
+     *
+     * @param producer the producing unit
+     * @return {@code null}: no producer has a rally point
+     */
+    @Override
+    public @Nullable Unit findRallyTarget(@NotNull Unit producer) {
+        return null;
     }
 
 
@@ -62,6 +74,19 @@ public final class NoRallyPoints implements RallyPoints {
      */
     @Override
     public @NotNull ActionVerdict setRallyPoint(@NotNull Unit producer, int x, int y) {
+        return ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent to the
+     * unit.
+     *
+     * @param producer the producing unit
+     * @param target   the target unit
+     * @return {@link ActionVerdict#UNSUPPORTED}: no producer has a rally point
+     */
+    @Override
+    public @NotNull ActionVerdict setRallyTarget(@NotNull Unit producer, @NotNull Unit target) {
         return ActionVerdict.UNSUPPORTED;
     }
 

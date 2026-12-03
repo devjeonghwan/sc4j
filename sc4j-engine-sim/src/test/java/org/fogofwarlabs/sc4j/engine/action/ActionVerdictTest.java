@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests whether a verdict leaves its action attainable: allowed or refused only for now, as a client offers it.
+ * Tests whether a verdict leaves its action attainable: allowed or refused only for now, as a client offers it; and that the verdict of a site is
+ * shared, also for a refusal the game defines.
  */
 final class ActionVerdictTest {
     @Test
@@ -31,5 +32,20 @@ final class ActionVerdictTest {
         Assertions.assertFalse(ActionVerdict.ofRequirement(StandardRequirementResult.UNAVAILABLE).isAttainable());
         Assertions.assertFalse(ActionVerdict.ofRequirement(StandardRequirementResult.ALREADY_RESEARCHED).isAttainable());
         Assertions.assertFalse(ActionVerdict.ofRequirement(StandardRequirementResult.MAXIMUM_LEVEL_REACHED).isAttainable());
+    }
+
+    @Test
+    void a_site_verdict_is_shared_and_names_a_refusal_the_game_defines() {
+        PlacementVerdict tooClose = PlacementVerdict.ofRefusal("test:too-close");
+        ActionVerdict refused = ActionVerdict.ofSite(tooClose);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, ActionVerdict.ofSite(PlacementVerdict.PLACEABLE));
+        Assertions.assertSame(refused, ActionVerdict.ofSite(tooClose));
+        Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED), ActionVerdict.ofSite(PlacementVerdict.BLOCKED));
+        Assertions.assertSame(ActionVerdict.Reason.INVALID_SITE, refused.getReason());
+        Assertions.assertSame(tooClose, refused.getPlacement());
+        Assertions.assertFalse(tooClose.isPlaceable());
+        Assertions.assertTrue(refused.isAttainable());
+        Assertions.assertEquals("INVALID_SITE (test:too-close)", refused.toString());
     }
 }

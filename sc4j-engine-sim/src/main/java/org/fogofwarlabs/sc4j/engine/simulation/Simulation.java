@@ -25,7 +25,8 @@ import java.util.function.LongSupplier;
  * <p>
  * A recorder ({@link #setRecorder}) hears each tick once, at its command point: the tick with its hash on demand, then a copy of every command
  * before it executes. A driver whose ticks may run again with other commands runs them with {@link #tickUnrecorded} and records each tick
- * once its commands are final ({@link #recordTick}).
+ * once its commands are final ({@link #recordTick}). The commands of the game's session that the game does not run, such as chat lines, reach
+ * the recorder through {@link #recordSessionCommand}.
  * <p>
  * The hash of tick {@code n} ({@link #computeTickHash()}) is the game's state hash between ticks, before tick {@code n}'s commands, with the
  * clock at tick {@code n}: the one hash point of the lockstep exchange, rollback, replay checkpoints and state snapshots.
@@ -291,6 +292,24 @@ public final class Simulation {
 
         target.recordTick(tick, tickHash);
         inputs.submitInputs(this.game, tick, target);
+    }
+
+    /**
+     * Hands a command of the game's session that the game does not run, such as a chat line or a member's departure, to the recorder with the
+     * tick that runs next ({@link TickRecorder#recordSessionCommand}): a replay keeps it beside the ticks' commands. The game does not run it;
+     * without a recorder nothing happens.
+     *
+     * @param <C>     the command class
+     * @param player  the player of the member the command comes from, or {@code null} for a member that plays none or the session itself
+     * @param type    the command type, whose codec encodes the command
+     * @param command the command
+     */
+    public <C> void recordSessionCommand(@Nullable Player player, @NotNull CommandType<C> type, @NotNull C command) {
+        TickRecorder target = this.recorder;
+
+        if (target != null) {
+            target.recordSessionCommand(this.getTick(), player, type, command);
+        }
     }
 
     /**

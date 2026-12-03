@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.action.DisplayTextAction;
+import org.fogofwarlabs.sc4j.engine.trigger.action.MoveRegionAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.OutcomeAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.RepeatTriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
@@ -34,7 +35,8 @@ import java.util.List;
 
 /**
  * Tests the engine map format: the skirmish map reads into its terrain, start locations, preplaced units, resources, locations and triggers,
- * broken maps fail with the location of the broken field, and maps of another format version are refused.
+ * a move-location action reads its destination and unit filter, broken maps fail with the location of the broken field, and maps of another
+ * format version are refused.
  */
 final class JsonMapLoaderTest {
     private static final @NotNull String MINIMAL_MAP = """
@@ -58,7 +60,7 @@ final class JsonMapLoaderTest {
                                                           "startLocations": [{"slot": 0, "x": 96, "y": 32}],
                                                           "triggers": [{"players": "all",
                                                                         "conditions": [{"type": "elapsed-ticks", "comparison": "at-most", "amount": 5}],
-                                                                        "actions": [{"type": "victory"}]}]}
+                                                                        "actions": [{"type": "victory"}, {"type": "draw"}]}]}
                                                          """;
 
     private static final int SCOUT_HIT_POINTS = 55;
@@ -133,6 +135,21 @@ final class JsonMapLoaderTest {
 
         Assertions.assertTrue(trigger.isRepeating());
         Assertions.assertSame(RepeatTriggerAction.INSTANCE, trigger.getRecords().getAction(0));
+    }
+
+    @Test
+    void read_should_read_a_move_location_action_with_its_destination_and_unit_filter() throws IOException {
+        StandardMapData data = this.read("""
+                                         , "locations": [{"name": "gate", "left": 0, "top": 0, "right": 31, "bottom": 31},
+                                                         {"name": "yard", "left": 32, "top": 32, "right": 63, "bottom": 63}],
+                                         "triggers": [{"players": "all", "actions": [{"type": "move-location", "destination": "gate",
+                                                                                      "unitType": "test:scout", "location": "yard"}]}]
+                                         """).get(StandardMapData.KEY);
+        MoveRegionAction move = Assertions.assertInstanceOf(MoveRegionAction.class, data.getTriggers().getFirst().getRecords().getAction(0));
+
+        Assertions.assertSame(data.findLocation("gate"), move.getRegion());
+        Assertions.assertSame(data.findLocation("yard"), move.getUnits().getRegion());
+        Assertions.assertSame(this.scout, move.getUnits().getUnitType());
     }
 
     @Test
@@ -221,6 +238,7 @@ final class JsonMapLoaderTest {
         Assertions.assertSame(Comparison.AT_MOST, elapsed.getComparison());
         Assertions.assertEquals(5, elapsed.getTime());
         Assertions.assertSame(PlayerOutcome.VICTORY, victory.getOutcome());
+        Assertions.assertSame(PlayerOutcome.DRAW, Assertions.assertInstanceOf(OutcomeAction.class, trigger.getRecords().getAction(1)).getOutcome());
     }
 
     private @NotNull MapModel read(@NotNull String extra) throws IOException {

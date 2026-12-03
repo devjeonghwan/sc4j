@@ -348,6 +348,7 @@ final class NetworkSceneTest {
             Assertions.assertNotNull(viewerScreen);
             Assertions.assertTrue(viewer.getPlayer().getEndTick() >= MID_GAME_TICK);
             viewerScreen.runCommand("/seek " + viewer.getPlayer().getEndTick());
+            host.runSeek(viewer.getPlayer());
             Assertions.assertEquals(viewer.getPlayer().getEndTick(), viewer.getPlayer().getTick(), "the network game's replay plays to its end");
         }
     }

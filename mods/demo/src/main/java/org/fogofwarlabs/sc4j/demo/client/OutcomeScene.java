@@ -91,8 +91,11 @@ public final class OutcomeScene extends DemoMenuScene {
     @Override
     protected void onOpened() {
         LayerController controller = this.getController();
+        String title = this.outcome == PlayerOutcome.VICTORY ? "Victory"
+                     : this.outcome == PlayerOutcome.DRAW ? "Draw"
+                     : "Defeat";
 
-        controller.get(TITLE_ID, Label.class).setText(this.outcome == PlayerOutcome.VICTORY ? "Victory" : "Defeat");
+        controller.get(TITLE_ID, Label.class).setText(title);
         controller.get(GAME_ID, Label.class).setText(this.game);
         controller.get(LENGTH_ID, Label.class).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
         controller.get(REPLAY_ID, Label.class).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
@@ -102,12 +105,16 @@ public final class OutcomeScene extends DemoMenuScene {
     /**
      * Returns the screen picture under the dialog. The default is the menu background.
      * <p>
-     * A victory shows the victory backdrop, a defeat the defeat backdrop.
+     * A victory shows the victory backdrop, a defeat the defeat backdrop and a draw the menu background.
      *
      * @return the pack id of the picture
      */
     @Override
     protected @NotNull String getScreenPicture() {
+        if (this.outcome == PlayerOutcome.DRAW) {
+            return super.getScreenPicture();
+        }
+
         return this.outcome == PlayerOutcome.VICTORY ? DemoSkin.VICTORY_BACKDROP : DemoSkin.DEFEAT_BACKDROP;
     }
 

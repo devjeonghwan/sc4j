@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.jetbrains.annotations.NotNull;
 
@@ -71,16 +72,18 @@ public final class HudTexts {
 
     /**
      * Describes a refused verdict of the game's rules in a short line without a final period, for example {@code Not enough Gold} or
-     * {@code Needs Barracks}: a missing completed unit names its type, a missing resource or capacity its kind; a full queue, a busy unit and a
-     * site that does not take the building have their own texts; every other refusal is not available yet.
+     * {@code Needs Barracks}: a missing completed unit names its type, a missing resource or capacity its kind; a site the game names the refusal
+     * of ({@link ContentNames#findSiteRefusalText}) its text; a full queue, a busy unit and a site that does not take the building have their own
+     * texts; every other refusal is not available yet.
      *
      * @param verdict the refused verdict
-     * @param names   the shown names of the content
+     * @param names   the shown names of the content and of the game's site refusals
      * @return the line
      */
     public @NotNull String describe(@NotNull ActionVerdict verdict, @NotNull ContentNames names) {
         ResourceKind resourceKind = verdict.getResourceKind();
         CapacityKind capacityKind = verdict.getCapacityKind();
+        PlacementVerdict placement = verdict.getPlacement();
 
         if (verdict.getRequirement() instanceof MissingUnitResult missing) {
             return this.format(HudText.REFUSAL_NEEDS, names.getName(missing.getUnitType()));
@@ -92,6 +95,12 @@ public final class HudTexts {
 
         if (capacityKind != null) {
             return this.format(HudText.REFUSAL_NOT_ENOUGH, names.getName(capacityKind));
+        }
+
+        String siteRefusal = placement != null ? names.findSiteRefusalText(placement) : null;
+
+        if (siteRefusal != null) {
+            return siteRefusal;
         }
 
         HudText text = switch (verdict.getReason()) {

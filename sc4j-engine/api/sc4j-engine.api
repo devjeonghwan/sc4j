@@ -57,6 +57,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_STOP;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_CONTINUE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_DEFEAT;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_DRAW;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_NO_REPLAY;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_REPLAY;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_TIME;
@@ -458,7 +459,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardClient impleme
   public org.fogofwarlabs.sc4j.engine.app.SceneClient getClient();
   public org.fogofwarlabs.sc4j.engine.app.scene.ClientLook getLook();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardClient(org.fogofwarlabs.sc4j.engine.app.SceneClient, org.fogofwarlabs.sc4j.engine.mod.ModGames, org.fogofwarlabs.sc4j.engine.app.scene.ClientLook);
-  public org.fogofwarlabs.sc4j.engine.file.GameRecording createRecording(org.fogofwarlabs.sc4j.engine.game.Game);
+  public org.fogofwarlabs.sc4j.engine.file.GameRecording createRecording(org.fogofwarlabs.sc4j.engine.file.RecordingStart);
   public org.fogofwarlabs.sc4j.engine.mod.ModGames getGames();
   public static final int CHECKPOINT_INTERVAL = 100;
   public void close();

@@ -9,8 +9,8 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
@@ -100,12 +100,12 @@ public final class DemoLobby<A> implements Closeable {
          * <p>
          * Creates the recording of the game in the replay format, which records the confirmed ticks.
          *
-         * @param game this machine's game, created from the start's setup, before its first tick
+         * @param start the start of this machine's game, created from the start's setup, before its first tick
          * @return the created recording, or {@code null} if the format records no games
          */
         @Override
-        public @Nullable GameRecording createRecorder(@NotNull Game game) {
-            GameRecording created = this.format.createRecording(game, CHECKPOINT_INTERVAL);
+        public @Nullable GameRecording createRecorder(@NotNull RecordingStart start) {
+            GameRecording created = this.format.createRecording(start, CHECKPOINT_INTERVAL);
 
             this.recording = created;
 

@@ -47,6 +47,7 @@ import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.engine.production.ResearchTechCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ResearchUpgradeCommandType;
@@ -310,6 +311,16 @@ final class StandardCommandCardSourceTest {
         Assertions.assertNotNull(rallyPoint, "the command sets the rally point");
         Assertions.assertEquals(RALLY_X, rallyPoint.getX());
         Assertions.assertEquals(RALLY_Y, rallyPoint.getY());
+        Assertions.assertTrue(rally.issue(issuer, CommandTarget.of(worker), false));
+
+        session.runTick();
+
+        RallyPointView unitRallyPoint = skirmish.getView().getUnitView(keep).find(UnitFacets.RALLY_POINT);
+
+        Assertions.assertNotNull(unitRallyPoint);
+        Assertions.assertSame(worker, game.getSystem(RallyPoints.KEY).findRallyTarget(keep), "a unit target sets the rally point on the unit");
+        Assertions.assertEquals(worker.getPositionX(), unitRallyPoint.getX());
+        Assertions.assertEquals(worker.getPositionY(), unitRallyPoint.getY());
 
         selection.select(worker);
 

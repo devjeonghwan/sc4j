@@ -121,7 +121,7 @@ final class SessionPartsTest {
     @Test
     void departure_log_should_tell_each_departure_at_the_tick_it_takes_effect() {
         List<String> heard = new ArrayList<>();
-        DepartureLog departures = new DepartureLog(this.roster, (departure, tick) -> heard.add(tick + " " + departure.getPeer()));
+        DepartureLog departures = new DepartureLog(this.roster, null, (departure, tick) -> heard.add(tick + " " + departure.getPeer()));
         PeerDeparture leave = new PeerDeparture(this.remote, DepartureKind.LEFT, LEAVE_REASON);
 
         departures.take(leave, DEPARTURE_TICK);

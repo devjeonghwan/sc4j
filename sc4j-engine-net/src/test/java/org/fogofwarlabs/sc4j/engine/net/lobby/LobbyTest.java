@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
@@ -293,6 +294,15 @@ final class LobbyTest {
         Assertions.assertEquals(hostStart.getSetup().getPlayers(), guestStart.getSetup().getPlayers());
         Assertions.assertEquals(host.getNetwork().getLocalAddress(), guestStart.getRoutes().getFirst().getAddress());
         Assertions.assertEquals(guest.getNetwork().getLocalAddress(), hostStart.getRoutes().get(1).getAddress());
+
+        Game recordedGame = this.scenario.createGame(guestStart.getSetup());
+        RecordingStart recordingStart = guestStart.createRecordingStart(recordedGame);
+
+        Assertions.assertEquals(room.getMembers().stream().map(RoomMember::getName).toList(),
+                                recordingStart.getMembers().stream().map(RecordingStart.Member::getName).toList(), "the members in peer order");
+        Assertions.assertSame(recordedGame.getPlayer(SCOUT_SLOT), recordingStart.getMembers().getFirst().findPlayer());
+        Assertions.assertTrue(recordingStart.getMembers().get(1).isObserver());
+        Assertions.assertSame(guestStart.getRules(), recordingStart.findRules());
 
         DatagramLockstepTransport<InetSocketAddress> hostTransport = hostStart.createTransport(host.getNetwork(), this.clock, TIMEOUTS);
         DatagramLockstepTransport<InetSocketAddress> guestTransport = guestStart.createTransport(guest.getNetwork(), this.clock, TIMEOUTS);

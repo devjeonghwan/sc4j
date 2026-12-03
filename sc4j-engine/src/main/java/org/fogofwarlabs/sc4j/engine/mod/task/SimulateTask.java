@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.mod.task;
 
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
@@ -75,7 +76,7 @@ public final class SimulateTask implements HeadlessTask {
 
     private static @NotNull GameRecording createRecording(@NotNull ModRun run, @NotNull Game game) throws ModException {
         GameFileFormat<?> format = run.findRecordingFormat();
-        GameRecording recording = format == null ? null : format.createRecording(game, CHECKPOINT_INTERVAL);
+        GameRecording recording = format == null ? null : format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
         if (recording == null) {
             throw ModException.create("The task {0} records replays in the first replay format of the mod, which records no games: {1}.", NAME,

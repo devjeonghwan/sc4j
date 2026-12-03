@@ -31,6 +31,7 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
@@ -241,6 +242,18 @@ public final class DemoClientScenario implements Closeable {
         this.time += milliseconds;
         this.client.getScenes().applyPendingScene(this.time);
         this.client.getScenes().update(this.time);
+    }
+
+    /**
+     * Runs client updates of one frame's time without drawing until a seek the player runs over its updates ends
+     * ({@link ReplayPlayer#requestSeek}).
+     *
+     * @param player the replay player of the current scene
+     */
+    public void runSeek(@NotNull ReplayPlayer player) {
+        while (player.isSeeking()) {
+            this.runUpdate(FRAME_MILLISECONDS);
+        }
     }
 
     /**

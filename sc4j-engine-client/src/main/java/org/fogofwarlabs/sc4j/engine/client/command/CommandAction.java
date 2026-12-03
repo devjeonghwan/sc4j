@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,6 +31,18 @@ public interface CommandAction {
      * @return the building type, or {@code null} if the action places no building
      */
     default @Nullable UnitType findPlacementType() {
+        return null;
+    }
+
+    /**
+     * Finds the unit that would place the building whose site the action waits for, so that the screen checks the site with it as the builder
+     * ({@link org.fogofwarlabs.sc4j.engine.production.PlacementRules#checkSite}) and shows the footprint that comes with the site. The default
+     * names none.
+     *
+     * @param issuer the issuer: the local player and the selection
+     * @return the builder, or {@code null} if the action names none
+     */
+    default @Nullable Unit findPlacementBuilder(@NotNull CommandIssuer issuer) {
         return null;
     }
 

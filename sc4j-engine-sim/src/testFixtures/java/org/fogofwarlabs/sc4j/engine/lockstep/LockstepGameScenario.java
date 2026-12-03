@@ -54,7 +54,7 @@ public final class LockstepGameScenario {
     private static final int ROUND_LIMIT_PER_FRAME = 200;
 
     /**
-     * Counts the commands a machine's simulation runs and hands every tick on to the machine's recorder, if one is set.
+     * Counts the commands a machine's simulation runs and hands every tick and session command on to the machine's recorder, if one is set.
      */
     private static final class CountingRecorder implements TickRecorder {
         private @Nullable TickRecorder target;
@@ -82,6 +82,15 @@ public final class LockstepGameScenario {
 
             if (recorder != null) {
                 recorder.submit(player, type, command);
+            }
+        }
+
+        @Override
+        public <C> void recordSessionCommand(int tick, @Nullable Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            TickRecorder recorder = this.target;
+
+            if (recorder != null) {
+                recorder.recordSessionCommand(tick, player, type, command);
             }
         }
     }

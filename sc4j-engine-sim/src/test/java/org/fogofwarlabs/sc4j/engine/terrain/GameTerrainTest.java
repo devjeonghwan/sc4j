@@ -27,7 +27,8 @@ import java.util.function.UnaryOperator;
  * Tests the terrain of a running game: the map's terrain is sealed, a game changes its own copy (engine and game layers, single cells and bulk),
  * which the state hash covers, a state snapshot restores and the listeners hear, another game of the same map keeps the map's terrain, and heavy
  * changes under rollback give the hashes of a straight run; a layer in the game's storage follows the game's own writes, which the game reports,
- * and keeps the hash, snapshot and listener contracts, or leaves its hash and snapshot to the game's own state.
+ * and keeps the hash, snapshot and listener contracts, or leaves its hash and snapshot to the game's own state; the passability keys are the
+ * same on every map, and the passability and the elevations read through the game's storage.
  */
 final class GameTerrainTest {
     private static final @NotNull MovementLayer NAVAL = new MovementLayer(ContentId.of("test", "naval"));
@@ -302,6 +303,63 @@ final class GameTerrainTest {
 
         Assertions.assertEquals(1, terrain.get(MARKS, 3, 2), "the game restores its own state");
         Assertions.assertEquals(1, terrain.get(MARKS, 0, 0));
+    }
+
+    @Test
+    void the_passability_and_the_elevations_read_through_the_game_storage_under_keys_every_map_shares() throws IOException {
+        List<MemoryStorage> storages = new ArrayList<>();
+        TerrainLayerKey ground = TerrainLayerKey.ofPassability(MovementLayer.GROUND);
+        Game held = this.createGames(1)[0];
+        TerrainGrid mapTerrain = held.getMap().getTerrain();
+        TerrainLayer mapGround = mapTerrain.findPassability(MovementLayer.GROUND);
+
+        Assertions.assertNotNull(mapGround);
+
+        Game stored = this.createGames(1, builder -> builder.setTerrainStorage(ground, (context, grid) -> {
+            MemoryStorage storage = copyLayer(grid, mapGround);
+
+            storages.add(storage);
+
+            return storage;
+        }).setTerrainStorage(TerrainLayerKey.ELEVATION, (context, grid) -> {
+            MemoryStorage storage = copyLayer(grid, mapTerrain.getElevations());
+
+            storages.add(storage);
+
+            return storage;
+        }))[0];
+        GameTerrain terrain = stored.getTerrain();
+        boolean passable = terrain.isPassable(MovementLayer.GROUND, 1, 1);
+
+        Assertions.assertSame(ground, mapTerrain.findPassabilityKey(MovementLayer.GROUND));
+        Assertions.assertSame(ground, stored.getMap().getTerrain().findPassabilityKey(MovementLayer.GROUND), "another map has the same key");
+        Assertions.assertSame(ground, TerrainLayerKey.ofPassability(new MovementLayer(MovementLayer.GROUND.getId())));
+        Assertions.assertNotSame(ground, TerrainLayerKey.ofPassability(NAVAL));
+        Assertions.assertTrue(terrain.isInGameStorage(ground));
+        Assertions.assertTrue(terrain.isInGameStorage(TerrainLayerKey.ELEVATION));
+        Assertions.assertEquals(held.computeStateHash(), stored.computeStateHash(), "a storage that holds the map's values lists nothing");
+
+        storages.getFirst().writeDirectly(1, 1, passable ? 0 : 1);
+        storages.getLast().writeDirectly(1, 1, MARK);
+
+        Assertions.assertEquals(!passable, terrain.isPassable(MovementLayer.GROUND, 1, 1), "the passability reads the game's own write");
+        Assertions.assertEquals(!passable, terrain.findPassability(MovementLayer.GROUND).isSet(1, 1));
+        Assertions.assertEquals(MARK, terrain.getElevation(1, 1), "the elevations read the game's own write");
+    }
+
+    /**
+     * Creates a storage of a layer that holds a copy of a map's layer.
+     */
+    private static @NotNull MemoryStorage copyLayer(@NotNull GridTopology grid, @NotNull TerrainLayer layer) {
+        MemoryStorage storage = new MemoryStorage(grid, false);
+
+        for (int row = 0; row < grid.getRowCount(); row++) {
+            for (int column = 0; column < grid.getColumnCount(); column++) {
+                storage.writeDirectly(column, row, layer.get(column, row));
+            }
+        }
+
+        return storage;
     }
 
     /**

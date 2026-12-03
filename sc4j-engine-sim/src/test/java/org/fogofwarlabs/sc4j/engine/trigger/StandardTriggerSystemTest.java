@@ -11,10 +11,12 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
+import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.trigger.action.*;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ConstantCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
@@ -24,17 +26,19 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
- * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away
- * and removed in an area, the mod's own conditions and actions run with their own fields, a game supplies its own timers, also timers in game
- * seconds that the elapsed-time condition reads, records the game changes take effect on the next run, the engine actions run on the
- * execution state a game keeps in its own memory, waits count in the wait unit of the game, a wait of a player blocks the wait actions of the
- * player's other triggers while the standard running triggers wait each on their own, and a trigger whose wait is blocked at its first action
- * resumes there without testing its conditions again.
+ * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away and removed
+ * in an area, a region the game moves selects and creates units at its new place in that game only, is hashed and snapshotted and a restore
+ * tells its listeners, the mod's own conditions and actions run with their own fields, a
+ * game supplies its own timers, also timers in game seconds that the elapsed-time condition reads, records the game changes take effect on the next
+ * run, the engine actions run on the execution state a game keeps in its own memory, waits count in the wait unit of the game, a wait of a player
+ * blocks the wait actions of the player's other triggers while the standard running triggers wait each on their own, and a trigger whose wait is
+ * blocked at its first action resumes there without testing its conditions again.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
@@ -56,6 +60,10 @@ final class StandardTriggerSystemTest {
     private static final int FAST_TICK_MILLISECONDS = 40;
     private static final int SLOW_TICK_MILLISECONDS = 20;
     private static final int WAIT_MILLISECONDS = 100;
+
+    private static final int REGION_EDGE = 99;
+    private static final int REGION_CENTER = 49;
+    private static final int MOVED_CENTER = 300;
 
     /**
      * A condition of a mod with its own field: it holds when its amount is the holding amount.
@@ -498,6 +506,67 @@ final class StandardTriggerSystemTest {
         Assertions.assertEquals(List.of("message 1 given"), this.events);
         Assertions.assertTrue(area.contains(50, 50));
         Assertions.assertFalse(area.contains(100, 50));
+    }
+
+    @Test
+    void a_region_the_game_moves_selects_and_creates_units_at_its_new_place_in_that_game_only() {
+        RectangleRegion area = new RectangleRegion("camp", 0, 0, REGION_EDGE, REGION_EDGE);
+        TriggerUnitFilter soldiers = new TriggerUnitFilter(PlayerSelector.CURRENT, this.soldier, null, area);
+        TriggerUnitFilter towers = new TriggerUnitFilter(PlayerSelector.CURRENT, this.tower, null, null);
+        Trigger create = new Trigger.Builder().addPlayer(0)
+                                              .addAction(new CreateUnitsAction(PlayerSelector.CURRENT, this.soldier, area, 2))
+                                              .addAction(new MoveRegionAction(area, towers))
+                                              .addAction(new CreateUnitsAction(PlayerSelector.CURRENT, this.soldier, area, 1))
+                                              .build();
+        Trigger count = new Trigger.Builder().addPlayer(0)
+                                             .addCondition(new UnitCountCondition(soldiers, Comparison.EXACTLY, 1))
+                                             .addAction(new DisplayTextAction(PlayerSelector.CURRENT, "counted"))
+                                             .build();
+        StandardTriggerSystem.Builder builder = new StandardTriggerSystem.Builder().setMovableRegions(List.of(area))
+                                                                                   .addTriggers(List.of(create, count));
+        Game game = this.createGame(builder);
+        Game other = this.createGame(builder);
+        TriggerRegions regions = ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).getRegions();
+
+        this.createUnit(game, 0, this.tower, MOVED_CENTER, MOVED_CENTER);
+        regions.addChangeListener((region, current) -> this.events.add("moved " + region + " " + current.getCenterX() + " " + current.getCenterY()));
+        this.runTicks(game, 1);
+
+        WorldRegion moved = regions.resolve(area);
+        WorldRegion unmoved = ((StandardTriggerSystem) other.getSystem(TriggerSystem.KEY)).getRegions().resolve(area);
+
+        Assertions.assertEquals(List.of("moved camp " + MOVED_CENTER + " " + MOVED_CENTER, "message 0 counted"), this.events);
+        Assertions.assertEquals(3, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(0), this.soldier));
+        Assertions.assertTrue(moved.contains(MOVED_CENTER, MOVED_CENTER));
+        Assertions.assertFalse(moved.contains(REGION_CENTER, REGION_CENTER));
+        Assertions.assertEquals(REGION_CENTER, unmoved.getCenterX(), "another game of the same map keeps the region where the map has it");
+        Assertions.assertEquals(REGION_CENTER, area.getCenterX(), "the map's region never changes");
+    }
+
+    @Test
+    void a_moved_region_is_hashed_and_snapshotted_and_a_restore_tells_the_listeners() throws IOException {
+        RectangleRegion area = new RectangleRegion("camp", 0, 0, REGION_EDGE, REGION_EDGE);
+        TriggerUnitFilter towers = new TriggerUnitFilter(PlayerSelector.CURRENT, this.tower, null, null);
+        Trigger move = new Trigger.Builder().addPlayer(0).addAction(new MoveRegionAction(area, towers)).build();
+        Game game = this.createGame(new StandardTriggerSystem.Builder().setMovableRegions(List.of(area)).addTrigger(move));
+        TriggerRegions regions = ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).getRegions();
+        StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
+
+        this.createUnit(game, 0, this.tower, MOVED_CENTER, MOVED_CENTER);
+        snapshot.capture(game);
+        this.runTicks(game, 1);
+
+        Assertions.assertEquals(MOVED_CENTER, regions.resolve(area).getCenterX());
+        Assertions.assertNotEquals(snapshot.getStateHash(), game.computeStateHash(), "the moved bounds are part of the state hash");
+
+        regions.addChangeListener((region, current) -> this.events.add("moved " + region + " " + current.getCenterX() + " " + current.getCenterY()));
+        snapshot.restore(game);
+        snapshot.restore(game);
+
+        Assertions.assertEquals(List.of("moved camp " + REGION_CENTER + " " + REGION_CENTER), this.events, "told once, when the bounds changed");
+        Assertions.assertEquals(REGION_CENTER, regions.resolve(area).getCenterX());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> regions.move(new RectangleRegion("other", 0, 0, 1, 1), 0, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new StandardTriggerRegions(List.of(area, area)));
     }
 
     @Test

@@ -246,7 +246,7 @@ public final class NetworkGame<A> implements Closeable {
         NetworkSession createdSession = started.createNetworkSession(created, createdTransport, this.games.getCommands(),
                                                                      this.factory.createDelayPolicy(), this.factory.getPrediction(),
                                                                      this.factory.getDesyncListener(), this.factory.getDepartureListener());
-        TickRecorder createdRecorder = this.factory.createRecorder(created);
+        TickRecorder createdRecorder = this.factory.createRecorder(started.createRecordingStart(created));
 
         createdSession.getSimulation().setRecorder(createdRecorder);
 

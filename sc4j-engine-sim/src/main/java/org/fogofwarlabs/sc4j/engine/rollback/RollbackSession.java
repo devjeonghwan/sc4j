@@ -153,7 +153,7 @@ public final class RollbackSession implements NetworkSession {
 
         this.outgoing       = new CommandTurnWriter(roster.getLocal().getPlayer());
         this.timeline       = new Timeline(game);
-        this.departures     = new DepartureLog(roster, departureListener);
+        this.departures     = new DepartureLog(roster, this.timeline.getSimulation(), departureListener);
         this.hashes         = new HashExchange(roster, rules.getHashSchedule(),
                                                (rules.getMaximumDelay() + depth) / rules.getHashInterval() + HASH_HISTORY_MARGIN, this.outgoing,
                                                desyncListener);

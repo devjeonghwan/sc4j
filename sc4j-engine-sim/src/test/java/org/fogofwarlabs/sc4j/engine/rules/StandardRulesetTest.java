@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.economy.UnlimitedEconomy;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
@@ -25,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -35,7 +37,8 @@ import java.util.List;
 
 /**
  * Tests that the standard ruleset defines a complete engine game in one call and that a mod replaces a system by key and adds an order type
- * with its behavior without engine changes; and that the standard commands keep their fixed ids.
+ * with its behavior without engine changes, that the game's triggers move the regions the settings find on its map, and that the standard
+ * commands keep their fixed ids.
  */
 final class StandardRulesetTest {
     private static final int MAP_TILES = 20;
@@ -94,6 +97,21 @@ final class StandardRulesetTest {
         }
 
         Assertions.assertEquals(List.of(scout, scout, scout), dancers);
+    }
+
+    @Test
+    void the_triggers_of_a_game_move_the_regions_the_settings_find_on_its_map() {
+        RectangleRegion gate = new RectangleRegion("gate", 0, 0, UNIT_X, UNIT_Y);
+        StandardRulesetSettings settings = this.scenario.createSettings().setMapRegions(map -> List.of(gate)).build();
+        GameDefinition definition = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings).build();
+        Game game = Game.create(definition, this.createSetup());
+        TriggerRegions regions = ((StandardTriggerSystem) game.getSystem(TriggerSystem.KEY)).getRegions();
+
+        regions.move(gate, UNIT_X, UNIT_Y);
+
+        Assertions.assertTrue(regions.isMovable(gate));
+        Assertions.assertFalse(regions.isMovable(new RectangleRegion("gate", 0, 0, UNIT_X, UNIT_Y)), "regions are told apart by identity");
+        Assertions.assertTrue(regions.resolve(gate).contains(UNIT_X, UNIT_Y));
     }
 
     @Test

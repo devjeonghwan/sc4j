@@ -17,7 +17,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Creates complete units of a unit type for a player in a region: each at the free position nearest to the region's centre that the game's
  * collision system finds ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}). A unit without free position or a full unit pool is not
- * created. It does nothing when the player selector names no player of the game, and always finishes.
+ * created. It reads the region's centre as the game has it on every run ({@link TriggerContext#resolveRegion}), so a region the game moves
+ * creates at its new place. It does nothing when the player selector names no player of the game, and always finishes.
  */
 public final class CreateUnitsAction implements TriggerAction {
     private final @NotNull PlayerSelector player;
@@ -89,9 +90,10 @@ public final class CreateUnitsAction implements TriggerAction {
         Game game = context.getGame();
         UnitLifecycle lifecycle = game.getUnitLifecycle();
         UnitPlacement placement = game.getSystem(CollisionSystem.KEY);
+        WorldRegion area = context.resolveRegion(this.region);
 
         for (int created = 0; created < this.count; created++) {
-            Unit unit = lifecycle.spawn(owner, this.unitType, this.region.getCenterX(), this.region.getCenterY(), placement);
+            Unit unit = lifecycle.spawn(owner, this.unitType, area.getCenterX(), area.getCenterY(), placement);
 
             if (unit != null) {
                 lifecycle.complete(unit);

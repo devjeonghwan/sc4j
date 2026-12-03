@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
+import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
@@ -74,13 +75,14 @@ public final class RemoveUnitsAction implements TriggerAction {
         Game game = context.getGame();
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
+        WorldRegion area = this.units.findCurrentRegion(context);
         int removed = 0;
         Unit unit = pool.getFirstUsed();
 
         while (unit != null && (this.limit == ALL_UNITS || removed < this.limit)) {
             Unit next = pool.getNextUsed(unit);
 
-            if (this.units.matches(table, owner, unit)) {
+            if (this.units.matches(table, owner, area, unit)) {
                 game.getUnitLifecycle().remove(unit, RemovalCause.REMOVED);
 
                 removed++;

@@ -16,6 +16,7 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -51,6 +52,11 @@ import java.util.function.BooleanSupplier;
  * run. Paused ticks count as ticks, so that mode suits inputs that follow the game time or their own stream rather than tick numbers, with an
  * end their inputs decide.
  * <p>
+ * A seek runs at once ({@link #seek}) or over several updates ({@link #requestSeek}): a requested seek restores its snapshot or restarts its
+ * game at once, then each {@link #update} runs its ticks for at most the seek budget ({@link #setSeekBudget}), at least one tick, and the next
+ * update goes on from there, so that a client draws its frames while a long seek runs. The playback runs no tick of its own while a requested
+ * seek runs.
+ * <p>
  * A headless run calls {@link #runTick} until {@link #isFinished()}; a client calls {@link #update} with the time between two frames. The player
  * is not thread-safe; it runs on the game's thread.
  */
@@ -59,6 +65,14 @@ public final class ReplayPlayer implements SimulationDriver {
      * The ticks between two snapshots of a player created without its own interval.
      */
     public static final int DEFAULT_SNAPSHOT_INTERVAL = 1000;
+    /**
+     * The most time in milliseconds one update spends on the ticks of a requested seek, unless a player sets its own.
+     */
+    public static final long DEFAULT_SEEK_BUDGET = 50L;
+    /**
+     * The seek target of a player that runs no requested seek.
+     */
+    public static final int NO_SEEK_TARGET = -1;
 
     /**
      * Says what the pause of a player does.
@@ -160,6 +174,7 @@ public final class ReplayPlayer implements SimulationDriver {
         }
     }
 
+
     private final @NotNull PauseMode pauseMode;
     private final ReplayStart.@Nullable Factory starts;
     private final int startTick;
@@ -179,6 +194,10 @@ public final class ReplayPlayer implements SimulationDriver {
     private final @NotNull List<@NotNull Listener> listeners;
     private @NotNull TickInputs running;
     private boolean paused;
+
+    private long seekBudget;
+    private int seekTarget;
+    private int seekFirstTick;
 
     /**
      * Creates a {@link ReplayPlayer} instance at the game's tick with a snapshot every {@value #DEFAULT_SNAPSHOT_INTERVAL} ticks and a pause
@@ -274,6 +293,10 @@ public final class ReplayPlayer implements SimulationDriver {
         this.listeners        = new ArrayList<>();
         this.running          = start.getInputs();
         this.paused           = false;
+
+        this.seekBudget    = DEFAULT_SEEK_BUDGET;
+        this.seekTarget    = NO_SEEK_TARGET;
+        this.seekFirstTick = firstTick;
 
         if (this.timeline == null) {
             startSimulation.setInputs(this.runningInputs);
@@ -392,6 +415,43 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
+     * @return the most time in milliseconds one update spends on the ticks of a requested seek, {@value #DEFAULT_SEEK_BUDGET} unless set
+     */
+    public long getSeekBudget() {
+        return this.seekBudget;
+    }
+
+    /**
+     * Sets the most time one update spends on the ticks of a requested seek ({@link #requestSeek}): an update runs one tick of the seek, then
+     * more while the time it spent stays below the budget.
+     *
+     * @param milliseconds the budget in milliseconds, {@code 0} or more; {@code 0} runs one tick of the seek per update
+     * @throws IllegalArgumentException if the budget is negative
+     */
+    public void setSeekBudget(long milliseconds) {
+        if (milliseconds < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid seek budget: {0}", milliseconds);
+        }
+
+        this.seekBudget = milliseconds;
+    }
+
+    /**
+     * @return {@code true} if a requested seek runs, which the updates go on with until the playback reaches its target or the replay's end,
+     *         {@code false} otherwise
+     */
+    public boolean isSeeking() {
+        return this.seekTarget != NO_SEEK_TARGET;
+    }
+
+    /**
+     * @return the tick a requested seek brings the playback to, or {@link #NO_SEEK_TARGET} if none runs
+     */
+    public int getSeekTarget() {
+        return this.seekTarget;
+    }
+
+    /**
      * Adds a listener of the seeks: the restarts and the ticks a seek runs. Called in the order they were added.
      *
      * @param listener the listener
@@ -466,13 +526,18 @@ public final class ReplayPlayer implements SimulationDriver {
 
     /**
      * Plays the ticks that some elapsed time allows at the playback speed through the pacer. A paused playback runs no tick, or ticks held
-     * paused at the same pace ({@link PauseMode#PAUSED_TICKS}).
+     * paused at the same pace ({@link PauseMode#PAUSED_TICKS}). While a requested seek runs ({@link #requestSeek}), the update runs the seek's
+     * ticks for at most the seek budget instead, paused or not, and the pacer gathers no time.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      * @return the ticks that ran
-     * @throws UncheckedIOException if a snapshot does not restore
+     * @throws UncheckedIOException if a snapshot does not restore; a requested seek then ends
      */
     public int update(long elapsedMilliseconds) {
+        if (this.seekTarget != NO_SEEK_TARGET) {
+            return this.runSeekTicks(TimeUnit.MILLISECONDS.toNanos(this.seekBudget));
+        }
+
         if (!this.paused) {
             return this.pacer.update(elapsedMilliseconds, this.tickRunner);
         }
@@ -487,7 +552,8 @@ public final class ReplayPlayer implements SimulationDriver {
     /**
      * Brings the game to a tick of the replay at once: forward by running the ticks up to it or the replay's end, back by restoring the
      * nearest earlier snapshot, or for a game that cannot snapshot by a restart on a new game at the replay's start, and running the ticks from
-     * there. The listeners hear a restart and every tick the seek runs. The pacer keeps its speed and the playback its pause.
+     * there. The listeners hear a restart and every tick the seek runs. The pacer keeps its speed and the playback its pause. A requested seek
+     * that still runs ends.
      *
      * @param tick the tick, limited to the replay's start tick and to its end tick if known
      * @throws IOException                   if a snapshot does not restore, the game is then in a partly restored state; or if the replay's
@@ -495,27 +561,56 @@ public final class ReplayPlayer implements SimulationDriver {
      * @throws UnsupportedOperationException if the tick lies before the playback's tick and the playback runs forward only
      */
     public void seek(int tick) throws IOException {
+        this.requestSeek(tick);
+
+        try {
+            this.runSeekTicks(Long.MAX_VALUE);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+    }
+
+    /**
+     * Starts a seek that the updates run ({@link #update}): restores the nearest snapshot at or before the target at once, or for a game that
+     * cannot snapshot restarts it on a new game at the replay's start, and leaves the ticks up to the target to the updates, each running them
+     * for at most the seek budget ({@link #setSeekBudget}). The seek ends when the playback reaches the target or the replay's end, or at
+     * {@link #cancelSeek}; a new seek replaces it. The listeners hear a restart and every tick the seek runs.
+     *
+     * @param tick the tick, limited to the replay's start tick and to its end tick if known
+     * @throws IOException                   if a snapshot does not restore, the game is then in a partly restored state; or if the replay's
+     *                                       start does not fit the new game of a restart or that game starts at another tick than the replay
+     * @throws UnsupportedOperationException if the tick lies before the playback's tick and the playback runs forward only
+     */
+    public void requestSeek(int tick) throws IOException {
         int endTick = this.end.getTick();
         int target = endTick != ReplayEnd.UNKNOWN_TICK ? Math.clamp(tick, this.startTick, endTick) : Math.max(tick, this.startTick);
         Timeline current = this.timeline;
+
+        this.seekTarget = NO_SEEK_TARGET;
 
         if (current == null && target < this.simulation.getTick()) {
             this.restart(target);
         }
 
         try {
-            if (current != null && target < current.getPresentTick()) {
-                current.rewind(target);
-            }
-
-            int firstTick = this.getTick();
-
-            while (this.getTick() < target && this.runTick()) {
-                this.notifySeekProgress(firstTick, target);
+            if (current != null && target < current.getTick()) {
+                current.rewind(current.findSnapshotTick(target));
             }
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
         }
+
+        if (this.getTick() < target) {
+            this.seekTarget    = target;
+            this.seekFirstTick = this.getTick();
+        }
+    }
+
+    /**
+     * Ends a requested seek where it is: the playback goes on from the tick the seek reached. Without a requested seek nothing changes.
+     */
+    public void cancelSeek() {
+        this.seekTarget = NO_SEEK_TARGET;
     }
 
     /**
@@ -550,6 +645,34 @@ public final class ReplayPlayer implements SimulationDriver {
         for (int index = 0; index < this.listeners.size(); index++) {
             this.listeners.get(index).onRestarted(this, previousGame);
         }
+    }
+
+    /**
+     * Runs the ticks of the requested seek: one, then more while the time spent stays below the budget, until the playback reaches the target or
+     * the replay's end, which ends the seek, as a failed restore does. A listener that requests another seek or cancels this one stops the run.
+     */
+    private int runSeekTicks(long budgetNanoseconds) {
+        long start = System.nanoTime();
+        int target = this.seekTarget;
+        int ran = 0;
+
+        try {
+            while (this.seekTarget == target && this.getTick() < target && (ran == 0 || System.nanoTime() - start < budgetNanoseconds) &&
+                   this.runTick()) {
+                ran++;
+                this.notifySeekProgress(this.seekFirstTick, target);
+            }
+        } catch (UncheckedIOException exception) {
+            this.seekTarget = NO_SEEK_TARGET;
+
+            throw exception;
+        }
+
+        if (this.seekTarget == target && (this.getTick() >= target || this.isFinished())) {
+            this.seekTarget = NO_SEEK_TARGET;
+        }
+
+        return ran;
     }
 
     private void notifySeekProgress(int firstTick, int targetTick) {

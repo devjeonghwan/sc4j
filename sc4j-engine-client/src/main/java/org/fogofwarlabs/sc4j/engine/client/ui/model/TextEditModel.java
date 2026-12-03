@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.model;
 
 import org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +18,9 @@ import java.util.function.Predicate;
  * The model works in Unicode code points: the caret and the selection ends are UTF-16 indexes of {@link #getText()} that never split a
  * surrogate pair, Backspace, Delete, Left and Right step over a whole code point, and the length limit counts code points. Typed characters
  * that follow each other form one undo step.
+ * <p>
+ * The composition of an input method ({@link #compose}) shows at the caret in place of the selection and is not part of the text until it is
+ * committed ({@link #commitComposition}); it is taken under the rules of typing, and any other edit or caret move forgets it.
  */
 public final class TextEditModel {
     /**
@@ -68,6 +72,8 @@ public final class TextEditModel {
      */
     private boolean typing;
 
+    private @Nullable TextComposition composition;
+
     /**
      * Creates a {@link TextEditModel} instance with the caret at the end of the text.
      *
@@ -87,6 +93,8 @@ public final class TextEditModel {
         this.undoSteps = new ArrayDeque<>();
         this.redoSteps = new ArrayDeque<>();
         this.typing    = false;
+
+        this.composition = null;
     }
 
     /**
@@ -97,7 +105,7 @@ public final class TextEditModel {
     }
 
     /**
-     * Sets the text, moves the caret after it and forgets the selection and the undo history.
+     * Sets the text, moves the caret after it and forgets the selection, the composition and the undo history.
      *
      * @param text the text
      */
@@ -105,8 +113,9 @@ public final class TextEditModel {
         this.text.setLength(0);
         this.text.append(text);
 
-        this.caret  = this.text.length();
-        this.anchor = NO_SELECTION;
+        this.caret       = this.text.length();
+        this.anchor      = NO_SELECTION;
+        this.composition = null;
 
         this.undoSteps.clear();
         this.redoSteps.clear();
@@ -142,6 +151,13 @@ public final class TextEditModel {
     }
 
     /**
+     * @return the composition the input method shows at the caret, not part of the text, or {@code null} without one
+     */
+    public @Nullable TextComposition getComposition() {
+        return this.composition;
+    }
+
+    /**
      * Sets the owner's test of the whole text a change would leave; a change it refuses does not happen (typing refuses the character, pasting
      * stops at it).
      *
@@ -160,6 +176,8 @@ public final class TextEditModel {
      * @return {@code true} if the text changed, {@code false} otherwise
      */
     public boolean type(int codePoint) {
+        this.composition = null;
+
         int start = this.getSelectionStart();
         int end = this.getSelectionEnd();
         int selectedLength = this.text.codePointCount(start, end);
@@ -208,6 +226,8 @@ public final class TextEditModel {
      * @return {@code true} if the text changed, {@code false} otherwise
      */
     public boolean press(@NotNull TextEditKey key, boolean extend) {
+        this.composition = null;
+
         int start = this.getSelectionStart();
         int end = this.getSelectionEnd();
 
@@ -280,6 +300,8 @@ public final class TextEditModel {
      * @param extend whether the move extends the selection
      */
     public void moveCaret(int index, boolean extend) {
+        this.composition = null;
+
         int origin = this.anchor == NO_SELECTION ? this.caret : this.anchor;
         int target = Math.clamp(index, 0, this.text.length());
 
@@ -299,6 +321,8 @@ public final class TextEditModel {
      * @param index the UTF-16 index, clamped to the text
      */
     public void selectWord(int index) {
+        this.composition = null;
+
         String current = this.text.toString();
         int target = Math.clamp(index, 0, current.length());
         int start = TextBoundaryUtils.findWordStart(current, target);
@@ -325,6 +349,8 @@ public final class TextEditModel {
      * @return {@code true} if the text changed, {@code false} otherwise
      */
     public boolean apply(@NotNull TextEditOperation operation, @NotNull TextClipboard clipboard) {
+        this.composition = null;
+
         int start = this.getSelectionStart();
         int end = this.getSelectionEnd();
 
@@ -366,6 +392,93 @@ public final class TextEditModel {
         }
 
         return false;
+    }
+
+    /**
+     * Shows a composition of the input method at the caret in place of the previous one; an empty text ends it. A composition is taken under
+     * the rules of typing: one with a control character or a refused character, one beyond the length limit and one the acceptance test
+     * refuses in place of the selection is not shown, and the previous one is forgotten. The first composition shown over a selection removes
+     * the selection, as one undo step.
+     *
+     * @param composition the composition
+     * @return {@code true} if the composition is shown or ended, {@code false} if it is refused
+     */
+    public boolean compose(@NotNull TextComposition composition) {
+        String shown = composition.getText();
+
+        if (shown.isEmpty()) {
+            this.composition = null;
+
+            return true;
+        }
+
+        int start = this.getSelectionStart();
+        int end = this.getSelectionEnd();
+
+        if (!this.accepts(shown, start, end)) {
+            this.composition = null;
+
+            return false;
+        }
+
+        if (start < end) {
+            this.rememberStep();
+            this.removeSelection();
+        }
+
+        this.composition = composition;
+        this.typing      = false;
+
+        return true;
+    }
+
+    /**
+     * Ends the composition with its final text, which replaces the selection as a paste does ({@link TextEditOperation#PASTE}): character by
+     * character under the rules of typing, as one undo step.
+     *
+     * @param text the final text, possibly empty
+     * @return {@code true} if the text changed, {@code false} otherwise
+     */
+    public boolean commitComposition(@NotNull String text) {
+        this.composition = null;
+
+        return this.paste(text);
+    }
+
+    /**
+     * Forgets the composition without text.
+     *
+     * @return {@code true} if a composition was shown, {@code false} otherwise
+     */
+    public boolean cancelComposition() {
+        boolean shown = this.composition != null;
+
+        this.composition = null;
+
+        return shown;
+    }
+
+    /**
+     * Tests an insertion in place of a range under the rules of typing: no control or refused character, the length limit and the acceptance
+     * test.
+     */
+    private boolean accepts(@NotNull String inserted, int start, int end) {
+        int insertedLength = inserted.codePointCount(0, inserted.length());
+        int keptLength = this.text.codePointCount(0, this.text.length()) - this.text.codePointCount(start, end);
+
+        for (int index = 0; index < inserted.length(); index = inserted.offsetByCodePoints(index, 1)) {
+            int codePoint = inserted.codePointAt(index);
+
+            if (codePoint < FIRST_PRINTABLE || this.rejected.indexOf(codePoint) >= 0) {
+                return false;
+            }
+        }
+
+        if (keptLength + insertedLength > this.maximumLength) {
+            return false;
+        }
+
+        return this.acceptance == null || this.acceptance.test(new StringBuilder(this.text).replace(start, end, inserted).toString());
     }
 
     private boolean paste(@NotNull String pasted) {

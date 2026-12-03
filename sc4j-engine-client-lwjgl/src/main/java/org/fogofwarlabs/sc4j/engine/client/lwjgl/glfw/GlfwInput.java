@@ -14,7 +14,8 @@ import java.util.function.LongSupplier;
 /**
  * Feeds the GLFW input callbacks of a {@link HostWindow} to an {@link InputListener} as engine {@link InputEvent}s: the engine default
  * {@link WindowInput}. It reports keys, typed characters, pointer movements, button presses and releases, and wheel movements, in the order
- * GLFW reports them while the host polls events.
+ * GLFW reports them while the host polls events. A key event carries the character its key types on the keyboard layout, as GLFW names the key
+ * ({@link InputEvent#getKeyCharacter}).
  * <p>
  * Pointer positions are converted from window coordinates to framebuffer pixels with the surface size last set ({@link #setSurfaceSize} or
  * {@link #refreshSurfaceSize}). A press of the left, right or middle button runs the {@link DoublePressDetector} at the floored window
@@ -153,7 +154,7 @@ public final class GlfwInput implements WindowInput {
         long handle = this.window.getHandle();
 
         GLFW.glfwSetKeyCallback(handle, (targetWindow, key, scanCode, action, modifiers) -> {
-            this.listener.onInput(KEY_CODES.createKeyEvent(key, action, modifiers));
+            this.listener.onInput(KEY_CODES.createKeyEvent(key, action, modifiers, GLFW.glfwGetKeyName(key, scanCode)));
         });
         GLFW.glfwSetCharCallback(handle, (targetWindow, codePoint) -> this.listener.onInput(InputEvent.createCharacterTyped(codePoint)));
         GLFW.glfwSetCursorPosCallback(handle, (targetWindow, horizontal, vertical) -> {

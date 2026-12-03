@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.jetbrains.annotations.NotNull;
@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Describes the command card button of one order type for a {@link StandardCommandCardSource}: the order, the order of a target point without
- * a unit if it differs (an attack button orders attack-move there), its label and hotkey, whether it waits for a target, and which units show
+ * a unit if it differs (an attack button orders attack-move there), its label and {@link Hotkey}, whether it waits for a target, and which units show
  * it: every unit the game's rules let take the order now or later, narrowed by a tag the unit needs (for example gathering for workers) and a
  * tag the unit must not have (for example moving for structures).
  */
@@ -16,7 +16,7 @@ public final class OrderButton {
     private final @NotNull OrderType orderType;
     private final @Nullable OrderType pointOrderType;
     private final @NotNull String label;
-    private final @Nullable Key hotkey;
+    private final @Nullable Hotkey hotkey;
     private final boolean targeted;
 
     private final @Nullable UnitTag requiredTag;
@@ -30,7 +30,7 @@ public final class OrderButton {
      * @param hotkey    the hotkey, or {@code null} for none
      * @param targeted  whether the order waits for a target the player points at
      */
-    public OrderButton(@NotNull OrderType orderType, @NotNull String label, @Nullable Key hotkey, boolean targeted) {
+    public OrderButton(@NotNull OrderType orderType, @NotNull String label, @Nullable Hotkey hotkey, boolean targeted) {
         this(orderType, null, label, hotkey, targeted, null, null);
     }
 
@@ -48,7 +48,7 @@ public final class OrderButton {
     public OrderButton(@NotNull OrderType orderType,
                        @Nullable OrderType pointOrderType,
                        @NotNull String label,
-                       @Nullable Key hotkey,
+                       @Nullable Hotkey hotkey,
                        boolean targeted,
                        @Nullable UnitTag requiredTag,
                        @Nullable UnitTag excludedTag) {
@@ -86,7 +86,7 @@ public final class OrderButton {
     /**
      * @return the hotkey, or {@code null} for none
      */
-    public @Nullable Key getHotkey() {
+    public @Nullable Hotkey getHotkey() {
         return this.hotkey;
     }
 

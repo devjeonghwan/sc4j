@@ -5,22 +5,14 @@ import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 /**
  * Fills the minimap role of a HUD: shows the whole map, moves the camera and, as a {@link TargetPicker}, gives the map position under a point of
  * its widget, so that commands issued on it target the map. The game screen moves its time on at every update and picks targets on it before the
- * world; the layout sizes it at the map's aspect and tells it which screen rows the HUD covers. The engine default is the {@link Minimap}.
+ * world; the layout sizes it at the map's aspect. The engine default is the {@link Minimap}, which outlines the camera's shown area, the part of the
+ * screen free of the HUD.
  */
 public interface MinimapDisplay extends HudPart, TargetPicker {
     /**
      * @return the width-to-height ratio of the map as the minimap shows it, positive, which the layout keeps
      */
     float getMapAspect();
-
-    /**
-     * Sets the rows at the top and the bottom of the screen that the HUD covers, so that the minimap outlines the part of the screen the world
-     * shows.
-     *
-     * @param topInset    the covered rows at the top of the screen, in screen units
-     * @param bottomInset the covered rows at the bottom of the screen, in screen units
-     */
-    void setViewInsets(float topInset, float bottomInset);
 
 
     /**

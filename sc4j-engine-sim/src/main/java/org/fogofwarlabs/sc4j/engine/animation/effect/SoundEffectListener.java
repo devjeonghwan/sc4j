@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Plays the sounds the animations of each tick asked for ({@link SoundEffects}) through the tick effect journal of a simulation: each sound is
  * an effect keyed by its tick, its source entity and its sound type, so a tick that a rollback runs again plays no sound twice and cancels the
- * sounds its new run no longer has. A client adds it to the simulation that runs its game
- * ({@code simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), player))}).
+ * sounds its new run no longer has. The player gets each sound with its source entity and its position. A client adds it to the simulation that
+ * runs its game ({@code simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), player))}).
  * <p>
  * A game without animation system or without sound effects plays nothing through it. The listener finds the sound effects of a game once and
  * keeps them while the game stays the same.
@@ -69,7 +69,7 @@ public final class SoundEffectListener implements TickListener {
             int x = gameSounds.getX(index);
             int y = gameSounds.getY(index);
 
-            this.journal.submit(tick, source, sound, () -> this.player.play(sound, x, y));
+            this.journal.submit(tick, source, sound, () -> this.player.play(source, sound, x, y));
         }
 
         gameSounds.clear();

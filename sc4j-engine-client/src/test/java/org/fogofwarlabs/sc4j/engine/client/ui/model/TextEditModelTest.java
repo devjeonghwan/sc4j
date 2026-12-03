@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.model;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -8,7 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Tests the engine text edit model: typing, editing keys, selection, clipboard operations, undo/redo, limits and code point steps.
+ * Tests the engine text edit model: typing, editing keys, selection, clipboard operations, undo/redo, limits, code point steps and the
+ * composition of the input method.
  */
 final class TextEditModelTest {
     private static final int TYPED_MAXIMUM_LENGTH = 78;
@@ -26,6 +28,10 @@ final class TextEditModelTest {
      */
     private static final @NotNull String SUPPLEMENTARY = "\uD83D\uDE00";
     private static final int SURROGATE_LIMIT = 3;
+    /**
+     * A composed Hangul syllable.
+     */
+    private static final @NotNull String COMPOSED = "\uD55C";
 
     /**
      * A clipboard in memory.
@@ -322,5 +328,80 @@ final class TextEditModelTest {
         edit.apply(TextEditOperation.COPY, clipboard);
 
         Assertions.assertEquals("all", clipboard.read());
+    }
+
+    @Test
+    void compose_should_show_the_composition_outside_the_text_until_committed() {
+        TextEditModel edit = createTypedModel("gg");
+        TextComposition composition = new TextComposition(COMPOSED, 0, 1, 1);
+
+        Assertions.assertTrue(edit.compose(composition));
+        Assertions.assertSame(composition, edit.getComposition());
+        Assertions.assertEquals("gg", edit.getText());
+        Assertions.assertTrue(edit.commitComposition(COMPOSED));
+        Assertions.assertNull(edit.getComposition());
+        Assertions.assertEquals("gg" + COMPOSED, edit.getText());
+        Assertions.assertEquals(3, edit.getCaret());
+    }
+
+    @Test
+    void compose_should_end_with_an_empty_text_or_a_cancel() {
+        TextEditModel edit = createTypedModel("gg");
+
+        edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
+
+        Assertions.assertTrue(edit.compose(new TextComposition("", 0, 0, 0)));
+        Assertions.assertNull(edit.getComposition());
+        Assertions.assertFalse(edit.cancelComposition());
+
+        edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
+
+        Assertions.assertTrue(edit.cancelComposition());
+        Assertions.assertEquals("gg", edit.getText());
+    }
+
+    @Test
+    void compose_should_refuse_a_composition_beyond_the_rules_of_typing() {
+        TextEditModel limited = new TextEditModel("ab", 2, "");
+        TextEditModel refusing = new TextEditModel("", TYPED_MAXIMUM_LENGTH, COMPOSED);
+
+        Assertions.assertFalse(limited.compose(new TextComposition(COMPOSED, 0, 1, 1)));
+        Assertions.assertNull(limited.getComposition());
+        Assertions.assertFalse(refusing.compose(new TextComposition(COMPOSED, 0, 1, 1)));
+        Assertions.assertFalse(refusing.compose(new TextComposition("a\tb", 0, 1, 1)));
+    }
+
+    @Test
+    void compose_should_replace_the_selection_as_one_undo_step() {
+        TextEditModel edit = createTypedModel("gg wp");
+        MemoryClipboard clipboard = new MemoryClipboard(null);
+
+        edit.apply(TextEditOperation.SELECT_ALL, clipboard);
+
+        Assertions.assertTrue(edit.compose(new TextComposition(COMPOSED, 0, 1, 1)));
+        Assertions.assertEquals("", edit.getText());
+
+        edit.commitComposition(COMPOSED);
+
+        Assertions.assertEquals(COMPOSED, edit.getText());
+        Assertions.assertTrue(edit.apply(TextEditOperation.UNDO, clipboard));
+        Assertions.assertEquals("", edit.getText());
+        Assertions.assertTrue(edit.apply(TextEditOperation.UNDO, clipboard));
+        Assertions.assertEquals("gg wp", edit.getText());
+    }
+
+    @Test
+    void an_edit_forgets_the_composition() {
+        TextEditModel edit = createTypedModel("gg");
+
+        edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
+        edit.type('x');
+
+        Assertions.assertNull(edit.getComposition());
+
+        edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
+        edit.setText("wp");
+
+        Assertions.assertNull(edit.getComposition());
     }
 }

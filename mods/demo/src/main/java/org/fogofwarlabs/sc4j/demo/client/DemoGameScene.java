@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardCommandCardSource;
 import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
@@ -96,12 +97,13 @@ public final class DemoGameScene implements ClientScene {
     private static final @NotNull Logger LOGGER = Logger.of(DemoGameScene.class);
     private static final int CARD_CELLS = 9;
     /**
-     * The demo's key bindings of the train and build buttons by unit type content name.
+     * The demo's key bindings of the train and build buttons by unit type content name: the characters the keys type, so they follow the
+     * player's keyboard layout.
      */
-    private static final @NotNull Map<@NotNull String, @NotNull Key> UNIT_HOTKEYS = Map.ofEntries(
-            Map.entry("tiller", Key.T), Map.entry("hearthstead", Key.E), Map.entry("larder", Key.L), Map.entry("muster-yard", Key.U),
-            Map.entry("pikeward", Key.P), Map.entry("longeye", Key.L), Map.entry("grubber", Key.G), Map.entry("ember-lodge", Key.E),
-            Map.entry("smokehouse", Key.O), Map.entry("brawl-pit", Key.B), Map.entry("cleaver", Key.C), Map.entry("stonehurler", Key.S)
+    private static final @NotNull Map<@NotNull String, @NotNull Character> UNIT_HOTKEYS = Map.ofEntries(
+            Map.entry("tiller", 't'), Map.entry("hearthstead", 'e'), Map.entry("larder", 'l'), Map.entry("muster-yard", 'u'),
+            Map.entry("pikeward", 'p'), Map.entry("longeye", 'l'), Map.entry("grubber", 'g'), Map.entry("ember-lodge", 'e'),
+            Map.entry("smokehouse", 'o'), Map.entry("brawl-pit", 'b'), Map.entry("cleaver", 'c'), Map.entry("stonehurler", 's')
     );
     private static final @NotNull String REPLAY_PREFIX = "game-";
 
@@ -130,10 +132,12 @@ public final class DemoGameScene implements ClientScene {
         CommandHotkeys hotkeys = new CommandHotkeys();
 
         for (UnitType type : content.getUnitTypes()) {
-            hotkeys.setKey(type, UNIT_HOTKEYS.get(type.getId().getName()));
+            Character character = UNIT_HOTKEYS.get(type.getId().getName());
+
+            hotkeys.setHotkey(type, character != null ? Hotkey.ofCharacter(character, 0) : null);
         }
 
-        hotkeys.setRallyKey(Key.R);
+        hotkeys.setRallyHotkey(Hotkey.of(Key.R));
 
         return hotkeys;
     }
@@ -319,12 +323,13 @@ public final class DemoGameScene implements ClientScene {
         }
 
         DemoGameScreen startedScreen = new DemoGameScreen(this.demo, session, map, person);
-        List<OrderButton> buttons = List.of(new OrderButton(orders.getMove(), null, "Move", Key.M, true, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getStop(), null, "Stop", Key.S, false, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getAttack(), orders.getAttackMove(), "Attack", Key.A, true, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getPatrol(), null, "Patrol", Key.P, true, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getHoldPosition(), null, "Hold", Key.H, false, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getGather(), null, "Gather", Key.G, true, UnitTag.WORKER, null));
+        List<OrderButton> buttons = List.of(new OrderButton(orders.getMove(), null, "Move", Hotkey.of(Key.M), true, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getStop(), null, "Stop", Hotkey.of(Key.S), false, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getAttack(), orders.getAttackMove(), "Attack", Hotkey.of(Key.A), true, null,
+                                                            UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getPatrol(), null, "Patrol", Hotkey.of(Key.P), true, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getHoldPosition(), null, "Hold", Hotkey.of(Key.H), false, null, UnitTag.STRUCTURE),
+                                            new OrderButton(orders.getGather(), null, "Gather", Hotkey.of(Key.G), true, UnitTag.WORKER, null));
 
         StandardCommandCardSource commandCard = new StandardCommandCardSource.Builder(created, orders.getOrderCommand(), orders.getCancelCommand(),
                                                                                       DemoClient::getName)

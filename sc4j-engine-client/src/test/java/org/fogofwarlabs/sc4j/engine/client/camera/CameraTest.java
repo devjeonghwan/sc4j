@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests the engine camera: it stays inside the map and centres a small map, keeps the centre of the shown area over an isometric map's
- * diamond, zooms within its limits around the centre, and gives the range of its top-left corner to the camera scrolls.
+ * diamond, zooms within its limits around the centre, gives the range of its top-left corner to the camera scrolls, keeps the free part of
+ * the screen area inside its view insets in the map, and places it at the top-left edge of a smaller map with the start alignment.
  */
 final class CameraTest {
     private static final int MAP_WIDTH = 2000;
@@ -19,6 +20,9 @@ final class CameraTest {
     private static final int TILE_SIZE = 32;
     private static final int ISOMETRIC_TILE_WIDTH = 64;
     private static final int ISOMETRIC_TILE_HEIGHT = 32;
+    private static final float TOP_INSET = 20;
+    private static final float BOTTOM_INSET = 100;
+    private static final float SIDE_INSET = 50;
 
     @Test
     void camera_stays_inside_the_map_and_centres_a_smaller_map() {
@@ -122,5 +126,83 @@ final class CameraTest {
 
         Assertions.assertEquals(camera.getMaximumX(), camera.getX(), DELTA);
         Assertions.assertEquals(camera.getMinimumY(), camera.getY(), DELTA);
+    }
+
+    @Test
+    void view_insets_keep_the_free_part_of_the_screen_area_inside_the_map() {
+        Camera camera = new Camera(new SquareProjection(), MAP_WIDTH, MAP_HEIGHT);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        camera.setViewInsets(0, TOP_INSET, 0, BOTTOM_INSET);
+        camera.moveTo(-MAP_WIDTH, -MAP_HEIGHT);
+
+        Assertions.assertEquals(-TOP_INSET, camera.getY(), DELTA, "the covered top rows may show above the map");
+        Assertions.assertEquals(0, camera.getShownY(), DELTA);
+        Assertions.assertEquals(SCREEN_HEIGHT - TOP_INSET - BOTTOM_INSET, camera.getShownHeight(), DELTA);
+        Assertions.assertEquals(camera.getMinimumY(), camera.getY(), DELTA);
+
+        camera.moveTo(MAP_WIDTH, MAP_HEIGHT);
+
+        Assertions.assertEquals(MAP_HEIGHT - (SCREEN_HEIGHT - BOTTOM_INSET), camera.getY(), DELTA, "the covered bottom rows may show below it");
+        Assertions.assertEquals(MAP_HEIGHT, camera.getShownY() + camera.getShownHeight(), DELTA);
+        Assertions.assertEquals(camera.getMaximumY(), camera.getY(), DELTA);
+        Assertions.assertEquals(SCREEN_HEIGHT, camera.getViewHeight(), DELTA, "the view stays the whole screen area");
+
+        camera.centerOn(MAP_WIDTH / 2f, MAP_HEIGHT / 2f);
+
+        Assertions.assertEquals(MAP_HEIGHT / 2f, camera.getShownY() + camera.getShownHeight() / 2, DELTA, "the free part is centred");
+
+        camera.setZoom(2);
+
+        Assertions.assertEquals(MAP_HEIGHT / 2f, camera.getShownY() + camera.getShownHeight() / 2, DELTA, "a zoom keeps the free part's centre");
+        Assertions.assertEquals(MAP_WIDTH / 2f, camera.getShownX() + camera.getShownWidth() / 2, DELTA);
+
+        camera.setZoom(1);
+        camera.setViewInsets(SIDE_INSET, 0, SIDE_INSET, 0);
+        camera.moveTo(-MAP_WIDTH, 0);
+
+        Assertions.assertEquals(-SIDE_INSET, camera.getX(), DELTA);
+        Assertions.assertEquals(SCREEN_WIDTH - 2 * SIDE_INSET, camera.getShownWidth(), DELTA);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.setViewInsets(-1, 0, 0, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> camera.setViewInsets(0, Float.NaN, 0, 0));
+    }
+
+    @Test
+    void view_insets_centre_the_free_part_over_a_smaller_map() {
+        Camera camera = new Camera(new SquareProjection(), MAP_WIDTH, SCREEN_HEIGHT / 2);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        camera.setViewInsets(0, TOP_INSET, 0, BOTTOM_INSET);
+
+        float freeHeight = SCREEN_HEIGHT - TOP_INSET - BOTTOM_INSET;
+
+        Assertions.assertEquals((SCREEN_HEIGHT / 2f - freeHeight) / 2, camera.getShownY(), DELTA);
+        Assertions.assertEquals(camera.getMinimumY(), camera.getMaximumY(), DELTA, "the camera has no room on the axis");
+    }
+
+    @Test
+    void start_alignment_keeps_the_free_part_at_the_top_left_edge_of_a_smaller_map() {
+        Camera camera = new Camera(new SquareProjection(), SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        camera.setViewInsets(0, TOP_INSET, 0, BOTTOM_INSET);
+
+        Assertions.assertSame(MapAlignment.CENTER, camera.getMapAlignment(), "a camera centres a smaller map by default");
+
+        camera.setMapAlignment(MapAlignment.START);
+
+        Assertions.assertEquals(0, camera.getShownX(), DELTA, "the free part starts at the map's left edge");
+        Assertions.assertEquals(0, camera.getShownY(), DELTA, "and at its top edge");
+        Assertions.assertEquals(camera.getMinimumX(), camera.getMaximumX(), DELTA, "the camera has no room on the axis");
+        Assertions.assertEquals(-TOP_INSET, camera.getMaximumY(), DELTA);
+
+        camera.centerOn(SCREEN_WIDTH / 2f, SCREEN_HEIGHT / 2f);
+
+        Assertions.assertEquals(0, camera.getShownX(), DELTA, "a move keeps the alignment");
+        Assertions.assertEquals(0, camera.getShownY(), DELTA);
+
+        camera.setMapAlignment(MapAlignment.CENTER);
+
+        Assertions.assertEquals((SCREEN_WIDTH / 2f - SCREEN_WIDTH) / 2, camera.getShownX(), DELTA, "the centre alignment centres it again");
     }
 }

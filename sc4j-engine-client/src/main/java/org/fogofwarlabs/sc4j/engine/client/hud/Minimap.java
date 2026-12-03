@@ -35,8 +35,8 @@ import java.util.List;
  * the terrain image of {@link TerrainColors} through the projection at the map area's size in framebuffer pixels (uploaded at the first draw and
  * again when the size changes), over it the local player's fog by tile as an image of the same pixels (each pixel takes the fog of the tile under it,
  * so explored ground shows dimmed and seen ground clear up to the tile's edge; uploaded again when a tile's fog changes), the units the player sees
- * as dots in their team colours, and the camera's shown area as an outline: the part of the screen between the HUD's top and bottom rows
- * ({@link #setViewInsets}), cut at the minimap's edges. A left press inside moves the camera's centre to the pointed place and begins a drag in the
+ * as dots in their team colours, and the camera's shown area as an outline: the part of the screen free of the camera's view insets
+ * ({@link Camera#getShownX}), cut at the minimap's edges. A left press inside moves the camera's centre to the pointed place and begins a drag in the
  * client's {@link PointerCapture} that keeps moving it with the pointer until the left release; as a {@link TargetPicker} it gives the map position
  * under a layer position, so that a right press on the minimap issues commands there. The theme's minimap background
  * ({@link HudStyles#MINIMAP_BACKGROUND}) is drawn under the terrain and its border ({@link HudStyles#MINIMAP_BORDER}) over everything.
@@ -129,8 +129,6 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     private final @NotNull MinimapPings pings;
     private final long pingFrameInterval;
     private long pingTime;
-    private float topInset;
-    private float bottomInset;
 
     private @Nullable Texture image;
     private @Nullable Texture fogImage;
@@ -181,8 +179,6 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.pings             = new MinimapPings(pingSlots, pingFrames);
         this.pingFrameInterval = pingFrameInterval;
         this.pingTime          = 0;
-        this.topInset          = 0;
-        this.bottomInset       = 0;
 
         this.image       = null;
         this.fogImage    = null;
@@ -213,18 +209,6 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     @Override
     public float getMapAspect() {
         return (this.camera.getBoundsRight() - this.camera.getBoundsLeft()) / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
-    }
-
-    /**
-     * Sets the rows at the top and the bottom of the screen that the HUD covers: the camera outline shows the part of the screen between them.
-     *
-     * @param topInset    the covered rows at the top of the screen, in screen units
-     * @param bottomInset the covered rows at the bottom of the screen, in screen units
-     */
-    @Override
-    public void setViewInsets(float topInset, float bottomInset) {
-        this.topInset    = topInset;
-        this.bottomInset = bottomInset;
     }
 
     /**
@@ -419,14 +403,11 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.drawUnits(canvas);
         this.drawPings(canvas);
 
-        float zoom = this.camera.getZoom();
-        float shownTop = this.camera.getY() + this.topInset / zoom;
-        float shownHeight = Math.max(this.camera.getViewHeight() - (this.topInset + this.bottomInset) / zoom, 0);
-
         canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
-        canvas.drawRectangle(this.areaLeft + (this.camera.getX() - this.camera.getBoundsLeft()) * scaleX,
-                             this.areaTop + (shownTop - this.camera.getBoundsTop()) * scaleY,
-                             this.camera.getViewWidth() * scaleX, shownHeight * scaleY, LINE_THICKNESS, this.style.getCameraColor());
+        canvas.drawRectangle(this.areaLeft + (this.camera.getShownX() - this.camera.getBoundsLeft()) * scaleX,
+                             this.areaTop + (this.camera.getShownY() - this.camera.getBoundsTop()) * scaleY,
+                             this.camera.getShownWidth() * scaleX, this.camera.getShownHeight() * scaleY, LINE_THICKNESS,
+                             this.style.getCameraColor());
         canvas.setClip(0, 0, -1, -1);
         theme.get(HudStyles.MINIMAP_BORDER).draw(canvas, x, y, this.getWidth(), this.getHeight());
     }

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.catalog.ReleaseState;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -99,6 +102,7 @@ final class ModHostTest {
             Assertions.assertEquals(List.of("load " + TestModHost.LOCALE + " [--fast] true"), events);
             Assertions.assertEquals("recording", run.getIdentity().getModId());
             Assertions.assertNull(run.getServices().findBeaconLink());
+            Assertions.assertNull(run.getServices().findReleaseStatus(), "a test run reads no release");
             Assertions.assertEquals(InstallLayout.of(directory).getModFiles("recording").getStorageDirectory(),
                                     run.getContext().getFiles().getStorageDirectory());
 
@@ -111,6 +115,19 @@ final class ModHostTest {
         }
 
         Assertions.assertEquals("close", events.getLast());
+    }
+
+    @Test
+    void open_should_offer_the_mod_the_release_status_of_its_options(@TempDir @NotNull Path directory) throws ManifestException,
+                                                                                                              ModException,
+                                                                                                              IOException,
+                                                                                                              SettingValuesException {
+        ReleaseStatus status = ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null);
+        ModHostOptions options = TestModHost.createOptions(directory).setReleaseStatus(status).build();
+
+        try (ModHost host = ModHost.open(InstanceModSource.of(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>())), options)) {
+            Assertions.assertSame(status, host.getRun().getServices().findReleaseStatus());
+        }
     }
 
     @Test

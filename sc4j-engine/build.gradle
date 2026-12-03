@@ -9,7 +9,8 @@ plugins {
 // application (engine.app: the window, audio and first scene of a run on the client platform the caller chooses, the file lists over replays
 // and saves), the engine default scenes (engine.app.scene: menu, skirmish setup, game, replay and options) and the lobby parts without widgets
 // (engine.app.lobby: room filter), over the engine modules core, asset, sim, net and client, the Beacon.Link interfaces and channel chat, the
-// mod manifest (with the mod identity it computes, engine.mod.identity) and the translation contract of the mod context.
+// mod manifest (with the mod identity it computes, engine.mod.identity), the catalog reader of the run's release status and the translation
+// contract of the mod context.
 dependencies {
     api project(':sc4j-mod-manifest')
     // The files of a mod that its context gives (ModContext.getFiles(), createMapFolders()).
@@ -21,11 +22,11 @@ dependencies {
     // The Beacon.Link interfaces of ModServices.findBeaconLink() and the channel chat of the community screens.
     api project(':sc4j-beaconlink-api')
     api project(':sc4j-beaconlink-chat')
+    // The release status of ModServices.findReleaseStatus() and the rest of the catalog reader.
+    api project(':sc4j-catalog')
     api project(':sc4j-engine-client')
     api project(':sc4j-translate')
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     testImplementation testFixtures(project(':sc4j-mod-manifest'))
-    // The catalog, the part of the mod API outside this module, whose classes a test mod jar tries to shadow (ModClassLoaderTest).
-    testImplementation project(':sc4j-catalog')
 }

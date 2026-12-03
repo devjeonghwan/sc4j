@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -12,14 +13,15 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, the
  * pointer target and hover a client with its own input procedures asks for without dispatching, the layers routed by query only, the hover of a
- * layer with its own hover test, the routing of a pointer move while a layer holds a press, and the layers in a coordinate space of their own that
- * a renderer draws.
+ * layer with its own hover test, the routing of a pointer move while a layer holds a press, the layers in a coordinate space of their own that
+ * a renderer draws, and the routing of the input method's composition and of file drops.
  */
 final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
@@ -30,6 +32,11 @@ final class UiLayerStackTest {
     private static final float SPACE_LEFT = 100;
     private static final float SPACE_TOP = 50;
     private static final float SPACE_SCALE = 2;
+    private static final int TEXT_LIMIT = 8;
+    /**
+     * A composed Hangul syllable.
+     */
+    private static final @NotNull String COMPOSED = "\uD55C";
 
     /**
      * Counts the cancellations of a drag.
@@ -145,6 +152,33 @@ final class UiLayerStackTest {
             }
 
             return null;
+        }
+    }
+
+    /**
+     * Keeps the files dropped onto it and takes every press on it.
+     */
+    private static final class DropTarget extends Widget {
+        private final @NotNull List<Path> dropped;
+
+        private DropTarget() {
+            this.dropped = new ArrayList<>();
+        }
+
+        @Override
+        public boolean isSolid() {
+            return true;
+        }
+
+        @Override
+        public boolean handleFilesDropped(@NotNull List<Path> files) {
+            this.dropped.addAll(files);
+
+            return true;
+        }
+
+        @Override
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         }
     }
 
@@ -515,5 +549,68 @@ final class UiLayerStackTest {
 
         Assertions.assertEquals(1, dialog.draws);
         Assertions.assertThrows(IllegalArgumentException.class, () -> space.setPlacement(0, 0, 0, 1));
+    }
+
+    @Test
+    void the_composition_reaches_the_focused_text_input_and_a_modal_layer_keeps_only_what_it_shows() {
+        UiLayerStack stack = new UiLayerStack();
+        UiLayer form = new UiLayer("form", Theme.EMPTY, false);
+        TextInput input = new TextInput(TEXT_LIMIT);
+        InputEvent composed = InputEvent.createCompositionChanged(new TextComposition(COMPOSED, 0, 1, 1));
+
+        form.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        input.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
+        form.add(input);
+        stack.push(form);
+
+        Assertions.assertFalse(stack.isTakingText());
+        Assertions.assertFalse(stack.handleInput(composed), "no text input has the focus");
+
+        form.setFocused(input);
+
+        Assertions.assertTrue(stack.isTakingText());
+        Assertions.assertTrue(stack.isPassingKeys());
+        Assertions.assertTrue(stack.handleInput(composed));
+        Assertions.assertEquals(COMPOSED, input.getComposition().getText());
+        Assertions.assertTrue(stack.handleInput(InputEvent.createCompositionCommitted(COMPOSED)));
+        Assertions.assertEquals(COMPOSED, input.getText());
+
+        UiLayer modal = createLayer("modal", 0, 0, true, new ArrayList<>());
+
+        stack.push(modal);
+
+        Assertions.assertFalse(stack.isTakingText(), "the modal layer has no text input");
+        Assertions.assertFalse(stack.isPassingKeys());
+        Assertions.assertFalse(stack.handleInput(composed), "the modal layer shows no composition");
+        Assertions.assertTrue(stack.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.A, 0)), "a modal layer takes every key");
+
+        stack.remove(modal);
+
+        Assertions.assertTrue(stack.handleInput(composed));
+
+        form.setFocused(null);
+
+        Assertions.assertNull(input.getComposition(), "losing the focus forgets the composition");
+        Assertions.assertFalse(stack.isTakingText());
+    }
+
+    @Test
+    void a_file_drop_goes_to_the_widget_under_the_pointer_like_a_press() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        UiLayer screen = createLayer("screen", 0, 0, false, activated);
+        DropTarget target = new DropTarget();
+        List<Path> files = List.of(Path.of("game.rep"));
+
+        target.setBounds(BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE);
+        screen.add(target);
+        stack.push(screen);
+
+        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, BUTTON_SIZE + 1, BUTTON_SIZE + 1)));
+        Assertions.assertEquals(files, target.dropped);
+        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, 1, 1)), "a button takes no drop and is not solid");
+        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, SURFACE_SIZE - 1, SURFACE_SIZE - 1)));
+        Assertions.assertTrue(activated.isEmpty());
+        Assertions.assertSame(screen, stack.findPointerTarget(InputEvent.Type.FILES_DROPPED, BUTTON_SIZE + 1, BUTTON_SIZE + 1).getLayer());
     }
 }

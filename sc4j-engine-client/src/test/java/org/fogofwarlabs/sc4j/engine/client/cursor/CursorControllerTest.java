@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.cursor;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -186,6 +187,11 @@ final class CursorControllerTest {
 
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, GROUND_X, GROUND_Y));
             Assertions.assertEquals(CursorContext.HOVER_FRIEND, pointAt(screen, SCOUT_X, SCOUT_Y), "the local scout");
+
+            Camera camera = screen.getCamera();
+
+            camera.moveTo(camera.getMinimumX(), camera.getMinimumY());
+
             Assertions.assertEquals(CursorContext.NORMAL, pointAt(screen, 0, GROUND_Y), "no scroll past the map's left edge");
             Assertions.assertEquals(CursorContext.SCROLL_RIGHT, pointAt(screen, WIDTH - EDGE, 0), "no scroll past the map's top edge");
             Assertions.assertEquals(CursorContext.SCROLL_DOWN_RIGHT, pointAt(screen, WIDTH - EDGE, HEIGHT - EDGE));

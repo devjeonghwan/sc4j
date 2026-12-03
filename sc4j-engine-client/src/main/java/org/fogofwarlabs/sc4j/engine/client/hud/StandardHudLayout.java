@@ -127,7 +127,7 @@ public final class StandardHudLayout implements HudLayout {
         Widget region = hud.getQueueRegion();
         Widget panel = regionPart != null ? regionPart.getWidget() : null;
 
-        hud.setViewArea(RESOURCE_BAR_HEIGHT, consoleTop);
+        hud.setViewInsets(0, RESOURCE_BAR_HEIGHT, 0, consoleHeight);
 
         if (resources != null) {
             resources.getWidget().setBounds(0, 0, width, RESOURCE_BAR_HEIGHT);
@@ -139,7 +139,6 @@ public final class StandardHudLayout implements HudLayout {
 
         if (minimap != null) {
             minimap.getWidget().setBounds(SECTION_GAP, sectionTop, minimapWidth, minimapHeight);
-            minimap.setViewInsets(RESOURCE_BAR_HEIGHT, consoleHeight);
         }
 
         if (commands != null) {

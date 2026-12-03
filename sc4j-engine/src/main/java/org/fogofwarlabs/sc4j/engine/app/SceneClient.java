@@ -12,6 +12,9 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
+import org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener;
+import org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
@@ -31,6 +34,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
@@ -50,6 +55,12 @@ import java.util.function.LongSupplier;
  * The window input stamps button presses with the client's input clock ({@link #readInputTime}, the Java virtual machine's monotonic clock
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
  * ({@link #getDoublePresses}).
+ * <p>
+ * The client connects the window's input method and file drops to the scenes, so no scene hooks the window: the composition events of the input
+ * method ({@link InputEvent#isCompositionEvent}) go to the layers when one takes text ({@link UiLayerStack#isTakingText}), else to the current
+ * scene when it takes text ({@link ClientScene#isTakingText}) and the layers pass the keys on; a composition that nothing shows is cancelled.
+ * Text input is enabled while a layer or the scene takes text, so keys reach the scenes as plain keys otherwise. Dropped files arrive as one
+ * {@link InputEvent.Type#FILES_DROPPED} event at the pointer, routed like a press.
  * <p>
  * Scenes work in logical units only: each frame makes the interface surface ({@link UiSurface}) of the framebuffer at the client's display scale
  * ({@link #setDisplayScale}), fitted to the logical area the current scene and the open layers need and the engine minimum ({@link
@@ -93,6 +104,45 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
+    /**
+     * Hands the composition events of the window's input method to the client as input events; a changed composition that nothing shows is
+     * cancelled.
+     */
+    private final class CompositionRoute implements TextCompositionListener {
+        /**
+         * Handles composed text that is final: the client hands it on as a {@link InputEvent.Type#COMPOSITION_COMMITTED} event.
+         *
+         * @param text the result text, possibly empty
+         */
+        @Override
+        public void onCompositionCommitted(@NotNull String text) {
+            SceneClient.this.handleInput(InputEvent.createCompositionCommitted(text));
+        }
+
+        /**
+         * Handles a changed composition: the client hands it on as a {@link InputEvent.Type#COMPOSITION_CHANGED} event and cancels a composition
+         * with text that nothing shows.
+         *
+         * @param composition the composition; an empty text ends it
+         */
+        @Override
+        public void onCompositionChanged(@NotNull TextComposition composition) {
+            boolean shown = SceneClient.this.handleInput(InputEvent.createCompositionChanged(composition));
+
+            if (!shown && !composition.getText().isEmpty()) {
+                SceneClient.this.inputMethod.cancelComposition();
+            }
+        }
+
+        /**
+         * Handles a composition the platform could not report: the client hands it on as a {@link InputEvent.Type#COMPOSITION_CANCELED} event.
+         */
+        @Override
+        public void onCompositionCanceled() {
+            SceneClient.this.handleInput(InputEvent.createCompositionCanceled());
+        }
+    }
+
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
@@ -101,6 +151,7 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull Canvas canvas;
     private final @NotNull AudioMixer audio;
     private final @NotNull CursorSurface cursor;
+    private final @NotNull TextInputMethod inputMethod;
 
     private final boolean ownsDisplay;
 
@@ -160,14 +211,15 @@ public final class SceneClient implements AutoCloseable {
     private SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request,
                         @NotNull ClientDisplay display, boolean ownsDisplay,
                         @NotNull GraphicsDevice device, @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
-        this.platform = platform;
-        this.run      = run;
-        this.request  = request;
-        this.display  = display;
-        this.device   = device;
-        this.canvas   = canvas;
-        this.audio    = audio;
-        this.cursor   = cursor;
+        this.platform    = platform;
+        this.run         = run;
+        this.request     = request;
+        this.display     = display;
+        this.device      = device;
+        this.canvas      = canvas;
+        this.audio       = audio;
+        this.cursor      = cursor;
+        this.inputMethod = display.getWindow().getTextInputMethod();
 
         this.ownsDisplay = ownsDisplay;
 
@@ -193,6 +245,9 @@ public final class SceneClient implements AutoCloseable {
         this.applySetting(EngineSettings.MUSIC_VOLUME);
         this.applySetting(EngineSettings.DOUBLE_PRESS_INTERVAL);
         settings.addListener(this.settingsListener);
+
+        this.inputMethod.setListener(new CompositionRoute());
+        display.getWindow().setFileDropListener(this::dropFiles);
     }
 
     /**
@@ -400,7 +455,9 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Hands an input event to the layers, then to the current scene, its pointer position converted from framebuffer pixels to the logical
-     * units of the current frame's surface (unchanged before the first frame).
+     * units of the current frame's surface (unchanged before the first frame). A composition event goes only to what takes text: the layers
+     * when one takes text, else the current scene when it takes text and the layers pass the keys on. Afterwards text input is enabled while a
+     * layer or the scene takes text.
      *
      * @param event the event, its pointer position in framebuffer pixels
      * @return {@code true} if a layer or the scene used the event, {@code false} otherwise
@@ -409,11 +466,15 @@ public final class SceneClient implements AutoCloseable {
         UiSurface current = this.surface;
         InputEvent handed = event;
 
-        if (current != null && !current.isPixelExact() && (event.isPointerEvent() || event.getType() == InputEvent.Type.WHEEL_SCROLLED)) {
+        if (current != null && !current.isPixelExact() && event.hasPosition()) {
             handed = event.createAt(current.toLogicalX(event.getX()), current.toLogicalY(event.getY()));
         }
 
-        return this.layers.handleInput(handed) || this.scenes.handleInput(handed);
+        boolean used = handed.isCompositionEvent() ? this.routeComposition(handed) : this.routeEvent(handed);
+
+        this.updateTextInput();
+
+        return used;
     }
 
     /**
@@ -443,6 +504,7 @@ public final class SceneClient implements AutoCloseable {
 
         this.music.update(time);
         this.scenes.update(time);
+        this.updateTextInput();
 
         if (this.frameSkipped && !this.quitRequested) {
             this.saveChangedSettings();
@@ -474,6 +536,40 @@ public final class SceneClient implements AutoCloseable {
 
         this.drawFrame(current);
         window.present();
+    }
+
+    private boolean routeEvent(@NotNull InputEvent event) {
+        return this.layers.handleInput(event) || this.scenes.handleInput(event);
+    }
+
+    private boolean routeComposition(@NotNull InputEvent event) {
+        if (this.layers.isTakingText()) {
+            return this.layers.handleInput(event);
+        }
+
+        return this.layers.isPassingKeys() && this.isSceneTakingText() && this.scenes.handleInput(event);
+    }
+
+    private boolean isSceneTakingText() {
+        ClientScene scene = this.scenes.getScene();
+
+        return scene != null && scene.isTakingText();
+    }
+
+    private void updateTextInput() {
+        boolean takingText = this.layers.isTakingText() || this.layers.isPassingKeys() && this.isSceneTakingText();
+
+        if (takingText != this.inputMethod.isEnabled()) {
+            this.inputMethod.setEnabled(takingText);
+        }
+    }
+
+    private void dropFiles(@NotNull List<Path> files) {
+        HostWindow window = this.display.getWindow();
+        float x = (float) (window.getPointerX() * window.getFramebufferWidth() / Math.max(window.getWidth(), 1));
+        float y = (float) (window.getPointerY() * window.getFramebufferHeight() / Math.max(window.getHeight(), 1));
+
+        this.handleInput(InputEvent.createFilesDropped(files, x, y));
     }
 
     private @NotNull UiSurface placeSurface(int framebufferWidth, int framebufferHeight) {
@@ -548,12 +644,18 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: closes the layers, then every scene, then stops the music and closes its player, stops following the run's settings
-     * and closes an offscreen display the client made.
+     * Disposes resources: stops taking the window's file drops and composition events and disables text input, so none reaches a closing scene,
+     * then closes the layers, then every scene, then stops the music and closes its player, stops following the run's settings, and closes an
+     * offscreen display the client made.
      */
     @Override
     public void close() {
+        HostWindow window = this.display.getWindow();
+
         IgnoreException.execute(
+                () -> window.setFileDropListener(null),
+                () -> this.inputMethod.setListener(null),
+                () -> this.inputMethod.setEnabled(false),
                 this.layers::close,
                 this.scenes::close,
                 this.music::close,

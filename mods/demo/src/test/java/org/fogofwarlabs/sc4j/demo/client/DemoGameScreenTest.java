@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.*;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -137,6 +138,13 @@ final class DemoGameScreenTest {
         Assertions.assertNotNull(gameScene.getScreen());
 
         return gameScene;
+    }
+
+    /**
+     * Finds the key a player presses for a hotkey on a US layout: the demo's train and build hotkeys are characters.
+     */
+    private static @Nullable Key findKey(@Nullable Hotkey hotkey) {
+        return hotkey != null ? hotkey.findDefaultKey() : null;
     }
 
     private static @NotNull Unit findTownHall(@NotNull Game game, @NotNull GameView view, @NotNull Player owner) {
@@ -308,7 +316,7 @@ final class DemoGameScreenTest {
             DemoHudAssert.assertOrderedSelection(engineScreen).select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Key train = DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getHotkey();
+            Key train = findKey(DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getHotkey());
 
             Assertions.assertNotNull(train, "the town hall's first button trains a unit");
 
@@ -376,7 +384,7 @@ final class DemoGameScreenTest {
             DemoHudAssert.assertOrderedSelection(engineScreen).select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Key train = DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getHotkey();
+            Key train = findKey(DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getHotkey());
 
             Assertions.assertNotNull(train, "the town hall's first button trains a unit");
 
@@ -457,7 +465,7 @@ final class DemoGameScreenTest {
                                               .findFirst()
                                               .orElseThrow();
             float[] point = findButtonPoint(DemoHudAssert.assertCommandCard(engineScreen.getHud()), build);
-            Key hotkey = build.getHotkey();
+            Key hotkey = findKey(build.getHotkey());
 
             Assertions.assertNotNull(hotkey, "the build button has a hotkey");
 
@@ -553,7 +561,7 @@ final class DemoGameScreenTest {
             DemoHudAssert.assertOrderedSelection(engineScreen).select(townHall);
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Key train = DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getHotkey();
+            Key train = findKey(DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getHotkey());
 
             Assertions.assertNotNull(train, "the town hall's first button trains a unit");
             scenario.press(train);
@@ -617,7 +625,7 @@ final class DemoGameScreenTest {
                                               .filter(button -> button.getAction() instanceof ConstructAction)
                                               .findFirst()
                                               .orElseThrow();
-            Key hotkey = build.getHotkey();
+            Key hotkey = findKey(build.getHotkey());
 
             Assertions.assertNotNull(hotkey, "the build button has a hotkey");
             scenario.press(hotkey);

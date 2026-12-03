@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBinding;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.Container;
 import org.fogofwarlabs.sc4j.engine.client.ui.GridLayout;
+import org.fogofwarlabs.sc4j.engine.client.ui.Layout;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
@@ -29,23 +30,105 @@ import java.util.List;
 
 /**
  * Shows the command buttons of the selection in a HUD rectangle: the engine default command display ({@link CommandDisplay}). The buttons are toolkit
- * {@link Button}s in a {@link GridLayout} of a column and row count ({@link #setGrid}, from the HUD layout), filled row by row, in the theme's
+ * {@link Button}s in the cells of a {@link GridLayout} of a column and row count ({@link #setGrid}, from the HUD layout): a button that names
+ * its cell ({@link CommandButton#hasCell}) shows there, the others take the free cells row by row, and the cells left stay empty; in the theme's
  * {@link HudStyles#BUTTON} boxes on the card's {@link HudStyles#COMMAND_CARD} box; each shows its icon from the theme's {@link IconCatalog}
  * ({@link HudStyles#ICONS}, {@link CommandButton#findIcon}), else its label. The hovered button shows a {@link Tooltip} over the card's top edge,
  * above the button: its label, the cost of its action ({@link CommandAction#getCost}, {@link CommandAction#getCapacityCost}) and, while the action is
  * refused ({@link CommandAction#findRefusal}), why, or else what its result will wait for ({@link CommandAction#findWarning}), in the engine texts of
  * the run's locale ({@link HudTexts}).
  * <p>
- * A left press on a button runs its action through the {@link CommandIssuer} (Shift held queues it), the same as its hotkey, which
- * {@link #setButtons} binds in the issuer's key bindings; the issuer refuses a refused action. The card binds the activation of its
- * buttons through the {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController} of each layer it joins, so the layer's other bindings hear
- * the presses too.
- * The pending targeted action's button is latched (drawn pressed), a refused action's button and every button while nothing is selected are
- * unavailable (drawn disabled). Hotkeys work but are not shown.
+ * A left press on a button runs its action through the {@link CommandIssuer} (Shift held queues it), the same as its {@link Hotkey}, which
+ * {@link #setButtons} binds in the issuer's key bindings; the issuer refuses a refused action, and a disabled button
+ * ({@link CommandButton#isEnabled}) neither runs nor binds its hotkey. The card binds the activation of its buttons through the
+ * {@link org.fogofwarlabs.sc4j.engine.client.ui.LayerController} of each layer it joins, so the layer's other bindings hear the presses too. The
+ * pending targeted action's button is latched (drawn pressed), a disabled button, a refused action's button and every button while nothing is
+ * selected are unavailable (drawn disabled). Hotkeys work but are not shown.
  */
 public final class CommandCard extends Container implements CommandDisplay {
     private static final float PADDING = 6;
     private static final float BUTTON_GAP = 4;
+
+    /**
+     * Places each button's widget in its cell of the card's grid; a widget without a cell of the grid, while the buttons change, gets no room.
+     */
+    private final class CellLayout implements Layout {
+        /**
+         * Sets the bounds of the card's buttons to their cells.
+         *
+         * @param container the card
+         */
+        @Override
+        public void arrange(@NotNull Container container) {
+            List<Widget> children = container.getChildren();
+            GridLayout shown = CommandCard.this.grid;
+            int[] placed = CommandCard.this.cells;
+
+            for (int index = 0; index < children.size(); index++) {
+                Widget child = children.get(index);
+                int cell = index < placed.length ? placed[index] : -1;
+
+                if (cell < 0 || cell >= shown.getCellCount()) {
+                    child.setBounds(0, 0, 0, 0);
+
+                    continue;
+                }
+
+                shown.place(container, child, cell % shown.getColumns(), cell / shown.getColumns());
+            }
+        }
+    }
+
+    /**
+     * Finds the cell of each button in a grid: a button that names its cell takes it, the others take the free cells row by row in their order.
+     *
+     * @return the cell index (row times the columns plus the column) of each button, or {@code null} if the buttons do not fit the grid
+     */
+    private static int @Nullable [] findCells(@NotNull List<@NotNull CommandButton> buttons, @NotNull GridLayout grid) {
+        int[] cells = new int[buttons.size()];
+        boolean[] taken = new boolean[grid.getCellCount()];
+        int next = 0;
+
+        for (int index = 0; index < buttons.size(); index++) {
+            CommandButton button = buttons.get(index);
+
+            if (!button.hasCell()) {
+                continue;
+            }
+
+            if (button.getColumn() >= grid.getColumns() || button.getRow() >= grid.getRows()) {
+                return null;
+            }
+
+            int cell = button.getRow() * grid.getColumns() + button.getColumn();
+
+            if (taken[cell]) {
+                return null;
+            }
+
+            taken[cell]  = true;
+            cells[index] = cell;
+        }
+
+        for (int index = 0; index < buttons.size(); index++) {
+            if (buttons.get(index).hasCell()) {
+                continue;
+            }
+
+            while (next < taken.length && taken[next]) {
+                next++;
+            }
+
+            if (next >= taken.length) {
+                return null;
+            }
+
+            taken[next]  = true;
+            cells[index] = next;
+        }
+
+        return cells;
+    }
 
     private final @NotNull CommandIssuer issuer;
     private final @NotNull ContentNames names;
@@ -56,6 +139,7 @@ public final class CommandCard extends Container implements CommandDisplay {
     private final @NotNull Tooltip tooltip;
 
     private @NotNull GridLayout grid;
+    private int @NotNull [] cells;
 
     /**
      * Creates a {@link CommandCard} instance without buttons.
@@ -78,9 +162,10 @@ public final class CommandCard extends Container implements CommandDisplay {
         this.costText = new StringBuilder();
         this.tooltip  = new Tooltip(font);
 
-        this.grid = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
+        this.grid  = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
+        this.cells = new int[0];
 
-        this.setLayout(this.grid);
+        this.setLayout(new CellLayout());
     }
 
     /**
@@ -92,7 +177,7 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * @return a copy of the shown buttons in grid order
+     * @return a copy of the shown buttons in the order they were set
      */
     @Override
     public @NotNull List<@NotNull CommandButton> getButtons() {
@@ -100,17 +185,20 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * Sets the buttons, at most the grid's cells: removes the hotkey bindings of the replaced buttons that still bind their actions, binds each
-     * new hotkey without modifiers to its action in the issuer's key bindings, and builds a toolkit button for each, bound through the
-     * card's layer while the card is in one.
+     * Sets the buttons: a button that names its cell shows there, the others take the free cells row by row. Removes the hotkey bindings of the
+     * replaced buttons that still bind their actions, binds the hotkey of each enabled new button to its action in the issuer's key bindings,
+     * and builds a toolkit button for each, bound through the card's layer while the card is in one.
      *
-     * @param buttons the buttons in grid order
-     * @throws IllegalArgumentException if there are more buttons than cells
+     * @param buttons the buttons; the ones without a cell in the order they take the free cells
+     * @throws IllegalArgumentException if the buttons do not fit the grid: more buttons than cells, a cell outside the grid or two buttons in one
+     *                                  cell
      */
     @Override
     public void setButtons(@NotNull List<@NotNull CommandButton> buttons) {
-        if (buttons.size() > this.grid.getCellCount()) {
-            throw Exceptions.newIllegalArgumentException("{0} buttons do not fit a {1}x{2} command card",
+        int[] placed = findCells(buttons, this.grid);
+
+        if (placed == null) {
+            throw Exceptions.newIllegalArgumentException("{0} buttons do not fit the cells of a {1}x{2} command card",
                                                          buttons.size(), this.grid.getColumns(), this.grid.getRows());
         }
 
@@ -118,11 +206,11 @@ public final class CommandCard extends Container implements CommandDisplay {
         UiLayer layer = this.getLayer();
 
         for (CommandButton replaced : this.buttons) {
-            Key hotkey = replaced.getHotkey();
-            KeyBinding<CommandAction> binding = hotkey != null ? bindings.find(hotkey, 0, false) : null;
+            Hotkey hotkey = replaced.getHotkey();
+            KeyBinding<CommandAction> binding = hotkey != null ? bindings.find(hotkey) : null;
 
             if (hotkey != null && binding != null && binding.getAction() == replaced.getAction()) {
-                bindings.unbind(hotkey, 0);
+                bindings.unbind(hotkey);
             }
         }
 
@@ -130,12 +218,14 @@ public final class CommandCard extends Container implements CommandDisplay {
         this.buttons.addAll(buttons);
         this.removeAll();
 
+        this.cells = placed;
+
         for (CommandButton button : buttons) {
-            Key hotkey = button.getHotkey();
+            Hotkey hotkey = button.getHotkey();
             Button widget = new Button(button.getLabel());
 
-            if (hotkey != null) {
-                bindings.bind(hotkey, 0, button.getAction(), false);
+            if (hotkey != null && button.isEnabled()) {
+                bindings.bind(hotkey, button.getAction(), false);
             }
 
             widget.setStyleKey(HudStyles.BUTTON);
@@ -157,7 +247,8 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * Sets the grid of the buttons, for example from the HUD layout; the buttons of a smaller grid are dropped.
+     * Sets the grid of the buttons, for example from the HUD layout: the buttons keep their cells in the new grid, or are all dropped if they do
+     * not all fit it.
      *
      * @param columns the number of button columns
      * @param rows    the number of button rows
@@ -169,10 +260,15 @@ public final class CommandCard extends Container implements CommandDisplay {
             return;
         }
 
-        this.grid = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
-        this.setLayout(this.grid);
+        GridLayout resized = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
+        int[] placed = findCells(this.buttons, resized);
 
-        if (this.buttons.size() > this.grid.getCellCount()) {
+        this.grid = resized;
+
+        if (placed != null) {
+            this.cells = placed;
+            this.arrange();
+        } else {
             this.setButtons(List.of());
         }
     }
@@ -207,7 +303,7 @@ public final class CommandCard extends Container implements CommandDisplay {
 
     /**
      * Draws the widget itself: the card's box, and brings each button's state up to date (icon, latched while its targeted action waits,
-     * unavailable while refused or while nothing is selected); the buttons draw over it.
+     * unavailable while disabled, refused or while nothing is selected); the buttons draw over it.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -229,7 +325,7 @@ public final class CommandCard extends Container implements CommandDisplay {
 
             widget.setIcon(button.findIcon(icons));
             widget.setLatched(this.issuer.getPendingAction() == action);
-            widget.setAvailable(selected && action.findRefusal(this.issuer) == null);
+            widget.setAvailable(selected && button.isEnabled() && action.findRefusal(this.issuer) == null);
         }
     }
 
@@ -301,7 +397,7 @@ public final class CommandCard extends Container implements CommandDisplay {
         int index = this.getChildren().indexOf(widget);
         UiLayer layer = this.getLayer();
 
-        if (index < 0 || layer == null) {
+        if (index < 0 || layer == null || !this.buttons.get(index).isEnabled()) {
             return;
         }
 

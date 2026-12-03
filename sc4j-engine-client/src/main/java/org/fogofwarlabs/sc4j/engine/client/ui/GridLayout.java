@@ -67,8 +67,6 @@ public final class GridLayout implements Layout {
     @Override
     public void arrange(@NotNull Container container) {
         List<Widget> children = container.getChildren();
-        float cellWidth = Math.max((container.getWidth() - 2 * this.padding - (this.columns - 1) * this.gap) / this.columns, 0);
-        float cellHeight = Math.max((container.getHeight() - 2 * this.padding - (this.rows - 1) * this.gap) / this.rows, 0);
 
         for (int index = 0; index < children.size(); index++) {
             Widget child = children.get(index);
@@ -79,10 +77,28 @@ public final class GridLayout implements Layout {
                 continue;
             }
 
-            float x = this.padding + index % this.columns * (cellWidth + this.gap);
-            float y = this.padding + (float) (index / this.columns) * (cellHeight + this.gap);
-
-            child.setBounds(x, y, cellWidth, cellHeight);
+            this.place(container, child, index % this.columns, index / this.columns);
         }
+    }
+
+    /**
+     * Sets the bounds of a widget to one cell of the grid of a container, for a layout that places its children in cells of its choice, with
+     * cells left empty.
+     *
+     * @param container the container whose inside the grid splits
+     * @param child     the widget, a child of the container
+     * @param column    the column of the cell from {@code 0}
+     * @param row       the row of the cell from {@code 0}
+     * @throws IllegalArgumentException if the cell is outside the grid
+     */
+    public void place(@NotNull Container container, @NotNull Widget child, int column, int row) {
+        if (column < 0 || column >= this.columns || row < 0 || row >= this.rows) {
+            throw Exceptions.newIllegalArgumentException("Cell {0}, {1} is outside the {2}x{3} grid", column, row, this.columns, this.rows);
+        }
+
+        float cellWidth = Math.max((container.getWidth() - 2 * this.padding - (this.columns - 1) * this.gap) / this.columns, 0);
+        float cellHeight = Math.max((container.getHeight() - 2 * this.padding - (this.rows - 1) * this.gap) / this.rows, 0);
+
+        child.setBounds(this.padding + column * (cellWidth + this.gap), this.padding + row * (cellHeight + this.gap), cellWidth, cellHeight);
     }
 }

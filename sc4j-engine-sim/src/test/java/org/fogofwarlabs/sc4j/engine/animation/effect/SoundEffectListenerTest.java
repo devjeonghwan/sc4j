@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
@@ -19,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the sound effect listener: it submits each sound of a tick to the simulation's effect journal, which plays it once also when a restore runs
- * the tick again, and clears the sounds after each tick and on a restore.
+ * Tests the sound effect listener: it submits each sound of a tick with its source entity to the simulation's effect journal, which plays it once
+ * also when a restore runs the tick again, and clears the sounds after each tick and on a restore.
  */
 final class SoundEffectListenerTest {
     private static final int CALL_STACK_CAPACITY = 1;
@@ -36,14 +38,19 @@ final class SoundEffectListenerTest {
         Simulation simulation = new Simulation(scenario.getGame());
         TickEffects journal = simulation.getEffects();
         List<String> played = new ArrayList<>();
+        List<Entity> sources = new ArrayList<>();
         StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
+        Unit unit = scenario.spawnUnit(UNIT_X, UNIT_Y);
 
-        scenario.spawnUnit(UNIT_X, UNIT_Y);
-        simulation.addTickListener(new SoundEffectListener(journal, (sound, x, y) -> played.add(sound.getId().getName() + " " + x + " " + y)));
+        simulation.addTickListener(new SoundEffectListener(journal, (source, sound, x, y) -> {
+            sources.add(source);
+            played.add(sound.getId().getName() + " " + x + " " + y);
+        }));
         snapshot.capture(scenario.getGame());
         simulation.tick();
 
         Assertions.assertEquals(List.of("click " + UNIT_X + " " + UNIT_Y), played);
+        Assertions.assertEquals(List.of(unit), sources, "the player gets the entity whose animation made the sound");
         Assertions.assertEquals(0, sounds.getCount());
 
         simulation.restore(snapshot);
@@ -62,7 +69,7 @@ final class SoundEffectListenerTest {
         StandardSoundEffects sounds = new StandardSoundEffects();
         AnimationScenario scenario = createScenario(sounds);
         Simulation simulation = new Simulation(scenario.getGame());
-        SoundEffectListener listener = new SoundEffectListener(simulation.getEffects(), (sound, x, y) -> Assertions.fail("played " + sound));
+        SoundEffectListener listener = new SoundEffectListener(simulation.getEffects(), (source, sound, x, y) -> Assertions.fail("played " + sound));
 
         scenario.spawnUnit(UNIT_X, UNIT_Y);
         simulation.tick();

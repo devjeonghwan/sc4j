@@ -50,8 +50,9 @@ import java.util.*;
  * <li>{@link Mod#load} with the {@link ModContext} of the run;</li>
  * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options from its options file and
  * compute the mod identity;</li>
- * <li>create the mod's replay and save formats with the identity and the run's Beacon.Link
- * ({@link ModHostOptions#getBeaconLinkFactory()}), and hand everything to the {@link ModRun}.</li>
+ * <li>create the mod's replay and save formats with the identity and the run's services: its Beacon.Link
+ * ({@link ModHostOptions#getBeaconLinkFactory()}) and its release status ({@link ModHostOptions#getReleaseStatus()}), and hand everything
+ * to the {@link ModRun}.</li>
  * </ol>
  * Then the caller asks for a launch ({@link #launch}: a headless task, or the run's client on the engine's {@link ClientShell}) or a tool
  * ({@link #runTool}), and {@link #close} shuts down in the reverse order of the boot. A failed boot releases what it opened before it throws.
@@ -155,7 +156,7 @@ public final class ModHost implements AutoCloseable {
 
         ModHostOptions.BeaconLinkFactory beaconLinkFactory = options.getBeaconLinkFactory();
         BeaconLink beaconLink = beaconLinkFactory == null ? null : beaconLinkFactory.create(identity);
-        ModServices services = new ModServices.Builder().setBeaconLink(beaconLink).build();
+        ModServices services = new ModServices.Builder().setBeaconLink(beaconLink).setReleaseStatus(options.getReleaseStatus()).build();
         ModRun run = new ModRun(context, identity, gameDefinition, games, registration.getResourceProvider(), replayFormats, saveFormats,
                                 optionValues, settingsStore, optionsFile, services);
 

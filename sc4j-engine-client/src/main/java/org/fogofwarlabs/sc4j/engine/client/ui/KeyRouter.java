@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,8 +11,8 @@ import java.util.List;
 /**
  * Routes the keys and typed characters of a {@link UiLayer} and keeps its focus: keys and characters go to the focused widget first; Tab moves
  * the focus through the focusable widgets in drawing order; Enter activates the focused widget, else the default widget; Escape activates the
- * cancel widget, else reports a cancel; a typed hotkey ({@link TextWidget#findHotkey}) activates the first shown, enabled widget with it.
- * Activations and cancels go to the layer's {@link LayerController}.
+ * cancel widget, else reports a cancel; a typed hotkey ({@link TextWidget#findHotkey}) activates the first shown, enabled widget with it. The
+ * events of the input method's composition go to the focused widget only. Activations and cancels go to the layer's {@link LayerController}.
  */
 final class KeyRouter {
     private final @NotNull UiLayer layer;
@@ -33,6 +35,15 @@ final class KeyRouter {
      */
     @Nullable Widget getFocused() {
         return this.focused;
+    }
+
+    /**
+     * @return {@code true} if the focused widget is shown, enabled and edits text ({@link Widget#isTextInput}), {@code false} otherwise
+     */
+    boolean isTakingText() {
+        Widget current = this.focused;
+
+        return current != null && current.isInteractive() && current.isTextInput();
     }
 
     /**
@@ -130,6 +141,28 @@ final class KeyRouter {
         }
 
         return false;
+    }
+
+    /**
+     * Takes an event of the input method's composition: the focused widget only.
+     *
+     * @param event the change, commit or cancel of the composition
+     * @return {@code true} if the focused widget used the event, {@code false} otherwise
+     */
+    boolean handleComposition(@NotNull InputEvent event) {
+        Widget current = this.focused;
+        TextComposition composition = event.getComposition();
+
+        if (current == null || !current.isInteractive()) {
+            return false;
+        }
+
+        return switch (event.getType()) {
+            case COMPOSITION_CHANGED -> composition != null && current.handleCompositionChanged(composition);
+            case COMPOSITION_COMMITTED -> current.handleCompositionCommitted(event.getText());
+            case COMPOSITION_CANCELED -> current.handleCompositionCanceled();
+            default -> false;
+        };
     }
 
     private boolean enter() {

@@ -10,8 +10,10 @@ import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.command.ResearchAction;
 import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
@@ -78,7 +80,8 @@ import java.util.Locale;
  * queue is full is refused with the reason; the issuer runs no refused action and reports the refusal. A producer shows the rally button,
  * whose command sets the rally point the unit view reads; a worker shows none. Order buttons find their icons by their order type and
  * production buttons by the made unit type. A unit the rules let research shows a button per tech and upgrade, refused while the player cannot
- * pay, and the upgrade's button costs its next level.
+ * pay, and the upgrade's button costs its next level. A content button whose hotkey an earlier button uses as the game screen's bindings compare
+ * it (a character as its US key, Shift aside) shows without hotkey.
  */
 final class StandardCommandCardSourceTest {
     private static final int ORDER_ID = 0;
@@ -99,6 +102,8 @@ final class StandardCommandCardSourceTest {
     private static final @NotNull String CANCEL_LABEL = "Cancel";
     private static final @NotNull String BARRACKS_LABEL = "barracks";
     private static final @NotNull String KEEPER_LABEL = "keeper";
+    private static final @NotNull String KEEP_LABEL = "keep";
+    private static final @NotNull String GRANARY_LABEL = "granary";
     private static final @NotNull String MOVE_LABEL = "Move";
     private static final @NotNull String PATROL_LABEL = "Patrol";
     private static final int QUEUE_CAPACITY = 5;
@@ -323,8 +328,8 @@ final class StandardCommandCardSourceTest {
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
         Picture picture = new Picture(1, 1, PixelLayer.ofRgba(new int[]{OPAQUE_YELLOW}));
-        List<OrderButton> orderButtons = List.of(new OrderButton(content.getMove(), MOVE_LABEL, Key.M, true),
-                                                 new OrderButton(content.getPatrol(), PATROL_LABEL, Key.P, true));
+        List<OrderButton> orderButtons = List.of(new OrderButton(content.getMove(), MOVE_LABEL, Hotkey.of(Key.M), true),
+                                                 new OrderButton(content.getPatrol(), PATROL_LABEL, Hotkey.of(Key.P), true));
         StandardCommandCardSource source = createBuilder(game).setOrderButtons(orderButtons).build();
 
         Assertions.assertNotNull(player);
@@ -356,6 +361,35 @@ final class StandardCommandCardSourceTest {
             Assertions.assertThrows(IllegalStateException.class, () -> IconCatalog.createEmpty().put(HudIcons.UNIT, content.getKeeper(), picture),
                                     "a catalog without renderer takes no pictures");
         }
+    }
+
+    @Test
+    void a_content_button_drops_a_hotkey_an_earlier_button_binds_as_the_screen_compares_it() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        SkirmishScenario content = skirmish.getScenario();
+        Game game = skirmish.getSession().getGame();
+        Player player = skirmish.getSession().getLocalPlayer();
+        Hotkey granaryHotkey = Hotkey.of(Key.G, KeyModifier.SHIFT.getMask());
+        CommandHotkeys hotkeys = new CommandHotkeys();
+        OrderButton move = new OrderButton(content.getMove(), MOVE_LABEL, Hotkey.of(Key.M), true);
+        StandardCommandCardSource source = createBuilder(game).setOrderButtons(List.of(move)).setHotkeys(hotkeys).build();
+
+        Assertions.assertNotNull(player);
+
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(worker);
+
+        hotkeys.setHotkey(content.getKeep(), Hotkey.ofCharacter('m', 0));
+        hotkeys.setHotkey(content.getGranary(), granaryHotkey);
+        hotkeys.setHotkey(content.getBarracks(), Hotkey.of(Key.G));
+
+        List<CommandButton> buttons = source.createButtons(player, List.of(worker), CARD_CELLS);
+
+        Assertions.assertEquals(Hotkey.of(Key.M), findButton(buttons, MOVE_LABEL).getHotkey());
+        Assertions.assertNull(findButton(buttons, KEEP_LABEL).getHotkey(), "the character the move key types is taken");
+        Assertions.assertEquals(granaryHotkey, findButton(buttons, GRANARY_LABEL).getHotkey());
+        Assertions.assertNull(findButton(buttons, BARRACKS_LABEL).getHotkey(), "the screen's bindings ignore Shift");
     }
 
     @Test

@@ -428,6 +428,16 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
+     * Returns whether an edit control of the scene has the focus.
+     *
+     * @return {@code true} if a text input of the list's layer has the focus, {@code false} otherwise
+     */
+    @Override
+    public boolean isTakingText() {
+        return this.layer.isTakingText();
+    }
+
+    /**
      * Closes the scene: releases what it holds. The dialog holds nothing to release.
      */
     @Override

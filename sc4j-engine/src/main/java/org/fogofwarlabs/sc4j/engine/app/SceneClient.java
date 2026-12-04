@@ -726,7 +726,7 @@ public final class SceneClient implements AutoCloseable {
             return this.layers.handleInput(event);
         }
 
-        return this.layers.isPassingKeys() && this.isSceneTakingText() && this.scenes.handleInput(event);
+        return !this.layers.hasModal() && this.isSceneTakingText() && this.scenes.handleInput(event);
     }
 
     private boolean isSceneTakingText() {
@@ -736,7 +736,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     private void updateTextInput() {
-        boolean takingText = this.layers.isTakingText() || this.layers.isPassingKeys() && this.isSceneTakingText();
+        boolean takingText = this.layers.isTakingText() || !this.layers.hasModal() && this.isSceneTakingText();
 
         if (takingText != this.inputMethod.isEnabled()) {
             this.inputMethod.setEnabled(takingText);

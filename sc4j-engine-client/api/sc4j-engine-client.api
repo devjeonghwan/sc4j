@@ -3035,6 +3035,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiKey extends java.lan
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwarlabs.sc4j.engine.client.ui.Container {
   protected boolean isFocusedOnPress(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
+  protected final org.fogofwarlabs.sc4j.engine.client.ui.Widget pressAt(float, float);
+  protected final org.fogofwarlabs.sc4j.engine.client.ui.Widget release(float, float);
+  protected final void drag(float, float);
+  protected final void press(org.fogofwarlabs.sc4j.engine.client.ui.Widget, float, float);
   protected void handleHeldMove(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean handleCharacter(int);
   public boolean handleComposition(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
@@ -3045,7 +3049,6 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final <T extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> T replaceWidget(org.fogofwarlabs.sc4j.engine.client.ui.Widget, T);
   public final boolean focusNext();
   public final boolean hasPressedWidget();
-  public final boolean isDispatched();
   public final boolean isHoveringWhilePressed();
   public final boolean isModal();
   public final boolean takesPointerAt(float, float);
@@ -3062,14 +3065,9 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getFocused();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getHovered();
   public final org.fogofwarlabs.sc4j.engine.client.ui.Widget getPressed();
-  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget pressAt(float, float);
-  public final org.fogofwarlabs.sc4j.engine.client.ui.Widget release(float, float);
   public final org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme getTheme();
   public final void cancelPress();
-  public final void drag(float, float);
   public final void place(float, float);
-  public final void press(org.fogofwarlabs.sc4j.engine.client.ui.Widget, float, float);
-  public final void setDispatched(boolean);
   public final void setFocused(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void setHovered(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public final void setHoveringWhilePressed(boolean);
@@ -3107,31 +3105,20 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack {
   public boolean contains(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean hasModal();
-  public boolean isPassingKeys();
   public boolean isTakingText();
   public boolean remove(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   public int getMinimumHeight();
   public int getMinimumWidth();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.UiLayer> getLayers();
   public org.fogofwarlabs.sc4j.engine.client.input.PointerCapture getPointerCapture();
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer findPressHolder();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getModal();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getTop();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack();
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget findPointerTarget(org.fogofwarlabs.sc4j.engine.client.input.InputEvent$Type, float, float);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.UiSpace);
-  public void hover(org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget);
   public void place(float, float);
   public void push(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget {
-  public float getX();
-  public float getY();
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
-  public org.fogofwarlabs.sc4j.engine.client.ui.Widget findWidget();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.ui.UiSpace {

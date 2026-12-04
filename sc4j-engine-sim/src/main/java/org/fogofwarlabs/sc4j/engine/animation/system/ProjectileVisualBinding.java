@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +17,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Binds the projectiles to the animation system, the engine default: a projectile shows the visual of the motion profile it flies with
  * ({@link MotionProperties#VISUAL}) and plays {@link AnimationKind#IDLE} for its whole flight. A game without projectile system has no
- * projectile with a visual.
+ * projectile with a visual, and neither has a game whose projectile system keeps its own motion model and gives no engine motion state
+ * ({@link ProjectileSystem#getMotionState()}).
  */
 public final class ProjectileVisualBinding implements VisualBinding<Projectile> {
     private @Nullable TypeTable<MotionProfile> motionProfiles;
@@ -58,7 +60,8 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
      * Returns the visual of the projectile's motion profile.
      *
      * @param projectile the allocated projectile
-     * @return the visual type, or {@code null} for a projectile without motion profile or without visual
+     * @return the visual type, or {@code null} for a projectile without motion profile or without visual, or of a projectile system without
+     *         engine motion state
      * @throws IllegalStateException if the binding is not attached
      */
     @Override
@@ -70,7 +73,13 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
             throw Exceptions.newIllegalStateException("The projectile visual binding is not attached.");
         }
 
-        MotionProfile motionProfile = attachedProjectiles.getMotionState().getMotionProfile(projectile);
+        MotionState motion = attachedProjectiles.getMotionState();
+
+        if (motion == null) {
+            return null;
+        }
+
+        MotionProfile motionProfile = motion.getMotionProfile(projectile);
 
         return motionProfile != null ? attachedMotionProfiles.get(MotionProperties.VISUAL, motionProfile) : null;
     }

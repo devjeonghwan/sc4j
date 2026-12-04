@@ -390,6 +390,9 @@ public final class StandardGameView implements GameView {
     /**
      * Returns the projectiles in flight in pool order, for their pictures: the views of their pool slots, created on first use. The views follow
      * the capacity of a growing projectile pool.
+     * <p>
+     * The projectiles of a projectile system that gives no engine motion state ({@link ProjectileSystem#getMotionState()} is {@code null}), one
+     * that keeps its own motion model or flies no projectiles, have no views here.
      *
      * @return the projectiles at the time of the call, a read-only list the next call refills
      */

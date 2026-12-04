@@ -23,6 +23,11 @@ import org.jetbrains.annotations.Nullable;
  * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
  * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
  * implementation where its sequence needs it.
+ * <p>
+ * A game whose projectiles move by a motion model of its own implements the interface over it and gives no engine motion state
+ * ({@link #getMotionState()} is {@code null}). The engine parts that read the motion state then leave its projectiles to the game: the
+ * projectile visual binding gives them no visual, the standard movement effects move none of them, and a client view that reads the motion
+ * state shows none.
  */
 public interface ProjectileSystem extends GameSystem {
     /**
@@ -41,8 +46,8 @@ public interface ProjectileSystem extends GameSystem {
     int getActiveCount();
 
     /**
-     * @return the motion state of the projectiles, with the direction resolution of this system, or {@code null} if the system flies no
-     *         projectiles
+     * @return the motion state of the projectiles, with the direction resolution of this system, or {@code null} for a system that gives no
+     *         engine motion state: one that keeps its own motion model, or one that flies no projectiles
      */
     @Nullable MotionState getMotionState();
 

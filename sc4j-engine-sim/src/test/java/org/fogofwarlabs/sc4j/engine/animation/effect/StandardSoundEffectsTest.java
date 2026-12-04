@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation.effect;
 
+import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
@@ -16,7 +17,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the standard sound effects: the sounds the animations of the current tick play, each with its source entity and the source's position.
+ * Tests the standard sound effects: the sounds the animations of the current tick play, each with its source entity, the source's position and
+ * the values the value taker takes when the sound is raised.
  */
 final class StandardSoundEffectsTest {
     private static final int CALL_STACK_CAPACITY = 1;
@@ -30,10 +32,7 @@ final class StandardSoundEffectsTest {
     @Test
     void play_sound_should_keep_the_sounds_of_the_current_tick_with_source_and_position() {
         StandardSoundEffects sounds = new StandardSoundEffects();
-        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, sounds).build();
-        AnimationScenario scenario = new AnimationScenario(AnimationScenario.createProgram(List.of(new PlaySound(CLICK), new PlaySound(BELL),
-                                                                                                   new Wait(1), new Jump(0))),
-                                                           services, CALL_STACK_CAPACITY);
+        AnimationScenario scenario = createScenario(sounds);
         Simulation simulation = new Simulation(scenario.getGame());
         Unit first = scenario.spawnUnit(FIRST_X, FIRST_Y);
         Unit second = scenario.spawnUnit(SECOND_X, SECOND_Y);
@@ -50,6 +49,7 @@ final class StandardSoundEffectsTest {
         Assertions.assertSame(second, sounds.getSource(2));
         Assertions.assertEquals(SECOND_X, sounds.getX(3));
         Assertions.assertEquals(SECOND_Y, sounds.getY(3));
+        Assertions.assertNull(sounds.getValues(0), "the sounds of the default effects carry no values");
 
         simulation.tick();
 
@@ -60,5 +60,34 @@ final class StandardSoundEffectsTest {
 
         Assertions.assertEquals(0, sounds.getCount());
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.getSource(0));
+    }
+
+    @Test
+    void play_sound_should_keep_the_values_the_value_taker_takes_when_the_sound_is_raised() {
+        StandardSoundEffects sounds = new StandardSoundEffects((game, animated, sound) -> sound == BELL ? game.getTick() : null);
+        AnimationScenario scenario = createScenario(sounds);
+        Simulation simulation = new Simulation(scenario.getGame());
+
+        scenario.spawnUnit(FIRST_X, FIRST_Y);
+        simulation.tick();
+
+        Assertions.assertEquals(2, sounds.getCount());
+        Assertions.assertNull(sounds.getValues(0));
+        Assertions.assertEquals(0, sounds.getValues(1), "the value taker reads the game in the tick that raises the sound");
+
+        simulation.tick();
+
+        Assertions.assertEquals(1, sounds.getValues(1));
+
+        sounds.clear();
+
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.getValues(0));
+    }
+
+    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds) {
+        AnimationProgram program = AnimationScenario.createProgram(List.of(new PlaySound(CLICK), new PlaySound(BELL), new Wait(1), new Jump(0)));
+        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, sounds).build();
+
+        return new AnimationScenario(program, services, CALL_STACK_CAPACITY);
     }
 }

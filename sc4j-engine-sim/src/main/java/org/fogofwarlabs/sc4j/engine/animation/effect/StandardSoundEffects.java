@@ -15,7 +15,8 @@ import java.util.Arrays;
  * Keeps the sounds the animations of one tick ask for, the engine default {@link SoundEffects}: each with its source entity, the world position
  * the source had and the values its value taker takes when the sound is raised ({@link SoundValueTaker}). A {@link SoundEffectListener} takes
  * them after every tick and plays them through the tick effect journal; the first sound of a later tick drops the sounds no listener took, so a
- * game without a listener keeps at most the sounds of one tick.
+ * game without a listener keeps at most the sounds of one tick. A game registers them as the sound service of its animation system, as its
+ * system ({@link SoundEffects#KEY}) or as both, one instance per game; the second attach while the game is created finds no sound to drop.
  * <p>
  * Recording allocates nothing once the arrays hold the largest number of sounds of a tick so far; the value taker allocates what it takes.
  */
@@ -151,7 +152,8 @@ public final class StandardSoundEffects implements SoundEffects {
 
 
     /**
-     * Resolves what the service uses from the game. The animation system calls it once, when it is attached.
+     * Resolves what the service uses from the game. The animation system calls it once, when it is attached, and the game calls it once, after
+     * every system exists, for the sound effects it holds as its system ({@link SoundEffects#KEY}).
      * <p>
      * Takes the game whose ticks the recorded sounds belong to and drops every held sound.
      *

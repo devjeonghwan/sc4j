@@ -236,7 +236,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectList
   public void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects extends org.fogofwarlabs.sc4j.engine.animation.AnimationService {
+public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects extends org.fogofwarlabs.sc4j.engine.animation.AnimationService,org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
   public abstract int getCount();
   public abstract int getX(int);
   public abstract int getY(int);
@@ -245,6 +245,8 @@ public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects exte
   public abstract void clear();
   public abstract void playSound(org.fogofwarlabs.sc4j.engine.animation.Animated, org.fogofwarlabs.sc4j.engine.content.type.SoundType);
   public default java.lang.Object getValues(int);
+  public default void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects> KEY;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer {
@@ -5011,7 +5013,9 @@ public interface org.fogofwarlabs.sc4j.engine.simulation.TickEffect {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.simulation.TickEffects {
+  public boolean isPresenting();
   public boolean submit(int, java.lang.Object, java.lang.Object, org.fogofwarlabs.sc4j.engine.simulation.TickEffect);
+  public int dropQueued();
   public int getCancelledCount();
   public int getConfirmedTicks();
   public int getDroppedCount();
@@ -5021,6 +5025,7 @@ public final class org.fogofwarlabs.sc4j.engine.simulation.TickEffects {
   public int getSkippedCount();
   public int play();
   public static final int SETUP_TICK = -1;
+  public void setPresenting(boolean);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.simulation.TickHashListener {

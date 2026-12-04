@@ -11,6 +11,8 @@
  * <p>
  * A game registers the services its animations use in the {@link org.fogofwarlabs.sc4j.engine.animation.AnimationServices} of its animation
  * system, one instance per game; an instruction looks a service up by its interface and fails if the game has none. A game adds an effect of
- * its own by declaring another service interface the same way.
+ * its own by declaring another service interface the same way. A game whose own animation interpreter raises its sounds registers its sound
+ * effects as its system ({@link org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects#KEY}), also one instance per game, where the listener
+ * finds them as well; a game that also has an animation system registers the same instance as its sound service.
  */
 package org.fogofwarlabs.sc4j.engine.animation.effect;

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation.effect;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
@@ -24,8 +25,14 @@ import org.jetbrains.annotations.Nullable;
  * The play step may come after later ticks: the position and the values are those of the sound's tick, while the source entity may by then be
  * freed and its slot taken by another entity, whose state a player that reads the source sees ({@link SoundPlayer}).
  * <p>
- * A game without animation system or without sound effects plays nothing through it. The listener finds the sound effects of a game once and
- * keeps them while the game stays the same.
+ * The sounds of a tick the client runs without presenting it, such as a tick of a muted seek or of a fast forward
+ * ({@link TickEffects#setPresenting}), never play: the journal neither queues nor plays them, and the listener drops them after the tick as
+ * after any tick, so presenting resumes without a burst of earlier sounds.
+ * <p>
+ * The listener takes the sound effects the game registers as its system ({@link SoundEffects#KEY}), or else the sound service of its
+ * animation system ({@link AnimationSystem#findService}), so a game whose own animation interpreter raises its sounds uses this listener too. A
+ * game that registers both registers one object, since the listener takes the sounds of one; it refuses a game whose two differ. A game with
+ * neither plays nothing through it. The listener finds the sound effects of a game once and keeps them while the game stays the same.
  */
 public final class SoundEffectListener implements TickListener {
     /**
@@ -66,10 +73,24 @@ public final class SoundEffectListener implements TickListener {
     }
 
 
+    /**
+     * Finds the sound effects of a game: those it registers as its system, or else the sound service of its animation system.
+     *
+     * @param game the game
+     * @return the sound effects, or {@code null} if the game has none
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
+     *                               system
+     */
     private static @Nullable SoundEffects findSounds(@NotNull Game game) {
+        SoundEffects registered = game.findSystem(SoundEffects.KEY);
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
+        SoundEffects service = animation != null ? animation.findService(SoundEffects.class) : null;
 
-        return animation != null ? animation.findService(SoundEffects.class) : null;
+        if (registered != null && service != null && registered != service) {
+            throw Exceptions.newIllegalStateException("The game's sound effects system is not its animation system's sound service.");
+        }
+
+        return registered != null ? registered : service;
     }
 
     /**
@@ -120,8 +141,14 @@ public final class SoundEffectListener implements TickListener {
      * it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
      * <p>
      * Submits every sound of the setup tick to the journal and drops them.
+     * <p>
+     * A client that adds the listener after the game's setup ticks ran, such as one that gets the simulation from a start factory, calls it once
+     * with the game: the sounds those ticks left held are then submitted with the tick {@link TickEffects#SETUP_TICK} and play at the next play
+     * step.
      *
      * @param game the game in its state after the setup tick
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
+     *                               system
      */
     @Override
     public void onSetupTick(@NotNull Game game) {
@@ -135,6 +162,8 @@ public final class SoundEffectListener implements TickListener {
      *
      * @param game the game in its state after the tick
      * @param tick the tick, {@code 0} for the first
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
+     *                               system
      */
     @Override
     public void onTick(@NotNull Game game, int tick) {
@@ -148,6 +177,8 @@ public final class SoundEffectListener implements TickListener {
      *
      * @param game the game in its restored state
      * @param tick the tick that runs next
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
+     *                               system
      */
     @Override
     public void onRestore(@NotNull Game game, int tick) {

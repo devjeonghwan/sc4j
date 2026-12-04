@@ -11,7 +11,8 @@ import java.util.List;
 /**
  * Tests the effect journal: an effect plays at the play step, not at its submission, and once even when its tick runs again; an effect a tick
  * that ran again no longer has is cancelled in submit order if it played and never plays otherwise; a confirmed tick's effects are forgotten;
- * and a failing effect leaves the queue so that the next play step goes on.
+ * a failing effect leaves the queue so that the next play step goes on; an effect of a tick that is not presented never plays, also when
+ * the tick runs again presented, and is forgotten without a cancel; and a dropped effect never plays, while the cancels of played ones stay.
  */
 final class TickEffectsTest {
     private static final int FIRST_TICK = 10;
@@ -136,6 +137,86 @@ final class TickEffectsTest {
         Assertions.assertEquals(List.of("play ready", "play next", "play late"), log, "a confirmed effect that did not play yet still plays");
         Assertions.assertEquals(1, effects.getPendingCount());
         Assertions.assertEquals(SECOND_TICK, effects.getConfirmedTicks());
+    }
+
+    @Test
+    void submit_should_neither_queue_nor_play_an_effect_of_a_tick_that_is_not_presented() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.setPresenting(false);
+
+        Assertions.assertFalse(effects.isPresenting());
+        Assertions.assertFalse(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "muted")));
+        Assertions.assertFalse(effects.submit(TickEffects.SETUP_TICK, SOURCE, READY, new LoggedEffect(log, "muted setup")));
+        effects.endTick(FIRST_TICK);
+
+        Assertions.assertEquals(0, effects.getQueuedCount());
+        Assertions.assertEquals(1, effects.getPendingCount(), "the journal keeps the key while a restore may reach the tick");
+
+        effects.setPresenting(true);
+        effects.rollback(FIRST_TICK);
+
+        Assertions.assertFalse(effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "again")));
+        effects.endTick(FIRST_TICK);
+
+        Assertions.assertEquals(0, effects.play(), "a run again of the tick skips the effect as a duplicate");
+        Assertions.assertEquals(List.of(), log);
+        Assertions.assertEquals(1, effects.getSkippedCount());
+    }
+
+    @Test
+    void end_tick_should_forget_without_a_cancel_an_effect_of_a_tick_that_was_not_presented() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready"));
+        effects.endTick(FIRST_TICK);
+        effects.play();
+        effects.setPresenting(false);
+        effects.submit(SECOND_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "attacked"));
+        effects.endTick(SECOND_TICK);
+        effects.rollback(FIRST_TICK);
+        effects.endTick(FIRST_TICK);
+        effects.endTick(SECOND_TICK);
+
+        Assertions.assertEquals(0, effects.getPendingCount());
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(List.of("play ready", "cancel ready"), log, "the played effect is cancelled, the muted one is only forgotten");
+        Assertions.assertEquals(1, effects.getCancelledCount());
+        Assertions.assertEquals(0, effects.getDroppedCount());
+    }
+
+    @Test
+    void drop_queued_should_drop_the_effects_that_did_not_play_and_keep_the_cancels_of_the_played_ones() {
+        TickEffects effects = new TickEffects();
+        List<String> log = new ArrayList<>();
+
+        effects.submit(FIRST_TICK, SOURCE, READY, new LoggedEffect(log, "ready"));
+        effects.endTick(FIRST_TICK);
+        effects.play();
+        effects.rollback(FIRST_TICK);
+        effects.endTick(FIRST_TICK);
+        effects.submit(TickEffects.SETUP_TICK, SOURCE, HIT, new LoggedEffect(log, "setup"));
+        effects.submit(SECOND_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "attacked"));
+        effects.endTick(SECOND_TICK);
+
+        Assertions.assertEquals(2, effects.dropQueued());
+        Assertions.assertEquals(1, effects.getQueuedCount(), "the cancel of the played effect stays queued");
+        Assertions.assertEquals(0, effects.play());
+        Assertions.assertEquals(List.of("play ready", "cancel ready"), log);
+
+        effects.rollback(SECOND_TICK);
+
+        Assertions.assertFalse(effects.submit(SECOND_TICK, SOURCE, ATTACKED, new LoggedEffect(log, "again")), "the dropped effect keeps its key");
+        effects.endTick(SECOND_TICK);
+        effects.rollback(SECOND_TICK);
+        effects.endTick(SECOND_TICK);
+
+        Assertions.assertEquals(0, effects.play(), "a run again without the dropped effect forgets it without a cancel");
+        Assertions.assertEquals(List.of("play ready", "cancel ready"), log);
+        Assertions.assertEquals(0, effects.getPendingCount());
+        Assertions.assertEquals(2, effects.getDroppedCount());
     }
 
     @Test

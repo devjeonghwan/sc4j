@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation.effect;
 
+import org.fogofwarlabs.sc4j.engine.animation.Animated;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
@@ -7,18 +8,28 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.End;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
+import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.PositionedEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -29,17 +40,55 @@ import java.util.List;
 /**
  * Tests the sound effect listener: it submits each sound of a tick with its source entity and its occurrence to the simulation's effect journal,
  * which plays it once also when a restore runs the tick again and plays equal sounds of one source in one tick each, hands the player the values
- * taken when the sound was raised, submits the sounds of a setup tick for the next play step, and clears the sounds after each tick and on a
- * restore.
+ * taken when the sound was raised, submits the sounds of a setup tick for the next play step, clears the sounds after each tick and on a
+ * restore, takes the sound effects a game without animation system registers as its system, refuses a game whose sound effects system is
+ * not its animation sound service, and plays no sound of a tick the client does not present.
  */
 final class SoundEffectListenerTest {
     private static final int CALL_STACK_CAPACITY = 1;
+    private static final int SOURCE_INDEX = 1;
     private static final int UNIT_X = 10;
     private static final int UNIT_Y = 20;
     private static final int MOVED_X = 30;
     private static final int WAIT_TICKS = 5;
     private static final @NotNull SoundType CLICK = new SoundType(ContentId.of("test", "click"));
     private static final @NotNull String CLICK_AT_UNIT = "click " + UNIT_X + " " + UNIT_Y;
+
+    /**
+     * Raises a click at one source in every tick, as the animation interpreter of a game without the engine animation system does through the
+     * sound effects the game registers as its system.
+     */
+    private static final class OwnInterpreter implements TickPhase, Animated {
+        private final @NotNull Unit source;
+
+        private OwnInterpreter(@NotNull Unit source) {
+            this.source = source;
+        }
+
+        @Override
+        public @NotNull Entity getEntity() {
+            return this.source;
+        }
+
+        @Override
+        public @Nullable VisualType getVisualType() {
+            return null;
+        }
+
+        @Override
+        public int getFrame() {
+            return 0;
+        }
+
+        @Override
+        public void showFrame(int frame) {
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+            game.getSystem(SoundEffects.KEY).playSound(this, CLICK);
+        }
+    }
 
     @Test
     void on_tick_should_submit_each_sound_once_when_a_restore_runs_the_tick_again() throws IOException {
@@ -169,6 +218,91 @@ final class SoundEffectListenerTest {
         listener.onRestore(scenario.getGame(), 0);
 
         Assertions.assertEquals(0, sounds.getCount());
+    }
+
+    @Test
+    void on_tick_should_submit_the_sounds_of_a_game_that_registers_its_sound_effects_as_its_system() {
+        Unit source = new Unit(SOURCE_INDEX);
+        Game game = createOwnInterpreterGame(source);
+        SoundEffects sounds = game.getSystem(SoundEffects.KEY);
+        Simulation simulation = new Simulation(game);
+        List<String> played = new ArrayList<>();
+        List<Entity> sources = new ArrayList<>();
+
+        source.setPosition(UNIT_X, UNIT_Y);
+        simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), effect -> {
+            sources.add(effect.getSource());
+            played.add(describe(effect));
+        }));
+        simulation.tick();
+
+        Assertions.assertFalse(game.hasSystem(AnimationSystem.KEY), "the game runs its own interpreter");
+        Assertions.assertEquals(1, simulation.getEffects().play());
+        Assertions.assertEquals(List.of(CLICK_AT_UNIT), played);
+        Assertions.assertEquals(List.of(source), sources);
+        Assertions.assertEquals(0, sounds.getCount(), "the listener drops the sounds it took");
+    }
+
+    @Test
+    void on_tick_should_refuse_a_game_whose_sound_effects_system_is_not_its_animation_sound_service() {
+        GameDefinition shared = new GameDefinition.Builder()
+                .useSystem(SoundEffects.KEY, context -> new StandardSoundEffects())
+                .useSystem(AnimationSystem.KEY, context -> createAnimationSystem(context.require(SoundEffects.KEY)))
+                .build();
+        GameDefinition different = new GameDefinition.Builder()
+                .useSystem(SoundEffects.KEY, context -> new StandardSoundEffects())
+                .useSystem(AnimationSystem.KEY, context -> createAnimationSystem(new StandardSoundEffects()))
+                .build();
+        Game sharedGame = Game.create(shared, createSetup());
+        Game differentGame = Game.create(different, createSetup());
+        Simulation simulation = new Simulation(sharedGame);
+        SoundEffectListener listener = new SoundEffectListener(simulation.getEffects(), effect -> Assertions.fail("played " + effect));
+
+        listener.onTick(sharedGame, 0);
+
+        Assertions.assertThrows(IllegalStateException.class, () -> listener.onTick(differentGame, 0));
+    }
+
+    @Test
+    void on_tick_should_play_no_sound_of_a_tick_the_client_does_not_present() {
+        Unit source = new Unit(SOURCE_INDEX);
+        Game game = createOwnInterpreterGame(source);
+        SoundEffects sounds = game.getSystem(SoundEffects.KEY);
+        Simulation simulation = new Simulation(game);
+        TickEffects journal = simulation.getEffects();
+        List<String> played = new ArrayList<>();
+
+        source.setPosition(UNIT_X, UNIT_Y);
+        simulation.addTickListener(new SoundEffectListener(journal, effect -> played.add(describe(effect))));
+        journal.setPresenting(false);
+        simulation.tick();
+        simulation.tick();
+
+        Assertions.assertEquals(0, journal.getQueuedCount(), "the journal holds no sound of the ticks it does not present");
+        Assertions.assertEquals(0, sounds.getCount(), "the listener drops them");
+
+        journal.setPresenting(true);
+        source.setPosition(MOVED_X, UNIT_Y);
+        simulation.tick();
+
+        Assertions.assertEquals(1, journal.play(), "presenting resumes without the sounds of the earlier ticks");
+        Assertions.assertEquals(List.of("click " + MOVED_X + " " + UNIT_Y), played);
+    }
+
+    private static @NotNull Game createOwnInterpreterGame(@NotNull Unit source) {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(SoundEffects.KEY, context -> new StandardSoundEffects())
+                                                                .addTickPhase(new OwnInterpreter(source))
+                                                                .build();
+
+        return Game.create(definition, createSetup());
+    }
+
+    private static @NotNull GameSetup createSetup() {
+        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null)).build();
+    }
+
+    private static @NotNull AnimationSystem createAnimationSystem(@NotNull SoundEffects sounds) {
+        return new StandardAnimationSystem.Builder().setServices(new AnimationServices.Builder().add(SoundEffects.class, sounds).build()).build();
     }
 
     private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds, @NotNull PhaseSchedule schedule) {

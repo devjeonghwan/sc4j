@@ -2,8 +2,12 @@ package org.fogofwarlabs.sc4j.engine.animation.effect;
 
 import org.fogofwarlabs.sc4j.engine.animation.Animated;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationService;
+import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,8 +18,21 @@ import java.util.Objects;
  * entity, the world position the source had and the values the game took when it raised the sound, for the client to play through the tick
  * effect journal ({@link SoundEffectListener}). The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. The
  * engine default is {@link StandardSoundEffects}.
+ * <p>
+ * The listener finds the sound effects of a game where the game registers them: as the game's system under {@link #KEY}, or else as the effect
+ * service of the game's animation system ({@link AnimationSystem#findService}). A game whose own animation interpreter raises its sounds
+ * registers its sound effects as its system, created per game by the system factory
+ * ({@code builder.useSystem(SoundEffects.KEY, context -> new StandardSoundEffects(valueTaker))}), and needs no listener of its own; its
+ * interpreter takes them from the game when it is attached ({@code game.getSystem(SoundEffects.KEY)}). A game that registers them both ways
+ * registers one object: the factory of its animation system passes the system on to its services ({@code context.require(SoundEffects.KEY)}),
+ * and the listener refuses a game whose two differ.
  */
-public interface SoundEffects extends AnimationService {
+public interface SoundEffects extends AnimationService, GameSystem {
+    /**
+     * The key of the sound effects of a game that registers them as its system.
+     */
+    @NotNull SystemKey<SoundEffects> KEY = SystemKey.of("sound-effects", SoundEffects.class);
+
     /**
      * @return the number of sounds held
      */
@@ -72,6 +89,17 @@ public interface SoundEffects extends AnimationService {
         return null;
     }
 
+
+    /**
+     * Resolves what the service uses from the game. The animation system calls it once, when it is attached, and the game calls it once, after
+     * every system exists, for the sound effects it holds as its system ({@link #KEY}).
+     *
+     * @param game the game
+     * @implSpec Does nothing.
+     */
+    @Override
+    default void attach(@NotNull Game game) {
+    }
 
     /**
      * Plays a sound at an animated entity.

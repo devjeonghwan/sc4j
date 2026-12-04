@@ -16,7 +16,9 @@ import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -38,8 +40,8 @@ import java.util.function.LongSupplier;
  * restart on a new game that runs the paused ticks held again, or only the recorded ticks when a seek back drops the held ticks, while a game that
  * can snapshot seeks back over its timeline, from before its first held tick when a seek back drops them; the inputs may decide the end of a replay,
  * a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases through the simulation that ran the
- * game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, and an update stops at a tick its host's gate
- * refuses or after a change of the pause between two ticks.
+ * game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, an update stops at a tick its host's gate
+ * refuses or after a change of the pause between two ticks, and a seek presents none of the ticks it runs, nor the setup ticks of a restart.
  */
 final class ReplayPlayerModesTest {
     private static final int END_TICK = 8;
@@ -232,6 +234,33 @@ final class ReplayPlayerModesTest {
         }
     }
 
+    /**
+     * Submits one effect of each setup tick and each tick to the simulation's journal; a played effect notes its tick.
+     */
+    private static final class TickEffectSubmitter implements TickListener {
+        private final @NotNull TickEffects effects;
+        private final @NotNull List<@NotNull Integer> played;
+
+        private TickEffectSubmitter(@NotNull TickEffects effects, @NotNull List<@NotNull Integer> played) {
+            this.effects = effects;
+            this.played  = played;
+        }
+
+        @Override
+        public void onSetupTick(@NotNull Game game) {
+            this.submit(TickEffects.SETUP_TICK);
+        }
+
+        @Override
+        public void onTick(@NotNull Game game, int tick) {
+            this.submit(tick);
+        }
+
+        private void submit(int tick) {
+            this.effects.submit(tick, "tick", tick, () -> this.played.add(tick));
+        }
+    }
+
     private static @NotNull Game createGame(boolean snapshots) {
         GameDefinition definition = new GameDefinition.Builder()
                 .useSystem(KEY, context -> snapshots ? new SavedCounterSystem() : new CounterSystem())
@@ -255,6 +284,21 @@ final class ReplayPlayerModesTest {
         createdGames.add(game);
 
         return new ReplayStart(new Simulation(game), inputs, inputs::isEnded);
+    }
+
+    /**
+     * Creates the start of a playback over a new test game that cannot snapshot, whose simulation runs one setup tick and submits one effect of
+     * each setup tick and each tick.
+     */
+    private static @NotNull ReplayStart createEffectStart(@NotNull List<@NotNull Integer> played) {
+        Game game = createGame(false);
+        Simulation simulation = new Simulation(game);
+        GameTimeInputs inputs = new GameTimeInputs();
+
+        simulation.addTickListener(new TickEffectSubmitter(simulation.getEffects(), played));
+        simulation.setupTick();
+
+        return new ReplayStart(simulation, inputs, inputs::isEnded);
     }
 
     /**
@@ -508,6 +552,65 @@ final class ReplayPlayerModesTest {
         player.seek(SEEK_TICK);
 
         Assertions.assertEquals(SEEK_TICK, createdGames.getLast().getSystem(KEY).commands);
+    }
+
+    @Test
+    void a_seek_presents_none_of_its_ticks_and_the_ticks_after_its_target_play_their_effects() throws IOException {
+        Game game = createGame(true);
+        ReplayPlayer player = new ReplayPlayer(game, new GameTimeInputs(), END_TICK);
+        TickEffects effects = player.getSimulation().getEffects();
+        List<Integer> played = new ArrayList<>();
+
+        player.getSimulation().addTickListener((tickGame, tick) -> effects.submit(tick, "tick", tick, () -> played.add(tick)));
+        player.seek(SEEK_TICK);
+
+        Assertions.assertEquals(0, effects.play(), "the seek presents none of its ticks");
+        Assertions.assertTrue(effects.isPresenting(), "the seek switches the journal back");
+        Assertions.assertTrue(player.runTick());
+        Assertions.assertEquals(1, effects.play());
+
+        player.setSeekBudget(0);
+        player.requestSeek(PLAYED_TICKS);
+
+        for (int tick = 0; tick < PLAYED_TICKS; tick++) {
+            Assertions.assertEquals(1, player.update(0));
+            Assertions.assertEquals(0, effects.play(), "each update of a requested seek presents none of its ticks");
+        }
+
+        Assertions.assertFalse(player.isSeeking());
+        Assertions.assertTrue(player.runTick());
+        Assertions.assertEquals(1, effects.play(), "a tick after the target that runs again plays its effects again");
+        Assertions.assertEquals(List.of(SEEK_TICK, PLAYED_TICKS), played);
+
+        effects.setPresenting(false);
+        player.seek(END_TICK);
+
+        Assertions.assertFalse(effects.isPresenting(), "the seek keeps the switch of a client that does not present");
+    }
+
+    @Test
+    void a_seek_back_by_a_restart_presents_neither_the_setup_ticks_of_the_new_game_nor_its_ticks() throws IOException {
+        List<Integer> played = new ArrayList<>();
+        ReplayPlayer player = new ReplayPlayer(() -> createEffectStart(played), ReplayPlayer.PauseMode.NO_TICKS, SNAPSHOT_INTERVAL);
+
+        Assertions.assertEquals(1, player.getSimulation().getEffects().play(), "the setup tick of the first start plays its effect");
+
+        player.seek(SEEK_TICK);
+        player.seek(PLAYED_TICKS);
+
+        TickEffects effects = player.getSimulation().getEffects();
+
+        Assertions.assertEquals(0, effects.play(), "the restart drops the effect of the new game's setup tick");
+        Assertions.assertEquals(1, effects.getDroppedCount());
+        Assertions.assertTrue(player.runTick());
+        Assertions.assertEquals(1, effects.play(), "the ticks after the target play their effects");
+        Assertions.assertEquals(List.of(TickEffects.SETUP_TICK, PLAYED_TICKS), played);
+
+        effects.setPresenting(false);
+        player.seek(PLAYED_TICKS);
+
+        Assertions.assertNotSame(effects, player.getSimulation().getEffects(), "the seek back restarted the playback");
+        Assertions.assertFalse(player.getSimulation().getEffects().isPresenting(), "the restart keeps the switch of a client that does not present");
     }
 
     @Test

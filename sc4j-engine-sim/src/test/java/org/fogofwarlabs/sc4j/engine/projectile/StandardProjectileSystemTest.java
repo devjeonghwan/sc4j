@@ -14,8 +14,12 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemFactory;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.*;
@@ -33,7 +37,8 @@ import java.util.List;
 /**
  * Tests the engine default projectile system in an engine-only game: an attack with a projectile weapon launches a projectile that flies by the
  * motion algorithm and hits on arrival, a projectile whose target died vanishes without a hit, and a projectile vanishes after its flight time;
- * the end hooks hear both ends with the projectile's weapon.
+ * the end hooks hear both ends with the projectile's weapon. A projectile launched on its target from a source of a movement system with its
+ * own motion model faces up.
  */
 final class StandardProjectileSystemTest {
     private static final int UNIT_LIMIT = 4;
@@ -42,6 +47,7 @@ final class StandardProjectileSystemTest {
     private static final int FRAME_LIMIT = 400;
     private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
     private static final int MOUNT_COUNT = 1;
+    private static final int UP_HEADING_STEP = 0;
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static final int ARCHER_HIT_POINTS = 30;
@@ -49,6 +55,54 @@ final class StandardProjectileSystemTest {
     private static final int ARROW_COOLDOWN = 60;
     private static final int ARROW_RANGE = 160;
     private static final int ARROW_SPEED = 1024;
+
+    /**
+     * Moves the units by a motion model of its own: it gives no engine motion state, puts a placed unit where it is placed and moves none.
+     */
+    private static final class OwnMotionMovement implements MovementSystem, TickPhase {
+        @Override
+        public @Nullable MotionState getMotionState() {
+            return null;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void place(@NotNull Unit unit, int x, int y) {
+            unit.setPosition(x, y);
+        }
+
+        @Override
+        public void setDestination(@NotNull Unit unit, int x, int y) {
+        }
+
+        @Override
+        public void setTargetUnit(@NotNull Unit unit, @NotNull Unit targetUnit) {
+        }
+
+        @Override
+        public void stop(@NotNull Unit unit) {
+        }
+
+        @Override
+        public void turnTo(@NotNull Unit unit, @NotNull Direction direction) {
+        }
+
+        @Override
+        public boolean isAtDestination(@NotNull Unit unit) {
+            return true;
+        }
+
+        @Override
+        public void recalculateSpeed(@NotNull Unit unit) {
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+        }
+    }
 
     private final @NotNull OrderType attack;
     private final @NotNull OrderType guard;
@@ -159,6 +213,24 @@ final class StandardProjectileSystemTest {
         Assertions.assertEquals(List.of("test:bow vanished"), this.ends);
     }
 
+    @Test
+    void launch_should_start_a_projectile_on_its_target_facing_up_when_the_source_has_no_engine_heading() {
+        Game game = this.createGame(FRAME_LIMIT, context -> new OwnMotionMovement());
+        ProjectileSystem projectiles = game.getSystem(ProjectileSystem.KEY);
+        Unit attacker = this.createUnit(game, 0, 10, 40);
+        Unit target = this.createUnit(game, 1, 10, 40);
+
+        Assertions.assertNull(game.getSystem(MovementSystem.KEY).getMotionState());
+        Assertions.assertTrue(projectiles.launch(this.bow, attacker, target));
+
+        MotionState motion = projectiles.getMotionState();
+        Projectile projectile = this.findProjectile(game);
+
+        Assertions.assertNotNull(motion);
+        Assertions.assertSame(motion.getDirectionResolution().get(UP_HEADING_STEP), motion.getHeading(projectile));
+        Assertions.assertSame(motion.getDirectionResolution().get(UP_HEADING_STEP), motion.getTargetHeading(projectile));
+    }
+
     private void recordEnd(@NotNull Projectile projectile, @Nullable WeaponType weapon, boolean hit) {
         this.ends.add((weapon != null ? weapon.getId().toString() : "none") + (hit ? " hit" : " vanished"));
     }
@@ -181,11 +253,15 @@ final class StandardProjectileSystemTest {
     }
 
     private @NotNull Game createGame(int maximumFlightTime) {
+        return this.createGame(maximumFlightTime, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL));
+    }
+
+    private @NotNull Game createGame(int maximumFlightTime, @NotNull SystemFactory<? extends MovementSystem> movement) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .setPoolCapacity(Projectile.KIND, PROJECTILE_LIMIT)
-                .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
+                .useSystem(MovementSystem.KEY, movement)
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(maximumFlightTime, SkirmishScenario.MOTION_MODEL))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))

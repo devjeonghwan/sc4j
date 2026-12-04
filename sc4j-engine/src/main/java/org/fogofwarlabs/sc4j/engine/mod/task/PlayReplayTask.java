@@ -16,10 +16,10 @@ import java.util.Set;
 
 /**
  * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game: the replay of the run's {@code --replay}, read by its
- * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), with the player the replay creates
- * ({@link GamePlayback#createPlayer}) on a game the mod creates from the replay's setup ({@link ModPlaybackGames#createGame}), to the replay's
- * end, with the state hash after every tick. It fails when a state hash checkpoint of the recording differs. A mod with games or with playback
- * games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
+ * format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}), with the forward-only player the replay creates
+ * ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates from the replay's setup
+ * ({@link ModPlaybackGames#createGame}), to the replay's end, with the state hash after every tick. It fails when a state hash checkpoint of
+ * the recording differs. A mod with games or with playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
  * {@snippet lang = "text":
  * --tick-hashes <file>   writes the state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
@@ -44,7 +44,7 @@ public final class PlayReplayTask implements HeadlessTask {
     private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull Path file) throws ModException,
                                                                                                                                                 IOException {
         try {
-            return replay.createPlayer(games, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+            return replay.createPlayer(games, ReplayPlayer.FORWARD_ONLY);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The replay {0} is of a map the mod does not have: {1}", file, replay.getSetup().getMap().getName());
         }

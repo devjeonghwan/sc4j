@@ -14,13 +14,24 @@ import org.jetbrains.annotations.NotNull;
  * game's ticks.
  * <p>
  * A tick whose command point or phase throws fails the game: the random generator becomes inactive, the exception propagates and every later
- * tick is refused, because the game state is then only partly updated.
+ * tick is refused, because the game state is then only partly updated. A restore of the game's state from a snapshot of the failed tick or of
+ * an earlier one ends the failure ({@link #onRestore}): the restored game runs its ticks again from there, and the same commands fail the same
+ * tick again. A restore to a later tick keeps the failure, and a failed setup tick stays failed, since no restore runs the setup ticks again.
  */
 public final class TickRunner {
+    /**
+     * The failed tick of a runner whose ticks did not fail: above every tick, so that a restore leaves it as it is.
+     */
+    private static final int NO_FAILED_TICK = Integer.MAX_VALUE;
+    /**
+     * The failed tick of a runner whose setup tick failed: below every tick, so that no restore ends the failure.
+     */
+    private static final int FAILED_SETUP_TICK = Integer.MIN_VALUE;
+
     private final @NotNull Game game;
     private final @NotNull TickPhaseList phases;
 
-    private boolean failed;
+    private int failedTick;
 
     /**
      * Creates a {@link TickRunner} instance. Only the game creates its runner.
@@ -33,7 +44,7 @@ public final class TickRunner {
         this.game   = game;
         this.phases = phases;
 
-        this.failed = false;
+        this.failedTick = NO_FAILED_TICK;
     }
 
     /**
@@ -44,10 +55,10 @@ public final class TickRunner {
     }
 
     /**
-     * @return {@code true} if a tick failed and the game can run no further tick, {@code false} otherwise
+     * @return {@code true} if a tick failed and no tick runs until a restore to the failed tick or an earlier one, {@code false} otherwise
      */
     public boolean isFailed() {
-        return this.failed;
+        return this.failedTick != NO_FAILED_TICK;
     }
 
 
@@ -65,6 +76,7 @@ public final class TickRunner {
 
         DeterministicRandom random = this.game.getRandom();
         GameClock clock = this.game.getClock();
+        int tick = clock.getTick();
         boolean completed = false;
 
         random.setActive(true);
@@ -87,7 +99,7 @@ public final class TickRunner {
             random.setActive(false);
 
             if (!completed) {
-                this.failed = true;
+                this.failedTick = tick;
             }
         }
     }
@@ -115,13 +127,26 @@ public final class TickRunner {
             random.setActive(false);
 
             if (!completed) {
-                this.failed = true;
+                this.failedTick = FAILED_SETUP_TICK;
             }
         }
     }
 
+    /**
+     * Called when a restore read the game's state from a snapshot ({@link Game#rebuildLocalState}): a failure of the restored tick or of a later
+     * one ends, so that the game runs its ticks again from there; a failure of an earlier tick or of a setup tick stays.
+     *
+     * @param tick the tick of the restored state, the tick that runs next
+     */
+    @ApiStatus.Internal
+    public void onRestore(int tick) {
+        if (tick <= this.failedTick) {
+            this.failedTick = NO_FAILED_TICK;
+        }
+    }
+
     private void requireUsable() {
-        if (this.failed) {
+        if (this.isFailed()) {
             throw Exceptions.newIllegalStateException("An earlier tick failed; the game cannot run further ticks.");
         }
     }

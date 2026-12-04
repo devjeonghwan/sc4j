@@ -48,9 +48,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Tests that the replay playback task plays the replay of a mod that registers only its playback games through the player the replay's own format
- * creates over a start of its own (a setup per game, setup ticks, tick listener, an end its inputs decide), with the format created from the run's
- * context.
+ * Tests that the replay playback task plays the replay of a mod that registers only its playback games through the forward-only player the
+ * replay's own format creates over a start of its own (a setup per game, setup ticks, tick listener, an end its inputs decide), with the format
+ * created from the run's context.
  */
 final class PlayReplayTaskTest {
     private static final @NotNull String MANIFEST = """
@@ -149,7 +149,11 @@ final class PlayReplayTaskTest {
 
         @Override
         public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {
-            return new ReplayPlayer(() -> this.createStart(games), ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
+            ReplayPlayer player = new ReplayPlayer(() -> this.createStart(games), ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
+
+            this.events.add(player.canSeekBack() ? "seeking player" : "forward-only player");
+
+            return player;
         }
     }
 
@@ -242,8 +246,9 @@ final class PlayReplayTaskTest {
             host.launch(new LaunchRequest.Builder().setTask(PlayReplayTask.NAME).setReplay(new ReplayRequest(file, format)).build());
         }
 
-        Assertions.assertEquals(List.of("game", "setup", "setup"), events.subList(0, SETUP_TICKS + 1));
+        Assertions.assertEquals(List.of("game", "setup", "setup", "forward-only player"), events.subList(0, SETUP_TICKS + 2),
+                                "the task plays the replay forward only");
         Assertions.assertEquals(PLAYED_TICKS, Collections.frequency(events, "tick"), "the inputs decide the end");
-        Assertions.assertEquals(1 + SETUP_TICKS + PLAYED_TICKS, events.size());
+        Assertions.assertEquals(2 + SETUP_TICKS + PLAYED_TICKS, events.size());
     }
 }

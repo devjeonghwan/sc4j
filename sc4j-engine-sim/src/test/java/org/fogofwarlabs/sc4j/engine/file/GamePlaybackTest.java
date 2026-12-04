@@ -27,8 +27,8 @@ import java.util.List;
 
 /**
  * Tests the playback of a replay format that gives only its setup, end tick and inputs: each game of the playback starts from a setup of its
- * own, one playback plays several games, and the player of a game that cannot snapshot seeks back by a restart on a new game and reports it and
- * every tick of the seek.
+ * own, one playback plays several games, the player of a game that cannot snapshot seeks back by a restart on a new game and reports it and
+ * every tick of the seek, and a forward-only player restarts no game.
  */
 final class GamePlaybackTest {
     private static final int END_TICK = 9;
@@ -231,5 +231,20 @@ final class GamePlaybackTest {
 
         Assertions.assertTrue(player.isFinished());
         Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), restartedGame.computeStateHash());
+    }
+
+    @Test
+    void a_forward_only_player_of_the_playback_restarts_no_game() throws IOException {
+        AddingPlayback playback = new AddingPlayback();
+        ReplayPlayer player = playback.createPlayer(createGames(), ReplayPlayer.FORWARD_ONLY);
+
+        Assertions.assertFalse(player.canSeekBack());
+        Assertions.assertNull(player.findTimeline());
+
+        player.seek(FORWARD_TICK);
+
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> player.seek(BACK_TICK));
+        Assertions.assertEquals(FORWARD_TICK, player.getTick());
+        Assertions.assertEquals(1, playback.createdSetups.size(), "a forward-only player creates one game");
     }
 }

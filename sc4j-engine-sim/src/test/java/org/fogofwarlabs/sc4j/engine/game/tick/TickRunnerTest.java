@@ -9,18 +9,47 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests the engine tick skeleton as the simulation runs it: command application point, tick number and game time, phase order, schedules and
- * periods, random range, periodic hash and failure.
+ * periods, random range, periodic hash, failure, and the end of a failure by a restore to the failed tick or an earlier one.
  */
 final class TickRunnerTest {
+    private static final int EARLIER_TICK = 2;
+    private static final int FAILED_TICK = 4;
+    private static final int LATER_TICK = 6;
+
+    /**
+     * A phase of the setup ticks and the running ticks that fails while asked to.
+     */
+    private static final class FailingPhase implements TickPhase {
+        private boolean failing;
+
+        private FailingPhase() {
+            this.failing = false;
+        }
+
+        @Override
+        public @NotNull PhaseSchedule getSchedule() {
+            return PhaseSchedule.RUNNING_AND_SETUP;
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+            if (this.failing) {
+                throw Exceptions.newIllegalStateException("The phase fails.");
+            }
+        }
+    }
+
     /**
      * Records its name, the tick number, the game time and the random gate when it runs.
      */
@@ -205,6 +234,80 @@ final class TickRunnerTest {
         Assertions.assertFalse(game.getRandom().isActive());
         Assertions.assertThrows(IllegalStateException.class, simulation::tick);
         Assertions.assertThrows(IllegalStateException.class, simulation::setupTick);
+    }
+
+    @Test
+    void restore_should_end_a_failure_of_the_restored_tick_or_a_later_one_and_the_same_inputs_fail_again() throws IOException {
+        boolean[] failing = {false};
+        Game game = createGame(new ArrayList<>());
+        Simulation simulation = new Simulation(game, (commandGame, tick, sink) -> {
+            if (failing[0] && tick == FAILED_TICK) {
+                throw Exceptions.newIllegalStateException("The commands of tick {0} fail.", tick);
+            }
+        });
+        StateSnapshotBuffer earlier = new StateSnapshotBuffer();
+        StateSnapshotBuffer failed = new StateSnapshotBuffer();
+        StateSnapshotBuffer later = new StateSnapshotBuffer();
+
+        runTo(simulation, EARLIER_TICK);
+        earlier.capture(game);
+        runTo(simulation, FAILED_TICK);
+        failed.capture(game);
+        runTo(simulation, LATER_TICK);
+        later.capture(game);
+
+        simulation.restore(failed);
+        failing[0] = true;
+
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+        Assertions.assertTrue(simulation.isFailed());
+
+        simulation.restore(later);
+
+        Assertions.assertTrue(simulation.isFailed(), "a restore to a tick after the failed one keeps the failure");
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+
+        simulation.restore(failed);
+
+        Assertions.assertFalse(simulation.isFailed(), "a restore to the failed tick ends the failure");
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick, "the same inputs fail the same tick again");
+        Assertions.assertTrue(simulation.isFailed());
+
+        simulation.restore(earlier);
+
+        Assertions.assertFalse(simulation.isFailed(), "a restore to an earlier tick ends the failure");
+        Assertions.assertEquals(EARLIER_TICK, simulation.getTick());
+
+        runTo(simulation, FAILED_TICK);
+
+        Assertions.assertEquals(failed.getStateHash(), simulation.computeTickHash(), "the restored game runs its ticks again");
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+        Assertions.assertTrue(game.getTickRunner().isFailed());
+    }
+
+    @Test
+    void restore_should_keep_the_failure_of_a_setup_tick() throws IOException {
+        FailingPhase phase = new FailingPhase();
+        Game game = Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup());
+        Simulation simulation = new Simulation(game);
+        StateSnapshotBuffer start = new StateSnapshotBuffer();
+
+        start.capture(game);
+        phase.failing = true;
+
+        Assertions.assertThrows(IllegalStateException.class, simulation::setupTick);
+
+        phase.failing = false;
+        simulation.restore(start);
+
+        Assertions.assertTrue(simulation.isFailed(), "no restore runs the setup ticks again");
+        Assertions.assertThrows(IllegalStateException.class, simulation::tick);
+    }
+
+    private static void runTo(@NotNull Simulation simulation, int tick) {
+        while (simulation.getTick() < tick) {
+            simulation.tick();
+        }
     }
 
     private static @NotNull Game createGame(@NotNull List<@NotNull String> log) {

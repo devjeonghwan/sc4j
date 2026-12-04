@@ -19,7 +19,7 @@ import java.io.IOException;
  * A headless task, a client and a server play a replay of any format through it.
  * <p>
  * One playback plays any number of games: each game starts from a setup of its own ({@link #createSetup}), brought to the replay's start
- * ({@link #createStart}). The player creates another game the same way for every seek back of a game that cannot snapshot.
+ * ({@link #createStart}). A seeking player creates another game the same way for every seek back of a game that cannot snapshot.
  * <p>
  * By default a game's start is a game created from {@link #createSetup()}, brought to the replay's start ({@link #restoreStart}), with the
  * replay's inputs ({@link #createInputs}) and its end tick ({@link #getEndTick()}). A game whose playback drives itself, with inputs that also
@@ -102,16 +102,17 @@ public interface GamePlayback {
 
     /**
      * Creates the player of the replay: the driver that the engine's replay task and replay scene run, over the start of a new game
-     * ({@link #createStart}). The player creates another start for every seek back of a game that cannot snapshot.
+     * ({@link #createStart}). A seeking player creates another start for every seek back of a game that cannot snapshot; a forward-only player
+     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick.
      * <p>
      * The default creates a player whose pause runs no tick ({@link ReplayPlayer.PauseMode#NO_TICKS}). A playback whose inputs act while paused
-     * creates the player with its own pause mode
+     * creates the player with its own pause mode and the interval it is asked for
      * ({@link ReplayPlayer#ReplayPlayer(ReplayStart.Factory, ReplayPlayer.PauseMode, int)}).
      *
      * @param games            creates the games of the playback from their setups
-     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}
+     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
      * @return the created player
-     * @throws IllegalArgumentException if the factory has no map of the replay or the interval is below {@code 1}
+     * @throws IllegalArgumentException if the factory has no map of the replay or the interval is negative
      * @throws IOException              if the replay's start does not fit the game
      */
     default @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {

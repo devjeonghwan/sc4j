@@ -19,11 +19,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests replay playback through the engine replay format and the engine replay player: a recorded skirmish game played back from its file
- * reaches the recorded state hash every tick without checkpoint mismatch, a seek forward, back and to the end reaches the recorded state hash
- * of its tick, a game that differs from the recording is reported at every checkpoint, the replay one peer of a two-peer lockstep game
- * recorded reaches both peers' state hashes every tick, and a game resumed from a saved game records a replay that starts from the saved
- * state and plays back to the uninterrupted game's state hashes.
+ * Tests replay playback through the engine replay format and the engine replay player: a recorded skirmish game played back from its file reaches the
+ * recorded state hash every tick without checkpoint mismatch, a seek forward, back and to the end reaches the recorded state hash of its tick, also
+ * through the nearest kept snapshot of a thinned timeline, a game that differs from the recording is reported at every checkpoint, the replay one
+ * peer of a two-peer lockstep game recorded reaches both peers' state hashes every tick, and a game resumed from a saved game records a replay that
+ * starts from the saved state and plays back to the uninterrupted game's state hashes.
  */
 final class ReplayPlayerTest {
     private static final int TICK_COUNT = 1500;
@@ -42,6 +42,10 @@ final class ReplayPlayerTest {
      * The ticks between two snapshots of the seeking player.
      */
     private static final int SNAPSHOT_INTERVAL = 100;
+    /**
+     * The snapshots whose bytes the thinned timeline keeps.
+     */
+    private static final int KEPT_SNAPSHOTS = 4;
     /**
      * The tick the resumed game was saved at, before the person's last order.
      */
@@ -110,6 +114,36 @@ final class ReplayPlayerTest {
         player.seek(-1);
 
         Assertions.assertEquals(0, player.getTick(), "a seek stops at the start of the replay");
+        Assertions.assertEquals(0, inputs.getMismatchCount());
+    }
+
+    @Test
+    void a_seek_back_past_thinned_snapshots_restores_the_nearest_earlier_kept_one() throws IOException {
+        List<Long> live = new ArrayList<>();
+        EngineReplay replay = this.format.read(this.format.write(this.scenario.record(this.format, TICK_COUNT, live)));
+        Game game = this.scenario.createGame(replay.getSetup());
+        ReplayInputs inputs = replay.createInputs(null);
+        ReplayPlayer player = new ReplayPlayer(game, inputs, replay.getEndTick(), SNAPSHOT_INTERVAL);
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline, "the game can snapshot");
+        Assertions.assertEquals(ReplayPlayer.DEFAULT_SNAPSHOT_BYTE_LIMIT, timeline.getSnapshotByteLimit());
+
+        player.seek(1);
+        timeline.setSnapshotByteLimit(timeline.getCosts().getSnapshotBytes() * KEPT_SNAPSHOTS);
+        player.seek(TICK_COUNT);
+
+        int restoredTick = timeline.findSnapshotTick(SEEK_BACK_TICK);
+
+        Assertions.assertTrue(timeline.getCosts().getSnapshotBytes() <= timeline.getSnapshotByteLimit());
+        Assertions.assertTrue(timeline.getSnapshotCount() < TICK_COUNT / SNAPSHOT_INTERVAL, "the timeline thinned its snapshots");
+        Assertions.assertTrue(timeline.hasSnapshot(0), "the start snapshot stays");
+        Assertions.assertTrue(restoredTick < SEEK_BACK_TICK - SNAPSHOT_INTERVAL, "the snapshots near the seek's target were thinned");
+
+        player.seek(SEEK_BACK_TICK);
+
+        Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK), game.computeStateHash());
+        Assertions.assertEquals(SEEK_BACK_TICK - restoredTick, timeline.getResimulatedTicks(), "the seek runs on from the kept snapshot");
         Assertions.assertEquals(0, inputs.getMismatchCount());
     }
 

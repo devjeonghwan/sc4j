@@ -164,7 +164,7 @@ public final class Simulation {
     }
 
     /**
-     * @return {@code true} if a tick failed and the game can run no further tick, {@code false} otherwise
+     * @return {@code true} if a tick failed and no tick runs until a restore to the failed tick or an earlier one, {@code false} otherwise
      */
     public boolean isFailed() {
         return this.game.getTickRunner().isFailed();
@@ -325,6 +325,8 @@ public final class Simulation {
     /**
      * Restores the game from a snapshot captured between ticks: the game reads the shared state and its systems rebuild their local state
      * ({@link StateSnapshotBuffer#restore}), the effects of the ticks from the snapshot's tick on run again, and the listeners hear the restore.
+     * A failure of the snapshot's tick or of a later one ends ({@link #isFailed()}), so that the game runs its ticks again from there; the same
+     * inputs fail the same tick again.
      *
      * @param snapshot the snapshot
      * @throws IOException if the snapshot does not fit the game

@@ -2502,6 +2502,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.tick.TickRunner {
   public boolean isFailed();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList getPhases();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickRunner(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList);
+  public void onRestore(int);
   public void runSetupTick();
   public void runTick(java.lang.Runnable);
 }
@@ -4814,8 +4815,10 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements 
   public org.fogofwarlabs.sc4j.engine.simulation.TickInputs getInputs();
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline findTimeline();
   public static final int DEFAULT_SNAPSHOT_INTERVAL = 1000;
+  public static final int FORWARD_ONLY = 0;
   public static final int NO_SEEK_TARGET = -1;
   public static final long DEFAULT_SEEK_BUDGET = 50l;
+  public static final long DEFAULT_SNAPSHOT_BYTE_LIMIT = 268435456l;
   public void addListener(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener);
   public void cancelSeek();
   public void removeListener(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener);
@@ -5358,6 +5361,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public int getSnapshotCount();
   public int getSnapshotInterval();
   public int getTick();
+  public long getSnapshotByteLimit();
   public long getSnapshotHash(int);
   public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline(org.fogofwarlabs.sc4j.engine.game.Game);
@@ -5366,10 +5370,12 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts getCosts();
   public static final int DEFAULT_SNAPSHOT_INTERVAL = 1;
   public static final int NO_SNAPSHOT_TICK = -1;
+  public static final long NO_SNAPSHOT_BYTE_LIMIT = 9223372036854775807l;
   public void advance(org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public void confirm(int);
   public void rewind(int);
   public void setInputs(int, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
+  public void setSnapshotByteLimit(long);
   public void truncate();
 }
 
@@ -5377,6 +5383,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
   public long getCaptureNanos();
   public long getRestoreNanos();
   public long getSimulationNanos();
+  public long getSnapshotBytes();
   public static final int AVERAGE_WEIGHT = 8;
   public static final long UNKNOWN = -1l;
 }

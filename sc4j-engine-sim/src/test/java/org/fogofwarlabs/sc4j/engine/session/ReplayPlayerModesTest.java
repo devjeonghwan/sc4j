@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
@@ -29,6 +30,8 @@ import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -38,10 +41,11 @@ import java.util.function.LongSupplier;
 /**
  * Tests the playback modes of a {@link ReplayPlayer} on an engine test game: a game that cannot snapshot plays forward only, or seeks back by a
  * restart on a new game that runs the paused ticks held again, or only the recorded ticks when a seek back drops the held ticks, while a game that
- * can snapshot seeks back over its timeline, from before its first held tick when a seek back drops them; the inputs may decide the end of a replay,
- * a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases through the simulation that ran the
- * game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, an update stops at a tick its host's gate
- * refuses or after a change of the pause between two ticks, and a seek presents none of the ticks it runs, nor the setup ticks of a restart.
+ * can snapshot seeks back over its timeline, from before its first held tick when a seek back drops them, unless its player plays forward only; the
+ * inputs may decide the end of a replay, a viewer pause runs no tick, and a pause with paused ticks runs the inputs' commands and the paused phases
+ * through the simulation that ran the game's setup ticks, also after a seek back, a forward-only playback records every tick it runs, a seek to a
+ * failed tick or an earlier one ends the failure, an update stops at a tick its host's gate refuses or after a change of the pause between two ticks,
+ * and a seek presents none of the ticks it runs, nor the setup ticks of a restart.
  */
 final class ReplayPlayerModesTest {
     private static final int END_TICK = 8;
@@ -49,6 +53,7 @@ final class ReplayPlayerModesTest {
     private static final int LAST_GAME_TIME = 6;
     private static final int PLAYED_TICKS = 2;
     private static final int PAUSED_TICKS = 3;
+    private static final int FAILED_TICK = 3;
     private static final int SNAPSHOT_INTERVAL = 1;
     private static final int HELD_COMMAND = -1;
 
@@ -287,6 +292,23 @@ final class ReplayPlayerModesTest {
     }
 
     /**
+     * Creates the start of a playback over a new test game whose inputs fail at tick {@value #FAILED_TICK}.
+     */
+    private static @NotNull ReplayStart createFailingStart(boolean snapshots) {
+        Game game = createGame(snapshots);
+        GameTimeInputs inputs = new GameTimeInputs();
+        TickInputs failing = (inputGame, tick, sink) -> {
+            if (tick == FAILED_TICK) {
+                throw Exceptions.newIllegalStateException("The commands of tick {0} fail.", tick);
+            }
+
+            inputs.submitInputs(inputGame, tick, sink);
+        };
+
+        return new ReplayStart(new Simulation(game), failing, inputs::isEnded);
+    }
+
+    /**
      * Creates the start of a playback over a new test game that cannot snapshot, whose simulation runs one setup tick and submits one effect of
      * each setup tick and each tick.
      */
@@ -339,19 +361,28 @@ final class ReplayPlayerModesTest {
         Assertions.assertEquals(LAST_GAME_TIME, game.getSystem(KEY).commands);
     }
 
-    @Test
-    void a_forward_only_playback_records_every_tick_paused_ticks_included() {
-        Game game = createGame(false);
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void a_forward_only_playback_records_every_tick_paused_ticks_included(boolean snapshots) throws IOException {
+        Game game = createGame(snapshots);
         GameTimeInputs inputs = new GameTimeInputs();
-        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
-                                               SNAPSHOT_INTERVAL);
+        int snapshotInterval = snapshots ? ReplayPlayer.FORWARD_ONLY : SNAPSHOT_INTERVAL;
+        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
         CounterSystem counter = game.getSystem(KEY);
         ListRecorder recorder = new ListRecorder();
 
         player.getSimulation().setRecorder(recorder);
 
+        Assertions.assertEquals(snapshots, game.canSnapshot());
+        Assertions.assertFalse(player.canSeekBack());
+        Assertions.assertNull(player.findTimeline());
+        Assertions.assertEquals(0, player.getSnapshotInterval());
         Assertions.assertTrue(player.runTick());
         Assertions.assertTrue(player.runPausedTick());
+
+        player.seek(SEEK_TICK);
+
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> player.seek(1), "no seek back");
 
         while (player.runTick()) {
             Assertions.assertFalse(player.getSimulation().isFailed());
@@ -366,6 +397,11 @@ final class ReplayPlayerModesTest {
         Assertions.assertEquals(expected, recorder.ticks, "every tick is recorded once, in order");
         Assertions.assertEquals(counter.commands + counter.heldCommands, recorder.commands, "the recorder hears every command");
         Assertions.assertEquals(1, counter.heldCommands);
+    }
+
+    @Test
+    void a_player_rejects_a_negative_snapshot_interval() {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new ReplayPlayer(createGame(true), new GameTimeInputs(), END_TICK, -1));
     }
 
     @Test
@@ -482,10 +518,36 @@ final class ReplayPlayerModesTest {
         player.seek(SEEK_TICK);
         player.seek(PLAYED_TICKS);
 
-        Assertions.assertNotNull(player.findTimeline());
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline);
+        Assertions.assertEquals(ReplayPlayer.DEFAULT_SNAPSHOT_BYTE_LIMIT, timeline.getSnapshotByteLimit());
         Assertions.assertEquals(1, createdGames.size(), "no restart");
         Assertions.assertEquals(List.of("0>1", "0>2", "0>3", "0>4", "0>5"), log.events, "the seek back restores its snapshot at once");
         Assertions.assertEquals(PLAYED_TICKS, createdGames.getFirst().getSystem(KEY).commands);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void a_seek_to_a_failed_tick_or_an_earlier_one_ends_the_failure_and_the_same_inputs_fail_again(boolean snapshots) throws IOException {
+        ReplayPlayer player = new ReplayPlayer(() -> createFailingStart(snapshots), ReplayPlayer.PauseMode.NO_TICKS, SNAPSHOT_INTERVAL);
+
+        Assertions.assertThrows(IllegalStateException.class, () -> player.seek(SEEK_TICK));
+        Assertions.assertTrue(player.getSimulation().isFailed());
+        Assertions.assertEquals(FAILED_TICK, player.getTick());
+
+        player.seek(FAILED_TICK);
+
+        Assertions.assertFalse(player.getSimulation().isFailed(), "a seek to the failed tick ends the failure");
+        Assertions.assertEquals(FAILED_TICK, player.getTick());
+        Assertions.assertEquals(FAILED_TICK, player.getSimulation().getGame().getSystem(KEY).commands);
+        Assertions.assertThrows(IllegalStateException.class, player::runTick, "the same inputs fail the same tick again");
+        Assertions.assertTrue(player.getSimulation().isFailed());
+
+        player.seek(1);
+
+        Assertions.assertFalse(player.getSimulation().isFailed(), "a seek to an earlier tick ends the failure");
+        Assertions.assertEquals(1, player.getSimulation().getGame().getSystem(KEY).commands);
     }
 
     @Test

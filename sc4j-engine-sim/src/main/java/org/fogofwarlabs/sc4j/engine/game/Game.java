@@ -103,7 +103,8 @@ import java.util.Map;
  * ({@link ColumnKey#toLocal()}) out: a restore leaves them as they are, so a local reference to a shared entity may name another entity once
  * the ticks run again after the restore. {@link #create} rejects a definition in which a shared column of a shared pool refers to the entities
  * of a local pool. Once a restore read the shared state from a snapshot and checked it, every system that is a {@link LocalStateRebuilder}
- * brings its local state in line with it, in registration order ({@link #rebuildLocalState}).
+ * brings its local state in line with it, in registration order ({@link #rebuildLocalState}), and a failure of the restored tick or a later
+ * one ends ({@link TickRunner#isFailed()}).
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -994,7 +995,8 @@ public final class Game implements SnapshotSubject {
      * {@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#restore}).
      * <p>
      * Lets every system that is a {@link LocalStateRebuilder} rebuild its local state, in registration order, and checks after each rebuild that
-     * the state hash is still the captured one. A game without such a system computes no hash.
+     * the state hash is still the captured one. A game without such a system computes no hash. Then ends a failure of the tick runner at the
+     * restored tick or a later one ({@link TickRunner#onRestore}), so that the restored game runs its ticks again from there.
      *
      * @param capturedHash the state hash of the captured game, which the read state has
      * @throws IllegalStateException if a rebuild changed the state hash
@@ -1011,5 +1013,7 @@ public final class Game implements SnapshotSubject {
                                                           rebuilder, Long.toHexString(capturedHash), Long.toHexString(rebuiltHash));
             }
         }
+
+        this.tickRunner.onRestore(this.clock.getTick());
     }
 }

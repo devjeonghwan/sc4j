@@ -27,26 +27,33 @@ import java.util.function.BooleanSupplier;
  * is created up to the replay's {@link ReplayEnd}, a tick known up front or a state the inputs decide, and paces them in real time with its
  * {@link SimulationPacer}: play, pause and speed.
  * <p>
- * A game that can snapshot ({@link Game#canSnapshot()}) plays through a {@link Timeline}: {@link #seek} brings the game to any tick of the
- * replay, forward by running the ticks, back by restoring the nearest earlier snapshot and running the ticks from there. The inputs of a
- * replay never change, so the player never confirms its timeline: the timeline keeps a snapshot every {@link #getSnapshotInterval() snapshot
- * interval} ticks and a reference to the inputs for every tick it ran. The player confirms the effects of every tick it reached in the
- * simulation's journal ({@link Simulation#confirm}), so the effects of a tick that runs again after a seek play again.
+ * The snapshot interval the player is created with chooses whether a seek may go back. A player with an interval of {@code 1} or more seeks back
+ * where it can: through a {@link Timeline} for a game that can snapshot ({@link Game#canSnapshot()}), or by a restart for a player created with the
+ * factory of the replay's starts. Through a timeline, {@link #seek} brings the game to any tick of the replay, forward by running the ticks, back by
+ * restoring the nearest earlier snapshot and running the ticks from there. The inputs of a replay never change, so the player never confirms its
+ * timeline: the timeline keeps a snapshot every {@link #getSnapshotInterval() snapshot interval} ticks, at most {@link #DEFAULT_SNAPSHOT_BYTE_LIMIT}
+ * bytes of them unless the owner sets another limit ({@link Timeline#setSnapshotByteLimit}), past which it thins the older ones and keeps the start
+ * snapshot, and a reference to the inputs for every tick it ran. The player confirms the effects of every tick it reached in the simulation's journal
+ * ({@link Simulation#confirm}), so the effects of a tick that runs again after a seek play again. A seek to a failed tick or an earlier one ends the
+ * failure ({@link Simulation#isFailed()}) and plays on from there; the same inputs fail the same tick again.
  * <p>
- * A game that cannot snapshot plays forward ({@link #findTimeline()} is {@code null}): the player runs the simulation directly and confirms each
- * tick. A player created with the factory of the replay's starts ({@link ReplayStart.Factory}) seeks back by a restart: it creates a new game at
- * the replay's start through the factory, since only the mod that created the game (its setup ticks, initializers, start snapshot, and inputs
- * with their own stream position) can create it again, and runs the ticks up to the seek's target on it, the ticks that ran held paused held
- * again, so that the restarted game takes the course of the first one up to the furthest tick it reached; a player that drops the held ticks
- * on a seek back ({@link SeekBackMode#DROP_HELD_TICKS}) runs only the replay's own ticks on the restarted game. The listeners ({@link #addListener})
- * hear the restart, so that whatever shows the game moves to the new one, and every tick a seek runs, so that a long seek can show its
- * progress. A player created over one simulation plays forward only ({@link #canSeekBack()}). Each tick of a forward-only playback runs once
- * with final inputs, so the simulation records it ({@link Simulation#tick}): a {@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder}
- * of the simulation hears every tick of the playback, paused ticks included, for example a live game that records its replay. A playback
- * through a timeline runs its ticks unrecorded, since a seek back runs them again.
+ * A forward-only player ({@link #FORWARD_ONLY} as its interval), whatever the game can do, and a player of a game that cannot snapshot run the
+ * simulation directly and confirm each tick ({@link #findTimeline()} is {@code null}). A seeking player created with the factory of the replay's
+ * starts ({@link ReplayStart.Factory}) seeks back a game that cannot snapshot by a restart: it creates a new game at the replay's start through the
+ * factory, since only the mod that created the game (its setup ticks, initializers, start snapshot, and inputs with their own stream position) can
+ * create it again, and runs the ticks up to the seek's target on it, the ticks that ran held paused held again, so that the restarted game takes the
+ * course of the first one up to the furthest tick it reached; a player that drops the held ticks on a seek back
+ * ({@link SeekBackMode#DROP_HELD_TICKS}) runs only the replay's own ticks on the restarted game. The listeners ({@link #addListener}) hear the
+ * restart, so that whatever shows the game moves to the new one, and every tick a seek runs, so that a long seek can show its progress. A
+ * forward-only player, and a player of a game that cannot snapshot created over one simulation, seek forward only ({@link #canSeekBack()}). Each tick
+ * of a playback without timeline runs once with final inputs, so the simulation records it ({@link Simulation#tick}): a
+ * {@link org.fogofwarlabs.sc4j.engine.simulation.TickRecorder} of the simulation hears every tick of the playback, paused ticks included. A live game
+ * that records its replay and a headless run take a forward-only player. A playback through a timeline runs its ticks unrecorded, since a seek back
+ * runs them again, and captures a snapshot every interval.
  * <p>
  * A replay format creates the player of its replays ({@link org.fogofwarlabs.sc4j.engine.file.GamePlayback#createPlayer}) with the factory of
- * its starts: by default over the replay's inputs up to its end tick, or with the game's own inputs, end, tick listener and setup ticks.
+ * its starts and the snapshot interval its caller asks for, {@link #FORWARD_ONLY} for a headless run: by default over the replay's inputs up to
+ * its end tick, or with the game's own inputs, end, tick listener and setup ticks.
  * <p>
  * The pause has two modes ({@link PauseMode}): a viewer pause that runs no tick, or a pause that keeps running ticks held paused
  * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#holdTick()}): the inputs still hand over their commands, so inputs that act while
@@ -73,6 +80,16 @@ public final class ReplayPlayer implements SimulationDriver {
      * The ticks between two snapshots of a player created without its own interval.
      */
     public static final int DEFAULT_SNAPSHOT_INTERVAL = 1000;
+    /**
+     * The snapshot interval of a forward-only player: it takes no snapshot and restarts no game, runs the simulation directly, records every
+     * tick and seeks forward only, whatever the game can do.
+     */
+    public static final int FORWARD_ONLY = 0;
+    /**
+     * The most bytes of captured values the snapshots of a player's timeline hold (256 MiB) unless its owner sets another limit
+     * ({@link Timeline#setSnapshotByteLimit}); past it, the timeline thins the older snapshots.
+     */
+    public static final long DEFAULT_SNAPSHOT_BYTE_LIMIT = 256L * 1024L * 1024L;
     /**
      * The most time in milliseconds one update spends on the ticks of a requested seek, unless a player sets its own.
      */
@@ -239,8 +256,8 @@ public final class ReplayPlayer implements SimulationDriver {
     private int seekFirstTick;
 
     /**
-     * Creates a {@link ReplayPlayer} instance at the game's tick with a snapshot every {@value #DEFAULT_SNAPSHOT_INTERVAL} ticks and a pause
-     * that runs no tick.
+     * Creates a {@link ReplayPlayer} instance at the game's tick that seeks back, with a snapshot every {@value #DEFAULT_SNAPSHOT_INTERVAL} ticks
+     * and a pause that runs no tick.
      *
      * @param game    the game, created from the replay's setup and brought to the replay's start, between ticks
      * @param inputs  the inputs of the replay
@@ -257,9 +274,8 @@ public final class ReplayPlayer implements SimulationDriver {
      * @param game             the game, created from the replay's setup and brought to the replay's start, between ticks
      * @param inputs           the inputs of the replay
      * @param endTick          the tick the replay ends at, the first tick it does not run
-     * @param snapshotInterval the ticks between two snapshots of the timeline, at least {@code 1}: a seek back runs at most that many ticks
-     *                         before its target
-     * @throws IllegalArgumentException if the end tick lies before the game's tick or the interval is below {@code 1}
+     * @param snapshotInterval the ticks between two snapshots of the timeline, at least {@code 1}, or {@link #FORWARD_ONLY}
+     * @throws IllegalArgumentException if the end tick lies before the game's tick or the interval is negative
      */
     public ReplayPlayer(@NotNull Game game, @NotNull TickInputs inputs, int endTick, int snapshotInterval) {
         this(new Simulation(game), inputs, ReplayEnd.atTick(endTick), PauseMode.NO_TICKS, snapshotInterval);
@@ -267,15 +283,15 @@ public final class ReplayPlayer implements SimulationDriver {
 
     /**
      * Creates a {@link ReplayPlayer} instance at the game's tick over a simulation created without inputs, before its first regular tick
-     * (after the game's setup ticks): the player binds the simulation's inputs. A game that cannot snapshot plays forward only.
+     * (after the game's setup ticks): the player binds the simulation's inputs. A game that cannot snapshot plays forward only, as a
+     * forward-only player does.
      *
      * @param simulation       the simulation of the game, created from the replay's setup and brought to the replay's start, without inputs
      * @param inputs           the inputs of the replay
      * @param end              where the replay ends
      * @param pauseMode        what the pause does
-     * @param snapshotInterval the ticks between two snapshots of the timeline of a game that can snapshot, at least {@code 1}: a seek back
-     *                         runs at most that many ticks before its target
-     * @throws IllegalArgumentException if the end tick is known and lies before the game's tick, or the interval is below {@code 1}
+     * @param snapshotInterval the ticks between two snapshots of a game that can snapshot, at least {@code 1}, or {@link #FORWARD_ONLY}
+     * @throws IllegalArgumentException if the end tick is known and lies before the game's tick, or the interval is negative
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
      */
     public ReplayPlayer(@NotNull Simulation simulation, @NotNull TickInputs inputs, @NotNull ReplayEnd end, @NotNull PauseMode pauseMode,
@@ -285,14 +301,14 @@ public final class ReplayPlayer implements SimulationDriver {
 
     /**
      * Creates a {@link ReplayPlayer} instance at the replay's start of a game the factory creates: the player binds the inputs of the start's
-     * simulation. A game that cannot snapshot seeks back by a restart on a new start of the factory.
+     * simulation. A seeking player of a game that cannot snapshot seeks back by a restart on a new start of the factory; a forward-only player
+     * creates one start only.
      *
      * @param starts           creates the start of the playback over a new game, once now and once for every restart
      * @param pauseMode        what the pause does
-     * @param snapshotInterval the ticks between two snapshots of the timeline of a game that can snapshot, at least {@code 1}: a seek back
-     *                         runs at most that many ticks before its target
+     * @param snapshotInterval the ticks between two snapshots of a game that can snapshot, at least {@code 1}, or {@link #FORWARD_ONLY}
      * @throws IOException              if the replay's start does not fit the created game
-     * @throws IllegalArgumentException if the end tick is known and lies before the game's tick, or the interval is below {@code 1}
+     * @throws IllegalArgumentException if the end tick is known and lies before the game's tick, or the interval is negative
      * @throws IllegalStateException    if the start's simulation is bound to its inputs already or ran a regular tick
      */
     public ReplayPlayer(ReplayStart.@NotNull Factory starts, @NotNull PauseMode pauseMode, int snapshotInterval) throws IOException {
@@ -309,18 +325,20 @@ public final class ReplayPlayer implements SimulationDriver {
             throw Exceptions.newIllegalArgumentException("The replay ends at tick {0}, before its start tick {1}.", endTick, firstTick);
         }
 
-        if (snapshotInterval < 1) {
+        if (snapshotInterval < FORWARD_ONLY) {
             throw Exceptions.newIllegalArgumentException("Invalid snapshot interval: {0}", snapshotInterval);
         }
 
+        boolean seekingBack = snapshotInterval != FORWARD_ONLY;
+
         this.pauseMode = pauseMode;
-        this.starts    = starts;
+        this.starts    = seekingBack ? starts : null;
         this.startTick = firstTick;
 
         this.simulation  = startSimulation;
         this.inputs      = start.getInputs();
         this.end         = start.getEnd();
-        this.timeline    = game.canSnapshot() ? new Timeline(startSimulation, snapshotInterval) : null;
+        this.timeline    = seekingBack && game.canSnapshot() ? new Timeline(startSimulation, snapshotInterval) : null;
         this.heldTicks   = new BitSet();
         this.presentTick = firstTick;
 
@@ -341,6 +359,8 @@ public final class ReplayPlayer implements SimulationDriver {
 
         if (this.timeline == null) {
             startSimulation.setInputs(this.runningInputs);
+        } else {
+            this.timeline.setSnapshotByteLimit(DEFAULT_SNAPSHOT_BYTE_LIMIT);
         }
     }
 
@@ -353,15 +373,14 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
-     * @return the timeline the player runs the ticks through, or {@code null} for a game that cannot snapshot, which plays forward only
+     * @return the timeline the player runs the ticks through, or {@code null} for a forward-only player or a game that cannot snapshot
      */
     public @Nullable Timeline findTimeline() {
         return this.timeline;
     }
 
     /**
-     * @return {@code true} if a seek may go back (the game can snapshot, or the player restarts it through the factory of the replay's starts),
-     *         {@code false} if the playback runs forward only
+     * @return {@code true} if a seek may go back (through a timeline or a restart through the factory of the starts), {@code false} otherwise
      */
     public boolean canSeekBack() {
         return this.timeline != null || this.starts != null;
@@ -420,7 +439,7 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
-     * @return the ticks between two snapshots of the timeline, {@code 0} for a game that cannot snapshot
+     * @return the ticks between two snapshots of the timeline, {@code 0} without timeline (a forward-only player or a game that cannot snapshot)
      */
     public int getSnapshotInterval() {
         return this.timeline != null ? this.timeline.getSnapshotInterval() : 0;
@@ -630,11 +649,12 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
-     * Brings the game to a tick of the replay at once: forward by running the ticks up to it or the replay's end, back by restoring the
-     * nearest earlier snapshot, or for a game that cannot snapshot by a restart on a new game at the replay's start, and running the ticks from
-     * there; the ticks that ran held paused run held again or are dropped, as the seek-back mode says ({@link #setSeekBackMode}). The listeners
-     * hear a restart and every tick the seek runs; the simulation's effect journal presents neither the restart nor those ticks. The pacer keeps
-     * its speed and the playback its pause. A requested seek that still runs ends.
+     * Brings the game to a tick of the replay at once: forward by running the ticks up to it or the replay's end, back by restoring the nearest
+     * earlier snapshot, or for a game that cannot snapshot by a restart on a new game at the replay's start, and running the ticks from there; the
+     * ticks that ran held paused run held again or are dropped, as the seek-back mode says ({@link #setSeekBackMode}). A seek to a failed tick or an
+     * earlier one ends the failure, unless the playback runs forward only. The listeners hear a restart and every tick the seek runs; the
+     * simulation's effect journal presents neither the restart nor those ticks. The pacer keeps its speed and the playback its pause. A requested
+     * seek that still runs ends.
      *
      * @param tick the tick, limited to the replay's start tick and to its end tick if known
      * @throws IOException                   if a snapshot does not restore, the game is then in a partly restored state; or if the replay's
@@ -652,12 +672,12 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
-     * Starts a seek that the updates run ({@link #update}): restores the nearest snapshot at or before the target at once, or for a game that
-     * cannot snapshot restarts it on a new game at the replay's start, and leaves the ticks up to the target to the updates, each running them
-     * for at most the seek budget ({@link #setSeekBudget}). A seek back runs the ticks that ran held paused held again or drops them, as the
-     * seek-back mode says ({@link #setSeekBackMode}). The seek ends when the playback reaches the target or the replay's end, or at
-     * {@link #cancelSeek}; a new seek replaces it. The listeners hear a restart and every tick the seek runs; the simulation's effect journal
-     * presents neither the restart nor those ticks.
+     * Starts a seek that the updates run ({@link #update}): restores the nearest snapshot at or before the target at once, or for a game that cannot
+     * snapshot restarts it on a new game at the replay's start, and leaves the ticks up to the target to the updates, each running them for at most
+     * the seek budget ({@link #setSeekBudget}). A seek back runs the ticks that ran held paused held again or drops them, as the seek-back mode says
+     * ({@link #setSeekBackMode}). A seek to a failed tick or an earlier one ends the failure, unless the playback runs forward only. The seek ends
+     * when the playback reaches the target or the replay's end, or at {@link #cancelSeek}; a new seek replaces it. The listeners hear a restart and
+     * every tick the seek runs; the simulation's effect journal presents neither the restart nor those ticks.
      *
      * @param tick the tick, limited to the replay's start tick and to its end tick if known
      * @throws IOException                   if a snapshot does not restore, the game is then in a partly restored state; or if the replay's
@@ -668,15 +688,16 @@ public final class ReplayPlayer implements SimulationDriver {
         int endTick = this.end.getTick();
         int target = endTick != ReplayEnd.UNKNOWN_TICK ? Math.clamp(tick, this.startTick, endTick) : Math.max(tick, this.startTick);
         Timeline current = this.timeline;
+        boolean back = target < this.getTick() || target == this.getTick() && this.simulation.isFailed() && this.canSeekBack();
 
         this.seekTarget = NO_SEEK_TARGET;
 
-        if (current == null && target < this.simulation.getTick()) {
+        if (current == null && back) {
             this.restart(target);
         }
 
         try {
-            if (current != null && target < current.getTick()) {
+            if (current != null && back) {
                 this.rewind(current, target);
             }
         } catch (UncheckedIOException exception) {
@@ -726,8 +747,7 @@ public final class ReplayPlayer implements SimulationDriver {
         ReplayStart.Factory factory = this.starts;
 
         if (factory == null) {
-            throw Exceptions.newUnsupportedOperationException("The game cannot snapshot; its replay plays forward only, not back to tick {0}.",
-                                                              target);
+            throw Exceptions.newUnsupportedOperationException("The playback runs forward only, not back to tick {0}.", target);
         }
 
         ReplayStart start = factory.create();

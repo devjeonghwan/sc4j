@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.timeline;
 
 /**
  * Holds what a {@link Timeline} measured on this machine: the running averages of a snapshot capture, a snapshot restore and the simulation of
- * one tick. A value not measured yet is {@link #UNKNOWN}.
+ * one tick, and the bytes of the snapshots it keeps. A time not measured yet is {@link #UNKNOWN}.
  * <p>
  * The timeline updates the costs on the game's thread; the averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}.
  */
@@ -25,13 +25,17 @@ public final class TimelineCosts {
     private long restoreNanos;
     private long simulationNanos;
 
+    private long snapshotBytes;
+
     /**
-     * Creates a {@link TimelineCosts} instance with nothing measured.
+     * Creates a {@link TimelineCosts} instance with nothing measured and no snapshot kept.
      */
     TimelineCosts() {
         this.captureNanos    = UNKNOWN;
         this.restoreNanos    = UNKNOWN;
         this.simulationNanos = UNKNOWN;
+
+        this.snapshotBytes = 0L;
     }
 
     /**
@@ -53,6 +57,13 @@ public final class TimelineCosts {
      */
     public long getSimulationNanos() {
         return this.simulationNanos;
+    }
+
+    /**
+     * @return the bytes of the captured values of the snapshots the timeline keeps, {@code 0} without snapshot
+     */
+    public long getSnapshotBytes() {
+        return this.snapshotBytes;
     }
 
 
@@ -81,5 +92,23 @@ public final class TimelineCosts {
      */
     void addSimulation(long nanos) {
         this.simulationNanos = average(this.simulationNanos, nanos);
+    }
+
+    /**
+     * Adds the bytes of a snapshot the timeline keeps from now on.
+     *
+     * @param bytes the bytes of the snapshot's captured values
+     */
+    void addSnapshotBytes(long bytes) {
+        this.snapshotBytes += bytes;
+    }
+
+    /**
+     * Removes the bytes of a snapshot the timeline released.
+     *
+     * @param bytes the bytes of the snapshot's captured values
+     */
+    void removeSnapshotBytes(long bytes) {
+        this.snapshotBytes -= bytes;
     }
 }

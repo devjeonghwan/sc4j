@@ -79,57 +79,6 @@ public final class CommandCard extends Container implements CommandDisplay {
         }
     }
 
-    /**
-     * Finds the cell of each button in a grid: a button that names its cell takes it, the others take the free cells row by row in their order.
-     *
-     * @return the cell index (row times the columns plus the column) of each button, or {@code null} if the buttons do not fit the grid
-     */
-    private static int @Nullable [] findCells(@NotNull List<@NotNull CommandButton> buttons, @NotNull GridLayout grid) {
-        int[] cells = new int[buttons.size()];
-        boolean[] taken = new boolean[grid.getCellCount()];
-        int next = 0;
-
-        for (int index = 0; index < buttons.size(); index++) {
-            CommandButton button = buttons.get(index);
-
-            if (!button.hasCell()) {
-                continue;
-            }
-
-            if (button.getColumn() >= grid.getColumns() || button.getRow() >= grid.getRows()) {
-                return null;
-            }
-
-            int cell = button.getRow() * grid.getColumns() + button.getColumn();
-
-            if (taken[cell]) {
-                return null;
-            }
-
-            taken[cell]  = true;
-            cells[index] = cell;
-        }
-
-        for (int index = 0; index < buttons.size(); index++) {
-            if (buttons.get(index).hasCell()) {
-                continue;
-            }
-
-            while (next < taken.length && taken[next]) {
-                next++;
-            }
-
-            if (next >= taken.length) {
-                return null;
-            }
-
-            taken[next]  = true;
-            cells[index] = next;
-        }
-
-        return cells;
-    }
-
     private final @NotNull CommandIssuer issuer;
     private final @NotNull ContentNames names;
     private final @NotNull HudTexts texts;
@@ -185,17 +134,16 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * Sets the buttons: a button that names its cell shows there, the others take the free cells row by row. Removes the hotkey bindings of the
-     * replaced buttons that still bind their actions, binds the hotkey of each enabled new button to its action in the issuer's key bindings,
-     * and builds a toolkit button for each, bound through the card's layer while the card is in one.
+     * Sets the buttons: a button that names its cell shows there, the others take the free cells row by row ({@link CommandDisplay#findCells}).
+     * Removes the hotkey bindings of the replaced buttons that still bind their actions, binds the hotkey of each enabled new button to its
+     * action in the issuer's key bindings, and builds a toolkit button for each, bound through the card's layer while the card is in one.
      *
      * @param buttons the buttons; the ones without a cell in the order they take the free cells
-     * @throws IllegalArgumentException if the buttons do not fit the grid: more buttons than cells, a cell outside the grid or two buttons in one
-     *                                  cell
+     * @throws IllegalArgumentException if the buttons do not fit the grid ({@link CommandDisplay#findCells} returns {@code null})
      */
     @Override
     public void setButtons(@NotNull List<@NotNull CommandButton> buttons) {
-        int[] placed = findCells(buttons, this.grid);
+        int[] placed = CommandDisplay.findCells(buttons, this.grid.getColumns(), this.grid.getRows());
 
         if (placed == null) {
             throw Exceptions.newIllegalArgumentException("{0} buttons do not fit the cells of a {1}x{2} command card",
@@ -261,7 +209,7 @@ public final class CommandCard extends Container implements CommandDisplay {
         }
 
         GridLayout resized = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
-        int[] placed = findCells(this.buttons, resized);
+        int[] placed = CommandDisplay.findCells(this.buttons, columns, rows);
 
         this.grid = resized;
 

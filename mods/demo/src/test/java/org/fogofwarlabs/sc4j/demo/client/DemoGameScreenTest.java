@@ -773,12 +773,15 @@ final class DemoGameScreenTest {
 
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
-            Assertions.assertFalse(DemoHudAssert.assertMinimap(screen.getScreen().getHud()).getPings().isAnyActive(), "no ping before the damage");
+            MinimapPings pings = DemoHudAssert.assertMinimap(screen.getScreen().getHud()).getPings();
+
+            Assertions.assertFalse(pings.isAnyActive(), "no ping before the damage");
 
             game.getSystem(CombatSystem.KEY).setHitPoints(worker, game.getSystem(CombatSystem.KEY).getHitPoints(worker) / 2);
             scenario.runUpdate(DemoRules.TICK_MILLISECONDS);
 
-            Assertions.assertTrue(DemoHudAssert.assertMinimap(screen.getScreen().getHud()).getPings().isAnyActive(), "the damage pings the minimap");
+            Assertions.assertTrue(pings.isAnyActive(), "the damage pings the minimap");
+            Assertions.assertSame(DemoNotifications.ATTACK_PING, pings.findKind(0), "with the demo's attack ping");
         }
     }
 }

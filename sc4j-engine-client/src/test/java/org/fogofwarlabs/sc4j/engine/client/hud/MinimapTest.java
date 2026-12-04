@@ -37,6 +37,7 @@ final class MinimapTest {
     private static final int PING_X = 96;
     private static final int PING_Y = 160;
     private static final int PING_COLOR = 0x20C020FF;
+    private static final @NotNull MinimapPingKind PING_KIND = MinimapPingKind.of("test", PING_COLOR);
 
     private static @NotNull Minimap createMinimap(@NotNull GameView view, @NotNull Camera camera) {
         Minimap minimap = new Minimap(view, camera, new TerrainColors(), new PointerCapture());
@@ -113,11 +114,12 @@ final class MinimapTest {
         GameView view = new SkirmishSessionScenario().getView();
         Minimap minimap = createMinimap(view, new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight()));
 
-        minimap.addPing(PING_X, PING_Y, PING_COLOR);
+        minimap.addPing(PING_X, PING_Y, PING_KIND);
         minimap.update(Minimap.DEFAULT_PING_FRAME_INTERVAL - 1);
 
         Assertions.assertEquals(0, minimap.getPings().getFrame(0));
         Assertions.assertEquals(PING_X, minimap.getPings().getX(0));
+        Assertions.assertSame(PING_KIND, minimap.getPings().findKind(0), "the ping keeps its kind");
 
         minimap.update(1);
 
@@ -128,6 +130,7 @@ final class MinimapTest {
         minimap.addPing(PING_X, PING_Y, pinging);
 
         Assertions.assertSame(pinging, minimap.getPings().findPlayer(1), "a player's ping shows the player's colour");
+        Assertions.assertNull(minimap.getPings().findKind(1));
         Assertions.assertNull(minimap.getPings().findPlayer(0));
 
         minimap.update(Minimap.DEFAULT_PING_FRAME_INTERVAL * Minimap.DEFAULT_PING_FRAMES);

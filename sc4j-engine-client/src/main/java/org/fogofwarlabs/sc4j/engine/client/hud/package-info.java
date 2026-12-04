@@ -6,10 +6,12 @@
  * {@link org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay}, {@link org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay},
  * {@link org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay}, {@link org.fogofwarlabs.sc4j.engine.client.hud.QueueDisplay},
  * {@link org.fogofwarlabs.sc4j.engine.client.hud.ReplayControls}, {@link org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay}) a game fills with
- * widgets of its own, or with parts its own renderer draws over a {@link org.fogofwarlabs.sc4j.engine.client.hud.HudArea}; the engine widgets
- * fill them by default: the {@link org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar}, the
- * {@link org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate}, the {@link org.fogofwarlabs.sc4j.engine.client.hud.Minimap}
- * ({@link org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings}, the look of a {@link org.fogofwarlabs.sc4j.engine.client.hud.MinimapStyle}), the
+ * widgets of its own, or with parts its own renderer draws over a {@link org.fogofwarlabs.sc4j.engine.client.hud.HudArea} (hit by its
+ * {@link org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape}); the engine widgets fill them by default: the
+ * {@link org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar}, the {@link org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate}, the
+ * {@link org.fogofwarlabs.sc4j.engine.client.hud.Minimap} ({@link org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings} of
+ * {@link org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind}s or players, the look of a
+ * {@link org.fogofwarlabs.sc4j.engine.client.hud.MinimapStyle}), the
  * {@link org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel}, a hosted {@link org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel} or
  * {@link org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel}, the {@link org.fogofwarlabs.sc4j.engine.client.hud.CommandCard} of
  * {@link org.fogofwarlabs.sc4j.engine.client.hud.CommandButton}s from a {@link org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource} (the

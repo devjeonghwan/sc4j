@@ -34,6 +34,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.hud.QueueDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel;
 import org.fogofwarlabs.sc4j.engine.client.hud.StandardHudLayout;
@@ -653,7 +654,12 @@ final class GameScreenTest {
         }
 
         @Override
-        public void addPing(int worldX, int worldY, int color) {
+        public void addPing(int worldX, int worldY, @NotNull MinimapPingKind kind) {
+            // The test shows no pings.
+        }
+
+        @Override
+        public void addPing(int worldX, int worldY, @NotNull Player player) {
             // The test shows no pings.
         }
 

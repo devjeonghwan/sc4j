@@ -102,7 +102,11 @@ final class HudLayerTest {
         }
 
         @Override
-        public void addPing(int worldX, int worldY, int color) {
+        public void addPing(int worldX, int worldY, @NotNull MinimapPingKind kind) {
+        }
+
+        @Override
+        public void addPing(int worldX, int worldY, @NotNull Player player) {
         }
 
         @Override

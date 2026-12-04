@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudArea;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -103,11 +104,11 @@ public final class StandardCursorResolver implements CursorResolver {
     }
 
     /**
-     * Checks whether a position of the screen shows a HUD widget.
+     * Checks whether a position of the screen is over the HUD: whether a HUD widget takes it, a {@link HudArea} by its hit shape.
      *
      * @param x the logical column
      * @param y the logical row
-     * @return {@code true} if a HUD widget is at the position, {@code false} otherwise
+     * @return {@code true} if a HUD widget takes the position, {@code false} otherwise
      */
     public boolean isOverHud(float x, float y) {
         return this.hud.findSolidAt(x, y) != null || this.hud.findWidgetAt(x, y) != null;

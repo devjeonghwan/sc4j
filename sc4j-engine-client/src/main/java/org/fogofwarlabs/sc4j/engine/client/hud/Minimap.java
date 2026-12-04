@@ -43,8 +43,9 @@ import java.util.List;
  * <p>
  * Pings ({@link #addPing}) mark world positions for a number of frames of a frame interval each ({@link #update}), at most a number of pings at
  * once, all three set at construction ({@link #DEFAULT_PING_SLOTS}, {@link #DEFAULT_PING_FRAMES} and {@link #DEFAULT_PING_FRAME_INTERVAL} by
- * default); they are drawn as squares over the units. The colours of the dots, the fog and the camera outline and the size of a ping come
- * from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}), by default {@link StandardMinimapStyle}.
+ * default); they are drawn as squares over the units, in the colour of their {@link MinimapPingKind} or in a player's team colour. The colours of
+ * the dots, the fog and the camera outline and the size of a ping come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}), by
+ * default {@link StandardMinimapStyle}.
  * <p>
  * Its look is the theme's {@link #SKIN}; the plain skin draws the terrain, fog, units, pings and camera outline this description names. A game's
  * skin draws its own terrain picture, for example from its tileset, into the same map area.
@@ -277,24 +278,26 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
 
     /**
-     * Adds a ping in a colour; without a free ping slot it is dropped.
+     * Marks a world position for a while with a ping of a kind, drawn in the kind's colour ({@link MinimapPingKind#getColor}); without a free
+     * ping slot it is dropped.
      *
      * @param worldX the world x
      * @param worldY the world y
-     * @param color  the packed colour {@code 0xRRGGBBAA}
+     * @param kind   the kind of the ping, for example {@link MinimapPingKind#ALERT}
      */
     @Override
-    public void addPing(int worldX, int worldY, int color) {
-        this.pings.add(worldX, worldY, color);
+    public void addPing(int worldX, int worldY, @NotNull MinimapPingKind kind) {
+        this.pings.add(worldX, worldY, kind);
     }
 
     /**
-     * Adds a ping in a player's team colour; without a free ping slot it is dropped.
+     * Marks a world position for a while with a ping in a player's team colour; without a free ping slot it is dropped.
      *
      * @param worldX the world x
      * @param worldY the world y
      * @param player the player whose colour the ping shows
      */
+    @Override
     public void addPing(int worldX, int worldY, @NotNull Player player) {
         this.pings.add(worldX, worldY, player);
     }
@@ -536,12 +539,19 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
     private void drawPings(@NotNull Canvas canvas) {
         for (int slot = 0; slot < this.pings.getSlotCount(); slot++) {
-            if (!this.pings.isActive(slot)) {
+            MinimapPingKind kind = this.pings.findKind(slot);
+            Player player = this.pings.findPlayer(slot);
+            int color;
+
+            if (kind != null) {
+                color = kind.getColor();
+            } else if (player != null) {
+                color = this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA;
+            } else {
+                // A free slot holds neither a kind nor a player.
                 continue;
             }
 
-            Player player = this.pings.findPlayer(slot);
-            int color = player != null ? this.view.getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA : this.pings.getColor(slot);
             float size = this.style.getPingSize(this.pings.getFrame(slot), this.pings.getFrameCount());
 
             this.outlineOnMinimap(this.pings.getX(slot), this.pings.getY(slot), this.pings.getX(slot), this.pings.getY(slot));

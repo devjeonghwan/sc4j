@@ -1299,8 +1299,16 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate extends 
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.HudArea extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  public boolean contains(float, float);
   public boolean isSolid();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudArea();
+  public org.fogofwarlabs.sc4j.engine.client.hud.HudArea(org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape);
+  public org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape getHitShape();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape {
+  public abstract boolean contains(org.fogofwarlabs.sc4j.engine.client.hud.HudArea, float, float);
+  public static final org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape RECTANGLE;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.HudIcons {
@@ -1484,7 +1492,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.Minimap extends org.f
   public static final int DEFAULT_PING_SLOTS = 8;
   public static final long DEFAULT_PING_FRAME_INTERVAL = 100l;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.hud.Minimap>> SKIN;
-  public void addPing(int, int, int);
+  public void addPing(int, int, org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind);
   public void addPing(int, int, org.fogofwarlabs.sc4j.engine.player.Player);
   public void close();
   public void update(long);
@@ -1492,23 +1500,33 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.Minimap extends org.f
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay extends org.fogofwarlabs.sc4j.engine.client.hud.HudPart,org.fogofwarlabs.sc4j.engine.client.command.TargetPicker {
   public abstract float getMapAspect();
-  public abstract void addPing(int, int, int);
+  public abstract void addPing(int, int, org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind);
+  public abstract void addPing(int, int, org.fogofwarlabs.sc4j.engine.player.Player);
   public abstract void update(long);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind {
+  public int getColor();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static final int ALERT_COLOR = -3129089;
+  public static final org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind ALERT;
+  public static org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind of(java.lang.String, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings {
   public boolean advance();
   public boolean isActive(int);
   public boolean isAnyActive();
-  public int getColor(int);
   public int getFrame(int);
   public int getFrameCount();
   public int getSlotCount();
   public int getX(int);
   public int getY(int);
+  public org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind findKind(int);
   public org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings(int, int);
   public org.fogofwarlabs.sc4j.engine.player.Player findPlayer(int);
-  public void add(int, int, int);
+  public void add(int, int, org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind);
   public void add(int, int, org.fogofwarlabs.sc4j.engine.player.Player);
   public void clear();
 }

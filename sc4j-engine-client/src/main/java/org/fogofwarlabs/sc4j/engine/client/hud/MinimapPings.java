@@ -10,8 +10,8 @@ import java.util.Arrays;
 /**
  * Keeps the pings of a minimap in a fixed table of slots: the engine's minimap pings. A ping marks a world position for a number of animation
  * frames. Adding takes the first free slot and drops the ping when every slot is in use; each {@link #advance} moves the active pings one
- * frame on and frees those already on their last frame. Positions are world positions; the colour is the mod's value (a packed colour, or a
- * player whose colour tints the ping).
+ * frame on and frees those already on their last frame. Positions are world positions; a ping is of a {@link MinimapPingKind} or in a player's
+ * colour, and a free slot holds neither.
  */
 public final class MinimapPings {
     private final int frameCount;
@@ -20,7 +20,7 @@ public final class MinimapPings {
     private final int @NotNull [] x;
     private final int @NotNull [] y;
     private final int @NotNull [] frame;
-    private final int @NotNull [] color;
+    private final @Nullable MinimapPingKind @NotNull [] kinds;
     private final @Nullable Player @NotNull [] players;
 
     /**
@@ -37,12 +37,12 @@ public final class MinimapPings {
 
         this.frameCount = frameCount;
 
-        this.active      = new boolean[slotCount];
-        this.x           = new int[slotCount];
-        this.y           = new int[slotCount];
-        this.frame       = new int[slotCount];
-        this.color       = new int[slotCount];
-        this.players     = new Player[slotCount];
+        this.active  = new boolean[slotCount];
+        this.x       = new int[slotCount];
+        this.y       = new int[slotCount];
+        this.frame   = new int[slotCount];
+        this.kinds   = new MinimapPingKind[slotCount];
+        this.players = new Player[slotCount];
     }
 
     /**
@@ -106,15 +106,15 @@ public final class MinimapPings {
 
     /**
      * @param slot the slot
-     * @return the ping's packed colour {@code 0xRRGGBBAA}, unused while a player's colour tints the ping ({@link #findPlayer})
+     * @return the kind of the ping, or {@code null} for a ping in a player's colour ({@link #findPlayer}) and for a free slot
      */
-    public int getColor(int slot) {
-        return this.color[slot];
+    public @Nullable MinimapPingKind findKind(int slot) {
+        return this.kinds[slot];
     }
 
     /**
      * @param slot the slot
-     * @return the player whose team colour tints the ping, or {@code null} for a ping of a packed colour
+     * @return the player whose team colour tints the ping, or {@code null} for a ping of a kind ({@link #findKind}) and for a free slot
      */
     public @Nullable Player findPlayer(int slot) {
         return this.players[slot];
@@ -122,14 +122,14 @@ public final class MinimapPings {
 
 
     /**
-     * Adds a ping of a packed colour in the first free slot; without a free slot the ping is dropped.
+     * Adds a ping of a kind in the first free slot; without a free slot the ping is dropped.
      *
      * @param worldX the world x
      * @param worldY the world y
-     * @param color  the packed colour {@code 0xRRGGBBAA}
+     * @param kind   the kind of the ping
      */
-    public void add(int worldX, int worldY, int color) {
-        this.add(worldX, worldY, color, null);
+    public void add(int worldX, int worldY, @NotNull MinimapPingKind kind) {
+        this.add(worldX, worldY, kind, null);
     }
 
     /**
@@ -140,10 +140,10 @@ public final class MinimapPings {
      * @param player the player whose team colour tints the ping
      */
     public void add(int worldX, int worldY, @NotNull Player player) {
-        this.add(worldX, worldY, 0, player);
+        this.add(worldX, worldY, null, player);
     }
 
-    private void add(int worldX, int worldY, int color, @Nullable Player player) {
+    private void add(int worldX, int worldY, @Nullable MinimapPingKind kind, @Nullable Player player) {
         for (int slot = 0; slot < this.active.length; slot++) {
             if (this.active[slot]) {
                 continue;
@@ -153,7 +153,7 @@ public final class MinimapPings {
             this.x[slot]       = worldX;
             this.y[slot]       = worldY;
             this.frame[slot]   = 0;
-            this.color[slot]   = color;
+            this.kinds[slot]   = kind;
             this.players[slot] = player;
 
             return;
@@ -175,6 +175,7 @@ public final class MinimapPings {
 
             if (this.frame[slot] == this.frameCount - 1) {
                 this.active[slot]  = false;
+                this.kinds[slot]   = null;
                 this.players[slot] = null;
             } else {
                 this.frame[slot]++;
@@ -191,6 +192,7 @@ public final class MinimapPings {
      */
     public void clear() {
         Arrays.fill(this.active, false);
+        Arrays.fill(this.kinds, null);
         Arrays.fill(this.players, null);
     }
 }

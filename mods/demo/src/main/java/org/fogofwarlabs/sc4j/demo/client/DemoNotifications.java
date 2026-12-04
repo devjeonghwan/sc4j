@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
@@ -35,6 +36,10 @@ public final class DemoNotifications implements TickListener {
      * The colour of the minimap ping of an attack, packed {@code 0xRRGGBBAA}.
      */
     public static final int ATTACK_PING_COLOR = 0xFF3020FF;
+    /**
+     * The kind of the minimap ping of an attack, drawn in {@link #ATTACK_PING_COLOR}.
+     */
+    public static final @NotNull MinimapPingKind ATTACK_PING = MinimapPingKind.of("attack", ATTACK_PING_COLOR);
 
     private static final int NO_ATTACK = -ATTACK_INTERVAL;
 
@@ -162,7 +167,7 @@ public final class DemoNotifications implements TickListener {
                 MinimapDisplay minimap = this.screen.getScreen().getHud().getMinimapDisplay();
 
                 if (minimap != null) {
-                    minimap.addPing(pingX, pingY, ATTACK_PING_COLOR);
+                    minimap.addPing(pingX, pingY, ATTACK_PING);
                 }
 
                 this.play(DemoSounds.UNDER_ATTACK, "Under attack!");

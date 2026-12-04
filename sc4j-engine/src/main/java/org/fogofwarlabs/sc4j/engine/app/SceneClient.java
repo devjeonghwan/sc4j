@@ -91,7 +91,9 @@ public final class SceneClient implements AutoCloseable {
      */
     private static final class SwitchLog implements SceneSwitcher.Listener<ClientScene> {
         /**
-         * Called after a scene became current: the stack opened it and closed the left scene.
+         * Called after a scene became current: the switcher opened it and closed the left scene unless it stays open. A scene that covers the
+         * current scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left scene, which stays open; when it is
+         * taken off ({@link SceneSwitcher#uncover}), the covered scene, which is open, becomes current again.
          *
          * @param previous the left scene, or {@code null} for the first scene
          * @param next     the new current scene
@@ -102,7 +104,19 @@ public final class SceneClient implements AutoCloseable {
         }
 
         /**
-         * Called when a scene the stack switches to fails to open; the current scene stays.
+         * Called after a switch while a scene covers the current scene: the switcher opened the next covered scene and closed the left one
+         * unless it stays open. The covering scene stays current.
+         *
+         * @param previous the left covered scene
+         * @param next     the new covered scene
+         */
+        @Override
+        public void onCoveredSwitched(@NotNull ClientScene previous, @NotNull ClientScene next) {
+            LOGGER.info("COVERED SCENE: {0}", next.getClass().getSimpleName());
+        }
+
+        /**
+         * Called when a scene the switcher switches to fails to open; the current scene stays.
          *
          * @param scene     the scene that failed
          * @param exception what its open threw
@@ -405,7 +419,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the scene switcher: a scene requests the next scene with {@link SceneSwitcher#replace}
+     * @return the scene switcher: a scene requests the next ({@link SceneSwitcher#replace}) or covers the current one ({@link SceneSwitcher#cover})
      */
     public @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> getScenes() {
         return this.scenes;

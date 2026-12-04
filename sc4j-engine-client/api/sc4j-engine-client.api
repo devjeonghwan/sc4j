@@ -2584,9 +2584,11 @@ public interface org.fogofwarlabs.sc4j.engine.client.scene.Scene<C, S> {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher<C, S, T extends org.fogofwarlabs.sc4j.engine.client.scene.Scene<C, S>> {
+  public T getCoveredScene();
   public T getPendingScene();
   public T getScene();
   public T requireScene();
+  public boolean cover(T);
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean switchTo(T);
   public org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher(C, org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher$Listener<T>, org.fogofwarlabs.sc4j.engine.client.input.PointerCapture);
@@ -2598,12 +2600,14 @@ public final class org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher<C, S,
   public void replace(T, org.fogofwarlabs.sc4j.engine.client.scene.SceneTransition<S>);
   public void setRetainedScene(T);
   public void start(T) throws java.io.IOException;
+  public void uncover();
   public void update(long);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher$Listener<T> {
   public abstract void onOpenFailed(T, java.lang.Exception);
   public abstract void onSwitched(T, T);
+  public default void onCoveredSwitched(T, T);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.scene.SceneTransition<S> {

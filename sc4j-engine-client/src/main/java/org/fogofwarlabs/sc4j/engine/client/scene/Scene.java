@@ -7,8 +7,9 @@ import java.io.IOException;
 
 /**
  * One screen of a client: a menu, a lobby, a score screen or the game view. A {@link SceneSwitcher} opens it once before its first
- * update, updates and draws it every frame while it is current, and closes it when it is left. Popups and dialogs over it are layers of the
- * client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}.
+ * update, updates and draws it every frame while it is current, and closes it when it is left. A scene that another scene covers for a while
+ * ({@link SceneSwitcher#cover}), for example a loading screen, stays open, and the switcher neither updates nor draws it until it is current
+ * again. Popups and dialogs over it are layers of the client's {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}.
  *
  * @param <C> the type of the context a scene opens with: the client's shared services
  * @param <S> the type of the surface a scene draws on
@@ -39,7 +40,8 @@ public interface Scene<C, S> {
 
     /**
      * Handles an input event the scene's switcher hands to it ({@link SceneSwitcher#handleInput}) while it is the current scene and no layer
-     * over it took the event. The default ignores it.
+     * over it took the event. A scene that another scene covers ({@link SceneSwitcher#cover}) gets only the events the covering scene hands on.
+     * The default ignores it.
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
@@ -49,7 +51,7 @@ public interface Scene<C, S> {
     }
 
     /**
-     * Closes the scene: releases what it holds. A scene that was never opened is closed only if the stack opened it.
+     * Closes the scene: releases what it holds. A scene that was never opened is closed only if the switcher opened it.
      */
     void close();
 }

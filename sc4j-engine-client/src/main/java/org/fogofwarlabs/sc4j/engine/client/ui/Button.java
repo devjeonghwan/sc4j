@@ -283,15 +283,17 @@ public class Button extends TextWidget {
     }
 
     /**
-     * Called when the press of the widget is released on it: a button activated by its press reports nothing more.
+     * Called when the press of the widget is released, on the widget or elsewhere: a release on the button activates it, and a button activated
+     * by its press reports nothing more.
      *
-     * @param x the x relative to the widget
-     * @param y the y relative to the widget
-     * @return {@code true} if the release activates the button (the layer reports it), {@code false} otherwise
+     * @param x      the x relative to the widget
+     * @param y      the y relative to the widget
+     * @param inside {@code true} if the release lies on the widget (a press there would go to it), {@code false} if it lies elsewhere
+     * @return {@code true} if a release on the button activates it (the layer reports it), {@code false} otherwise
      */
     @Override
-    protected boolean onReleased(float x, float y) {
-        return !this.pressActivated && this.activate();
+    protected boolean onReleased(float x, float y, boolean inside) {
+        return inside && !this.pressActivated && this.activate();
     }
 
     /**

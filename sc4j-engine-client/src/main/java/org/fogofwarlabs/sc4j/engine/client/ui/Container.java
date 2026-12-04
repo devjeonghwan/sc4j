@@ -229,12 +229,12 @@ public class Container extends Widget {
     }
 
     /**
-     * Finds the topmost shown widget at a point, depth first from the last child: an enabled one that takes presses, or with {@code solid} one
-     * that takes every press on it ({@link Widget#isSolid}).
+     * Finds the topmost shown widget at a point, depth first from the last child: one that takes every press on it ({@link Widget#isSolid}),
+     * and without {@code solid} also an enabled one that takes presses.
      *
      * @param x     the x relative to this container
      * @param y     the y relative to this container
-     * @param solid {@code true} to find a solid widget, {@code false} to find a pressable one
+     * @param solid {@code true} to find a solid widget, {@code false} to find a solid or pressable one
      * @return the widget, or {@code null}
      */
     final @Nullable Widget findWidgetAt(float x, float y, boolean solid) {
@@ -257,7 +257,7 @@ public class Container extends Widget {
                 }
             }
 
-            boolean taking = solid ? child.isSolid() : child.isEnabled() && child.isPressable();
+            boolean taking = child.isSolid() || !solid && child.isEnabled() && child.isPressable();
 
             if (taking && child.contains(childX, childY)) {
                 return child;

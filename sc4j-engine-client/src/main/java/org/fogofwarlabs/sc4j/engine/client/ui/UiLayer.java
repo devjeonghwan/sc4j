@@ -17,11 +17,14 @@ import java.util.List;
  * ({@link Placement}), draws its widgets in its {@link Theme}, and runs its input: the pointer here, the focus, Enter, Escape and hotkeys through
  * its own key routing object.
  * <p>
- * A left press goes to the topmost shown, enabled widget that takes presses at the pointer (an open list first) and focuses it when it takes the
- * focus; its release on the same widget activates it. A press of another button on a solid widget ({@link Widget#isSolid}) is taken without an
- * action. Keys and characters go to the focused widget first. Tab moves the focus through the focusable widgets in drawing order; Enter activates
- * the focused widget, else the default widget; Escape activates the cancel widget, else reports a cancel; a typed hotkey activates the first
- * widget with it. Activations, value changes, each widget the pointer moves onto and cancels go to the layer's {@link LayerController}
+ * A left press goes to an open list first, else to the topmost shown widget at the pointer that is solid ({@link Widget#isSolid}) or takes
+ * presses while enabled, when that widget is enabled and takes presses: a solid widget, also one that is disabled or takes no presses, keeps the
+ * press from the widgets under it. The pressed widget takes the focus when it takes the focus. The release goes to the pressed widget wherever
+ * it lies ({@link Widget#onReleased}), and only a release on the widget activates it; a press the layer drops without a release is a cancel the
+ * widget hears ({@link #cancelPress}, {@link Widget#onPressCanceled}). A press of another button on a solid widget is taken without an action.
+ * Keys and characters go to the focused widget first. Tab moves the focus through the focusable widgets in drawing order; Enter activates the
+ * focused widget, else the default widget; Escape activates the cancel widget, else reports a cancel; a typed hotkey activates the first widget
+ * with it. Activations, value changes, each widget the pointer moves onto and cancels go to the layer's {@link LayerController}
  * ({@link #getController}), which runs the handlers bound to them. A modal layer takes all pointer input and every key while it is on a stack.
  * <p>
  * A layer lives on the surface of its stack, or in a coordinate space of its own that a scene's renderer draws it into ({@link #setSpace}),
@@ -511,7 +514,9 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Finds the widget a press at a point goes to: an open list first, else the topmost shown, enabled widget that takes presses there.
+     * Finds the widget a press at a point goes to: an open list first, else the topmost shown widget there that is solid or takes presses while
+     * enabled, when that widget is enabled and takes presses. A solid widget that is disabled or takes no presses keeps the press from the
+     * widgets under it.
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
@@ -520,7 +525,13 @@ public class UiLayer extends Container {
     public @Nullable Widget findWidgetAt(float x, float y) {
         Widget overlay = this.findOverlayAt(x, y);
 
-        return overlay != null ? overlay : this.findWidgetAt(x, y, false);
+        if (overlay != null) {
+            return overlay;
+        }
+
+        Widget topmost = this.findWidgetAt(x, y, false);
+
+        return topmost != null && topmost.isEnabled() && topmost.isPressable() ? topmost : null;
     }
 
     /**
@@ -576,16 +587,15 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Marks a widget pressed and focuses it, or presses the empty area; a widget its press activates is reported to the controller.
+     * Marks a widget pressed and focuses it, or presses the empty area; a widget its press activates is reported to the controller. A press the
+     * layer still holds, whose release was lost, is canceled first ({@link #cancelPress}).
      *
      * @param widget the widget the press went to, or {@code null} for the layer's empty area
      * @param x      the x of the press relative to the layer
      * @param y      the y of the press relative to the layer
      */
     protected final void press(@Nullable Widget widget, float x, float y) {
-        if (this.pressed != null) {
-            this.pressed.setPressed(false);
-        }
+        this.cancelPress();
 
         this.pressed = widget;
 
@@ -615,7 +625,9 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Ends the held press without a release, so nothing activates, for example when the pressed widget starts a pointer drag of its own.
+     * Ends the held press without a release, so nothing activates, for example when the pressed widget starts a pointer drag of its own; the
+     * widget hears the cancel ({@link Widget#onPressCanceled}). A new press of the layer, a left press elsewhere on its stack, a widget hidden or
+     * leaving the layer and the layer leaving its stack cancel the held press the same way.
      */
     public final void cancelPress() {
         Widget widget = this.pressed;
@@ -624,6 +636,7 @@ public class UiLayer extends Container {
 
         if (widget != null) {
             widget.setPressed(false);
+            widget.onPressCanceled();
         }
     }
 
@@ -642,7 +655,9 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Releases the held press; the widget activates when the pointer is still on it and is reported to the controller.
+     * Releases the held press: tests whether the release lies on the pressed widget while it still holds the press ({@link #findWidgetAt}),
+     * ends the press and tells the widget, on it or elsewhere ({@link Widget#onReleased}). A widget a release on it activates is reported to the
+     * controller.
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
@@ -651,15 +666,18 @@ public class UiLayer extends Container {
     protected final @Nullable Widget release(float x, float y) {
         Widget widget = this.pressed;
 
-        this.pressed = null;
-
         if (widget == null) {
             return null;
         }
 
+        boolean inside = this.findWidgetAt(x, y) == widget;
+
+        this.pressed = null;
         widget.setPressed(false);
 
-        if (this.findWidgetAt(x, y) != widget || !widget.onReleased(x - widget.getLeft(), y - widget.getTop())) {
+        boolean activated = widget.onReleased(x - widget.getLeft(), y - widget.getTop(), inside);
+
+        if (!inside || !activated) {
             return null;
         }
 

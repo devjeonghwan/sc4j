@@ -20,8 +20,8 @@ import java.util.List;
 /**
  * Tests the routing of pointer and key input through the open layers, modality, placement and the pointer capture of the layer stack, the
  * layers that run their input by procedures of their own, the hover of a layer with its own hover test, the routing of a pointer move while a
- * layer holds a press, the layers in a coordinate space of their own that a renderer draws, and the routing of the input method's composition
- * and of file drops.
+ * layer holds a press, the cancel of a press a layer still holds at a left press, the layers in a coordinate space of their own that a renderer
+ * draws, and the routing of the input method's composition and of file drops.
  */
 final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
@@ -139,6 +139,31 @@ final class UiLayerStackTest {
         @Override
         protected void onDragged(float x, float y) {
             this.drags++;
+        }
+    }
+
+    /**
+     * Notes the releases and cancels of its presses.
+     */
+    private static final class RecordingButton extends Button {
+        private final @NotNull List<String> events;
+
+        private RecordingButton(@NotNull String text) {
+            super(text);
+
+            this.events = new ArrayList<>();
+        }
+
+        @Override
+        protected boolean onReleased(float x, float y, boolean inside) {
+            this.events.add(inside ? "released on" : "released off");
+
+            return super.onReleased(x, y, inside);
+        }
+
+        @Override
+        protected void onPressCanceled() {
+            this.events.add("canceled");
         }
     }
 
@@ -402,6 +427,48 @@ final class UiLayerStackTest {
 
         Assertions.assertEquals(List.of("upper"), activated, "the release goes to the press holder and away from its widget activates nothing");
         Assertions.assertNull(upper.getPressed());
+    }
+
+    @Test
+    void a_left_press_cancels_the_press_a_layer_still_holds_after_a_lost_release() {
+        List<String> activated = new ArrayList<>();
+        UiLayerStack stack = new UiLayerStack();
+        UiLayer lower = new UiLayer("lower", Theme.EMPTY, false);
+        UiLayer upper = new UiLayer("upper", Theme.EMPTY, false);
+        RecordingButton lowerButton = new RecordingButton("lower");
+        RecordingButton upperButton = new RecordingButton("upper");
+        float lowerX = BUTTON_SIZE / 2;
+        float upperX = LAYER_SIZE * 2 + BUTTON_SIZE / 2;
+        float y = BUTTON_SIZE / 2;
+        float outside = SURFACE_SIZE - 1;
+
+        lower.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        upper.setBounds(LAYER_SIZE * 2, 0, LAYER_SIZE, LAYER_SIZE);
+        lowerButton.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
+        upperButton.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
+        lower.add(lowerButton);
+        upper.add(upperButton);
+        lower.getController().bindAll().onActivated(widget -> activated.add("lower"));
+        stack.push(lower);
+        stack.push(upper);
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, 0, lowerX, y, false));
+
+        Assertions.assertSame(upperButton, upper.getPressed(), "a press of another button keeps the held press");
+
+        click(stack, lowerX, y);
+
+        Assertions.assertEquals(List.of("canceled"), upperButton.events, "the press whose release was lost ends as a cancel");
+        Assertions.assertEquals(List.of("released on"), lowerButton.events, "the release goes to the widget the new press went to");
+        Assertions.assertEquals(List.of("lower"), activated);
+        Assertions.assertNull(upper.getPressed());
+
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
+
+        Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, outside, outside, false)));
+        Assertions.assertFalse(stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, outside, outside)),
+                               "a press under the layers ends the held press, so its release goes on to the scene");
+        Assertions.assertEquals(List.of("canceled", "canceled"), upperButton.events);
     }
 
     @Test

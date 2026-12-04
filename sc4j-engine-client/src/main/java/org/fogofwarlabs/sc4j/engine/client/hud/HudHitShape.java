@@ -3,12 +3,13 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides which points a {@link HudArea} takes: the area's hit test. The HUD layer asks it whether the area is the solid widget at a point
- * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#findSolidAt}): whether the HUD keeps a press, a release or a drop there and whether
- * the point is over the HUD. The game screen's HUD step, cursor resolver and target picker follow it the same way. A game supplies one for a
- * part whose art is not a solid rectangle: art with transparent parts, tested against its alpha, or art that reaches past the rectangle the
- * {@link HudLayout} gives the area, for example above the console strip whose height the layout keeps from the world. The default is
- * {@link #RECTANGLE}.
+ * Decides which points a {@link HudArea} takes: the area's hit test. The HUD layer asks it whether a solid area is the solid widget at a point
+ * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#findSolidAt}), so the HUD keeps a press, a release or a drop there, and whether a left
+ * press there goes to an area with a {@link HudPressHandler} ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#findWidgetAt}). The game
+ * screen's HUD step follows it the same way, and its cursor resolver and target picker count a point either lookup finds the area at as over
+ * the HUD. A game supplies one for a part whose art is not a solid rectangle: art with transparent parts, tested against its alpha, or art
+ * that reaches past the rectangle the {@link HudLayout} gives the area, for example above the console strip whose height the layout keeps from
+ * the world. The default is {@link #RECTANGLE}.
  */
 @FunctionalInterface
 public interface HudHitShape {

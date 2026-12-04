@@ -316,7 +316,8 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Opens the game menu over the session: resume closes it, leave leaves the session.
+     * Opens the game menu over the session: resume closes it, leave leaves the session. The press the screen's HUD holds ends as a cancel, since
+     * the menu takes its release.
      */
     private void openMenu() {
         StandardClient services = this.standard;
@@ -332,6 +333,7 @@ public abstract class SessionScene implements ClientScene {
 
         this.menu = shown;
         this.onMenuOpened(true);
+        this.getScreen().getHud().cancelPress();
         services.openPopup(shown);
     }
 

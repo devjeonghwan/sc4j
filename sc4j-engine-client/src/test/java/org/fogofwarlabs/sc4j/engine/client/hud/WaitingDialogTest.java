@@ -31,7 +31,8 @@ import java.util.List;
 /**
  * Tests the network waiting dialog of the engine game screen: a local session has none; a network session shows it at the world's centre
  * only while its barrier has overdue participants, with their names and the countdown, and a press on its drop button requests their drop at
- * the transport and counts as a button press. A minimap drag released over the dialog ends.
+ * the transport and counts as a button press. A minimap drag released over the dialog ends, and opening the dialog cancels the press the HUD
+ * holds.
  */
 final class WaitingDialogTest {
     private static final int WIDTH = 800;
@@ -90,6 +91,22 @@ final class WaitingDialogTest {
         @Override
         public void onButtonPressed() {
             this.pressCount++;
+        }
+    }
+
+    /**
+     * Counts the cancels of an area's presses.
+     */
+    private static final class CountingCancels implements HudPressHandler {
+        private int cancelCount;
+
+        private CountingCancels() {
+            this.cancelCount = 0;
+        }
+
+        @Override
+        public void onPressCanceled(@NotNull HudArea area) {
+            this.cancelCount++;
         }
     }
 
@@ -258,6 +275,47 @@ final class WaitingDialogTest {
 
             Assertions.assertEquals(cameraX, camera.getX(), "a later move leaves the camera alone");
             Assertions.assertEquals(cameraY, camera.getY());
+        }
+    }
+
+    @Test
+    void waiting_dialog_cancels_the_press_the_hud_holds_when_it_opens() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        LockstepPeer remote = new LockstepPeer(1);
+        StalledTransport transport = new StalledTransport();
+        GameSession session = createNetworkSession(skirmish, transport, remote);
+        UiLayerStack layers = new UiLayerStack();
+        CountingCancels presses = new CountingCancels();
+        HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), layers,
+                                                                      new FixedFont())) {
+            WaitingDialog dialog = screen.getWaitingDialog();
+            HudLayer hud = screen.getHud();
+
+            Assertions.assertNotNull(dialog);
+
+            hud.setConsolePlate(() -> area);
+            hud.setMinimapDisplay(null);
+            hud.setSelectionDisplay(null);
+            hud.setCommandDisplay(null);
+            screen.layOut(WIDTH, HEIGHT);
+
+            float x = area.getLeft() + area.getWidth() / HALF_DIVISOR;
+            float y = area.getTop() + area.getHeight() / HALF_DIVISOR;
+
+            screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false));
+
+            Assertions.assertTrue(area.isPressed());
+
+            transport.getWaitingPeers().update(List.of(remote), 0);
+            transport.getWaitingPeers().update(List.of(remote), LATER_MILLISECONDS);
+            screen.layOut(WIDTH, HEIGHT);
+
+            Assertions.assertTrue(layers.contains(dialog));
+            Assertions.assertFalse(area.isPressed(), "the HUD drops its press when the dialog opens");
+            Assertions.assertEquals(1, presses.cancelCount);
+            Assertions.assertTrue(layers.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y)), "the dialog takes the release");
         }
     }
 }

@@ -428,14 +428,15 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     }
 
     /**
-     * Called when the press of the widget is released on it: the press selected already.
+     * Called when the press of the widget is released, on the widget or elsewhere: the press selected already.
      *
-     * @param x the x relative to the widget
-     * @param y the y relative to the widget
+     * @param x      the x relative to the widget
+     * @param y      the y relative to the widget
+     * @param inside {@code true} if the release lies on the widget (a press there would go to it), {@code false} if it lies elsewhere
      * @return {@code false} always
      */
     @Override
-    protected boolean onReleased(float x, float y) {
+    protected boolean onReleased(float x, float y, boolean inside) {
         return false;
     }
 }

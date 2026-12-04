@@ -1309,12 +1309,20 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate extends 
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.HudArea extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected boolean onPressed(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onDragged(float, float);
+  protected void onPressCanceled();
   public boolean contains(float, float);
+  public boolean isPressable();
   public boolean isSolid();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudArea();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudArea(org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape);
+  public org.fogofwarlabs.sc4j.engine.client.hud.HudArea(org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape, org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler);
+  public org.fogofwarlabs.sc4j.engine.client.hud.HudArea(org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape, org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler, boolean);
   public org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape getHitShape();
+  public org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler getPressHandler();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.HudHitShape {
@@ -1386,6 +1394,13 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.HudListener {
 public interface org.fogofwarlabs.sc4j.engine.client.hud.HudPart {
   public abstract org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public default void close();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.hud.HudPressHandler {
+  public default boolean onPressed(org.fogofwarlabs.sc4j.engine.client.hud.HudArea, float, float);
+  public default boolean onReleased(org.fogofwarlabs.sc4j.engine.client.hud.HudArea, float, float, boolean);
+  public default void onDragged(org.fogofwarlabs.sc4j.engine.client.hud.HudArea, float, float);
+  public default void onPressCanceled(org.fogofwarlabs.sc4j.engine.client.hud.HudArea);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.HudStyles {
@@ -1592,7 +1607,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.ReplayControls extends 
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel extends org.fogofwarlabs.sc4j.engine.client.ui.Container implements org.fogofwarlabs.sc4j.engine.client.hud.ReplayControls {
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onBoundsChanged();
   public boolean isPressable();
@@ -1643,7 +1658,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay extend
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel extends org.fogofwarlabs.sc4j.engine.client.ui.Widget implements org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay {
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onPointerMoved(float, float);
   public boolean isPressable();
@@ -2724,7 +2739,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.text.TextSubstitutionHook {
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.Button extends org.fogofwarlabs.sc4j.engine.client.ui.TextWidget {
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public boolean activate();
   public boolean isFocusable();
@@ -2783,10 +2798,11 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.CheckBox extends org.fogofwa
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.ComboBox extends org.fogofwarlabs.sc4j.engine.client.ui.TextWidget {
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawOverlay(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onFocusLost();
+  protected void onPressCanceled();
   public boolean activate();
   public boolean contains(float, float);
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
@@ -2881,7 +2897,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.LinearLayout$Direction
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.ListBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public boolean activate();
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
@@ -2926,9 +2942,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace implemen
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onDragged(float, float);
+  protected void onPressCanceled();
   public boolean activate();
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
   public boolean handleWheel(int);
@@ -2948,7 +2965,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar extends org.fogofw
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.TableBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public boolean activate();
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
@@ -3135,7 +3152,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.ui.UiSpace {
 public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected abstract void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected boolean onPressed(float, float);
-  protected boolean onReleased(float, float);
+  protected boolean onReleased(float, float, boolean);
   protected final void reportChanged();
   protected org.fogofwarlabs.sc4j.engine.client.ui.Widget();
   protected void drawOverlay(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
@@ -3145,6 +3162,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   protected void onDragged(float, float);
   protected void onFocusLost();
   protected void onPointerMoved(float, float);
+  protected void onPressCanceled();
   protected void onReplacing(org.fogofwarlabs.sc4j.engine.client.ui.Widget);
   public boolean activate();
   public boolean contains(float, float);

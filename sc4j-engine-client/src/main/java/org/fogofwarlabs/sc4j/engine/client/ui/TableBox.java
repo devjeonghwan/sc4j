@@ -157,14 +157,16 @@ public final class TableBox extends Widget {
     }
 
     /**
-     * Called when the press of the widget is released on it: the press selected already, so the table reports the change.
+     * Called when the press of the widget is released, on the widget or elsewhere: the press selected already, so a release on the table reports
+     * the change.
      *
-     * @param x the x relative to the widget
-     * @param y the y relative to the widget
+     * @param x      the x relative to the widget
+     * @param y      the y relative to the widget
+     * @param inside {@code true} if the release lies on the widget (a press there would go to it), {@code false} if it lies elsewhere
      * @return {@code true} if a row is selected, {@code false} otherwise
      */
     @Override
-    protected boolean onReleased(float x, float y) {
+    protected boolean onReleased(float x, float y, boolean inside) {
         return this.rows.getSelection() != NO_SELECTION;
     }
 

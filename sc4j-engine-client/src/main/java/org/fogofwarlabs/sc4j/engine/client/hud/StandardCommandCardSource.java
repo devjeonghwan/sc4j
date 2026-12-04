@@ -55,8 +55,8 @@ import java.util.Set;
  *     with the commands the source has;</li>
  *     <li>a rally button ({@link #getRallyAction}) when the source has a rally command and that unit is a producer
  *     ({@link ProductionOffers#isProducer});</li>
- *     <li>a cancel button ({@link #getCancelAction}) when that unit has something to cancel, in the last cell of a full card; a building under
- *     construction shows only the cancel button.</li>
+ *     <li>a cancel button ({@link #getCancelAction}) when the game's rules let the player cancel what that unit makes
+ *     ({@link CancelAction#canCancel}), in the last cell of a full card; a building under construction shows only the cancel button.</li>
  * </ul>
  * An order button keeps its own hotkey; a content button, the rally and the cancel button take theirs from the {@link CommandHotkeys}
  * ({@link Builder#setHotkeys}, the game's key bindings). A button whose hotkey an earlier button of the card uses, as the game screen's command

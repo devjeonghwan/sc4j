@@ -27,8 +27,8 @@ import java.io.IOException;
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the
  * upgrade index (two bytes). Executing a command resolves the handle against the game's unit pool: a unit whose slot was freed or reused since or
  * an upgrade index outside the content does nothing. Otherwise the game's player actions validate and start the upgrade
- * ({@link PlayerActions#upgrade}), which refuses a unit the issuing player does not own and what the research system does not allow
- * ({@link ResearchSystem#checkUpgrade}).
+ * ({@link PlayerActions#upgrade}), which refuses a unit the issuing player does not own and what the research system does not allow for the
+ * command's request ({@link ResearchSystem#startUpgrade(ActionRequest, Unit, UpgradeType)}).
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.
  */

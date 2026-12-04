@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
@@ -15,17 +16,20 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Trains units in the queue of each producing unit: the units to train, build or morph, one entry after the other. Commands and computer players
- * add and cancel entries through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}); the system's tick phase advances
- * the queues and spawns the units they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem}, and
- * where a producer sends its units the {@link RallyPoints}.
+ * add and cancel entries through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which hand the system the
+ * request of the action ({@link #enqueueUnit(ActionRequest, Unit, UnitType)}, {@link #cancel(ActionRequest, Unit, int)}), so a game whose
+ * production rules depend on the command that carries it applies them there; the system's tick phase advances the queues and spawns the units
+ * they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem}, and where a producer sends its units
+ * the {@link RallyPoints}.
  * <p>
  * Queue slots count from {@code 0}, the entry in progress first. Whether an entry is allowed is one check ({@link #checkTraining}), which
- * {@link #enqueueUnit} applies and the client and the computer players read; the queries tell the queue's content and progress. A game without
- * production system gets {@link NoProduction}, under which no unit trains anything.
+ * {@link #enqueueUnit(Unit, UnitType)} applies; the client and the computer players read it through the player actions, as the preview of
+ * {@link #enqueueUnit(ActionRequest, Unit, UnitType)}, which a game whose production rules depend on the command overrides. The queries tell the
+ * queue's content and progress. A game without production system gets {@link NoProduction}, under which no unit trains anything.
  * <p>
- * Determinism contract: an enqueue checks the entry and spends its cost in that order and changes nothing when the check fails; {@link #cancel}
- * refunds in the implementation's documented share; the operations draw no random value and allocate nothing. The queries and checks change
- * nothing.
+ * Determinism contract: an enqueue checks the entry and spends its cost in that order and changes nothing when the check fails;
+ * {@link #cancel(Unit, int)} refunds in the implementation's documented share; an operation with a preview request changes nothing; the
+ * operations draw no random value and allocate nothing. The queries and checks change nothing.
  * <p>
  * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
  * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
@@ -162,6 +166,24 @@ public interface ProductionSystem extends GameSystem {
     @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type);
 
     /**
+     * Adds a unit to train, build or morph at the end of a producer's queue for the request of an action: the training of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#train}), which checked before that the request's player owns the producer. A
+     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check a training with it. A game
+     * whose production rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * <p>
+     * The default checks a preview ({@link #checkTraining}) and adds the entry of an executing request ({@link #enqueueUnit(Unit, UnitType)}),
+     * whatever command carries it.
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param producer the producing unit
+     * @param type     the unit type to make
+     * @return {@link ActionVerdict#ALLOWED} if the entry was added (or would be, for a preview), else why not, and nothing changed
+     */
+    default @NotNull ActionVerdict enqueueUnit(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
+        return request.isPreview() ? this.checkTraining(producer, type) : this.enqueueUnit(producer, type);
+    }
+
+    /**
      * Cancels one entry of a producer's queue; the later entries move up.
      *
      * @param producer the producing unit
@@ -169,4 +191,26 @@ public interface ProductionSystem extends GameSystem {
      * @return {@code true} if an entry was cancelled, {@code false} if the slot is empty
      */
     boolean cancel(@NotNull Unit producer, int slot);
+
+    /**
+     * Cancels one entry of a producer's queue for the request of an action: the cancel of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a producer that is not under construction, which checked before that
+     * the request's player owns the producer; the later entries move up. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing. A game whose production rules depend on the command that carries the request overrides this form.
+     * <p>
+     * The default answers a preview by whether the slot holds an entry ({@link #getQueueLength}) and cancels the entry of an executing request
+     * ({@link #cancel(Unit, int)}), whatever command carries it.
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param producer the producing unit
+     * @param slot     the queue slot
+     * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} for an empty slot, else why not
+     */
+    default @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
+        if (request.isPreview()) {
+            return slot >= 0 && slot < this.getQueueLength(producer) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+        }
+
+        return this.cancel(producer, slot) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+    }
 }

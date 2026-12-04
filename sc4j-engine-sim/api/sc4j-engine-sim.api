@@ -3699,6 +3699,7 @@ public interface org.fogofwarlabs.sc4j.engine.production.ConstructionSystem exte
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit getConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.production.PlacementRules getPlacementRules();
   public default boolean isSiteCheckedOnOrder();
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public default org.fogofwarlabs.sc4j.engine.production.ConstructionSteps findSteps();
   public default org.fogofwarlabs.sc4j.engine.production.ConstructionSteps requireSteps();
@@ -3710,6 +3711,7 @@ public final class org.fogofwarlabs.sc4j.engine.production.NoConstruction implem
   public boolean isNearSite(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
   public int getConstructionRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getConstructionTotalTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict orderConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
@@ -3823,6 +3825,8 @@ public interface org.fogofwarlabs.sc4j.engine.production.ProductionSystem extend
   public abstract org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract org.fogofwarlabs.sc4j.engine.content.type.UnitType getQueuedType(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancel(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict enqueueUnit(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public default org.fogofwarlabs.sc4j.engine.production.ProductionWaits getWaitStarts();
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.production.ProductionSystem> KEY;
   public static final org.fogofwarlabs.sc4j.engine.hook.HookPoint<org.fogofwarlabs.sc4j.engine.production.QueueSlotClearedHook> QUEUE_SLOT_CLEARED;
@@ -3880,6 +3884,9 @@ public interface org.fogofwarlabs.sc4j.engine.production.ResearchSystem extends 
   public abstract org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
   public abstract org.fogofwarlabs.sc4j.engine.content.type.TechType getResearchedTech(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.content.type.UpgradeType getResearchedUpgrade(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelResearch(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict startResearch(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict startUpgrade(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.production.ResearchSystem> KEY;
 }
 

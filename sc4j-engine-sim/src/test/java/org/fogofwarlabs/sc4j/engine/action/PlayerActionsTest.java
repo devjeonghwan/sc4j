@@ -1,8 +1,15 @@
 package org.fogofwarlabs.sc4j.engine.action;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.SurrenderCommandType;
+import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
+import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -16,9 +23,17 @@ import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
+import org.fogofwarlabs.sc4j.engine.production.CancelResearchCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
+import org.fogofwarlabs.sc4j.engine.production.NoConstruction;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
+import org.fogofwarlabs.sc4j.engine.production.ResearchTechCommandType;
+import org.fogofwarlabs.sc4j.engine.production.ResearchUpgradeCommandType;
+import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -30,9 +45,11 @@ import java.util.List;
 
 /**
  * Tests the player actions of an engine-only skirmish game: an action with another player's unit is refused, the offers list what a unit's type
- * makes, training and cancelling go through the production rules, construction checks the type and the site, a surrender decides a defeat once, a
- * preview only checks, a group order resolves and judges each unit on its own and hands its group order to the resolver and the order system,
- * and the trusted path refuses a command, queues an order after the orders of the unit and previews an order by the check of the order system.
+ * makes, training and cancelling go through the production rules, training, research and cancels hand their request to the game's systems (the cancel
+ * of a building under construction to the construction system), construction checks the type and the site, a surrender decides a defeat once, a
+ * preview only checks, a preview of a cancel tells whether something would be cancelled, a group order resolves and judges each unit on its own and
+ * hands its group order to the resolver and the order system, and the trusted path refuses a command, queues an order after the orders of the unit
+ * and previews an order by the check of the order system.
  */
 final class PlayerActionsTest {
     private static final int GOLD = 1000;
@@ -167,6 +184,303 @@ final class PlayerActionsTest {
         }
     }
 
+    /**
+     * Keeps the requests the production, research and construction systems of a test are handed, and answers them as a game whose rules take
+     * commands only: a request without command is refused.
+     */
+    private static final class CommandRequests {
+        private final @NotNull List<@NotNull ActionRequest> requests;
+
+        private CommandRequests() {
+            this.requests = new ArrayList<>();
+        }
+
+        private @NotNull List<@NotNull ActionRequest> getRequests() {
+            return this.requests;
+        }
+
+        private @NotNull ActionVerdict take(@NotNull ActionRequest request) {
+            this.requests.add(request);
+
+            return request.findCommand() != null ? ActionVerdict.ALLOWED : ActionVerdict.UNSUPPORTED;
+        }
+    }
+
+    /**
+     * Trains and cancels only with the request of an action, which it hands to the requests of the test; every queue stays empty, and the forms
+     * without request refuse.
+     */
+    private static final class CommandProduction implements ProductionSystem, TickPhase {
+        private final @NotNull CommandRequests requests;
+
+        private CommandProduction(@NotNull CommandRequests requests) {
+            this.requests = requests;
+        }
+
+        @Override
+        public int getQueueCapacity(@NotNull Unit producer) {
+            return 0;
+        }
+
+        @Override
+        public int getQueueLength(@NotNull Unit producer) {
+            return 0;
+        }
+
+        @Override
+        public @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
+            throw Exceptions.newIndexOutOfBoundsException("No queue entry {0}; the queue is empty.", slot);
+        }
+
+        @Override
+        public boolean isQueueStarted(@NotNull Unit producer) {
+            return false;
+        }
+
+        @Override
+        public int getQueueRemainingTime(@NotNull Unit producer) {
+            return 0;
+        }
+
+        @Override
+        public int getQueueTotalTime(@NotNull Unit producer) {
+            return 0;
+        }
+
+        @Override
+        public boolean isWaitingForCapacity(@NotNull Unit producer) {
+            return false;
+        }
+
+        @Override
+        public @NotNull ResourceCost getCost(@NotNull UnitType type) {
+            return ResourceCost.NONE;
+        }
+
+        @Override
+        public @NotNull TypeAmounts<CapacityKind> getCapacityCost(@NotNull UnitType type) {
+            return TypeAmounts.empty();
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkWaiting(@NotNull Unit producer, @NotNull UnitType type) {
+            return ActionVerdict.ALLOWED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict enqueueUnit(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
+            return this.requests.take(request);
+        }
+
+        @Override
+        public boolean cancel(@NotNull Unit producer, int slot) {
+            return false;
+        }
+
+        @Override
+        public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
+            return this.requests.take(request);
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+        }
+    }
+
+    /**
+     * Researches, upgrades and cancels only with the request of an action, which it hands to the requests of the test; no producer researches,
+     * and the forms without request refuse.
+     */
+    private static final class CommandResearch implements ResearchSystem, TickPhase {
+        private final @NotNull CommandRequests requests;
+
+        private CommandResearch(@NotNull CommandRequests requests) {
+            this.requests = requests;
+        }
+
+        @Override
+        public boolean isResearching(@NotNull Unit producer) {
+            return false;
+        }
+
+        @Override
+        public @Nullable TechType getResearchedTech(@NotNull Unit producer) {
+            return null;
+        }
+
+        @Override
+        public @Nullable UpgradeType getResearchedUpgrade(@NotNull Unit producer) {
+            return null;
+        }
+
+        @Override
+        public int getResearchRemainingTime(@NotNull Unit producer) {
+            return 0;
+        }
+
+        @Override
+        public int getResearchTotalTime(@NotNull Unit producer) {
+            return 0;
+        }
+
+        @Override
+        public @NotNull ResourceCost getCost(@NotNull TechType tech) {
+            return ResourceCost.NONE;
+        }
+
+        @Override
+        public @NotNull ResourceCost getCost(@NotNull UpgradeType upgrade, int level) {
+            return ResourceCost.NONE;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkResearch(@NotNull Unit producer, @NotNull TechType tech) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkUpgrade(@NotNull Unit producer, @NotNull UpgradeType upgrade) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict startResearch(@NotNull Unit producer, @NotNull TechType tech) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict startResearch(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull TechType tech) {
+            return this.requests.take(request);
+        }
+
+        @Override
+        public @NotNull ActionVerdict startUpgrade(@NotNull Unit producer, @NotNull UpgradeType upgrade) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict startUpgrade(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UpgradeType upgrade) {
+            return this.requests.take(request);
+        }
+
+        @Override
+        public boolean cancelResearch(@NotNull Unit producer) {
+            return false;
+        }
+
+        @Override
+        public @NotNull ActionVerdict cancelResearch(@NotNull ActionRequest request, @NotNull Unit producer) {
+            return this.requests.take(request);
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+        }
+    }
+
+    /**
+     * Cancels constructions only with the request of an action, which it hands to the requests of the test; no worker constructs, its placement
+     * rules take no site, and the forms without request refuse.
+     */
+    private static final class CommandConstruction implements ConstructionSystem, TickPhase {
+        private final @NotNull CommandRequests requests;
+
+        private final @NotNull PlacementRules placementRules;
+
+        private CommandConstruction(@NotNull CommandRequests requests) {
+            this.requests = requests;
+
+            this.placementRules = new NoConstruction().getPlacementRules();
+        }
+
+        @Override
+        public @NotNull PlacementRules getPlacementRules() {
+            return this.placementRules;
+        }
+
+        @Override
+        public @Nullable UnitType getConstructionType(@NotNull Unit worker) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Unit getConstructedBuilding(@NotNull Unit worker) {
+            return null;
+        }
+
+        @Override
+        public int getConstructionRemainingTime(@NotNull Unit building) {
+            return 0;
+        }
+
+        @Override
+        public int getConstructionTotalTime(@NotNull Unit building) {
+            return 0;
+        }
+
+        @Override
+        public @NotNull ResourceCost getCost(@NotNull UnitType type) {
+            return ResourceCost.NONE;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public boolean isNearSite(@NotNull Unit worker, @NotNull UnitType type, int x, int y, int reach) {
+            return false;
+        }
+
+        @Override
+        public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
+                                                        @Nullable OrderType orderType) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public boolean cancelConstruction(@NotNull Unit building) {
+            return false;
+        }
+
+        @Override
+        public @NotNull ActionVerdict cancelConstruction(@NotNull ActionRequest request, @NotNull Unit building) {
+            return this.requests.take(request);
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+        }
+    }
+
 
     private final @NotNull SkirmishScenario scenario;
 
@@ -237,6 +551,66 @@ final class PlayerActionsTest {
     }
 
     @Test
+    void training_research_and_cancels_hand_their_request_to_the_systems() throws IOException {
+        CommandRequests requests = new CommandRequests();
+        Game game = this.createGame(null, new CommandProduction(requests), new CommandResearch(requests), null);
+        PlayerActions actions = game.getPlayerActions();
+        Player wardens = game.getPlayer(0);
+        ActionRequest withoutCommand = actions.getRequest(wardens);
+        ActionRequest raidersRequest = actions.getRequest(game.getPlayer(1));
+        ActionRequest train = ActionRequest.ofCommand(wardens, new TrainUnitCommandType(COMMAND_ID));
+        ActionRequest cancel = ActionRequest.ofCommand(wardens, new CancelProductionCommandType(COMMAND_ID));
+        ActionRequest research = ActionRequest.ofCommand(wardens, new ResearchTechCommandType(COMMAND_ID));
+        ActionRequest upgrade = ActionRequest.ofCommand(wardens, new ResearchUpgradeCommandType(COMMAND_ID));
+        ActionRequest cancelResearch = ActionRequest.ofCommand(wardens, new CancelResearchCommandType(COMMAND_ID));
+        Unit keep = this.findUnit(game, wardens, this.scenario.getKeep());
+        UnitType keeper = this.scenario.getKeeper();
+        TechType ward = new TechType(ContentId.of("test", "ward"));
+        UpgradeType plating = new UpgradeType(ContentId.of("test", "plating"));
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(train, keep, keeper));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.checkTraining(train, keep, keeper));
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.train(withoutCommand, keep, keeper), "the system refuses a request without command");
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancel, keep, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.research(research, keep, ward));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.checkResearch(research, keep, ward));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.upgrade(upgrade, keep, plating));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.checkUpgrade(upgrade, keep, plating));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelResearch(cancelResearch, keep));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.train(raidersRequest, keep, keeper));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancelResearch(raidersRequest, keep));
+
+        List<ActionRequest> handed = List.of(train, train.getPreview(), withoutCommand, cancel,
+                                             research, research.getPreview(), upgrade, upgrade.getPreview(), cancelResearch);
+
+        Assertions.assertEquals(handed, requests.getRequests(), "each system gets the request, a check its preview, another player's unit nothing");
+    }
+
+    @Test
+    void the_cancel_of_a_building_under_construction_hands_its_request_to_the_construction_system() throws IOException {
+        CommandRequests productions = new CommandRequests();
+        CommandRequests constructions = new CommandRequests();
+        Game game = this.createGame(null, new CommandProduction(productions), null, new CommandConstruction(constructions));
+        PlayerActions actions = game.getPlayerActions();
+        Player wardens = game.getPlayer(0);
+        ActionRequest withoutCommand = actions.getRequest(wardens);
+        ActionRequest raidersRequest = actions.getRequest(game.getPlayer(1));
+        ActionRequest cancel = ActionRequest.ofCommand(wardens, new CancelProductionCommandType(COMMAND_ID));
+        Unit keep = this.findUnit(game, wardens, this.scenario.getKeep());
+        Unit granary = game.getUnitLifecycle().spawn(wardens, this.scenario.getGranary(), keep.getPositionX() + SITE_DISTANCE, keep.getPositionY());
+
+        Assertions.assertNotNull(granary);
+
+        game.getUnitLifecycle().beginConstruction(granary);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancel, granary, 0));
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancel(withoutCommand, granary, 0), "the system refuses a request without command");
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(raidersRequest, granary, 0));
+        Assertions.assertEquals(List.of(cancel, withoutCommand), constructions.getRequests(), "another player's building sends nothing");
+        Assertions.assertEquals(List.of(), productions.getRequests(), "the production system gets nothing for a building under construction");
+    }
+
+    @Test
     void construction_checks_the_type_and_the_site() throws IOException {
         Game game = this.createGame();
         PlayerActions actions = game.getPlayerActions();
@@ -299,6 +673,37 @@ final class PlayerActionsTest {
         Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
         Assertions.assertNotSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(keeper));
         Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(wardens, this.scenario.getGold()));
+    }
+
+    @Test
+    void a_preview_of_a_cancel_tells_whether_something_would_be_cancelled() throws IOException {
+        Game game = this.createGame();
+        PlayerActions actions = game.getPlayerActions();
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        Player wardens = game.getPlayer(0);
+        ActionRequest request = actions.getRequest(wardens);
+        ActionRequest preview = request.getPreview();
+        Unit keep = this.findUnit(game, wardens, this.scenario.getKeep());
+
+        game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), GOLD);
+
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(preview, keep, 0), "an empty queue");
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelResearch(preview, keep), "no research");
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(request, keep, this.scenario.getKeeper()));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(preview, keep, 0));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(preview, keep, 1));
+        Assertions.assertEquals(1, production.getQueueLength(keep), "a preview cancels nothing");
+
+        Unit granary = game.getUnitLifecycle().spawn(wardens, this.scenario.getGranary(), keep.getPositionX() + SITE_DISTANCE, keep.getPositionY());
+
+        Assertions.assertNotNull(granary);
+
+        game.getUnitLifecycle().beginConstruction(granary);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(preview, granary, 0));
+        Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(granary.getIndex()), "a preview keeps the construction");
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(request, granary, 0));
+        Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(granary.getIndex()));
     }
 
     @Test
@@ -485,6 +890,11 @@ final class PlayerActionsTest {
     }
 
     private @NotNull Game createGame(@Nullable OrderSystem orders) throws IOException {
+        return this.createGame(orders, null, null, null);
+    }
+
+    private @NotNull Game createGame(@Nullable OrderSystem orders, @Nullable ProductionSystem production, @Nullable ResearchSystem research,
+                                     @Nullable ConstructionSystem construction) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         MapModel map = new JsonMapLoader(this.scenario.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), contents))
@@ -496,6 +906,18 @@ final class PlayerActionsTest {
 
         if (orders != null) {
             definition.useSystem(OrderSystem.KEY, context -> orders);
+        }
+
+        if (production != null) {
+            definition.useSystem(ProductionSystem.KEY, context -> production);
+        }
+
+        if (research != null) {
+            definition.useSystem(ResearchSystem.KEY, context -> research);
+        }
+
+        if (construction != null) {
+            definition.useSystem(ConstructionSystem.KEY, context -> construction);
         }
 
         return Game.create(definition.build(), setup);

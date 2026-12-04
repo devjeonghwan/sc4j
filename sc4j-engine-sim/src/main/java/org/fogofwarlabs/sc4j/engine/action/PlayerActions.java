@@ -56,6 +56,13 @@ import java.util.List;
  * construction system gives the worker that order ({@link ConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int,
  * OrderType)}).
  * <p>
+ * Training, research, upgrades and cancels hand their request to the production, research and construction systems as well
+ * ({@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)}, {@link ProductionSystem#cancel(ActionRequest, Unit, int)},
+ * {@link ResearchSystem#startResearch(ActionRequest, Unit, TechType)}, {@link ResearchSystem#startUpgrade(ActionRequest, Unit, UpgradeType)},
+ * {@link ResearchSystem#cancelResearch(ActionRequest, Unit)}, {@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}), and their
+ * checks hand the request's preview, so a game whose production rules depend on the command, such as its own command checks, applies them in
+ * its systems.
+ * <p>
  * The game owns one ({@link Game#getPlayerActions()}); it uses the game's order, production, research, construction and rally point systems,
  * which are always registered (the game definition registers their defaults when a mod leaves one out).
  * <p>
@@ -187,8 +194,8 @@ public final class PlayerActions {
     }
 
     /**
-     * Checks whether a player may queue a unit type at a producer: the player owns the producer, then the production system's check
-     * ({@link ProductionSystem#checkTraining}).
+     * Checks whether a player may queue a unit type at a producer: the player owns the producer, then the production system's check of the
+     * request's preview ({@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)}).
      *
      * @param request  the request of the action
      * @param producer the producing unit
@@ -196,12 +203,13 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the entry would be accepted, else why not
      */
     public @NotNull ActionVerdict checkTraining(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.checkTraining(producer, type);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                          : this.production.enqueueUnit(request.getPreview(), producer, type);
     }
 
     /**
-     * Checks whether a player may research a tech at a producer: the player owns the producer, then the research system's check
-     * ({@link ResearchSystem#checkResearch}).
+     * Checks whether a player may research a tech at a producer: the player owns the producer, then the research system's check of the request's
+     * preview ({@link ResearchSystem#startResearch(ActionRequest, Unit, TechType)}).
      *
      * @param request  the request of the action
      * @param producer the producing unit
@@ -209,12 +217,13 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the research would start, else why not
      */
     public @NotNull ActionVerdict checkResearch(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull TechType tech) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.checkResearch(producer, tech);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                          : this.research.startResearch(request.getPreview(), producer, tech);
     }
 
     /**
      * Checks whether a player may research the next level of an upgrade at a producer: the player owns the producer, then the research system's
-     * check ({@link ResearchSystem#checkUpgrade}).
+     * check of the request's preview ({@link ResearchSystem#startUpgrade(ActionRequest, Unit, UpgradeType)}).
      *
      * @param request  the request of the action
      * @param producer the producing unit
@@ -222,7 +231,8 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the upgrade would start, else why not
      */
     public @NotNull ActionVerdict checkUpgrade(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UpgradeType upgrade) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.checkUpgrade(producer, upgrade);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                          : this.research.startUpgrade(request.getPreview(), producer, upgrade);
     }
 
     /**
@@ -424,8 +434,8 @@ public final class PlayerActions {
     }
 
     /**
-     * Queues a unit type at a player's producer after checking that the player owns it; the production system checks and queues the entry
-     * ({@link ProductionSystem#enqueueUnit}).
+     * Queues a unit type at a player's producer after checking that the player owns it; the production system checks and queues the entry with
+     * the request ({@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)}).
      *
      * @param request  the request of the action; a preview is only checked ({@link #checkTraining})
      * @param producer the producing unit
@@ -433,16 +443,12 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the entry was queued (or would be, for a preview), else why not
      */
     public @NotNull ActionVerdict train(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
-        if (request.isPreview()) {
-            return this.checkTraining(request, producer, type);
-        }
-
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.enqueueUnit(producer, type);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.enqueueUnit(request, producer, type);
     }
 
     /**
      * Starts researching a tech at a player's producer after checking that the player owns it; the research system checks and starts the research
-     * ({@link ResearchSystem#startResearch}).
+     * with the request ({@link ResearchSystem#startResearch(ActionRequest, Unit, TechType)}).
      *
      * @param request  the request of the action; a preview is only checked ({@link #checkResearch})
      * @param producer the producing unit
@@ -450,16 +456,12 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the research started (or would start, for a preview), else why not
      */
     public @NotNull ActionVerdict research(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull TechType tech) {
-        if (request.isPreview()) {
-            return this.checkResearch(request, producer, tech);
-        }
-
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startResearch(producer, tech);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startResearch(request, producer, tech);
     }
 
     /**
      * Starts the next level of an upgrade at a player's producer after checking that the player owns it; the research system checks and starts the
-     * upgrade ({@link ResearchSystem#startUpgrade}).
+     * upgrade with the request ({@link ResearchSystem#startUpgrade(ActionRequest, Unit, UpgradeType)}).
      *
      * @param request  the request of the action; a preview is only checked ({@link #checkUpgrade})
      * @param producer the producing unit
@@ -467,11 +469,7 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the upgrade started (or would start, for a preview), else why not
      */
     public @NotNull ActionVerdict upgrade(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UpgradeType upgrade) {
-        if (request.isPreview()) {
-            return this.checkUpgrade(request, producer, upgrade);
-        }
-
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startUpgrade(producer, upgrade);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.startUpgrade(request, producer, upgrade);
     }
 
     /**
@@ -513,49 +511,34 @@ public final class PlayerActions {
     }
 
     /**
-     * Cancels what a player's producer makes: for a building under construction its construction ({@link ConstructionSystem#cancelConstruction}),
-     * whatever the slot, for any other unit the entry in a slot of its queue ({@link ProductionSystem#cancel}).
+     * Cancels what a player's producer makes after checking that the player owns it, with the request: for a building under construction its
+     * construction, whatever the slot ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}), for any other unit the entry in a slot
+     * of its queue ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}).
      *
-     * @param request  the request of the action; a preview checks only that the player owns the producer
+     * @param request  the request of the action; a preview is only checked
      * @param producer the producing unit or the building under construction
      * @param slot     the queue slot
-     * @return {@link ActionVerdict#ALLOWED} if something was cancelled (or the player owns the producer, for a preview),
-     *         {@link ActionVerdict#INVALID_TARGET} if there was nothing to cancel, else why not
+     * @return {@link ActionVerdict#ALLOWED} if something was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} if nothing was, else why not
      */
     public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
         if (producer.getOwner() != request.getPlayer()) {
             return ActionVerdict.NOT_OWNED;
         }
 
-        if (request.isPreview()) {
-            return ActionVerdict.ALLOWED;
-        }
-
-        boolean cancelled = producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION
-                            ? this.construction.cancelConstruction(producer)
-                            : this.production.cancel(producer, slot);
-
-        return cancelled ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+        return producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ? this.construction.cancelConstruction(request, producer)
+                                                                                     : this.production.cancel(request, producer, slot);
     }
 
     /**
-     * Cancels the research of a player's producer ({@link ResearchSystem#cancelResearch}).
+     * Cancels the research of a player's producer after checking that the player owns it, with the request
+     * ({@link ResearchSystem#cancelResearch(ActionRequest, Unit)}).
      *
-     * @param request  the request of the action; a preview checks only that the player owns the producer
+     * @param request  the request of the action; a preview is only checked
      * @param producer the producing unit
-     * @return {@link ActionVerdict#ALLOWED} if a research was cancelled (or the player owns the producer, for a preview),
-     *         {@link ActionVerdict#INVALID_TARGET} if the producer researches nothing, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the research was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} if none runs, else why not
      */
     public @NotNull ActionVerdict cancelResearch(@NotNull ActionRequest request, @NotNull Unit producer) {
-        if (producer.getOwner() != request.getPlayer()) {
-            return ActionVerdict.NOT_OWNED;
-        }
-
-        if (request.isPreview()) {
-            return ActionVerdict.ALLOWED;
-        }
-
-        return this.research.cancelResearch(producer) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.research.cancelResearch(request, producer);
     }
 
     /**

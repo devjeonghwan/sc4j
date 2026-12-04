@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.command;
 
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -7,13 +8,12 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
 import org.fogofwarlabs.sc4j.engine.production.CancelResearchCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Cancels what a selected unit makes: an action without a target that cancels, for the first selected unit of the local player that has
- * something to cancel ({@link #canCancel}), its construction, else the last entry of its production queue, else its research. The game refunds
+ * Cancels what a selected unit makes: an action without a target that cancels, for the first selected unit of the local player whose cancel the
+ * game's rules allow now ({@link #canCancel}), its construction, else the last entry of its production queue, else its research. The game refunds
  * by its rules. The queue panel cancels a chosen slot through the same action ({@link #cancelSlot}).
  */
 public final class CancelAction implements CommandAction {
@@ -21,8 +21,10 @@ public final class CancelAction implements CommandAction {
     private final @NotNull CancelProductionCommandType commandType;
     private final @Nullable CancelResearchCommandType researchCommandType;
 
+    private final @NotNull PlayerActions actions;
+    private final @NotNull CommandRequest commandRequest;
+    private final @Nullable CommandRequest researchCommandRequest;
     private final @NotNull ProductionSystem production;
-    private final @NotNull ResearchSystem research;
 
     /**
      * Creates a {@link CancelAction} instance.
@@ -36,8 +38,10 @@ public final class CancelAction implements CommandAction {
         this.commandType         = commandType;
         this.researchCommandType = researchCommandType;
 
-        this.production = game.getSystem(ProductionSystem.KEY);
-        this.research   = game.getSystem(ResearchSystem.KEY);
+        this.actions                = game.getPlayerActions();
+        this.commandRequest         = new CommandRequest(commandType);
+        this.researchCommandRequest = researchCommandType != null ? new CommandRequest(researchCommandType) : null;
+        this.production             = game.getSystem(ProductionSystem.KEY);
     }
 
     /**
@@ -49,20 +53,39 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Checks whether a unit of a player has something the action cancels: a construction, a queue entry, or a research while the action has a
-     * research cancel command.
+     * Checks whether the game's rules let a player cancel what a unit makes now, with the preview of the request of the command the action
+     * submits: the cancel of the player actions ({@link PlayerActions#cancel}) for the construction of a building under construction or the last
+     * entry of a queue, else the research cancel ({@link PlayerActions#cancelResearch}) while the action has a research cancel command.
      *
      * @param player the player
      * @param unit   the unit
-     * @return {@code true} if the unit belongs to the player and has something to cancel, {@code false} otherwise
+     * @return {@code true} if the unit belongs to the player and its construction, its queue's last entry or its research may be cancelled now, {@code false} otherwise
      */
     public boolean canCancel(@NotNull Player player, @NotNull Unit unit) {
         if (unit.getOwner() != player) {
             return false;
         }
 
-        return unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION || this.production.getQueueLength(unit) > 0 ||
-               this.researchCommandType != null && this.research.isResearching(unit);
+        int slot = this.findCancelledSlot(unit);
+
+        if (slot >= 0) {
+            return this.actions.cancel(this.commandRequest.getPreview(player), unit, slot).isAllowed();
+        }
+
+        CommandRequest researchRequest = this.researchCommandRequest;
+
+        return researchRequest != null && this.actions.cancelResearch(researchRequest.getPreview(player), unit).isAllowed();
+    }
+
+    /**
+     * Returns the slot the action cancels at a unit: slot {@code 0} of a building under construction, its construction, else the last entry of
+     * its queue.
+     *
+     * @param unit the unit
+     * @return the slot, or {@code -1} for a unit that is not under construction and whose queue is empty
+     */
+    private int findCancelledSlot(@NotNull Unit unit) {
+        return unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ? 0 : this.production.getQueueLength(unit) - 1;
     }
 
 
@@ -70,30 +93,29 @@ public final class CancelAction implements CommandAction {
      * Submits the action's commands. A targeted action is still the waiting action of the issuer's {@link TargetingMode} while it is
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      * <p>
-     * Cancels, for the first selected unit of the local player that has something to cancel, its construction, else its queue's last entry,
-     * else its research.
+     * Cancels, for the first selected unit of the local player whose cancel the game's rules allow now ({@link #canCancel}), its construction,
+     * else its queue's last entry, else its research.
      *
      * @param issuer the issuer: the local player, the selection and the command sink
-     * @param target     the target the player pointed at, or {@code null} for an action without a target
-     * @param queued     whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if a cancel was submitted, {@code false} if no selected unit has something to cancel
+     * @param target the target the player pointed at, or {@code null} for an action without a target
+     * @param queued whether the commands queue after the units' current orders (Shift held)
+     * @return {@code true} if a cancel was submitted, {@code false} if no selected unit has something the game's rules let the player cancel now
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
         Player player = issuer.requirePlayer();
-        CancelResearchCommandType researchCancel = this.researchCommandType;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
             if (!this.canCancel(player, unit)) {
                 continue;
             }
 
-            if (unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
-                this.cancelSlot(issuer, unit, 0);
-            } else if (this.production.getQueueLength(unit) > 0) {
-                this.cancelSlot(issuer, unit, this.production.getQueueLength(unit) - 1);
-            } else if (researchCancel != null) {
-                issuer.submit(researchCancel, researchCancel.create(this.game, unit));
+            int slot = this.findCancelledSlot(unit);
+
+            if (slot >= 0) {
+                this.cancelSlot(issuer, unit, slot);
+            } else {
+                this.cancelResearch(issuer, unit);
             }
 
             return true;
@@ -105,9 +127,9 @@ public final class CancelAction implements CommandAction {
     /**
      * Cancels one slot of a producer: a queue entry, or slot {@code 0} of a building under construction, its construction.
      *
-     * @param issuer the issuer: the local player and the command sink
-     * @param producer   the producer
-     * @param slot       the queue slot
+     * @param issuer   the issuer: the local player and the command sink
+     * @param producer the producer
+     * @param slot     the queue slot
      */
     public void cancelSlot(@NotNull CommandIssuer issuer, @NotNull Unit producer, int slot) {
         issuer.submit(this.commandType, this.commandType.create(this.game, producer, slot));
@@ -116,8 +138,8 @@ public final class CancelAction implements CommandAction {
     /**
      * Cancels the research of a producer, when the action has a research cancel command.
      *
-     * @param issuer the issuer: the local player and the command sink
-     * @param producer   the producer
+     * @param issuer   the issuer: the local player and the command sink
+     * @param producer the producer
      */
     public void cancelResearch(@NotNull CommandIssuer issuer, @NotNull Unit producer) {
         CancelResearchCommandType researchCancel = this.researchCommandType;

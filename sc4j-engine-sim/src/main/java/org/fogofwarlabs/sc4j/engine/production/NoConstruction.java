@@ -276,6 +276,21 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
     }
 
     /**
+     * Cancels the construction of a building under construction for the request of an action: the cancel of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a building under construction, which checked before that the
+     * request's player owns the building. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose
+     * construction rules depend on the command that carries the request overrides this form.
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param building the building
+     * @return {@link ActionVerdict#INVALID_TARGET}: no building is under construction here
+     */
+    @Override
+    public @NotNull ActionVerdict cancelConstruction(@NotNull ActionRequest request, @NotNull Unit building) {
+        return ActionVerdict.INVALID_TARGET;
+    }
+
+    /**
      * Runs this phase of the current tick.
      * <p>
      * No construction advances.

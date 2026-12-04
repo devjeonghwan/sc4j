@@ -15,9 +15,10 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Cancels what a player's producing unit makes: one entry of its queue ({@link ProductionSystem#cancel}), or, for a building under
- * construction, its construction ({@link ConstructionSystem#cancelConstruction}). It is the engine default command of a person's cancel; a mod
- * registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * Cancels what a player's producing unit makes: one entry of its queue ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}), or, for a
+ * building under construction, its construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}), each with the command's
+ * request. It is the engine default command of a person's cancel; a mod registers it in its
+ * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
  * {@snippet :
  * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
  * sink.submit(player, cancel, cancel.create(game, producer, slot));

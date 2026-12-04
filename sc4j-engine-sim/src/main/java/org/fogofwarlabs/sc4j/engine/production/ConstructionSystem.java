@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
@@ -16,8 +17,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Builds buildings with workers: a worker gets the order to construct a building at a site, walks there and places it by the placement rules
  * ({@link #getPlacementRules()}); the building then stands under construction until the system's tick phase completes it, unless its construction
- * is cancelled. Commands and computer players order constructions through the player actions
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}).
+ * is cancelled. Commands and computer players order and cancel constructions through the player actions
+ * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which hand the system the request of the action
+ * ({@link #orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}, {@link #cancelConstruction(ActionRequest, Unit)}).
  * <p>
  * The interface is the view of the constructions (types, buildings, times, costs), their checks and their orders. The steps of a worker's build
  * order are optional ({@link #findSteps()}): the engine build order ({@link BuildBehavior}) carries them out with a system that has them, and a
@@ -31,8 +33,8 @@ import org.jetbrains.annotations.Nullable;
  * Positions are world units; a site is the center of the building's footprint.
  * <p>
  * Determinism contract: a placement checks the building and spends its cost in that order and changes nothing when the check fails;
- * {@link #cancelConstruction} refunds in the implementation's documented share; the operations draw no random value and allocate nothing. The
- * queries and checks change nothing.
+ * {@link #cancelConstruction(Unit)} refunds in the implementation's documented share; an operation with a preview request changes nothing; the
+ * operations draw no random value and allocate nothing. The queries and checks change nothing.
  * <p>
  * The interface does not force a tick phase: the standard implementation is also a {@link TickPhase} that the mod lists by the system's key
  * (the default), and a game that runs this step inside its own sequence of another system implements the interface alone and calls its own
@@ -179,6 +181,27 @@ public interface ConstructionSystem extends GameSystem {
      * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction
      */
     boolean cancelConstruction(@NotNull Unit building);
+
+    /**
+     * Cancels the construction of a building under construction for the request of an action: the cancel of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a building under construction, which checked before that the
+     * request's player owns the building. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose
+     * construction rules depend on the command that carries the request overrides this form.
+     * <p>
+     * The default answers a preview by whether the building is under construction ({@link UnitLifecycleState#UNDER_CONSTRUCTION}) and cancels
+     * the construction of an executing request ({@link #cancelConstruction(Unit)}), whatever command carries it.
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param building the building
+     * @return {@link ActionVerdict#ALLOWED} if the construction was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} if none runs, else why not
+     */
+    default @NotNull ActionVerdict cancelConstruction(@NotNull ActionRequest request, @NotNull Unit building) {
+        if (request.isPreview()) {
+            return building.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+        }
+
+        return this.cancelConstruction(building) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+    }
 
 
     /**

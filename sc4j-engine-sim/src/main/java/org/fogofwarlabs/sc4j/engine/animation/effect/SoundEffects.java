@@ -5,11 +5,15 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationService;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Plays the sounds an animation asks for ({@code PlaySound}) and holds the sounds of the latest tick that asked for one, each with its source
- * entity and the world position the source had, for the client to play through the tick effect journal ({@link SoundEffectListener}). The
- * sounds are output of the tick, not game state: they are neither hashed nor snapshotted. The engine default is {@link StandardSoundEffects}.
+ * entity, the world position the source had and the values the game took when it raised the sound, for the client to play through the tick
+ * effect journal ({@link SoundEffectListener}). The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. The
+ * engine default is {@link StandardSoundEffects}.
  */
 public interface SoundEffects extends AnimationService {
     /**
@@ -52,6 +56,21 @@ public interface SoundEffects extends AnimationService {
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     int getY(int index);
+
+    /**
+     * Returns the values the game took when it raised a held sound, such as a voice or a volume choice that depends on the state of that tick.
+     * The sound player gets them with the sound ({@link SoundEffect#findValues}).
+     *
+     * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
+     * @return the values, or {@code null} for a sound without values
+     * @throws IndexOutOfBoundsException if no sound has the index
+     * @implSpec Checks the index and returns {@code null}: the sounds carry no values.
+     */
+    default @Nullable Object getValues(int index) {
+        Objects.checkIndex(index, this.getCount());
+
+        return null;
+    }
 
 
     /**

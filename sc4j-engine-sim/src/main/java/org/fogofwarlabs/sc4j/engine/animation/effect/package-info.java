@@ -1,7 +1,9 @@
 /**
  * Declares the engine effect services of the animations and their engine defaults: {@link org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects}
  * ({@link org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEffects}, played on the client through the tick effect journal by a
- * {@link org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener}), {@link org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects}
+ * {@link org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener}, which hands each sound to the client's
+ * {@link org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer} as a {@link org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffect} with
+ * the values the game took when it raised it), {@link org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects}
  * ({@link org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects}) and
  * {@link org.fogofwarlabs.sc4j.engine.animation.effect.WeaponEffects} ({@link org.fogofwarlabs.sc4j.engine.animation.effect.StandardWeaponEffects},
  * through the combat system's mount fire). Child visuals such as overlays are entities of a game's own kind, spawned by its own instruction and

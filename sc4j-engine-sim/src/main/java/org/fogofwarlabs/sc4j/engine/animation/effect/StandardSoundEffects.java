@@ -12,11 +12,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Keeps the sounds the animations of one tick ask for, the engine default {@link SoundEffects}: each with its source entity and the world
- * position the source had. A {@link SoundEffectListener} takes them after every tick and plays them through the tick effect journal; the first
- * sound of a later tick drops the sounds no listener took, so a game without a listener keeps at most the sounds of one tick.
+ * Keeps the sounds the animations of one tick ask for, the engine default {@link SoundEffects}: each with its source entity, the world position
+ * the source had and the values its value taker takes when the sound is raised ({@link SoundValueTaker}). A {@link SoundEffectListener} takes
+ * them after every tick and plays them through the tick effect journal; the first sound of a later tick drops the sounds no listener took, so a
+ * game without a listener keeps at most the sounds of one tick.
  * <p>
- * Recording allocates nothing once the arrays hold the largest number of sounds of a tick so far.
+ * Recording allocates nothing once the arrays hold the largest number of sounds of a tick so far; the value taker allocates what it takes.
  */
 public final class StandardSoundEffects implements SoundEffects {
     private static final int INITIAL_CAPACITY = 16;
@@ -31,6 +32,8 @@ public final class StandardSoundEffects implements SoundEffects {
     }
 
 
+    private final @NotNull SoundValueTaker valueTaker;
+
     private @Nullable Game game;
     private int tick;
 
@@ -38,12 +41,25 @@ public final class StandardSoundEffects implements SoundEffects {
     private @Nullable SoundType @NotNull [] sounds;
     private int @NotNull [] positionsX;
     private int @NotNull [] positionsY;
+    private @Nullable Object @NotNull [] values;
     private int count;
 
     /**
-     * Creates a {@link StandardSoundEffects} instance without sounds; it records nothing until it is attached.
+     * Creates a {@link StandardSoundEffects} instance without sounds that takes no values ({@link SoundValueTaker#NONE}); it records nothing until
+     * it is attached.
      */
     public StandardSoundEffects() {
+        this(SoundValueTaker.NONE);
+    }
+
+    /**
+     * Creates a {@link StandardSoundEffects} instance without sounds; it records nothing until it is attached.
+     *
+     * @param valueTaker takes the values of each sound when an animation raises it
+     */
+    public StandardSoundEffects(@NotNull SoundValueTaker valueTaker) {
+        this.valueTaker = valueTaker;
+
         this.game = null;
         this.tick = NO_TICK;
 
@@ -51,6 +67,7 @@ public final class StandardSoundEffects implements SoundEffects {
         this.sounds     = new SoundType[INITIAL_CAPACITY];
         this.positionsX = new int[INITIAL_CAPACITY];
         this.positionsY = new int[INITIAL_CAPACITY];
+        this.values     = new Object[INITIAL_CAPACITY];
         this.count      = 0;
     }
 
@@ -117,6 +134,21 @@ public final class StandardSoundEffects implements SoundEffects {
         return this.positionsY[this.checkIndex(index)];
     }
 
+    /**
+     * Returns the values the game took when it raised a held sound, such as a voice or a volume choice that depends on the state of that tick.
+     * The sound player gets them with the sound ({@link SoundEffect#findValues}).
+     * <p>
+     * Returns what the value taker took when the sound was raised.
+     *
+     * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
+     * @return the values, or {@code null} for a sound without values
+     * @throws IndexOutOfBoundsException if no sound has the index
+     */
+    @Override
+    public @Nullable Object getValues(int index) {
+        return this.values[this.checkIndex(index)];
+    }
+
 
     /**
      * Resolves what the service uses from the game. The animation system calls it once, when it is attached.
@@ -135,7 +167,7 @@ public final class StandardSoundEffects implements SoundEffects {
     /**
      * Plays a sound at an animated entity.
      * <p>
-     * Records the sound with the entity and its position, after dropping the sounds of an earlier tick.
+     * Records the sound with the entity, its position and the values the value taker takes now, after dropping the sounds of an earlier tick.
      *
      * @param animated the animated entity
      * @param sound    the sound type
@@ -164,6 +196,7 @@ public final class StandardSoundEffects implements SoundEffects {
             this.sounds     = Arrays.copyOf(this.sounds, capacity);
             this.positionsX = Arrays.copyOf(this.positionsX, capacity);
             this.positionsY = Arrays.copyOf(this.positionsY, capacity);
+            this.values     = Arrays.copyOf(this.values, capacity);
         }
 
         Entity source = animated.getEntity();
@@ -173,6 +206,7 @@ public final class StandardSoundEffects implements SoundEffects {
         this.sounds[this.count]     = sound;
         this.positionsX[this.count] = positioned ? ((PositionedEntity) source).getPositionX() : 0;
         this.positionsY[this.count] = positioned ? ((PositionedEntity) source).getPositionY() : 0;
+        this.values[this.count]     = this.valueTaker.takeValues(attachedGame, animated, sound);
         this.count++;
     }
 
@@ -183,6 +217,7 @@ public final class StandardSoundEffects implements SoundEffects {
     public void clear() {
         Arrays.fill(this.sources, 0, this.count, null);
         Arrays.fill(this.sounds, 0, this.count, null);
+        Arrays.fill(this.values, 0, this.count, null);
 
         this.count = 0;
     }

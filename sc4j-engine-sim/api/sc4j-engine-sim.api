@@ -218,6 +218,17 @@ public interface org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects e
   public abstract void move(org.fogofwarlabs.sc4j.engine.animation.Animated, int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffect {
+  public <V> V findValues(java.lang.Class<V>);
+  public <V> V requireValues(java.lang.Class<V>);
+  public int getX();
+  public int getY();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffect(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.content.type.SoundType, int, int, java.lang.Object);
+  public org.fogofwarlabs.sc4j.engine.content.type.SoundType getSound();
+  public org.fogofwarlabs.sc4j.engine.entity.Entity getSource();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener implements org.fogofwarlabs.sc4j.engine.simulation.TickListener {
   public org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener(org.fogofwarlabs.sc4j.engine.simulation.TickEffects, org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer);
   public void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
@@ -233,10 +244,16 @@ public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects exte
   public abstract org.fogofwarlabs.sc4j.engine.entity.Entity getSource(int);
   public abstract void clear();
   public abstract void playSound(org.fogofwarlabs.sc4j.engine.animation.Animated, org.fogofwarlabs.sc4j.engine.content.type.SoundType);
+  public default java.lang.Object getValues(int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer {
-  public abstract void play(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.content.type.SoundType, int, int);
+  public abstract void play(org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffect);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundValueTaker {
+  public abstract java.lang.Object takeValues(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.animation.Animated, org.fogofwarlabs.sc4j.engine.content.type.SoundType);
+  public static final org.fogofwarlabs.sc4j.engine.animation.effect.SoundValueTaker NONE;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects {
@@ -250,7 +267,9 @@ public final class org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEf
   public int getTick();
   public int getX(int);
   public int getY(int);
+  public java.lang.Object getValues(int);
   public org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEffects();
+  public org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEffects(org.fogofwarlabs.sc4j.engine.animation.effect.SoundValueTaker);
   public org.fogofwarlabs.sc4j.engine.content.type.SoundType getSound(int);
   public org.fogofwarlabs.sc4j.engine.entity.Entity getSource(int);
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);

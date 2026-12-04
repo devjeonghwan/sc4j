@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,8 +22,9 @@ import java.util.List;
  * of the game's content ({@link #getTypes()}), a player of the game. The reader knows the game only through these three; it hands no game
  * object to the contributors.
  * <p>
- * Every read checks what it reads: an array must have the length of the part it is read into, a reference must name an object of the game.
- * A snapshot that ends early is reported as an {@link IOException} too.
+ * Every read checks what it reads: an array must have the length of the part it is read into, an array whose length the snapshot decides must
+ * fit in the bytes not read yet, a reference must name an object of the game, and the game and the snapshot must agree on whether an optional
+ * part exists. A snapshot that ends early is reported as an {@link IOException} too.
  */
 public final class StateSnapshotReader {
     private final @NotNull TypeResolver types;
@@ -134,6 +136,23 @@ public final class StateSnapshotReader {
     }
 
     /**
+     * Reads an {@code int} array written by {@link StateSnapshotWriter#writeInts} whose length the snapshot decides.
+     *
+     * @return the created array
+     * @throws IOException if the snapshot ends before the values or the length is negative
+     */
+    public int @NotNull [] readIntArray() throws IOException {
+        int length = this.readArrayLength(Integer.BYTES);
+        int[] values = new int[length];
+
+        for (int index = 0; index < length; index++) {
+            values[index] = this.readInt();
+        }
+
+        return values;
+    }
+
+    /**
      * Reads a {@code long} array written by {@link StateSnapshotWriter#writeLongs} into an array of the same length.
      *
      * @param values receives the values
@@ -145,28 +164,6 @@ public final class StateSnapshotReader {
         for (int index = 0; index < values.length; index++) {
             values[index] = this.readLong();
         }
-    }
-
-    /**
-     * Reads an {@code int} array written by {@link StateSnapshotWriter#writeInts} whose length the snapshot decides.
-     *
-     * @return the created array
-     * @throws IOException if the snapshot ends before the values or the length is negative
-     */
-    public int @NotNull [] readIntArray() throws IOException {
-        int length = this.readInt();
-
-        if (length < 0 || length > this.input.available() / Integer.BYTES) {
-            throw Exceptions.newIOException("Invalid array length {0} in the state snapshot.", length);
-        }
-
-        int[] values = new int[length];
-
-        for (int index = 0; index < length; index++) {
-            values[index] = this.readInt();
-        }
-
-        return values;
     }
 
     /**
@@ -184,6 +181,24 @@ public final class StateSnapshotReader {
     }
 
     /**
+     * Reads a {@code short} array written by {@link StateSnapshotWriter#writeShorts} into an array of the same length.
+     *
+     * @param values receives the values
+     * @throws IOException if the snapshot ends or the written array has another length
+     */
+    public void readShorts(short @NotNull [] values) throws IOException {
+        this.readLength(values.length);
+
+        try {
+            for (int index = 0; index < values.length; index++) {
+                values[index] = this.input.readShort();
+            }
+        } catch (EOFException exception) {
+            throw Exceptions.newIOException(exception, "The state snapshot ends early.");
+        }
+    }
+
+    /**
      * Reads a {@code byte} array written by {@link StateSnapshotWriter#writeBytes} into an array of the same length.
      *
      * @param values receives the values
@@ -197,6 +212,45 @@ public final class StateSnapshotReader {
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The state snapshot ends early.");
         }
+    }
+
+    /**
+     * Reads a {@code byte} array written by {@link StateSnapshotWriter#writeBytes} whose length the snapshot decides.
+     *
+     * @return the created array
+     * @throws IOException if the snapshot ends before the values or the length is negative
+     */
+    public byte @NotNull [] readByteArray() throws IOException {
+        byte[] values = new byte[this.readArrayLength(Byte.BYTES)];
+
+        this.input.readFully(values);
+
+        return values;
+    }
+
+    /**
+     * Reads whether an optional part of the state exists, as {@link StateSnapshotWriter#writePresence} wrote it in front of the part's values,
+     * and checks it against the part of the game the snapshot is read into.
+     *
+     * @param part the part of the game, or {@code null} if the game does not have it
+     * @param name the name of the part in the failure message
+     * @return {@code true} if the part exists and the caller reads its values next, {@code false} otherwise
+     * @throws IOException if the snapshot ends or the game and the snapshot differ in whether the part exists
+     */
+    @Contract("null, _ -> false; !null, _ -> true")
+    public boolean readPresence(@Nullable Object part, @NotNull String name) throws IOException {
+        boolean present = part != null;
+        boolean written = this.readBoolean();
+
+        if (written && !present) {
+            throw Exceptions.newIOException("The state snapshot holds the {0}, which the game does not have.", name);
+        }
+
+        if (present && !written) {
+            throw Exceptions.newIOException("The game has the {0}, which the state snapshot does not hold.", name);
+        }
+
+        return present;
     }
 
     /**
@@ -260,5 +314,22 @@ public final class StateSnapshotReader {
      */
     boolean isFinished() throws IOException {
         return this.input.available() == 0;
+    }
+
+    /**
+     * Reads the length of an array whose length the snapshot decides and checks it against the bytes not read yet, before any array is created.
+     *
+     * @param valueSize the number of bytes of one value
+     * @return the length
+     * @throws IOException if the snapshot ends or the length is negative or needs more bytes than are left
+     */
+    private int readArrayLength(int valueSize) throws IOException {
+        int length = this.readInt();
+
+        if (length < 0 || length > this.input.available() / valueSize) {
+            throw Exceptions.newIOException("Invalid array length {0} in the state snapshot.", length);
+        }
+
+        return length;
     }
 }

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,11 +16,11 @@ import java.io.IOException;
 /**
  * Writes the values of a state snapshot in memory, for the {@link SnapshotContributor}s of one game ({@link StateSnapshot#capture}).
  * <p>
- * Encoding (big-endian, {@link DataOutputStream}): an {@code int} in four bytes, a {@code long} in eight, a {@code boolean} in one byte ({@code 1}
- * or {@code 0}); an array as its length (four bytes) and its values. References are written as plain values: an entity reference in its
- * {@code long} form ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content
- * type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
- * ({@link #NO_PLAYER} for none).
+ * Encoding (big-endian, {@link DataOutputStream}): an {@code int} in four bytes, a {@code long} in eight, a {@code short} in two, a {@code boolean}
+ * in one byte ({@code 1} or {@code 0}); an array as its length (four bytes) and its values; whether an optional part exists as a {@code boolean}
+ * in front of the part ({@link #writePresence}). References are written as plain values: an entity reference in its {@code long} form
+ * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content type as its index
+ * in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index ({@link #NO_PLAYER} for none).
  */
 public final class StateSnapshotWriter {
     /**
@@ -129,6 +130,23 @@ public final class StateSnapshotWriter {
     }
 
     /**
+     * Writes the length and every value of a {@code short} array, in index order.
+     *
+     * @param values the values
+     */
+    public void writeShorts(short @NotNull [] values) {
+        this.writeInt(values.length);
+
+        try {
+            for (short value : values) {
+                this.output.writeShort(value);
+            }
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
+    }
+
+    /**
      * Writes the length and every value of a {@code byte} array, in index order.
      *
      * @param values the values
@@ -141,6 +159,23 @@ public final class StateSnapshotWriter {
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
+    }
+
+    /**
+     * Writes whether an optional part of the state exists, in front of the part's values, as a {@code boolean} value. The reader of a part that
+     * the game decides checks it against its own part ({@link StateSnapshotReader#readPresence}); the reader of a value that the snapshot
+     * decides reads it with {@link StateSnapshotReader#readBoolean}.
+     *
+     * @param part the part, or {@code null} if it does not exist
+     * @return {@code true} if the part exists and the caller writes its values next, {@code false} otherwise
+     */
+    @Contract("null -> false; !null -> true")
+    public boolean writePresence(@Nullable Object part) {
+        boolean present = part != null;
+
+        this.writeBoolean(present);
+
+        return present;
     }
 
     /**

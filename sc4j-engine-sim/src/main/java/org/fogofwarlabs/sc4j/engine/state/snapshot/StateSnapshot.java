@@ -121,8 +121,8 @@ public final class StateSnapshot {
      * game's state hash is the captured one. Once the read is checked, the game brings its local state in line with the read shared state
      * ({@link SnapshotSubject#rebuildLocalState}).
      * <p>
-     * The values do not fit the game when a part has another size, a reference is unknown or values are left over. A failed restore leaves the
-     * game in a partly restored state; the caller discards it.
+     * The values do not fit the game when a part has another size, a reference is unknown, an optional part exists in only one of them or values
+     * are left over. A failed restore leaves the game in a partly restored state; the caller discards it.
      *
      * @param game the game
      * @throws IOException           if the values do not fit the game or the restored game does not reach the captured state hash

@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Draws the world of a frame as an ordered list of {@link WorldLayer}s, bottom first: for example terrain, sprites in draw
  * order, overlays and fog. A layer that cannot read a resource stops the frame's world drawing; layers that can draw around a
- * missing resource handle it themselves.
+ * missing resource handle it themselves. Before a frame, {@link #update} runs the layers' timed visuals.
  */
 public final class WorldView {
     private final @NotNull List<@NotNull WorldLayer> layers;
@@ -28,6 +28,19 @@ public final class WorldView {
      */
     public @NotNull List<@NotNull WorldLayer> getLayers() {
         return this.layers;
+    }
+
+
+    /**
+     * Updates every layer in order for the time since the last frame and the interface ticks due since ({@link WorldLayer#update}).
+     *
+     * @param milliseconds   the time since the last frame
+     * @param interfaceTicks the number of interface ticks due since the last frame
+     */
+    public void update(long milliseconds, int interfaceTicks) {
+        for (int index = 0; index < this.layers.size(); index++) {
+            this.layers.get(index).update(milliseconds, interfaceTicks);
+        }
     }
 
     /**

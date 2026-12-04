@@ -8,6 +8,7 @@
  * command issuer ({@link org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer}), the world view, the HUD layer, the
  * {@link org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices} of the HUD listener
  * ({@link org.fogofwarlabs.sc4j.engine.client.game.StandardScreenNotices}), the input route
- * ({@link org.fogofwarlabs.sc4j.engine.client.game.ScreenInput}) and the {@link org.fogofwarlabs.sc4j.engine.client.game.CursorResolver}.
+ * ({@link org.fogofwarlabs.sc4j.engine.client.game.ScreenInput}), the {@link org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer} whose
+ * position the parts follow (the input route by default) and the {@link org.fogofwarlabs.sc4j.engine.client.game.CursorResolver}.
  */
 package org.fogofwarlabs.sc4j.engine.client.game;

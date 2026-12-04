@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandCard;
@@ -95,7 +96,7 @@ import java.util.function.BooleanSupplier;
  *     {@link UnitLayer} without them, the {@link SelectionLayer} of the selection part's selection and drag, the rally points of the selection
  *     ({@link RallyLayer}), the placement footprint ({@link PlacementLayer}, {@link #getPlacement}) and the fog), over the screen's backdrop where
  *     no map lies ({@link #setBackdrop}, by default black). The world layers and the placement footprint take their colours from the screen's theme
- *     ({@link WorldStyles}, {@link WorldLayer#setTheme}).</li>
+ *     ({@link WorldStyles}, {@link WorldLayer#setTheme}); the world layers run their timed visuals at every update ({@link WorldLayer#update}).</li>
  *     <li>HUD layer: one {@link HudLayer} with a part per role, drawn over the world, placed by its {@link HudLayout} ({@link StandardHudLayout} by
  *     default, {@link HudLayer#setHudLayout}) and drawn in one {@link Theme} ({@link #setTheme}) or the theme a {@link ThemeTable} chooses by the
  *     local (or viewed) player's faction ({@link #setThemes}), in the engine texts of the run's locale ({@link HudTexts}). By default its roles hold
@@ -109,8 +110,10 @@ import java.util.function.BooleanSupplier;
  *     <li>Input routing: the {@link ScreenInput} hands an event, by default in this order, to the running drag of the client's
  *     {@link UiLayerStack} pointer capture, the camera driver's keys, the command issuer ({@link #handleIssuerInput}), the HUD layer
  *     ({@link #handleHudInput}) and the selection; a game adds its own handlers to the route or supplies a route of its own.</li>
- *     <li>Cursor: with a {@link CursorController} ({@link #setCursor}) the screen shows the cursor its {@link CursorResolver} finds, by default
- *     the {@link StandardCursorResolver} ({@link #setCursorResolver}).</li>
+ *     <li>Pointer: the {@link ScreenPointer} whose position the edge scroll, the cursor and the placement footprint follow, by default the input
+ *     route's last moved position, or a pointer of the game's own ({@link Builder#setPointer}).</li>
+ *     <li>Cursor: with a {@link CursorPresenter} ({@link #setCursor}; the engine's is the {@link CursorController}) the screen shows the cursor
+ *     context its {@link CursorResolver} finds, by default the {@link StandardCursorResolver} ({@link #setCursorResolver}).</li>
  * </ul>
  * The screen works the parts through their contracts at every update, frame and input event, so a part a game supplies takes the place of the
  * engine's in all of them. Its update runs in steps ({@link #update(long, int)}: the tick effects, the parts, the placement footprint, the cursor)
@@ -360,6 +363,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private @Nullable PartFactory<HudLayer> hudFactory;
         private @Nullable PartFactory<ScreenNotices> noticesFactory;
         private @Nullable PartFactory<ScreenInput> inputFactory;
+        private @Nullable ScreenPointer pointer;
 
         /**
          * Creates a {@link Builder} instance with the default terrain colours, the colour terrain layer, the footprint unit layer and the engine
@@ -405,6 +409,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.hudFactory          = null;
             this.noticesFactory      = null;
             this.inputFactory        = null;
+            this.pointer             = null;
         }
 
         /**
@@ -546,6 +551,21 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             return this;
         }
 
+        /**
+         * Sets the pointer whose position the screen's parts follow: the camera driver's edge scroll at the parts step
+         * ({@link GameScreen#updateParts(long, int)}), the engine cursor resolver and the placement footprint at the layout
+         * ({@link GameScreen#layOut}), for example a pointer that reads the system cursor by the game's own focus and window rules, or a fixed
+         * pointer. The input route still hands the events their own positions.
+         *
+         * @param pointer the pointer, or {@code null} for the input route's last moved position
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setPointer(@Nullable ScreenPointer pointer) {
+            this.pointer = pointer;
+
+            return this;
+        }
+
 
         /**
          * Builds a {@link GameScreen} instance of the builder's context and parts; it uploads nothing until it draws.
@@ -676,6 +696,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull ScreenNotices notices;
     private final @NotNull ProductionWaitListener waitListener;
     private final @NotNull ScreenInput input;
+    private final @NotNull ScreenPointer pointer;
     private final @NotNull StandardCursorResolver standardCursorResolver;
 
     private final @NotNull List<@NotNull String> commandCardLabels;
@@ -683,7 +704,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private @Nullable BoxStyle backdrop;
     private @Nullable ThemeTable themes;
     private @Nullable Theme appliedTheme;
-    private @Nullable CursorController cursor;
+    private @Nullable CursorPresenter cursor;
     private @NotNull CursorResolver cursorResolver;
 
     private @Nullable Player viewedPlayer;
@@ -703,6 +724,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         NetworkSession network = shownSession.getNetworkSession();
         PartFactory<WorldView> worldViewFactory = builder.worldViewFactory;
         Camera givenCamera = builder.camera;
+        ScreenPointer givenPointer = builder.pointer;
         TerrainLayer standardTerrain = null;
 
         if (worldViewFactory == null) {
@@ -743,7 +765,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.notices                = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
         this.waitListener           = new ProductionWaitListener(this.simulation.getEffects(), this.notices);
         this.input                  = create(context, builder.inputFactory, GameScreen::createStandardInput);
-        this.standardCursorResolver = new StandardCursorResolver(shownView, this.input, this.cameraDriver, this.selection, this.hud, this.placement,
+        this.pointer                = givenPointer != null ? givenPointer : this.input;
+        this.standardCursorResolver = new StandardCursorResolver(shownView, this.pointer, this.cameraDriver, this.selection, this.hud, this.placement,
                                                                  this.issuer);
 
         this.commandCardLabels = new ArrayList<>();
@@ -927,6 +950,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
+     * @return the pointer whose position the screen's parts follow: the game's own ({@link Builder#setPointer}), else the input route
+     */
+    public @NotNull ScreenPointer getPointer() {
+        return this.pointer;
+    }
+
+    /**
      * @return the finder of the pointer's cursor context the screen shows the cursor of
      */
     public @NotNull CursorResolver getCursorResolver() {
@@ -1050,12 +1080,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the controller of the window's pointer: from then on the cursor step of every update ({@link #updateCursor}) shows the cursor of the
-     * screen's cursor context.
+     * Sets the presenter of the pointer's cursor: from then on the cursor step of every update ({@link #updateCursor}) tells it the screen's
+     * cursor context, for example the engine {@link CursorController} that shows the still pictures of a cursor set on the window's pointer, or
+     * a game's presenter that draws an animated cursor at its own scene time.
      *
-     * @param cursor the controller, or {@code null} to leave the pointer alone
+     * @param cursor the presenter, or {@code null} to leave the pointer alone
      */
-    public void setCursor(@Nullable CursorController cursor) {
+    public void setCursor(@Nullable CursorPresenter cursor) {
         this.cursor = cursor;
     }
 
@@ -1129,11 +1160,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     /**
      * Updates the screen's parts for the time since the last frame and the interface ticks due since, the second step of
-     * {@link #update(long, int)}: keeps the selection current, moves the camera once per interface tick ({@link CameraDriver#updateTick}) and then
-     * for the time ({@link CameraDriver#update}), moves the minimap's time on, shows the viewed player on a resource or selection display that
-     * took its role since, refreshes the command display from its source when the selection changed, the game advanced or another display took
-     * the role, tells the listener of a producer that starts waiting, moves the message display's time on and applies the theme of its theme
-     * table.
+     * {@link #update(long, int)}: keeps the selection current, moves the camera once per interface tick ({@link CameraDriver#updateTick}) and
+     * then for the time ({@link CameraDriver#update}) with the position of the screen's pointer for the edge scroll ({@link #getPointer}), runs
+     * the timed visuals of the world view's layers ({@link WorldView#update}), moves the minimap's time on, shows the viewed player on a resource
+     * or selection display that took its role since, refreshes the command display from its source when the selection changed, the game
+     * advanced or another display took the role, tells the listener of a producer that starts waiting, moves the message display's time on and
+     * applies the theme of its theme table.
      *
      * @param milliseconds   the time since the last frame
      * @param interfaceTicks the number of interface ticks due since the last frame
@@ -1149,8 +1181,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
         this.selection.update();
 
-        float pointerX = this.input.getPointerX();
-        float pointerY = this.input.getPointerY();
+        float pointerX = this.pointer.getPointerX();
+        float pointerY = this.pointer.getPointerY();
         boolean dragging = this.selection.getDrag().isDragging();
 
         for (int tick = 0; tick < interfaceTicks; tick++) {
@@ -1158,6 +1190,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         this.cameraDriver.update(milliseconds, pointerX, pointerY, dragging);
+        this.worldView.update(milliseconds, interfaceTicks);
 
         if (minimap != null) {
             minimap.update(milliseconds);
@@ -1196,23 +1229,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     /**
      * Shows the cursor of the pointer's cursor context ({@link #getCursorResolver}) with the order type of the pending action on the screen's
-     * cursor controller, while it has one ({@link #setCursor}): the last step of {@link #update(long, int)}.
+     * cursor presenter, while it has one ({@link #setCursor}): the last step of {@link #update(long, int)}.
      */
     public void updateCursor() {
-        CursorController controller = this.cursor;
+        CursorPresenter presenter = this.cursor;
         CommandAction pending = this.issuer.getPendingAction();
 
-        if (controller != null) {
-            controller.update(this.cursorResolver.findContext(), pending != null ? pending.findOrderType() : null);
+        if (presenter != null) {
+            presenter.show(this.cursorResolver.findContext(), pending != null ? pending.findOrderType() : null);
         }
     }
 
     /**
      * Lays the screen out on a canvas of a size without drawing: gives the camera the size as its screen size, lays the HUD out, gives the camera
      * the edges the HUD covers as its view insets ({@link Camera#setViewInsets}), places the waiting dialog at the centre of the free part and
-     * the shown placement footprint at the pointer. {@link #drawContent} runs it before it draws; a game whose own renderer draws the world and
-     * the HUD (for example parts that show through {@link HudArea}s) runs it at each frame instead and draws from the camera and the bounds of the
-     * HUD's parts.
+     * the shown placement footprint at the screen's pointer ({@link #getPointer}). {@link #drawContent} runs it before it draws; a game whose own
+     * renderer draws the world and the HUD (for example parts that show through {@link HudArea}s) runs it at each frame instead and draws from the
+     * camera and the bounds of the HUD's parts.
      *
      * @param width  the width of the canvas in logical units
      * @param height the height of the canvas in logical units
@@ -1225,7 +1258,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.placeWaitingDialog(width, height);
 
         if (this.placement.isShown()) {
-            this.placement.moveTo(this.input.getPointerX(), this.input.getPointerY());
+            this.placement.moveTo(this.pointer.getPointerX(), this.pointer.getPointerY());
         }
     }
 

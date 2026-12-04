@@ -728,13 +728,17 @@ public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext {
   public static org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext ofScroll(int, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorController {
+public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorController implements org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter {
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext getContext();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorController(org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet getCursors();
   public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> getShown();
   public void setCursors(org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet);
-  public void update(org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
+  public void show(org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter {
+  public abstract void show(org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorSet {
@@ -853,6 +857,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public org.fogofwarlabs.sc4j.engine.client.game.CursorResolver getCursorResolver();
   public org.fogofwarlabs.sc4j.engine.client.game.ScreenInput getInput();
   public org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices getNotices();
+  public org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer getPointer();
   public org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection getScreenSelection();
   public org.fogofwarlabs.sc4j.engine.client.game.StandardCursorResolver getStandardCursorResolver();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudLayer getHud();
@@ -878,7 +883,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void setBackdrop(org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle);
   public void setCommandCardSource(org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public void setCommands(java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton>, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
-  public void setCursor(org.fogofwarlabs.sc4j.engine.client.cursor.CursorController);
+  public void setCursor(org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter);
   public void setCursorResolver(org.fogofwarlabs.sc4j.engine.client.game.CursorResolver);
   public void setListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
   public void setSelectionCapacity(int);
@@ -901,6 +906,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setInput(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenInput>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setIssuer(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setNotices(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setPointer(org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setSelection(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainColors(org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
@@ -935,7 +941,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory
   public abstract T create(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartContext);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.game.ScreenInput {
+public final class org.fogofwarlabs.sc4j.engine.client.game.ScreenInput implements org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean hasPointer();
   public float getPointerX();
@@ -956,6 +962,11 @@ public interface org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices extends 
   public abstract void reportSelection(java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public abstract void setListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
   public abstract void update();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer {
+  public abstract float getPointerX();
+  public abstract float getPointerY();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection {
@@ -979,7 +990,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause 
 public final class org.fogofwarlabs.sc4j.engine.client.game.StandardCursorResolver implements org.fogofwarlabs.sc4j.engine.client.game.CursorResolver {
   public boolean isOverHud(float, float);
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext findContext();
-  public org.fogofwarlabs.sc4j.engine.client.game.StandardCursorResolver(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.game.ScreenInput, org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver, org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection, org.fogofwarlabs.sc4j.engine.client.hud.HudLayer, org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer, org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
+  public org.fogofwarlabs.sc4j.engine.client.game.StandardCursorResolver(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer, org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver, org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection, org.fogofwarlabs.sc4j.engine.client.hud.HudLayer, org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer, org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.StandardScreenNotices implements org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices {
@@ -3959,6 +3970,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.VisibleCellRa
 public interface org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
   public abstract void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform) throws java.io.IOException;
   public default void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
+  public default void update(long, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldStyles {
@@ -3975,6 +3987,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView {
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer> getLayers();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView(java.util.List<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer>);
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform) throws java.io.IOException;
+  public void update(long, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox implements org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag {

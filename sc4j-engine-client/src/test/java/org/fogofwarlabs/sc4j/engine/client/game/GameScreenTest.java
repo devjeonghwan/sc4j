@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
@@ -60,6 +61,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -152,6 +154,14 @@ final class GameScreenTest {
     private static final int GAME_PICK_Y = 9;
     private static final int GAME_INTERFACE_TICKS = 3;
     private static final long STALL_MILLISECONDS = 10_000;
+    /**
+     * The column of a game's pointer outside the window.
+     */
+    private static final float NO_POINTER = -1;
+    /**
+     * How far a game's pointer moves left between two layouts of a building's footprint.
+     */
+    private static final float POINTER_SHIFT = 200;
     /**
      * The answer of a forwarding view for a method it forwards.
      */
@@ -576,15 +586,22 @@ final class GameScreenTest {
     }
 
     /**
-     * Draws a layer of a game's world view: counts its drawings and the themes the screen gives it.
+     * Draws a layer of a game's world view: counts its updates, its drawings and the themes the screen gives it, and adds up the time and the
+     * interface ticks of its updates.
      */
     private static final class CountingLayer implements WorldLayer {
+        private int updateCount;
+        private long updateMilliseconds;
+        private int updateTicks;
         private int drawCount;
         private int themeCount;
 
         private CountingLayer() {
-            this.drawCount  = 0;
-            this.themeCount = 0;
+            this.updateCount        = 0;
+            this.updateMilliseconds = 0;
+            this.updateTicks        = 0;
+            this.drawCount          = 0;
+            this.themeCount         = 0;
         }
 
         @Override
@@ -593,8 +610,65 @@ final class GameScreenTest {
         }
 
         @Override
+        public void update(long milliseconds, int interfaceTicks) {
+            this.updateCount++;
+            this.updateMilliseconds += milliseconds;
+            this.updateTicks += interfaceTicks;
+        }
+
+        @Override
         public void draw(@NotNull ViewTransform viewport) {
             this.drawCount++;
+        }
+    }
+
+    /**
+     * Presents the cursor of a game's own: keeps the context and the order type the screen tells it and counts how often it is told.
+     */
+    private static final class GameCursor implements CursorPresenter {
+        private @Nullable CursorContext context;
+        private @Nullable OrderType orderType;
+        private int showCount;
+
+        private GameCursor() {
+            this.context   = null;
+            this.orderType = null;
+            this.showCount = 0;
+        }
+
+        @Override
+        public void show(@NotNull CursorContext context, @Nullable OrderType orderType) {
+            this.context   = context;
+            this.orderType = orderType;
+            this.showCount++;
+        }
+    }
+
+    /**
+     * Holds a pointer of a game's own at a position the test moves it to.
+     */
+    private static final class GamePointer implements ScreenPointer {
+        private float x;
+        private float y;
+
+        private GamePointer(float x, float y) {
+            this.x = x;
+            this.y = y;
+        }
+
+        @Override
+        public float getPointerX() {
+            return this.x;
+        }
+
+        @Override
+        public float getPointerY() {
+            return this.y;
+        }
+
+        private void moveTo(float x, float y) {
+            this.x = x;
+            this.y = y;
         }
     }
 
@@ -801,6 +875,17 @@ final class GameScreenTest {
         return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font, new SquareProjection(),
                                       type -> type.getId().getName(), Locale.ENGLISH)
                 .setCamera(camera)
+                .build();
+    }
+
+    /**
+     * Creates a screen of the engine parts that follow a pointer of the game's own.
+     */
+    private static @NotNull GameScreen createScreenOnPointer(@NotNull SkirmishSessionScenario skirmish, @NotNull Canvas canvas,
+                                                             @NotNull BitmapFont font, @NotNull ScreenPointer pointer) {
+        return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font, new SquareProjection(),
+                                      type -> type.getId().getName(), Locale.ENGLISH)
+                .setPointer(pointer)
                 .build();
     }
 
@@ -1553,6 +1638,126 @@ final class GameScreenTest {
                 Assertions.assertEquals(x, camera.getX(), "the next screen goes on from where the camera stood");
                 Assertions.assertEquals(y, camera.getY());
             }
+        }
+    }
+
+    @Test
+    void a_game_shows_the_cursor_context_and_the_waiting_order_type_through_its_own_presenter() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        OrderType move = skirmish.getScenario().getMove();
+        OrderAction action = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), move, true);
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        GameCursor cursor = new GameCursor();
+
+        skirmish.runTicks(TICKS);
+
+        Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+
+        Assertions.assertNotNull(scout);
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
+            draw(screen);
+            screen.setCursor(cursor);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(scout);
+            screen.getIssuer().run(action, false);
+            screen.handleInput(InputEvent.createPointerMoved(GROUND_X, GROUND_Y));
+            screen.update(0);
+
+            Assertions.assertSame(CursorContext.TARGET, cursor.context, "the waiting move asks for its target");
+            Assertions.assertSame(move, cursor.orderType, "with its order type");
+
+            screen.getIssuer().cancel();
+            screen.update(0);
+
+            Assertions.assertSame(CursorContext.NORMAL, cursor.context, "the free ground");
+            Assertions.assertNull(cursor.orderType, "no action waits");
+            Assertions.assertEquals(2, cursor.showCount, "the cursor step tells the presenter at every update");
+
+            screen.setCursor(null);
+            screen.update(0);
+
+            Assertions.assertEquals(2, cursor.showCount, "without presenter the screen leaves the pointer alone");
+        }
+    }
+
+    @Test
+    void the_parts_step_runs_the_timed_visuals_of_the_world_layers_before_the_frame_draws() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        CountingLayer layer = new CountingLayer();
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = createScreenOfGameRoute(skirmish, canvas, font, new KeyBindingTable<>(), layer, new AtomicInteger())) {
+            screen.updateParts(KEY_SCROLL_MILLISECONDS, GAME_INTERFACE_TICKS);
+
+            Assertions.assertEquals(1, layer.updateCount);
+            Assertions.assertEquals(KEY_SCROLL_MILLISECONDS, layer.updateMilliseconds, "the layer gets the frame time");
+            Assertions.assertEquals(GAME_INTERFACE_TICKS, layer.updateTicks, "and the interface ticks due");
+            Assertions.assertEquals(0, layer.drawCount, "before the frame draws");
+
+            screen.playEffects();
+            screen.updatePlacement();
+            screen.updateCursor();
+            screen.layOut(WIDTH, HEIGHT);
+
+            Assertions.assertEquals(1, layer.updateCount, "only the parts step updates the layers");
+
+            screen.update(KEY_SCROLL_MILLISECONDS, 0);
+            draw(screen);
+
+            Assertions.assertEquals(2, layer.updateCount, "the update runs the parts step");
+            Assertions.assertEquals(2 * KEY_SCROLL_MILLISECONDS, layer.updateMilliseconds);
+            Assertions.assertEquals(GAME_INTERFACE_TICKS, layer.updateTicks);
+            Assertions.assertEquals(1, layer.drawCount);
+        }
+    }
+
+    @Test
+    void the_edge_scroll_the_cursor_and_the_footprint_follow_a_pointer_the_game_supplies() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        UnitType keepType = skirmish.getScenario().getKeep();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        GamePointer pointer = new GamePointer(WIDTH - 1, GROUND_Y);
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen standard = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font);
+             GameScreen screen = createScreenOnPointer(skirmish, canvas, font, pointer)) {
+            Camera camera = screen.getCamera();
+            PlacementLayer placement = screen.getPlacement();
+
+            Assertions.assertSame(standard.getInput(), standard.getPointer(), "the input route's last move by default");
+            Assertions.assertSame(pointer, screen.getPointer());
+
+            screen.layOut(WIDTH, HEIGHT);
+            camera.moveTo(camera.getMinimumX(), camera.getMinimumY());
+
+            float cameraX = camera.getX();
+
+            screen.handleInput(InputEvent.createPointerMoved(GROUND_X, GROUND_Y));
+            screen.update(KEY_SCROLL_MILLISECONDS);
+
+            Assertions.assertTrue(camera.getX() > cameraX, "the edge scroll follows the game's pointer, not the route's last move");
+            Assertions.assertEquals(CursorContext.SCROLL_RIGHT, screen.getCursorResolver().findContext(), "and so does the cursor");
+
+            pointer.moveTo(NO_POINTER, GROUND_Y);
+            cameraX = camera.getX();
+            screen.update(KEY_SCROLL_MILLISECONDS);
+
+            Assertions.assertEquals(cameraX, camera.getX(), "a pointer outside the window scrolls nothing");
+            Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "and hovers nothing");
+
+            pointer.moveTo(GROUND_X, GROUND_Y);
+            placement.show(keepType);
+            screen.layOut(WIDTH, HEIGHT);
+
+            int centerX = placement.getCenterX();
+
+            pointer.moveTo(GROUND_X - POINTER_SHIFT, GROUND_Y);
+            screen.layOut(WIDTH, HEIGHT);
+
+            Assertions.assertTrue(placement.getCenterX() < centerX, "the layout places the footprint at the game's pointer");
         }
     }
 

@@ -21,8 +21,8 @@ import java.util.List;
  * <p>
  * The {@link UiLayer} at the root of the tree routes input to its widgets: a widget says through {@link #isPressable}, {@link #isFocusable},
  * {@link #isSolid} and {@link #contains} what it takes, and acts through {@link #onPressed}, {@link #onDragged}, {@link #onReleased},
- * {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey), {@link #handleKey},
- * {@link #handleCharacter}, {@link #handleWheel}, the composition of the input method ({@link #isTextInput},
+ * {@link #onPressCanceled}, {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey),
+ * {@link #handleKey}, {@link #handleCharacter}, {@link #handleWheel}, the composition of the input method ({@link #isTextInput},
  * {@link #handleCompositionChanged}, {@link #handleCompositionCommitted}, {@link #handleCompositionCanceled}) and dropped files
  * ({@link #handleFilesDropped}). Positions a widget receives are relative to its own left and top edges. A widget whose
  * value the user changes reports it ({@link #reportChanged}); the layer's {@link LayerController} hands activations, changes and hovers to the
@@ -284,7 +284,8 @@ public abstract class Widget {
     }
 
     /**
-     * Sets whether the widget is shown. Hiding the widget that holds its layer's press ends the press, so its release activates nothing.
+     * Sets whether the widget is shown. Hiding the widget that holds its layer's press cancels the press ({@link #onPressCanceled}), so its
+     * release activates nothing.
      *
      * @param visible {@code true} to show the widget and its children
      */
@@ -358,6 +359,7 @@ public abstract class Widget {
     public boolean isCancel() {
         return false;
     }
+
     /**
      * @return {@code true} if the pointer hovers the widget, {@code false} otherwise
      */
@@ -490,14 +492,24 @@ public abstract class Widget {
     }
 
     /**
-     * Called when the press of the widget is released on it.
+     * Called when the press of the widget is released, on the widget or elsewhere; the widget no longer holds the press ({@link #isPressed}).
+     * Only a release on the widget activates it: the layer reports no activation for a release elsewhere.
      *
-     * @param x the x relative to the widget
-     * @param y the y relative to the widget
-     * @return {@code true} if the release activates the widget (the layer reports it), {@code false} otherwise
+     * @param x      the x relative to the widget
+     * @param y      the y relative to the widget
+     * @param inside {@code true} if the release lies on the widget (a press there would go to it), {@code false} if it lies elsewhere
+     * @return {@code true} if a release on the widget activates it (the layer reports it), {@code false} otherwise
      */
-    protected boolean onReleased(float x, float y) {
-        return this.activate();
+    protected boolean onReleased(float x, float y, boolean inside) {
+        return inside && this.activate();
+    }
+
+    /**
+     * Called when the layer drops the press of the widget without a release ({@link UiLayer#cancelPress}): a new press of the layer, a left
+     * press elsewhere on its stack, the widget hidden or leaving the layer, the layer leaving its stack or closing. The widget no longer holds the
+     * press, and nothing activates. The default does nothing.
+     */
+    protected void onPressCanceled() {
     }
 
     /**

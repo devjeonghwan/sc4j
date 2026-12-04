@@ -10,23 +10,30 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Tests the hit test of a HUD area: by default its whole rectangle, else its hit shape, which the HUD layer and the game screen's HUD step, cursor
- * resolver and target picker follow, also where the shape reaches past the area's bounds.
+ * resolver and target picker follow, also where the shape reaches past the area's bounds; and the left presses a pressable area runs through its
+ * press handler, a solid area over it keeping them from it, and an area that is not solid still counting as HUD for the screen's cursor and picks.
  */
 final class HudAreaTest {
     private static final int WIDTH = 800;
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 10;
     private static final float AREA_SIZE = 100;
+    private static final float INSIDE_AREA = AREA_SIZE / 2;
+    private static final float OFF_AREA = AREA_SIZE * 2;
     /**
      * How far the shaped art reaches above the console strip, in logical units.
      */
@@ -62,8 +69,62 @@ final class HudAreaTest {
         }
     }
 
+    /**
+     * Notes the presses, releases and cancels of an area; a release on the area activates it.
+     */
+    private static final class RecordingPresses implements HudPressHandler {
+        private final @NotNull List<@NotNull String> events;
+
+        private RecordingPresses() {
+            this.events = new ArrayList<>();
+        }
+
+        @Override
+        public boolean onPressed(@NotNull HudArea area, float x, float y) {
+            this.events.add("pressed");
+
+            return false;
+        }
+
+        @Override
+        public boolean onReleased(@NotNull HudArea area, float x, float y, boolean inside) {
+            this.events.add(inside ? "released on" : "released off");
+
+            return inside;
+        }
+
+        @Override
+        public void onPressCanceled(@NotNull HudArea area) {
+            this.events.add("canceled");
+        }
+    }
+
     private static @NotNull InputEvent createRightPress(float x, float y) {
         return InputEvent.createButtonPressed(PointerButton.RIGHT, 0, x, y, false);
+    }
+
+    private static @NotNull InputEvent createLeftPress(float x, float y) {
+        return InputEvent.createButtonPressed(PointerButton.LEFT, 0, x, y, false);
+    }
+
+    private static @NotNull InputEvent createLeftRelease(float x, float y) {
+        return InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y);
+    }
+
+    /**
+     * Creates a {@link HudLayer} instance as large as the screen with an area at its origin.
+     *
+     * @param area the area, {@link #AREA_SIZE} square
+     * @return the created {@link HudLayer} instance
+     */
+    private static @NotNull HudLayer createHud(@NotNull HudArea area) {
+        HudLayer hud = new HudLayer(Theme.EMPTY, new HudTexts(Locale.ENGLISH));
+
+        hud.setBounds(0, 0, WIDTH, HEIGHT);
+        area.setBounds(0, 0, AREA_SIZE, AREA_SIZE);
+        hud.add(area);
+
+        return hud;
     }
 
     @Test
@@ -129,6 +190,126 @@ final class HudAreaTest {
             Assertions.assertFalse(screen.handleHudInput(createRightPress(rightX, artY)), "and leaves a press on the transparent part");
             Assertions.assertNull(screen.pick(leftX, raisedY), "the raised art shows no map");
             Assertions.assertNotNull(screen.pick(rightX, artY), "the transparent part picks the world under it");
+        }
+    }
+
+    @Test
+    void hud_layer_runs_the_left_presses_of_a_pressable_area_through_its_handler() {
+        RecordingPresses presses = new RecordingPresses();
+        HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
+        HudLayer hud = createHud(area);
+        List<Widget> activated = new ArrayList<>();
+
+        hud.getController().bindAll().onActivated(activated::add);
+
+        Assertions.assertTrue(area.isPressable());
+        Assertions.assertTrue(hud.handleInput(createLeftPress(INSIDE_AREA, INSIDE_AREA)));
+        Assertions.assertTrue(hud.handleInput(createLeftRelease(INSIDE_AREA, INSIDE_AREA)));
+        Assertions.assertTrue(hud.handleInput(createLeftPress(INSIDE_AREA, INSIDE_AREA)));
+        Assertions.assertTrue(hud.handleInput(createLeftRelease(OFF_AREA, OFF_AREA)), "the HUD takes the release of its press");
+        Assertions.assertTrue(hud.handleInput(createLeftPress(INSIDE_AREA, INSIDE_AREA)));
+        Assertions.assertFalse(hud.handleInput(createLeftPress(OFF_AREA, OFF_AREA)), "a press elsewhere after a lost release goes to the world");
+        Assertions.assertTrue(hud.handleInput(createRightPress(INSIDE_AREA, INSIDE_AREA)), "a solid area keeps the other buttons from the world");
+        Assertions.assertEquals(List.of("pressed", "released on", "pressed", "released off", "pressed", "canceled"), presses.events);
+        Assertions.assertEquals(List.of(area), activated, "only the release on the area activates it");
+    }
+
+    @Test
+    void area_that_is_not_solid_takes_only_the_left_presses_its_handler_runs() {
+        RecordingPresses presses = new RecordingPresses();
+        HudArea area = new HudArea(HudHitShape.RECTANGLE, presses, false);
+        HudLayer hud = createHud(area);
+
+        Assertions.assertFalse(area.isSolid());
+        Assertions.assertNull(hud.findSolidAt(INSIDE_AREA, INSIDE_AREA));
+        Assertions.assertFalse(hud.handleInput(createRightPress(INSIDE_AREA, INSIDE_AREA)), "the other buttons go on to the world");
+        Assertions.assertTrue(hud.handleInput(createLeftPress(INSIDE_AREA, INSIDE_AREA)));
+        Assertions.assertTrue(hud.handleInput(createLeftRelease(INSIDE_AREA, INSIDE_AREA)));
+        Assertions.assertEquals(List.of("pressed", "released on"), presses.events);
+    }
+
+    @Test
+    void game_screen_counts_an_area_that_is_not_solid_as_hud_for_its_cursor_and_picks() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        HudArea area = new HudArea(LEFT_HALF_RAISED, new RecordingPresses(), false);
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), new EmptyFont())) {
+            HudLayer hud = screen.getHud();
+
+            hud.setConsolePlate(() -> area);
+            hud.setMinimapDisplay(null);
+            hud.setSelectionDisplay(null);
+            hud.setCommandDisplay(null);
+            screen.layOut(WIDTH, HEIGHT);
+
+            float leftX = WIDTH / 4f;
+            float rightX = WIDTH * 3 / 4f;
+            float artY = area.getTop() + area.getHeight() / 2;
+
+            Assertions.assertFalse(screen.handleHudInput(createRightPress(leftX, artY)), "the HUD step leaves the other buttons on the area");
+            Assertions.assertTrue(screen.getStandardCursorResolver().isOverHud(leftX, artY), "the cursor counts the area as over the HUD");
+            Assertions.assertNull(screen.pick(leftX, artY), "the engine picker picks no world target on the area");
+            Assertions.assertNotNull(screen.pick(rightX, artY), "the part its shape leaves picks the world under it");
+        }
+    }
+
+    @Test
+    void solid_area_over_a_pressable_area_keeps_the_presses_from_it() {
+        RecordingPresses presses = new RecordingPresses();
+        HudArea bar = new HudArea(HudHitShape.RECTANGLE, presses, false);
+        AtomicBoolean covering = new AtomicBoolean(true);
+        HudArea cover = new HudArea((area, x, y) -> covering.get());
+        HudLayer hud = createHud(bar);
+
+        hud.add(cover);
+
+        Assertions.assertTrue(hud.handleInput(createLeftPress(INSIDE_AREA, INSIDE_AREA)), "the cover takes the press");
+        Assertions.assertTrue(hud.handleInput(createLeftRelease(INSIDE_AREA, INSIDE_AREA)));
+        Assertions.assertNull(hud.findWidgetAt(INSIDE_AREA, INSIDE_AREA));
+        Assertions.assertSame(cover, hud.findSolidAt(INSIDE_AREA, INSIDE_AREA));
+        Assertions.assertEquals(List.of(), presses.events, "the area under the cover hears nothing");
+
+        covering.set(false);
+
+        Assertions.assertSame(bar, hud.findWidgetAt(INSIDE_AREA, INSIDE_AREA));
+    }
+
+    @Test
+    void close_should_cancel_the_press_an_area_holds() {
+        RecordingPresses presses = new RecordingPresses();
+        HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
+        HudLayer hud = createHud(area);
+
+        hud.handleInput(createLeftPress(INSIDE_AREA, INSIDE_AREA));
+        hud.close();
+
+        Assertions.assertFalse(area.isPressed());
+        Assertions.assertEquals(List.of("pressed", "canceled"), presses.events);
+    }
+
+    @Test
+    void game_screen_runs_the_presses_of_a_pressable_area_in_its_hud_step() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        RecordingPresses presses = new RecordingPresses();
+        HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), new EmptyFont())) {
+            HudLayer hud = screen.getHud();
+
+            hud.setConsolePlate(() -> area);
+            hud.setMinimapDisplay(null);
+            hud.setSelectionDisplay(null);
+            hud.setCommandDisplay(null);
+            screen.layOut(WIDTH, HEIGHT);
+
+            float x = area.getLeft() + area.getWidth() / 2;
+            float y = area.getTop() + area.getHeight() / 2;
+
+            Assertions.assertTrue(screen.handleInput(createLeftPress(x, y)));
+            Assertions.assertTrue(screen.handleInput(createLeftRelease(x, y)));
+            Assertions.assertEquals(List.of("pressed", "released on"), presses.events);
         }
     }
 }

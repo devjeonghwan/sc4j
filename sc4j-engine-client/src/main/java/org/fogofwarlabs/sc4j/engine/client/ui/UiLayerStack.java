@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.jetbrains.annotations.NotNull;
@@ -19,11 +20,12 @@ import java.util.List;
  * whose press lets the hover go on ({@link UiLayer.MoveRouting#HOVER_UNDER_POINTER}) keeps only the press: it drags its pressed widget
  * ({@link UiLayer#handleHeldMove}), and the move hovers in the first layer, top first, that is modal or hovers a widget under the pointer. A
  * press goes to the first layer, top first, that takes it ({@link UiLayer#takesPointerAt}), a release to the layer holding a press, else like a
- * press; dropped files go like a press. Keys and characters go to the top modal layer, which takes them all, else to the layers top first until
- * one uses them; the events of the input method's composition go the same way, but a modal layer takes only those it uses. What no layer
- * takes belongs to what lies under the layers (the current scene). Opening a modal layer cancels the running drag. Whether a layer takes typed
- * text ({@link #isTakingText}) and whether a modal layer keeps the keys no layer uses from the scene ({@link #hasModal}) tell the client when
- * the input method composes text.
+ * press; dropped files go like a press. A left press first cancels the press any layer still holds ({@link UiLayer#cancelPress}), whose
+ * release was lost, so a press elsewhere on the stack or under the layers ends it as a cancel. Keys and characters go to the top modal layer,
+ * which takes them all, else to the layers top first until one uses them; the events of the input method's composition go the same way, but a
+ * modal layer takes only those it uses. What no layer takes belongs to what lies under the layers (the current scene). Opening a modal layer
+ * cancels the running drag. Whether a layer takes typed text ({@link #isTakingText}) and whether a modal layer keeps the keys no layer uses
+ * from the scene ({@link #hasModal}) tell the client when the input method composes text.
  * <p>
  * The stack draws its layers from bottom to top, a modal layer over its theme's {@link UiLayer#MODAL_BACKDROP_COLOR} across the surface.
  * <p>
@@ -195,7 +197,7 @@ public final class UiLayerStack {
     }
 
     /**
-     * Closes a layer; it gives up its hover and press.
+     * Closes a layer; it gives up its hover and cancels its press ({@link UiLayer#cancelPress}).
      *
      * @param layer the layer
      * @return {@code true} if the layer was open, {@code false} otherwise
@@ -259,7 +261,16 @@ public final class UiLayerStack {
 
         return switch (event.getType()) {
             case POINTER_MOVED -> this.movePointer(event);
-            case BUTTON_PRESSED, WHEEL_SCROLLED, FILES_DROPPED -> this.routePointer(event);
+            case BUTTON_PRESSED -> {
+                if (event.getButton() == PointerButton.LEFT) {
+                    for (UiLayer layer : List.copyOf(this.layers)) {
+                        layer.cancelPress();
+                    }
+                }
+
+                yield this.routePointer(event);
+            }
+            case WHEEL_SCROLLED, FILES_DROPPED -> this.routePointer(event);
             case BUTTON_RELEASED -> {
                 UiLayer holder = this.findPressHolder();
 

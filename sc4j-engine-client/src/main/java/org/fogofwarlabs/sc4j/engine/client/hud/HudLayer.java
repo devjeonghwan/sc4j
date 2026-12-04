@@ -20,7 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * default). The parts' looks come from the layer's theme, the engine parts' texts from the layer's {@link HudTexts} of the run's locale
  * ({@link #getTexts}).
  * <p>
- * The HUD owns its parts: a part a setter replaces leaves the layer and is closed, and {@link #close} closes every part it holds.
+ * The HUD owns its parts: a part a setter replaces leaves the layer and is closed, and {@link #close} cancels the press a part holds and closes
+ * every part it holds.
  */
 public class HudLayer extends UiLayer {
     /**
@@ -467,10 +468,11 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * Disposes resources: closes every part the HUD holds.
+     * Disposes resources: cancels the press a part holds ({@link #cancelPress}), then closes every part the HUD holds.
      */
     public void close() {
         IgnoreException.execute(
+                this::cancelPress,
                 () -> closePart(this.messageDisplay),
                 () -> closePart(this.commandDisplay),
                 () -> closePart(this.replayControls),

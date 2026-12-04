@@ -209,17 +209,26 @@ public class ScrollBar extends Widget {
     }
 
     /**
-     * Called when the press of the widget is released on it.
+     * Called when the press of the widget is released, on the widget or elsewhere: the held part lets go and a dragged thumb stops.
      *
-     * @param x the x relative to the widget
-     * @param y the y relative to the widget
+     * @param x      the x relative to the widget
+     * @param y      the y relative to the widget
+     * @param inside {@code true} if the release lies on the widget (a press there would go to it), {@code false} if it lies elsewhere
      * @return {@code true} if the press changed the value, {@code false} otherwise
      */
     @Override
-    protected boolean onReleased(float x, float y) {
+    protected boolean onReleased(float x, float y, boolean inside) {
         this.model.release();
 
         return this.valueChanged;
+    }
+
+    /**
+     * Called when the layer drops the press of the widget without a release: the held part lets go and a dragged thumb stops.
+     */
+    @Override
+    protected void onPressCanceled() {
+        this.model.release();
     }
 
     /**

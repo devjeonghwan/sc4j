@@ -18,10 +18,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests a layer of widgets built in code (presses and releases, check boxes and option groups, focus, Enter, Escape and hotkeys, text input,
- * lists, combo boxes and scroll bars), the handlers its controller runs (by widget, id and name, activations, changes, hovers and cancels, typed
- * access) and its extension points: a mod's widget class, a layer subclass with its own hit test and focus rule, the id and name lookups, widget
- * replacement and draw failures.
+ * Tests a layer of widgets built in code (presses and releases, the release and the cancel of a held press, solid widgets over pressable ones,
+ * check boxes and option groups, focus, Enter, Escape and hotkeys, text input, lists, combo boxes and scroll bars), the handlers its controller
+ * runs (by widget, id and name, activations, changes, hovers and cancels, typed access) and its extension points: a mod's widget class, a layer
+ * subclass with its own hit test and focus rule, the id and name lookups, widget replacement and draw failures.
  */
 final class UiLayerTest {
     private static final int ROW_HEIGHT = 10;
@@ -36,6 +36,8 @@ final class UiLayerTest {
     private static final int SLIDER = 9;
     private static final int PANEL = 10;
     private static final int LABEL = 11;
+    private static final int RECORDER = 12;
+    private static final int COVER = 13;
     private static final int INPUT_LIMIT = 4;
     private static final @NotNull String SPEED_GROUP = "speed";
     private static final @NotNull String LABEL_NAME = "caption";
@@ -47,6 +49,13 @@ final class UiLayerTest {
     private static final int MARKER_OFFSET = 25;
     private static final int OVERLAP = 30;
     private static final int LAYER_SIZE = 200;
+    private static final int RECORDER_SIZE = 40;
+    /**
+     * How far past its right edge a {@link PressRecorder} takes the pointer while it holds the press.
+     */
+    private static final int PRESSED_REACH = 20;
+    private static final float INSIDE_RECORDER = 10;
+    private static final float OFF_RECORDER = 150;
     private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new EmptyFont()).build();
 
     /**
@@ -170,6 +179,69 @@ final class UiLayerTest {
         }
     }
 
+    /**
+     * Takes presses, notes the presses, releases and cancels it hears, and takes the pointer {@link #PRESSED_REACH} past its right edge while
+     * it holds the press, like art that moves while pressed.
+     */
+    private static final class PressRecorder extends Widget {
+        private final @NotNull List<@NotNull String> events;
+
+        private PressRecorder() {
+            this.events = new ArrayList<>();
+        }
+
+        @Override
+        public boolean isPressable() {
+            return true;
+        }
+
+        @Override
+        public boolean contains(float x, float y) {
+            float reach = this.isPressed() ? PRESSED_REACH : 0;
+
+            return x >= 0 && y >= 0 && x < this.getWidth() + reach && y < this.getHeight();
+        }
+
+        @Override
+        protected boolean onPressed(float x, float y) {
+            this.events.add("pressed");
+
+            return false;
+        }
+
+        @Override
+        protected boolean onReleased(float x, float y, boolean inside) {
+            String held = this.isPressed() ? " while held" : "";
+
+            this.events.add((inside ? "released on" : "released off") + held);
+
+            return true;
+        }
+
+        @Override
+        protected void onPressCanceled() {
+            this.events.add(this.isPressed() ? "canceled while held" : "canceled");
+        }
+
+        @Override
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        }
+    }
+
+    /**
+     * Takes every press on it and acts on none, like a HUD panel without buttons.
+     */
+    private static final class Cover extends Widget {
+        @Override
+        public boolean isSolid() {
+            return true;
+        }
+
+        @Override
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        }
+    }
+
     private static <W extends Widget> @NotNull W place(@NotNull W widget, int id, int x, int y, int width, int height) {
         widget.setId(id);
         widget.setBounds(x, y, width, height);
@@ -193,6 +265,15 @@ final class UiLayerTest {
         addMarkers(layer);
 
         return layer;
+    }
+
+    private static @NotNull PressRecorder addRecorder(@NotNull UiLayer layer) {
+        PressRecorder recorder = place(new PressRecorder(), RECORDER, 0, 0, RECORDER_SIZE, RECORDER_SIZE);
+
+        layer.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
+        layer.add(recorder);
+
+        return recorder;
     }
 
     /**
@@ -482,6 +563,106 @@ final class UiLayerTest {
 
         Assertions.assertNull(dialog.release(5, 5));
         Assertions.assertEquals(List.of(), listener.activated);
+    }
+
+    @Test
+    void release_should_reach_the_pressed_widget_also_off_it_and_activate_it_only_on_it() {
+        UiLayer layer = new UiLayer("presses", THEME, false);
+        Recorder listener = new Recorder(layer);
+        PressRecorder recorder = addRecorder(layer);
+
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+
+        Assertions.assertNull(layer.release(OFF_RECORDER, OFF_RECORDER));
+        Assertions.assertFalse(layer.hasPressedWidget());
+
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+
+        Assertions.assertSame(recorder, layer.release(INSIDE_RECORDER, INSIDE_RECORDER));
+        Assertions.assertEquals(List.of("pressed", "released off", "pressed", "released on"), recorder.events,
+                                "the widget hears every release after the press ended");
+        Assertions.assertEquals(List.of(RECORDER), listener.activated, "only the release on the widget activates it");
+    }
+
+    @Test
+    void release_should_test_the_point_while_the_widget_still_holds_the_press() {
+        UiLayer layer = new UiLayer("presses", THEME, false);
+        PressRecorder recorder = addRecorder(layer);
+        float reached = RECORDER_SIZE + PRESSED_REACH / 2f;
+
+        Assertions.assertNull(layer.findWidgetAt(reached, INSIDE_RECORDER), "the point lies off the widget while it holds no press");
+
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+
+        Assertions.assertSame(recorder, layer.release(reached, INSIDE_RECORDER));
+        Assertions.assertEquals(List.of("pressed", "released on"), recorder.events);
+    }
+
+    @Test
+    void the_pressed_widget_hears_a_cancel_whenever_the_layer_drops_its_press() {
+        UiLayerStack stack = new UiLayerStack();
+        UiLayer layer = new UiLayer("presses", THEME, false);
+        Recorder listener = new Recorder(layer);
+        PressRecorder recorder = addRecorder(layer);
+
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+        layer.cancelPress();
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+        layer.pressAt(OFF_RECORDER, OFF_RECORDER);
+
+        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+                                "a cancel and each new press after a lost release");
+
+        recorder.events.clear();
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+        recorder.setVisible(false);
+        recorder.setVisible(true);
+        stack.push(layer);
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+        stack.remove(layer);
+        layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
+        layer.remove(recorder);
+
+        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+                                "hiding the widget, the layer leaving its stack and removing the widget");
+        Assertions.assertFalse(recorder.isPressed());
+        Assertions.assertEquals(List.of(), listener.activated);
+    }
+
+    @Test
+    void find_widget_at_should_stop_at_a_solid_widget_over_the_widgets_under_it() {
+        UiLayer dialog = createMarkers();
+        Widget lower = requireControl(dialog, LOWER_MARKER);
+        Widget upper = requireControl(dialog, UPPER_MARKER);
+        Cover cover = place(new Cover(), COVER, 0, 0, MARKER_OFFSET, MARKER_OFFSET);
+        float covered = MARKER_OFFSET / 2f;
+
+        dialog.add(cover);
+
+        Assertions.assertNull(dialog.findWidgetAt(covered, covered), "the cover keeps the press from the marker under it");
+        Assertions.assertSame(cover, dialog.findSolidAt(covered, covered));
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, covered, covered, false)));
+        Assertions.assertFalse(dialog.hasPressedWidget(), "the cover takes the press without an action");
+        Assertions.assertSame(upper, dialog.findWidgetAt(OVERLAP, OVERLAP), "beside the cover the topmost marker takes the press");
+
+        upper.setEnabled(false);
+
+        Assertions.assertSame(lower, dialog.findWidgetAt(OVERLAP, OVERLAP), "a disabled widget that is not solid lets the press through");
+    }
+
+    @Test
+    void combo_box_closes_its_list_when_the_layer_drops_a_press_on_the_list() {
+        UiLayer dialog = createDialog(false);
+        ComboBox combo = (ComboBox) requireControl(dialog, COMBO);
+
+        combo.setEntries(List.of("slow", "fast"));
+        click(dialog, 105, 65);
+        dialog.pressAt(105, 85);
+        dialog.cancelPress();
+
+        Assertions.assertFalse(combo.isOpen());
+        Assertions.assertEquals(1, combo.getSelection(), "the press chose the entry");
     }
 
     @Test

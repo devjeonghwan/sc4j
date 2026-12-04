@@ -120,8 +120,9 @@ import java.util.function.BooleanSupplier;
  * that a game calls itself in an order of its own or takes over, and its layout runs without drawing ({@link #layOut}) for a game whose own renderer
  * draws the world and the HUD. A network session ({@link GameSession#getNetworkSession()}) puts the {@link WaitingDialog} on the client's layer
  * stack, a modal layer over the centre of the world the HUD leaves free, while the session waits for overdue participants
- * ({@link #getWaitingDialog}). A replay session has no local player: its screen shows everything, issues nothing and gives the command display no
- * room; the resource display and the selection display's overview show the viewed player ({@link #setViewedPlayer}).
+ * ({@link #getWaitingDialog}); opening it cancels the press the HUD holds ({@link HudLayer#cancelPress}), whose release goes to the dialog. A
+ * replay session has no local player: its screen shows everything, issues nothing and gives the command display no room; the resource display
+ * and the selection display's overview show the viewed player ({@link #setViewedPlayer}).
  * <p>
  * Sizes, positions and pointer events are in the logical units of the canvas ({@link UiSurface}): {@link #draw} begins the canvas on the
  * frame's surface, and the caller hands {@link #handleInput} pointer positions in the same units ({@link UiSurface#toLogicalX},
@@ -1508,7 +1509,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Places the waiting dialog at the centre of the world the HUD leaves free and keeps it on the client's layer stack while the session waits.
+     * Places the waiting dialog at the centre of the world the HUD leaves free and keeps it on the client's layer stack while the session waits;
+     * opening it cancels the press the HUD holds, whose release goes to the dialog.
      */
     private void placeWaitingDialog(int width, int height) {
         WaitingDialog dialog = this.waitingDialog;
@@ -1525,6 +1527,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         if (dialog.isWaiting()) {
+            this.hud.cancelPress();
             this.layers.push(dialog);
         } else {
             this.layers.remove(dialog);

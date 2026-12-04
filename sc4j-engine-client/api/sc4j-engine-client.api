@@ -1289,6 +1289,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay extends 
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton> getButtons();
   public abstract void setButtons(java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton>);
   public abstract void setGrid(int, int);
+  public static int[] findCells(java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton>, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys {

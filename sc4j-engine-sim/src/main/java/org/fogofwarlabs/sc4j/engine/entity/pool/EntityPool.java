@@ -66,11 +66,18 @@ import java.util.List;
  * documented {@code int} form of the pool: the entity index identifies a slot inside its pool, as a saved game or a mod's
  * view of the pool in its own memory layout reads it; every other engine API names the entity.
  * <p>
- * A pool holds game state only. A temporary stand-in of a kind that is no game state, such as a unit object a game fills to ask a type question or
- * to preview a placement, stays outside the pool: the game creates it with the kind's factory under an index no slot of the pool has or gets (for
- * example {@code 0} in a one-based pool, or an index above the largest capacity of a growable one) and keeps it itself. No iteration, reference,
- * state hash or snapshot sees it, the
- * slot order the policy steers stays untouched, and it does not read or write the pool's columns, whose entries belong to the slots.
+ * A pool holds game state only. A one-based pool may have a scratch slot ({@link EntityAllocator},
+ * {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setScratchSlot}): a stand-in entity under index {@code 0}, which names no
+ * slot, for a game whose entities keep their state in columns and that asks a type or placement question about an entity that does not exist
+ * yet. The game takes it ({@link #acquireScratch()}), fills its columns and entity fields, asks its question and releases it
+ * ({@link #releaseScratch}). The pool never allocates, lists, references or counts it: it is in no slot list and no iteration, {@link #contains}
+ * and the references never name it, and the capacity and the allocated count leave it out. The policy never sees it, so it never moves the slot
+ * order the policy steers. The state hash leaves it out and the snapshot holds nothing of it: no slot state or entity, and its column entries,
+ * which the snapshot writes with the whole columns, are at their defaults whenever it is not held, since the pool resets them when the game
+ * releases it, when the pool is cleared and after a snapshot is read, and refuses to write a snapshot while it is held. Its entity fields are
+ * outside the state hash and the snapshot and keep what an earlier use wrote, also across a restore, so a question writes every entity field it
+ * reads after {@link #acquireScratch()}. A stand-in of a pool without a scratch slot stays outside the pool: the game creates it with the kind's
+ * factory under an index no slot of the pool has or gets and keeps it itself, and it reads and writes no column.
  *
  * @param <E> the entity type
  */
@@ -87,6 +94,11 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      */
     private static final @NotNull PoolCapacityListener @NotNull [] NO_LISTENERS = new PoolCapacityListener[0];
 
+    /**
+     * The entity index of the scratch slot: the index below the first slot of a one-based pool, which names no slot.
+     */
+    private static final int SCRATCH_INDEX = 0;
+
     private final int indexBase;
     private final @NotNull EntityFactory<? extends E> factory;
     private final @NotNull SlotPolicy policy;
@@ -95,6 +107,9 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     private int capacity;
     private @NotNull E @NotNull [] entities;
     private final @NotNull ColumnTable columns;
+
+    private final @Nullable E scratch;
+    private boolean scratchHeld;
 
     private boolean @NotNull [] allocated;
     private boolean @NotNull [] retired;
@@ -106,8 +121,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     private @NotNull PoolCapacityListener @NotNull [] capacityListeners;
 
     /**
-     * Creates an {@link EntityPool} instance of a fixed capacity with one-based indices and every slot free; its {@link EntityAllocator} creates
-     * it.
+     * Creates an {@link EntityPool} instance of a fixed capacity with one-based indices, without scratch slot and with every slot free; its
+     * {@link EntityAllocator} creates it.
      *
      * @param capacity the number of slots, {@code 0} up to {@link #MAXIMUM_CAPACITY}
      * @param factory  creates the entity object of each slot
@@ -116,23 +131,26 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * @throws IllegalArgumentException if the capacity is out of range, a column is listed twice or the factory creates an entity with another index
      */
     EntityPool(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull List<@NotNull ColumnKey<?>> columns) {
-        this(capacity, 1, factory, policy, PoolGrowth.FIXED, columns);
+        this(capacity, 1, false, factory, policy, PoolGrowth.FIXED, columns);
     }
 
     /**
-     * Creates an {@link EntityPool} instance with every slot free; its {@link EntityAllocator} creates it.
+     * Creates an {@link EntityPool} instance with every slot free; its {@link EntityAllocator} creates it. The factory creates the scratch entity
+     * of a pool with a scratch slot first, then the slot entities, in ascending index order.
      *
-     * @param capacity  the number of slots, {@code 0} up to {@link #MAXIMUM_CAPACITY}
-     * @param indexBase the index of the first slot's entity, {@code 0} or {@code 1}
-     * @param factory   creates the entity object of each slot
-     * @param policy    decides the order of the free slots and the generation rule
-     * @param growth    decides how the pool grows, {@link PoolGrowth#FIXED} for a pool that never grows
-     * @param columns   the column keys in declaration order
-     * @throws IllegalArgumentException if the capacity or the index base is out of range, a column is listed twice or the factory creates an entity
-     *                                  with another index
+     * @param capacity    the number of slots, {@code 0} up to {@link #MAXIMUM_CAPACITY}
+     * @param indexBase   the index of the first slot's entity, {@code 0} or {@code 1}
+     * @param scratchSlot {@code true} for a pool with a scratch slot ({@link #acquireScratch()}), which is one-based
+     * @param factory     creates the entity object of each slot and of the scratch slot
+     * @param policy      decides the order of the free slots and the generation rule
+     * @param growth      decides how the pool grows, {@link PoolGrowth#FIXED} for a pool that never grows
+     * @param columns     the column keys in declaration order
+     * @throws IllegalArgumentException if the capacity or the index base is out of range, a zero-based pool has a scratch slot, a column is listed
+     *                                  twice or the factory creates an entity with another index
      */
     @SuppressWarnings("unchecked")
-    EntityPool(int capacity, int indexBase, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull PoolGrowth growth,
+    EntityPool(int capacity, int indexBase, boolean scratchSlot,
+               @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull PoolGrowth growth,
                @NotNull List<@NotNull ColumnKey<?>> columns) {
         if (capacity < 0 || capacity > MAXIMUM_CAPACITY) {
             throw Exceptions.newIllegalArgumentException("The pool capacity must be 0..{0}: {1}", MAXIMUM_CAPACITY, capacity);
@@ -140,6 +158,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
         if (indexBase != 0 && indexBase != 1) {
             throw Exceptions.newIllegalArgumentException("The index base of a pool must be 0 or 1: {0}", indexBase);
+        }
+
+        if (scratchSlot && indexBase != 1) {
+            throw Exceptions.newIllegalArgumentException("A pool with a scratch slot is one-based, not of index base {0}.", indexBase);
         }
 
         this.indexBase = indexBase;
@@ -151,6 +173,9 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         // The array holds only objects of the factory, all of type E.
         this.entities = (E[]) new Entity[capacity];
         this.columns  = new ColumnTable(columns, capacity + indexBase);
+
+        this.scratch     = scratchSlot ? this.createEntity(SCRATCH_INDEX) : null;
+        this.scratchHeld = false;
 
         this.allocated    = new boolean[capacity + 1];
         this.retired      = new boolean[capacity + 1];
@@ -190,6 +215,20 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
+     * @return {@code true} if the pool has a scratch slot ({@link #acquireScratch()}), {@code false} otherwise
+     */
+    public boolean hasScratchSlot() {
+        return this.scratch != null;
+    }
+
+    /**
+     * @return {@code true} if the scratch slot is acquired ({@link #acquireScratch()}) and not released since, {@code false} otherwise
+     */
+    public boolean isScratchHeld() {
+        return this.scratchHeld;
+    }
+
+    /**
      * @return the number of allocated slots
      */
     public int getAllocatedCount() {
@@ -218,7 +257,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      * Checks whether an entity is the entity of a slot of this pool.
      *
      * @param entity the entity
-     * @return {@code true} if the entity is this pool's entity of its index, {@code false} otherwise
+     * @return {@code true} if the entity is this pool's entity of its index, {@code false} otherwise, also for the scratch entity
      */
     public boolean contains(@NotNull Entity entity) {
         int slot = this.toSlot(entity.getIndex());
@@ -392,6 +431,52 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         }
 
         return false;
+    }
+
+
+    /**
+     * Takes the entity of the scratch slot for one question about an entity that does not exist yet, such as a type question or a placement
+     * preview: the caller fills its columns and entity fields, asks the question and releases it ({@link #releaseScratch}). Every column entry of
+     * the entity is at its default. Its entity fields are outside the state hash and the snapshot and keep what an earlier use wrote, also across
+     * a restore, so the caller writes every entity field the question reads.
+     *
+     * @return the scratch entity, the same object for the pool's lifetime
+     * @throws IllegalStateException if the pool has no scratch slot or the scratch slot is held
+     */
+    public @NotNull E acquireScratch() {
+        E entity = this.scratch;
+
+        if (entity == null) {
+            throw Exceptions.newIllegalStateException("The pool has no scratch slot.");
+        }
+
+        if (this.scratchHeld) {
+            throw Exceptions.newIllegalStateException("The scratch slot of the pool is held.");
+        }
+
+        this.scratchHeld = true;
+
+        return entity;
+    }
+
+    /**
+     * Releases the scratch slot: every column entry of the scratch entity is reset to its default, in registration order
+     * ({@link ColumnTable#resetAllColumns}).
+     *
+     * @param entity the scratch entity
+     * @throws IllegalArgumentException if the entity is not the scratch entity of this pool
+     * @throws IllegalStateException    if the scratch slot is not held
+     */
+    public void releaseScratch(@NotNull E entity) {
+        if (entity != this.scratch) {
+            throw Exceptions.newIllegalArgumentException("The entity of index {0} is not the scratch entity of this pool.", entity.getIndex());
+        }
+
+        if (!this.scratchHeld) {
+            throw Exceptions.newIllegalStateException("The scratch slot of the pool is not held.");
+        }
+
+        this.resetScratch();
     }
 
 
@@ -590,8 +675,9 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     /**
      * Frees every slot without the policy, for example before a saved game is restored: every slot is unallocated and not retired with
-     * generation {@code 0}, and the free, used and retired lists are empty. Entity fields and column values keep their values. The caller then
-     * marks the restored slots ({@link #restoreAllocated}) and links the free slots ({@link #restoreFree}).
+     * generation {@code 0}, and the free, used and retired lists are empty. Entity fields and the column values of the slots keep their values;
+     * the scratch slot is released with every column entry at its default. The caller then marks the restored slots ({@link #restoreAllocated})
+     * and links the free slots ({@link #restoreFree}).
      */
     void clear() {
         Arrays.fill(this.allocated, false);
@@ -601,6 +687,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.freeSlots.clear();
         this.usedSlots.clear();
         this.retiredSlots.clear();
+
+        this.resetScratch();
     }
 
     /**
@@ -643,9 +731,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      *
      * @param entity the entity of this pool
      * @return the created reference
+     * @throws IllegalArgumentException if the entity is the scratch entity, which no reference names
      */
     public @NotNull EntityRef<E> createRef(@NotNull E entity) {
-        int slot = this.toSlot(entity.getIndex());
+        int slot = this.toReferencedSlot(entity);
 
         return new EntityRef<>(slot, this.generations[slot]);
     }
@@ -666,13 +755,14 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      *
      * @param entity the entity of this pool, or {@code null} for none
      * @return the encoded reference, {@link EntityRef#NONE} for none
+     * @throws IllegalArgumentException if the entity is the scratch entity, which no reference names
      */
     public long encodeRef(@Nullable E entity) {
         if (entity == null) {
             return EntityRef.NONE;
         }
 
-        int slot = this.toSlot(entity.getIndex());
+        int slot = this.toReferencedSlot(entity);
 
         return EntityRef.encode(slot, this.generations[slot]);
     }
@@ -698,7 +788,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     /**
      * Mixes this part of the simulation state into the hash: the capacity, the ends and sizes of the free, used and retired lists, then for
      * every slot in ascending order its allocation and retired flags, generation, links, entity fields and shared column values; the local
-     * columns stay out ({@link ColumnTable}).
+     * columns ({@link ColumnTable}) and the scratch slot stay out.
      *
      * @param hash the hash being computed
      */
@@ -730,11 +820,16 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     /**
      * Writes the pool: its capacity, the allocation and retired flags and generations, the free, the used and the retired slot lists, every
-     * entity in slot order, then the shared columns.
+     * entity in slot order, then the shared columns. The scratch entity is not written, and the columns hold its entries at their defaults.
      *
      * @param writer the writer of the snapshot
+     * @throws IllegalStateException if the scratch slot is held
      */
     void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        if (this.scratchHeld) {
+            throw Exceptions.newIllegalStateException("The scratch slot of the pool is held while the snapshot is written.");
+        }
+
         writer.writeInt(this.capacity);
         writer.writeBooleans(this.allocated);
         writer.writeBooleans(this.retired);
@@ -753,8 +848,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     /**
      * Reads the pool back, replacing the slot state, every entity and the shared columns; the local columns keep their values. A growable pool
      * takes the capacity of the snapshot: the slots above a smaller capacity and their entities are dropped, and the slots up to a larger one get
-     * new entities from the factory before their values are read; after a change of the capacity the capacity listeners are notified once the
-     * pool is read.
+     * new entities from the factory before their values are read. Then the scratch slot is released with every column entry at its default, and
+     * after a change of the capacity the capacity listeners are notified.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference
@@ -786,6 +881,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         }
 
         this.columns.readSnapshot(reader);
+
+        this.resetScratch();
 
         if (this.capacity != previousCapacity) {
             this.notifyCapacityChanged(previousCapacity);
@@ -824,15 +921,34 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      */
     private void createEntities(int firstSlot, int lastSlot) {
         for (int slot = firstSlot; slot <= lastSlot; slot++) {
-            int index = slot - 1 + this.indexBase;
-            E entity = this.factory.create(index);
-
-            if (entity.getIndex() != index) {
-                throw Exceptions.newIllegalArgumentException("The entity factory created index {0} for slot {1}.", entity.getIndex(), index);
-            }
-
-            this.entities[slot - 1] = entity;
+            this.entities[slot - 1] = this.createEntity(slot - 1 + this.indexBase);
         }
+    }
+
+    /**
+     * Creates the entity of one index with the factory and checks that it has the index.
+     */
+    private @NotNull E createEntity(int index) {
+        E entity = this.factory.create(index);
+
+        if (entity.getIndex() != index) {
+            throw Exceptions.newIllegalArgumentException("The entity factory created index {0} for slot {1}.", entity.getIndex(), index);
+        }
+
+        return entity;
+    }
+
+    /**
+     * Ends the hold of the scratch slot and resets every column entry of the scratch entity to its default; nothing for a pool without one.
+     */
+    private void resetScratch() {
+        if (this.scratch == null) {
+            return;
+        }
+
+        this.columns.resetAllColumns(SCRATCH_INDEX);
+
+        this.scratchHeld = false;
     }
 
     /**
@@ -840,6 +956,17 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
      */
     private int toSlot(int index) {
         return index - this.indexBase + 1;
+    }
+
+    /**
+     * Returns the position of the slot of an entity a reference names; the scratch entity has no slot a reference names.
+     */
+    private int toReferencedSlot(@NotNull E entity) {
+        if (entity == this.scratch) {
+            throw Exceptions.newIllegalArgumentException("The scratch entity of the pool has no reference.");
+        }
+
+        return this.toSlot(entity.getIndex());
     }
 
     private int checkEntity(@NotNull E entity) {

@@ -29,6 +29,11 @@ public final class WeaponMount {
     private static final @NotNull Set<@NotNull String> FIELDS = Set.of(WEAPON_FIELD, TARGETS_FIELD);
 
     /**
+     * The fewest bytes of one mount in the state snapshot: its weapon and whether it has a filter.
+     */
+    private static final int MOUNT_SNAPSHOT_SIZE = Integer.BYTES + Byte.BYTES;
+
+    /**
      * Creates a {@link WeaponMount} instance that fires at every target of its weapon.
      *
      * @param weapon the weapon type
@@ -132,8 +137,8 @@ public final class WeaponMount {
 
         @Override
         public @NotNull List<WeaponMount> readValue(@NotNull StateSnapshotReader reader) throws IOException {
-            int count = reader.readInt();
-            List<WeaponMount> mounts = new ArrayList<>(Math.max(0, count));
+            int count = reader.readCount(MOUNT_SNAPSHOT_SIZE);
+            List<WeaponMount> mounts = new ArrayList<>(count);
 
             for (int index = 0; index < count; index++) {
                 WeaponType weapon = reader.readType(WeaponType.KIND);

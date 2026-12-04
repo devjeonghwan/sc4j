@@ -93,7 +93,7 @@ public final class TargetFilter {
             Set<UnitTag> requiredTags = readTypes(reader, UnitTag.KIND);
             Set<UnitTag> anyTags = readTypes(reader, UnitTag.KIND);
             Set<UnitTag> excludedTags = readTypes(reader, UnitTag.KIND);
-            int relationCount = reader.readInt();
+            int relationCount = reader.readCount(Integer.BYTES);
             Set<TargetRelation> relations = EnumSet.noneOf(TargetRelation.class);
 
             for (int index = 0; index < relationCount; index++) {
@@ -374,8 +374,8 @@ public final class TargetFilter {
 
     private static <T extends ContentType> @NotNull Set<@NotNull T> readTypes(@NotNull StateSnapshotReader reader,
                                                                               @NotNull ContentKind<T> kind) throws IOException {
-        int count = reader.readInt();
-        List<T> types = new ArrayList<>(Math.max(0, count));
+        int count = reader.readCount(Integer.BYTES);
+        List<T> types = new ArrayList<>(count);
 
         for (int index = 0; index < count; index++) {
             T type = reader.readType(kind);

@@ -25,7 +25,8 @@ public final class StateSnapshot {
      *
      * @param game the game
      * @return the created {@link StateSnapshot} instance
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a
+     *                               pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public static @NotNull StateSnapshot capture(@NotNull SnapshotSubject game) {
         StateSnapshotWriter writer = new StateSnapshotWriter();

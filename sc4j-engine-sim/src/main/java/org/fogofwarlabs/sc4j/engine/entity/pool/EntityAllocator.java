@@ -32,7 +32,8 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
     private final @NotNull EntityPool<E> pool;
 
     /**
-     * Creates an {@link EntityAllocator} instance over a new pool of a fixed capacity with one-based indices and every slot free.
+     * Creates an {@link EntityAllocator} instance over a new pool of a fixed capacity with one-based indices, without scratch slot and with every
+     * slot free.
      *
      * @param capacity the number of slots, {@code 0} up to {@link EntityPool#MAXIMUM_CAPACITY}
      * @param factory  creates the entity object of each slot
@@ -42,11 +43,11 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      */
     public EntityAllocator(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy,
                            @NotNull List<@NotNull ColumnKey<?>> columns) {
-        this(capacity, 1, factory, policy, PoolGrowth.FIXED, columns);
+        this(capacity, 1, false, factory, policy, PoolGrowth.FIXED, columns);
     }
 
     /**
-     * Creates an {@link EntityAllocator} instance over a new pool with every slot free.
+     * Creates an {@link EntityAllocator} instance over a new pool without scratch slot and with every slot free.
      *
      * @param capacity  the number of slots, {@code 0} up to {@link EntityPool#MAXIMUM_CAPACITY}
      * @param indexBase the index of the first slot's entity, {@code 0} or {@code 1}
@@ -59,7 +60,26 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      */
     public EntityAllocator(int capacity, int indexBase, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy,
                            @NotNull PoolGrowth growth, @NotNull List<@NotNull ColumnKey<?>> columns) {
-        this.pool = new EntityPool<>(capacity, indexBase, factory, policy, growth, columns);
+        this(capacity, indexBase, false, factory, policy, growth, columns);
+    }
+
+    /**
+     * Creates an {@link EntityAllocator} instance over a new pool with every slot free.
+     *
+     * @param capacity    the number of slots, {@code 0} up to {@link EntityPool#MAXIMUM_CAPACITY}
+     * @param indexBase   the index of the first slot's entity, {@code 0} or {@code 1}
+     * @param scratchSlot {@code true} for a pool with a scratch slot ({@link EntityPool#acquireScratch()}), which is one-based
+     * @param factory     creates the entity object of each slot and of the scratch slot
+     * @param policy      decides the order of the free slots and the generation rule
+     * @param growth      decides how the pool grows, {@link PoolGrowth#FIXED} for a pool that never grows
+     * @param columns     the column keys in declaration order
+     * @throws IllegalArgumentException if the capacity or the index base is out of range, a zero-based pool has a scratch slot, a column is listed
+     *                                  twice or the factory creates an entity with another index
+     */
+    public EntityAllocator(int capacity, int indexBase, boolean scratchSlot,
+                           @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull PoolGrowth growth,
+                           @NotNull List<@NotNull ColumnKey<?>> columns) {
+        this.pool = new EntityPool<>(capacity, indexBase, scratchSlot, factory, policy, growth, columns);
     }
 
     /**
@@ -170,8 +190,9 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Frees every slot without the policy, for example before a saved game is restored: every slot is unallocated and not retired with
-     * generation {@code 0}, and the free, used and retired lists are empty. Entity fields and column values keep their values. The caller then
-     * marks the restored slots ({@link #restoreAllocated}) and links the free slots ({@link #restoreFree}).
+     * generation {@code 0}, and the free, used and retired lists are empty. Entity fields and the column values of the slots keep their values;
+     * the scratch slot is released with every column entry at its default. The caller then marks the restored slots ({@link #restoreAllocated})
+     * and links the free slots ({@link #restoreFree}).
      */
     public void clear() {
         this.pool.clear();
@@ -211,9 +232,11 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Writes this part of the simulation state: the pool's capacity, the allocation and retired flags and generations, the free, the used and
-     * the retired slot lists, every entity in slot order, then the columns.
+     * the retired slot lists, every entity in slot order, then the columns. The scratch entity is not written, and the columns hold its entries
+     * at their defaults.
      *
      * @param writer the writer of the snapshot
+     * @throws IllegalStateException if the scratch slot is held ({@link EntityPool#acquireScratch()})
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
@@ -222,7 +245,7 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Reads this part of the simulation state back, replacing the current values: the pool's slot state, every entity and the columns; a
-     * growable pool takes the capacity of the snapshot.
+     * growable pool takes the capacity of the snapshot. The scratch slot is released with every column entry at its default.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference

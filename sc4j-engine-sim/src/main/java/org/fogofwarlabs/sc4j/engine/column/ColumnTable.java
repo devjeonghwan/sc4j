@@ -160,6 +160,17 @@ public final class ColumnTable implements SnapshotContributor {
     }
 
     /**
+     * Sets every column of one entity to its default, in registration order, whatever its reset rule: the shared and the local columns.
+     *
+     * @param index the entity index
+     */
+    public void resetAllColumns(int index) {
+        for (Column column : this.columns) {
+            column.reset(index);
+        }
+    }
+
+    /**
      * Changes the number of values of every column when the pool changes its capacity ({@link Column#resize}).
      *
      * @param length the number of values of each column, the highest entity index of the pool plus one

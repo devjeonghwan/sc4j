@@ -9,14 +9,21 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that the reader of a state snapshot reads back the {@code short} arrays, the byte arrays whose length the snapshot decides and the
- * presence of optional parts that the writer wrote, and refuses lengths and presences that do not fit with an {@link IOException}.
+ * Tests that the reader of a state snapshot reads back the {@code short} arrays, the byte arrays whose length the snapshot decides, the counts
+ * of items and the presence of optional parts that the writer wrote, and refuses lengths, counts and presences that do not fit with an
+ * {@link IOException}.
  */
 final class StateSnapshotReaderTest {
     private static final short @NotNull [] SHORTS = {0, -1, Short.MIN_VALUE, Short.MAX_VALUE, 0x1234};
     private static final byte @NotNull [] BYTES = {1, -1, Byte.MIN_VALUE, Byte.MAX_VALUE};
 
     private static final @NotNull String PART_NAME = "optional table";
+
+    /**
+     * The fewest bytes of one item of the counted lists of the tests: two {@code int} values.
+     */
+    private static final int ITEM_SIZE = 2 * Integer.BYTES;
+    private static final int ITEM_COUNT = 3;
 
     private static @NotNull StateSnapshotReader createReader(@NotNull StateSnapshotWriter writer) {
         return new StateSnapshotReader(new ContentRegistry(), List.of(), writer.getBuffer(), writer.getLength());
@@ -78,6 +85,53 @@ final class StateSnapshotReaderTest {
         Assertions.assertThrows(IOException.class, () -> createReader(largeLength).readByteArray());
         Assertions.assertThrows(IOException.class, () -> createReader(negativeLength).readByteArray());
         Assertions.assertThrows(IOException.class, () -> createReader(cutValues).readByteArray());
+    }
+
+    @Test
+    void read_count_should_read_a_count_that_the_unread_bytes_hold() throws IOException {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+
+        writer.writeInt(ITEM_COUNT);
+
+        for (int item = 0; item < ITEM_COUNT; item++) {
+            writer.writeInt(item);
+            writer.writeInt(-item);
+        }
+
+        writer.writeInt(0);
+
+        StateSnapshotReader reader = createReader(writer);
+
+        Assertions.assertEquals(ITEM_COUNT, reader.readCount(ITEM_SIZE));
+
+        for (int item = 0; item < ITEM_COUNT; item++) {
+            Assertions.assertEquals(item, reader.readInt());
+            Assertions.assertEquals(-item, reader.readInt());
+        }
+
+        Assertions.assertEquals(0, reader.readCount(ITEM_SIZE));
+        Assertions.assertTrue(reader.isFinished());
+    }
+
+    @Test
+    void read_count_should_refuse_a_count_that_the_unread_bytes_do_not_hold() {
+        StateSnapshotWriter largeCount = new StateSnapshotWriter();
+        StateSnapshotWriter negativeCount = new StateSnapshotWriter();
+        StateSnapshotWriter cutItems = new StateSnapshotWriter();
+
+        largeCount.writeInt(Integer.MAX_VALUE);
+        negativeCount.writeInt(-1);
+        cutItems.writeInt(ITEM_COUNT);
+
+        for (int item = 0; item < ITEM_COUNT - 1; item++) {
+            cutItems.writeInt(item);
+            cutItems.writeInt(-item);
+        }
+
+        Assertions.assertThrows(IOException.class, () -> createReader(largeCount).readCount(ITEM_SIZE));
+        Assertions.assertThrows(IOException.class, () -> createReader(negativeCount).readCount(ITEM_SIZE));
+        Assertions.assertThrows(IOException.class, () -> createReader(cutItems).readCount(ITEM_SIZE));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createReader(negativeCount).readCount(0));
     }
 
     @Test

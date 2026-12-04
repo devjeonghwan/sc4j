@@ -3,14 +3,11 @@ package org.fogofwarlabs.sc4j.engine.game;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.ColumnMarker;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -22,36 +19,15 @@ import java.io.IOException;
  * and a local reference column of a shared pool may refer to a local pool.
  */
 final class LocalColumnTest {
-    private static final @NotNull EntityKind<Marker> MARKER_KIND = new EntityKind<>("markers", Marker::new);
+    private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final @NotNull ColumnKey<IntColumn> LEVEL = ColumnKey.ofInt("level", 1, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", 0, ColumnReset.ON_ALLOCATE).toLocal();
-    private static final @NotNull ColumnKey<EntityRefColumn<Marker>> LOCAL_MARKED = EntityRefColumn.key("marked", MARKER_KIND, ColumnReset.ON_ALLOCATE)
-                                                                                                   .toLocal();
+    private static final @NotNull ColumnKey<EntityRefColumn<ColumnMarker>> LOCAL_MARKED = EntityRefColumn.key("marked", MARKER_KIND, ColumnReset.ON_ALLOCATE)
+                                                                                                         .toLocal();
     private static final int MARKER_CAPACITY = 4;
     private static final int RAISED_LEVEL = 7;
     private static final int FIRST_MARK = 3;
     private static final int SECOND_MARK = 5;
-
-    /**
-     * The entity of a mod entity kind, whose state is its columns.
-     */
-    private static final class Marker extends Entity {
-        private Marker(int index) {
-            super(index);
-        }
-
-        @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
-        }
-
-        @Override
-        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        }
-
-        @Override
-        public void readSnapshot(@NotNull StateSnapshotReader reader) {
-        }
-    }
 
     private static @NotNull GameDefinition createDefinition() {
         return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
@@ -68,8 +44,8 @@ final class LocalColumnTest {
         return Game.create(definition, setup);
     }
 
-    private static @NotNull Marker allocateMarker(@NotNull Game game) {
-        Marker marker = game.claimAllocator(MARKER_KIND).allocate();
+    private static @NotNull ColumnMarker allocateMarker(@NotNull Game game) {
+        ColumnMarker marker = game.claimAllocator(MARKER_KIND).allocate();
 
         Assertions.assertNotNull(marker);
 
@@ -81,7 +57,7 @@ final class LocalColumnTest {
         GameDefinition definition = createDefinition();
         Game game = createGame(definition);
         Game other = createGame(definition);
-        Marker marker = allocateMarker(game);
+        ColumnMarker marker = allocateMarker(game);
         IntColumn marks = game.getPool(MARKER_KIND).getColumn(MARK);
         IntColumn levels = game.getPool(MARKER_KIND).getColumn(LEVEL);
 

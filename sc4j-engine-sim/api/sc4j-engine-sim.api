@@ -621,6 +621,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.ColumnTable implements or
   public org.fogofwarlabs.sc4j.engine.column.ColumnTable(java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>, int);
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void resetAllColumns(int);
   public void resetSlot(int);
   public void resize(int);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
@@ -1906,6 +1907,7 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule ex
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public E allocate();
   public boolean grow();
+  public org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator(int, int, boolean, org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy, org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth, java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>);
   public org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator(int, int, org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy, org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth, java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>);
   public org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator(int, org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy, java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>);
   public org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E> getPool();
@@ -1925,6 +1927,7 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E ex
 
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
   public <C extends org.fogofwarlabs.sc4j.engine.column.Column> C getColumn(org.fogofwarlabs.sc4j.engine.column.ColumnKey<C>);
+  public E acquireScratch();
   public E get(int);
   public E getFirstFree();
   public E getFirstRetired();
@@ -1935,8 +1938,10 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E extends
   public E resolve(org.fogofwarlabs.sc4j.engine.entity.EntityRef<? extends E>);
   public E resolveEncoded(long);
   public boolean contains(org.fogofwarlabs.sc4j.engine.entity.Entity);
+  public boolean hasScratchSlot();
   public boolean isAllocated(int);
   public boolean isRetired(int);
+  public boolean isScratchHeld();
   public boolean removeCapacityListener(org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener);
   public int getAllocatedCount();
   public int getCapacity();
@@ -1950,6 +1955,7 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E extends
   public static final int MAXIMUM_CAPACITY = 2147483638;
   public void addCapacityListener(org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener);
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void releaseScratch(E);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> extends org.fogofwarlabs.sc4j.engine.column.Column {
@@ -2173,6 +2179,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
 public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public <E extends org.fogofwarlabs.sc4j.engine.entity.Entity> org.fogofwarlabs.sc4j.engine.entity.EntityFactory<? extends E> getEntityFactory(org.fogofwarlabs.sc4j.engine.entity.EntityKind<E>);
   public <E extends org.fogofwarlabs.sc4j.engine.entity.Entity> org.fogofwarlabs.sc4j.engine.game.PoolLayout<E> findPoolLayout(org.fogofwarlabs.sc4j.engine.entity.EntityKind<E>);
+  public boolean hasScratchSlot(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public boolean isCountingUnits();
   public boolean isLocalPool(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public int getHookCount();
@@ -2217,6 +2224,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, int);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolCapacity(org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey, int);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setRandomFactory(org.fogofwarlabs.sc4j.engine.random.RandomFactory);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setScratchSlot(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, boolean);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTerrainStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
@@ -5203,6 +5211,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotRead
   public boolean readBoolean() throws java.io.IOException;
   public boolean readPresence(java.lang.Object, java.lang.String) throws java.io.IOException;
   public byte[] readByteArray() throws java.io.IOException;
+  public int readCount(int) throws java.io.IOException;
   public int readInt() throws java.io.IOException;
   public int readLength(int) throws java.io.IOException;
   public int[] readIntArray() throws java.io.IOException;

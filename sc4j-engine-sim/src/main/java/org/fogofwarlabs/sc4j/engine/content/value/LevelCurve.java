@@ -51,7 +51,6 @@ public abstract class LevelCurve {
                 writer.writeInt(linear.increment);
             } else if (value instanceof TableCurve table) {
                 writer.writeInt(TABLE_FORM);
-                writer.writeInt(table.values.length);
                 writer.writeInts(table.values);
             }
         }

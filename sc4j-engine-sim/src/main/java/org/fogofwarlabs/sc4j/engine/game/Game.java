@@ -189,7 +189,8 @@ public final class Game implements SnapshotSubject {
      * Creates a {@link Game} instance from a definition and a setup, in the order of the class description, attaches its systems and
      * hooks and runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range. The setup or
      * definition is rejected if a phase system is not registered, a column names an entity kind that is not registered, a shared column of a
-     * shared pool refers to a local pool or a definition refers to a type that is not registered in the content.
+     * shared pool refers to a local pool, a pool with a scratch slot is zero-based or a definition refers to a type that is not registered in the
+     * content.
      *
      * @param definition the definition the mod registered
      * @param setup      the inputs of this game
@@ -411,22 +412,25 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates the allocator of the pool of one kind: with the factory and the slot policy of the definition, or those and the growth the kind's
-     * pool layout creates for this game, which then hears of the created pool.
+     * Creates the allocator of the pool of one kind, with a scratch slot when the definition sets one: with the factory and the slot policy of the
+     * definition, or those and the growth the kind's pool layout creates for this game, which then hears of the created pool.
      */
     private <E extends Entity> @NotNull EntityAllocator<E> createAllocator(@NotNull EntityKind<E> kind, @NotNull List<@NotNull ColumnKey<?>> columns,
                                                                            @NotNull SystemContext layoutContext) {
         int capacity = this.poolCapacities.get(kind.getPoolCapacityKey());
+        boolean scratchSlot = this.definition.hasScratchSlot(kind);
         PoolLayout<E> layout = this.definition.findPoolLayout(kind);
 
         if (layout == null) {
-            return new EntityAllocator<>(capacity, this.definition.getEntityFactory(kind), this.definition.getSlotPolicy(kind), columns);
+            return new EntityAllocator<>(capacity, 1, scratchSlot,
+                                         this.definition.getEntityFactory(kind), this.definition.getSlotPolicy(kind), PoolGrowth.FIXED,
+                                         columns);
         }
 
         EntityFactory<? extends E> factory = layout.createFactory(layoutContext);
         SlotPolicy policy = layout.createPolicy(layoutContext);
         PoolGrowth growth = layout.createGrowth(layoutContext);
-        EntityAllocator<E> allocator = new EntityAllocator<>(capacity, layout.getIndexBase(), factory, policy, growth, columns);
+        EntityAllocator<E> allocator = new EntityAllocator<>(capacity, layout.getIndexBase(), scratchSlot, factory, policy, growth, columns);
 
         layout.onPoolCreated(layoutContext, allocator);
 
@@ -911,7 +915,8 @@ public final class Game implements SnapshotSubject {
      * Writes the state of the game in the order of the class description.
      *
      * @param writer the writer of the snapshot
-     * @throws IllegalStateException if a system contributes to the state hash but writes no snapshot
+     * @throws IllegalStateException if a system contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held
+     *                               ({@link EntityPool#acquireScratch()})
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {

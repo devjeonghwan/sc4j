@@ -53,9 +53,9 @@ public final class LevelCost {
 
         @Override
         public @NotNull LevelCost readValue(@NotNull StateSnapshotReader reader) throws IOException {
-            int count = reader.readInt();
-            List<ResourceKind> kinds = new ArrayList<>(Math.max(0, count));
-            List<LevelCurve> curves = new ArrayList<>(Math.max(0, count));
+            int count = reader.readCount(ENTRY_SNAPSHOT_SIZE);
+            List<ResourceKind> kinds = new ArrayList<>(count);
+            List<LevelCurve> curves = new ArrayList<>(count);
 
             for (int index = 0; index < count; index++) {
                 ResourceKind kind = reader.readType(ResourceKind.KIND);
@@ -71,6 +71,11 @@ public final class LevelCost {
             return new LevelCost(List.copyOf(kinds), List.copyOf(curves));
         }
     };
+
+    /**
+     * The fewest bytes of one entry in the state snapshot: its resource kind and the form of its curve.
+     */
+    private static final int ENTRY_SNAPSHOT_SIZE = 2 * Integer.BYTES;
 
     /**
      * Builds {@link LevelCost} instances.

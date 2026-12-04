@@ -22,9 +22,9 @@ import java.util.List;
  * of the game's content ({@link #getTypes()}), a player of the game. The reader knows the game only through these three; it hands no game
  * object to the contributors.
  * <p>
- * Every read checks what it reads: an array must have the length of the part it is read into, an array whose length the snapshot decides must
- * fit in the bytes not read yet, a reference must name an object of the game, and the game and the snapshot must agree on whether an optional
- * part exists. A snapshot that ends early is reported as an {@link IOException} too.
+ * Every read checks what it reads: an array must have the length of the part it is read into, an array or a list whose size the snapshot decides
+ * must fit in the bytes not read yet ({@link #readCount}), a reference must name an object of the game, and the game and the snapshot must agree
+ * on whether an optional part exists. A snapshot that ends early is reported as an {@link IOException} too.
  */
 public final class StateSnapshotReader {
     private final @NotNull TypeResolver types;
@@ -105,6 +105,30 @@ public final class StateSnapshotReader {
     }
 
     /**
+     * Reads the number of items of an array or a list whose size the snapshot decides, such as the entries of a value, and checks it against the
+     * bytes not read yet before the caller creates anything of that size: every item takes at least the given number of bytes.
+     *
+     * @param minimumItemSize the fewest bytes one item takes in the snapshot, at least {@code 1}
+     * @return the count, {@code 0} or more
+     * @throws IOException              if the snapshot ends or the count is negative or needs more bytes than are left
+     * @throws IllegalArgumentException if the item size is below {@code 1}
+     */
+    public int readCount(int minimumItemSize) throws IOException {
+        if (minimumItemSize < 1) {
+            throw Exceptions.newIllegalArgumentException("The item size of a count must be at least 1: {0}", minimumItemSize);
+        }
+
+        int count = this.readInt();
+        int largestCount = this.input.available() / minimumItemSize;
+
+        if (count < 0 || count > largestCount) {
+            throw Exceptions.newIOException("The state snapshot holds the count {0}, out of 0..{1} for the bytes left.", count, largestCount);
+        }
+
+        return count;
+    }
+
+    /**
      * Reads the length of an array and checks it.
      *
      * @param expectedLength the length of the array the values are read into
@@ -139,10 +163,10 @@ public final class StateSnapshotReader {
      * Reads an {@code int} array written by {@link StateSnapshotWriter#writeInts} whose length the snapshot decides.
      *
      * @return the created array
-     * @throws IOException if the snapshot ends before the values or the length is negative
+     * @throws IOException if the snapshot ends before the values or the length is negative or needs more bytes than are left
      */
     public int @NotNull [] readIntArray() throws IOException {
-        int length = this.readArrayLength(Integer.BYTES);
+        int length = this.readCount(Integer.BYTES);
         int[] values = new int[length];
 
         for (int index = 0; index < length; index++) {
@@ -218,10 +242,10 @@ public final class StateSnapshotReader {
      * Reads a {@code byte} array written by {@link StateSnapshotWriter#writeBytes} whose length the snapshot decides.
      *
      * @return the created array
-     * @throws IOException if the snapshot ends before the values or the length is negative
+     * @throws IOException if the snapshot ends before the values or the length is negative or needs more bytes than are left
      */
     public byte @NotNull [] readByteArray() throws IOException {
-        byte[] values = new byte[this.readArrayLength(Byte.BYTES)];
+        byte[] values = new byte[this.readCount(Byte.BYTES)];
 
         this.input.readFully(values);
 
@@ -314,22 +338,5 @@ public final class StateSnapshotReader {
      */
     boolean isFinished() throws IOException {
         return this.input.available() == 0;
-    }
-
-    /**
-     * Reads the length of an array whose length the snapshot decides and checks it against the bytes not read yet, before any array is created.
-     *
-     * @param valueSize the number of bytes of one value
-     * @return the length
-     * @throws IOException if the snapshot ends or the length is negative or needs more bytes than are left
-     */
-    private int readArrayLength(int valueSize) throws IOException {
-        int length = this.readInt();
-
-        if (length < 0 || length > this.input.available() / valueSize) {
-            throw Exceptions.newIOException("Invalid array length {0} in the state snapshot.", length);
-        }
-
-        return length;
     }
 }

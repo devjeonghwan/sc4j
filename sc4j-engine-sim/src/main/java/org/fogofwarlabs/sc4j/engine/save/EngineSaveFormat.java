@@ -103,7 +103,8 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      *
      * @param game the game
      * @return the created {@link EngineSave} instance
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a
+     *                               pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public @NotNull EngineSave createSave(@NotNull Game game) {
         return new EngineSave(this.identity, game.getSetup(), StateSnapshot.capture(game));

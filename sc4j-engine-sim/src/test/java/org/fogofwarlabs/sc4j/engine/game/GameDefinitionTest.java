@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.UnlimitedEconomy;
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.ColumnMarker;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -38,9 +38,6 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeReq
 import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
@@ -59,7 +56,7 @@ final class GameDefinitionTest {
     private static final @NotNull SystemKey<IdlePhaseSystem> IDLE = SystemKey.of("idle", IdlePhaseSystem.class);
     private static final @NotNull SystemKey<PassiveSystem> PASSIVE = SystemKey.of("passive", PassiveSystem.class);
     private static final @NotNull GameOption<Integer> START_RESOURCES = GameOption.of("startResources", Integer.class, 50);
-    private static final @NotNull EntityKind<Marker> MARKER_KIND = new EntityKind<>("markers", Marker::new);
+    private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int UNIT_CAPACITY = 12;
     private static final int MARKER_CAPACITY = 5;
     private static final long SEED = 77L;
@@ -83,27 +80,6 @@ final class GameDefinitionTest {
     private static final class PassiveSystem implements GameSystem {
         @Override
         public void attach(@NotNull Game game) {
-        }
-    }
-
-    /**
-     * The entity of a mod entity kind.
-     */
-    private static final class Marker extends Entity {
-        private Marker(int index) {
-            super(index);
-        }
-
-        @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
-        }
-
-        @Override
-        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        }
-
-        @Override
-        public void readSnapshot(@NotNull StateSnapshotReader reader) {
         }
     }
 
@@ -204,9 +180,9 @@ final class GameDefinitionTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.addColumn(MARKER_KIND, LEVEL));
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSlotPolicy(MARKER_KIND, StandardSlotPolicy.REUSE_OLDEST));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setEntityFactory(MARKER_KIND, Marker::new));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setEntityFactory(MARKER_KIND, ColumnMarker::new));
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.addEntityKind(Unit.KIND));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.addEntityKind(new EntityKind<>("units", Marker::new)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.addEntityKind(new EntityKind<>("units", ColumnMarker::new)));
     }
 
     @Test
@@ -280,8 +256,8 @@ final class GameDefinitionTest {
                                                                 .addColumn(MARKER_KIND, LEVEL)
                                                                 .build();
         Game game = Game.create(definition, createSetup().build());
-        EntityPool<Marker> markers = game.getPool(MARKER_KIND);
-        Marker marker = game.claimAllocator(MARKER_KIND).allocate();
+        EntityPool<ColumnMarker> markers = game.getPool(MARKER_KIND);
+        ColumnMarker marker = game.claimAllocator(MARKER_KIND).allocate();
 
         Assertions.assertTrue(game.hasPool(MARKER_KIND));
         Assertions.assertEquals(List.of(Unit.KIND, Projectile.KIND, MARKER_KIND), definition.getEntityKinds());

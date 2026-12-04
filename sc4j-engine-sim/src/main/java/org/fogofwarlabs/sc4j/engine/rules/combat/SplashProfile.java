@@ -44,12 +44,7 @@ public final class SplashProfile {
 
         @Override
         public @NotNull SplashProfile readValue(@NotNull StateSnapshotReader reader) throws IOException {
-            int ringCount = reader.readInt();
-
-            if (ringCount < 0) {
-                throw Exceptions.newIOException("The snapshot holds a splash profile of {0} rings.", ringCount);
-            }
-
+            int ringCount = reader.readCount(RING_SNAPSHOT_SIZE);
             int[] radii = new int[ringCount];
             int[] percents = new int[ringCount];
 
@@ -66,6 +61,11 @@ public final class SplashProfile {
      * The number of fields of a ring in a data file.
      */
     private static final int RING_FIELD_COUNT = 2;
+
+    /**
+     * The fewest bytes of one ring in the state snapshot: its radius and its percent.
+     */
+    private static final int RING_SNAPSHOT_SIZE = 2 * Integer.BYTES;
 
     /**
      * Builds {@link SplashProfile} instances.

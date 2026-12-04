@@ -9,10 +9,10 @@ import java.util.List;
 
 /**
  * Routes the input of a game screen: hands each event to its handlers in order until one takes it, and keeps the last pointer position for the
- * parts that follow the pointer (edge scrolling, the cursor, the placement footprint). The game screen fills the route with its parts; a game adds
- * its own handler before or between them ({@link #addHandler}) without replacing the screen.
+ * parts that follow the pointer (edge scrolling, the cursor, the placement footprint), the screen's default {@link ScreenPointer}. The game screen
+ * fills the route with its parts; a game adds its own handler before or between them ({@link #addHandler}) without replacing the screen.
  */
-public final class ScreenInput {
+public final class ScreenInput implements ScreenPointer {
     private final @NotNull List<@NotNull InputHandler> handlers;
 
     private float pointerX;
@@ -38,6 +38,7 @@ public final class ScreenInput {
     /**
      * @return the logical column of the last pointer move, {@code -1} before the first
      */
+    @Override
     public float getPointerX() {
         return this.pointerX;
     }
@@ -45,6 +46,7 @@ public final class ScreenInput {
     /**
      * @return the logical row of the last pointer move, {@code -1} before the first
      */
+    @Override
     public float getPointerY() {
         return this.pointerY;
     }
@@ -55,7 +57,6 @@ public final class ScreenInput {
     public boolean hasPointer() {
         return this.pointerX >= 0;
     }
-
 
     /**
      * Adds a handler at the end of the route.

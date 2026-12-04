@@ -8,7 +8,7 @@ import java.io.IOException;
 
 /**
  * Draws one layer of the world view (terrain, sprites, overlays, fog), in the order its {@link WorldView} holds the layers. A layer whose colours
- * come from the screen's theme takes it through {@link #setTheme}.
+ * come from the screen's theme takes it through {@link #setTheme}; a layer with timed visuals runs them in the frame's update ({@link #update}).
  */
 @FunctionalInterface
 public interface WorldLayer {
@@ -20,6 +20,17 @@ public interface WorldLayer {
     default void setTheme(@NotNull Theme theme) {
     }
 
+
+    /**
+     * Updates the layer's timed visuals for the time since the last frame and the interface ticks due since, before the frame draws: for example a
+     * colour cycle that steps at interface ticks or an indicator that fades on the frame time. The game screen calls it at its parts step
+     * ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#updateParts(long, int)}); the default updates nothing.
+     *
+     * @param milliseconds   the time since the last frame
+     * @param interfaceTicks the number of interface ticks due since the last frame
+     */
+    default void update(long milliseconds, int interfaceTicks) {
+    }
 
     /**
      * Draws the layer for a frame.

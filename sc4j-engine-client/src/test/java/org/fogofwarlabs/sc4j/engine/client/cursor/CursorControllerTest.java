@@ -138,7 +138,7 @@ final class CursorControllerTest {
     }
 
     @Test
-    void update_should_show_a_picture_only_when_it_changes() {
+    void show_should_pass_a_picture_to_the_surface_only_when_it_changes() {
         DetailSet<Picture> arrow = createCursor(0);
         DetailSet<Picture> attack = createCursor(1);
         CursorSet cursors = new CursorSet();
@@ -147,12 +147,12 @@ final class CursorControllerTest {
 
         cursors.setCursor(CursorContext.NORMAL, arrow);
         cursors.setCursor(CursorContext.HOVER_ENEMY, attack);
-        controller.update(CursorContext.NORMAL, null);
+        controller.show(CursorContext.NORMAL, null);
         controller.setCursors(cursors);
-        controller.update(CursorContext.NORMAL, null);
-        controller.update(CursorContext.HOVER_FRIEND, null);
-        controller.update(CursorContext.HOVER_ENEMY, null);
-        controller.update(CursorContext.HOVER_ENEMY, null);
+        controller.show(CursorContext.NORMAL, null);
+        controller.show(CursorContext.HOVER_FRIEND, null);
+        controller.show(CursorContext.HOVER_ENEMY, null);
+        controller.show(CursorContext.HOVER_ENEMY, null);
 
         Assertions.assertEquals(List.of(DEFAULT_SHOWN, arrow, attack), surface.shown, "the friend falls back to the shown arrow");
         Assertions.assertSame(attack, controller.getShown());

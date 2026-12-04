@@ -122,7 +122,7 @@ public abstract class DemoMenuScene implements ClientScene {
     public final void open(@NotNull SceneClient context) throws IOException {
         this.dialog = this.demo.createDialog(this.dialogId);
         this.onOpened();
-        this.demo.getSkin().getCursor().update(CursorContext.NORMAL, null);
+        this.demo.getSkin().getCursor().show(CursorContext.NORMAL, null);
         this.demo.playMusic(DemoClient.MENU_MUSIC);
     }
 

@@ -67,7 +67,7 @@ public final class LoadingScene implements ClientScene {
      */
     @Override
     public void open(@NotNull SceneClient context) {
-        this.demo.getSkin().getCursor().update(CursorContext.NORMAL, null);
+        this.demo.getSkin().getCursor().show(CursorContext.NORMAL, null);
     }
 
     /**

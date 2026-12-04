@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class StandardCursorResolver implements CursorResolver {
     private final @NotNull GameView view;
-    private final @NotNull ScreenInput input;
+    private final @NotNull ScreenPointer pointer;
     private final @NotNull CameraDriver cameraDriver;
     private final @NotNull ScreenSelection selection;
     private final @NotNull HudLayer hud;
@@ -35,25 +35,24 @@ public final class StandardCursorResolver implements CursorResolver {
      * Creates a {@link StandardCursorResolver} instance.
      *
      * @param view         the game view
-     * @param input        the screen's input route, which keeps the pointer position
+     * @param pointer      the screen's pointer, whose position the cursor context follows
      * @param cameraDriver the camera driver, whose scroll edge gives the scroll cursors
      * @param selection    the selection, whose drag hides the scroll cursors and whose picker finds the unit under the pointer
      * @param hud          the HUD layer
      * @param placement    the placement layer
      * @param issuer       the issuer, whose pending action asks for the target cursor
      */
-    public StandardCursorResolver(@NotNull GameView view, @NotNull ScreenInput input, @NotNull CameraDriver cameraDriver,
+    public StandardCursorResolver(@NotNull GameView view, @NotNull ScreenPointer pointer, @NotNull CameraDriver cameraDriver,
                                   @NotNull ScreenSelection selection, @NotNull HudLayer hud, @NotNull PlacementLayer placement,
                                   @NotNull CommandIssuer issuer) {
         this.view         = view;
-        this.input        = input;
+        this.pointer      = pointer;
         this.cameraDriver = cameraDriver;
         this.selection    = selection;
         this.hud          = hud;
         this.placement    = placement;
         this.issuer       = issuer;
     }
-
 
     /**
      * Finds the cursor context of the pointer.
@@ -62,12 +61,12 @@ public final class StandardCursorResolver implements CursorResolver {
      */
     @Override
     public @NotNull CursorContext findContext() {
-        float x = this.input.getPointerX();
-        float y = this.input.getPointerY();
+        float x = this.pointer.getPointerX();
+        float y = this.pointer.getPointerY();
         CommandAction pending = this.issuer.getPendingAction();
         MinimapDisplay minimap = this.hud.getMinimapDisplay();
 
-        if (!this.input.hasPointer()) {
+        if (x < 0) {
             return CursorContext.NORMAL;
         }
 

@@ -95,9 +95,9 @@ import java.util.Map;
  * snapshots use.
  * <p>
  * {@link #writeSnapshot} writes the state snapshot ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot}) in the same order: the game
- * clock, the random generator's saved state, the content tables, the player relations, the game outcome, the terrain, the pools, then every system
- * that is a {@link SnapshotContributor}, in registration order. A system that contributes to the state hash but not to the snapshot makes the game
- * unable to write or read one.
+ * clock, the random generator's saved state, the content tables, the player relations, the game outcome, whether the game has a terrain and the
+ * terrain, the pools, then every system that is a {@link SnapshotContributor}, in registration order. A system that contributes to the state hash
+ * but not to the snapshot makes the game unable to write or read one.
  * <p>
  * The state hash and the snapshot leave the local pools ({@link GameDefinition.Builder#setLocalPool}) and the local columns of the shared pools
  * ({@link ColumnKey#toLocal()}) out: a restore leaves them as they are, so a local reference to a shared entity may name another entity once
@@ -921,8 +921,10 @@ public final class Game implements SnapshotSubject {
         this.relations.writeSnapshot(writer);
         this.outcome.writeSnapshot(writer);
 
-        if (this.terrain != null) {
-            this.terrain.writeSnapshot(writer);
+        GameTerrain gameTerrain = this.terrain;
+
+        if (writer.writePresence(gameTerrain)) {
+            gameTerrain.writeSnapshot(writer);
         }
 
         for (int index = 0; index < this.allocators.length; index++) {
@@ -958,8 +960,10 @@ public final class Game implements SnapshotSubject {
         this.relations.readSnapshot(reader);
         this.outcome.readSnapshot(reader);
 
-        if (this.terrain != null) {
-            this.terrain.readSnapshot(reader);
+        GameTerrain gameTerrain = this.terrain;
+
+        if (reader.readPresence(gameTerrain, "terrain")) {
+            gameTerrain.readSnapshot(reader);
         }
 
         for (int index = 0; index < this.allocators.length; index++) {

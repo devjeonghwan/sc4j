@@ -5201,6 +5201,8 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotRead
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T readType(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>) throws java.io.IOException;
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T readType(org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry<T>) throws java.io.IOException;
   public boolean readBoolean() throws java.io.IOException;
+  public boolean readPresence(java.lang.Object, java.lang.String) throws java.io.IOException;
+  public byte[] readByteArray() throws java.io.IOException;
   public int readInt() throws java.io.IOException;
   public int readLength(int) throws java.io.IOException;
   public int[] readIntArray() throws java.io.IOException;
@@ -5211,9 +5213,11 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotRead
   public void readBytes(byte[]) throws java.io.IOException;
   public void readInts(int[]) throws java.io.IOException;
   public void readLongs(long[]) throws java.io.IOException;
+  public void readShorts(short[]) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter {
+  public boolean writePresence(java.lang.Object);
   public static final int NO_PLAYER = -1;
   public void writeBoolean(boolean);
   public void writeBooleans(boolean[]);
@@ -5223,6 +5227,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWrit
   public void writeLong(long);
   public void writeLongs(long[]);
   public void writePlayer(org.fogofwarlabs.sc4j.engine.player.Player);
+  public void writeShorts(short[]);
   public void writeType(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
 }
 

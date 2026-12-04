@@ -123,9 +123,8 @@ public final class WeaponMount {
                 TargetFilter targets = mount.targets;
 
                 writer.writeType(mount.weapon);
-                writer.writeBoolean(targets != null);
 
-                if (targets != null) {
+                if (writer.writePresence(targets)) {
                     TargetFilter.CODEC.writeValue(writer, targets);
                 }
             }

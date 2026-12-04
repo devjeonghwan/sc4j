@@ -14,8 +14,9 @@ import java.io.IOException;
  * <p>
  * Determinism contract: a contributor writes the same values in the same order for the same state, iterates arrays and lists by index, and
  * reads exactly what it wrote, in the same order. After {@link #readSnapshot} the part behaves in every later tick as the written part did.
- * Object references are written as their slot or type index ({@link StateSnapshotWriter#writeType},
- * {@link StateSnapshotWriter#writePlayer}) and read back as the objects of the reading game.
+ * Object references are written as their slot or type index ({@link StateSnapshotWriter#writeType}, {@link StateSnapshotWriter#writePlayer}) and read
+ * back as the objects of the reading game. A part that a game may lack writes whether it exists in front of its values
+ * ({@link StateSnapshotWriter#writePresence}), and the reader checks that against the reading game's part ({@link StateSnapshotReader#readPresence}).
  */
 public interface SnapshotContributor {
     /**
@@ -29,7 +30,7 @@ public interface SnapshotContributor {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit this part (another size or an unknown reference)
+     * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
      */
     void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException;
 }

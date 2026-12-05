@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.property;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
@@ -13,6 +14,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Declares an amount of every type of another kind, such as the capacity of each capacity kind a unit type provides. A row of the column holds
@@ -109,17 +112,25 @@ public final class AmountsProperty<K extends ContentType> extends TypeProperty<T
      * @param location the location of the value, for diagnostics
      * @param context  resolves the content ids
      * @return the amounts
-     * @throws IOException if the value is not such an object or names a missing type
+     * @throws IOException if the value is not such an object, names a missing type or names one type twice
      */
     @Override
     public @NotNull TypeAmounts<K> readJson(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
         JsonObjectReader amounts = JsonObjectReader.of(value, location);
         TypeAmounts.Builder<K> builder = new TypeAmounts.Builder<>();
+        List<K> namedTypes = new ArrayList<>();
 
         for (Object name : amounts.getNames()) {
             String id = String.valueOf(name);
+            String entryLocation = amounts.getLocation(id);
+            K type = context.resolve(this.amountKind, id, entryLocation);
 
-            builder.add(context.resolve(this.amountKind, id, amounts.getLocation(id)), amounts.getInt(id));
+            if (namedTypes.contains(type)) {
+                throw Exceptions.newIOException("{0}: the type {1} is named twice.", entryLocation, type);
+            }
+
+            namedTypes.add(type);
+            builder.add(type, amounts.getInt(id));
         }
 
         return builder.build();

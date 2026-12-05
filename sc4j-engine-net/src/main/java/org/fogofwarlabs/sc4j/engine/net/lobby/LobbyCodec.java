@@ -37,6 +37,11 @@ final class LobbyCodec<A> {
     static final int MAXIMUM_PEER_NUMBER = 0xFFFE;
     private static final int NO_MEMBER = 0xFFFF;
 
+    /**
+     * The most slots of a room, which the room message counts in one byte.
+     */
+    static final int MAXIMUM_SLOT_COUNT = 0xFF;
+
     private static final int MAXIMUM_RULE_VALUE = 0xFFFF;
     private static final int TURN_BASED_RULES = 0;
     private static final int TICK_STAMPED_RULES = 1;

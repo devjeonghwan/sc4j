@@ -17,8 +17,6 @@ import java.util.BitSet;
 final class TransportCodec {
     static final int HEADER_LENGTH = 10;
     static final int TURN_HEADER_LENGTH = HEADER_LENGTH + 10;
-    static final int ACKNOWLEDGEMENT_LENGTH = HEADER_LENGTH + 6;
-    static final int DEPARTURE_LENGTH = HEADER_LENGTH + 8;
     static final int DROP_REPORT_LENGTH = HEADER_LENGTH + 21;
     static final int INPUTS_HEADER_LENGTH = HEADER_LENGTH + 30;
     static final int INPUT_LENGTH_BYTES = Short.BYTES;

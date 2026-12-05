@@ -523,7 +523,6 @@ final class DemoLockstepTest {
         try (DemoGameScenario scenario = new DemoGameScenario();
              ClientScenario link = new ClientScenario()) {
             DemoGames games = scenario.getGames();
-            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
             DemoOrders orders = scenario.getContent().getOrders();
             ModIdentity identity = DemoGameScenario.createIdentity();
             MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
@@ -533,59 +532,59 @@ final class DemoLockstepTest {
             BeaconLinkClient hostClient = openLinkClient(link, node, hostType, identity);
             List<DemoLobby<LinkParticipant>> rooms = new ArrayList<>();
 
-            rooms.add(DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                     joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock));
-
-            ClientScenario.PollAction pollRooms = () -> {
-                for (DemoLobby<LinkParticipant> room : rooms) {
-                    room.poll();
-                }
-            };
-
-            link.addPollAction(pollRooms);
-
-            for (NatType joinerType : joinerTypes) {
-                BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
-                DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games,
-                                                                   "joiner " + rooms.size(), "", format, lobbyClock);
-
-                rooms.add(joiner);
-
-                link.advanceUntil(() -> {
-                    RoomMember local = joiner.getLobby().getLocalMember();
-
-                    return local != null && local.getMapState() == LobbyMapState.PRESENT;
-                }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
-            }
-
-            DemoLobby<LinkParticipant> host = rooms.getFirst();
-            DemoLobby<LinkParticipant> firstJoiner = rooms.get(1);
-
-            firstJoiner.getLobby().request(RoomChange.faction(requireSlot(firstJoiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
-            host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
-
-            for (DemoLobby<LinkParticipant> room : rooms) {
-                room.getLobby().request(RoomChange.ready(true));
-            }
-
-            link.advanceUntil(host::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
-
-            List<NetworkGameStart<LinkParticipant>> starts = new ArrayList<>(List.of(host.start(ControllerKind.COMPUTER, SEED)));
-
-            link.advanceUntil(() -> rooms.stream().allMatch(room -> room.getLobby().getLobbyState() == LobbyState.STARTED),
-                              LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches every member");
-
-            link.removePollAction(pollRooms);
-
-            for (DemoLobby<LinkParticipant> joiner : rooms.subList(1, rooms.size())) {
-                NetworkGameStart<LinkParticipant> start = joiner.getLobby().getStart();
-
-                Assertions.assertNotNull(start);
-                Assertions.assertEquals(rooms.size(), start.getRoutes().size());
-                starts.add(start);
-            }
-
             try {
+                rooms.add(DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
+                                         joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock));
+
+                ClientScenario.PollAction pollRooms = () -> {
+                    for (DemoLobby<LinkParticipant> room : rooms) {
+                        room.poll();
+                    }
+                };
+
+                link.addPollAction(pollRooms);
+
+                for (NatType joinerType : joinerTypes) {
+                    BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
+                    DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games,
+                                                                       "joiner " + rooms.size(), "", format, lobbyClock);
+
+                    rooms.add(joiner);
+
+                    link.advanceUntil(() -> {
+                        RoomMember local = joiner.getLobby().getLocalMember();
+
+                        return local != null && local.getMapState() == LobbyMapState.PRESENT;
+                    }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
+                }
+
+                DemoLobby<LinkParticipant> host = rooms.getFirst();
+                DemoLobby<LinkParticipant> firstJoiner = rooms.get(1);
+
+                firstJoiner.getLobby().request(RoomChange.faction(requireSlot(firstJoiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
+                host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
+
+                for (DemoLobby<LinkParticipant> room : rooms) {
+                    room.getLobby().request(RoomChange.ready(true));
+                }
+
+                link.advanceUntil(host::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
+
+                List<NetworkGameStart<LinkParticipant>> starts = new ArrayList<>(List.of(host.start(ControllerKind.COMPUTER, SEED)));
+
+                link.advanceUntil(() -> rooms.stream().allMatch(room -> room.getLobby().getLobbyState() == LobbyState.STARTED),
+                                  LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches every member");
+
+                link.removePollAction(pollRooms);
+
+                for (DemoLobby<LinkParticipant> joiner : rooms.subList(1, rooms.size())) {
+                    NetworkGameStart<LinkParticipant> start = joiner.getLobby().getStart();
+
+                    Assertions.assertNotNull(start);
+                    Assertions.assertEquals(rooms.size(), start.getRoutes().size());
+                    starts.add(start);
+                }
+
                 List<Machine> machines = new ArrayList<>();
 
                 for (DemoLobby<LinkParticipant> room : rooms) {

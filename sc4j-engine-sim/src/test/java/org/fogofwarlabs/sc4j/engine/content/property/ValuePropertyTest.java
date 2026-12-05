@@ -3,7 +3,10 @@ package org.fogofwarlabs.sc4j.engine.content.property;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -28,8 +31,8 @@ import java.util.List;
 
 /**
  * Tests the per-game value properties: a game changes the weapon mounts and target filters of its own tables, the combat sees the change, the
- * state hash covers it and a state snapshot restores it, and another game of the definition keeps the definition's values; the relation terms of a
- * target filter select the attacker's own units.
+ * state hash covers it and a state snapshot restores it, and another game of the definition keeps the definition's values; the any-tag terms of a
+ * target filter select a unit with one of their tags and its relation terms select the attacker's own units.
  */
 final class ValuePropertyTest {
     private static final int MAP_SIZE = 16;
@@ -83,17 +86,25 @@ final class ValuePropertyTest {
 
     @Test
     void target_filter_terms_select_by_any_tag_and_relation() {
-        TargetFilter filter = new TargetFilter.Builder().addRelation(TargetRelation.OWN)
+        TargetFilter filter = new TargetFilter.Builder().requireAnyTag(UnitTag.WORKER)
+                                                        .requireAnyTag(UnitTag.RESOURCE_DEPOT)
+                                                        .addRelation(TargetRelation.OWN)
                                                         .addRelation(TargetRelation.ALLY)
                                                         .setPositionTarget(true)
                                                         .build();
-        TargetFilter.Resolved resolved = filter.resolve(this.scenario.createSchema().build());
+        ContentDefinition definition = this.scenario.createSchema().build();
+        TargetFilter.Resolved resolved = filter.resolve(definition);
+        TypeTable<UnitType> units = GameContent.create(definition, 1).getTable(UnitType.KIND);
 
+        Assertions.assertTrue(this.matches(resolved, units, this.scenario.getKeeper()));
+        Assertions.assertTrue(this.matches(resolved, units, this.scenario.getKeep()));
+        Assertions.assertFalse(this.matches(resolved, units, this.scenario.getGranary()));
+        Assertions.assertFalse(this.matches(resolved, units, this.scenario.getSpearman()));
         Assertions.assertTrue(resolved.isRelationListed());
         Assertions.assertTrue(resolved.matchesRelation(TargetRelation.OWN));
         Assertions.assertFalse(resolved.matchesRelation(TargetRelation.ENEMY));
         Assertions.assertTrue(resolved.isPositionTarget());
-        Assertions.assertFalse(TargetFilter.ANY.resolve(this.scenario.createSchema().build()).isRelationListed());
+        Assertions.assertFalse(TargetFilter.ANY.resolve(definition).isRelationListed());
     }
 
     private @NotNull Game @NotNull [] createGames(int count) {
@@ -110,5 +121,11 @@ final class ValuePropertyTest {
         }
 
         return games;
+    }
+
+    private boolean matches(TargetFilter.@NotNull Resolved resolved, @NotNull TypeTable<UnitType> units, @NotNull UnitType type) {
+        int row = units.indexOf(type);
+
+        return resolved.matches(units.getColumn(UnitProperties.MOVEMENT_LAYER).get(row), units.getColumn(UnitProperties.TAGS), row);
     }
 }

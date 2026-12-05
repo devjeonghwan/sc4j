@@ -100,14 +100,15 @@ public final class RollingLogFile implements LogSink, Closeable {
     @Override
     public void write(@NotNull LogLevel level, @NotNull String line) throws IOException {
         String text = line + System.lineSeparator();
+        int byteLength = text.getBytes(StandardCharsets.UTF_8).length;
 
-        if (this.size > 0 && this.size + text.length() > this.sizeLimit) {
+        if (this.size > 0 && this.size + byteLength > this.sizeLimit) {
             this.roll();
         }
 
         this.writer.write(text);
         this.writer.flush();
-        this.size += text.getBytes(StandardCharsets.UTF_8).length;
+        this.size += byteLength;
     }
 
     private void roll() throws IOException {

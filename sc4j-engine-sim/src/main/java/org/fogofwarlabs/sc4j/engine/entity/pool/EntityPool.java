@@ -697,7 +697,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         int slot = this.toSlot(index);
 
         if (this.allocated[slot]) {
-            throw Exceptions.newIllegalStateException("The slot {0} is already allocated.", index);
+            throw Exceptions.newIllegalStateException("The slot {0} is already allocated.", slot);
         }
 
         this.allocated[slot] = true;
@@ -715,7 +715,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         int slot = this.toSlot(index);
 
         if (this.allocated[slot] || this.retired[slot]) {
-            throw Exceptions.newIllegalStateException("The slot {0} is allocated.", index);
+            throw Exceptions.newIllegalStateException("The slot {0} is allocated or retired.", slot);
         }
 
         this.freeSlots.addLast(slot);

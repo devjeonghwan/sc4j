@@ -141,7 +141,8 @@ public final class WindowsTextInputMethod implements TextInputMethod {
 
     /**
      * Creates a {@link WindowsTextInputMethod} instance: binds the system functions, takes the window's input context away and installs the
-     * window procedure. The client starts with native access enabled for the bindings.
+     * window procedure; the window gets its context back when the window procedure cannot be installed. The client starts with native access
+     * enabled for the bindings.
      *
      * @param window the GLFW window
      * @throws Throwable if a system function cannot be bound or called
@@ -177,15 +178,22 @@ public final class WindowsTextInputMethod implements TextInputMethod {
         // The window's own context is taken away and kept.
         this.context = (MemorySegment) this.associateContext.invokeExact(this.window, MemorySegment.NULL);
 
-        MethodHandle procedure = MethodHandles.lookup().findVirtual(WindowsTextInputMethod.class, "windowProcedure",
-                                                                    MethodType.methodType(long.class, MemorySegment.class, int.class, long.class,
-                                                                                          long.class)).bindTo(this);
-        MemorySegment stub = linker.upcallStub(procedure,
-                                               FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
-                                                                     ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG),
-                                               Arena.global());
+        try {
+            MethodHandle procedure = MethodHandles.lookup().findVirtual(WindowsTextInputMethod.class, "windowProcedure",
+                                                                        MethodType.methodType(long.class, MemorySegment.class, int.class, long.class,
+                                                                                              long.class)).bindTo(this);
+            MemorySegment stub = linker.upcallStub(procedure,
+                                                   FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
+                                                                         ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG),
+                                                   Arena.global());
 
-        this.previousProcedure = MemorySegment.ofAddress((long) setWindowLong.invokeExact(this.window, GWLP_WNDPROC, stub.address()));
+            this.previousProcedure = MemorySegment.ofAddress((long) setWindowLong.invokeExact(this.window, GWLP_WNDPROC, stub.address()));
+        } catch (Throwable exception) {
+            // The window keeps its own context when the window procedure cannot be installed.
+            MemorySegment ignored = (MemorySegment) this.associateContext.invokeExact(this.window, this.context);
+
+            throw exception;
+        }
 
         this.listener = null;
         this.enabled  = false;

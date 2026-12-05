@@ -24,8 +24,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
 /**
- * Creates the games of the research tests: an academy of each of two players researches a tech and the levels of an upgrade with the engine
- * default research system, paid in ore.
+ * Creates the games of the research tests: the academies of two players research a tech and the levels of an upgrade with the engine default
+ * research system, paid in ore.
  */
 final class ResearchScenario {
     /**

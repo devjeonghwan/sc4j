@@ -243,7 +243,6 @@ final class DemoRollbackTest {
         try (DemoGameScenario scenario = new DemoGameScenario();
              ClientScenario link = new ClientScenario()) {
             DemoGames games = scenario.getGames();
-            DemoNetworkSettings settings = DemoNetworkSettings.ANY_PORTS;
             DemoOrders orders = scenario.getContent().getOrders();
             ModIdentity identity = DemoGameScenario.createIdentity();
             MapReference map = scenario.getMaps().requireReference(DemoMaps.ASHEN_FORD);
@@ -252,40 +251,40 @@ final class DemoRollbackTest {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             BeaconLinkClient hostClient = openLinkClient(link, node, NatType.PORT_RESTRICTED, identity);
             BeaconLinkClient joinerClient = openLinkClient(link, node, NatType.ADDRESS_RESTRICTED, identity);
-            DemoLobby<LinkParticipant> host = DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                             DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "",
-                                                             format, lobbyClock);
-            DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games, "joiner", "",
-                                                               format, lobbyClock);
-            ClientScenario.PollAction pollRooms = () -> {
-                host.poll();
-                joiner.poll();
-            };
 
-            host.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
-            link.addPollAction(pollRooms);
-            link.advanceUntil(() -> {
-                RoomMember local = joiner.getLobby().getLocalMember();
+            try (DemoLobby<LinkParticipant> host = DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
+                                                                  DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "",
+                                                                  format, lobbyClock);
+                 DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games, "joiner", "",
+                                                                    format, lobbyClock)) {
+                ClientScenario.PollAction pollRooms = () -> {
+                    host.poll();
+                    joiner.poll();
+                };
 
-                return local != null && local.getMapState() == LobbyMapState.PRESENT;
-            }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
+                host.setSessionRules(SessionRules.TICK_STAMPED_DEFAULTS);
+                link.addPollAction(pollRooms);
+                link.advanceUntil(() -> {
+                    RoomMember local = joiner.getLobby().getLocalMember();
 
-            host.getLobby().request(RoomChange.ready(true));
-            joiner.getLobby().request(RoomChange.ready(true));
-            link.advanceUntil(host::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
+                    return local != null && local.getMapState() == LobbyMapState.PRESENT;
+                }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
 
-            host.start(ControllerKind.COMPUTER, SEED);
-            link.advanceUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED,
-                              LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches the joiner");
+                host.getLobby().request(RoomChange.ready(true));
+                joiner.getLobby().request(RoomChange.ready(true));
+                link.advanceUntil(host::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
 
-            link.removePollAction(pollRooms);
+                host.start(ControllerKind.COMPUTER, SEED);
+                link.advanceUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED,
+                                  LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches the joiner");
 
-            NetworkGameStart<LinkParticipant> joinerStart = joiner.getLobby().getStart();
+                link.removePollAction(pollRooms);
 
-            Assertions.assertNotNull(joinerStart);
-            Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
+                NetworkGameStart<LinkParticipant> joinerStart = joiner.getLobby().getStart();
 
-            try (host; joiner) {
+                Assertions.assertNotNull(joinerStart);
+                Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
+
                 Machine first = new Machine(host);
                 Machine second = new Machine(joiner);
                 long gameStart = System.nanoTime();

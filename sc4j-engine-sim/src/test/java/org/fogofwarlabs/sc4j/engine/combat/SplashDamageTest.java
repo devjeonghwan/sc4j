@@ -38,7 +38,6 @@ final class SplashDamageTest {
     private static final int MIDDLE_SHARE = 50;
     private static final int OUTER_SHARE = 25;
     private static final int WHOLE_SHARE = 100;
-    private static final int MOUNT_COUNT = 1;
 
     private final @NotNull WeaponType bomb;
     private final @NotNull UnitType catapult;

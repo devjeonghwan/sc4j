@@ -15,8 +15,13 @@ import org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.*;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.discovery.RoomSearch;
 import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -33,6 +38,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -42,7 +48,9 @@ import java.util.stream.Stream;
  * slot to a computer player and sets an option, and a guest's host change is ignored; a guest of another mod version, with a wrong password,
  * of a full room or of a started room is refused with the reason and the host's identity; chat lines reach every member and a kicked guest
  * leaves with the reason; a guest that cannot reach an earlier guest leaves the room and the host does not start; a guest whose host does not
- * answer closes its lobby.
+ * answer closes its lobby; a room with more slots than a room message counts does not open; a room a directory refuses stays unpublished, and
+ * a published room refuses a change its listing does not take and keeps its last listed description when a join does not fit the listing,
+ * while its members still get ready.
  */
 final class LobbyTest {
     private static final int DIGEST_LENGTH = 32;
@@ -66,6 +74,8 @@ final class LobbyTest {
 
     private static final int STARTING_GOLD = 500;
     private static final @NotNull GameOption<Integer> GOLD = GameOption.of("gold", Integer.class, 100);
+
+    private static final int LISTED_NAME_LENGTH = 16;
 
     /**
      * Tests a condition of the polled lobbies.
@@ -217,6 +227,92 @@ final class LobbyTest {
         @Override
         public void close() {
             this.network.close();
+        }
+    }
+
+    /**
+     * Holds a room directory whose listing takes only the descriptions a check accepts, as a network whose room listing has a size limit; it
+     * searches no rooms.
+     */
+    private static final class LimitedDirectory implements RoomDirectory<InetSocketAddress> {
+        private final @NotNull Predicate<@NotNull RoomDescription> listing;
+
+        private boolean closed;
+
+        private LimitedDirectory(@NotNull Predicate<@NotNull RoomDescription> listing) {
+            this.listing = listing;
+
+            this.closed = false;
+        }
+
+        @Override
+        public @NotNull PublishedRoom publish(@NotNull RoomDescription description, @NotNull String password) {
+            return new LimitedRoom(this.listing, description.withPrivate(!password.isEmpty()));
+        }
+
+        @Override
+        public @NotNull RoomSearch<InetSocketAddress> search() {
+            throw Exceptions.newUnsupportedOperationException("The directory searches no rooms.");
+        }
+
+        @Override
+        public @NotNull RoomJoin<InetSocketAddress> join(@NotNull FoundRoom<InetSocketAddress> room, @NotNull String password) {
+            return RoomJoin.direct(room.getHost(), password);
+        }
+
+        @Override
+        public void poll() {
+        }
+
+        @Override
+        public void close() {
+            this.closed = true;
+        }
+    }
+
+    /**
+     * Holds a room a {@link LimitedDirectory} publishes: it takes only the descriptions the directory's check accepts.
+     */
+    private static final class LimitedRoom implements PublishedRoom {
+        private final @NotNull Predicate<@NotNull RoomDescription> listing;
+
+        private @NotNull RoomDescription description;
+        private boolean withdrawn;
+
+        private LimitedRoom(@NotNull Predicate<@NotNull RoomDescription> listing, @NotNull RoomDescription description) {
+            this.listing = listing;
+
+            this.description = this.requireListed(description);
+            this.withdrawn   = false;
+        }
+
+        @Override
+        public @NotNull RoomDescription getDescription() {
+            return this.description;
+        }
+
+        @Override
+        public boolean isWithdrawn() {
+            return this.withdrawn;
+        }
+
+
+        @Override
+        public void update(@NotNull RoomDescription changed) {
+            this.description = this.requireListed(changed.withPrivate(this.description.isPrivate()));
+        }
+
+        @Override
+        public void withdraw() {
+            this.withdrawn = true;
+        }
+
+        private @NotNull RoomDescription requireListed(@NotNull RoomDescription listed) {
+            if (!this.listing.test(listed)) {
+                throw Exceptions.newIllegalArgumentException("The listing does not take the room {0}.", listed);
+            }
+
+            return listed;
         }
     }
 
@@ -632,6 +728,78 @@ final class LobbyTest {
         Assertions.assertNotNull(failure);
         Assertions.assertEquals(LobbyFailureKind.HOST_UNREACHABLE, failure.getKind());
         Assertions.assertThrows(IllegalStateException.class, () -> guest.request(RoomChange.ready(true)));
+    }
+
+    @Test
+    void a_room_with_more_slots_than_a_room_message_counts_does_not_open() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        List<RoomSlot> slots = new ArrayList<>();
+
+        for (int index = 0; index < LobbyCodec.MAXIMUM_SLOT_COUNT; index++) {
+            slots.add(RoomSlot.open(index, 0, index));
+        }
+
+        LobbyHost<InetSocketAddress> host = this.host(identity, slots, 2, "");
+        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+
+        Assertions.assertEquals(LobbyCodec.MAXIMUM_SLOT_COUNT, Objects.requireNonNull(guest.getRoom()).getSlots().size(),
+                                "the guest reads every slot of the largest room");
+
+        slots.add(RoomSlot.open(LobbyCodec.MAXIMUM_SLOT_COUNT, 0, LobbyCodec.MAXIMUM_SLOT_COUNT));
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(identity, slots, 2, ""));
+    }
+
+    @Test
+    void publish_should_leave_the_room_unpublished_when_the_directory_refuses_it() throws IOException {
+        LobbyHost<InetSocketAddress> host = this.host(createIdentity("1.0.0", 1), this.createDuelSlots(), 3, "");
+        LimitedDirectory refusing = new LimitedDirectory(description -> false);
+        LimitedDirectory taking = new LimitedDirectory(description -> true);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> host.publish(refusing, "Duel"));
+        Assertions.assertNull(host.getPublishedRoom());
+
+        host.poll();
+
+        PublishedRoom published = host.publish(taking, "Duel");
+
+        Assertions.assertSame(published, host.getPublishedRoom(), "another directory publishes the room");
+        Assertions.assertEquals("Duel", published.getDescription().getRoomName());
+
+        host.close();
+
+        Assertions.assertTrue(taking.closed, "the host closes the directory that publishes its room");
+        Assertions.assertFalse(refusing.closed, "the directory that refused the room stays the caller's");
+    }
+
+    @Test
+    void changes_the_room_listing_does_not_take_are_refused_and_a_join_keeps_the_last_description() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        MapReference plains = this.hostMaps.add("Plains", new byte[]{1});
+        MapReference longNamed = this.hostMaps.add("x".repeat(LISTED_NAME_LENGTH + 1), new byte[]{2});
+        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LimitedDirectory directory = new LimitedDirectory(description -> description.getMapName().length() <= LISTED_NAME_LENGTH &&
+                                                                         description.getMemberCount() == 1);
+        PublishedRoom published = host.publish(directory, "Duel");
+
+        Assertions.assertTrue(host.request(RoomChange.map(plains)));
+        Assertions.assertEquals("Plains", published.getDescription().getMapName(), "the listing takes a change that fits at once");
+        Assertions.assertFalse(host.request(RoomChange.map(longNamed)), "the listing does not take the map's name");
+        Assertions.assertTrue(host.getRoom().getMap().isSameMap(plains));
+
+        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+
+        Assertions.assertEquals(1, published.getDescription().getMemberCount(), "the listing keeps the last description it took");
+        Assertions.assertEquals("Plains", published.getDescription().getMapName());
+        Assertions.assertEquals(LobbyState.OPEN, guest.getLobbyState());
+        Assertions.assertTrue(host.request(RoomChange.ready(true)), "a change that keeps the room's description applies");
+
+        guest.request(RoomChange.ready(true));
+        this.pollUntil(host::isReadyToStart);
     }
 
     private @NotNull List<@NotNull RoomSlot> createDuelSlots() {

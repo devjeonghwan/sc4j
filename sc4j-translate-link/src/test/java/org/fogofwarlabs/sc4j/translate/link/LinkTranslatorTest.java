@@ -25,8 +25,8 @@ import java.util.function.Supplier;
 
 /**
  * Tests the translator of a runtime over a launcher link in the same process: requests are answered by the launcher's service with their
- * contexts, a closed link moves the requests to a local service created once, or to {@link TranslationStatus#UNAVAILABLE} without one, and a
- * failure of the launcher's service answers {@link TranslationStatus#UNAVAILABLE} without the local service.
+ * contexts, a closed link moves the requests to a local service created once, or to {@link TranslationStatus#UNAVAILABLE} without one or
+ * when it fails, and a failure of the launcher's service answers {@link TranslationStatus#UNAVAILABLE} without the local service.
  */
 final class LinkTranslatorTest {
     private static final @NotNull String VERSION = "0.1.0-TEST";
@@ -143,6 +143,60 @@ final class LinkTranslatorTest {
         }
 
         Assertions.assertEquals(1, localPreset.getModelCloses(), "closing the translator closes its local service");
+    }
+
+    @Test
+    void translate_should_answer_unavailable_when_the_local_service_fails_after_the_link_closes() throws Exception {
+        Supplier<TranslationService> localFactory = () -> {
+            throw Exceptions.newIllegalStateException("The local models cannot be loaded.");
+        };
+        LauncherLinkServer server = this.openServer();
+        CompletableFuture<Void> received = new CompletableFuture<>();
+
+        server.register(TranslationLinkService.SERVICE_NAME, payload -> {
+            received.complete(null);
+
+            return new CompletableFuture<>();
+        });
+
+        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+             LinkTranslator translator = new LinkTranslator(client, localFactory)) {
+            CompletableFuture<Translation> pending = translator.translate(new TranslationRequest.Builder(KOREAN_TEXT, Locale.ENGLISH).build());
+
+            received.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            server.close();
+            awaitClosed(client);
+
+            Translation translation = pending.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            Assertions.assertEquals(TranslationStatus.UNAVAILABLE, translation.getStatus());
+            Assertions.assertEquals(KOREAN_TEXT, translation.getTranslatedText());
+            Assertions.assertFalse(translator.isLocal());
+        } finally {
+            server.close();
+        }
+    }
+
+    @Test
+    void translate_should_answer_unavailable_when_the_local_service_fails_on_a_closed_link() throws Exception {
+        Supplier<TranslationService> localFactory = () -> {
+            throw Exceptions.newIllegalStateException("The local models cannot be loaded.");
+        };
+        LauncherLinkServer server = this.openServer();
+
+        try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION);
+             LinkTranslator translator = new LinkTranslator(client, localFactory)) {
+            server.close();
+            awaitClosed(client);
+
+            Translation translation = translate(translator, new TranslationRequest.Builder(KOREAN_TEXT, Locale.ENGLISH).build());
+
+            Assertions.assertEquals(TranslationStatus.UNAVAILABLE, translation.getStatus());
+            Assertions.assertEquals(KOREAN_TEXT, translation.getTranslatedText());
+            Assertions.assertFalse(translator.isLocal());
+        } finally {
+            server.close();
+        }
     }
 
     @Test

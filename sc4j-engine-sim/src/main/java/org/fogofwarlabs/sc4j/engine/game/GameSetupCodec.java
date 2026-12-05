@@ -30,6 +30,7 @@ public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;
     private static final int MAXIMUM_PLAYERS = 0xFF;
     private static final int MAXIMUM_OPTIONS = 0xFFFF;
+    private static final int MAXIMUM_POOL_CAPACITIES = 0xFFFF;
 
     /**
      * The wire form of no faction: an empty content id.
@@ -156,7 +157,7 @@ public final class GameSetupCodec {
      * @param setup  the setup
      * @param output the output
      * @throws IOException              if the output cannot be written
-     * @throws IllegalArgumentException if the setup names a faction, an option, an option value or a pool capacity the codec cannot write
+     * @throws IllegalArgumentException if the setup has more players, options or pool capacities than the wire form takes, or names a faction, an option, an option value or a pool capacity the codec cannot write
      */
     public void write(@NotNull GameSetup setup, @NotNull DataOutput output) throws IOException {
         List<PlayerSlot> players = setup.getPlayers();
@@ -165,6 +166,10 @@ public final class GameSetupCodec {
 
         if (players.size() > MAXIMUM_PLAYERS) {
             throw Exceptions.newIllegalArgumentException("The setup has {0} players.", players.size());
+        }
+
+        if (poolCapacities.getCount() > MAXIMUM_POOL_CAPACITIES) {
+            throw Exceptions.newIllegalArgumentException("The setup has {0} pool capacities.", poolCapacities.getCount());
         }
 
         for (PlayerSlot player : players) {
@@ -176,7 +181,9 @@ public final class GameSetupCodec {
         }
 
         for (int index = 0; index < poolCapacities.getCount(); index++) {
-            if (!this.poolCapacityKeys.contains(poolCapacities.getKey(index))) {
+            int position = this.poolCapacityKeys.indexOf(poolCapacities.getKey(index));
+
+            if (position < 0 || position > MAXIMUM_POOL_CAPACITIES) {
                 throw Exceptions.newIllegalArgumentException("The setup codec does not know the pool capacity {0}.", poolCapacities.getKey(index));
             }
         }
@@ -286,9 +293,13 @@ public final class GameSetupCodec {
      * @param options the option values
      * @param output  the output
      * @throws IOException              if the output cannot be written
-     * @throws IllegalArgumentException if the codec does not know an option or cannot write its value
+     * @throws IllegalArgumentException if the options are more than the wire form takes, or the codec does not know an option or cannot write its value
      */
     public void writeOptions(@NotNull GameOptions options, @NotNull DataOutput output) throws IOException {
+        if (options.getCount() > MAXIMUM_OPTIONS) {
+            throw Exceptions.newIllegalArgumentException("The options have {0} values.", options.getCount());
+        }
+
         output.writeShort(options.getCount());
 
         for (int index = 0; index < options.getCount(); index++) {

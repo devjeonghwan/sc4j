@@ -58,7 +58,8 @@ final class SceneSwitcherTest {
         }
 
         /**
-         * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+         * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+         * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
          *
          * @param context the client's shared services
          * @throws IOException if a resource of the scene cannot be read
@@ -115,7 +116,9 @@ final class SceneSwitcherTest {
         }
 
         /**
-         * Closes the scene: releases what it holds. A scene that was never opened is closed only if the switcher opened it.
+         * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+         * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+         * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
          */
         @Override
         public void close() {
@@ -293,6 +296,36 @@ final class SceneSwitcherTest {
 
         Assertions.assertEquals(List.of("open title", "switched - title", "open menu", "switched title menu", "close menu", "close title"), EVENTS);
         Assertions.assertNull(switcher.getScene());
+    }
+
+    @Test
+    void switch_to_should_open_the_retained_scene_again_when_it_comes_back() throws IOException {
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
+        RecordingScene title = new RecordingScene("title", false);
+        RecordingScene menu = new RecordingScene("menu", false);
+
+        switcher.setRetainedScene(title);
+        switcher.start(title);
+        switcher.switchTo(menu);
+
+        Assertions.assertTrue(switcher.switchTo(title));
+        Assertions.assertSame(title, switcher.requireScene());
+        Assertions.assertEquals(List.of("open title", "switched - title", "open menu", "switched title menu", "open title", "close menu",
+                                        "switched menu title"), EVENTS);
+    }
+
+    @Test
+    void close_should_close_the_retained_scene_the_switcher_never_opened() throws IOException {
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
+        RecordingScene title = new RecordingScene("title", false);
+        RecordingScene game = new RecordingScene("game", false);
+
+        switcher.setRetainedScene(title);
+        switcher.start(game);
+        switcher.replace(new RecordingScene("menu", false));
+        switcher.close();
+
+        Assertions.assertEquals(List.of("open game", "switched - game", "close game", "close title"), EVENTS);
     }
 
     @Test

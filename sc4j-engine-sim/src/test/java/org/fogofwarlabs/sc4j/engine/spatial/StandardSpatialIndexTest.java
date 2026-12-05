@@ -15,17 +15,22 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+
 /**
  * Tests the engine default spatial index, a bucket grid over the map: rectangle queries in bucket and slot order, nearest queries by the exact
- * distance to the bounds, units that move between buckets or stand outside the map, and the index after a state snapshot.
+ * distance to the bounds, units that move between buckets or stand outside the map, and the index after a state snapshot, which holds the bucket
+ * of every unit and refuses a bucket outside the grid.
  */
 final class StandardSpatialIndexTest {
     private static final int MAP_TILES = 16;
     private static final int BUCKET_SIZE = 128;
+    private static final int COARSE_BUCKET_SIZE = 256;
     private static final int UNIT_EXTENT = 8;
     private static final int UNIT_LIMIT = 8;
     private static final int CAPACITY = 8;
@@ -50,12 +55,12 @@ final class StandardSpatialIndexTest {
         return unit;
     }
 
-    private static @NotNull Game createGame() {
+    private static @NotNull Game createGame(int bucketSize) {
         MapModel map = SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES);
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setMaps(setup -> map)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(BUCKET_SIZE));
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(bucketSize));
 
         builder.getContent().register(BOX, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
                                                                                       .build());
@@ -70,7 +75,7 @@ final class StandardSpatialIndexTest {
 
     @Test
     void rectangle_queries_return_units_bucket_by_bucket_in_slot_order() {
-        Game game = createGame();
+        Game game = createGame(BUCKET_SIZE);
         SpatialIndex index = game.getSystem(SpatialIndex.KEY);
         Unit far = spawn(game, 300, 20);
         Unit near = spawn(game, 20, 20);
@@ -98,7 +103,7 @@ final class StandardSpatialIndexTest {
 
     @Test
     void nearest_queries_measure_to_the_bounds_and_keep_the_first_of_equals() {
-        Game game = createGame();
+        Game game = createGame(BUCKET_SIZE);
         SpatialIndex index = game.getSystem(SpatialIndex.KEY);
         Unit left = spawn(game, 100, 100);
         Unit right = spawn(game, 140, 100);
@@ -112,7 +117,7 @@ final class StandardSpatialIndexTest {
 
     @Test
     void units_are_found_after_they_move_between_buckets_and_off_the_map() {
-        Game game = createGame();
+        Game game = createGame(BUCKET_SIZE);
         SpatialIndex index = game.getSystem(SpatialIndex.KEY);
         Unit unit = spawn(game, 20, 20);
         UnitList result = new UnitList(CAPACITY);
@@ -137,5 +142,52 @@ final class StandardSpatialIndexTest {
         index.findInRectangle(-1010, 2990, -990, 3010, UnitFilter.ANY, result);
 
         Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void a_restored_index_holds_every_unit_in_its_captured_bucket() throws IOException {
+        Game game = createGame(BUCKET_SIZE);
+        SpatialIndex index = game.getSystem(SpatialIndex.KEY);
+        Unit near = spawn(game, 20, 20);
+        Unit far = spawn(game, 300, 20);
+        Unit moved = spawn(game, 20, 300);
+        UnitList result = new UnitList(CAPACITY);
+
+        moved.setPosition(450, 450);
+
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+
+        near.setPosition(450, 20);
+        index.relocate(near, 430, 0);
+        spawn(game, 200, 20);
+
+        snapshot.restore(game);
+        index.findInRectangle(0, 0, 400, 100, UnitFilter.ANY, result);
+
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertSame(near, result.get(0));
+        Assertions.assertSame(far, result.get(1));
+
+        index.findInRectangle(440, 440, 460, 460, UnitFilter.ANY, result);
+
+        Assertions.assertTrue(result.isEmpty(), "a unit moved without a relocation keeps its bucket");
+
+        index.findInRectangle(0, 256, 460, 460, UnitFilter.ANY, result);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertSame(moved, result.get(0));
+    }
+
+    @Test
+    void read_snapshot_should_refuse_a_bucket_outside_the_grid() {
+        Game game = createGame(BUCKET_SIZE);
+        Game coarseGame = createGame(COARSE_BUCKET_SIZE);
+
+        spawn(game, 450, 450);
+
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+        IOException exception = Assertions.assertThrows(IOException.class, () -> snapshot.restore(coarseGame));
+
+        Assertions.assertEquals("The state snapshot puts the unit 1 in the bucket 15 of 4.", exception.getMessage());
     }
 }

@@ -316,6 +316,16 @@ final class StandardAnimationSystemTest {
     }
 
     @Test
+    void play_should_throw_illegal_state_exception_when_the_system_is_not_attached() {
+        AnimationProgram program = AnimationScenario.createProgram(List.of(new ShowFrame(SHOWN_FRAME), End.INSTANCE));
+        AnimationScenario scenario = new AnimationScenario(program, new AnimationServices.Builder().build(), CALL_STACK_CAPACITY);
+        Unit unit = scenario.spawnUnit(0, 0);
+        StandardAnimationSystem detached = new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).build();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> detached.play(unit, AnimationKind.IDLE));
+    }
+
+    @Test
     void builder_should_reject_a_kind_bound_twice_and_limits_below_one() {
         StandardAnimationSystem.Builder builder = new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding());
 

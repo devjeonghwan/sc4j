@@ -42,7 +42,8 @@ public final class ActionVerdict {
      */
     public static final @NotNull ActionVerdict QUEUE_FULL = new ActionVerdict(Reason.QUEUE_FULL, null, null, null, null);
     /**
-     * The verdict of an action the acting unit already does, or of an order that would interrupt one that cannot be interrupted.
+     * The verdict of an action the acting unit already does, a research another unit of the player already does, or an order that would
+     * interrupt one that cannot be interrupted.
      */
     public static final @NotNull ActionVerdict BUSY = new ActionVerdict(Reason.BUSY, null, null, null, null);
     /**
@@ -96,7 +97,8 @@ public final class ActionVerdict {
          */
         QUEUE_FULL,
         /**
-         * The acting unit is busy: it already does what the action starts, for example a research, or its current order cannot be interrupted.
+         * The acting unit is busy: it already does what the action starts, for example a research, another unit of the player already researches
+         * what the action starts, or its current order cannot be interrupted.
          */
         BUSY,
         /**

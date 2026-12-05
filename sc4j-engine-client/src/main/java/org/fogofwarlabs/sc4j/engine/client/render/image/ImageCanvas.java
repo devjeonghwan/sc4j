@@ -148,6 +148,10 @@ public final class ImageCanvas implements DeviceCanvas {
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
         if (target.isWindow()) {
+            if (target != this.device.getWindowTarget()) {
+                throw Exceptions.newIllegalArgumentException("The target belongs to another device: {0}", target);
+            }
+
             BufferedImage image = this.device.getWindowImage();
 
             this.begin(image, null, coordinateWidth, coordinateHeight,

@@ -76,6 +76,10 @@ final class FfmpegVideoStream implements VideoStream {
     private static final int MAXIMUM_AUDIO_CHANNELS = 2;
     private static final float MINIMUM_FLOAT_SAMPLE = -1f;
     private static final float MAXIMUM_FLOAT_SAMPLE = 1f;
+    /**
+     * The silence level of unsigned {@code 8}-bit samples.
+     */
+    private static final int UNSIGNED_8_BIT_SILENCE = 0x80;
 
     private static final int ERROR_TEXT_SIZE = 256;
 
@@ -143,6 +147,27 @@ final class FfmpegVideoStream implements VideoStream {
         }
 
         return error + " (" + new String(text, 0, length, StandardCharsets.UTF_8) + ")";
+    }
+
+    /**
+     * Reads one audio sample as a signed {@code 16}-bit value: wider integer samples keep their upper {@code 16} bits, unsigned {@code 8}-bit
+     * samples are centered on zero and shifted up, floating point samples are clamped to {@code [-1, 1]} and scaled.
+     *
+     * @param plane        the plane that holds the sample
+     * @param offset       the byte offset of the sample in the plane
+     * @param packedFormat the packed form of the frame's FFmpeg sample format
+     * @return the sample, or {@code 0} for an unknown sample format
+     */
+    private static int readSample(@NotNull BytePointer plane, long offset, int packedFormat) {
+        return switch (packedFormat) {
+            case AV_SAMPLE_FMT_U8 -> (Byte.toUnsignedInt(plane.get(offset)) - UNSIGNED_8_BIT_SILENCE) << Byte.SIZE;
+            case AV_SAMPLE_FMT_S16 -> plane.getShort(offset);
+            case AV_SAMPLE_FMT_S32 -> plane.getInt(offset) >> (Integer.SIZE - Short.SIZE);
+            case AV_SAMPLE_FMT_S64 -> (int) (plane.getLong(offset) >> (Long.SIZE - Short.SIZE));
+            case AV_SAMPLE_FMT_FLT -> Math.round(Math.clamp(plane.getFloat(offset), MINIMUM_FLOAT_SAMPLE, MAXIMUM_FLOAT_SAMPLE) * Short.MAX_VALUE);
+            case AV_SAMPLE_FMT_DBL -> (int) Math.round(Math.clamp(plane.getDouble(offset), MINIMUM_FLOAT_SAMPLE, MAXIMUM_FLOAT_SAMPLE) * Short.MAX_VALUE);
+            default -> 0;
+        };
     }
 
     private @Nullable AVIOContext input;
@@ -289,10 +314,25 @@ final class FfmpegVideoStream implements VideoStream {
         this.height = decoderContext.height();
 
         int size = av_image_get_buffer_size(AV_PIX_FMT_RGBA, this.width, this.height, IMAGE_ALIGNMENT);
+
+        // FFmpeg rejects a frame size that is not positive or too large for an image buffer.
+        if (size < 0) {
+            this.close();
+
+            throw Exceptions.newIOException("The video frame size {0}x{1} is invalid: {2}", this.width, this.height, describeError(size));
+        }
+
         int rowStride = size / this.height;
         int paddedSize = size + SCALER_PADDING_ROWS * rowStride;
+        Pointer image = av_malloc(paddedSize);
 
-        this.buffer = new BytePointer(av_malloc(paddedSize)).capacity(paddedSize);
+        if (image == null || image.isNull()) {
+            this.close();
+
+            throw Exceptions.newIOException("FFmpeg cannot allocate the video image buffer.");
+        }
+
+        this.buffer = new BytePointer(image).capacity(paddedSize);
 
         av_image_fill_arrays(this.converted.data(), this.converted.linesize(), this.buffer,
                              AV_PIX_FMT_RGBA, this.width, this.height, IMAGE_ALIGNMENT);
@@ -401,6 +441,7 @@ final class FfmpegVideoStream implements VideoStream {
      *
      * @param milliseconds the playback time
      * @return the RGBA pixels of a new frame, or {@code null} if the shown frame stays
+     * @throws IllegalStateException if FFmpeg cannot convert the frame's pixel format
      */
     @Override
     public byte @Nullable [] readFrameAt(long milliseconds) {
@@ -472,6 +513,7 @@ final class FfmpegVideoStream implements VideoStream {
      * Decodes the next frame, starting over at the end of the clip.
      *
      * @return the RGBA pixels, or {@code null} if the clip has no decodable frame
+     * @throws IllegalStateException if FFmpeg cannot convert the frame's pixel format
      */
     @Override
     public byte @Nullable [] readNextLoopedFrame() {
@@ -496,6 +538,7 @@ final class FfmpegVideoStream implements VideoStream {
      * Decodes the next frame without starting over (whole-clip decoding).
      *
      * @return the RGBA pixels, or {@code null} at the end of the clip
+     * @throws IllegalStateException if FFmpeg cannot convert the frame's pixel format
      */
     @Override
     public byte @Nullable [] readNextFrame() {
@@ -547,7 +590,8 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * Decodes the read packet and appends the received audio frames as little-endian signed {@code 16}-bit samples.
+     * Decodes the read packet and appends the received audio frames as little-endian signed {@code 16}-bit samples, converted from the packed
+     * or planar FFmpeg sample format of each frame ({@link #readSample}).
      *
      * @param decoder the audio decoder
      */
@@ -561,8 +605,9 @@ final class FfmpegVideoStream implements VideoStream {
         while (avcodec_receive_frame(decoder, this.frame) >= 0) {
             int sampleCount = this.frame.nb_samples();
             int sampleFormat = this.frame.format();
-            boolean planar = sampleFormat == AV_SAMPLE_FMT_FLTP || sampleFormat == AV_SAMPLE_FMT_S16P;
-            boolean floating = sampleFormat == AV_SAMPLE_FMT_FLTP || sampleFormat == AV_SAMPLE_FMT_FLT;
+            boolean planar = av_sample_fmt_is_planar(sampleFormat) != 0;
+            int packedFormat = av_get_packed_sample_fmt(sampleFormat);
+            int sampleBytes = av_get_bytes_per_sample(sampleFormat);
             int sourceChannels = this.frame.ch_layout().nb_channels();
             byte[] block = new byte[sampleCount * channels * Short.BYTES];
             int offset = 0;
@@ -572,15 +617,7 @@ final class FfmpegVideoStream implements VideoStream {
                     int plane = planar ? channel : 0;
                     int sampleIndex = planar ? sample : sample * sourceChannels + channel;
                     BytePointer planeData = this.frame.data(plane);
-                    int value;
-
-                    if (floating) {
-                        float level = planeData.getFloat((long) sampleIndex * Float.BYTES);
-
-                        value = Math.round(Math.clamp(level, MINIMUM_FLOAT_SAMPLE, MAXIMUM_FLOAT_SAMPLE) * Short.MAX_VALUE);
-                    } else {
-                        value = planeData.getShort((long) sampleIndex * Short.BYTES);
-                    }
+                    int value = readSample(planeData, (long) sampleIndex * sampleBytes, packedFormat);
 
                     block[offset++] = (byte) value;
                     block[offset++] = (byte) (value >> Byte.SIZE);
@@ -664,17 +701,25 @@ final class FfmpegVideoStream implements VideoStream {
      * Converts the received frame into a newly allocated visible RGBA byte array.
      *
      * @return the RGBA pixels
+     * @throws IllegalStateException if the stream is closed or FFmpeg cannot convert the frame's pixel format
      */
     private byte @NotNull [] convertFramePixels() {
         BytePointer convertedPixels = this.requireBuffer();
+        SwsContext converter = this.scaler;
 
-        if (this.scaler == null) {
-            this.scaler = sws_getContext(this.width, this.height, this.frame.format(),
-                                         this.width, this.height, AV_PIX_FMT_RGBA,
-                                         SWS_POINT, null, null, (DoublePointer) null);
+        if (converter == null) {
+            converter = sws_getContext(this.width, this.height, this.frame.format(),
+                                       this.width, this.height, AV_PIX_FMT_RGBA,
+                                       SWS_POINT, null, null, (DoublePointer) null);
+
+            if (converter == null || converter.isNull()) {
+                throw Exceptions.newIllegalStateException("FFmpeg cannot convert the video pixel format {0}.", this.frame.format());
+            }
+
+            this.scaler = converter;
         }
 
-        sws_scale(this.scaler, this.frame.data(), this.frame.linesize(), 0, this.height, this.converted.data(), this.converted.linesize());
+        sws_scale(converter, this.frame.data(), this.frame.linesize(), 0, this.height, this.converted.data(), this.converted.linesize());
 
         int rowBytes = this.width * RGBA_BYTES;
         int stride = this.converted.linesize(0);

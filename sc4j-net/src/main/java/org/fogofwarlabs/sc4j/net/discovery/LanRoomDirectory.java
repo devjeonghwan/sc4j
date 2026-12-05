@@ -73,14 +73,22 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
     private static final long ROOM_NUMBER = 0L;
 
     /**
-     * Holds the room a directory publishes, which it answers the queries with.
+     * Holds the room a directory publishes and its encoded answer, which the directory answers the queries with.
      */
-    private static final class LanPublishedRoom implements PublishedRoom {
+    private final class LanPublishedRoom implements PublishedRoom {
         private @NotNull RoomDescription description;
+        private byte @NotNull [] answer;
         private boolean withdrawn;
 
+        /**
+         * Creates a {@link LanPublishedRoom} instance.
+         *
+         * @param description the room's description
+         * @throws IllegalArgumentException if the description does not fit one discovery datagram
+         */
         private LanPublishedRoom(@NotNull RoomDescription description) {
             this.description = description;
+            this.answer      = LanRoomDirectory.this.encodeRoom(description);
             this.withdrawn   = false;
         }
 
@@ -106,7 +114,8 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
          * the new description from its next poll on.
          *
          * @param description the new description
-         * @throws IllegalStateException if the room was withdrawn
+         * @throws IllegalArgumentException if the description does not fit one discovery datagram
+         * @throws IllegalStateException    if the room was withdrawn
          */
         @Override
         public void update(@NotNull RoomDescription description) {
@@ -114,7 +123,11 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
                 throw Exceptions.newIllegalStateException("The room {0} was withdrawn.", this.description);
             }
 
-            this.description = description.withPrivate(this.description.isPrivate());
+            RoomDescription changed = description.withPrivate(this.description.isPrivate());
+            byte[] changedAnswer = LanRoomDirectory.this.encodeRoom(changed);
+
+            this.description = changed;
+            this.answer      = changedAnswer;
         }
 
         /**
@@ -289,7 +302,8 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
      * @param description the room's description; its privacy follows from the password
      * @param password    the password a joiner must give, empty for a public room
      * @return the published room
-     * @throws IllegalStateException if the directory publishes a room already or is closed
+     * @throws IllegalArgumentException if the description does not fit one discovery datagram
+     * @throws IllegalStateException    if the directory publishes a room already or is closed
      */
     @Override
     public @NotNull PublishedRoom publish(@NotNull RoomDescription description, @NotNull String password) {
@@ -414,7 +428,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         LanPublishedRoom published = this.room;
 
         if (type == QUERY_TYPE && published != null && !published.isWithdrawn()) {
-            this.link.send(ByteBuffer.wrap(this.encodeRoom(published.getDescription())), source);
+            this.link.send(ByteBuffer.wrap(published.answer), source);
         } else if (type == ROOM_TYPE && !this.searches.isEmpty()) {
             byte[] body = new byte[datagram.remaining()];
 
@@ -430,23 +444,39 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         }
     }
 
-    private byte @NotNull [] encodeRoom(@NotNull RoomDescription description) throws IOException {
+    /**
+     * Encodes the room datagram that answers the queries.
+     *
+     * @param description the room's description
+     * @return the datagram
+     * @throws IllegalArgumentException if a name is too long for its wire form or the datagram is longer than the discovery port carries
+     */
+    private byte @NotNull [] encodeRoom(@NotNull RoomDescription description) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream output = new DataOutputStream(bytes);
         byte[] modData = description.getModData();
 
-        output.writeShort(MAGIC);
-        output.writeByte(PROTOCOL_VERSION);
-        output.writeByte(ROOM_TYPE);
-        this.identity.write(output);
-        output.writeUTF(description.getRoomName());
-        output.writeUTF(description.getHostName());
-        output.writeUTF(description.getMapName());
-        output.writeByte(description.getMemberCount());
-        output.writeByte(description.getCapacity());
-        output.writeByte((description.isStarted() ? STARTED_FLAG : 0) | (description.isPrivate() ? PRIVATE_FLAG : 0));
-        output.writeByte(modData.length);
-        output.write(modData);
+        try {
+            output.writeShort(MAGIC);
+            output.writeByte(PROTOCOL_VERSION);
+            output.writeByte(ROOM_TYPE);
+            this.identity.write(output);
+            output.writeUTF(description.getRoomName());
+            output.writeUTF(description.getHostName());
+            output.writeUTF(description.getMapName());
+            output.writeByte(description.getMemberCount());
+            output.writeByte(description.getCapacity());
+            output.writeByte((description.isStarted() ? STARTED_FLAG : 0) | (description.isPrivate() ? PRIVATE_FLAG : 0));
+            output.writeByte(modData.length);
+            output.write(modData);
+        } catch (IOException exception) {
+            throw Exceptions.newIllegalArgumentException(exception, "A name of the room does not fit the room listing.");
+        }
+
+        if (bytes.size() > this.link.getMaximumDatagramLength()) {
+            throw Exceptions.newIllegalArgumentException("The room takes {0} bytes, more than the {1} of a discovery datagram.",
+                                                         bytes.size(), this.link.getMaximumDatagramLength());
+        }
 
         return bytes.toByteArray();
     }

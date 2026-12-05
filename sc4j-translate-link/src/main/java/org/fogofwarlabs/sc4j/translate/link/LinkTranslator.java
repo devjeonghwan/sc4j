@@ -19,7 +19,8 @@ import java.util.function.Supplier;
  * its whole context. Once the link is closed, and for a request that failed because the link closed, it translates with a local
  * {@link TranslationService}, which it creates on the first such request from its factory, so that the models are loaded in the runtime only
  * without a launcher; without a factory those requests answer {@link TranslationStatus#UNAVAILABLE}. A request that the launcher answers
- * with a failure while the link is open, or whose answer cannot be read, answers {@link TranslationStatus#UNAVAILABLE} too.
+ * with a failure while the link is open, whose answer cannot be read, or that the local service cannot translate, answers
+ * {@link TranslationStatus#UNAVAILABLE} too.
  */
 public final class LinkTranslator implements Translator, AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(LinkTranslator.class);
@@ -63,11 +64,13 @@ public final class LinkTranslator implements Translator, AutoCloseable {
      */
     @Override
     public @NotNull CompletableFuture<@NotNull Translation> translate(@NotNull TranslationRequest request) {
-        if (this.link.isClosed()) {
-            return this.translateLocally(request);
-        }
-
         CompletableFuture<Translation> answer = new CompletableFuture<>();
+
+        if (this.link.isClosed()) {
+            this.completeLocally(request, answer);
+
+            return answer;
+        }
 
         this.link.request(TranslationLinkService.SERVICE_NAME, TranslationCodecUtils.encodeRequest(request)).whenComplete((payload, failure) -> {
             if (failure == null) {
@@ -78,7 +81,7 @@ public final class LinkTranslator implements Translator, AutoCloseable {
                     answer.complete(Translation.untranslated(request.getText(), null, TranslationStatus.UNAVAILABLE));
                 }
             } else if (this.link.isClosed()) {
-                this.translateLocally(request).thenAccept(answer::complete);
+                this.completeLocally(request, answer);
             } else {
                 LOGGER.warning("TRANSLATION: the launcher failed a request: {0}", failure.getMessage());
                 answer.complete(Translation.untranslated(request.getText(), null, TranslationStatus.UNAVAILABLE));
@@ -86,6 +89,32 @@ public final class LinkTranslator implements Translator, AutoCloseable {
         });
 
         return answer;
+    }
+
+    /**
+     * Completes the answer of a request made after the link closed or that the closing link failed: with the local translation, or with
+     * {@link TranslationStatus#UNAVAILABLE} if the local service cannot be created or fails the request.
+     *
+     * @param request the request
+     * @param answer  the future of the translation that the caller holds
+     */
+    private void completeLocally(@NotNull TranslationRequest request, @NotNull CompletableFuture<@NotNull Translation> answer) {
+        CompletableFuture<Translation> pending;
+
+        try {
+            pending = this.translateLocally(request);
+        } catch (RuntimeException exception) {
+            pending = CompletableFuture.failedFuture(exception);
+        }
+
+        pending.whenComplete((translation, failure) -> {
+            if (failure == null) {
+                answer.complete(translation);
+            } else {
+                LOGGER.warning("TRANSLATION: the local service failed a request: {0}", failure.getMessage());
+                answer.complete(Translation.untranslated(request.getText(), null, TranslationStatus.UNAVAILABLE));
+            }
+        });
     }
 
     private @NotNull CompletableFuture<@NotNull Translation> translateLocally(@NotNull TranslationRequest request) {

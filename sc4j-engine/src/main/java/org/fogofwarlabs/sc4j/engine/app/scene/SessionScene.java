@@ -394,7 +394,12 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases the screen, the world and the game menu.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases the screen, the world and the game menu.
      */
     @Override
     public void close() {

@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Plays a community session by hand for the channel chat: it records the lines said, the whispers sent and the commands' effects, and lets
@@ -18,6 +19,11 @@ public final class RecordingCommunitySession implements CommunitySession {
      * The time stamp of every line and whisper.
      */
     private static final long TIMESTAMP_MILLISECONDS = 0L;
+
+    /**
+     * A run of white space in a channel name, which joining replaces by one space.
+     */
+    private static final @NotNull Pattern WHITE_SPACE = Pattern.compile("\\s+");
 
     /**
      * Records a joined channel: its members, its lines and what this session said in it.
@@ -358,24 +364,28 @@ public final class RecordingCommunitySession implements CommunitySession {
     /**
      * Joins a channel, or returns the channel the session already takes part in under that name (names that differ in case or white space
      * only are one channel).
+     * <p>
+     * A new channel takes the name without the white space at its ends and with every run of white space inside replaced by one space.
      *
      * @param name the channel name, at most 32 UTF-8 bytes
      * @return the channel
-     * @throws IllegalArgumentException if the name is empty
+     * @throws IllegalArgumentException if the name is empty or only white space
      */
     @Override
     public @NotNull ChatChannel joinChannel(@NotNull String name) {
-        if (name.isEmpty()) {
+        String cleaned = WHITE_SPACE.matcher(name.strip()).replaceAll(" ");
+
+        if (cleaned.isEmpty()) {
             throw Exceptions.newIllegalArgumentException("A channel name is not empty");
         }
 
         for (Channel channel : this.channels) {
-            if (channel.getName().toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {
+            if (channel.getName().toLowerCase(Locale.ROOT).equals(cleaned.toLowerCase(Locale.ROOT))) {
                 return channel;
             }
         }
 
-        Channel joined = new Channel(name);
+        Channel joined = new Channel(cleaned);
         Consumer<Channel> setup = this.channelSetup;
 
         this.channels.add(joined);

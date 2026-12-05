@@ -347,7 +347,8 @@ public final class GameFileListScene implements ClientScene {
 
 
     /**
-     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Lists the stored games and selects the first, the newest.
      *
@@ -453,7 +454,12 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. The dialog holds nothing to release.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * The dialog holds nothing to release.
      */
     @Override
     public void close() {

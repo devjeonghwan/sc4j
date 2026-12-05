@@ -15,7 +15,8 @@ import java.util.Arrays;
 /**
  * Tests state snapshots of an engine-only skirmish game (the engine default systems and pools, two computer players): a snapshot restored into
  * another game of the same definition, even one that already ran with another seed, reaches the captured game's state hash in every later
- * tick, and a snapshot whose wire form is cut short or whose values were changed is refused.
+ * tick, a snapshot whose wire form is cut short or whose values were changed is refused, and the wire form reads back from an input that reports
+ * no available bytes.
  */
 final class StateSnapshotTest {
     private static final int SNAPSHOT_TICK = 900;
@@ -97,5 +98,20 @@ final class StateSnapshotTest {
 
         Assertions.assertThrows(IOException.class, () -> readWireForm(Arrays.copyOf(contents, contents.length - 1)));
         Assertions.assertThrows(IOException.class, () -> changedSnapshot.restore(target));
+    }
+
+    @Test
+    void read_should_read_a_snapshot_from_an_input_that_reports_no_available_bytes() throws IOException {
+        Game captured = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
+        byte[] contents = writeWireForm(StateSnapshot.capture(captured));
+        InputStream unbuffered = new FilterInputStream(new ByteArrayInputStream(contents)) {
+            @Override
+            public int available() {
+                return 0;
+            }
+        };
+        StateSnapshot read = StateSnapshot.read(new DataInputStream(unbuffered));
+
+        Assertions.assertArrayEquals(contents, writeWireForm(read));
     }
 }

@@ -3,12 +3,14 @@ package org.fogofwarlabs.sc4j.engine.client.render.image;
 import org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage;
 import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
 import org.fogofwarlabs.sc4j.engine.client.render.ShaderSource;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the software device creates shader programs only of the languages its capabilities list.
+ * Tests that the software device creates shader programs and textures only of the languages and formats its capabilities list.
  */
 final class ImageGraphicsDeviceTest {
     private static final int SIZE = 1;
@@ -31,5 +33,21 @@ final class ImageGraphicsDeviceTest {
 
         Assertions.assertTrue(device.getCapabilities().getShaderLanguages().contains(ShaderLanguage.GLSL_330));
         Assertions.assertThrows(IllegalArgumentException.class, () -> device.createShaderProgram(NAME, unlisted));
+    }
+
+    @Test
+    void create_texture_should_take_only_the_listed_formats() {
+        ImageGraphicsDevice device = new ImageGraphicsDevice(SIZE, SIZE);
+
+        for (TextureFormat format : TextureFormat.values()) {
+            if (device.getCapabilities().isSupported(format)) {
+                try (ImageTexture texture = device.createTexture(SIZE, SIZE, format, TextureSampling.NEAREST)) {
+                    Assertions.assertEquals(format, texture.getFormat());
+                }
+            } else {
+                Assertions.assertThrows(IllegalArgumentException.class, () -> device.createTexture(SIZE, SIZE, format, TextureSampling.NEAREST),
+                                        format.name());
+            }
+        }
     }
 }

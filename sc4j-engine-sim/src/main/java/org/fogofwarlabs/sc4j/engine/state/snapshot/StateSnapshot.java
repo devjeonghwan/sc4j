@@ -48,13 +48,15 @@ public final class StateSnapshot {
         long stateHash = input.readLong();
         int length = input.readInt();
 
-        if (length < 0 || length > input.available()) {
-            throw Exceptions.newIOException("Invalid state snapshot length {0}; {1} bytes follow.", length, input.available());
+        if (length < 0) {
+            throw Exceptions.newIOException("Invalid state snapshot length: {0}", length);
         }
 
-        byte[] values = new byte[length];
+        byte[] values = input.readNBytes(length);
 
-        input.readFully(values);
+        if (values.length != length) {
+            throw Exceptions.newIOException("The state snapshot of {0} bytes ends after {1} bytes.", length, values.length);
+        }
 
         return new StateSnapshot(tick, stateHash, values);
     }

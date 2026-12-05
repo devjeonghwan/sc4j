@@ -59,4 +59,19 @@ final class ViewScrollModelTest {
 
         Assertions.assertEquals(MINIMUM_THUMB, model.getThumbLength(TRACK, MINIMUM_THUMB), "a short thumb keeps its minimum length");
     }
+
+    @Test
+    void drag_thumb_should_keep_the_offset_when_the_content_fits_the_view() {
+        ViewScrollModel model = new ViewScrollModel();
+
+        Assertions.assertEquals(TRACK, model.getThumbLength(TRACK, MINIMUM_THUMB), "without content the thumb fills the track");
+
+        model.dragThumb(30, TRACK, MINIMUM_THUMB);
+
+        Assertions.assertEquals(0, model.getOffset());
+
+        model.setContent(CONTENT, VIEW);
+
+        Assertions.assertEquals(CONTENT - VIEW, model.getOffset(), "the view still follows the end");
+    }
 }

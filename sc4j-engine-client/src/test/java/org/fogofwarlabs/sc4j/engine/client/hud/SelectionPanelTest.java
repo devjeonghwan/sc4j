@@ -26,7 +26,6 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -153,7 +152,6 @@ final class SelectionPanelTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         UnitType spearmanType = findSpearmanType(game);
 
         Assertions.assertNotNull(player);
@@ -194,7 +192,6 @@ final class SelectionPanelTest {
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         StandardHarvestSystem harvest = (StandardHarvestSystem) game.getSystem(HarvestSystem.KEY);
 
         Assertions.assertNotNull(player);
@@ -266,7 +263,6 @@ final class SelectionPanelTest {
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         UnitType spearmanType = findSpearmanType(game);
 
         Assertions.assertNotNull(player);
@@ -305,7 +301,6 @@ final class SelectionPanelTest {
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         OrderTexts texts = new OrderTexts();
         List<Unit> group = new ArrayList<>();
@@ -358,7 +353,6 @@ final class SelectionPanelTest {
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, WIDE_PANEL_WIDTH);
@@ -420,7 +414,6 @@ final class SelectionPanelTest {
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         List<Unit> group = new ArrayList<>();
 
@@ -489,7 +482,6 @@ final class SelectionPanelTest {
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         OrderedSelection selection = new OrderedSelection(GROUP_SIZE);
         RecordingFont font = new RecordingFont();
         SelectionPanel panel = createPanel(skirmish.getView(), selection, font, NARROW_PANEL_WIDTH);

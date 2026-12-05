@@ -578,8 +578,8 @@ public final class ChannelChat implements CommunityListener {
     }
 
     /**
-     * Joins a channel and makes it the current one; a chat that does not keep channels leaves the previous current one. A refused name or
-     * the channel limit is logged as an error.
+     * Joins a channel and makes it the current one; a chat that does not keep channels leaves the previous current one. A channel the chat
+     * is in already is only selected ({@link #selectChannel}). A refused name or the channel limit is logged as an error.
      *
      * @param name the channel name
      */
@@ -605,13 +605,13 @@ public final class ChannelChat implements CommunityListener {
             return;
         }
 
-        if (this.keepChannels && this.channels.contains(joined)) {
+        if (this.channels.contains(joined)) {
             this.selectChannel(joined.getName());
 
             return;
         }
 
-        if (!this.keepChannels && previous != null && previous != joined) {
+        if (!this.keepChannels && previous != null) {
             previous.leave();
             this.channels.remove(previous);
         }

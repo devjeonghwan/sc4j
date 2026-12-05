@@ -471,7 +471,6 @@ final class UiLayerTest {
     @Test
     void lists_combo_boxes_and_scroll_bars_select_and_set_values() {
         UiLayer dialog = createDialog(false);
-        Recorder listener = new Recorder(dialog);
         ListBox list = (ListBox) requireControl(dialog, LIST);
         ComboBox combo = (ComboBox) requireControl(dialog, COMBO);
         ScrollBar slider = (ScrollBar) requireControl(dialog, SLIDER);
@@ -505,7 +504,10 @@ final class UiLayerTest {
         dialog.pressAt(5, 125);
         dialog.drag(80, 125);
 
-        Assertions.assertEquals(SLIDER, dialog.release(80, 125).getId());
+        Widget released = dialog.release(80, 125);
+
+        Assertions.assertNotNull(released);
+        Assertions.assertEquals(SLIDER, released.getId());
         Assertions.assertEquals(9, slider.getValue(), "the dragged thumb: 11 * 75 / 90");
         Assertions.assertEquals(SLIDER, click(dialog, 30, 125));
         Assertions.assertEquals(6, slider.getValue(), "a press before the thumb pages back");

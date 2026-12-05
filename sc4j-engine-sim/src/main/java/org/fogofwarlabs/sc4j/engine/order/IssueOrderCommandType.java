@@ -99,7 +99,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      * @param target    what the order is aimed at
      * @param queued    whether the order is queued after the unit's orders
      * @return the created {@link IssueOrderCommand} instance
-     * @throws IllegalArgumentException if the target carries an operand that is not registered in the game content
+     * @throws IllegalArgumentException if the order type, or an operand the target carries, is not registered in the game content
      */
     public @NotNull IssueOrderCommand create(@NotNull Game game, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
                                              boolean queued) {
@@ -107,6 +107,11 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         Unit targetUnit = target.getUnit();
         EntityRef<Unit> targetRef = targetUnit != null ? units.createRef(targetUnit) : null;
         boolean point = target.hasPoint();
+        int orderTypeIndex = game.getContent().getTable(OrderType.KIND).indexOf(orderType);
+
+        if (orderTypeIndex == TypeRegistry.NO_INDEX) {
+            throw Exceptions.newIllegalArgumentException("The order type {0} is not registered in the game content.", orderType);
+        }
 
         ContentType operand = target.getOperand();
         int operandKindIndex = TypeRegistry.NO_INDEX;
@@ -126,7 +131,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
             operandIndex     = typeIndex;
         }
 
-        return new IssueOrderCommand(units.createRef(unit), game.getContent().getTable(OrderType.KIND).indexOf(orderType),
+        return new IssueOrderCommand(units.createRef(unit), orderTypeIndex,
                                      point, point ? target.getX() : 0, point ? target.getY() : 0, targetRef,
                                      operandKindIndex, operandIndex,
                                      queued);
@@ -205,7 +210,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         TypeRegistry<OrderType> orderTypes = definition.getTypes(OrderType.KIND);
         Unit unit = units.resolve(command.getUnit());
 
-        if (unit == null || command.getOrderTypeIndex() >= orderTypes.getCount()) {
+        if (unit == null || command.getOrderTypeIndex() < 0 || command.getOrderTypeIndex() >= orderTypes.getCount()) {
             return;
         }
 
@@ -214,13 +219,13 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
         if (command.hasOperand()) {
             List<ContentKind<?>> kinds = definition.getKinds();
 
-            if (command.getOperandKindIndex() >= kinds.size()) {
+            if (command.getOperandKindIndex() < 0 || command.getOperandKindIndex() >= kinds.size()) {
                 return;
             }
 
             TypeRegistry<?> operands = definition.getTypes(kinds.get(command.getOperandKindIndex()));
 
-            if (command.getOperandIndex() >= operands.getCount()) {
+            if (command.getOperandIndex() < 0 || command.getOperandIndex() >= operands.getCount()) {
                 return;
             }
 

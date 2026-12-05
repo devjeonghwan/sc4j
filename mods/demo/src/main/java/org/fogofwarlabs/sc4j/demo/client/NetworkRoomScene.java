@@ -287,7 +287,12 @@ public final class NetworkRoomScene extends DemoMenuScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. The room closes unless its game started; the network game took the room.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * The room closes unless its game started; the network game took the room.
      */
     @Override
     public void close() {

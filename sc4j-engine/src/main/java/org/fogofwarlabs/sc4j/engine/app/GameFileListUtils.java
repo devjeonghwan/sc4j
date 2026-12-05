@@ -14,8 +14,9 @@ import java.util.stream.Stream;
 
 /**
  * Lists the stored games of a folder through a mod's registered formats of one kind: the replays its replay formats read, or the saved games
- * its save formats read. A file that no format recognizes or whose header cannot be read is left out (and logged); a missing folder lists
- * nothing. The entries are sorted newest first (by the time the file was last written), files of the same time by name.
+ * its save formats read. A file that no format recognizes is left out; a file that cannot be read or whose header cannot be read is left out
+ * and logged; a missing folder lists nothing. The entries are sorted newest first (by the time the file was last written), files of the same
+ * time by name.
  */
 public final class GameFileListUtils {
     private static final @NotNull Logger LOGGER = Logger.of(GameFileListUtils.class);
@@ -37,14 +38,14 @@ public final class GameFileListUtils {
         List<GameFileEntry> entries = new ArrayList<>();
 
         for (Path file : listFiles(folder)) {
-            byte[] contents = Files.readAllBytes(file);
-            GameFileFormat<?> format = GameFileFormat.find(formats, contents);
-
-            if (format == null) {
-                continue;
-            }
-
             try {
+                byte[] contents = Files.readAllBytes(file);
+                GameFileFormat<?> format = GameFileFormat.find(formats, contents);
+
+                if (format == null) {
+                    continue;
+                }
+
                 entries.add(new GameFileEntry(file, format.getName(), Files.getLastModifiedTime(file).toInstant(), format.readSummary(contents)));
             } catch (IOException exception) {
                 LOGGER.warning("GAME FILE SKIPPED: {0} ({1})", file, exception.getMessage());

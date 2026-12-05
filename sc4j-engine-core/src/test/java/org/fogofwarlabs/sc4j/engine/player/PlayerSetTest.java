@@ -47,7 +47,7 @@ final class PlayerSetTest {
 
         Assertions.assertEquals(PlayerSet.of(PLAYER_COUNT, new Player(0), new Player(1), new Player(HIGH_INDEX)), union);
         Assertions.assertEquals(second, union.without(new Player(0)).without(new Player(HIGH_INDEX)));
-        Assertions.assertEquals(PlayerSet.all(PLAYER_COUNT).getSize(), PLAYER_COUNT);
+        Assertions.assertEquals(PLAYER_COUNT, PlayerSet.all(PLAYER_COUNT).getSize());
         Assertions.assertNotEquals(PlayerSet.none(PLAYER_COUNT), PlayerSet.none(PLAYER_COUNT - 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> first.union(PlayerSet.none(PLAYER_COUNT - 1)));
     }

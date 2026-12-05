@@ -34,7 +34,6 @@ final class AttackMoveBehaviorTest {
     private static final int WEAPON_RANGE = 32;
     private static final int ACQUISITION_RANGE = 96;
     private static final int FRAME_LIMIT = 1000;
-    private static final int MOUNT_COUNT = 1;
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static void updateOrders(@NotNull Game game) {

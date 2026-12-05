@@ -32,8 +32,8 @@ import java.util.function.Function;
 
 /**
  * Tests the engine order command: its payload reads back into an equal command with the target's operand, executing it issues or queues the
- * order of the issuing player's unit with a request of the command and the operand, and commands for another player's unit, a freed unit, an
- * unknown order type or an unknown operand do nothing.
+ * order of the issuing player's unit with a request of the command and the operand, commands for another player's unit, a freed unit, an
+ * unknown order type or an unknown operand do nothing, and a command for an order type the content lacks is not created.
  */
 final class IssueOrderCommandTypeTest {
     private static final int COMMAND_ID = 3;
@@ -128,6 +128,27 @@ final class IssueOrderCommandTypeTest {
         payload[OPERAND_INDEX_OFFSET] = 1;
 
         Assertions.assertThrows(IOException.class, () -> this.commands.read(new CommandInput(payload)));
+    }
+
+    @Test
+    void create_should_reject_an_order_type_the_game_content_does_not_register() {
+        Game game = this.createGame();
+        Unit unit = this.createUnit(game, 0);
+        OrderType unknown = new OrderType(ContentId.of("test", "unknown"));
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.commands.create(game, unit, unknown, OrderTarget.ofPoint(1, 2), false));
+    }
+
+    @Test
+    void execute_should_ignore_a_negative_order_type_index() {
+        Game game = this.createGame();
+        Unit unit = this.createUnit(game, 0);
+        IssueOrderCommand command = new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), TypeRegistry.NO_INDEX, true, 0, 0, null,
+                                                          TypeRegistry.NO_INDEX, 0, false);
+
+        this.commands.execute(game, game.getPlayer(0), command);
+
+        Assertions.assertNull(game.getSystem(OrderSystem.KEY).getOrderType(unit));
     }
 
     @Test

@@ -20,7 +20,8 @@ import java.util.List;
 /**
  * Shows the engine default game setup, built in code: the map among the mod's maps ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#getMaps()}).
  * Start plays the mod's setup of the map ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#createSetup}) with the person in its first computer slot
- * ({@link #createPersonSetup}) in a {@link StandardGameScene}; back returns to the main menu. The game's seed is the client time of the start.
+ * ({@link #createPersonSetup}) in a {@link StandardGameScene}, and does nothing for a mod without maps; back returns to the main menu. The game's
+ * seed is the client time of the start.
  */
 public final class SkirmishSetupScene implements ClientScene {
     /**
@@ -88,7 +89,8 @@ public final class SkirmishSetupScene implements ClientScene {
 
 
     /**
-     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Lists the maps and binds start and back.
      *
@@ -110,6 +112,11 @@ public final class SkirmishSetupScene implements ClientScene {
 
     private void start(@NotNull SceneClient context) {
         List<MapReference> maps = this.standard.getGames().getMaps();
+
+        if (maps.isEmpty()) {
+            return;
+        }
+
         MapReference map = maps.get(Math.min(MenuLayerUtils.readSelection(this.layer, MAP_LIST), maps.size() - 1));
         GameSetup setup = createPersonSetup(this.standard.getGames().createSetup(map, context.getTime()));
 
@@ -158,7 +165,12 @@ public final class SkirmishSetupScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. The dialog holds nothing to release.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * The dialog holds nothing to release.
      */
     @Override
     public void close() {

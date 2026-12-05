@@ -58,7 +58,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
         this.windowImage  = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         this.capabilities = new GraphicsCapabilities(DESCRIPTION,
                                                      MAXIMUM_TEXTURE_SIZE, MAXIMUM_TEXTURE_SIZE, MAXIMUM_TEXTURE_SIZE, MAXIMUM_COLOR_TARGETS,
-                                                     EnumSet.of(TextureFormat.RGBA8, TextureFormat.R8, TextureFormat.RG8, TextureFormat.RGBA32F),
+                                                     EnumSet.of(TextureFormat.RGBA8, TextureFormat.R8, TextureFormat.RG8),
                                                      Set.of(ShaderLanguage.GLSL_330));
 
         this.windowTarget = new ImageRenderTarget(this, true);
@@ -115,7 +115,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
     public @NotNull ImageTexture createTexture(int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
         this.requireTextureSize(width, height);
 
-        if (format.isCompressed() || format == TextureFormat.RGBA32F) {
+        if (!this.capabilities.isSupported(format)) {
             throw Exceptions.newIllegalArgumentException("The software device does not draw {0} textures.", format);
         }
 

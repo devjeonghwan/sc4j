@@ -101,7 +101,8 @@ public final class ListModel<T> {
     }
 
     /**
-     * Removes an item; a selection past the new end moves to the last item, and an empty list has none.
+     * Removes an item; the selection stays on its item. A removed selected item passes the selection to the next item (the new last item when
+     * it was the last), and an empty list has none. The first shown row stays.
      *
      * @param index the item index
      * @throws IndexOutOfBoundsException if the index is not an item's
@@ -111,6 +112,8 @@ public final class ListModel<T> {
 
         if (this.items.isEmpty()) {
             this.selection = NO_SELECTION;
+        } else if (this.selection > index) {
+            this.selection--;
         } else if (this.selection >= this.items.size()) {
             this.selection = this.items.size() - 1;
         }

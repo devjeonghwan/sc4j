@@ -130,7 +130,7 @@ public final class LevelCost {
      * @param location the location of the value, for diagnostics
      * @param context  resolves the resource kind ids
      * @return the level cost
-     * @throws IOException if the value is not such an object or names a missing resource kind
+     * @throws IOException if the value is not such an object, names a missing resource kind or names one resource kind twice
      */
     public static @NotNull LevelCost readJson(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
         JsonObjectReader object = JsonObjectReader.of(value, location);
@@ -145,7 +145,13 @@ public final class LevelCost {
                 throw Exceptions.newIOException("{0}: expected a level curve, found null.", entryLocation);
             }
 
-            builder.set(context.resolve(ResourceKind.KIND, id, entryLocation), LevelCurve.readJson(curve, entryLocation, context));
+            ResourceKind kind = context.resolve(ResourceKind.KIND, id, entryLocation);
+
+            if (builder.kinds.contains(kind)) {
+                throw Exceptions.newIOException("{0}: the resource kind {1} is named twice.", entryLocation, kind);
+            }
+
+            builder.set(kind, LevelCurve.readJson(curve, entryLocation, context));
         }
 
         return builder.build();

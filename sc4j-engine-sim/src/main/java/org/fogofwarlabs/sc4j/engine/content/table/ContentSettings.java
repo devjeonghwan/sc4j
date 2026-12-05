@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
@@ -48,8 +49,13 @@ public final class ContentSettings {
          * @param property a property of the type's kind
          * @param value    the value, {@code null} only for a property that allows it
          * @return this instance for chaining
+         * @throws IllegalArgumentException if the value is {@code null} and the property does not allow it
          */
         public <T extends ContentType, V> @NotNull Builder set(@NotNull T type, @NotNull TypeProperty<V> property, @Nullable V value) {
+            if (value == null && !property.isNullable()) {
+                throw Exceptions.newIllegalArgumentException("The property {0} has no null value.", property);
+            }
+
             this.settings.add(new Setting<>(NO_PLAYER, type, property, property.copyValue(value)));
 
             return this;
@@ -65,9 +71,14 @@ public final class ContentSettings {
          * @param property    a per-player property of the type's kind
          * @param value       the value, {@code null} only for a property that allows it
          * @return this instance for chaining
+         * @throws IllegalArgumentException if the value is {@code null} and the property does not allow it
          */
         public <T extends ContentType, V> @NotNull Builder setPlayer(int playerIndex, @NotNull T type,
                                                                      @NotNull TypeProperty<V> property, @Nullable V value) {
+            if (value == null && !property.isNullable()) {
+                throw Exceptions.newIllegalArgumentException("The property {0} has no null value.", property);
+            }
+
             this.settings.add(new Setting<>(playerIndex, type, property, property.copyValue(value)));
 
             return this;

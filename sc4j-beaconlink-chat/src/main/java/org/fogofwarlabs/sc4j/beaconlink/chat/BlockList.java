@@ -81,7 +81,8 @@ final class BlockList {
     }
 
     /**
-     * Runs {@code /ignore} or {@code /unignore}: ignores or stops ignoring the named player.
+     * Runs {@code /ignore} or {@code /unignore}: ignores or stops ignoring the named player; an ignored player stops being the whisper
+     * target.
      *
      * @param name    the typed text after the command
      * @param ignored {@code true} to ignore the player, {@code false} to stop ignoring
@@ -104,6 +105,10 @@ final class BlockList {
         }
 
         if (ignored) {
+            if (player.getPlayer().equals(this.whispers.getTarget())) {
+                this.whispers.setTarget(null);
+            }
+
             this.community.ignore(player.getPlayer());
         } else {
             this.community.unignore(player.getPlayer());

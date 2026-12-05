@@ -9,13 +9,16 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the FFmpeg video decoder on small WebM clips: size, frame period, frames in order with their alpha, every column of a frame whose
- * width is not a multiple of eight, looping, timed playback, the audio track, streams opened and closed repeatedly or open at once, and
- * whole-clip decoding.
+ * Tests the FFmpeg video decoder on small clips: size, frame period, frames in order with their alpha, every column of a frame whose width
+ * is not a multiple of eight, looping, timed playback, the audio track and its conversion from {@code 32}-bit samples, streams opened and
+ * closed repeatedly or open at once, and whole-clip decoding.
  */
 final class FfmpegVideoDecoderTest {
     private static final @NotNull FfmpegVideoDecoder DECODER = new FfmpegVideoDecoder();
@@ -34,6 +37,8 @@ final class FfmpegVideoDecoderTest {
     private static final long BETWEEN_FIRST_FRAMES = 50;
     private static final long PAST_LAST_FRAME = 250;
     private static final long AUDIO_END = 300;
+
+    private static final int STEREO = 2;
 
     /**
      * The streams of the lifetime checks: repeated open and close, and open at once.
@@ -153,6 +158,24 @@ final class FfmpegVideoDecoderTest {
             Assertions.assertTrue(samples.length > 0);
             Assertions.assertEquals(0, samples.length % Short.BYTES);
             Assertions.assertEquals(0, stream.readAudio(AUDIO_END).length);
+        }
+    }
+
+    @Test
+    void read_audio_should_convert_32_bit_samples_to_16_bit() throws IOException {
+        try (VideoStream stream = DECODER.open(VideoTestResources.readFlacClip(), true)) {
+            Assertions.assertEquals(STEREO, stream.getAudioChannels());
+
+            ShortBuffer samples = ByteBuffer.wrap(stream.readAudio(AUDIO_END)).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+
+            Assertions.assertTrue(samples.remaining() > 0);
+            Assertions.assertEquals(0, samples.remaining() % STEREO);
+
+            for (int index = 0; index < samples.remaining(); index++) {
+                int expected = index % STEREO == 0 ? VideoTestResources.FLAC_CLIP_LEFT_SAMPLE : VideoTestResources.FLAC_CLIP_RIGHT_SAMPLE;
+
+                Assertions.assertEquals(expected, samples.get(index), "sample " + index);
+            }
         }
     }
 

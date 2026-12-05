@@ -41,8 +41,8 @@ final class HostModRegistration implements ModRegistration {
     private @Nullable ClientFactory client;
     private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
     private ModPlaybackGames.@Nullable Factory games;
-    private @NotNull SettingsSchema options;
-    private @NotNull SettingsSchema launchOptions;
+    private @Nullable SettingsSchema options;
+    private @Nullable SettingsSchema launchOptions;
     private @NotNull Map<@NotNull String, @NotNull String> launchAliases;
 
     private final @NotNull List<byte @NotNull []> identityData;
@@ -65,8 +65,8 @@ final class HostModRegistration implements ModRegistration {
         this.client        = null;
         this.tasks         = new LinkedHashMap<>();
         this.games         = null;
-        this.options       = SettingsSchema.EMPTY;
-        this.launchOptions = SettingsSchema.EMPTY;
+        this.options       = null;
+        this.launchOptions = null;
         this.launchAliases = Map.of();
 
         this.identityData     = new ArrayList<>();
@@ -104,14 +104,18 @@ final class HostModRegistration implements ModRegistration {
      * @return the registered schema of the in-game options, empty when the mod registered none
      */
     @NotNull SettingsSchema getOptions() {
-        return this.options;
+        SettingsSchema current = this.options;
+
+        return current != null ? current : SettingsSchema.EMPTY;
     }
 
     /**
      * @return the registered schema of the client's launch options, empty when the mod registered none
      */
     @NotNull SettingsSchema getLaunchOptions() {
-        return this.launchOptions;
+        SettingsSchema current = this.launchOptions;
+
+        return current != null ? current : SettingsSchema.EMPTY;
     }
 
     /**
@@ -245,7 +249,7 @@ final class HostModRegistration implements ModRegistration {
     public void registerOptions(@NotNull SettingsSchema options) {
         this.requireOpen();
 
-        if (!this.options.getDefinitions().isEmpty()) {
+        if (this.options != null) {
             throw Exceptions.newIllegalStateException("The mod already registered its options.");
         }
 
@@ -269,7 +273,7 @@ final class HostModRegistration implements ModRegistration {
     public void registerLaunchOptions(@NotNull SettingsSchema options, @NotNull Map<@NotNull String, @NotNull String> aliases) {
         this.requireOpen();
 
-        if (!this.launchOptions.getDefinitions().isEmpty()) {
+        if (this.launchOptions != null) {
             throw Exceptions.newIllegalStateException("The mod already registered its launch options.");
         }
 

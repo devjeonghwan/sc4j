@@ -321,10 +321,11 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      */
     @Override
     public boolean play(@NotNull Entity entity, @NotNull AnimationKind kind) {
+        AnimationInterpreter attachedInterpreter = this.requireInterpreter();
         VisualState state = this.requireVisuals(entity);
         AnimationSet set = this.findAnimationSet(state.getVisualType(entity));
 
-        return set != null && this.requireInterpreter().start(state, entity, set, kind);
+        return set != null && attachedInterpreter.start(state, entity, set, kind);
     }
 
     /**

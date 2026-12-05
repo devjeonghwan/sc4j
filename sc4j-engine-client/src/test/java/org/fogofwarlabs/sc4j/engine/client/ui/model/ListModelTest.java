@@ -64,7 +64,7 @@ final class ListModelTest {
         Assertions.assertEquals("row 4", model.getItem(model.getSelection()));
 
         model.select(ITEMS, VISIBLE_ROWS);
-        model.removeItem(0);
+        model.removeItem(ITEMS);
 
         Assertions.assertEquals(ITEMS - 1, model.getSelection(), "a selection past the end moves to the last row");
 
@@ -77,6 +77,21 @@ final class ListModelTest {
         model.removeItem(0);
 
         Assertions.assertEquals(ListModel.NO_SELECTION, model.getSelection());
+    }
+
+    @Test
+    void remove_item_should_keep_the_selection_on_its_item_when_an_earlier_item_is_removed() {
+        ListModel<String> model = createModel();
+
+        model.select(4, VISIBLE_ROWS);
+        model.removeItem(1);
+
+        Assertions.assertEquals(3, model.getSelection());
+        Assertions.assertEquals("row 4", model.getItem(model.getSelection()));
+
+        model.removeItem(model.getSelection());
+
+        Assertions.assertEquals("row 5", model.getItem(model.getSelection()), "a removed selected item passes the selection to the next item");
     }
 
     @Test

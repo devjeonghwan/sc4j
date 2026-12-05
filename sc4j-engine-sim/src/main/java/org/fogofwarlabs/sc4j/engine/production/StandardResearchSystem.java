@@ -36,13 +36,17 @@ import org.jetbrains.annotations.Nullable;
  *        .addTickPhase(ResearchSystem.KEY);
  *}
  * <p>
- * A research starts ({@link #checkResearch}, {@link #checkUpgrade}) when the producer has an owner, is complete and researches nothing, the game's
- * requirement system allows {@link RequirementAction#RESEARCH_TECH} or {@link RequirementAction#RESEARCH_UPGRADE} for the owner and the producer
- * (the actions' own conditions: a tech not researched yet, an upgrade below the player's maximum level), and the owner can pay the tech's cost or
- * the upgrade's cost of the next level ({@link UpgradeProperties#COST}), which is spent at once. The checks and the payment are the game's
- * {@link ProductionRules}. A research takes the tech's research time or the upgrade's time of the next level ({@link UpgradeProperties#TIME}), at
- * least one tick; a finished tech is researched for the owner, a finished upgrade one level higher. Cancelling a research refunds the refund share
- * of its cost ({@link #StandardResearchSystem(int)}, the whole cost by default).
+ * A research starts ({@link #checkResearch}, {@link #checkUpgrade}) when the producer has an owner, is complete and researches nothing, no other
+ * producer of the owner researches the same tech or upgrade ({@link ActionVerdict#BUSY}), the game's requirement system allows
+ * {@link RequirementAction#RESEARCH_TECH} or {@link RequirementAction#RESEARCH_UPGRADE} for the owner and the producer (the actions' own
+ * conditions: a tech not researched yet, an upgrade below the player's maximum level), and the owner can pay the tech's cost or the upgrade's cost
+ * of the next level ({@link UpgradeProperties#COST}), which is spent at once. The checks and the payment are the game's {@link ProductionRules}.
+ * The producer keeps the level an upgrade researches: its time ({@link UpgradeProperties#TIME}), its refund and the level it finishes at are those
+ * of that level, whatever the owner's level does meanwhile; an upgrade research without a kept level, such as one written to the public columns,
+ * researches the owner's next level. A research takes the tech's research time or the upgrade's time of its level, at least one tick; a finished
+ * tech is researched for the owner, a finished upgrade raises the owner's level to its level unless the owner has that level already or the
+ * level is above the owner's maximum level. Cancelling a research refunds the refund share of its cost ({@link #StandardResearchSystem(int)}, the
+ * whole cost by default).
  * <p>
  * The system hears the unit lifecycle ({@link UnitLifecycleListener}): a producer that leaves the game loses its research and its spent cost.
  * <p>
@@ -63,6 +67,10 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
      */
     public static final @NotNull ColumnKey<IntColumn> RESEARCH_REMAINING_TIME = ColumnKey.ofInt("production.research-remaining-time", 0,
                                                                                                 ColumnReset.ON_ALLOCATE);
+    /**
+     * The unit column holding the upgrade level a producer researches, {@code 0} for none.
+     */
+    private static final @NotNull ColumnKey<IntColumn> RESEARCH_LEVEL = ColumnKey.ofInt("production.research-level", 0, ColumnReset.ON_ALLOCATE);
 
     /**
      * The smallest number of ticks a research takes.
@@ -73,7 +81,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
      */
     private static final int PERCENT = 100;
     /**
-     * The column value of no tech or upgrade.
+     * The column value of no tech, upgrade or upgrade level.
      */
     private static final int NONE = 0;
 
@@ -94,6 +102,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     private @Nullable EntityPool<Unit> units;
     private @Nullable IntColumn researchTechs;
     private @Nullable IntColumn researchUpgrades;
+    private @Nullable IntColumn researchLevels;
     private @Nullable IntColumn remainingTimes;
 
     /**
@@ -119,6 +128,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         this.units            = null;
         this.researchTechs    = null;
         this.researchUpgrades = null;
+        this.researchLevels   = null;
         this.remainingTimes   = null;
     }
 
@@ -195,7 +205,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
             return this.getResearchTime(tech);
         }
 
-        return upgrade != null && owner != null ? this.getUpgradeTime(upgrade, this.getLevel(owner, upgrade) + 1) : 0;
+        return upgrade != null && owner != null ? this.getUpgradeTime(upgrade, this.getResearchLevel(producer, owner, upgrade)) : 0;
     }
 
     /**
@@ -229,7 +239,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
      * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist; the
      * default declares nothing.
      * <p>
-     * Declares the unit columns of this system: the researched tech, the researched upgrade and the remaining time.
+     * Declares the unit columns of this system: the researched tech, the researched upgrade, its level and the remaining time.
      *
      * @param registrar receives the columns
      */
@@ -237,6 +247,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
         registrar.addColumn(Unit.KIND, RESEARCH_TECH);
         registrar.addColumn(Unit.KIND, RESEARCH_UPGRADE);
+        registrar.addColumn(Unit.KIND, RESEARCH_LEVEL);
         registrar.addColumn(Unit.KIND, RESEARCH_REMAINING_TIME);
     }
 
@@ -259,6 +270,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         this.units            = pool;
         this.researchTechs    = pool.getColumn(RESEARCH_TECH);
         this.researchUpgrades = pool.getColumn(RESEARCH_UPGRADE);
+        this.researchLevels   = pool.getColumn(RESEARCH_LEVEL);
         this.remainingTimes   = pool.getColumn(RESEARCH_REMAINING_TIME);
     }
 
@@ -266,7 +278,8 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
      * Checks whether a producer may start researching a tech now, by the rules {@link #startResearch} applies. The owner of the producer is the
      * player the check is for.
      * <p>
-     * In this order: the producer has an owner, is complete and researches nothing, the requirement, the cost.
+     * In this order: the producer has an owner, is complete and researches nothing, no other producer of the owner researches the tech
+     * ({@link ActionVerdict#BUSY}), the requirement, the cost.
      *
      * @param producer the producing unit
      * @param tech     the tech
@@ -278,6 +291,11 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         ProductionRules attachedRules = requireAttached(this.rules);
         Player owner = producer.getOwner();
         ActionVerdict verdict = this.checkProducer(producer, owner);
+        int techIndex = requireAttached(this.techRegistry).indexOf(tech);
+
+        if (verdict.isAllowed() && owner != null && this.isResearchedBy(owner, requireAttached(this.researchTechs), techIndex)) {
+            verdict = ActionVerdict.BUSY;
+        }
 
         if (verdict.isAllowed() && owner != null) {
             verdict = attachedRules.checkRequirement(RequirementAction.RESEARCH_TECH, tech, owner, producer);
@@ -294,7 +312,8 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
      * Checks whether a producer may start the next level of an upgrade now, by the rules {@link #startUpgrade} applies. The owner of the producer
      * is the player the check is for.
      * <p>
-     * In this order: the producer has an owner, is complete and researches nothing, the requirement, the cost of the next level.
+     * In this order: the producer has an owner, is complete and researches nothing, no other producer of the owner researches the upgrade
+     * ({@link ActionVerdict#BUSY}), the requirement, the cost of the next level.
      *
      * @param producer the producing unit
      * @param upgrade  the upgrade
@@ -306,6 +325,11 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         ProductionRules attachedRules = requireAttached(this.rules);
         Player owner = producer.getOwner();
         ActionVerdict verdict = this.checkProducer(producer, owner);
+        int upgradeIndex = requireAttached(this.upgradeRegistry).indexOf(upgrade);
+
+        if (verdict.isAllowed() && owner != null && this.isResearchedBy(owner, requireAttached(this.researchUpgrades), upgradeIndex)) {
+            verdict = ActionVerdict.BUSY;
+        }
 
         if (verdict.isAllowed() && owner != null) {
             verdict = attachedRules.checkRequirement(RequirementAction.RESEARCH_UPGRADE, upgrade, owner, producer);
@@ -370,6 +394,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         attachedRules.spend(owner, attachedRules.getCost(upgrade, level));
 
         requireAttached(this.researchUpgrades).set(index, requireAttached(this.upgradeRegistry).indexOf(upgrade) + 1);
+        requireAttached(this.researchLevels).set(index, level);
         requireAttached(this.remainingTimes).set(index, this.getUpgradeTime(upgrade, level));
 
         return verdict;
@@ -378,7 +403,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     /**
      * Cancels the research of a producer.
      * <p>
-     * The standard research refunds the refund share of the research's cost.
+     * The standard research refunds the refund share of the research's cost, for an upgrade the cost of the level it researches.
      *
      * @param producer the producing unit
      * @return {@code true} if a research was cancelled, {@code false} if the producer researches nothing
@@ -399,7 +424,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         if (owner != null && tech != null) {
             attachedRules.refund(owner, attachedRules.getCost(tech), this.refundPercent);
         } else if (owner != null && upgrade != null) {
-            attachedRules.refund(owner, attachedRules.getCost(upgrade, this.getLevel(owner, upgrade) + 1), this.refundPercent);
+            attachedRules.refund(owner, attachedRules.getCost(upgrade, this.getResearchLevel(producer, owner, upgrade)), this.refundPercent);
         }
 
         this.clearResearch(producer.getIndex());
@@ -463,8 +488,12 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
             attachedContent.getPlayerTable(TechType.KIND).set(PlayerProperties.TECH_RESEARCHED, owner, tech, true);
         } else if (upgrade != null) {
             PlayerTable<UpgradeType> levels = attachedContent.getPlayerTable(UpgradeType.KIND);
+            int level = this.getResearchLevel(producer, owner, upgrade);
+            boolean reached = levels.get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade) >= level;
 
-            levels.set(PlayerProperties.UPGRADE_LEVEL, owner, upgrade, levels.get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade) + 1);
+            if (!reached && level <= levels.get(PlayerProperties.MAXIMUM_UPGRADE_LEVEL, owner, upgrade)) {
+                levels.set(PlayerProperties.UPGRADE_LEVEL, owner, upgrade, level);
+            }
         }
 
         this.clearResearch(index);
@@ -485,14 +514,43 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
         return this.isResearching(producer) ? ActionVerdict.BUSY : ActionVerdict.ALLOWED;
     }
 
+    /**
+     * Checks whether a producer of a player researches the tech or upgrade of a registry index, read from the research column of its kind.
+     */
+    private boolean isResearchedBy(@NotNull Player owner, @NotNull IntColumn researches, int typeIndex) {
+        if (typeIndex == TypeRegistry.NO_INDEX) {
+            return false;
+        }
+
+        EntityPool<Unit> pool = requireAttached(this.units);
+
+        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+            if (unit.getOwner() == owner && researches.get(unit.getIndex()) == typeIndex + 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void clearResearch(int index) {
         requireAttached(this.researchTechs).set(index, NONE);
         requireAttached(this.researchUpgrades).set(index, NONE);
+        requireAttached(this.researchLevels).set(index, NONE);
         requireAttached(this.remainingTimes).set(index, 0);
     }
 
     private int getLevel(@NotNull Player owner, @NotNull UpgradeType upgrade) {
         return requireAttached(this.content).getPlayerTable(UpgradeType.KIND).get(PlayerProperties.UPGRADE_LEVEL, owner, upgrade);
+    }
+
+    /**
+     * Returns the upgrade level a producer researches: the level kept when its research started, else the owner's next level.
+     */
+    private int getResearchLevel(@NotNull Unit producer, @NotNull Player owner, @NotNull UpgradeType upgrade) {
+        int level = requireAttached(this.researchLevels).get(producer.getIndex());
+
+        return level != NONE ? level : this.getLevel(owner, upgrade) + 1;
     }
 
     private int getResearchTime(@NotNull TechType tech) {

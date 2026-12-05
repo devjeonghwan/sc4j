@@ -121,7 +121,7 @@ public final class ReleaseClient {
     }
 
     /**
-     * Reads a release file; a file without a name or an address is left out.
+     * Reads a release file; a file without a name or an address, or with a size that is not an integer, is left out.
      */
     private static @Nullable ReleaseAsset parseAsset(@Nullable Object value, @NotNull String location) throws ReleaseException {
         String name;

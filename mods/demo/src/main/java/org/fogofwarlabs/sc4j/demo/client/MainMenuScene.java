@@ -213,7 +213,11 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
     }
 
     /**
-     * Closes the scene: releases what it holds. The client closes the main menu when it ends; the demo's shared services close with it.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * <p>
+     * The client closes the main menu when it ends; the demo's shared services close with it.
      */
     @Override
     public void close() {

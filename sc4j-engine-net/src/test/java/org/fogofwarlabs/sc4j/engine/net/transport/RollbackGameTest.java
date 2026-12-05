@@ -52,7 +52,6 @@ final class RollbackGameTest {
 
     private static final int MANY_PEERS = 10;
     private static final int THREE_PEERS = 3;
-    private static final int FOUR_PEERS = 4;
 
     private static final int LEAVE_TICK = 220;
     private static final int LEAVE_REASON = 7;

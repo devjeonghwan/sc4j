@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.net.transfer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Closeable;
@@ -27,8 +28,10 @@ public final class FileTransferSource implements TransferSource, Closeable {
 
         try {
             return new FileTransferSource(channel, channel.size());
-        } catch (RuntimeException exception) {
-            channel.close();
+        } catch (IOException | RuntimeException exception) {
+            IgnoreException.execute(
+                    channel::close
+            );
 
             throw exception;
         }

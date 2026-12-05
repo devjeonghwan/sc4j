@@ -20,14 +20,16 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11C;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the GLFW host on a hidden window: window creation, the frame loop with its frame results, pacing and the close request, the window's
- * input and cursor surface, the window services and a shared context on a loader thread.
+ * Tests the GLFW host on a hidden window: window creation, the frame loop with its frame results, pacing and the close request, the vertical
+ * sync of a window whose context is not current, the window's input and cursor surface, the window services and a shared context on a loader
+ * thread.
  */
 final class GlfwClientHostTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
@@ -161,6 +163,22 @@ final class GlfwClientHostTest {
             }
 
             Assertions.assertEquals(GL11C.GL_NO_ERROR, GL11C.glGetError());
+        }
+    }
+
+    @Test
+    void set_vsync_should_make_the_window_context_current() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+            GlfwHostWindow other = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.getGraphicsDevice();
+            other.getGraphicsDevice();
+            window.setVsync(VsyncMode.OFF);
+
+            Assertions.assertEquals(window.getHandle(), GLFW.glfwGetCurrentContext());
         }
     }
 

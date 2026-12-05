@@ -37,7 +37,6 @@ final class ProjectileLandingTest {
 
     private static final int FRAME_LIMIT = 200;
     private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
-    private static final int MOUNT_COUNT = 1;
 
     private static final @NotNull SplashProfile SPLASH = new SplashProfile.Builder().addRing(SPLASH_RADIUS, SPLASH_PERCENT).build();
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();

@@ -92,7 +92,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
 
 
     /**
-     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Reads the replay, creates its player at the replay's start of a new game in a replay session, and the screen with the replay panel.
      *

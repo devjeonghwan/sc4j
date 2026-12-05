@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.property;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
@@ -12,6 +13,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Declares an amount of every resource kind, such as the cost of a unit type. A row of the column holds one amount per resource kind of the
@@ -96,17 +99,25 @@ public final class CostProperty extends TypeProperty<ResourceCost> {
      * @param location the location of the value, for diagnostics
      * @param context  resolves the resource kind ids
      * @return the cost
-     * @throws IOException if the value is not such an object or names a missing resource kind
+     * @throws IOException if the value is not such an object, names a missing resource kind or names one resource kind twice
      */
     @Override
     public @NotNull ResourceCost readJson(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
         JsonObjectReader amounts = JsonObjectReader.of(value, location);
         ResourceCost.Builder builder = new ResourceCost.Builder();
+        List<ResourceKind> namedKinds = new ArrayList<>();
 
         for (Object name : amounts.getNames()) {
-            String kind = String.valueOf(name);
+            String id = String.valueOf(name);
+            String entryLocation = amounts.getLocation(id);
+            ResourceKind kind = context.resolve(ResourceKind.KIND, id, entryLocation);
 
-            builder.add(context.resolve(ResourceKind.KIND, kind, amounts.getLocation(kind)), amounts.getInt(kind));
+            if (namedKinds.contains(kind)) {
+                throw Exceptions.newIOException("{0}: the resource kind {1} is named twice.", entryLocation, kind);
+            }
+
+            namedKinds.add(kind);
+            builder.add(kind, amounts.getInt(id));
         }
 
         return builder.build();

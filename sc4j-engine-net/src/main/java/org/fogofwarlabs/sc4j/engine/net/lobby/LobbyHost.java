@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -44,7 +45,9 @@ import java.util.List;
  * out the machines that did not take part in the lobby, not those that see its traffic.
  * <p>
  * A host may publish its room in a {@link RoomDirectory} ({@link #publish}): the host keeps the published description up to date with the room
- * and withdraws it at the start, and polls the directory, which makes the joiners reachable.
+ * and withdraws it at the start, and polls the directory, which makes the joiners reachable. The host refuses a {@link RoomChange} that changes
+ * the room's description to one the directory does not take ({@link PublishedRoom#update}); when a member joins or leaves and the directory does
+ * not take the new description, it keeps listing the last one it took.
  * <p>
  * Wire format, every message framed on a {@link ReliableStream} ({@link MessageFraming}), big-endian, starting with its type (one byte); rooms,
  * changes, maps, factions and options as {@link LobbyCodec} writes them:
@@ -74,6 +77,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * The peer number of the host.
      */
     public static final int HOST_PEER_NUMBER = 0;
+
+    private static final @NotNull Logger LOGGER = Logger.of(LobbyHost.class);
 
     /**
      * Holds the host's side of one guest connection: the guest's participant once it was welcomed.
@@ -113,6 +118,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     private @Nullable RoomDirectory<A> directory;
     private @Nullable PublishedRoom published;
     private @NotNull String roomName;
+    private @Nullable RoomDescription refusedDescription;
 
     private boolean closed;
 
@@ -130,7 +136,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @param hostName   the host's name
      * @param password   the password a guest must give, empty for a public room
      * @throws IOException              if the room's map cannot be read
-     * @throws IllegalArgumentException if the room has members or this machine does not have its map
+     * @throws IllegalArgumentException if the room has members or more than {@code 255} slots, or this machine does not have its map
      * @throws IllegalStateException    if the network's lobby or transfer port is open already
      */
     public LobbyHost(@NotNull GameNetwork<A> network, @NotNull NetworkClock clock,
@@ -139,6 +145,11 @@ public final class LobbyHost<A> implements GameLobby<A> {
                      @NotNull String hostName, @NotNull String password) throws IOException {
         if (!room.getMembers().isEmpty() || !maps.hasMap(room.getMap())) {
             throw Exceptions.newIllegalArgumentException("A room opens without members on a map of this machine: {0}", room);
+        }
+
+        if (room.getSlots().size() > LobbyCodec.MAXIMUM_SLOT_COUNT) {
+            throw Exceptions.newIllegalArgumentException("A room has at most {0} slots, not {1}.",
+                                                         LobbyCodec.MAXIMUM_SLOT_COUNT, room.getSlots().size());
         }
 
         LockstepPeer hostPeer = new LockstepPeer(HOST_PEER_NUMBER);
@@ -164,9 +175,10 @@ public final class LobbyHost<A> implements GameLobby<A> {
         this.nextPeerNumber = HOST_PEER_NUMBER + 1;
         this.roomChanged    = false;
 
-        this.directory = null;
-        this.published = null;
-        this.roomName  = "";
+        this.directory          = null;
+        this.published          = null;
+        this.roomName           = "";
+        this.refusedDescription = null;
 
         this.closed = false;
 
@@ -295,36 +307,37 @@ public final class LobbyHost<A> implements GameLobby<A> {
 
     /**
      * Publishes the room in a directory under a name: the description follows the room (the host's name, the map, the member count, the
-     * capacity and the rules' mod data, {@link RoomRules#describe}) with every poll, the room's password makes it private, and the start
-     * withdraws it. The host polls the directory and closes it with itself.
+     * capacity and the rules' mod data, {@link RoomRules#describe}) with every change and poll, the room's password makes it private, and the
+     * start withdraws it. The host polls the directory and closes it with itself. A directory that refuses the room stays the caller's, and the
+     * room stays unpublished.
      *
-     * @param roomDirectory the directory, which the host owns from now on
+     * @param roomDirectory the directory, which the host owns once the room is published in it
      * @param name          the room name
      * @return the published room
-     * @throws IllegalArgumentException if the description does not fit the directory's room listing
-     * @throws IllegalStateException    if the host publishes the room already or the room's game started
+     * @throws IllegalArgumentException if the name is empty or the description does not fit the directory's room listing
+     * @throws IllegalStateException    if the room is published already or started, or the directory cannot publish another room or is closed
      */
     public @NotNull PublishedRoom publish(@NotNull RoomDirectory<A> roomDirectory, @NotNull String name) {
         if (this.directory != null || this.state != LobbyState.OPEN) {
             throw Exceptions.newIllegalStateException("The room {0} is published already or started.", this.roomName);
         }
 
+        PublishedRoom room = roomDirectory.publish(this.createDescription(name, this.room), this.password);
+
         this.directory = roomDirectory;
-        this.roomName  = name;
-
-        PublishedRoom room = roomDirectory.publish(this.createDescription(), this.password);
-
         this.published = room;
+        this.roomName  = name;
 
         return room;
     }
 
     /**
-     * Asks for a change of the room: the host applies it at once if its rules allow it, and announces the room. A new map must be one of this
-     * machine's maps; the host offers it to the members that miss it.
+     * Asks for a change of the room: the host applies it at once if its rules allow it and the directory of the published room takes the
+     * description the change gives the room, and announces the room. A new map must be one of this machine's maps; the host offers it to the
+     * members that miss it.
      *
      * @param change the change
-     * @return {@code true} if the host applied the change, {@code false} if the rules refused it
+     * @return {@code true} if the host applied the change, {@code false} if the rules or the directory of the published room refused it
      * @throws IOException           if a message cannot be written or the new map cannot be read
      * @throws IllegalStateException if the room's game started
      */
@@ -342,7 +355,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
             return false;
         }
 
-        this.applyChange(host, change);
+        if (!this.applyChange(host, change)) {
+            return false;
+        }
 
         if (change instanceof RoomChange.SetMap setMap) {
             this.room = this.room.withMember(this.getLocalMember().withMapState(LobbyMapState.PRESENT));
@@ -569,9 +584,23 @@ public final class LobbyHost<A> implements GameLobby<A> {
         }
     }
 
-    private void applyChange(@NotNull RoomMember member, @NotNull RoomChange change) {
-        this.room        = change.apply(this.room, member);
+    /**
+     * Applies a change of a member, unless it changes the room's description and the directory of the published room refuses the changed one.
+     *
+     * @return {@code true} if the change was applied, {@code false} otherwise
+     */
+    private boolean applyChange(@NotNull RoomMember member, @NotNull RoomChange change) {
+        RoomState changed = change.apply(this.room, member);
+
+        if (!this.updateDescription(changed) &&
+            !this.createDescription(this.roomName, changed).equals(this.createDescription(this.roomName, this.room))) {
+            return false;
+        }
+
+        this.room        = changed;
         this.roomChanged = true;
+
+        return true;
     }
 
     private void handleGreeting(@NotNull Guest<A> guest, @NotNull DataInputStream input) throws IOException {
@@ -702,9 +731,9 @@ public final class LobbyHost<A> implements GameLobby<A> {
         return null;
     }
 
-    private @NotNull RoomDescription createDescription() {
-        return new RoomDescription(this.roomName, this.hostName, this.room.getMap().getName(), this.room.getMembers().size(), this.room.getCapacity(),
-                                   this.state != LobbyState.OPEN, false, this.rules.describe(this.room));
+    private @NotNull RoomDescription createDescription(@NotNull String name, @NotNull RoomState listedRoom) {
+        return new RoomDescription(name, this.hostName, listedRoom.getMap().getName(), listedRoom.getMembers().size(), listedRoom.getCapacity(),
+                                   this.state != LobbyState.OPEN, false, this.rules.describe(listedRoom));
     }
 
     /**
@@ -723,11 +752,43 @@ public final class LobbyHost<A> implements GameLobby<A> {
             return;
         }
 
-        RoomDescription description = this.createDescription().withPrivate(room.getDescription().isPrivate());
+        this.updateDescription(this.room);
+    }
 
-        if (!description.equals(room.getDescription())) {
-            room.update(description);
+    /**
+     * Updates the description of the published room, if the host publishes one, to a room's. A description the directory refuses
+     * ({@link PublishedRoom#update}) is logged once and leaves the listed description as it is.
+     *
+     * @return {@code true} if the directory lists the room's description or the host publishes no room, {@code false} otherwise
+     */
+    private boolean updateDescription(@NotNull RoomState listedRoom) {
+        PublishedRoom room = this.published;
+
+        if (room == null || room.isWithdrawn()) {
+            return true;
         }
+
+        RoomDescription description = this.createDescription(this.roomName, listedRoom).withPrivate(room.getDescription().isPrivate());
+
+        if (description.equals(room.getDescription())) {
+            return true;
+        }
+
+        if (description.equals(this.refusedDescription)) {
+            return false;
+        }
+
+        try {
+            room.update(description);
+        } catch (IllegalArgumentException exception) {
+            this.refusedDescription = description;
+
+            LOGGER.warning("ROOMS: the directory refuses a description of the room {0}: {1}", this.roomName, exception.getMessage());
+
+            return false;
+        }
+
+        return true;
     }
 
     private void requireOpen() {

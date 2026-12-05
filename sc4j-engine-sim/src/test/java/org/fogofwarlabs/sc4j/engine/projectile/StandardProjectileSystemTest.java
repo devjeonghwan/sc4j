@@ -47,7 +47,6 @@ final class StandardProjectileSystemTest {
     private static final int FRAME_LIMIT = 400;
 
     private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
-    private static final int MOUNT_COUNT = 1;
     private static final int UP_HEADING_STEP = 0;
 
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
@@ -238,9 +237,11 @@ final class StandardProjectileSystemTest {
     }
 
     private @NotNull Projectile findProjectile(@NotNull Game game) {
-        EntityPool<Projectile> pool = game.getPool(Projectile.KIND);
+        Projectile projectile = game.getPool(Projectile.KIND).getFirstUsed();
 
-        return pool.getFirstUsed();
+        Assertions.assertNotNull(projectile);
+
+        return projectile;
     }
 
     private @NotNull Unit createUnit(@NotNull Game game, int ownerIndex, int x, int y) {

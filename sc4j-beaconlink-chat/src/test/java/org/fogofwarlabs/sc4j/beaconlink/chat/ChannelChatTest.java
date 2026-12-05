@@ -247,6 +247,20 @@ final class ChannelChatTest {
     }
 
     @Test
+    void join_should_only_select_the_current_channel_when_it_is_joined_again() {
+        ChannelChat chat = this.openChat(ENGLISH);
+        RecordingCommunitySession.Channel first = this.requireChannel(FIRST_CHANNEL);
+
+        first.receiveLine(this.kira, ChatLineKind.SAY, "gg");
+        this.entries.clear();
+        chat.submit("/join " + FIRST_CHANNEL);
+
+        Assertions.assertSame(first, chat.getChannel());
+        Assertions.assertTrue(first.isJoined());
+        Assertions.assertEquals(List.of(), this.describeEntries());
+    }
+
+    @Test
     void chat_that_keeps_channels_logs_every_channel_and_names_the_channel_of_each_entry() {
         ChannelChat chat = new ChannelChat(this.community, ENGLISH, BASE, true);
 
@@ -599,6 +613,22 @@ final class ChannelChatTest {
                                         "INFO Unblocked: " + this.kira.getTaggedName(),
                                         "SAY " + this.kira.getTaggedName() + ": back"),
                                 this.describeEntries());
+    }
+
+    @Test
+    void ignoring_the_whisper_target_ends_the_whisper() {
+        this.community.setChannelSetup(channel -> channel.addMember(this.kira));
+
+        ChannelChat chat = this.openChat(ENGLISH);
+        String tagged = this.kira.getTaggedName();
+
+        chat.takeWhisperStart("/w " + tagged + " ");
+        chat.submit("/ignore " + tagged);
+        chat.submit("hello all");
+
+        Assertions.assertNull(chat.getWhisperTarget(), "Ignoring the whisper target ends the whisper.");
+        Assertions.assertEquals(List.of(), this.community.getWhispers());
+        Assertions.assertEquals(List.of("hello all"), this.requireChannel(FIRST_CHANNEL).getSaid());
     }
 
     @Test

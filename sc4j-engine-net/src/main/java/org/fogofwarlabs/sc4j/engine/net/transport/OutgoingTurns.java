@@ -153,7 +153,7 @@ final class OutgoingTurns {
     }
 
     private void grow() {
-        Slot[] grown = this.createSlots(this.slots.length * 2);
+        Slot[] grown = new Slot[this.slots.length * 2];
 
         for (int sequence = this.first; sequence < this.sent; sequence++) {
             grown[sequence & (grown.length - 1)] = this.get(sequence);

@@ -40,7 +40,7 @@ import java.util.List;
  * The layer draws RGBA sheets; an indexed sheet needs a palette and is drawn as its footprint.
  * <p>
  * As a {@link PlacementGhost} it draws the standing frame of a building type's visual ({@link VisualSprite#selectStandingFrame}) in the local
- * player's team colour (the first player's without one) where the building would stand.
+ * player's team colour (the first player's without one, no team colour in a game without players) where the building would stand.
  */
 public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCloseable {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
@@ -149,8 +149,14 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
             return;
         }
 
-        Player player = this.view.getLocalPlayer();
-        Player owner = player != null ? player : this.view.getPlayers().getFirst();
+        Player owner = this.view.getLocalPlayer();
+        List<Player> players = this.view.getPlayers();
+
+        if (owner == null && !players.isEmpty()) {
+            owner = players.getFirst();
+        }
+
+        int teamColor = owner != null ? this.view.getPlayerView(owner).getColor() : TeamColorTextures.NO_TEAM_COLOR;
         WorldProjection projection = viewport.getProjection();
         SpriteSheet sheet = sprite.getSheet();
         int frameIndex = sprite.selectStandingFrame();
@@ -165,8 +171,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
         float top = viewport.toScreenY(projection.toProjectedY(x, y) - sheet.getAnchorY() + frame.getY());
         SpriteSheet drawn = sprite.getSheets().find(this.canvas.getPixelScale() * zoom);
 
-        this.textures.draw(drawn, frameIndex, this.view.getPlayerView(owner).getColor(),
-                           left, top, frame.getWidth() * zoom, frame.getHeight() * zoom, color);
+        this.textures.draw(drawn, frameIndex, teamColor, left, top, frame.getWidth() * zoom, frame.getHeight() * zoom, color);
     }
 
     /**

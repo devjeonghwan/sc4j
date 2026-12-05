@@ -333,6 +333,11 @@ public final class GlfwHostWindow implements HostWindow {
 
         this.getGraphicsDevice();
 
+        // The swap interval and the extension query act on the context current on the calling thread.
+        if (GLFW.glfwGetCurrentContext() != this.handle) {
+            GLFW.glfwMakeContextCurrent(this.handle);
+        }
+
         if (applied < 0 && !GLFW.glfwExtensionSupported(WGL_SWAP_CONTROL_TEAR) && !GLFW.glfwExtensionSupported(GLX_SWAP_CONTROL_TEAR)) {
             applied = SWAP_INTERVAL_ON;
         }

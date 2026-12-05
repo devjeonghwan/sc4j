@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,8 +24,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the registration of a mod's resource provider (one per mod), content, formats, tools (only those of the manifest) and how it runs
- * (an own application, or a first scene and a headless runner), only while the registration is open.
+ * Tests the registration of a mod's resource provider (one per mod), options (one schema of each kind), content, formats, tools (only those of
+ * the manifest) and how it runs (an own application, or a first scene and a headless runner), only while the registration is open.
  */
 final class HostModRegistrationTest {
     private static final @NotNull String MANIFEST = """
@@ -142,6 +143,19 @@ final class HostModRegistrationTest {
         closed.close();
 
         Assertions.assertThrows(IllegalStateException.class, () -> closed.registerTool("check", tool));
+    }
+
+    @Test
+    void register_options_and_launch_options_should_take_one_schema_each_also_when_it_is_empty() {
+        HostModRegistration registration = createRegistration();
+
+        registration.registerOptions(SettingsSchema.EMPTY);
+        registration.registerLaunchOptions(SettingsSchema.EMPTY, Map.of());
+
+        Assertions.assertSame(SettingsSchema.EMPTY, registration.getOptions());
+        Assertions.assertSame(SettingsSchema.EMPTY, registration.getLaunchOptions());
+        Assertions.assertThrows(IllegalStateException.class, () -> registration.registerOptions(SettingsSchema.EMPTY));
+        Assertions.assertThrows(IllegalStateException.class, () -> registration.registerLaunchOptions(SettingsSchema.EMPTY, Map.of()));
     }
 
     @Test

@@ -77,9 +77,13 @@ public final class ViewScrollModel {
     /**
      * @param trackLength   the track's length
      * @param minimumLength the shortest thumb
-     * @return the thumb's length: the view's share of the track, at least the minimum
+     * @return the thumb's length: the view's share of the track, the whole track while the content fits the view, at least the minimum
      */
     public float getThumbLength(float trackLength, float minimumLength) {
+        if (!this.isScrollable()) {
+            return Math.max(minimumLength, trackLength);
+        }
+
         return Math.max(minimumLength, trackLength * this.view / this.content);
     }
 

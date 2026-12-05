@@ -53,7 +53,6 @@ final class StandardCombatSystemTest {
 
     private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
     private static final int HALF_POINT = POINT / 2;
-    private static final int MOUNT_COUNT = 2;
 
     private static final int TOP_SPEED = 512;
     private static final int ACCELERATION = 64;

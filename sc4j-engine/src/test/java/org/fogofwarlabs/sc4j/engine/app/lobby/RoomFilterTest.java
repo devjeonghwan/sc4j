@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.lobby;
 
-import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;

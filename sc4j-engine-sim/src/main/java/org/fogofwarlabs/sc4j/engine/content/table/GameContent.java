@@ -2,7 +2,8 @@ package org.fogofwarlabs.sc4j.engine.content.table;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
-import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;

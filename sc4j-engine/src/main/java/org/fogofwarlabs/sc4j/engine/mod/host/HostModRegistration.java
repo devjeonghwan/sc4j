@@ -4,16 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
-import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
-import org.fogofwarlabs.sc4j.engine.mod.Mod;
-import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.engine.mod.ModGames;
-import org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames;
-import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
-import org.fogofwarlabs.sc4j.engine.mod.ModRun;
-import org.fogofwarlabs.sc4j.engine.mod.ModTool;
-import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
@@ -23,11 +14,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Pattern;
 
 /**

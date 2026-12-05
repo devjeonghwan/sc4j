@@ -112,9 +112,9 @@ public final class SkirmishSessionScenario {
 
         this.session = SessionFactory.createLocal(game, this.commands, localPlayer);
         this.view    = new StandardGameView.Builder(game).setLocalPlayer(localPlayer)
-                                                     .setResourceKinds(this.scenario.getResourceKinds())
-                                                     .setTeamColors(TEAM_COLORS)
-                                                     .build();
+                                                         .setResourceKinds(this.scenario.getResourceKinds())
+                                                         .setTeamColors(TEAM_COLORS)
+                                                         .build();
     }
 
     /**

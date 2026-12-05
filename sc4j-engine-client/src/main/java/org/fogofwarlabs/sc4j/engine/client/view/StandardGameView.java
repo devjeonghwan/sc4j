@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
@@ -27,11 +26,7 @@ import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 /**
  * Shows an engine {@link Game} to the client: the engine default {@link GameView}. It reads the game only through the interfaces of its systems:

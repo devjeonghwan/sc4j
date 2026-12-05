@@ -1,11 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.form;
 
-import org.fogofwarlabs.sc4j.engine.client.ui.CheckBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
@@ -167,7 +162,8 @@ final class SettingsFormPanelTest {
     void a_panel_hosted_again_binds_its_views_again_and_reads_values_code_set_in_its_widgets() throws SettingValuesException {
         SettingValues values = SettingValues.ofDefaults(createSchema());
         SettingsForm form = SettingsForm.create(values);
-        SettingsFormPanel panel = new SettingsFormPanel(form, FieldViewRegistry.createStandard(), "en", ROW_HEIGHT, LABEL_WIDTH, () -> { });
+        SettingsFormPanel panel = new SettingsFormPanel(form, FieldViewRegistry.createStandard(), "en", ROW_HEIGHT, LABEL_WIDTH, () -> {
+        });
         UiLayer layer = host(panel);
         TextInput frames = requireWidget(panel, SettingKey.of("frames", Integer.class), TextInput.class);
 
@@ -203,7 +199,8 @@ final class SettingsFormPanelTest {
         registry.register(frames, (field, onChange) -> ChoiceFieldView.ofValues(field, new ComboBox(), List.of(30, 60, 120),
                                                                                 List.of("Low", "Normal", "High"), onChange));
 
-        SettingsFormPanel panel = new SettingsFormPanel(form, registry, "en", ROW_HEIGHT, LABEL_WIDTH, () -> { });
+        SettingsFormPanel panel = new SettingsFormPanel(form, registry, "en", ROW_HEIGHT, LABEL_WIDTH, () -> {
+        });
         UiLayer layer = host(panel);
         ComboBox steps = requireWidget(panel, frames, ComboBox.class);
 

@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Keeps the effects of the ticks that a simulation may still run again, so that a rollback neither plays an effect twice nor keeps one its
@@ -47,7 +43,8 @@ public final class TickEffects {
     /**
      * The effect an entry of a tick that was not presented holds in place of its own, so that the journal keeps only its key: it plays nothing.
      */
-    private static final @NotNull TickEffect NOT_PRESENTED_EFFECT = () -> { };
+    private static final @NotNull TickEffect NOT_PRESENTED_EFFECT = () -> {
+    };
 
     /**
      * Holds one submitted effect with its key.

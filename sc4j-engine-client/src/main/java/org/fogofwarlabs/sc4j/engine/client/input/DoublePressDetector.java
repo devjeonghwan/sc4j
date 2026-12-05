@@ -59,8 +59,8 @@ public final class DoublePressDetector {
 
         this.lastTimes = new long[TRACKED_BUTTON_COUNT];
         Arrays.fill(this.lastTimes, NO_PRESS_TIME);
-        this.lastX     = Integer.MIN_VALUE;
-        this.lastY     = Integer.MIN_VALUE;
+        this.lastX = Integer.MIN_VALUE;
+        this.lastY = Integer.MIN_VALUE;
     }
 
     /**

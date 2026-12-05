@@ -2,15 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.Button;
-import org.fogofwarlabs.sc4j.engine.client.ui.Label;
-import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
-import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
-import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
@@ -64,7 +56,7 @@ public final class GameFileListScene implements ClientScene {
      * The headers of the table's columns: map, players, length, date, file.
      */
     public static final @NotNull List<@NotNull AppText> HEADERS = List.of(AppText.FILES_MAP, AppText.FILES_PLAYERS, AppText.FILES_LENGTH,
-                                                                           AppText.FILES_DATE, AppText.FILES_FILE);
+                                                                          AppText.FILES_DATE, AppText.FILES_FILE);
 
     private static final int WIDTH = 880;
     private static final int HEIGHT = 440;

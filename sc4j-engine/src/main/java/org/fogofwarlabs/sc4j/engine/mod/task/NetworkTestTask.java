@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.mod.task;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.GameOptions;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
@@ -189,9 +185,9 @@ public final class NetworkTestTask implements HeadlessTask {
      * @throws ModException if the mod registered no games, the map has fewer than two playing slots, the room does not start, a tick waits too long, the network fails, or the machines' state hashes differ
      */
     public static <A> @NotNull List<@NotNull Long> play(@NotNull ModRun run,
-                                                       @NotNull GameNetwork<A> hostNetwork, @NotNull GameNetwork<A> guestNetwork,
-                                                       @NotNull A hostAddress, @NotNull MapReference map, long seed, int ticks,
-                                                       @NotNull SessionRules rules, @NotNull NetworkClock clock) throws ModException {
+                                                        @NotNull GameNetwork<A> hostNetwork, @NotNull GameNetwork<A> guestNetwork,
+                                                        @NotNull A hostAddress, @NotNull MapReference map, long seed, int ticks,
+                                                        @NotNull SessionRules rules, @NotNull NetworkClock clock) throws ModException {
         ModGames games = run.requireGames();
         List<RoomSlot> slots = createRoomSlots(games.createSetup(map, seed));
 

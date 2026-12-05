@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.text;
 
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

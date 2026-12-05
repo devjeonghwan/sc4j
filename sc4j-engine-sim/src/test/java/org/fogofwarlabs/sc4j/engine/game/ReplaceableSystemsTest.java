@@ -2,13 +2,7 @@ package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -451,8 +445,8 @@ final class ReplaceableSystemsTest {
         long[] withoutHooks = runTicks(createGame(builder -> {
         }), FRAME_COUNT);
         long[] withIdleHooks = runTicks(createGame(builder -> builder.addHook(ARRIVAL, context -> unit -> {
-                                                                      })
-                                                                      .addHook(STEP, context -> (unit, step) -> step)), FRAME_COUNT);
+                                                                     })
+                                                                     .addHook(STEP, context -> (unit, step) -> step)), FRAME_COUNT);
         long[] withLongerSteps = runTicks(createGame(builder -> builder.addHook(STEP, context -> (unit, step) -> step + 1)), FRAME_COUNT);
 
         Assertions.assertArrayEquals(withoutHooks, withIdleHooks);

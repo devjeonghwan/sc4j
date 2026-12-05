@@ -9,12 +9,7 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
@@ -66,7 +61,7 @@ final class ModHostTest {
     private static final @NotNull BooleanSetting HIDDEN = new BooleanSetting("hidden", LABEL, null, false, false, null);
     private static final @NotNull StringSetting SCREENSHOT = new StringSetting("screenshot", LABEL, null, false, null, null, null);
     private static final @NotNull ChoiceSetting TEXT_LOCALE = new ChoiceSetting("textLocale", LABEL, null, false, "enUS", null,
-                                                                              List.of("enUS", "koKR"), true);
+                                                                                List.of("enUS", "koKR"), true);
 
     /**
      * Records what the host hands it and does.
@@ -288,14 +283,14 @@ final class ModHostTest {
                                                       ExampleMod.class, BaseLibrary.class));
 
         ModException outdated = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),
-                                                                                                TestModHost.createOptions(directory).build()));
+                                                                                               TestModHost.createOptions(directory).build()));
 
         Assertions.assertTrue(outdated.getMessage().contains("the installed version is 1.1.0"), outdated.getMessage());
 
         Files.delete(install.getModsDirectory().resolve("base.jar"));
 
         ModException missing = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),
-                                                                                               TestModHost.createOptions(directory).build()));
+                                                                                              TestModHost.createOptions(directory).build()));
 
         Assertions.assertTrue(missing.getMessage().contains("which is not installed"), missing.getMessage());
     }

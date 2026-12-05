@@ -27,7 +27,7 @@ import java.util.Map;
 final class SettingValuesFileTest {
     private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Option"));
     private static final @NotNull EnumSetting<Quality> QUALITY = new EnumSetting<>("graphics.quality", LABEL, null, false, Quality.HIGH, null,
-                                                                                    Quality.class);
+                                                                                   Quality.class);
     private static final @NotNull DecimalSetting SENSITIVITY = new DecimalSetting("input.sensitivity", LABEL, null, false, 1.0, null, 0.25, 4.0);
     private static final @NotNull KeyBindingSetting HOTKEYS = new KeyBindingSetting("input.hotkeys", LABEL, null, false, KeyBindings.EMPTY, null,
                                                                                     List.of("save", "scrollLeft"), false);
@@ -202,7 +202,7 @@ final class SettingValuesFileTest {
 
     @Test
     void a_key_binding_setting_that_shares_strokes_binds_one_character_key_to_several_actions(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                                 SettingValuesException {
+                                                                                                                                       SettingValuesException {
         KeyBindingSetting cards = new KeyBindingSetting("input.cards", LABEL, null, false, KeyBindings.EMPTY, null,
                                                         List.of("marine.attack", "tank.attack", "tank.siege"), true);
         SettingsSchema schema = SettingsSchema.of(List.of(cards));

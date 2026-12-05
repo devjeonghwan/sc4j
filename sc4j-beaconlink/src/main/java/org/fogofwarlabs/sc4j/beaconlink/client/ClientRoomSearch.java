@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.*;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.AdvertisedRoomBody;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;

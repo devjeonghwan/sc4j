@@ -8,12 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
-import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
@@ -152,8 +147,8 @@ public final class StandardGameScene extends SessionScene {
         PlayerOutcome outcome = person == null ? null : current.getOutcome().getOutcome(person);
         AppTexts texts = this.getStandard().getTexts();
         AppText title = outcome == PlayerOutcome.VICTORY ? AppText.OUTCOME_VICTORY
-                      : outcome == PlayerOutcome.DRAW ? AppText.OUTCOME_DRAW
-                      : AppText.OUTCOME_DEFEAT;
+                                                         : outcome == PlayerOutcome.DRAW ? AppText.OUTCOME_DRAW
+                                                                                         : AppText.OUTCOME_DEFEAT;
 
         this.decided = true;
 

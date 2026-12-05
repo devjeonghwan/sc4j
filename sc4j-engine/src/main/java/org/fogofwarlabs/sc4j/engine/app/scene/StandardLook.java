@@ -13,10 +13,7 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.Color;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;

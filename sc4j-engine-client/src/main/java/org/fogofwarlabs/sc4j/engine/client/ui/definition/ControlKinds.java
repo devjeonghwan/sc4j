@@ -1,14 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
-import org.fogofwarlabs.sc4j.engine.client.ui.Button;
-import org.fogofwarlabs.sc4j.engine.client.ui.CheckBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.Label;
-import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
-import org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.jetbrains.annotations.NotNull;
@@ -64,7 +56,7 @@ public final class ControlKinds {
      * Every engine kind, in registration order.
      */
     public static final @NotNull List<@NotNull ControlKind> ENGINE_KINDS = List.of(PANEL, LABEL, BUTTON, CHECK_BOX, OPTION_BUTTON, LIST_BOX,
-                                                                                    COMBO_BOX, TEXT_INPUT, SCROLL_BAR);
+                                                                                   COMBO_BOX, TEXT_INPUT, SCROLL_BAR);
 
     private static @NotNull Widget createPanel(@NotNull ControlDefinition definition, @NotNull DialogBuilder builder) throws IOException {
         Panel panel = new Panel();

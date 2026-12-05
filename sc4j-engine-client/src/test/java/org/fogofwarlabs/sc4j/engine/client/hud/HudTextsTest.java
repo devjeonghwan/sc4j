@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
-import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult;

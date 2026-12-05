@@ -1,23 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.content.table;
 
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.content.definition.MovementLayerProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;

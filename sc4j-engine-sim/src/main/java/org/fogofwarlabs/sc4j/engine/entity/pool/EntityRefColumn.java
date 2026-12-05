@@ -39,7 +39,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
      */
     @SuppressWarnings("unchecked")
     public static <E extends Entity> @NotNull ColumnKey<EntityRefColumn<E>> key(@NotNull String name, @NotNull EntityKind<E> target,
-                                                                              @NotNull ColumnReset reset) {
+                                                                                @NotNull ColumnReset reset) {
         // Every column the key creates is an EntityRefColumn of the target kind's entity type.
         Class<EntityRefColumn<E>> columnType = (Class<EntityRefColumn<E>>) (Class<?>) EntityRefColumn.class;
 

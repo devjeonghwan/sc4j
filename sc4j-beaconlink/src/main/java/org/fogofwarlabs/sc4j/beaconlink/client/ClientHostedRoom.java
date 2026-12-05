@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
+import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoomState;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelOffer;
 import org.fogofwarlabs.sc4j.beaconlink.channel.EphemeralKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.channel.JoinProofUtils;

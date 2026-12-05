@@ -240,8 +240,8 @@ final class CancelActionTest {
     private @NotNull Game createGame(@NotNull ProductionSystem production) {
         MapModel map = SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES);
         GameDefinition.Builder builder = this.scenario.createDefinition(map)
-                .setMapPopulator(MapPopulator.NONE)
-                .useSystem(ProductionSystem.KEY, context -> production);
+                                                      .setMapPopulator(MapPopulator.NONE)
+                                                      .useSystem(ProductionSystem.KEY, context -> production);
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .build();

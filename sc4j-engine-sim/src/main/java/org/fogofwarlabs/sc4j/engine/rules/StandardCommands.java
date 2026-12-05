@@ -5,13 +5,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.command.SurrenderCommandType;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
-import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
-import org.fogofwarlabs.sc4j.engine.production.CancelResearchCommandType;
-import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
-import org.fogofwarlabs.sc4j.engine.production.ResearchTechCommandType;
-import org.fogofwarlabs.sc4j.engine.production.ResearchUpgradeCommandType;
-import org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandType;
-import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
+import org.fogofwarlabs.sc4j.engine.production.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;

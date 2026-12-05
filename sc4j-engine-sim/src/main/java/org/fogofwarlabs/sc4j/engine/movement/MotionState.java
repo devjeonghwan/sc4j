@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
-import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
-import org.fogofwarlabs.sc4j.engine.column.ByteColumn;
-import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.*;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;

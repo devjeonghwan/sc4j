@@ -58,8 +58,6 @@ public final class PresetInstallation {
     }
 
 
-
-
     private final @NotNull TranslationPreset preset;
     private final @NotNull Path folder;
     private final @NotNull HttpClient http;

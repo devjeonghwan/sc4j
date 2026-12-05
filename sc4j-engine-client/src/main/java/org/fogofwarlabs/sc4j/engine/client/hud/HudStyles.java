@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.ColorBoxStyle;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.*;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.jetbrains.annotations.NotNull;
 

@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
-import org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ValueProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.*;
 import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -48,7 +44,7 @@ public final class WeaponProperties {
      * The units the weapon may hit, a filter the game may change; every unit by default.
      */
     public static final @NotNull ValueProperty<TargetFilter> TARGETS = new ValueProperty<>("targets", TargetFilter.ANY, TargetFilter::readJson,
-                                                                                          TargetFilter.CODEC);
+                                                                                           TargetFilter.CODEC);
     /**
      * The motion profile of the projectile; none for a weapon that hits at once.
      */
@@ -61,7 +57,7 @@ public final class WeaponProperties {
      * The splash around the point of a hit, a profile the game may change; none by default.
      */
     public static final @NotNull ValueProperty<SplashProfile> SPLASH = new ValueProperty<>("splash", SplashProfile.NONE, SplashProfile::readJson,
-                                                                                         SplashProfile.CODEC);
+                                                                                           SplashProfile.CODEC);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(DAMAGE, DAMAGE_FACTOR, DAMAGE_KIND, COOLDOWN, MINIMUM_RANGE,
                                                                                       MAXIMUM_RANGE, TARGETS, PROJECTILE, HOMING, SPLASH);

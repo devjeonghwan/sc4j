@@ -7,11 +7,7 @@ import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
 import org.fogofwarlabs.sc4j.launcher.session.FriendCode;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSessionView;
 import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
-import org.fogofwarlabs.sc4j.launcher.ui.session.AccountMenu;
-import org.fogofwarlabs.sc4j.launcher.ui.session.ChatAlerts;
-import org.fogofwarlabs.sc4j.launcher.ui.session.ChatScreen;
-import org.fogofwarlabs.sc4j.launcher.ui.session.ChatTranslations;
-import org.fogofwarlabs.sc4j.launcher.ui.session.Conversations;
+import org.fogofwarlabs.sc4j.launcher.ui.session.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

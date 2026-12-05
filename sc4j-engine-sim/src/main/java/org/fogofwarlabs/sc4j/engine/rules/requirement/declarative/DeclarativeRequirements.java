@@ -1,12 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.rules.requirement.declarative;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.TechType;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

@@ -5,11 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModContentDigestUtils;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModArchive;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
-import org.fogofwarlabs.sc4j.manifest.ModRequirement;
+import org.fogofwarlabs.sc4j.manifest.*;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
@@ -22,12 +18,7 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Provides the mod of a mod jar: its manifest is read and validated without loading a class, the entry class is created in the jar's own

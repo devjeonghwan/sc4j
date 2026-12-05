@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
-import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
-import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;

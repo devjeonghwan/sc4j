@@ -278,8 +278,13 @@ public final class UiLayerStack {
 
                 yield holder != null ? holder.handleInput(toLayerEvent(holder, event)) : this.routePointer(event);
             }
-            case KEY_PRESSED, KEY_REPEATED, KEY_RELEASED, CHARACTER_TYPED, COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELED ->
-                    this.routeKey(event);
+            case KEY_PRESSED,
+                 KEY_REPEATED,
+                 KEY_RELEASED,
+                 CHARACTER_TYPED,
+                 COMPOSITION_CHANGED,
+                 COMPOSITION_COMMITTED,
+                 COMPOSITION_CANCELED -> this.routeKey(event);
         };
     }
 

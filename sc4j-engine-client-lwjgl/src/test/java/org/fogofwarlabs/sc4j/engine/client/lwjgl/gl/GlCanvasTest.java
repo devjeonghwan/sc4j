@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.HiddenWindowScenario;
-import org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas;
-import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;

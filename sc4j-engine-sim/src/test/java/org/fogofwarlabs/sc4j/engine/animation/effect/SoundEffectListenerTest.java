@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation.effect;
 
-import org.fogofwarlabs.sc4j.engine.animation.Animated;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
+import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.End;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
@@ -17,12 +13,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.PositionedEntity;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;

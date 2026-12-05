@@ -94,7 +94,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      * The unit column holding whether the front entry of a producer's queue waits, so that the start of a wait is told once.
      */
     private static final @NotNull ColumnKey<BooleanColumn> QUEUE_WAITING = ColumnKey.ofBoolean("production.queue-waiting", false,
-                                                                                                ColumnReset.ON_ALLOCATE);
+                                                                                               ColumnReset.ON_ALLOCATE);
 
     /**
      * The smallest number of ticks a production entry takes.

@@ -35,7 +35,7 @@ public final class UpgradeLevelCondition implements RequirementCondition {
     @Override
     public @NotNull RequirementResult test(@NotNull RequirementContext context) {
         return context.getContent().getPlayerTable(UpgradeType.KIND)
-                                   .get(PlayerProperties.UPGRADE_LEVEL, context.getPlayer(), this.upgrade) >= this.level
+                      .get(PlayerProperties.UPGRADE_LEVEL, context.getPlayer(), this.upgrade) >= this.level
                ? StandardRequirementResult.MET
                : StandardRequirementResult.MISSING_UPGRADE_LEVEL;
     }

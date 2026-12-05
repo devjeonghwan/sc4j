@@ -11,16 +11,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileContext;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
-import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
-import org.fogofwarlabs.sc4j.engine.mod.Mod;
-import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames;
-import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
-import org.fogofwarlabs.sc4j.engine.mod.ModRun;
-import org.fogofwarlabs.sc4j.engine.mod.ModServices;
-import org.fogofwarlabs.sc4j.engine.mod.ModTool;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
@@ -31,11 +22,7 @@ import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
+import org.fogofwarlabs.sc4j.manifest.settings.value.*;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
@@ -44,13 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Runs one mod in the process: the boot sequence of a mod, its launch and its tools, independent of a command line, a launcher or a window.

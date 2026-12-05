@@ -20,11 +20,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Tests the settings form generated from a settings schema: its fields, their validation and problems, saving without the fields at their
@@ -184,8 +180,8 @@ final class SettingsFormTest {
 
     @Test
     void save_should_keep_the_saved_values_of_the_settings_the_form_does_not_hold(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                                          IOException,
-                                                                                                                          SettingValuesException {
+                                                                                                                           IOException,
+                                                                                                                           SettingValuesException {
         ModManifest manifest = ModManifestReader.parse(SHOWING_MANIFEST.getBytes(StandardCharsets.UTF_8));
         SettingValuesFile file = new SettingValuesFile(directory.resolve("example.json"));
         SettingValuesFile shared = new SettingValuesFile(directory.resolve("shared-settings.json"));

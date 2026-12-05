@@ -1,12 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.*;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;

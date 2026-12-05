@@ -5,12 +5,7 @@ import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.PlayerTable;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.TechType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

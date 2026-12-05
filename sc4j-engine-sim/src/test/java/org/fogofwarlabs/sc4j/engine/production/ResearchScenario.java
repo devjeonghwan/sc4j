@@ -1,17 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.TechProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.TechType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
 import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;

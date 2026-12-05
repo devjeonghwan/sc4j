@@ -19,14 +19,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
-import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.game.PoolLayout;
-import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
@@ -312,10 +305,10 @@ final class StandardGameViewTest {
         ViewFacet<MarkView> mark = ViewFacet.of("mark", MarkView.class);
         ViewFacet<MarkView> missing = ViewFacet.of("missing", MarkView.class);
         GameView view = new StandardGameView.Builder(game).setLocalPlayer(local)
-                                                         .setFacet(mark, (facetGame, facetUnit) -> new IndexMark(facetUnit))
-                                                         .setFacet(missing, (facetGame, facetUnit) -> null)
-                                                         .setFacet(UnitFacets.RALLY_POINT, (facetGame, facetUnit) -> new FixedRallyPoint())
-                                                         .build();
+                                                          .setFacet(mark, (facetGame, facetUnit) -> new IndexMark(facetUnit))
+                                                          .setFacet(missing, (facetGame, facetUnit) -> null)
+                                                          .setFacet(UnitFacets.RALLY_POINT, (facetGame, facetUnit) -> new FixedRallyPoint())
+                                                          .build();
 
         Assertions.assertNotNull(unit);
 

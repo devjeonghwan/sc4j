@@ -143,7 +143,7 @@ public final class NoOrders implements OrderSystem, TickPhase {
      */
     @Override
     public @NotNull ActionVerdict issue(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
-                                       boolean queued) {
+                                        boolean queued) {
         return ActionVerdict.UNSUPPORTED;
     }
 

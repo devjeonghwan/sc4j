@@ -75,7 +75,7 @@ public final class SimulateTask implements HeadlessTask {
     public static final int CHECKPOINT_INTERVAL = 100;
 
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(MAP_OPTION, SEED_OPTION, TICKS_OPTION, TICK_HASHES_OPTION,
-                                                                                OUTCOME_OPTION, RECORD_OPTION);
+                                                                              OUTCOME_OPTION, RECORD_OPTION);
 
     private static @NotNull GameRecording createRecording(@NotNull ModRun run, @NotNull Game game) throws ModException {
         GameFileFormat<?> format = run.findRecordingFormat();

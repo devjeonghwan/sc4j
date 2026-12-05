@@ -529,7 +529,7 @@ final class StandardProductionSystemTest {
                                                                                                .set(WeaponProperties.TARGETS, GROUND_TARGETS)
                                                                                                .build());
         builder.getContent().register(this.hall, this.createBuilding().set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, HALL_SUPPLY))
-                                                                      .build());
+                                                     .build());
         builder.getContent().register(this.barracks, this.createBuilding().build());
         builder.getContent().register(this.academy, this.createBuilding().build());
         builder.getContent().register(this.soldier, this.createFighter().build());

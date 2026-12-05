@@ -5,11 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
-import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -126,14 +122,14 @@ final class StandardEconomySystemTest {
         builder.getContent().register(HUMANS);
         builder.getContent().register(ORCS);
         builder.getContent().register(FARM, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, HUMANS)
-                                                                                     .set(UnitProperties.CAPACITY_PROVIDED, farmCapacity)
-                                                                                     .build());
+                                                                                       .set(UnitProperties.CAPACITY_PROVIDED, farmCapacity)
+                                                                                       .build());
         builder.getContent().register(FOOTMAN, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, HUMANS)
-                                                                                        .set(UnitProperties.CAPACITY_USED, footmanCapacity)
-                                                                                        .build());
+                                                                                          .set(UnitProperties.CAPACITY_USED, footmanCapacity)
+                                                                                          .build());
         builder.getContent().register(GRUNT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, ORCS)
-                                                                                      .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(SUPPLY, SOLDIER_SUPPLY))
-                                                                                      .build());
+                                                                                        .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(SUPPLY, SOLDIER_SUPPLY))
+                                                                                        .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

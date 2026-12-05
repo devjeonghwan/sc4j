@@ -80,7 +80,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * The unit column holding the reference to the building a worker constructs.
      */
     public static final @NotNull ColumnKey<EntityRefColumn<Unit>> CONSTRUCTED_BUILDING = EntityRefColumn.key("production.constructed-building",
-                                                                                                            Unit.KIND, ColumnReset.ON_ALLOCATE);
+                                                                                                             Unit.KIND, ColumnReset.ON_ALLOCATE);
 
     /**
      * The smallest number of ticks a construction takes.

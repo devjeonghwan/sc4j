@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +39,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import javax.imageio.ImageIO;
 
 /**
  * Tests the standard animation system: the engine-only smoke run of a standard pack written by the test, with one sprite sheet, one animation
@@ -190,9 +190,9 @@ final class StandardAnimationSystemTest {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
-                                                                                               .setServices(services)
-                                                                                               .setCallStackCapacity(CALL_STACK_CAPACITY)
-                                                                                               .build())
+                                                                                                .setServices(services)
+                                                                                                .setCallStackCapacity(CALL_STACK_CAPACITY)
+                                                                                                .build())
                 .addTickPhase(AnimationSystem.KEY);
 
         PackContentReader.read(pack, builder.getContent()).register(builder.getContent());

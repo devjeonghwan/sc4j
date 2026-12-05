@@ -1,15 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.animation.Animated;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationService;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
-import org.fogofwarlabs.sc4j.engine.animation.CallStack;
-import org.fogofwarlabs.sc4j.engine.animation.InstructionBudget;
+import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;

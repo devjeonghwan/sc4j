@@ -150,9 +150,9 @@ public final class LauncherUpdateDialog {
         this.cancelled = downloadCancelled;
         this.dialog.setButtons(cancel, null);
         cancel.setOnAction(event -> this.cancel());
-        this.work      = this.dialog.runWork(share -> this.describeProgress(share, size), downloadCancelled,
-                                             progress -> this.updater.download(this.release, progress),
-                                             packageFile -> this.unpack(downloadCancelled, packageFile), this::describe, this::showRetry);
+        this.work = this.dialog.runWork(share -> this.describeProgress(share, size), downloadCancelled,
+                                        progress -> this.updater.download(this.release, progress),
+                                        packageFile -> this.unpack(downloadCancelled, packageFile), this::describe, this::showRetry);
         cancel.requestFocus();
     }
 

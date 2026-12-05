@@ -162,7 +162,7 @@ final class GameFileListSceneTest {
     @Test
     void describe_should_name_two_playing_slots_as_one_against_the_other_with_the_game_time() {
         GameFileSummary summary = new GameFileSummary("Ford", 5667, List.of(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null),
-                                                                          new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null)));
+                                                                            new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null)));
         GameFileEntry entry = new GameFileEntry(Path.of("game-7.sc4r"), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
 
         Assertions.assertEquals(List.of("Ford", "First vs Second", "4:43", formatDate(OLDER_TIME), "game-7.sc4r"),

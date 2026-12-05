@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation.system;
 
-import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationScenario;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
+import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;

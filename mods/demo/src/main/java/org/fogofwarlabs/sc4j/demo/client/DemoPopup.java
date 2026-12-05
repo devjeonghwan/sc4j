@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
-import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.jetbrains.annotations.NotNull;

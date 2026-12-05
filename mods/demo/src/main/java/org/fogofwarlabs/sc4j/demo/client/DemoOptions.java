@@ -48,11 +48,11 @@ public final class DemoOptions {
     private static final float PERCENT = 100;
 
     private static final @NotNull IntegerSetting GAME_SPEED_SETTING = new IntegerSetting("gameSpeed", texts("Game speed", "게임 속도"),
-                                                                                        null, false, DEFAULT_GAME_SPEED, null,
-                                                                                        SLOWEST_GAME_SPEED, FASTEST_GAME_SPEED);
+                                                                                         null, false, DEFAULT_GAME_SPEED, null,
+                                                                                         SLOWEST_GAME_SPEED, FASTEST_GAME_SPEED);
     private static final @NotNull IntegerSetting SCROLL_SPEED_SETTING = new IntegerSetting("scrollSpeed", texts("Scroll speed (%)", "스크롤 속도(%)"),
-                                                                                          null, false, DEFAULT_SCROLL_SPEED, null,
-                                                                                          SLOWEST_SCROLL_SPEED, FASTEST_SCROLL_SPEED);
+                                                                                           null, false, DEFAULT_SCROLL_SPEED, null,
+                                                                                           SLOWEST_SCROLL_SPEED, FASTEST_SCROLL_SPEED);
 
     /**
      * The key of the game speed a local game starts at, one of {@link DemoGameScene#SPEEDS}.

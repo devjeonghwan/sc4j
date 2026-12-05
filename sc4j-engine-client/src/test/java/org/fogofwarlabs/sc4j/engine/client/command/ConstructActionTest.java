@@ -129,11 +129,11 @@ final class ConstructActionTest {
         MapModel map = SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES);
         StandardRulesetSettings settings = this.scenario.createSettings().build();
         GameDefinition.Builder builder = this.scenario.createDefinition(map, settings)
-                .setMapPopulator(MapPopulator.NONE)
-                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
-                        .setBuildOrder(settings.getOrders().getBuild())
-                        .setSiteCheckedOnOrder(siteCheckedOnOrder)
-                        .build());
+                                                      .setMapPopulator(MapPopulator.NONE)
+                                                      .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
+                                                              .setBuildOrder(settings.getOrders().getBuild())
+                                                              .setSiteCheckedOnOrder(siteCheckedOnOrder)
+                                                              .build());
         GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .build();

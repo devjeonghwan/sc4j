@@ -8,11 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector;
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**

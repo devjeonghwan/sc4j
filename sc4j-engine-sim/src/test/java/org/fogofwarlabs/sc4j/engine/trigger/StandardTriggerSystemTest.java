@@ -636,7 +636,7 @@ final class StandardTriggerSystemTest {
 
         records.condition = ConstantCondition.ALWAYS;
         this.runTicks(game, 1);
-        records.action    = new DisplayTextAction(PlayerSelector.CURRENT, "changed");
+        records.action = new DisplayTextAction(PlayerSelector.CURRENT, "changed");
         this.runTicks(game, 1);
 
         Assertions.assertEquals(List.of("message 0 fired", "message 0 changed"), this.events);

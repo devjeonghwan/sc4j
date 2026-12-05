@@ -7,12 +7,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementCondition;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementContext;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

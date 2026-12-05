@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.render.image;
 
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage;
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderSource;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

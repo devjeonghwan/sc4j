@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.manifest.settings.value;
 
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
-import org.fogofwarlabs.sc4j.manifest.settings.*;
+import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;

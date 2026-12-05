@@ -92,8 +92,8 @@ final class UnitVisualBindingTest {
 
     private @NotNull Game createGame() {
         GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
-                .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).build())
-                .addTickPhase(AnimationSystem.KEY);
+                                                      .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).build())
+                                                      .addTickPhase(AnimationSystem.KEY);
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))

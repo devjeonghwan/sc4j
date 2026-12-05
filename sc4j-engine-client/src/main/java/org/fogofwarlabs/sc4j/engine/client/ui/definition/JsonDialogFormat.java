@@ -8,11 +8,7 @@ import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Reads the engine's JSON dialog files ({@value #FILE_SUFFIX}): the dialog's bounds ({@code x} and {@code y}, by default {@code 0}, {@code width},

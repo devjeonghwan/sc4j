@@ -172,18 +172,18 @@ final class ContentModelTest {
         content.register(this.attack, new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.INTERRUPTIBLE, true).build());
         content.register(this.peasant, this.createUnit(this.humans, 30).add(UnitProperties.TAGS, UnitTag.WORKER).build());
         content.register(this.townHall, this.createUnit(this.humans, 1200).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                          .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
-                                                                          .build());
+                                            .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
+                                            .build());
         content.register(this.barracks, this.createUnit(this.humans, 800).add(UnitProperties.TAGS, UnitTag.STRUCTURE).build());
 
         TypeDefinition<UnitType> footmanDefinition = this.createUnit(this.humans, FOOTMAN_HIT_POINTS)
-                .set(UnitProperties.ARMOR, FOOTMAN_ARMOR)
-                .set(UnitProperties.MOTION_PROFILE, this.walker)
-                .set(UnitProperties.SIGHT_RANGE, footmanSightRange)
-                .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword)))
-                .set(UnitProperties.COST, ResourceCost.of(this.gold, FOOTMAN_GOLD))
-                .set(UnitProperties.VISUAL, this.footmanVisual)
-                .build();
+                                                         .set(UnitProperties.ARMOR, FOOTMAN_ARMOR)
+                                                         .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                         .set(UnitProperties.SIGHT_RANGE, footmanSightRange)
+                                                         .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword)))
+                                                         .set(UnitProperties.COST, ResourceCost.of(this.gold, FOOTMAN_GOLD))
+                                                         .set(UnitProperties.VISUAL, this.footmanVisual)
+                                                         .build();
 
         content.register(this.footman, footmanDefinition);
         content.register(this.grunt, this.createUnit(this.orcs, 70).set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword))).build());

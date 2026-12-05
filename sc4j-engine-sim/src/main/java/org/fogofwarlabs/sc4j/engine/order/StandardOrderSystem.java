@@ -4,19 +4,15 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
-import org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior;
 import org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
@@ -89,7 +85,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private static final @NotNull ColumnKey<IntColumn> ORDER_TARGET_X = ColumnKey.ofInt("order.target-x", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> ORDER_TARGET_Y = ColumnKey.ofInt("order.target-y", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> ORDER_TARGET_UNIT = EntityRefColumn.key("order.target-unit", Unit.KIND,
-                                                                                                          ColumnReset.ON_ALLOCATE);
+                                                                                                           ColumnReset.ON_ALLOCATE);
     /**
      * The unit column of the index of the current order's operand kind among the content's kinds, {@link TypeRegistry#NO_INDEX} for no operand.
      */
@@ -113,7 +109,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      * The column of the pool of queued orders that holds the target unit of each queued order.
      */
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> QUEUED_TARGET_UNIT = EntityRefColumn.key("order.queued-target-unit", Unit.KIND,
-                                                                                                           ColumnReset.ON_ALLOCATE);
+                                                                                                            ColumnReset.ON_ALLOCATE);
     /**
      * The column of the pool of queued orders that holds the index of each queued order's operand kind, {@link TypeRegistry#NO_INDEX} for none.
      */
@@ -517,7 +513,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      */
     @Override
     public @NotNull ActionVerdict issue(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
-                                       boolean queued) {
+                                        boolean queued) {
         ActionVerdict verdict = this.checkOrder(request, unit, orderType, target, queued);
 
         if (!verdict.isAllowed()) {

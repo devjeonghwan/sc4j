@@ -1,17 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.economy;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.ResourceKindProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -197,26 +188,26 @@ final class StandardHarvestSystemTest {
                                                                                                    .set(MotionProperties.TURN_RATE, 40)
                                                                                                    .build());
         builder.getContent().register(this.hall, this.createBox(16).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                   .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
-                                                                   .set(UnitProperties.HIT_POINTS, 100)
-                                                                   .build());
+                                                     .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
+                                                     .set(UnitProperties.HIT_POINTS, 100)
+                                                     .build());
         builder.getContent().register(this.mill, this.createBox(16).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                   .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
-                                                                   .add(UnitProperties.ACCEPTED_RESOURCES, this.wood)
-                                                                   .set(UnitProperties.HIT_POINTS, 100)
-                                                                   .build());
+                                                     .add(UnitProperties.TAGS, UnitTag.RESOURCE_DEPOT)
+                                                     .add(UnitProperties.ACCEPTED_RESOURCES, this.wood)
+                                                     .set(UnitProperties.HIT_POINTS, 100)
+                                                     .build());
         builder.getContent().register(this.mine, this.createBox(12).add(UnitProperties.TAGS, UnitTag.RESOURCE_CONTAINER).build());
         builder.getContent().register(this.peasant, this.createBox(4).add(UnitProperties.TAGS, UnitTag.WORKER)
-                                                                     .set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                                     .set(UnitProperties.HIT_POINTS, 10)
-                                                                     .set(UnitProperties.IDLE_ORDER, this.idle)
-                                                                     .build());
+                                                        .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                        .set(UnitProperties.HIT_POINTS, 10)
+                                                        .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                        .build());
         builder.getContent().register(this.lumberjack, this.createBox(4).add(UnitProperties.TAGS, UnitTag.WORKER)
-                                                                        .set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                                        .set(UnitProperties.HIT_POINTS, 10)
-                                                                        .set(UnitProperties.GATHER_AMOUNTS, TypeAmounts.of(this.wood, LUMBERJACK_WOOD_AMOUNT))
-                                                                        .set(UnitProperties.IDLE_ORDER, this.idle)
-                                                                        .build());
+                                                           .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                           .set(UnitProperties.HIT_POINTS, 10)
+                                                           .set(UnitProperties.GATHER_AMOUNTS, TypeAmounts.of(this.wood, LUMBERJACK_WOOD_AMOUNT))
+                                                           .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                           .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

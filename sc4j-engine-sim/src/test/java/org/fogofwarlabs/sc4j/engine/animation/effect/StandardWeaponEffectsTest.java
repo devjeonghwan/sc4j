@@ -7,11 +7,7 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.End;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.FireWeapon;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
-import org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner;
-import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
-import org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem;
-import org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding;
-import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
+import org.fogofwarlabs.sc4j.engine.animation.system.*;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -163,9 +159,9 @@ final class StandardWeaponEffectsTest {
     private @NotNull Game createGame() {
         AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, new StandardWeaponEffects()).build();
         GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES))
-                .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
-                                                                                               .setServices(services)
-                                                                                               .build());
+                                                      .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+                                                                                                                                      .setServices(services)
+                                                                                                                                      .build());
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))

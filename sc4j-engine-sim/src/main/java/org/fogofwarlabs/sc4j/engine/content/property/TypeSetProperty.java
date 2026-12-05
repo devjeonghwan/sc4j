@@ -12,11 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Declares a set of types of another kind, such as the tags of a unit type: a bit set over the types of the kind, sized by their count. A row

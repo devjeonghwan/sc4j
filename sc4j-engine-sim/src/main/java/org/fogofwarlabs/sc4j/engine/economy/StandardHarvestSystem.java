@@ -84,7 +84,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
      * The unit column holding the reference to the container a worker gathers from.
      */
     public static final @NotNull ColumnKey<EntityRefColumn<Unit>> GATHER_TARGET = EntityRefColumn.key("harvest.gather-target", Unit.KIND,
-                                                                                                     ColumnReset.ON_ALLOCATE);
+                                                                                                      ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the ticks a worker's gathering trip still needs, {@code 0} when it gathers nothing.
      */

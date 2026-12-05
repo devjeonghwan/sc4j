@@ -2,12 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
-import org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

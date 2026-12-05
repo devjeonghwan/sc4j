@@ -2,16 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui.definition;
 
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.Button;
-import org.fogofwarlabs.sc4j.engine.client.ui.CheckBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.Container;
-import org.fogofwarlabs.sc4j.engine.client.ui.Label;
-import org.fogofwarlabs.sc4j.engine.client.ui.ListBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextWidget;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;

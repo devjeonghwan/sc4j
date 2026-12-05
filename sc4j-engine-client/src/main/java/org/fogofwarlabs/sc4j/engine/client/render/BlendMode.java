@@ -21,7 +21,7 @@ public final class BlendMode {
      * premultiplied color: the blending of the canvases.
      */
     public static final @NotNull BlendMode ALPHA_COVERAGE = separate(BlendFactor.SOURCE_ALPHA, BlendFactor.ONE_MINUS_SOURCE_ALPHA,
-                                                                       BlendFactor.ONE, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
+                                                                     BlendFactor.ONE, BlendFactor.ONE_MINUS_SOURCE_ALPHA);
     /**
      * Premultiplied alpha over the present color, for example to compose a layer drawn with {@link #ALPHA_COVERAGE}.
      */

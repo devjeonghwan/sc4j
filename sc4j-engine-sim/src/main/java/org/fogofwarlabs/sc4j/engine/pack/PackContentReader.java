@@ -249,7 +249,7 @@ public final class PackContentReader implements PropertyReadContext {
 
     @SuppressWarnings("unchecked")
     private <T extends ContentType> @NotNull PackContent.KindContent<T> readDefinitions(@NotNull ContentKind<T> kind,
-                                                                                         @NotNull JsonObjectReader content) throws IOException {
+                                                                                        @NotNull JsonObjectReader content) throws IOException {
         // The declared map of a kind holds identities the kind created.
         List<T> types = new ArrayList<>((Collection<T>) this.declared.get(kind).values());
         List<TypeDefinition<T>> definitions = new ArrayList<>(types.size());

@@ -3,11 +3,7 @@ package org.fogofwarlabs.sc4j.engine.rules.requirement.declarative;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementCondition;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementContext;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -54,7 +50,7 @@ public final class CompletedUnitCondition implements RequirementCondition {
     @Override
     public @NotNull RequirementResult test(@NotNull RequirementContext context) {
         int completed = context.getContent().getPlayerTable(UnitType.KIND)
-                                            .get(PlayerProperties.COMPLETED_UNIT_COUNT, context.getPlayer(), this.unitType);
+                               .get(PlayerProperties.COMPLETED_UNIT_COUNT, context.getPlayer(), this.unitType);
 
         return completed >= this.count ? StandardRequirementResult.MET : this.missing;
     }

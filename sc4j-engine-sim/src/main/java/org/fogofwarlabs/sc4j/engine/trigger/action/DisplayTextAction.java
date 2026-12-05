@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.trigger.action;
 
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector;
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 
 /**

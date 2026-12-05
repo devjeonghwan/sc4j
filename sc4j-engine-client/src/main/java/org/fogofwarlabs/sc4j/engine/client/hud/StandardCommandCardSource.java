@@ -1,46 +1,22 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.engine.client.command.CancelAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
-import org.fogofwarlabs.sc4j.engine.client.command.ConstructAction;
-import org.fogofwarlabs.sc4j.engine.client.command.OrderAction;
-import org.fogofwarlabs.sc4j.engine.client.command.ProductionOffers;
-import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
-import org.fogofwarlabs.sc4j.engine.client.command.ResearchAction;
-import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.TrainAction;
+import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.TechType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
-import org.fogofwarlabs.sc4j.engine.production.CancelResearchCommandType;
-import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
-import org.fogofwarlabs.sc4j.engine.production.ResearchTechCommandType;
-import org.fogofwarlabs.sc4j.engine.production.ResearchUpgradeCommandType;
-import org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandType;
-import org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType;
+import org.fogofwarlabs.sc4j.engine.production.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Creates the command card of a selection from the game's content and rules: the engine default {@link CommandCardSource}. It decides no rule

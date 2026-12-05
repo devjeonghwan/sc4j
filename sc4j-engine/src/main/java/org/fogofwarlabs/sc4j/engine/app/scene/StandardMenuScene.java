@@ -1,12 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.app.AppText;
-import org.fogofwarlabs.sc4j.engine.app.AppTexts;
-import org.fogofwarlabs.sc4j.engine.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.app.GameFileEntry;
-import org.fogofwarlabs.sc4j.engine.app.GameFileListScene;
-import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;

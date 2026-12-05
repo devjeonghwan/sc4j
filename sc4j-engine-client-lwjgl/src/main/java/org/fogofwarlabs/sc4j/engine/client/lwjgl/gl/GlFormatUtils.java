@@ -1,11 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.gl;
 
-import org.fogofwarlabs.sc4j.engine.client.render.BlendFactor;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFilter;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureWrap;
-import org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.opengl.EXTTextureCompressionS3TC;
 

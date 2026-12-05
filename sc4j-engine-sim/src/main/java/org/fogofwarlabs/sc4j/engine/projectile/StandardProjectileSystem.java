@@ -25,15 +25,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
-import org.fogofwarlabs.sc4j.engine.movement.Direction;
-import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
-import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
-import org.fogofwarlabs.sc4j.engine.movement.MotionProfileSource;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlag;
-import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep;
-import org.fogofwarlabs.sc4j.engine.movement.TableMotionProfileSource;
+import org.fogofwarlabs.sc4j.engine.movement.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -81,9 +73,9 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
 
     private static final @NotNull ColumnKey<IntColumn> WEAPON = ColumnKey.ofInt("projectile.weapon", TypeRegistry.NO_INDEX, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> SOURCE_UNIT = EntityRefColumn.key("projectile.source-unit", Unit.KIND,
-                                                                                                    ColumnReset.ON_ALLOCATE);
+                                                                                                     ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> TARGET_UNIT = EntityRefColumn.key("projectile.target-unit", Unit.KIND,
-                                                                                                    ColumnReset.ON_ALLOCATE);
+                                                                                                     ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> FLIGHT_TIME = ColumnKey.ofInt("projectile.flight-time", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<BooleanColumn> HOMING = ColumnKey.ofBoolean("projectile.homing", false, ColumnReset.ON_ALLOCATE);
 
@@ -261,7 +253,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         Direction heading = x == targetUnit.getPositionX() && y == targetUnit.getPositionY()
                             ? this.getSourceHeading(sourceUnit)
                             : state.getDirectionResolution().get(this.motionModel.calculateDirection(targetUnit.getPositionX() - x,
-                                                                                                    targetUnit.getPositionY() - y));
+                                                                                                     targetUnit.getPositionY() - y));
         int index = projectile.getIndex();
 
         state.setMotionProfile(projectile, motionProfile);

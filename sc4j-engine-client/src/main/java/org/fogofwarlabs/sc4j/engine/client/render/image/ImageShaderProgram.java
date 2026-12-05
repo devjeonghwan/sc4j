@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.render.image;
 
-import org.fogofwarlabs.sc4j.engine.client.render.FloatUniform;
-import org.fogofwarlabs.sc4j.engine.client.render.IntUniform;
-import org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram;
-import org.fogofwarlabs.sc4j.engine.client.render.Vector2Uniform;
-import org.fogofwarlabs.sc4j.engine.client.render.Vector4Uniform;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
 
 /**

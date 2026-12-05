@@ -1,26 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
-import org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.CostProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty;
-import org.fogofwarlabs.sc4j.engine.content.property.ValueProperty;
-import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.TechType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
-import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.content.property.*;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 

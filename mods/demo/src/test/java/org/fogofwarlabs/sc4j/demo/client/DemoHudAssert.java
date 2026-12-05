@@ -2,12 +2,7 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
-import org.fogofwarlabs.sc4j.engine.client.hud.CommandCard;
-import org.fogofwarlabs.sc4j.engine.client.hud.ConsolePlate;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
-import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
-import org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar;
-import org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel;
+import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 

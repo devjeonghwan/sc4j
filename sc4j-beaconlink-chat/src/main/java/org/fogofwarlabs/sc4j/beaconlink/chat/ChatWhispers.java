@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.chat;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
-import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
-import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.beaconlink.api.community.Whisper;
-import org.fogofwarlabs.sc4j.beaconlink.api.community.WhisperResult;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

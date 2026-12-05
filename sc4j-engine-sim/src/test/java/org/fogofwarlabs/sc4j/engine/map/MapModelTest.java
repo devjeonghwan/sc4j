@@ -22,9 +22,9 @@ final class MapModelTest {
         TerrainGrid terrain = new TerrainGrid(tiles, tiles.subdivide(4));
         UnitType peasant = new UnitType(ContentId.of("test", "peasant"));
         MapModel.Builder builder = new MapModel.Builder("grassland", terrain).addStartLocation(new StartLocation(0, 48, 48))
-                                                                            .addStartLocation(new StartLocation(1, 80, 80))
-                                                                            .addPreplacedUnit(new PreplacedUnit(peasant, 0, 56, 48))
-                                                                            .set(TRIGGERS, "triggers");
+                                                                             .addStartLocation(new StartLocation(1, 80, 80))
+                                                                             .addPreplacedUnit(new PreplacedUnit(peasant, 0, 56, 48))
+                                                                             .set(TRIGGERS, "triggers");
         MapModel model = builder.build();
 
         builder.addStartLocation(new StartLocation(2, 16, 16));

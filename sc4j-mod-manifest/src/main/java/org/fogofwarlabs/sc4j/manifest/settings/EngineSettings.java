@@ -64,33 +64,33 @@ public final class EngineSettings {
     private static final @NotNull LocalizedText MUSIC_VOLUME_TEXT = texts("Music volume (%)", "음악 크기(%)", "音乐音量(%)");
 
     private static final @NotNull IntegerSetting UI_SCALE_SETTING = new IntegerSetting("uiScale", UI_SCALE_TEXT, null, false, DEFAULT_UI_SCALE, null,
-                                                                                      MINIMUM_UI_SCALE, MAXIMUM_UI_SCALE);
+                                                                                       MINIMUM_UI_SCALE, MAXIMUM_UI_SCALE);
     private static final @NotNull ChoiceSetting VSYNC_SETTING = new ChoiceSetting("vsync", VSYNC_TEXT, null, false, VSYNC_OFF, null,
-                                                                                 List.of(VSYNC_OFF, VSYNC_ON, VSYNC_ADAPTIVE), false);
+                                                                                  List.of(VSYNC_OFF, VSYNC_ON, VSYNC_ADAPTIVE), false);
     private static final @NotNull ChoiceSetting WINDOW_MODE_SETTING = new ChoiceSetting("windowMode", WINDOW_MODE_TEXT, null, false, WINDOWED, null,
-                                                                                       List.of(WINDOWED, BORDERLESS, FULLSCREEN), false);
+                                                                                        List.of(WINDOWED, BORDERLESS, FULLSCREEN), false);
     private static final @NotNull IntegerSetting WINDOW_WIDTH_SETTING = new IntegerSetting("windowWidth", WINDOW_WIDTH_TEXT, null,
-                                                                                          false, DEFAULT_WINDOW_WIDTH, null,
-                                                                                          MINIMUM_WINDOW_WIDTH, MAXIMUM_WINDOW_LENGTH);
+                                                                                           false, DEFAULT_WINDOW_WIDTH, null,
+                                                                                           MINIMUM_WINDOW_WIDTH, MAXIMUM_WINDOW_LENGTH);
     private static final @NotNull IntegerSetting WINDOW_HEIGHT_SETTING = new IntegerSetting("windowHeight", WINDOW_HEIGHT_TEXT, null,
-                                                                                           false, DEFAULT_WINDOW_HEIGHT, null,
-                                                                                           MINIMUM_WINDOW_HEIGHT, MAXIMUM_WINDOW_LENGTH);
+                                                                                            false, DEFAULT_WINDOW_HEIGHT, null,
+                                                                                            MINIMUM_WINDOW_HEIGHT, MAXIMUM_WINDOW_LENGTH);
     private static final @NotNull IntegerSetting GAME_FRAME_LIMIT_SETTING = new IntegerSetting("gameFrameLimit", GAME_FRAME_LIMIT_TEXT, null,
-                                                                                              false, NO_FRAME_LIMIT, null,
-                                                                                              NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
+                                                                                               false, NO_FRAME_LIMIT, null,
+                                                                                               NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
     private static final @NotNull IntegerSetting MENU_FRAME_LIMIT_SETTING = new IntegerSetting("menuFrameLimit", MENU_FRAME_LIMIT_TEXT, null,
-                                                                                              false, NO_FRAME_LIMIT, null,
-                                                                                              NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
+                                                                                               false, NO_FRAME_LIMIT, null,
+                                                                                               NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
     private static final @NotNull IntegerSetting DOUBLE_PRESS_INTERVAL_SETTING = new IntegerSetting("doublePressInterval", DOUBLE_PRESS_INTERVAL_TEXT,
-                                                                                                   null, false, DEFAULT_DOUBLE_PRESS_INTERVAL, null,
-                                                                                                   MINIMUM_DOUBLE_PRESS_INTERVAL,
-                                                                                                   MAXIMUM_DOUBLE_PRESS_INTERVAL);
+                                                                                                    null, false, DEFAULT_DOUBLE_PRESS_INTERVAL, null,
+                                                                                                    MINIMUM_DOUBLE_PRESS_INTERVAL,
+                                                                                                    MAXIMUM_DOUBLE_PRESS_INTERVAL);
     private static final @NotNull IntegerSetting SOUND_VOLUME_SETTING = new IntegerSetting("soundVolume", SOUND_VOLUME_TEXT, null,
-                                                                                          false, FULL_VOLUME, null,
-                                                                                          SILENT_VOLUME, FULL_VOLUME);
+                                                                                           false, FULL_VOLUME, null,
+                                                                                           SILENT_VOLUME, FULL_VOLUME);
     private static final @NotNull IntegerSetting MUSIC_VOLUME_SETTING = new IntegerSetting("musicVolume", MUSIC_VOLUME_TEXT, null,
-                                                                                          false, DEFAULT_MUSIC_VOLUME, null,
-                                                                                          SILENT_VOLUME, FULL_VOLUME);
+                                                                                           false, DEFAULT_MUSIC_VOLUME, null,
+                                                                                           SILENT_VOLUME, FULL_VOLUME);
 
     /**
      * The key of the interface scale in percent of the operating system's scale.

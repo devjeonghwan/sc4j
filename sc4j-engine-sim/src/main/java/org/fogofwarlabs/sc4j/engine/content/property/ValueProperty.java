@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.property;
 
-import org.fogofwarlabs.sc4j.engine.column.Column;
-import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.column.ValueCodec;
-import org.fogofwarlabs.sc4j.engine.column.ValueColumn;
+import org.fogofwarlabs.sc4j.engine.column.*;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

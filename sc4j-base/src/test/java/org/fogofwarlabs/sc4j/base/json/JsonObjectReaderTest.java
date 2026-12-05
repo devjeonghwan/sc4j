@@ -17,9 +17,9 @@ import java.util.Map;
 final class JsonObjectReaderTest {
     private static final @NotNull String LOCATION = "units.json";
     private static final @NotNull String CONTENTS = """
-            {"name": "marine", "hitPoints": 40, "big": 9999999999, "flying": false, "tags": ["ground", "bio"],
-             "sounds": {"ready": "ready.wav"}, "weapon": {"range": 4}, "nothing": null}
-            """;
+                                                    {"name": "marine", "hitPoints": 40, "big": 9999999999, "flying": false, "tags": ["ground", "bio"],
+                                                     "sounds": {"ready": "ready.wav"}, "weapon": {"range": 4}, "nothing": null}
+                                                    """;
 
     private static @NotNull JsonObjectReader parse() throws IOException {
         return JsonObjectReader.parse(CONTENTS.getBytes(StandardCharsets.UTF_8), LOCATION);

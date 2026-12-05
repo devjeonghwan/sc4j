@@ -256,7 +256,7 @@ final class TransferUpload<A> {
             int slot = slot(index);
 
             if (this.lost[slot]) {
-                this.lost[slot]   = false;
+                this.lost[slot] = false;
                 this.lostCount--;
                 this.resent[slot] = true;
                 this.sendChunk(service, index, nowMillis);

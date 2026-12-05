@@ -5,21 +5,10 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
-import org.fogofwarlabs.sc4j.engine.content.definition.CapacityKindProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
-import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
-import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
-import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -489,26 +478,26 @@ final class BuildBehaviorTest {
                                                                                       .build());
         builder.getContent().register(this.hall,
                                       this.createBox(16).set(UnitProperties.FACTION, this.humans)
-                                                        .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                        .set(UnitProperties.HIT_POINTS, 500)
-                                                        .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
-                                                        .build());
+                                          .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                          .set(UnitProperties.HIT_POINTS, 500)
+                                          .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
+                                          .build());
         builder.getContent().register(this.farm,
                                       this.createBox(TILE_SIZE - 1).set(UnitProperties.FACTION, this.humans)
-                                                                   .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                   .set(UnitProperties.HIT_POINTS, FARM_HIT_POINTS)
-                                                                   .set(UnitProperties.COST, ResourceCost.of(this.gold, FARM_COST))
-                                                                   .set(UnitProperties.BUILD_TIME, FARM_TIME)
-                                                                   .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
-                                                                   .set(UnitProperties.FOOTPRINT, Footprint.of(FARM_TILES, FARM_TILES))
-                                                                   .build());
+                                          .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                          .set(UnitProperties.HIT_POINTS, FARM_HIT_POINTS)
+                                          .set(UnitProperties.COST, ResourceCost.of(this.gold, FARM_COST))
+                                          .set(UnitProperties.BUILD_TIME, FARM_TIME)
+                                          .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
+                                          .set(UnitProperties.FOOTPRINT, Footprint.of(FARM_TILES, FARM_TILES))
+                                          .build());
         builder.getContent().register(this.peasant,
                                       this.createBox(4).set(UnitProperties.FACTION, this.humans)
-                                                       .add(UnitProperties.TAGS, UnitTag.WORKER)
-                                                       .set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                       .set(UnitProperties.HIT_POINTS, 10)
-                                                       .set(UnitProperties.IDLE_ORDER, this.idle)
-                                                       .build());
+                                          .add(UnitProperties.TAGS, UnitTag.WORKER)
+                                          .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                          .set(UnitProperties.HIT_POINTS, 10)
+                                          .set(UnitProperties.IDLE_ORDER, this.idle)
+                                          .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))

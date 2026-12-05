@@ -128,9 +128,9 @@ final class JsonMapLoaderTest {
     @Test
     void read_should_read_a_repeating_trigger_and_its_repeat_action() throws IOException {
         Trigger trigger = this.read(", \"triggers\": [{\"players\": \"all\", \"repeating\": true, \"actions\": [{\"type\": \"repeat-trigger\"}]}]")
-                                        .get(StandardMapData.KEY)
-                                        .getTriggers()
-                                        .getFirst();
+                              .get(StandardMapData.KEY)
+                              .getTriggers()
+                              .getFirst();
 
         Assertions.assertTrue(trigger.isRepeating());
         Assertions.assertSame(RepeatTriggerAction.INSTANCE, trigger.getRecords().getAction(0));

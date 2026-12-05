@@ -16,7 +16,8 @@ import java.util.List;
  * for example on OK of the dialog. A form whose widgets the form builds itself is a {@link SettingsFormPanel}.
  */
 public final class SettingsFormBinding {
-    private static final @NotNull Runnable NO_REACTION = () -> { };
+    private static final @NotNull Runnable NO_REACTION = () -> {
+    };
 
     private final @NotNull SettingsForm form;
     private final @NotNull List<@NotNull FieldView> views;

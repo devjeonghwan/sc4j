@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
-import org.fogofwarlabs.sc4j.engine.command.CommandInput;
-import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
-import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
-import org.fogofwarlabs.sc4j.engine.command.SurrenderCommand;
-import org.fogofwarlabs.sc4j.engine.command.SurrenderCommandType;
+import org.fogofwarlabs.sc4j.engine.command.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;

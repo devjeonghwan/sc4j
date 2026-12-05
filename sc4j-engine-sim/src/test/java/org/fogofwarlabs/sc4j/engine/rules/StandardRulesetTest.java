@@ -73,8 +73,8 @@ final class StandardRulesetTest {
         OrderType dance = new OrderType(ContentId.of("test", "dance"));
         List<Unit> dancers = new ArrayList<>();
         StandardRulesetSettings settings = this.scenario.createSettings()
-                .addBehaviors((game, behaviors) -> behaviors.register(dance, (context, unit) -> dancers.add(unit)))
-                .build();
+                                                        .addBehaviors((game, behaviors) -> behaviors.register(dance, (context, unit) -> dancers.add(unit)))
+                                                        .build();
         GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings);
         int economyIndex = this.findSystemIndex(builder.build(), EconomySystem.KEY);
 

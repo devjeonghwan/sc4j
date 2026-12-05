@@ -55,11 +55,13 @@ public final class ChatScreen {
 
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
+    private final @NotNull PlayerTexts playerTexts;
+
     private final @NotNull String taggedName;
     private final @NotNull LauncherSessionView session;
     private final @NotNull Conversations conversations;
     private final @NotNull ChatTranslations translations;
-    private final @NotNull PlayerTexts playerTexts;
+
     private final @NotNull Actions actions;
 
     private final @NotNull VBox root;
@@ -97,26 +99,29 @@ public final class ChatScreen {
      *
      * @param shell         the shell that shows the screen's menus and dialogs
      * @param texts         the launcher texts of the display language
+     * @param modNames      finds the display name of a mod by its id, the id itself for a mod the install does not have
      * @param taggedName    the account's name and tag ({@code Name#abcd12})
      * @param session       the account's session
      * @param conversations the account's whisper conversations and what the user read of them
      * @param translations  the translations of the chat lines of other players
-     * @param modNames      finds the display name of a mod by its id, the id itself for a mod the install does not have
      * @param actions       receives what the screen hands to the window
      */
-    public ChatScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull String taggedName, @NotNull LauncherSessionView session,
+    public ChatScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Function<@NotNull String, @NotNull String> modNames,
+                      @NotNull String taggedName, @NotNull LauncherSessionView session,
                       @NotNull Conversations conversations, @NotNull ChatTranslations translations,
-                      @NotNull Function<@NotNull String, @NotNull String> modNames, @NotNull Actions actions) {
+                      @NotNull Actions actions) {
         Button join = ButtonUtils.createSmallButton(texts.get("chat.join"), ButtonRole.SECONDARY);
 
-        this.shell         = shell;
-        this.texts         = texts;
+        this.shell       = shell;
+        this.texts       = texts;
+        this.playerTexts = new PlayerTexts(texts, modNames);
+
         this.taggedName    = taggedName;
         this.session       = session;
         this.conversations = conversations;
         this.translations  = translations;
-        this.playerTexts   = new PlayerTexts(texts, modNames);
-        this.actions       = actions;
+
+        this.actions = actions;
 
         this.root = LayoutUtils.createColumn(Spacing.L);
 

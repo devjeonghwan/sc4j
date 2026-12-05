@@ -228,14 +228,14 @@ public final class ReplayPlayer implements SimulationDriver {
         }
     }
 
-    private final @NotNull PauseMode pauseMode;
-
     private final ReplayStart.@Nullable Factory starts;
     private final int startTick;
 
     private @NotNull Simulation simulation;
     private @NotNull TickInputs inputs;
     private @NotNull ReplayEnd end;
+
+    private final @NotNull PauseMode pauseMode;
 
     private final @Nullable Timeline timeline;
     private final @NotNull BitSet heldTicks;
@@ -336,14 +336,14 @@ public final class ReplayPlayer implements SimulationDriver {
 
         boolean seekingBack = snapshotInterval != FORWARD_ONLY;
 
-        this.pauseMode = pauseMode;
-
         this.starts    = seekingBack ? starts : null;
         this.startTick = firstTick;
 
         this.simulation = startSimulation;
         this.inputs     = start.getInputs();
         this.end        = start.getEnd();
+
+        this.pauseMode = pauseMode;
 
         this.timeline    = seekingBack && game.canSnapshot() ? new Timeline(startSimulation, snapshotInterval) : null;
         this.heldTicks   = new BitSet();

@@ -206,9 +206,11 @@ public final class AccountMenu {
 
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
+    private final @NotNull PlayerTexts playerTexts;
+
     private final @NotNull String taggedName;
     private final @NotNull LauncherSessionView session;
-    private final @NotNull PlayerTexts playerTexts;
+
     private final @NotNull Actions actions;
 
     private @Nullable VBox menu;
@@ -220,19 +222,22 @@ public final class AccountMenu {
      *
      * @param shell      the shell whose app bar shows the account and which shows the menu and its dialogs
      * @param texts      the launcher texts of the display language
+     * @param modNames   finds the display name of a mod by its id, the id itself for a mod the install does not have
      * @param taggedName the account's name and tag ({@code Name#abcd12})
      * @param session    the account's session
-     * @param modNames   finds the display name of a mod by its id, the id itself for a mod the install does not have
      * @param actions    receives what the menu hands to the window
      */
-    public AccountMenu(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull String taggedName, @NotNull LauncherSessionView session,
-                       @NotNull Function<@NotNull String, @NotNull String> modNames, @NotNull Actions actions) {
+    public AccountMenu(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull Function<@NotNull String, @NotNull String> modNames,
+                       @NotNull String taggedName, @NotNull LauncherSessionView session,
+                       @NotNull Actions actions) {
         this.shell       = shell;
         this.texts       = texts;
-        this.taggedName  = taggedName;
-        this.session     = session;
         this.playerTexts = new PlayerTexts(texts, modNames);
-        this.actions     = actions;
+
+        this.taggedName = taggedName;
+        this.session    = session;
+
+        this.actions = actions;
 
         this.menu         = null;
         this.dialog       = null;

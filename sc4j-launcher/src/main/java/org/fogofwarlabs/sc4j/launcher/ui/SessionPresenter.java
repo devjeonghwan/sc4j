@@ -135,8 +135,8 @@ final class SessionPresenter {
                 SessionPresenter.this.services.getShowDocument().accept(address);
             }
         };
-        ChatScreen screen = new ChatScreen(this.window.getShell(), this.window.getTexts(), this.account.getTaggedName(), this.session,
-                                           this.conversations, this.translations, this.controller.getMods()::findName, actions);
+        ChatScreen screen = new ChatScreen(this.window.getShell(), this.window.getTexts(), this.controller.getMods()::findName,
+                                           this.account.getTaggedName(), this.session, this.conversations, this.translations, actions);
 
         this.chatScreen = screen;
         screen.update();
@@ -190,8 +190,8 @@ final class SessionPresenter {
                 SessionPresenter.this.showWhispers(player, taggedName);
             }
         };
-        AccountMenu created = new AccountMenu(this.window.getShell(), this.window.getTexts(), this.account.getTaggedName(), this.session,
-                                              this.controller.getMods()::findName, actions);
+        AccountMenu created = new AccountMenu(this.window.getShell(), this.window.getTexts(), this.controller.getMods()::findName,
+                                              this.account.getTaggedName(), this.session, actions);
 
         created.update();
 

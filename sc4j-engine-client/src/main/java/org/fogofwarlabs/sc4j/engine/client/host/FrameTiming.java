@@ -107,10 +107,6 @@ public final class FrameTiming implements AutoCloseable {
     private final @NotNull String @NotNull [] names;
     private final @NotNull GraphicsDevice device;
 
-    private final @NotNull List<GarbageCollectorMXBean> collectors;
-    private final long @NotNull [] phaseNanoseconds;
-    private final long @NotNull [] totals;
-
     private final int @NotNull [] @NotNull [] gpuPhases;
     private final int @NotNull [] gpuCounts;
     private final long @NotNull [] gpuPhaseNanoseconds;
@@ -118,13 +114,17 @@ public final class FrameTiming implements AutoCloseable {
 
     private final @NotNull BufferedWriter writer;
 
+    private final @NotNull List<GarbageCollectorMXBean> collectors;
     private long garbageCollectionMilliseconds;
+
     private long frameStartNanoseconds;
     private long lastMarkNanoseconds;
+    private final long @NotNull [] phaseNanoseconds;
     private long soundNanoseconds;
     private int simulationTicks;
 
     private long renderedFrames;
+    private final long @NotNull [] totals;
     private int totalCount;
     private int spikes;
 
@@ -145,10 +145,6 @@ public final class FrameTiming implements AutoCloseable {
     private FrameTiming(@NotNull Path path, @NotNull String @NotNull [] names, @NotNull GraphicsDevice device) throws IOException {
         this.names  = names;
         this.device = device;
-
-        this.collectors       = ManagementFactory.getGarbageCollectorMXBeans();
-        this.phaseNanoseconds = new long[names.length];
-        this.totals           = new long[MAXIMUM_RECORDED_FRAMES];
 
         this.gpuPhases           = new int[GPU_FRAMES][GPU_MARKS];
         this.gpuCounts           = new int[GPU_FRAMES];
@@ -180,13 +176,17 @@ public final class FrameTiming implements AutoCloseable {
             throw exception;
         }
 
+        this.collectors                    = ManagementFactory.getGarbageCollectorMXBeans();
         this.garbageCollectionMilliseconds = this.readCollectionMilliseconds();
-        this.frameStartNanoseconds         = 0;
-        this.lastMarkNanoseconds           = 0;
-        this.soundNanoseconds              = 0;
-        this.simulationTicks               = 0;
+
+        this.frameStartNanoseconds = 0;
+        this.lastMarkNanoseconds   = 0;
+        this.phaseNanoseconds      = new long[names.length];
+        this.soundNanoseconds      = 0;
+        this.simulationTicks       = 0;
 
         this.renderedFrames = 0;
+        this.totals         = new long[MAXIMUM_RECORDED_FRAMES];
         this.totalCount     = 0;
         this.spikes         = 0;
 

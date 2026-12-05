@@ -29,10 +29,11 @@ public final class SettingsFormPanel extends Panel {
 
     private final @NotNull SettingsForm form;
     private final @NotNull String language;
-    private final @NotNull Runnable onChange;
 
     private final float rowHeight;
     private final float labelWidth;
+
+    private final @NotNull Runnable onChange;
 
     private final @NotNull List<@NotNull FieldView> views;
     private final @NotNull List<@NotNull Label> labels;
@@ -49,14 +50,16 @@ public final class SettingsFormPanel extends Panel {
      * @param onChange   called after a view passed an edit to its field and after a reset to the defaults
      * @throws IllegalStateException if the registry has no view of a field
      */
-    public SettingsFormPanel(@NotNull SettingsForm form, @NotNull FieldViewRegistry registry, @NotNull String language, float rowHeight,
-                             float labelWidth, @NotNull Runnable onChange) {
+    public SettingsFormPanel(@NotNull SettingsForm form, @NotNull FieldViewRegistry registry, @NotNull String language,
+                             float rowHeight, float labelWidth,
+                             @NotNull Runnable onChange) {
         this.form     = form;
         this.language = language;
-        this.onChange = onChange;
 
         this.rowHeight  = rowHeight;
         this.labelWidth = labelWidth;
+
+        this.onChange = onChange;
 
         this.views   = new ArrayList<>();
         this.labels  = new ArrayList<>();

@@ -298,8 +298,8 @@ final class ChatScreenTest {
                 Assertions.fail("no link is opened");
             }
         };
-        ChatScreen screen = new ChatScreen(shell, texts, RAYNOR.getTaggedName(), session, new Conversations(session), translations, modId -> modId,
-                                           actions);
+        ChatScreen screen = new ChatScreen(shell, texts, modId -> modId,
+                                           RAYNOR.getTaggedName(), session, new Conversations(session), translations, actions);
 
         created.set(screen);
 

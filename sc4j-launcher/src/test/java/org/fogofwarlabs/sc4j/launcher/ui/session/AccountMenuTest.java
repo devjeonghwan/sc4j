@@ -189,7 +189,7 @@ final class AccountMenuTest {
         Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
         Function<String, String> modNames = modId -> modId.equals(GAME_MOD_ID) ? GAME_NAME : modId;
 
-        menu.set(new AccountMenu(shell, texts, taggedName, session, modNames, actions));
+        menu.set(new AccountMenu(shell, texts, modNames, taggedName, session, actions));
         session.setOnChanged(() -> menu.get().update());
         ThemeUtils.apply(scene, texts.getLanguage());
         shell.show(LauncherShell.Section.MODS, new Region());

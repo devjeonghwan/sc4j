@@ -31,6 +31,7 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
 
     private int @NotNull [] remoteTicks;
     private int @NotNull [] remoteAdvantages;
+
     private int @NotNull [] remoteSendTimes;
     private long @NotNull [] remoteSendReceivedTimes;
 
@@ -43,8 +44,9 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
         this.inputsSentTimes      = new long[0];
         this.acknowledgementsSent = new int[0];
 
-        this.remoteTicks             = new int[0];
-        this.remoteAdvantages        = new int[0];
+        this.remoteTicks      = new int[0];
+        this.remoteAdvantages = new int[0];
+
         this.remoteSendTimes         = new int[0];
         this.remoteSendReceivedTimes = new long[0];
 
@@ -121,8 +123,9 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
         this.inputsSentTimes      = new long[participantCount];
         this.acknowledgementsSent = new int[participantCount];
 
-        this.remoteTicks             = new int[participantCount];
-        this.remoteAdvantages        = new int[participantCount];
+        this.remoteTicks      = new int[participantCount];
+        this.remoteAdvantages = new int[participantCount];
+
         this.remoteSendTimes         = new int[participantCount];
         this.remoteSendReceivedTimes = new long[participantCount];
 

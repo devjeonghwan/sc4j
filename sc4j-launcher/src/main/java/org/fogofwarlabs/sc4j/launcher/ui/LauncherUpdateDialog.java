@@ -39,9 +39,12 @@ public final class LauncherUpdateDialog {
 
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
+
     private final @NotNull LauncherUpdater updater;
     private final @NotNull LauncherRelease release;
+
     private final @NotNull ObservableBooleanValue running;
+
     private final @NotNull Runnable skip;
     private final @NotNull Runnable close;
 
@@ -78,13 +81,16 @@ public final class LauncherUpdateDialog {
         long size = release.getPackageFile().getSize();
         String notes = ReleaseNotesUtils.toPlainText(release.getNotes());
 
-        this.shell   = shell;
-        this.texts   = texts;
+        this.shell = shell;
+        this.texts = texts;
+
         this.updater = updater;
         this.release = release;
+
         this.running = running;
-        this.skip    = skip;
-        this.close   = close;
+
+        this.skip  = skip;
+        this.close = close;
 
         this.dialog = new ModalDialog(texts.get("update.title"), ModalDialog.Width.WIDE);
         this.note   = LabelUtils.createParagraph(texts.get("update.note"), "text-caption");

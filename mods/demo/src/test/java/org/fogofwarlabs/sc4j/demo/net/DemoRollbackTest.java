@@ -72,6 +72,7 @@ final class DemoRollbackTest {
         private final @NotNull GameRecording recording;
 
         private final @NotNull List<@NotNull Long> tickHashes;
+
         private boolean ordered;
 
         private Machine(@NotNull DemoLobby<?> room) {
@@ -93,7 +94,8 @@ final class DemoRollbackTest {
             this.recording   = startedRecording;
 
             this.tickHashes = new ArrayList<>();
-            this.ordered    = false;
+
+            this.ordered = false;
 
             this.session.getSimulation().addTickListener((game, tick) -> {
                 long hash = game.computeStateHash();

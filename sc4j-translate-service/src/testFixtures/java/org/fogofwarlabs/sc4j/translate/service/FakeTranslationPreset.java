@@ -32,12 +32,15 @@ public final class FakeTranslationPreset implements TranslationPreset {
     private final @NotNull String id;
     private final @NotNull List<@NotNull PresetFile> files;
     private final int maximumInputTokens;
+
     private final @NotNull Map<@NotNull String, @NotNull IdentifiedLanguage> identified;
 
     private final @NotNull List<@NotNull TranslationInput> translatedInputs;
     private final @NotNull List<@NotNull String> translatedTexts;
     private final @NotNull List<@NotNull List<@NotNull String>> batches;
+
     private final @NotNull List<@NotNull String> identifiedTexts;
+
     private final @NotNull AtomicInteger modelLoads;
     private final @NotNull AtomicInteger modelCloses;
     private volatile @Nullable TranslationModelOptions modelOptions;
@@ -85,15 +88,18 @@ public final class FakeTranslationPreset implements TranslationPreset {
         this.id                 = id;
         this.files              = files;
         this.maximumInputTokens = maximumInputTokens;
-        this.identified         = new ConcurrentHashMap<>();
+
+        this.identified = new ConcurrentHashMap<>();
 
         this.translatedInputs = new CopyOnWriteArrayList<>();
         this.translatedTexts  = new CopyOnWriteArrayList<>();
         this.batches          = new CopyOnWriteArrayList<>();
-        this.identifiedTexts  = new CopyOnWriteArrayList<>();
-        this.modelLoads       = new AtomicInteger();
-        this.modelCloses      = new AtomicInteger();
-        this.modelOptions     = null;
+
+        this.identifiedTexts = new CopyOnWriteArrayList<>();
+
+        this.modelLoads   = new AtomicInteger();
+        this.modelCloses  = new AtomicInteger();
+        this.modelOptions = null;
 
         this.failing = false;
         this.blocker = null;

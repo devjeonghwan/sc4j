@@ -33,6 +33,7 @@ public final class RecordingCommunitySession implements CommunitySession {
 
         private final @NotNull List<PlayerPresence> members;
         private final @NotNull List<ChatLine> lines;
+
         private final @NotNull List<String> said;
 
         private boolean joined;
@@ -42,7 +43,8 @@ public final class RecordingCommunitySession implements CommunitySession {
 
             this.members = new ArrayList<>();
             this.lines   = new ArrayList<>();
-            this.said    = new ArrayList<>();
+
+            this.said = new ArrayList<>();
 
             this.joined = true;
         }
@@ -265,7 +267,9 @@ public final class RecordingCommunitySession implements CommunitySession {
 
     private final @NotNull List<LinkPlayer> friends;
     private final @NotNull Set<LinkPlayer> ignored;
+
     private final @NotNull List<Whisper> whispers;
+
     private final @NotNull List<CommunityListener> listeners;
 
     /**
@@ -282,9 +286,11 @@ public final class RecordingCommunitySession implements CommunitySession {
         this.summaries    = new ArrayList<>();
         this.channelSetup = null;
 
-        this.friends   = new ArrayList<>();
-        this.ignored   = new LinkedHashSet<>();
-        this.whispers  = new ArrayList<>();
+        this.friends = new ArrayList<>();
+        this.ignored = new LinkedHashSet<>();
+
+        this.whispers = new ArrayList<>();
+
         this.listeners = new ArrayList<>();
     }
 

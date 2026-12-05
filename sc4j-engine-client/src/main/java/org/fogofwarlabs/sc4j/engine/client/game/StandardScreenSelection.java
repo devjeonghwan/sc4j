@@ -23,6 +23,7 @@ import java.util.function.Predicate;
  */
 public final class StandardScreenSelection implements ScreenSelection {
     private final @NotNull GameView view;
+
     private final @NotNull OrderedSelection selection;
     private final @NotNull WorldPicker picker;
     private final @NotNull SelectionBox box;
@@ -37,7 +38,8 @@ public final class StandardScreenSelection implements ScreenSelection {
      * @param capture the pointer capture of the client's layer stack, which holds the selection box's drag
      */
     public StandardScreenSelection(@NotNull GameView view, @NotNull Camera camera, @NotNull PointerCapture capture) {
-        this.view      = view;
+        this.view = view;
+
         this.selection = new OrderedSelection(OrderedSelection.UNBOUNDED_CAPACITY);
         this.picker    = new WorldPicker(view, camera);
         this.box       = new SelectionBox(view, this.picker, this.selection, capture);

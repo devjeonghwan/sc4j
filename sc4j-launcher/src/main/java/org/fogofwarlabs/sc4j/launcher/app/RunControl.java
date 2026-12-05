@@ -44,6 +44,7 @@ public final class RunControl {
      */
     private final class RunEvents implements RuntimeListener {
         private final @NotNull RuntimeRun run;
+
         private final @NotNull Queue<@NotNull String> lines;
         private final @NotNull AtomicBoolean scheduled;
 
@@ -56,7 +57,8 @@ public final class RunControl {
          * @param run the run the events belong to
          */
         private RunEvents(@NotNull RuntimeRun run) {
-            this.run       = run;
+            this.run = run;
+
             this.lines     = new ConcurrentLinkedQueue<>();
             this.scheduled = new AtomicBoolean(false);
 

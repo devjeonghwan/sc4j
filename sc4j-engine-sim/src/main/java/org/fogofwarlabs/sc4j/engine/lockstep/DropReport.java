@@ -20,6 +20,7 @@ public final class DropReport {
     private int heldTurns;
     private int dropCount;
     private int lastTurns;
+
     private @NotNull DepartureKind kind;
     private int reason;
 
@@ -32,8 +33,9 @@ public final class DropReport {
         this.heldTurns = 0;
         this.dropCount = 0;
         this.lastTurns = NOT_AGREED;
-        this.kind      = DepartureKind.DROPPED;
-        this.reason    = PeerDeparture.NO_REASON;
+
+        this.kind   = DepartureKind.DROPPED;
+        this.reason = PeerDeparture.NO_REASON;
 
         this.departedSet = new BitSet();
     }
@@ -93,8 +95,9 @@ public final class DropReport {
         this.heldTurns = heldTurns;
         this.dropCount = dropCount;
         this.lastTurns = lastTurns;
-        this.kind      = kind;
-        this.reason    = reason;
+
+        this.kind   = kind;
+        this.reason = reason;
 
         this.departedSet.clear();
     }

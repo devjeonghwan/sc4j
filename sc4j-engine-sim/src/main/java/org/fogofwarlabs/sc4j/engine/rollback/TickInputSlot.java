@@ -19,6 +19,7 @@ final class TickInputSlot {
     private final boolean @NotNull [] received;
 
     private int tick;
+
     private long stateHash;
     private boolean hashed;
     private boolean speculative;
@@ -42,7 +43,8 @@ final class TickInputSlot {
             this.inputs[index] = new CommandTurn(participant.getPeer(), participant.getPlayer());
         }
 
-        this.tick        = -1;
+        this.tick = -1;
+
         this.stateHash   = 0L;
         this.hashed      = false;
         this.speculative = false;
@@ -171,7 +173,8 @@ final class TickInputSlot {
         Arrays.fill(this.predicted, false);
         Arrays.fill(this.received, false);
 
-        this.tick        = tick;
+        this.tick = tick;
+
         this.stateHash   = 0L;
         this.hashed      = false;
         this.speculative = false;

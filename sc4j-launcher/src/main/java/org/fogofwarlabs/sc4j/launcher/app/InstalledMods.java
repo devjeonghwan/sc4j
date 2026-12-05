@@ -28,7 +28,9 @@ public final class InstalledMods {
 
     private @Nullable String problem;
     private @NotNull ModCatalog catalog;
+
     private @Nullable String selectedJar;
+
     private @NotNull Map<@NotNull String, @NotNull ModRelease> updates;
 
     /**
@@ -45,10 +47,12 @@ public final class InstalledMods {
         this.services   = services;
         this.uiExecutor = uiExecutor;
 
-        this.problem     = null;
-        this.catalog     = this.scan();
+        this.problem = null;
+        this.catalog = this.scan();
+
         this.selectedJar = selectedJar;
-        this.updates     = new LinkedHashMap<>();
+
+        this.updates = new LinkedHashMap<>();
     }
 
     /**

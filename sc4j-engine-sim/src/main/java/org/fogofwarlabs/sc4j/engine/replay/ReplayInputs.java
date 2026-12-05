@@ -35,14 +35,16 @@ public final class ReplayInputs implements PlaybackInputs {
 
     private final @NotNull List<@NotNull RecordedCommand> commands;
     private final @NotNull List<@NotNull StateCheckpoint> checkpoints;
+
     private final @Nullable CheckpointMismatchListener listener;
 
     private final @NotNull CommandInput input;
 
     private int tick;
-    private int comparedTicks;
     private int nextCommand;
     private int nextCheckpoint;
+
+    private int comparedTicks;
     private int mismatchCount;
 
     /**
@@ -54,15 +56,17 @@ public final class ReplayInputs implements PlaybackInputs {
     ReplayInputs(@NotNull EngineReplay replay, @Nullable CheckpointMismatchListener listener) {
         this.commands    = replay.getCommands();
         this.checkpoints = replay.getCheckpoints();
-        this.listener    = listener;
+
+        this.listener = listener;
 
         this.input = new CommandInput();
 
         this.tick           = 0;
-        this.comparedTicks  = replay.getStartTick();
         this.nextCommand    = 0;
         this.nextCheckpoint = 0;
-        this.mismatchCount  = 0;
+
+        this.comparedTicks = replay.getStartTick();
+        this.mismatchCount = 0;
 
         this.moveTo(replay.getStartTick());
     }

@@ -45,6 +45,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
 
 
     private final @NotNull SettingKey<T> key;
+
     private final @NotNull LocalizedText label;
     private final @Nullable LocalizedText description;
 
@@ -64,7 +65,8 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      */
     SettingDefinition(@NotNull SettingKey<T> key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                       boolean required, @Nullable T defaultValue, @Nullable LocalizedText message) {
-        this.key         = key;
+        this.key = key;
+
         this.label       = label;
         this.description = description;
 

@@ -45,6 +45,7 @@ public final class RollingLogFile implements LogSink, Closeable {
     private final @NotNull Path directory;
     private final @NotNull String baseName;
     private final @NotNull String extension;
+
     private final int fileCount;
     private final long sizeLimit;
 
@@ -66,6 +67,7 @@ public final class RollingLogFile implements LogSink, Closeable {
         this.directory = directory;
         this.baseName  = dot < 0 ? fileName : fileName.substring(0, dot);
         this.extension = dot < 0 ? "" : fileName.substring(dot);
+
         this.fileCount = fileCount;
         this.sizeLimit = sizeLimit;
 

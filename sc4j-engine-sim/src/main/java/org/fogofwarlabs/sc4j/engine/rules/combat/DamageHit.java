@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 public final class DamageHit {
     private @Nullable Unit targetUnit;
     private @Nullable Unit attackerUnit;
+
     private @Nullable DamageKind damageKind;
     private int damage;
 
@@ -22,8 +23,9 @@ public final class DamageHit {
     public DamageHit() {
         this.targetUnit   = null;
         this.attackerUnit = null;
-        this.damageKind   = null;
-        this.damage       = 0;
+
+        this.damageKind = null;
+        this.damage     = 0;
     }
 
     /**
@@ -82,7 +84,8 @@ public final class DamageHit {
     public void set(@NotNull Unit targetUnit, @Nullable Unit attackerUnit, @Nullable DamageKind damageKind, int damage) {
         this.targetUnit   = targetUnit;
         this.attackerUnit = attackerUnit;
-        this.damageKind   = damageKind;
-        this.damage       = damage;
+
+        this.damageKind = damageKind;
+        this.damage     = damage;
     }
 }

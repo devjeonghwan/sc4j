@@ -34,6 +34,7 @@ public class GameFileSummary {
 
     private final @NotNull String mapName;
     private final int tick;
+
     private final int playerCount;
     private final @NotNull List<@NotNull PlayerSlot> players;
 
@@ -45,8 +46,9 @@ public class GameFileSummary {
      * @param playerCount the number of players of the game
      */
     public GameFileSummary(@NotNull String mapName, int tick, int playerCount) {
-        this.mapName     = mapName;
-        this.tick        = tick;
+        this.mapName = mapName;
+        this.tick    = tick;
+
         this.playerCount = playerCount;
         this.players     = List.of();
     }
@@ -59,8 +61,9 @@ public class GameFileSummary {
      * @param players the slots of the players who played, copied
      */
     public GameFileSummary(@NotNull String mapName, int tick, @NotNull List<@NotNull PlayerSlot> players) {
-        this.mapName     = mapName;
-        this.tick        = tick;
+        this.mapName = mapName;
+        this.tick    = tick;
+
         this.playerCount = players.size();
         this.players     = List.copyOf(players);
     }

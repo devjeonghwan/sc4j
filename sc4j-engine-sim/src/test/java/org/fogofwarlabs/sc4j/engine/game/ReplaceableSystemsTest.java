@@ -77,6 +77,7 @@ final class ReplaceableSystemsTest {
 
         private @Nullable EntityPool<Unit> units;
         private @Nullable MotionState motion;
+
         private @Nullable HookList<ArrivalHook> arrivalHooks;
         private @Nullable HookList<StepHook> stepHooks;
 
@@ -84,8 +85,9 @@ final class ReplaceableSystemsTest {
         private int @NotNull [] destinationY;
 
         private GridMovementSystem() {
-            this.units        = null;
-            this.motion       = null;
+            this.units  = null;
+            this.motion = null;
+
             this.arrivalHooks = null;
             this.stepHooks    = null;
 
@@ -100,11 +102,13 @@ final class ReplaceableSystemsTest {
 
         @Override
         public void attach(@NotNull Game game) {
-            this.units        = game.getPool(Unit.KIND);
-            this.motion       = new MotionState(game.getPool(Unit.KIND), game.getContent().getDefinition().getTypes(MotionProfile.KIND),
-                                                new DirectionResolution(DIRECTION_COUNT));
+            this.units  = game.getPool(Unit.KIND);
+            this.motion = new MotionState(game.getPool(Unit.KIND), game.getContent().getDefinition().getTypes(MotionProfile.KIND),
+                                          new DirectionResolution(DIRECTION_COUNT));
+
             this.arrivalHooks = game.getHooks(ARRIVAL);
             this.stepHooks    = game.getHooks(STEP);
+
             this.destinationX = new int[game.getPool(Unit.KIND).getCapacity() + 1];
             this.destinationY = new int[game.getPool(Unit.KIND).getCapacity() + 1];
         }

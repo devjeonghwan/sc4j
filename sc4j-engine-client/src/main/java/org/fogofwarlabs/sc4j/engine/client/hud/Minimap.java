@@ -123,6 +123,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     private final @NotNull GameView view;
     private final @NotNull Camera camera;
     private final @NotNull TerrainColors colors;
+
     private final @NotNull PointerCapture capture;
     private final @NotNull CameraDrag drag;
 
@@ -134,13 +135,16 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
     private @Nullable Texture image;
     private @Nullable Texture fogImage;
+
     private int imageWidth;
     private int imageHeight;
     private int @NotNull [] pixelTiles;
+
     private int @NotNull [] tileFog;
     private int @NotNull [] nextTileFog;
 
     private @NotNull MinimapStyle style;
+
     private float areaLeft;
     private float areaTop;
     private float areaWidth;
@@ -171,9 +175,10 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
      */
     public Minimap(@NotNull GameView view, @NotNull Camera camera, @NotNull TerrainColors colors, @NotNull PointerCapture capture,
                    int pingSlots, int pingFrames, long pingFrameInterval) {
-        this.view    = view;
-        this.camera  = camera;
-        this.colors  = colors;
+        this.view   = view;
+        this.camera = camera;
+        this.colors = colors;
+
         this.capture = capture;
         this.drag    = new CameraDrag();
 
@@ -183,15 +188,18 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.pingFrameInterval = pingFrameInterval;
         this.pingTime          = 0;
 
-        this.image       = null;
-        this.fogImage    = null;
+        this.image    = null;
+        this.fogImage = null;
+
         this.imageWidth  = 0;
         this.imageHeight = 0;
         this.pixelTiles  = new int[0];
+
         this.tileFog     = new int[0];
         this.nextTileFog = new int[0];
 
-        this.style      = new StandardMinimapStyle();
+        this.style = new StandardMinimapStyle();
+
         this.areaLeft   = 0;
         this.areaTop    = 0;
         this.areaWidth  = 0;

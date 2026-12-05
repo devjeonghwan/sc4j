@@ -118,17 +118,21 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     private final @NotNull NetworkClock clock;
     private final @NotNull TransportTimeouts timeouts;
     private final @NotNull TurnDelivery delivery;
+
     private final @NotNull List<@NotNull A> addresses;
     private final int localIndex;
-    private final int fragmentLength;
 
+    private final int fragmentLength;
     private final @NotNull TransportCodec codec;
+
     private final @NotNull TurnBarrier barrier;
     private final @NotNull OutgoingTurns outgoing;
     private final @NotNull TurnFragments fragments;
     private final @NotNull DepartureProtocol departure;
+
     private final @NotNull RoundTripEstimator @NotNull [] roundTrips;
     private final boolean @NotNull [] released;
+
     private final @NotNull DropReport receivedReport;
     private final @NotNull ByteBuffer receiveBuffer;
 
@@ -181,23 +185,27 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
             }
         }
 
-        this.link           = link;
-        this.reachability   = reachability;
-        this.clock          = clock;
-        this.timeouts       = timeouts;
-        this.delivery       = delivery;
-        this.addresses      = List.copyOf(routes);
-        this.localIndex     = local;
-        this.fragmentLength = maximumLength - TransportCodec.TURN_HEADER_LENGTH;
+        this.link         = link;
+        this.reachability = reachability;
+        this.clock        = clock;
+        this.timeouts     = timeouts;
+        this.delivery     = delivery;
 
+        this.addresses  = List.copyOf(routes);
+        this.localIndex = local;
+
+        this.fragmentLength = maximumLength - TransportCodec.TURN_HEADER_LENGTH;
         this.codec          = new TransportCodec(sessionId, numbers, local, maximumLength);
-        this.barrier        = new TurnBarrier(peers, localPeer, new WaitingPeers(timeouts.getOverdueMillis(), timeouts.getDropMillis()),
-                                              timeouts.getResendMillis(), new Messenger());
-        this.outgoing       = new OutgoingTurns(count);
-        this.fragments      = new TurnFragments(count);
-        this.departure      = new DepartureProtocol(count);
-        this.roundTrips     = new RoundTripEstimator[count];
-        this.released       = new boolean[count];
+
+        this.barrier   = new TurnBarrier(peers, localPeer, new WaitingPeers(timeouts.getOverdueMillis(), timeouts.getDropMillis()),
+                                         timeouts.getResendMillis(), new Messenger());
+        this.outgoing  = new OutgoingTurns(count);
+        this.fragments = new TurnFragments(count);
+        this.departure = new DepartureProtocol(count);
+
+        this.roundTrips = new RoundTripEstimator[count];
+        this.released   = new boolean[count];
+
         this.receivedReport = new DropReport();
         this.receiveBuffer  = ByteBuffer.allocate(maximumLength);
 

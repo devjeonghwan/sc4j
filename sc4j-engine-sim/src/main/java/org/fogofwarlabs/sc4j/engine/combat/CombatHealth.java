@@ -35,6 +35,7 @@ final class CombatHealth {
 
     private final @NotNull IntColumn hitPoints;
     private final @NotNull IntColumn killCounts;
+
     private final @NotNull IntColumn armors;
     private final @NotNull HookList<DamageScaleHook> damageScaleHooks;
 
@@ -54,8 +55,9 @@ final class CombatHealth {
         this.tables        = tables;
         this.minimumDamage = minimumDamage;
 
-        this.hitPoints        = hitPoints;
-        this.killCounts       = killCounts;
+        this.hitPoints  = hitPoints;
+        this.killCounts = killCounts;
+
         this.armors           = tables.getUnitTable().getColumn(UnitProperties.ARMOR);
         this.damageScaleHooks = game.getHooks(StandardCombatSystem.DAMAGE_SCALE);
 

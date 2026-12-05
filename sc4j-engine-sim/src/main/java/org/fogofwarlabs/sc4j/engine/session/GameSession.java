@@ -42,10 +42,13 @@ public final class GameSession {
     }
 
     private final @NotNull Kind kind;
+
     private final @NotNull SimulationDriver driver;
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
+
     private final @Nullable Player localPlayer;
     private final @Nullable CommandSink commandSink;
+
     private final @Nullable NetworkSession networkSession;
 
     /**
@@ -64,11 +67,14 @@ public final class GameSession {
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
                 @Nullable NetworkSession networkSession) {
-        this.kind           = kind;
-        this.driver         = driver;
-        this.commands       = commands;
-        this.localPlayer    = localPlayer;
-        this.commandSink    = commandSink;
+        this.kind = kind;
+
+        this.driver   = driver;
+        this.commands = commands;
+
+        this.localPlayer = localPlayer;
+        this.commandSink = commandSink;
+
         this.networkSession = networkSession;
     }
 

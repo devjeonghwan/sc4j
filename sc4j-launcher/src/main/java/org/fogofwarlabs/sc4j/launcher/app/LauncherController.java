@@ -144,6 +144,7 @@ public final class LauncherController {
     private @Nullable String settingsProblem;
     private @NotNull LauncherSettings settings;
     private @NotNull LauncherTexts texts;
+
     private @Nullable NodeListProblem nodesProblem;
     private @NotNull List<@NotNull ConfiguredNode> nodes;
 
@@ -153,8 +154,10 @@ public final class LauncherController {
 
     private @Nullable Account account;
     private @Nullable LauncherSessionView session;
+
     private boolean networkWarned;
     private boolean networkWarningShown;
+
     private @NotNull FirewallState shownFirewall;
     private boolean firewallDismissed;
 
@@ -178,19 +181,22 @@ public final class LauncherController {
         this.settingsProblem = null;
         this.settings        = this.readSettings();
         this.texts           = LauncherTexts.of(UiLanguage.select(this.settings.getLanguage(), Locale.getDefault()));
-        this.nodesProblem    = null;
-        this.nodes           = this.readNodes();
+
+        this.nodesProblem = null;
+        this.nodes        = this.readNodes();
 
         this.mods    = new InstalledMods(this, services, uiExecutor, this.settings.getLastMod());
         this.updates = new LauncherUpdates(this, services, uiExecutor);
         this.runs    = new RunControl(this, services, uiExecutor);
 
-        this.account             = null;
-        this.session             = null;
+        this.account = null;
+        this.session = null;
+
         this.networkWarned       = false;
         this.networkWarningShown = false;
-        this.shownFirewall       = FirewallState.CHECKING;
-        this.firewallDismissed   = false;
+
+        this.shownFirewall     = FirewallState.CHECKING;
+        this.firewallDismissed = false;
 
         this.lastUpdateCheck  = null;
         this.updateCheckTimer = null;

@@ -21,6 +21,7 @@ import java.util.List;
 public final class ColumnTable implements SnapshotContributor {
     private final @NotNull ColumnKey<?> @NotNull [] keys;
     private final @NotNull Column @NotNull [] columns;
+
     private final @NotNull Column @NotNull [] resetColumns;
     private final @NotNull Column @NotNull [] sharedColumns;
 

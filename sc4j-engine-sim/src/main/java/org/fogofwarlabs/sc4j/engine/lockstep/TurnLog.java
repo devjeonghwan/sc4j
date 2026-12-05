@@ -34,15 +34,18 @@ public final class TurnLog {
 
     private final @NotNull List<byte @NotNull []> turns;
     private final @NotNull TreeMap<@NotNull Integer, byte @NotNull []> earlyTurns;
+
     private final @NotNull List<@NotNull ArrayDeque<byte @NotNull []>> spareArrays;
+
     private int firstKeptTurn;
 
     /**
      * Creates a {@link TurnLog} instance without turns.
      */
     public TurnLog() {
-        this.turns       = new ArrayList<>();
-        this.earlyTurns  = new TreeMap<>();
+        this.turns      = new ArrayList<>();
+        this.earlyTurns = new TreeMap<>();
+
         this.spareArrays = new ArrayList<>(RECYCLED_LENGTH_LIMIT + 1);
 
         for (int length = 0; length <= RECYCLED_LENGTH_LIMIT; length++) {

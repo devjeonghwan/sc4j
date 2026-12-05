@@ -49,7 +49,9 @@ public final class WaitingDialog extends UiLayer {
     private final @NotNull NetworkSession session;
     private final @NotNull Font font;
     private final @NotNull HudTexts texts;
+
     private final @NotNull Button dropButton;
+
     private final @NotNull StringBuilder countdownText;
 
     private @NotNull Function<@NotNull LockstepPeer, @NotNull String> peerNames;
@@ -65,10 +67,12 @@ public final class WaitingDialog extends UiLayer {
     public WaitingDialog(@NotNull NetworkSession session, @NotNull Font font, @NotNull HudTexts texts, @NotNull Theme theme) {
         super(NAME, theme, true);
 
-        this.session       = session;
-        this.font          = font;
-        this.texts         = texts;
-        this.dropButton    = new Button(texts.get(HudText.WAITING_DROP));
+        this.session = session;
+        this.font    = font;
+        this.texts   = texts;
+
+        this.dropButton = new Button(texts.get(HudText.WAITING_DROP));
+
         this.countdownText = new StringBuilder();
 
         this.peerNames = peer -> {

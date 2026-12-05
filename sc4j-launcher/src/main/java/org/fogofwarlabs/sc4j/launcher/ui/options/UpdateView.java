@@ -35,10 +35,13 @@ public final class UpdateView {
 
 
     private final @NotNull LauncherTexts texts;
+
     private final @NotNull TextField source;
     private final @NotNull Button check;
+
     private final @NotNull Label status;
     private final @NotNull Button update;
+
     private final @NotNull VBox versionField;
     private final @NotNull VBox sourceField;
 
@@ -53,9 +56,11 @@ public final class UpdateView {
     public UpdateView(@NotNull LauncherTexts texts, @NotNull String version, @NotNull String source, @NotNull Actions actions) {
         HBox versionLine;
 
-        this.texts  = texts;
+        this.texts = texts;
+
         this.source = new TextField(source);
         this.check  = ButtonUtils.createSmallButton(texts.get("update.check"), ButtonRole.SECONDARY);
+
         this.status = LabelUtils.createLabel("");
         this.update = ButtonUtils.createButton(texts.get("update.start"), ButtonRole.PRIMARY);
 

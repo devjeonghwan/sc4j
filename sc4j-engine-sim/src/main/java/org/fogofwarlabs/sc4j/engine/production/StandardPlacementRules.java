@@ -48,6 +48,7 @@ public final class StandardPlacementRules implements PlacementRules {
 
     private final @NotNull TypeTable<UnitType> unitTypes;
     private final @NotNull UnitLayerRules layerRules;
+
     private final @NotNull MotionState motion;
     private final @NotNull SpatialIndex spatialIndex;
     private final @NotNull VisibilitySystem visibility;
@@ -69,8 +70,9 @@ public final class StandardPlacementRules implements PlacementRules {
     public StandardPlacementRules(@NotNull Game game) {
         this.terrain = game.findTerrain();
 
-        this.unitTypes    = game.getContent().getTable(UnitType.KIND);
-        this.layerRules   = new UnitLayerRules(game.getContent());
+        this.unitTypes  = game.getContent().getTable(UnitType.KIND);
+        this.layerRules = new UnitLayerRules(game.getContent());
+
         this.motion       = game.getSystem(MovementSystem.KEY).requireMotionState();
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.visibility   = game.getSystem(VisibilitySystem.KEY);

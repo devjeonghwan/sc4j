@@ -27,6 +27,7 @@ public final class StandardScreenNotices implements ScreenNotices {
     private final @NotNull ContentNames names;
 
     private @Nullable HudListener listener;
+
     private boolean pressedInEvent;
     private boolean refusedInEvent;
 
@@ -45,7 +46,8 @@ public final class StandardScreenNotices implements ScreenNotices {
         this.texts = texts;
         this.names = names;
 
-        this.listener       = null;
+        this.listener = null;
+
         this.pressedInEvent = false;
         this.refusedInEvent = false;
 

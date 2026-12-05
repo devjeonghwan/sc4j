@@ -69,6 +69,7 @@ final class ChannelOverlayTest {
         private final @NotNull DatagramLockstepTransport<LinkParticipant> transport;
 
         private final @NotNull List<@NotNull PeerDeparture> departures;
+
         private int sent;
         private int receivedSteps;
         private boolean left;
@@ -76,7 +77,8 @@ final class ChannelOverlayTest {
         private Machine(@NotNull DatagramLockstepTransport<LinkParticipant> transport) {
             this.transport = transport;
 
-            this.departures    = new ArrayList<>();
+            this.departures = new ArrayList<>();
+
             this.sent          = 0;
             this.receivedSteps = 0;
             this.left          = false;

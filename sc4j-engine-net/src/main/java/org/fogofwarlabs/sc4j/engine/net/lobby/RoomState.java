@@ -99,6 +99,7 @@ public final class RoomState {
 
     private final @NotNull MapReference map;
     private final @NotNull List<@NotNull RoomSlot> slots;
+
     private final @NotNull List<@NotNull RoomMember> members;
     private final int capacity;
 
@@ -141,8 +142,9 @@ public final class RoomState {
             }
         }
 
-        this.map      = map;
-        this.slots    = List.copyOf(slots);
+        this.map   = map;
+        this.slots = List.copyOf(slots);
+
         this.members  = List.copyOf(members);
         this.capacity = capacity;
 

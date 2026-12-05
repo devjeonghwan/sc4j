@@ -156,6 +156,7 @@ public final class PackageSwap {
     private final @NotNull Path installRoot;
     private final @NotNull Path packageRoot;
     private final @NotNull Path backupRoot;
+
     private final int moveAttempts;
     private final long retryDelayMillis;
 
@@ -169,9 +170,10 @@ public final class PackageSwap {
      * @param retryDelayMillis the wait before a move is tried again, in milliseconds
      */
     public PackageSwap(@NotNull Path installRoot, @NotNull Path packageRoot, @NotNull Path backupRoot, int moveAttempts, long retryDelayMillis) {
-        this.installRoot      = installRoot;
-        this.packageRoot      = packageRoot;
-        this.backupRoot       = backupRoot;
+        this.installRoot = installRoot;
+        this.packageRoot = packageRoot;
+        this.backupRoot  = backupRoot;
+
         this.moveAttempts     = Math.max(1, moveAttempts);
         this.retryDelayMillis = retryDelayMillis;
     }

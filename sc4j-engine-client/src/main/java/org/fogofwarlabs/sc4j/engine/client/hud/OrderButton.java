@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 public final class OrderButton {
     private final @NotNull OrderType orderType;
     private final @Nullable OrderType pointOrderType;
+
     private final @NotNull String label;
     private final @Nullable Hotkey hotkey;
     private final boolean targeted;
@@ -50,9 +51,10 @@ public final class OrderButton {
                        @Nullable UnitTag requiredTag, @Nullable UnitTag excludedTag) {
         this.orderType      = orderType;
         this.pointOrderType = pointOrderType;
-        this.label          = label;
-        this.hotkey         = hotkey;
-        this.targeted       = targeted;
+
+        this.label    = label;
+        this.hotkey   = hotkey;
+        this.targeted = targeted;
 
         this.requiredTag = requiredTag;
         this.excludedTag = excludedTag;

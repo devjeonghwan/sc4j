@@ -318,6 +318,7 @@ public final class ModHost implements AutoCloseable {
     private final @Nullable ClientFactory client;
     private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
+
     private final @NotNull SettingsSchema launchOptions;
     private final @NotNull Map<@NotNull String, @NotNull String> launchAliases;
 
@@ -336,9 +337,10 @@ public final class ModHost implements AutoCloseable {
         this.shutdownSteps = shutdownSteps;
         this.run           = run;
 
-        this.client        = resolveClient(registration, run);
-        this.tasks         = collectTasks(registration, run);
-        this.tools         = registration.getTools();
+        this.client = resolveClient(registration, run);
+        this.tasks  = collectTasks(registration, run);
+        this.tools  = registration.getTools();
+
         this.launchOptions = registration.getLaunchOptions().withLocale(run.getContext().getLocale());
         this.launchAliases = registration.getLaunchAliases();
 

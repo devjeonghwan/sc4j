@@ -87,6 +87,7 @@ final class LauncherNodeTest {
     private static final class FirewalledPeer implements Closeable {
         private final @NotNull DatagramChannel channel;
         private final @NotNull InetSocketAddress blocked;
+
         private final @NotNull MeshPeer peer;
         private final @NotNull Thread thread;
 
@@ -95,9 +96,10 @@ final class LauncherNodeTest {
         private FirewalledPeer(@NotNull PeerConfiguration configuration, @NotNull InetSocketAddress seed, @NotNull InetSocketAddress blocked) throws IOException {
             this.channel = DatagramChannel.open(StandardProtocolFamily.INET);
             this.blocked = blocked;
-            this.peer    = new MeshPeer(configuration, IdentityKeyPair.generate(new SecureRandom()), ProtocolClock.SYSTEM, new SecureRandom(),
-                                        this::send);
-            this.thread  = new Thread(this::run, "firewalled-peer");
+
+            this.peer   = new MeshPeer(configuration, IdentityKeyPair.generate(new SecureRandom()), ProtocolClock.SYSTEM, new SecureRandom(),
+                                       this::send);
+            this.thread = new Thread(this::run, "firewalled-peer");
 
             this.stopped = false;
 
@@ -196,6 +198,7 @@ final class LauncherNodeTest {
 
 
         private final @NotNull AtomicLong epochMillis;
+
         private final @NotNull List<@NotNull LauncherNode> nodes;
 
         private final @NotNull DatagramEndpoint markEndpoint;
@@ -205,7 +208,8 @@ final class LauncherNodeTest {
 
         private SteppedClock() throws IOException {
             this.epochMillis = new AtomicLong(System.currentTimeMillis());
-            this.nodes       = new ArrayList<>();
+
+            this.nodes = new ArrayList<>();
 
             this.markEndpoint = UdpDatagramEndpoint.open(new InetSocketAddress(LOOPBACK, 0));
             this.markAddress  = this.markEndpoint.getLocalAddress();

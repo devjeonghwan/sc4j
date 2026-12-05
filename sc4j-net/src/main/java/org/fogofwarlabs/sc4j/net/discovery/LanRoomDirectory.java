@@ -74,6 +74,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
     private final class LanPublishedRoom implements PublishedRoom {
         private @NotNull RoomDescription description;
         private byte @NotNull [] answer;
+
         private boolean withdrawn;
 
         /**
@@ -85,7 +86,8 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         private LanPublishedRoom(@NotNull RoomDescription description) {
             this.description = description;
             this.answer      = LanRoomDirectory.this.encodeRoom(description);
-            this.withdrawn   = false;
+
+            this.withdrawn = false;
         }
 
         /**
@@ -139,22 +141,24 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
      * Holds one search: the rooms that answered its queries, by host.
      */
     private static final class LanRoomSearch implements RoomSearch<InetSocketAddress> {
-        private final long endMillis;
         private final @NotNull List<@NotNull FoundRoom<InetSocketAddress>> rooms;
         private final @NotNull List<@NotNull FoundRoom<InetSocketAddress>> otherRooms;
 
+        private final long endMillis;
         private long queryMillis;
+
         private boolean queried;
         private boolean complete;
 
         private LanRoomSearch(long startMillis) {
-            this.endMillis  = startMillis + SEARCH_MILLIS;
             this.rooms      = new ArrayList<>();
             this.otherRooms = new ArrayList<>();
 
+            this.endMillis   = startMillis + SEARCH_MILLIS;
             this.queryMillis = startMillis;
-            this.queried     = false;
-            this.complete    = false;
+
+            this.queried  = false;
+            this.complete = false;
         }
 
         /**
@@ -240,12 +244,15 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
     private final @NotNull DatagramLink<InetSocketAddress> link;
     private final @NotNull InetSocketAddress localAddress;
     private final @NotNull NetworkClock clock;
+
     private final @NotNull SessionIdentity identity;
     private final @NotNull List<@NotNull InetSocketAddress> queryTargets;
 
     private final @NotNull ByteBuffer receiveBuffer;
+
     private final @NotNull List<@NotNull LanRoomSearch> searches;
     private @Nullable LanPublishedRoom room;
+
     private boolean closed;
 
     /**
@@ -275,13 +282,16 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         this.link         = network.openPort(GameNetwork.DISCOVERY_PORT);
         this.localAddress = network.getLocalAddress();
         this.clock        = clock;
+
         this.identity     = identity;
         this.queryTargets = List.copyOf(queryTargets);
 
         this.receiveBuffer = ByteBuffer.allocate(this.link.getMaximumDatagramLength());
-        this.searches      = new ArrayList<>();
-        this.room          = null;
-        this.closed        = false;
+
+        this.searches = new ArrayList<>();
+        this.room     = null;
+
+        this.closed = false;
     }
 
     /**

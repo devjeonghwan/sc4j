@@ -103,9 +103,11 @@ public final class ChannelOverlay implements LinkOverlay {
     private final @NotNull ProtocolClock clock;
 
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull ParticipantChannel> channels;
-    private final @NotNull Map<@NotNull LinkParticipant, @NotNull Long> keptOpenMillis;
-    private final @NotNull DatagramPorts<LinkParticipant> ports;
     private @NotNull ParticipantChannel @NotNull [] channelSnapshot;
+
+    private final @NotNull Map<@NotNull LinkParticipant, @NotNull Long> keptOpenMillis;
+
+    private final @NotNull DatagramPorts<LinkParticipant> ports;
 
     private boolean closed;
 
@@ -120,9 +122,11 @@ public final class ChannelOverlay implements LinkOverlay {
         this.clock   = clock;
 
         this.channels        = new LinkedHashMap<>();
-        this.keptOpenMillis  = new LinkedHashMap<>();
-        this.ports           = new DatagramPorts<>(new ChannelLink());
         this.channelSnapshot = new ParticipantChannel[0];
+
+        this.keptOpenMillis = new LinkedHashMap<>();
+
+        this.ports = new DatagramPorts<>(new ChannelLink());
 
         this.closed = false;
     }

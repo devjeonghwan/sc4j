@@ -79,6 +79,7 @@ public final class CommandCard extends Container implements CommandDisplay {
     private final @NotNull HudTexts texts;
 
     private final @NotNull List<@NotNull CommandButton> buttons;
+
     private final @NotNull StringBuilder costText;
     private final @NotNull Tooltip tooltip;
 
@@ -102,7 +103,8 @@ public final class CommandCard extends Container implements CommandDisplay {
         this.names  = names;
         this.texts  = texts;
 
-        this.buttons  = new ArrayList<>();
+        this.buttons = new ArrayList<>();
+
         this.costText = new StringBuilder();
         this.tooltip  = new Tooltip(font);
 

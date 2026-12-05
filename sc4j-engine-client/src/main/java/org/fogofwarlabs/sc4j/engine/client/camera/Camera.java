@@ -89,16 +89,20 @@ public final class Camera implements CameraControl {
 
 
     private final @NotNull WorldProjection projection;
+
     private final int mapWidth;
     private final int mapHeight;
+
     private final float boundsLeft;
     private final float boundsTop;
     private final float boundsRight;
     private final float boundsBottom;
 
     private final @NotNull ViewTransform transform;
+
     private float minimumZoom;
     private float maximumZoom;
+
     private @NotNull MapAlignment mapAlignment;
 
     private float insetLeft;
@@ -120,17 +124,21 @@ public final class Camera implements CameraControl {
             throw Exceptions.newIllegalArgumentException("Invalid map size {0}x{1}", mapWidth, mapHeight);
         }
 
-        this.projection   = projection;
-        this.mapWidth     = mapWidth;
-        this.mapHeight    = mapHeight;
+        this.projection = projection;
+
+        this.mapWidth  = mapWidth;
+        this.mapHeight = mapHeight;
+
         this.boundsLeft   = projection.getProjectedLeft(mapWidth, mapHeight);
         this.boundsTop    = projection.getProjectedTop(mapWidth, mapHeight);
         this.boundsRight  = projection.getProjectedRight(mapWidth, mapHeight);
         this.boundsBottom = projection.getProjectedBottom(mapWidth, mapHeight);
 
-        this.transform    = new ViewTransform(projection);
-        this.minimumZoom  = DEFAULT_MINIMUM_ZOOM;
-        this.maximumZoom  = DEFAULT_MAXIMUM_ZOOM;
+        this.transform = new ViewTransform(projection);
+
+        this.minimumZoom = DEFAULT_MINIMUM_ZOOM;
+        this.maximumZoom = DEFAULT_MAXIMUM_ZOOM;
+
         this.mapAlignment = MapAlignment.CENTER;
 
         this.insetLeft   = 0;

@@ -65,11 +65,13 @@ public final class StandardCommandIssuer implements CommandIssuer {
     private final @NotNull Supplier<@Nullable Player> playerSupplier;
     private final @Nullable CommandSink sink;
     private final @NotNull Selection selection;
+
     private final @NotNull KeyBindingTable<CommandAction> bindings;
     private final @NotNull TargetPicker picker;
     private final @NotNull TargetingMode targeting;
 
     private @Nullable CommandAction defaultAction;
+
     private @Nullable Consumer<@NotNull ActionVerdict> refusalListener;
 
     /**
@@ -127,11 +129,13 @@ public final class StandardCommandIssuer implements CommandIssuer {
         this.playerSupplier = playerSupplier;
         this.sink           = sink;
         this.selection      = selection;
-        this.bindings       = bindings;
-        this.picker         = picker;
-        this.targeting      = targeting;
 
-        this.defaultAction   = null;
+        this.bindings  = bindings;
+        this.picker    = picker;
+        this.targeting = targeting;
+
+        this.defaultAction = null;
+
         this.refusalListener = null;
     }
 

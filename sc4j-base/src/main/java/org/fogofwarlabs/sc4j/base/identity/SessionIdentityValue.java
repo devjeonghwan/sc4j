@@ -9,8 +9,10 @@ import org.jetbrains.annotations.Nullable;
  */
 final class SessionIdentityValue implements SessionIdentity {
     private final @NotNull String engineVersion;
+
     private final @NotNull String modId;
     private final @NotNull SemanticVersion modVersion;
+
     private final byte @NotNull [] contentDigest;
     private final byte @NotNull [] dataDigest;
 
@@ -26,8 +28,10 @@ final class SessionIdentityValue implements SessionIdentity {
     SessionIdentityValue(@NotNull String engineVersion, @NotNull String modId, @NotNull SemanticVersion modVersion,
                          byte @NotNull [] contentDigest, byte @NotNull [] dataDigest) {
         this.engineVersion = engineVersion;
-        this.modId         = modId;
-        this.modVersion    = modVersion;
+
+        this.modId      = modId;
+        this.modVersion = modVersion;
+
         this.contentDigest = contentDigest;
         this.dataDigest    = dataDigest;
     }

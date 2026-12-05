@@ -131,6 +131,7 @@ final class ImageTexture implements Texture {
     private final @NotNull Map<@NotNull ImageTexture, @NotNull MaskedImages> masked;
 
     private @NotNull TextureSampling sampling;
+
     private int revision;
     private boolean closed;
 
@@ -153,6 +154,7 @@ final class ImageTexture implements Texture {
         this.masked         = new IdentityHashMap<>();
 
         this.sampling = sampling;
+
         this.revision = 0;
         this.closed   = false;
     }

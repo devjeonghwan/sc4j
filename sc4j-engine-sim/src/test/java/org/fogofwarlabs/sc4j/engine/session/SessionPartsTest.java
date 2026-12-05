@@ -36,6 +36,7 @@ final class SessionPartsTest {
     private final @NotNull LockstepPeer remote;
     private final @NotNull LockstepPeer observer;
     private final @NotNull Player player;
+
     private final @NotNull SessionRoster roster;
     private final @NotNull CommandRegistry<CommandType<?>> commands;
 
@@ -44,6 +45,7 @@ final class SessionPartsTest {
         this.remote   = new LockstepPeer(2);
         this.observer = new LockstepPeer(5);
         this.player   = new Player(1);
+
         this.roster   = SessionRoster.of(List.of(this.local, this.remote, this.observer), Arrays.asList(this.player, this.player, null), this.local);
         this.commands = new CommandRegistry<>(1);
 

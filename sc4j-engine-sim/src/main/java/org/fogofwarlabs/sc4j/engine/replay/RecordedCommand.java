@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 final class RecordedCommand {
     private final int tick;
     private final int playerIndex;
+
     private final @NotNull CommandType<?> type;
     private final byte @NotNull [] payload;
 
@@ -23,8 +24,9 @@ final class RecordedCommand {
     RecordedCommand(int tick, int playerIndex, @NotNull CommandType<?> type, byte @NotNull [] payload) {
         this.tick        = tick;
         this.playerIndex = playerIndex;
-        this.type        = type;
-        this.payload     = payload;
+
+        this.type    = type;
+        this.payload = payload;
     }
 
     /**

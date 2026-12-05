@@ -72,6 +72,7 @@ public final class MapExchange<A> implements Closeable {
 
     private @Nullable MapReference requested;
     private @NotNull LobbyMapState state;
+
     private @Nullable TransferDownload<A> download;
     private @Nullable ByteArrayTransferSink sink;
 
@@ -89,8 +90,9 @@ public final class MapExchange<A> implements Closeable {
 
         this.requested = null;
         this.state     = LobbyMapState.UNKNOWN;
-        this.download  = null;
-        this.sink      = null;
+
+        this.download = null;
+        this.sink     = null;
     }
 
     /**

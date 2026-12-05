@@ -39,12 +39,14 @@ final class InputHistory {
     private final @NotNull InputPrediction prediction;
 
     private final @NotNull TickInputSlot @NotNull [] slots;
+
     private final @NotNull CommandTurn @NotNull [] latestInputs;
     private final int @NotNull [] latestTicks;
     private final @Nullable CommandTurnWriter @NotNull [] predictionWriters;
-    private final int @NotNull [] correctedTicks;
 
+    private final int @NotNull [] correctedTicks;
     private int confirmed;
+
     private int mispredictionCount;
 
     /**
@@ -63,13 +65,15 @@ final class InputHistory {
         this.commands   = commands;
         this.prediction = prediction;
 
-        this.slots             = new TickInputSlot[capacity];
+        this.slots = new TickInputSlot[capacity];
+
         this.latestInputs      = new CommandTurn[count];
         this.latestTicks       = new int[count];
         this.predictionWriters = new CommandTurnWriter[count];
-        this.correctedTicks    = new int[count];
 
-        this.confirmed          = 0;
+        this.correctedTicks = new int[count];
+        this.confirmed      = 0;
+
         this.mispredictionCount = 0;
 
         for (int index = 0; index < capacity; index++) {

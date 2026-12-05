@@ -80,12 +80,14 @@ final class ClientChannels {
     private static final class WaitingOffer {
         private final @NotNull ChannelOffer offer;
         private final @NotNull NodeSession node;
+
         private final long signalMillis;
         private final long expiryMillis;
 
         private WaitingOffer(@NotNull ChannelOffer offer, @NotNull NodeSession node, long signalMillis, long expiryMillis) {
-            this.offer        = offer;
-            this.node         = node;
+            this.offer = offer;
+            this.node  = node;
+
             this.signalMillis = signalMillis;
             this.expiryMillis = expiryMillis;
         }
@@ -112,10 +114,12 @@ final class ClientChannels {
     private final @NotNull BeaconLinkClient client;
     private final @NotNull RandomGenerator random;
     private final @NotNull SecureRandom keyRandom;
+
     private final @NotNull ReplayGuard<@NotNull IdentityKey> signalGuard;
 
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull PeerChannel> channels;
     private final @NotNull Map<@NotNull Long, @NotNull PeerChannel> channelsByNumber;
+
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull WaitingOffer> waitingOffers;
 
     private int relayedCount;
@@ -128,14 +132,16 @@ final class ClientChannels {
      * @param keyRandom the source of the channels' ephemeral keys
      */
     ClientChannels(@NotNull BeaconLinkClient client, @NotNull RandomGenerator random, @NotNull SecureRandom keyRandom) {
-        this.client      = client;
-        this.random      = random;
-        this.keyRandom   = keyRandom;
+        this.client    = client;
+        this.random    = random;
+        this.keyRandom = keyRandom;
+
         this.signalGuard = new ReplayGuard<>(BeaconLinkClient.REPLAY_WINDOW_MILLIS, SIGNAL_REPLAY_CAPACITY, SIGNAL_REPLAY_SENDER_CAPACITY);
 
         this.channels         = new LinkedHashMap<>();
         this.channelsByNumber = new LinkedHashMap<>();
-        this.waitingOffers    = new LinkedHashMap<>();
+
+        this.waitingOffers = new LinkedHashMap<>();
 
         this.relayedCount = 0;
     }

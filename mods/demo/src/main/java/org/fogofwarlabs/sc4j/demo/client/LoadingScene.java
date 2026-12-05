@@ -26,8 +26,10 @@ public final class LoadingScene implements ClientScene {
     private static final float HALF = 2;
 
     private final @NotNull DemoClient demo;
+
     private final @NotNull Faction faction;
     private final @NotNull String description;
+
     private final @NotNull ClientScene game;
 
     private boolean drawn;
@@ -42,10 +44,12 @@ public final class LoadingScene implements ClientScene {
      * @param game        the scene of the game, shown next
      */
     public LoadingScene(@NotNull DemoClient demo, @NotNull Faction faction, @NotNull String description, @NotNull ClientScene game) {
-        this.demo        = demo;
+        this.demo = demo;
+
         this.faction     = faction;
         this.description = description;
-        this.game        = game;
+
+        this.game = game;
 
         this.drawn      = false;
         this.handedOver = false;

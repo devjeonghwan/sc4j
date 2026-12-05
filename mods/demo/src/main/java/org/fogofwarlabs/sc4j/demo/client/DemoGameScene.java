@@ -176,14 +176,18 @@ public final class DemoGameScene implements ClientScene {
 
     private final @NotNull DemoClient demo;
     private final @NotNull MainMenuScene menu;
+
     private final @NotNull GameSetup setup;
+
     private final @Nullable DemoLobby<?> room;
     private final @Nullable NetworkGame<?> network;
+
     private final @NotNull SimulationPacer pacer;
 
     private @Nullable Game game;
     private @Nullable GameSession session;
     private @Nullable GameRecording recording;
+
     private @Nullable DemoGameScreen screen;
     private @Nullable DemoNotifications notifications;
 
@@ -215,16 +219,20 @@ public final class DemoGameScene implements ClientScene {
     }
 
     private DemoGameScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull GameSetup setup, @Nullable DemoLobby<?> room) {
-        this.demo    = demo;
-        this.menu    = menu;
-        this.setup   = setup;
+        this.demo = demo;
+        this.menu = menu;
+
+        this.setup = setup;
+
         this.room    = room;
         this.network = room == null ? null : room.getNetworkGame();
-        this.pacer   = new SimulationPacer(demo.getGames().getDefinition().getTickRate());
 
-        this.game          = null;
-        this.session       = null;
-        this.recording     = null;
+        this.pacer = new SimulationPacer(demo.getGames().getDefinition().getTickRate());
+
+        this.game      = null;
+        this.session   = null;
+        this.recording = null;
+
         this.screen        = null;
         this.notifications = null;
 
@@ -361,9 +369,10 @@ public final class DemoGameScene implements ClientScene {
         new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(startedScreen.getCommands());
         startedScreen.addMessage(this.demo.describe(this.setup) + ".");
 
-        this.game          = created;
-        this.session       = session;
-        this.recording     = startedRecording;
+        this.game      = created;
+        this.session   = session;
+        this.recording = startedRecording;
+
         this.screen        = startedScreen;
         this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, startedScreen.getView(),
                                                                            session.getSimulation().getEffects());

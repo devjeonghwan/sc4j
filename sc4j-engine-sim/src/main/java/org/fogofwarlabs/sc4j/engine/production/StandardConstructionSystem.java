@@ -243,9 +243,12 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     private @Nullable UnitLifecycle lifecycle;
     private @Nullable ProductionRules rules;
     private @Nullable PlacementRules placementRules;
+
     private @Nullable TypeTable<UnitType> unitTypes;
     private @Nullable TypeRegistry<UnitType> unitRegistry;
+
     private @Nullable EntityPool<Unit> units;
+
     private @Nullable IntColumn remainingTimes;
     private @Nullable IntColumn constructionTypes;
     private @Nullable EntityRefColumn<Unit> constructedBuildings;
@@ -265,12 +268,15 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
         this.siteTarget = new MutableOrderTarget();
 
-        this.lifecycle            = null;
-        this.rules                = null;
-        this.placementRules       = null;
-        this.unitTypes            = null;
-        this.unitRegistry         = null;
-        this.units                = null;
+        this.lifecycle      = null;
+        this.rules          = null;
+        this.placementRules = null;
+
+        this.unitTypes    = null;
+        this.unitRegistry = null;
+
+        this.units = null;
+
         this.remainingTimes       = null;
         this.constructionTypes    = null;
         this.constructedBuildings = null;
@@ -420,12 +426,15 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     public void attach(@NotNull Game game) {
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
 
-        this.lifecycle            = game.getUnitLifecycle();
-        this.rules                = new ProductionRules(game);
-        this.placementRules       = this.placementRulesFactory.apply(game);
-        this.unitTypes            = game.getContent().getTable(UnitType.KIND);
-        this.unitRegistry         = game.getContent().getDefinition().getTypes(UnitType.KIND);
-        this.units                = pool;
+        this.lifecycle      = game.getUnitLifecycle();
+        this.rules          = new ProductionRules(game);
+        this.placementRules = this.placementRulesFactory.apply(game);
+
+        this.unitTypes    = game.getContent().getTable(UnitType.KIND);
+        this.unitRegistry = game.getContent().getDefinition().getTypes(UnitType.KIND);
+
+        this.units = pool;
+
         this.remainingTimes       = pool.getColumn(CONSTRUCTION_REMAINING_TIME);
         this.constructionTypes    = pool.getColumn(CONSTRUCTION_TYPE);
         this.constructedBuildings = pool.getColumn(CONSTRUCTED_BUILDING);

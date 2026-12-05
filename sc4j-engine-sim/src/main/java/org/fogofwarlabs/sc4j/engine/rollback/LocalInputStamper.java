@@ -49,6 +49,7 @@ final class LocalInputStamper {
     private final @NotNull CommandTurnWriter outgoing;
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
     private final @NotNull Participant local;
+
     private final @NotNull SessionRules rules;
     private final @NotNull DelayPolicy policy;
     private final @NotNull DelayContext context;
@@ -80,9 +81,10 @@ final class LocalInputStamper {
         this.outgoing  = outgoing;
         this.commands  = commands;
         this.local     = local;
-        this.rules     = rules;
-        this.policy    = policy;
-        this.context   = context;
+
+        this.rules   = rules;
+        this.policy  = policy;
+        this.context = context;
 
         this.emptyInput = new CommandTurnWriter(null).takeTurn();
 

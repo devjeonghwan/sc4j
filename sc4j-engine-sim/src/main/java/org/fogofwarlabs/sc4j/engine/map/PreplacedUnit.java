@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 public final class PreplacedUnit {
     private final @NotNull UnitType type;
     private final int ownerSlotIndex;
+
     private final int x;
     private final int y;
 
@@ -57,8 +58,9 @@ public final class PreplacedUnit {
 
         this.type           = type;
         this.ownerSlotIndex = ownerSlotIndex;
-        this.x              = x;
-        this.y              = y;
+
+        this.x = x;
+        this.y = y;
 
         this.resourceKind   = resourceKind;
         this.resourceAmount = resourceAmount;

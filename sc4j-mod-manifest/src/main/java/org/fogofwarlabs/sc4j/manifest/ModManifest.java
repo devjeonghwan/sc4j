@@ -22,25 +22,31 @@ import java.util.List;
  */
 public final class ModManifest {
     private final int format;
+
     private final @NotNull String id;
     private final @NotNull SemanticVersion version;
+
     private final @NotNull EngineVersion engine;
     private final @NotNull List<@NotNull ModRequirement> requirements;
     private final @NotNull String entry;
 
     private final @NotNull LocalizedText name;
     private final @Nullable LocalizedText description;
+
     private final @NotNull List<@NotNull String> authors;
     private final @Nullable String license;
     private final @NotNull List<@NotNull LocalizedText> notices;
     private final @Nullable String website;
+
     private final @NotNull ModImages images;
 
     private final @NotNull SettingsSchema settings;
     private final @NotNull SettingsSchema engineSettings;
     private final @NotNull SettingsSchema shownEngineSettings;
+
     private final @NotNull SettingsSchema runSettings;
     private final @NotNull SettingsSchema launcherSettings;
+
     private final @NotNull List<@NotNull ModToolEntry> tools;
     private final @NotNull List<@NotNull ModFolder> folders;
 
@@ -72,28 +78,34 @@ public final class ModManifest {
                 @Nullable String license, @NotNull List<@NotNull LocalizedText> notices, @Nullable String website, @NotNull ModImages images,
                 @NotNull SettingsSchema settings, @NotNull SettingsSchema engineSettings, @NotNull SettingsSchema shownEngineSettings,
                 @NotNull List<@NotNull ModToolEntry> tools, @NotNull List<@NotNull ModFolder> folders) {
-        this.format       = format;
-        this.id           = id;
-        this.version      = version;
+        this.format = format;
+
+        this.id      = id;
+        this.version = version;
+
         this.engine       = engine;
         this.requirements = List.copyOf(requirements);
         this.entry        = entry;
 
         this.name        = name;
         this.description = description;
-        this.authors     = List.copyOf(authors);
-        this.license     = license;
-        this.notices     = List.copyOf(notices);
-        this.website     = website;
-        this.images      = images;
+
+        this.authors = List.copyOf(authors);
+        this.license = license;
+        this.notices = List.copyOf(notices);
+        this.website = website;
+
+        this.images = images;
 
         this.settings            = settings;
         this.engineSettings      = engineSettings;
         this.shownEngineSettings = shownEngineSettings;
-        this.runSettings         = settings.merge(engineSettings);
-        this.launcherSettings    = settings.merge(shownEngineSettings);
-        this.tools               = List.copyOf(tools);
-        this.folders             = List.copyOf(folders);
+
+        this.runSettings      = settings.merge(engineSettings);
+        this.launcherSettings = settings.merge(shownEngineSettings);
+
+        this.tools   = List.copyOf(tools);
+        this.folders = List.copyOf(folders);
     }
 
     /**

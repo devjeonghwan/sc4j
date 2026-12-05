@@ -120,13 +120,15 @@ final class ChatLogTest {
     private static final class Shown {
         private final @NotNull LauncherShell shell;
         private final @NotNull ChatLog log;
+
         private final @NotNull RecordingActions actions;
         private final @NotNull List<@NotNull String> playerMenus;
 
         private Shown(@NotNull LauncherShell shell, @NotNull ChatLog log, @NotNull RecordingActions actions,
                       @NotNull List<@NotNull String> playerMenus) {
-            this.shell       = shell;
-            this.log         = log;
+            this.shell = shell;
+            this.log   = log;
+
             this.actions     = actions;
             this.playerMenus = playerMenus;
         }

@@ -85,6 +85,7 @@ public final class StandardRulesetSettings {
         private int projectileCapacity;
 
         private @NotNull MotionModel motionModel;
+
         private @NotNull DeclarativeRequirements requirements;
 
         private int buildReach;
@@ -118,7 +119,8 @@ public final class StandardRulesetSettings {
             this.queuedOrderCapacity = DEFAULT_QUEUED_ORDER_CAPACITY;
             this.projectileCapacity  = DEFAULT_PROJECTILE_CAPACITY;
 
-            this.motionModel  = new MotionModel.Builder(DEFAULT_DIRECTION_COUNT).build();
+            this.motionModel = new MotionModel.Builder(DEFAULT_DIRECTION_COUNT).build();
+
             this.requirements = new DeclarativeRequirements.Builder().build();
 
             this.buildReach           = DEFAULT_BUILD_REACH;
@@ -396,6 +398,7 @@ public final class StandardRulesetSettings {
     private final int projectileCapacity;
 
     private final @NotNull MotionModel motionModel;
+
     private final @NotNull DeclarativeRequirements requirements;
 
     private final int buildReach;
@@ -429,7 +432,8 @@ public final class StandardRulesetSettings {
         this.queuedOrderCapacity = builder.queuedOrderCapacity;
         this.projectileCapacity  = builder.projectileCapacity;
 
-        this.motionModel  = builder.motionModel;
+        this.motionModel = builder.motionModel;
+
         this.requirements = builder.requirements;
 
         this.buildReach           = builder.buildReach;

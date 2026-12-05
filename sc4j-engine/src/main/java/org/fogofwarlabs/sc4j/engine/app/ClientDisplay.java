@@ -63,6 +63,7 @@ public final class ClientDisplay implements AutoCloseable {
     private @NotNull FrameContext frameContext;
     private @Nullable VsyncMode vsyncOverride;
     private @Nullable Integer frameLimitOverride;
+
     private boolean sizing;
 
     /**
@@ -87,7 +88,8 @@ public final class ClientDisplay implements AutoCloseable {
         this.frameContext       = FrameContext.MENU;
         this.vsyncOverride      = null;
         this.frameLimitOverride = null;
-        this.sizing             = false;
+
+        this.sizing = false;
 
         this.applyDisplayMode();
         this.applyVsync();

@@ -14,8 +14,10 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class CommandCardSetup {
     private final @NotNull CommandCardSource source;
+
     private final @Nullable CommandAction defaultAction;
     private final @Nullable CancelAction cancelAction;
+
     private final @Nullable OrderTexts orderTexts;
 
     /**
@@ -29,10 +31,12 @@ public final class CommandCardSetup {
     public CommandCardSetup(@NotNull CommandCardSource source,
                             @Nullable CommandAction defaultAction, @Nullable CancelAction cancelAction,
                             @Nullable OrderTexts orderTexts) {
-        this.source        = source;
+        this.source = source;
+
         this.defaultAction = defaultAction;
         this.cancelAction  = cancelAction;
-        this.orderTexts    = orderTexts;
+
+        this.orderTexts = orderTexts;
     }
 
     /**

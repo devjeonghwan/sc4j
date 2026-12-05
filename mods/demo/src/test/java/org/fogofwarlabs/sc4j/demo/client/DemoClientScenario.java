@@ -75,8 +75,10 @@ public final class DemoClientScenario implements Closeable {
 
     private final @NotNull List<@NotNull ClientBeaconLink> beaconLinks;
     private final @NotNull ModHost host;
+
     private final int width;
     private final int height;
+
     private final @NotNull SceneClient client;
     private final @NotNull MainMenuScene menu;
 
@@ -176,12 +178,14 @@ public final class DemoClientScenario implements Closeable {
 
         this.width  = width;
         this.height = height;
+
         this.client = new SceneClient(this.host.getRun(), LaunchRequest.CLIENT, new ImageCanvas(width, height),
                                       new AudioMixer(new SilentAudioDevice(() -> this.time)));
-        this.time   = 0;
 
         this.client.start(started -> first[0] = factory.createFirstScene(started));
         this.menu = (MainMenuScene) first[0];
+
+        this.time = 0;
     }
 
     private static @NotNull Account createAccount(@NotNull Path storage, @NotNull String accountName) throws IOException {

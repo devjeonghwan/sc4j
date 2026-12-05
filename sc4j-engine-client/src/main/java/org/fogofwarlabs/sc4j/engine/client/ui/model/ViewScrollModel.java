@@ -8,6 +8,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui.model;
 public final class ViewScrollModel {
     private float content;
     private float view;
+
     private float offset;
     private boolean followingEnd;
 
@@ -15,8 +16,9 @@ public final class ViewScrollModel {
      * Creates a {@link ViewScrollModel} instance without content that follows the end.
      */
     public ViewScrollModel() {
-        this.content      = 0;
-        this.view         = 0;
+        this.content = 0;
+        this.view    = 0;
+
         this.offset       = 0;
         this.followingEnd = true;
     }

@@ -99,6 +99,7 @@ final class DemoLockstepTest {
         private final @NotNull GameRecording recording;
 
         private final @NotNull List<@NotNull Long> tickHashes;
+
         private final @Nullable IssueOrderCommand @NotNull [] scoutOrders;
         private final long @NotNull [] scoutTicks;
 
@@ -111,7 +112,8 @@ final class DemoLockstepTest {
             this.session   = session;
             this.recording = recording;
 
-            this.tickHashes  = new ArrayList<>();
+            this.tickHashes = new ArrayList<>();
+
             this.scoutOrders = new IssueOrderCommand[PERSON_COUNT];
             this.scoutTicks  = new long[PERSON_COUNT];
 

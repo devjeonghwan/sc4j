@@ -60,6 +60,7 @@ public final class BlendMode {
 
     private final @NotNull BlendFactor sourceColor;
     private final @NotNull BlendFactor destinationColor;
+
     private final @NotNull BlendFactor sourceAlpha;
     private final @NotNull BlendFactor destinationAlpha;
 
@@ -70,6 +71,7 @@ public final class BlendMode {
 
         this.sourceColor      = sourceColor;
         this.destinationColor = destinationColor;
+
         this.sourceAlpha      = sourceAlpha;
         this.destinationAlpha = destinationAlpha;
     }

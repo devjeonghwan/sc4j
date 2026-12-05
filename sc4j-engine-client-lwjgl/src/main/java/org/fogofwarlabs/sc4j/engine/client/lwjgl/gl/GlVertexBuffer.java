@@ -16,8 +16,10 @@ import static org.lwjgl.opengl.GL33C.*;
  */
 final class GlVertexBuffer implements VertexBuffer {
     private final @NotNull GlGraphicsDevice device;
+
     private final @NotNull VertexLayout layout;
     private final int usage;
+
     private final int vertexArray;
     private final int buffer;
 
@@ -33,9 +35,11 @@ final class GlVertexBuffer implements VertexBuffer {
      * @param usage  how often the vertices change
      */
     GlVertexBuffer(@NotNull GlGraphicsDevice device, @NotNull VertexLayout layout, @NotNull VertexBufferUsage usage) {
-        this.device      = device;
-        this.layout      = layout;
-        this.usage       = GlFormatUtils.toBufferUsage(usage);
+        this.device = device;
+
+        this.layout = layout;
+        this.usage  = GlFormatUtils.toBufferUsage(usage);
+
         this.vertexArray = glGenVertexArrays();
         this.buffer      = glGenBuffers();
 

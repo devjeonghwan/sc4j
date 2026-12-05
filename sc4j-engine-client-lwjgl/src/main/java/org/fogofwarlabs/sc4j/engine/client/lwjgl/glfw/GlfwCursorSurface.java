@@ -93,6 +93,7 @@ public final class GlfwCursorSurface implements CursorSurface {
 
 
     private final @NotNull GlfwHostWindow window;
+
     private final @NotNull Map<@NotNull DetailSet<Picture>, @NotNull Long> cursors;
 
     /**
@@ -100,6 +101,7 @@ public final class GlfwCursorSurface implements CursorSurface {
      */
     private @Nullable DetailSet<Picture> shown;
     private int scale;
+
     private boolean failed;
     private boolean closed;
 
@@ -109,11 +111,13 @@ public final class GlfwCursorSurface implements CursorSurface {
      * @param window the window whose pointer it shows
      */
     public GlfwCursorSurface(@NotNull GlfwHostWindow window) {
-        this.window  = window;
+        this.window = window;
+
         this.cursors = new IdentityHashMap<>();
 
-        this.shown  = null;
-        this.scale  = 1;
+        this.shown = null;
+        this.scale = 1;
+
         this.failed = false;
         this.closed = false;
     }

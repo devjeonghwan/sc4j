@@ -96,6 +96,7 @@ public final class LauncherLinkServer implements Closeable {
     private final @NotNull Map<@NotNull String, @NotNull LinkRequestHandler> services;
 
     private final @NotNull Set<@NotNull LinkConnection> clients;
+
     private volatile boolean closed;
 
     /**
@@ -113,7 +114,8 @@ public final class LauncherLinkServer implements Closeable {
         this.services = new ConcurrentHashMap<>();
 
         this.clients = ConcurrentHashMap.newKeySet();
-        this.closed  = false;
+
+        this.closed = false;
     }
 
     /**

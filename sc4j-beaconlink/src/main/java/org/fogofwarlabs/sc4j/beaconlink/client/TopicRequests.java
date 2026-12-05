@@ -41,14 +41,16 @@ final class TopicRequests implements RequestOwner {
         private final @Nullable CommunityTopic topic;
         private final long sequence;
         private final @Nullable ChatLineRecord line;
+
         private final int registrationCount;
 
         private CommunityRequest(@NotNull Purpose purpose, @Nullable CommunityTopic topic, long sequence, @Nullable ChatLineRecord line,
                                  int registrationCount) {
-            this.purpose           = purpose;
-            this.topic             = topic;
-            this.sequence          = sequence;
-            this.line              = line;
+            this.purpose  = purpose;
+            this.topic    = topic;
+            this.sequence = sequence;
+            this.line     = line;
+
             this.registrationCount = registrationCount;
         }
     }

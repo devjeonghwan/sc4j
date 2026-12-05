@@ -51,6 +51,7 @@ public final class StatusBar {
     private final int hitPointColor;
     private final int woundedColor;
     private final int criticalColor;
+
     private final int woundedPercent;
     private final int criticalPercent;
 
@@ -71,9 +72,10 @@ public final class StatusBar {
     public StatusBar(int hitPointColor, int woundedColor, int criticalColor,
                      int woundedPercent, int criticalPercent,
                      int damageLayerColor, int emptyColor) {
-        this.hitPointColor   = hitPointColor;
-        this.woundedColor    = woundedColor;
-        this.criticalColor   = criticalColor;
+        this.hitPointColor = hitPointColor;
+        this.woundedColor  = woundedColor;
+        this.criticalColor = criticalColor;
+
         this.woundedPercent  = woundedPercent;
         this.criticalPercent = criticalPercent;
 

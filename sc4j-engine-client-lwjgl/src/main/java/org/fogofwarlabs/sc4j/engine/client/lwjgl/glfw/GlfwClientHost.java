@@ -57,6 +57,7 @@ public final class GlfwClientHost implements ClientHost {
 
     private final int contextMajorVersion;
     private final int contextMinorVersion;
+
     private final @NotNull GLFWErrorCallback errorCallback;
 
     private final @NotNull List<GlfwHostWindow> windows;
@@ -67,7 +68,8 @@ public final class GlfwClientHost implements ClientHost {
     private GlfwClientHost(int contextMajorVersion, int contextMinorVersion, @NotNull GLFWErrorCallback errorCallback) {
         this.contextMajorVersion = contextMajorVersion;
         this.contextMinorVersion = contextMinorVersion;
-        this.errorCallback       = errorCallback;
+
+        this.errorCallback = errorCallback;
 
         this.windows        = new ArrayList<>();
         this.sharedContexts = new ArrayList<>();

@@ -23,6 +23,7 @@ final class SessionPresenter {
     private final @NotNull LauncherWindow window;
     private final @NotNull LauncherController controller;
     private final @NotNull LauncherServices services;
+
     private final @NotNull Account account;
     private final @NotNull LauncherSessionView session;
 
@@ -48,8 +49,9 @@ final class SessionPresenter {
         this.window     = window;
         this.controller = controller;
         this.services   = controller.getServices();
-        this.account    = account;
-        this.session    = session;
+
+        this.account = account;
+        this.session = session;
 
         this.conversations = new Conversations(session);
         this.alerts        = new ChatAlerts(session);

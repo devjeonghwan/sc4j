@@ -62,25 +62,27 @@ final class GameTest {
         }
 
         private final int playerCount;
-        private final @NotNull List<@NotNull String> lifecycle;
 
         private @Nullable EntityPool<Unit> units;
         private @Nullable IntColumn energy;
         private @Nullable IntColumn lives;
         private @Nullable DeterministicRandom random;
+
         private int spawnCount;
         private int removeCount;
+        private final @NotNull List<@NotNull String> lifecycle;
 
         private WanderSystem(@NotNull GameSetup setup) {
             this.playerCount = setup.getPlayers().size();
-            this.lifecycle   = new ArrayList<>();
 
-            this.units       = null;
-            this.energy      = null;
-            this.lives       = null;
-            this.random      = null;
+            this.units  = null;
+            this.energy = null;
+            this.lives  = null;
+            this.random = null;
+
             this.spawnCount  = 0;
             this.removeCount = 0;
+            this.lifecycle   = new ArrayList<>();
         }
 
         @Override

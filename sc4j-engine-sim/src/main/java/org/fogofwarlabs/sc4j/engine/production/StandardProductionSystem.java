@@ -215,20 +215,24 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     private final int queueRefundPercent;
     private final boolean capacityHeldWhenQueued;
 
-    private final @NotNull IntColumn @NotNull [] entries;
     private final @NotNull ProductionWaits waitStarts;
 
     private @Nullable UnitLifecycle lifecycle;
     private @Nullable ProductionRules rules;
+
     private @Nullable TypeTable<UnitType> unitTypes;
     private @Nullable TypeRegistry<UnitType> unitRegistry;
+
     private @Nullable EntityPool<Unit> units;
+
     private @Nullable HookList<QueueSlotClearedHook> slotClearedHooks;
     private @Nullable HookList<QueueSlotMovedHook> slotMovedHooks;
+
     private @Nullable IntColumn lengths;
     private @Nullable BooleanColumn started;
     private @Nullable BooleanColumn waiting;
     private @Nullable IntColumn remainingTimes;
+    private final @NotNull IntColumn @NotNull [] entries;
 
     private @Nullable GameClock clock;
     private @Nullable CollisionSystem placement;
@@ -239,20 +243,24 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
         this.queueRefundPercent     = builder.queueRefundPercent;
         this.capacityHeldWhenQueued = builder.capacityHeldWhenQueued;
 
-        this.entries    = new IntColumn[builder.queueCapacity];
         this.waitStarts = new ProductionWaits();
 
-        this.lifecycle        = null;
-        this.rules            = null;
-        this.unitTypes        = null;
-        this.unitRegistry     = null;
-        this.units            = null;
+        this.lifecycle = null;
+        this.rules     = null;
+
+        this.unitTypes    = null;
+        this.unitRegistry = null;
+
+        this.units = null;
+
         this.slotClearedHooks = null;
         this.slotMovedHooks   = null;
-        this.lengths          = null;
-        this.started          = null;
-        this.waiting          = null;
-        this.remainingTimes   = null;
+
+        this.lengths        = null;
+        this.started        = null;
+        this.waiting        = null;
+        this.remainingTimes = null;
+        this.entries        = new IntColumn[builder.queueCapacity];
 
         this.clock       = null;
         this.placement   = null;
@@ -445,17 +453,21 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     public void attach(@NotNull Game game) {
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
 
-        this.lifecycle        = game.getUnitLifecycle();
-        this.rules            = new ProductionRules(game);
-        this.unitTypes        = game.getContent().getTable(UnitType.KIND);
-        this.unitRegistry     = game.getContent().getDefinition().getTypes(UnitType.KIND);
-        this.units            = pool;
+        this.lifecycle = game.getUnitLifecycle();
+        this.rules     = new ProductionRules(game);
+
+        this.unitTypes    = game.getContent().getTable(UnitType.KIND);
+        this.unitRegistry = game.getContent().getDefinition().getTypes(UnitType.KIND);
+
+        this.units = pool;
+
         this.slotClearedHooks = game.getHooks(QUEUE_SLOT_CLEARED);
         this.slotMovedHooks   = game.getHooks(QUEUE_SLOT_MOVED);
-        this.lengths          = pool.getColumn(QUEUE_LENGTH);
-        this.started          = pool.getColumn(QUEUE_STARTED);
-        this.waiting          = pool.getColumn(QUEUE_WAITING);
-        this.remainingTimes   = pool.getColumn(QUEUE_REMAINING_TIME);
+
+        this.lengths        = pool.getColumn(QUEUE_LENGTH);
+        this.started        = pool.getColumn(QUEUE_STARTED);
+        this.waiting        = pool.getColumn(QUEUE_WAITING);
+        this.remainingTimes = pool.getColumn(QUEUE_REMAINING_TIME);
 
         this.clock       = game.getClock();
         this.placement   = game.getSystem(CollisionSystem.KEY);

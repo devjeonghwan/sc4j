@@ -41,12 +41,14 @@ final class LanRoomDirectoryTest {
 
     private final @NotNull InMemoryDatagramNetwork memory;
     private final @NotNull ManualNetworkClock clock;
+
     private final @NotNull List<@NotNull LanNetwork> networks;
     private final @NotNull List<@NotNull LanRoomDirectory> directories;
 
     LanRoomDirectoryTest() {
-        this.memory      = new InMemoryDatagramNetwork();
-        this.clock       = new ManualNetworkClock();
+        this.memory = new InMemoryDatagramNetwork();
+        this.clock  = new ManualNetworkClock();
+
         this.networks    = new ArrayList<>();
         this.directories = new ArrayList<>();
     }

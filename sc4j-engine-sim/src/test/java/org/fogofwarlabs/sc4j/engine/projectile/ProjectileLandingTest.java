@@ -40,13 +40,15 @@ final class ProjectileLandingTest {
     private final @NotNull MotionProfile stone;
     private final @NotNull WeaponType sling;
     private final @NotNull WeaponType mortar;
+
     private final @NotNull UnitType slinger;
     private final @NotNull UnitType target;
 
     ProjectileLandingTest() {
-        this.stone   = new MotionProfile(ContentId.of("test", "stone"));
-        this.sling   = new WeaponType(ContentId.of("test", "sling"));
-        this.mortar  = new WeaponType(ContentId.of("test", "mortar"));
+        this.stone  = new MotionProfile(ContentId.of("test", "stone"));
+        this.sling  = new WeaponType(ContentId.of("test", "sling"));
+        this.mortar = new WeaponType(ContentId.of("test", "mortar"));
+
         this.slinger = new UnitType(ContentId.of("test", "slinger"));
         this.target  = new UnitType(ContentId.of("test", "target"));
     }

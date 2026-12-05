@@ -26,6 +26,7 @@ public final class CameraTargetScroll {
 
     private float lastX;
     private float lastY;
+
     private int indexX;
     private int indexY;
 
@@ -55,8 +56,9 @@ public final class CameraTargetScroll {
         this.targetY  = 0;
         this.callback = null;
 
-        this.lastX  = Float.NaN;
-        this.lastY  = Float.NaN;
+        this.lastX = Float.NaN;
+        this.lastY = Float.NaN;
+
         this.indexX = 0;
         this.indexY = 0;
     }
@@ -171,8 +173,9 @@ public final class CameraTargetScroll {
         this.targetY  = 0;
         this.callback = null;
 
-        this.lastX  = Float.NaN;
-        this.lastY  = Float.NaN;
+        this.lastX = Float.NaN;
+        this.lastY = Float.NaN;
+
         this.indexX = 0;
         this.indexY = 0;
     }

@@ -15,6 +15,7 @@ public final class LauncherRelease {
     private final @NotNull SemanticVersion version;
     private final @Nullable Instant publishedAt;
     private final @NotNull String notes;
+
     private final @NotNull ReleaseAsset packageFile;
     private final @NotNull ReleaseAsset checksumFile;
 
@@ -29,9 +30,10 @@ public final class LauncherRelease {
      */
     public LauncherRelease(@NotNull SemanticVersion version, @Nullable Instant publishedAt, @NotNull String notes, @NotNull ReleaseAsset packageFile,
                            @NotNull ReleaseAsset checksumFile) {
-        this.version      = version;
-        this.publishedAt  = publishedAt;
-        this.notes        = notes;
+        this.version     = version;
+        this.publishedAt = publishedAt;
+        this.notes       = notes;
+
         this.packageFile  = packageFile;
         this.checksumFile = checksumFile;
     }

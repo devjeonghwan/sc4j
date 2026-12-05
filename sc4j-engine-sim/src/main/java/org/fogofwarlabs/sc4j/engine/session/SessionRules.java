@@ -77,19 +77,23 @@ public final class SessionRules {
 
     private final @NotNull SessionKind kind;
     private final @Nullable TurnSchedule turnSchedule;
+
     private final int maximumDelay;
     private final @NotNull Set<@NotNull InputMode> allowedModes;
     private final int maximumRollbackTicks;
+
     private final @NotNull HashSchedule hashSchedule;
 
     private SessionRules(@NotNull SessionKind kind, @Nullable TurnSchedule turnSchedule, int maximumDelay, @NotNull EnumSet<InputMode> allowedModes,
                          int maximumRollbackTicks, int hashInterval) {
-        this.kind                 = kind;
-        this.turnSchedule         = turnSchedule;
+        this.kind         = kind;
+        this.turnSchedule = turnSchedule;
+
         this.maximumDelay         = maximumDelay;
         this.allowedModes         = Collections.unmodifiableSet(allowedModes);
         this.maximumRollbackTicks = maximumRollbackTicks;
-        this.hashSchedule         = HashSchedule.every(hashInterval);
+
+        this.hashSchedule = HashSchedule.every(hashInterval);
     }
 
     /**

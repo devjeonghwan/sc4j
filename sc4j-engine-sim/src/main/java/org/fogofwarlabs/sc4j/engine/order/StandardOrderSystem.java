@@ -198,6 +198,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private @Nullable TypeRegistry<OrderType> orderTypes;
     private @NotNull OrderTargetKind @Nullable [] targetKinds;
     private @Nullable TypeTable<UnitType> unitTypes;
+
     private @Nullable OrderRegistry<OrderBehavior<OrderContext>> behaviors;
     private @Nullable OrderValidator validator;
     private @Nullable Context context;
@@ -208,6 +209,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private @Nullable EntityRefColumn<Unit> targetUnits;
     private @Nullable IntColumn operandKinds;
     private @Nullable IntColumn operands;
+
     private @Nullable IntColumn firstOrders;
     private @Nullable IntColumn lastOrders;
 
@@ -242,9 +244,10 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.orderTypes  = null;
         this.targetKinds = null;
         this.unitTypes   = null;
-        this.behaviors   = null;
-        this.validator   = null;
-        this.context     = null;
+
+        this.behaviors = null;
+        this.validator = null;
+        this.context   = null;
 
         this.currentTypes = null;
         this.targetsX     = null;
@@ -252,8 +255,9 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.targetUnits  = null;
         this.operandKinds = null;
         this.operands     = null;
-        this.firstOrders  = null;
-        this.lastOrders   = null;
+
+        this.firstOrders = null;
+        this.lastOrders  = null;
 
         this.queuedOrders       = null;
         this.queuedTargetUnits  = null;
@@ -457,9 +461,10 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.orderTypes  = attachedOrderTypes;
         this.targetKinds = kinds;
         this.unitTypes   = game.getContent().getTable(UnitType.KIND);
-        this.behaviors   = registry;
-        this.validator   = this.validatorFactory.apply(game);
-        this.context     = new Context(game, this);
+
+        this.behaviors = registry;
+        this.validator = this.validatorFactory.apply(game);
+        this.context   = new Context(game, this);
 
         this.currentTypes = unitPool.getColumn(ORDER_TYPE);
         this.targetsX     = unitPool.getColumn(ORDER_TARGET_X);
@@ -467,8 +472,9 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         this.targetUnits  = unitPool.getColumn(ORDER_TARGET_UNIT);
         this.operandKinds = unitPool.getColumn(ORDER_OPERAND_KIND);
         this.operands     = unitPool.getColumn(ORDER_OPERAND);
-        this.firstOrders  = unitPool.getColumn(FIRST_ORDER);
-        this.lastOrders   = unitPool.getColumn(LAST_ORDER);
+
+        this.firstOrders = unitPool.getColumn(FIRST_ORDER);
+        this.lastOrders  = unitPool.getColumn(LAST_ORDER);
 
         this.queuedOrders       = queuedAllocator;
         this.queuedTargetUnits  = queuedAllocator.getPool().getColumn(QUEUED_TARGET_UNIT);

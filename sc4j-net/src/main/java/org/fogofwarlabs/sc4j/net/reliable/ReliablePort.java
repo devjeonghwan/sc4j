@@ -23,11 +23,13 @@ import java.util.*;
 public final class ReliablePort<A> implements Closeable {
     private final @NotNull DatagramLink<A> link;
     private final @NotNull NetworkClock clock;
+
     private final boolean accepting;
 
     private final @NotNull Map<A, @NotNull ReliableStream<A>> streams;
     private final @NotNull List<@NotNull ReliableStream<A>> streamList;
     private final @NotNull ArrayDeque<@NotNull ReliableStream<A>> accepted;
+
     private final @NotNull ByteBuffer receiveBuffer;
 
     /**
@@ -38,13 +40,15 @@ public final class ReliablePort<A> implements Closeable {
      * @param accepting {@code true} if a remote end may open a stream ({@link #accept()}), {@code false} if only {@link #connect} opens one
      */
     public ReliablePort(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, boolean accepting) {
-        this.link      = link;
-        this.clock     = clock;
+        this.link  = link;
+        this.clock = clock;
+
         this.accepting = accepting;
 
-        this.streams       = new HashMap<>();
-        this.streamList    = new ArrayList<>();
-        this.accepted      = new ArrayDeque<>();
+        this.streams    = new HashMap<>();
+        this.streamList = new ArrayList<>();
+        this.accepted   = new ArrayDeque<>();
+
         this.receiveBuffer = ByteBuffer.allocate(link.getMaximumDatagramLength());
     }
 

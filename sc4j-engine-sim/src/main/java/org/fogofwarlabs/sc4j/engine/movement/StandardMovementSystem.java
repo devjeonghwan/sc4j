@@ -82,6 +82,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     }
 
     private final @NotNull MotionModel motionModel;
+
     private final @NotNull StandardMotionStep step;
     private final @NotNull MutablePoint waypoint;
 
@@ -105,8 +106,9 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
      */
     public StandardMovementSystem(@NotNull MotionModel motionModel) {
         this.motionModel = motionModel;
-        this.step        = new StandardMotionStep();
-        this.waypoint    = new MutablePoint();
+
+        this.step     = new StandardMotionStep();
+        this.waypoint = new MutablePoint();
 
         this.units       = null;
         this.motion      = null;

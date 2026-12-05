@@ -155,11 +155,15 @@ public final class RoomAdvertisement extends TopicRecord {
 
 
     private final boolean withdrawn;
+
     private final @NotNull TopicKey topic;
     private final @NotNull RoomKey key;
+
     private final long sequence;
     private final long expiryMillis;
+
     private final @NotNull AdvertisedRoomBody description;
+
     private final @NotNull List<@NotNull NodeEndpoint> homePeers;
     private final @Nullable NetworkCoordinate coordinate;
 
@@ -169,14 +173,18 @@ public final class RoomAdvertisement extends TopicRecord {
                               byte @NotNull [] unsigned, byte @NotNull [] signature) {
         super(unsigned, signature);
 
-        this.withdrawn    = withdrawn;
-        this.topic        = topic;
-        this.key          = key;
+        this.withdrawn = withdrawn;
+
+        this.topic = topic;
+        this.key   = key;
+
         this.sequence     = sequence;
         this.expiryMillis = expiryMillis;
-        this.description  = description;
-        this.homePeers    = homePeers;
-        this.coordinate   = coordinate;
+
+        this.description = description;
+
+        this.homePeers  = homePeers;
+        this.coordinate = coordinate;
     }
 
     /**

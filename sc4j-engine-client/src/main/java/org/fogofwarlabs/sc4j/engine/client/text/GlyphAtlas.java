@@ -36,16 +36,14 @@ public final class GlyphAtlas implements AutoCloseable {
 
         private final int x;
         private final int y;
-
         private final int width;
         private final int height;
 
         private Slot(@NotNull Texture page, int x, int y, int width, int height) {
             this.page = page;
 
-            this.x = x;
-            this.y = y;
-
+            this.x      = x;
+            this.y      = y;
             this.width  = width;
             this.height = height;
         }
@@ -113,7 +111,6 @@ public final class GlyphAtlas implements AutoCloseable {
         private final byte @NotNull [] texels;
 
         private final @NotNull List<Shelf> shelves;
-
         private int nextTop;
 
         private int dirtyLeft;
@@ -126,7 +123,6 @@ public final class GlyphAtlas implements AutoCloseable {
             this.texels  = new byte[PAGE_SIZE * PAGE_SIZE];
 
             this.shelves = new ArrayList<>();
-
             this.nextTop = 0;
 
             this.dirtyLeft   = PAGE_SIZE;

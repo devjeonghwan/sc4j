@@ -38,10 +38,13 @@ final class RawClientScenario implements AutoCloseable {
     private static final long WAIT_MILLIS = 10_000L;
 
     private final @NotNull ClientScenario scenario;
+
     private final @NotNull IdentityKeyPair keyPair;
     private final @NotNull MessageEncoder encoder;
+
     private final @NotNull DatagramChannel channel;
     private final @NotNull ByteBuffer buffer;
+
     private long nextRequestNumber;
     /**
      * How long before the scenario's clock the raw client signs its messages.
@@ -50,11 +53,13 @@ final class RawClientScenario implements AutoCloseable {
 
     RawClientScenario(@NotNull ClientScenario scenario) throws IOException {
         this.scenario = scenario;
-        this.keyPair  = IdentityKeyPair.generate(new SecureRandom());
-        this.encoder  = new MessageEncoder(this.keyPair, () -> scenario.getClock().getEpochMillis() - this.signalAgeMillis,
-                                           new SplittableRandom(ClientScenario.RANDOM_SEED));
-        this.channel  = DatagramChannel.open(StandardProtocolFamily.INET);
-        this.buffer   = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
+
+        this.keyPair = IdentityKeyPair.generate(new SecureRandom());
+        this.encoder = new MessageEncoder(this.keyPair, () -> scenario.getClock().getEpochMillis() - this.signalAgeMillis,
+                                          new SplittableRandom(ClientScenario.RANDOM_SEED));
+
+        this.channel = DatagramChannel.open(StandardProtocolFamily.INET);
+        this.buffer  = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
 
         this.nextRequestNumber = 1L;
         this.signalAgeMillis   = 0L;

@@ -201,6 +201,7 @@ final class GlCanvas implements DeviceCanvas {
 
     private boolean drawing;
     private @Nullable GlRenderTarget drawingTarget;
+
     private int framebufferWidth;
     private int framebufferHeight;
     private float clipScaleX;
@@ -256,8 +257,9 @@ final class GlCanvas implements DeviceCanvas {
             this.batchMask         = null;
             this.batchTeamColor    = 0;
 
-            this.drawing           = false;
-            this.drawingTarget     = null;
+            this.drawing       = false;
+            this.drawingTarget = null;
+
             this.framebufferWidth  = 0;
             this.framebufferHeight = 0;
             this.clipScaleX        = 1;

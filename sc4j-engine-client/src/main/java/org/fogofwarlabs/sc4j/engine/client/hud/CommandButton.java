@@ -45,18 +45,22 @@ public final class CommandButton {
 
         private @Nullable Hotkey hotkey;
         private @Nullable IconLookup icon;
+
         private int column;
         private int row;
+
         private boolean enabled;
 
         private Builder(@NotNull String label, @NotNull CommandAction action) {
             this.label  = label;
             this.action = action;
 
-            this.hotkey  = null;
-            this.icon    = null;
-            this.column  = NO_CELL;
-            this.row     = NO_CELL;
+            this.hotkey = null;
+            this.icon   = null;
+
+            this.column = NO_CELL;
+            this.row    = NO_CELL;
+
             this.enabled = true;
         }
 
@@ -142,8 +146,10 @@ public final class CommandButton {
 
     private final @Nullable Hotkey hotkey;
     private final @Nullable IconLookup icon;
+
     private final int column;
     private final int row;
+
     private final boolean enabled;
 
     /**
@@ -175,10 +181,12 @@ public final class CommandButton {
         this.label  = builder.label;
         this.action = builder.action;
 
-        this.hotkey  = builder.hotkey;
-        this.icon    = builder.icon;
-        this.column  = builder.column;
-        this.row     = builder.row;
+        this.hotkey = builder.hotkey;
+        this.icon   = builder.icon;
+
+        this.column = builder.column;
+        this.row    = builder.row;
+
         this.enabled = builder.enabled;
     }
 

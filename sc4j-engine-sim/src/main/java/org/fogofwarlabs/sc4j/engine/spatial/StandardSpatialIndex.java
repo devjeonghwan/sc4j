@@ -69,6 +69,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
 
     private @Nullable EntityPool<Unit> units;
     private @Nullable UnitBounds bounds;
+
     private int columnCount;
     private int rowCount;
 
@@ -76,6 +77,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     private int @NotNull [] buckets;
     private int @NotNull [] nextSlots;
     private int @NotNull [] lastSlots;
+
     private int leftExtent;
     private int topExtent;
     private int rightExtent;
@@ -102,15 +104,17 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
 
         this.bucketSize = bucketSize;
 
-        this.units       = null;
-        this.bounds      = null;
+        this.units  = null;
+        this.bounds = null;
+
         this.columnCount = 0;
         this.rowCount    = 0;
 
-        this.firstSlots   = new int[0];
-        this.buckets      = new int[0];
-        this.nextSlots    = new int[0];
-        this.lastSlots    = new int[0];
+        this.firstSlots = new int[0];
+        this.buckets    = new int[0];
+        this.nextSlots  = new int[0];
+        this.lastSlots  = new int[0];
+
         this.leftExtent   = 0;
         this.topExtent    = 0;
         this.rightExtent  = 0;
@@ -139,8 +143,9 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
         int worldWidth = map != null ? map.getTopology().getWorldWidth() : DEFAULT_COVERAGE;
         int worldHeight = map != null ? map.getTopology().getWorldHeight() : DEFAULT_COVERAGE;
 
-        this.units       = game.getPool(Unit.KIND);
-        this.bounds      = game.getUnitBounds();
+        this.units  = game.getPool(Unit.KIND);
+        this.bounds = game.getUnitBounds();
+
         this.columnCount = Math.max(Math.ceilDiv(worldWidth, this.bucketSize), 1);
         this.rowCount    = Math.max(Math.ceilDiv(worldHeight, this.bucketSize), 1);
 

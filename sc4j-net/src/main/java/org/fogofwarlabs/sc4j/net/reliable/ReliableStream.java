@@ -77,11 +77,13 @@ public final class ReliableStream<A> {
      */
     private static final class Segment {
         private final byte @NotNull [] datagram;
+
         private long sentMillis;
         private boolean resent;
 
         private Segment(byte @NotNull [] datagram, long sentMillis) {
-            this.datagram   = datagram;
+            this.datagram = datagram;
+
             this.sentMillis = sentMillis;
             this.resent     = false;
         }
@@ -93,13 +95,17 @@ public final class ReliableStream<A> {
 
     private final @NotNull ArrayDeque<@NotNull ByteBuffer> writes;
     private final @NotNull ArrayDeque<@NotNull Segment> unacknowledged;
+
     private final @NotNull RoundTripEstimator roundTrip;
+
     private final @NotNull ByteBuffer controlBuffer;
+
     private int nextSegment;
     private long lastSentMillis;
 
     private final @NotNull TreeMap<@NotNull Integer, byte @NotNull []> early;
     private final @NotNull ArrayDeque<@NotNull ByteBuffer> arrived;
+
     private int expectedSegment;
     private int available;
     private long heardMillis;
@@ -130,13 +136,17 @@ public final class ReliableStream<A> {
 
         this.writes         = new ArrayDeque<>();
         this.unacknowledged = new ArrayDeque<>();
-        this.roundTrip      = new RoundTripEstimator(INITIAL_RESEND_MILLIS, MINIMUM_RESEND_MILLIS, MAXIMUM_RESEND_MILLIS);
-        this.controlBuffer  = ByteBuffer.allocate(HEADER_LENGTH);
+
+        this.roundTrip = new RoundTripEstimator(INITIAL_RESEND_MILLIS, MINIMUM_RESEND_MILLIS, MAXIMUM_RESEND_MILLIS);
+
+        this.controlBuffer = ByteBuffer.allocate(HEADER_LENGTH);
+
         this.nextSegment    = 0;
         this.lastSentMillis = now;
 
-        this.early           = new TreeMap<>();
-        this.arrived         = new ArrayDeque<>();
+        this.early   = new TreeMap<>();
+        this.arrived = new ArrayDeque<>();
+
         this.expectedSegment = 0;
         this.available       = 0;
         this.heardMillis     = now;

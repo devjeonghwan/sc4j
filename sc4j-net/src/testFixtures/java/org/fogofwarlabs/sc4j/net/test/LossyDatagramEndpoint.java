@@ -34,14 +34,17 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
 
 
     private final @NotNull DatagramEndpoint endpoint;
+
     private final @NotNull Random random;
     private final int dropPercent;
     private final int duplicatePercent;
     private final int holdPercent;
 
     private final @NotNull List<@NotNull HeldDatagram> held;
+
     private final @NotNull List<@NotNull InetSocketAddress> blocked;
     private @Nullable BiPredicate<byte @NotNull [], @NotNull InetSocketAddress> lossRule;
+
     private int lostCount;
 
     /**
@@ -54,15 +57,18 @@ public final class LossyDatagramEndpoint implements DatagramEndpoint {
      * @param holdPercent      the share of datagrams sent after later ones, in percent
      */
     public LossyDatagramEndpoint(@NotNull DatagramEndpoint endpoint, long seed, int dropPercent, int duplicatePercent, int holdPercent) {
-        this.endpoint         = endpoint;
+        this.endpoint = endpoint;
+
         this.random           = new Random(seed);
         this.dropPercent      = dropPercent;
         this.duplicatePercent = duplicatePercent;
         this.holdPercent      = holdPercent;
 
-        this.held      = new ArrayList<>();
-        this.blocked   = new ArrayList<>();
-        this.lossRule  = null;
+        this.held = new ArrayList<>();
+
+        this.blocked  = new ArrayList<>();
+        this.lossRule = null;
+
         this.lostCount = 0;
     }
 

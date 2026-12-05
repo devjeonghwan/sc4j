@@ -28,6 +28,7 @@ final class HostModRegistration implements ModRegistration {
     private @Nullable ClientFactory client;
     private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
     private ModPlaybackGames.@Nullable Factory games;
+
     private @Nullable SettingsSchema options;
     private @Nullable SettingsSchema launchOptions;
     private @NotNull Map<@NotNull String, @NotNull String> launchAliases;
@@ -35,8 +36,10 @@ final class HostModRegistration implements ModRegistration {
     private final @NotNull List<byte @NotNull []> identityData;
     private final GameDefinition.@NotNull Builder gameDefinition;
     private @Nullable ResourceProvider resourceProvider;
+
     private final @NotNull List<@NotNull GameFileFormatFactory> replayFormats;
     private final @NotNull List<@NotNull GameFileFormatFactory> saveFormats;
+
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
 
     private boolean closed;
@@ -49,9 +52,10 @@ final class HostModRegistration implements ModRegistration {
     HostModRegistration(@NotNull ModManifest manifest) {
         this.manifest = manifest;
 
-        this.client        = null;
-        this.tasks         = new LinkedHashMap<>();
-        this.games         = null;
+        this.client = null;
+        this.tasks  = new LinkedHashMap<>();
+        this.games  = null;
+
         this.options       = null;
         this.launchOptions = null;
         this.launchAliases = Map.of();
@@ -59,9 +63,11 @@ final class HostModRegistration implements ModRegistration {
         this.identityData     = new ArrayList<>();
         this.gameDefinition   = new GameDefinition.Builder();
         this.resourceProvider = null;
-        this.replayFormats    = new ArrayList<>();
-        this.saveFormats      = new ArrayList<>();
-        this.tools            = new LinkedHashMap<>();
+
+        this.replayFormats = new ArrayList<>();
+        this.saveFormats   = new ArrayList<>();
+
+        this.tools = new LinkedHashMap<>();
 
         this.closed = false;
     }

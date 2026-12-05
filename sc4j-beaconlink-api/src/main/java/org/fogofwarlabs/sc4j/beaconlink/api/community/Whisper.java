@@ -10,8 +10,10 @@ import org.jetbrains.annotations.NotNull;
 public final class Whisper {
     private final @NotNull LinkPlayer other;
     private final @NotNull String otherName;
+
     private final boolean incoming;
     private final @NotNull String text;
+
     private final long timestampMillis;
 
     /**
@@ -24,10 +26,12 @@ public final class Whisper {
      * @param timestampMillis the epoch millisecond at which the sender wrote the whisper, by the sender's clock
      */
     public Whisper(@NotNull LinkPlayer other, @NotNull String otherName, boolean incoming, @NotNull String text, long timestampMillis) {
-        this.other           = other;
-        this.otherName       = otherName;
-        this.incoming        = incoming;
-        this.text            = text;
+        this.other     = other;
+        this.otherName = otherName;
+
+        this.incoming = incoming;
+        this.text     = text;
+
         this.timestampMillis = timestampMillis;
     }
 

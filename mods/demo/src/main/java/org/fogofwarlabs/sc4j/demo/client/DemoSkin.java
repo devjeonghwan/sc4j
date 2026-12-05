@@ -306,20 +306,26 @@ public final class DemoSkin implements AutoCloseable {
     }
 
     private final @NotNull PictureRenderer pictures;
+
     private final @NotNull Theme theme;
+
     private final @NotNull List<@NotNull Faction> factions;
     private final @NotNull ThemeTable hudThemes;
     private final @NotNull BoxStyle backdrop;
+
     private final @NotNull CursorController cursor;
 
     private DemoSkin(@NotNull PictureRenderer pictures, @NotNull Theme theme, @NotNull List<@NotNull Faction> factions, @NotNull ThemeTable hudThemes,
                      @NotNull BoxStyle backdrop, @NotNull CursorController cursor) {
-        this.pictures  = pictures;
-        this.theme     = theme;
+        this.pictures = pictures;
+
+        this.theme = theme;
+
         this.factions  = List.copyOf(factions);
         this.hudThemes = hudThemes;
         this.backdrop  = backdrop;
-        this.cursor    = cursor;
+
+        this.cursor = cursor;
     }
 
     /**

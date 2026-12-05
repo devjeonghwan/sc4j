@@ -27,8 +27,10 @@ import java.util.List;
 public final class EngineReplay implements GamePlayback {
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
+
     private final @Nullable StateSnapshot startSnapshot;
     private final int endTick;
+
     private final @NotNull List<@NotNull RecordedCommand> commands;
     private final @NotNull List<@NotNull StateCheckpoint> checkpoints;
 
@@ -44,12 +46,14 @@ public final class EngineReplay implements GamePlayback {
      */
     EngineReplay(@NotNull SessionIdentity identity, @NotNull GameSetup setup, @Nullable StateSnapshot startSnapshot, int endTick,
                  @NotNull List<@NotNull RecordedCommand> commands, @NotNull List<@NotNull StateCheckpoint> checkpoints) {
-        this.identity      = identity;
-        this.setup         = setup;
+        this.identity = identity;
+        this.setup    = setup;
+
         this.startSnapshot = startSnapshot;
         this.endTick       = endTick;
-        this.commands      = List.copyOf(commands);
-        this.checkpoints   = List.copyOf(checkpoints);
+
+        this.commands    = List.copyOf(commands);
+        this.checkpoints = List.copyOf(checkpoints);
     }
 
     /**

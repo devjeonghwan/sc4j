@@ -80,6 +80,7 @@ public final class NetworkScene extends DemoMenuScene {
 
     private @Nullable LanNetwork discoveryNetwork;
     private @Nullable LanRoomDirectory directory;
+
     private @Nullable RoomSearch<InetSocketAddress> search;
     private @NotNull List<@NotNull FoundRoom<InetSocketAddress>> shownRooms;
 
@@ -98,8 +99,9 @@ public final class NetworkScene extends DemoMenuScene {
 
         this.discoveryNetwork = null;
         this.directory        = null;
-        this.search           = null;
-        this.shownRooms       = List.of();
+
+        this.search     = null;
+        this.shownRooms = List.of();
     }
 
     /**

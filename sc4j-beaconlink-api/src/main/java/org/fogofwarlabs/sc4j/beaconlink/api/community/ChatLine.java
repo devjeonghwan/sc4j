@@ -10,8 +10,10 @@ import org.jetbrains.annotations.NotNull;
 public final class ChatLine {
     private final @NotNull LinkPlayer author;
     private final @NotNull String authorName;
+
     private final @NotNull ChatLineKind kind;
     private final @NotNull String text;
+
     private final long timestampMillis;
 
     /**
@@ -24,10 +26,12 @@ public final class ChatLine {
      * @param timestampMillis the epoch millisecond at which the author wrote the line, by the author's clock
      */
     public ChatLine(@NotNull LinkPlayer author, @NotNull String authorName, @NotNull ChatLineKind kind, @NotNull String text, long timestampMillis) {
-        this.author          = author;
-        this.authorName      = authorName;
-        this.kind            = kind;
-        this.text            = text;
+        this.author     = author;
+        this.authorName = authorName;
+
+        this.kind = kind;
+        this.text = text;
+
         this.timestampMillis = timestampMillis;
     }
 

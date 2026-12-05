@@ -81,18 +81,23 @@ public final class LoginScreen {
     private final @NotNull AccountStore store;
     private final @NotNull LauncherTexts texts;
     private final @NotNull Actions actions;
+
     private final @NotNull SecureRandom random;
     private final @NotNull DateTimeFormatter dateFormat;
 
     private final @NotNull ListView<Account> list;
+
     private final @NotNull VBox notices;
+
     private final @NotNull VBox detailBody;
     private final @NotNull Button exportButton;
     private final @NotNull Button deleteButton;
     private final @NotNull Button logInButton;
+
     private final @NotNull StackPane root;
 
     private final @NotNull Set<@NotNull String> inUse;
+
     private @Nullable ModalDialog dialog;
 
     /**
@@ -106,21 +111,26 @@ public final class LoginScreen {
         Button create = ButtonUtils.createSmallButton(texts.get("accounts.new"), ButtonRole.SECONDARY);
         Button importButton = ButtonUtils.createSmallButton(texts.get("accounts.import"), ButtonRole.SECONDARY);
 
-        this.store      = store;
-        this.texts      = texts;
-        this.actions    = actions;
+        this.store   = store;
+        this.texts   = texts;
+        this.actions = actions;
+
         this.random     = new SecureRandom();
         this.dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(texts.getLocale()).withZone(ZoneId.systemDefault());
 
-        this.list         = ListViewUtils.createListView(ListItemSize.REGULAR);
-        this.notices      = LayoutUtils.createColumn(Spacing.S);
+        this.list = ListViewUtils.createListView(ListItemSize.REGULAR);
+
+        this.notices = LayoutUtils.createColumn(Spacing.S);
+
         this.detailBody   = PanelUtils.createPanelBody();
         this.exportButton = ButtonUtils.createButton(texts.get("accounts.export"), ButtonRole.SECONDARY);
         this.deleteButton = ButtonUtils.createButton(texts.get("accounts.delete"), ButtonRole.DANGER);
         this.logInButton  = ButtonUtils.createButton(texts.get("accounts.log.in"), ButtonRole.PRIMARY);
-        this.root         = new StackPane();
 
-        this.inUse  = new HashSet<>();
+        this.root = new StackPane();
+
+        this.inUse = new HashSet<>();
+
         this.dialog = null;
 
         this.list.setCellFactory(view -> new ListItemCell<>(this::createAccountItem));

@@ -113,6 +113,7 @@ public final class Timeline {
     private final @NotNull TimelineCosts costs;
 
     private @Nullable TickInputs @NotNull [] inputs;
+
     private @Nullable StateSnapshotBuffer @NotNull [] snapshots;
     private int @NotNull [] snapshotTicks;
     private int snapshotStart;
@@ -122,7 +123,9 @@ public final class Timeline {
     private int present;
     private int confirmed;
     private int dirty;
+
     private @Nullable TickInputs running;
+
     private int restoreCount;
     private int resimulatedTicks;
 
@@ -171,17 +174,20 @@ public final class Timeline {
         this.simulation = simulation;
         this.costs      = new TimelineCosts();
 
-        this.inputs        = new TickInputs[INITIAL_CAPACITY];
+        this.inputs = new TickInputs[INITIAL_CAPACITY];
+
         this.snapshots     = new StateSnapshotBuffer[INITIAL_CAPACITY];
         this.snapshotTicks = new int[INITIAL_CAPACITY];
         this.snapshotStart = 0;
         this.snapshotCount = 0;
 
-        this.tick             = game.getClock().getTick();
-        this.present          = this.tick;
-        this.confirmed        = this.tick;
-        this.dirty            = NO_TICK;
-        this.running          = null;
+        this.tick      = game.getClock().getTick();
+        this.present   = this.tick;
+        this.confirmed = this.tick;
+        this.dirty     = NO_TICK;
+
+        this.running = null;
+
         this.restoreCount     = 0;
         this.resimulatedTicks = 0;
     }

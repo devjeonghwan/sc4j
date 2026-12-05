@@ -302,14 +302,17 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
 
     private final @NotNull List<@NotNull TerrainLayerKey> keys;
     private final @NotNull LayerChanges @NotNull [] layers;
+
     private final @NotNull LayerChanges buildability;
     private final @NotNull LayerChanges elevations;
+
     private final @NotNull List<@NotNull MovementLayer> movementLayers;
     private final @NotNull LayerChanges @NotNull [] passabilities;
 
     private final @NotNull List<@NotNull TerrainChangeListener> listeners;
-    private final @NotNull StateHash chunkHash;
     private int changeCount;
+
+    private final @NotNull StateHash chunkHash;
 
     /**
      * Creates a {@link GameTerrain} instance with copies of the layers of a map's terrain and no change. The game creates its terrain.
@@ -367,10 +370,12 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
 
         this.mapTerrain = mapTerrain;
 
-        this.keys           = List.copyOf(layerKeys);
-        this.layers         = layerChanges.toArray(new LayerChanges[0]);
-        this.buildability   = this.layers[this.keys.indexOf(TerrainLayerKey.BUILDABILITY)];
-        this.elevations     = this.layers[this.keys.indexOf(TerrainLayerKey.ELEVATION)];
+        this.keys   = List.copyOf(layerKeys);
+        this.layers = layerChanges.toArray(new LayerChanges[0]);
+
+        this.buildability = this.layers[this.keys.indexOf(TerrainLayerKey.BUILDABILITY)];
+        this.elevations   = this.layers[this.keys.indexOf(TerrainLayerKey.ELEVATION)];
+
         this.movementLayers = mapTerrain.getMovementLayers();
         this.passabilities  = new LayerChanges[this.movementLayers.size()];
 
@@ -381,8 +386,9 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
         }
 
         this.listeners   = new ArrayList<>();
-        this.chunkHash   = new StateHash();
         this.changeCount = 0;
+
+        this.chunkHash = new StateHash();
     }
 
     /**

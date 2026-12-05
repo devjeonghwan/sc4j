@@ -33,6 +33,7 @@ public final class ChatLogBox extends Widget {
     }
 
     private final int maximumLines;
+
     private final @NotNull List<Line> lines;
 
     /**
@@ -41,8 +42,8 @@ public final class ChatLogBox extends Widget {
     private final @NotNull List<Line> rows;
     private @Nullable Font wrappedFont;
     private float wrappedWidth;
-    private int visibleRows;
 
+    private int visibleRows;
     /**
      * The rows the view is scrolled back from the newest row.
      */
@@ -55,13 +56,14 @@ public final class ChatLogBox extends Widget {
      */
     public ChatLogBox(int maximumLines) {
         this.maximumLines = maximumLines;
-        this.lines        = new ArrayList<>();
+
+        this.lines = new ArrayList<>();
 
         this.rows         = new ArrayList<>();
         this.wrappedFont  = null;
         this.wrappedWidth = 0;
-        this.visibleRows  = 1;
 
+        this.visibleRows  = 1;
         this.scrolledRows = 0;
     }
 

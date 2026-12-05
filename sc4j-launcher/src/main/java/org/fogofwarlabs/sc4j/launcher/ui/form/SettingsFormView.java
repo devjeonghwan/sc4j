@@ -75,6 +75,7 @@ public final class SettingsFormView {
 
     private final @NotNull List<@NotNull FieldView> fieldViews;
     private final @NotNull ReadOnlyIntegerWrapper invalidCount;
+
     private final @NotNull VBox root;
 
     /**
@@ -91,7 +92,8 @@ public final class SettingsFormView {
 
         this.fieldViews   = new ArrayList<>();
         this.invalidCount = new ReadOnlyIntegerWrapper();
-        this.root         = LayoutUtils.createForm();
+
+        this.root = LayoutUtils.createForm();
 
         if (form.getFields().isEmpty()) {
             this.root.getChildren().add(LabelUtils.createParagraph(texts.get("form.empty"), "text-caption"));

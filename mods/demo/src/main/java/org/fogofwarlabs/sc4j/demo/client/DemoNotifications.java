@@ -45,16 +45,20 @@ public final class DemoNotifications implements TickListener {
 
     private final @NotNull DemoClient demo;
     private final @NotNull DemoGameScreen screen;
+
     private final @NotNull Player player;
     private final @NotNull GameView view;
+
     private final @NotNull TickEffects effects;
 
     private final @NotNull Map<@NotNull Unit, @NotNull UnitType> types;
     private final @NotNull Map<@NotNull Unit, @NotNull Integer> hitPoints;
     private final @NotNull Set<@NotNull Unit> constructing;
+
     private final @NotNull Set<@NotNull Unit> seen;
 
     private boolean started;
+
     private int lastAttackTick;
     private int previousAttackTick;
 
@@ -69,18 +73,22 @@ public final class DemoNotifications implements TickListener {
      */
     public DemoNotifications(@NotNull DemoClient demo, @NotNull DemoGameScreen screen, @NotNull Player player, @NotNull GameView view,
                              @NotNull TickEffects effects) {
-        this.demo    = demo;
-        this.screen  = screen;
-        this.player  = player;
-        this.view    = view;
+        this.demo   = demo;
+        this.screen = screen;
+
+        this.player = player;
+        this.view   = view;
+
         this.effects = effects;
 
         this.types        = new IdentityHashMap<>();
         this.hitPoints    = new IdentityHashMap<>();
         this.constructing = new HashSet<>();
-        this.seen         = new HashSet<>();
 
-        this.started            = false;
+        this.seen = new HashSet<>();
+
+        this.started = false;
+
         this.lastAttackTick     = NO_ATTACK;
         this.previousAttackTick = NO_ATTACK;
     }

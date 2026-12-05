@@ -26,6 +26,7 @@ public final class GameSetup {
         private static final int PLAYER_COUNT_FROM_SLOTS = 0;
 
         private final @NotNull MapReference map;
+
         private final @NotNull List<@NotNull PlayerSlot> players;
         private int playerCount;
 
@@ -40,7 +41,8 @@ public final class GameSetup {
          * @param map the map
          */
         public Builder(@NotNull MapReference map) {
-            this.map         = map;
+            this.map = map;
+
             this.players     = new ArrayList<>();
             this.playerCount = PLAYER_COUNT_FROM_SLOTS;
 
@@ -145,6 +147,7 @@ public final class GameSetup {
     }
 
     private final @NotNull MapReference map;
+
     private final @NotNull List<@NotNull PlayerSlot> players;
     private final int playerCount;
 
@@ -155,7 +158,8 @@ public final class GameSetup {
 
     private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players, int playerCount, long seed,
                       @NotNull GameOptions options, @NotNull PoolCapacities poolCapacities) {
-        this.map         = map;
+        this.map = map;
+
         this.players     = players;
         this.playerCount = playerCount;
 

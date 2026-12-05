@@ -85,6 +85,7 @@ public final class LockstepSession implements NetworkSession {
     private final @NotNull HashExchange hashes;
     private final @NotNull Simulation simulation;
     private final @NotNull DepartureLog departures;
+
     private final @NotNull CommandTurn @NotNull [] receivedTurns;
     private final boolean @NotNull [] dueTurns;
 
@@ -113,12 +114,13 @@ public final class LockstepSession implements NetworkSession {
         this.schedule  = schedule;
         this.rules     = SessionRules.turnBased(schedule);
 
-        this.outgoing      = new CommandTurnWriter(roster.getLocal().getPlayer());
-        this.exchange      = new TurnExchange(transport, this.outgoing);
-        this.hashes        = new HashExchange(roster, this.rules.getHashSchedule(), schedule.getLatencyTurns() + HASH_HISTORY_MARGIN, this.outgoing,
-                                              desyncListener);
-        this.simulation    = new Simulation(game, new TurnInputs());
-        this.departures    = new DepartureLog(roster, this.simulation, departureListener);
+        this.outgoing   = new CommandTurnWriter(roster.getLocal().getPlayer());
+        this.exchange   = new TurnExchange(transport, this.outgoing);
+        this.hashes     = new HashExchange(roster, this.rules.getHashSchedule(), schedule.getLatencyTurns() + HASH_HISTORY_MARGIN, this.outgoing,
+                                           desyncListener);
+        this.simulation = new Simulation(game, new TurnInputs());
+        this.departures = new DepartureLog(roster, this.simulation, departureListener);
+
         this.receivedTurns = new CommandTurn[roster.getCount()];
         this.dueTurns      = new boolean[roster.getCount()];
 

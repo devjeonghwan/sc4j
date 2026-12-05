@@ -74,11 +74,12 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         private final @NotNull List<@NotNull Trigger> triggers;
 
         private int interval;
+        private @NotNull TriggerWaitUnit waitUnit;
+
         private int timerCount;
         private @Nullable TriggerTimers timers;
         private @NotNull List<@NotNull WorldRegion> movableRegions;
         private @Nullable TriggerRegions regions;
-        private @NotNull TriggerWaitUnit waitUnit;
         private @NotNull RunningTriggerFactory runningTriggerFactory;
 
         /**
@@ -88,12 +89,13 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         public Builder() {
             this.triggers = new ArrayList<>();
 
-            this.interval              = 1;
+            this.interval = 1;
+            this.waitUnit = TriggerWaitUnit.TICKS;
+
             this.timerCount            = DEFAULT_TIMER_COUNT;
             this.timers                = null;
             this.movableRegions        = List.of();
             this.regions               = null;
-            this.waitUnit              = TriggerWaitUnit.TICKS;
             this.runningTriggerFactory = (trigger, triggerIndex, player) -> new StandardRunningTrigger(trigger, player);
         }
 
@@ -242,6 +244,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         private final @NotNull Game game;
         private final int interval;
         private final @NotNull TriggerWaitUnit waitUnit;
+
         private final @NotNull TriggerTimers timers;
         private final @NotNull TriggerRegions regions;
         private final @NotNull HookList<TriggerMessageHook> messageHooks;
@@ -250,9 +253,10 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
         private Context(@NotNull Game game, int interval, @NotNull TriggerWaitUnit waitUnit, @NotNull TriggerTimers timers,
                         @NotNull TriggerRegions regions, @NotNull HookList<TriggerMessageHook> messageHooks) {
-            this.game         = game;
-            this.interval     = interval;
-            this.waitUnit     = waitUnit;
+            this.game     = game;
+            this.interval = interval;
+            this.waitUnit = waitUnit;
+
             this.timers       = timers;
             this.regions      = regions;
             this.messageHooks = messageHooks;

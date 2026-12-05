@@ -25,6 +25,7 @@ public final class DepartureLog {
 
     private final @NotNull List<@NotNull PeerDeparture> departures;
     private final boolean @NotNull [] departed;
+
     private final @NotNull List<@NotNull PeerDeparture> dueDepartures;
     private int @NotNull [] dueTicks;
 
@@ -40,8 +41,9 @@ public final class DepartureLog {
         this.simulation = simulation;
         this.listener   = listener;
 
-        this.departures    = new ArrayList<>();
-        this.departed      = new boolean[roster.getCount()];
+        this.departures = new ArrayList<>();
+        this.departed   = new boolean[roster.getCount()];
+
         this.dueDepartures = new ArrayList<>();
         this.dueTicks      = new int[roster.getCount()];
     }

@@ -41,6 +41,7 @@ public final class Console {
 
     private final @NotNull ConsoleCommandRegistry registry;
     private final @NotNull Consumer<@NotNull String> chat;
+
     private final int maximumLines;
 
     private final @NotNull Deque<@NotNull String> lines;
@@ -66,8 +67,9 @@ public final class Console {
             throw Exceptions.newIllegalArgumentException("Invalid console line count: {0}", maximumLines);
         }
 
-        this.registry     = registry;
-        this.chat         = chat;
+        this.registry = registry;
+        this.chat     = chat;
+
         this.maximumLines = maximumLines;
 
         this.lines = new ArrayDeque<>(maximumLines);

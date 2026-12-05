@@ -134,6 +134,7 @@ public final class SyncMismatch {
 
     private final byte @NotNull [] localPayload;
     private final byte @NotNull [] receivedPayload;
+
     private final @NotNull String description;
 
     private SyncMismatch(@NotNull Kind kind, @NotNull LockstepPeer peer, int tick,
@@ -144,7 +145,8 @@ public final class SyncMismatch {
 
         this.localPayload    = localPayload;
         this.receivedPayload = receivedPayload;
-        this.description     = description;
+
+        this.description = description;
     }
 
     /**

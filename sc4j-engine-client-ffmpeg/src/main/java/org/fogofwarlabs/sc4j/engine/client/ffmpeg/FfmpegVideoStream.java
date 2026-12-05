@@ -202,6 +202,7 @@ final class FfmpegVideoStream implements VideoStream {
     private final int width;
     private final int height;
     private final long frameMilliseconds;
+
     private final int audioIndex;
 
     /**
@@ -340,9 +341,10 @@ final class FfmpegVideoStream implements VideoStream {
         AVRational rate = stream.avg_frame_rate().num() > 0 ? stream.avg_frame_rate() : stream.r_frame_rate();
 
         this.frameMilliseconds = rate.num() > 0 ? Math.round(MILLISECONDS_PER_SECOND * rate.den() / rate.num()) : FALLBACK_FRAME_MILLISECONDS;
-        this.audioIndex        = withAudio
-                                 ? av_find_best_stream(opened, AVMEDIA_TYPE_AUDIO, AUTOMATIC_STREAM, NO_RELATED_STREAM, (AVCodec) null, 0)
-                                 : -1;
+
+        this.audioIndex = withAudio
+                          ? av_find_best_stream(opened, AVMEDIA_TYPE_AUDIO, AUTOMATIC_STREAM, NO_RELATED_STREAM, (AVCodec) null, 0)
+                          : -1;
 
         if (this.audioIndex >= 0) {
             AVStream audioStream = opened.streams(this.audioIndex);

@@ -89,14 +89,18 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
 
     private final int maximumFlightTime;
     private final @NotNull MotionModel motionModel;
+
     private final @NotNull StandardMotionStep step;
 
     private @Nullable Game game;
+
     private @Nullable EntityAllocator<Projectile> projectiles;
     private @Nullable MotionState motion;
     private @Nullable MotionProfileSource properties;
+
     private @Nullable CombatSystem combat;
     private @Nullable MovementSystem movement;
+
     private @Nullable HookList<ProjectileEndHook> endedHooks;
 
     private @Nullable IntColumn weapons;
@@ -119,15 +123,19 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
 
         this.maximumFlightTime = maximumFlightTime;
         this.motionModel       = motionModel;
-        this.step              = new StandardMotionStep();
 
-        this.game        = null;
+        this.step = new StandardMotionStep();
+
+        this.game = null;
+
         this.projectiles = null;
         this.motion      = null;
         this.properties  = null;
-        this.combat      = null;
-        this.movement    = null;
-        this.endedHooks  = null;
+
+        this.combat   = null;
+        this.movement = null;
+
+        this.endedHooks = null;
 
         this.weapons     = null;
         this.sourceUnits = null;
@@ -202,14 +210,17 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
         EntityAllocator<Projectile> allocator = game.claimAllocator(Projectile.KIND);
         EntityPool<Projectile> pool = allocator.getPool();
 
-        this.game        = game;
+        this.game = game;
+
         this.projectiles = allocator;
         this.motion      = new MotionState(pool, game.getContent().getDefinition().getTypes(MotionProfile.KIND),
                                            this.motionModel.getDirectionResolution());
         this.properties  = new TableMotionProfileSource(game.getContent().getTable(MotionProfile.KIND));
-        this.combat      = game.getSystem(CombatSystem.KEY);
-        this.movement    = game.getSystem(MovementSystem.KEY);
-        this.endedHooks  = game.getHooks(PROJECTILE_ENDED);
+
+        this.combat   = game.getSystem(CombatSystem.KEY);
+        this.movement = game.getSystem(MovementSystem.KEY);
+
+        this.endedHooks = game.getHooks(PROJECTILE_ENDED);
 
         this.weapons     = pool.getColumn(WEAPON);
         this.sourceUnits = pool.getColumn(SOURCE_UNIT);

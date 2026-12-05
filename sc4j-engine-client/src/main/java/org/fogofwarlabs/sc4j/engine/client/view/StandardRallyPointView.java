@@ -30,6 +30,7 @@ final class StandardRallyPointView implements RallyPointView {
 
 
     private final @NotNull Unit unit;
+
     private final @NotNull RallyPoints rallyPoints;
     private final @Nullable VisibilitySystem visibility;
 
@@ -40,7 +41,8 @@ final class StandardRallyPointView implements RallyPointView {
     private int seenY;
 
     private StandardRallyPointView(@NotNull Unit unit, @NotNull RallyPoints rallyPoints, @Nullable VisibilitySystem visibility) {
-        this.unit        = unit;
+        this.unit = unit;
+
         this.rallyPoints = rallyPoints;
         this.visibility  = visibility;
 

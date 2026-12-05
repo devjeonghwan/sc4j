@@ -28,8 +28,8 @@ public final class MusicPlaylist implements AutoCloseable {
     private final @NotNull AudioMixer mixer;
     private final @NotNull AudioBus bus;
     private final @NotNull MusicPlayer player;
-    private final @NotNull List<@NotNull ResourceKey> tracks;
 
+    private final @NotNull List<@NotNull ResourceKey> tracks;
     private @Nullable ResourceProvider resources;
     private int trackIndex;
 
@@ -45,8 +45,8 @@ public final class MusicPlaylist implements AutoCloseable {
         this.mixer  = mixer;
         this.bus    = musicBus;
         this.player = new MusicPlayer(mixer.createMusicChannel(musicBus), musicBus);
-        this.tracks = new ArrayList<>();
 
+        this.tracks     = new ArrayList<>();
         this.resources  = null;
         this.trackIndex = -1;
     }

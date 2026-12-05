@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 public final class WholePixelCameraFixture implements CameraControl {
     private final int maximumX;
     private final int maximumY;
+
     private final int viewWidth;
     private final int viewHeight;
 
@@ -26,8 +27,9 @@ public final class WholePixelCameraFixture implements CameraControl {
      * @param viewHeight the height of the shown area in projected pixels
      */
     public WholePixelCameraFixture(int x, int y, int maximumX, int maximumY, int viewWidth, int viewHeight) {
-        this.maximumX   = maximumX;
-        this.maximumY   = maximumY;
+        this.maximumX = maximumX;
+        this.maximumY = maximumY;
+
         this.viewWidth  = viewWidth;
         this.viewHeight = viewHeight;
 

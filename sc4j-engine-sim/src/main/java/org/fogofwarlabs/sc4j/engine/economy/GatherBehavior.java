@@ -33,6 +33,7 @@ import org.jetbrains.annotations.NotNull;
 public final class GatherBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull HarvestSystem harvest;
     private final @NotNull HarvestTrips trips;
+
     private final @NotNull OrderType returnOrder;
     private final int searchRange;
 
@@ -45,8 +46,9 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
      * @throws IllegalStateException if the harvest system carries out no gathering trips
      */
     public GatherBehavior(@NotNull HarvestSystem harvest, @NotNull OrderType returnOrder, int searchRange) {
-        this.harvest     = harvest;
-        this.trips       = harvest.requireTrips();
+        this.harvest = harvest;
+        this.trips   = harvest.requireTrips();
+
         this.returnOrder = returnOrder;
         this.searchRange = searchRange;
     }

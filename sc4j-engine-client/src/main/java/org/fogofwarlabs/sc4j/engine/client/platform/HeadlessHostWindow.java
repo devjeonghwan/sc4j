@@ -105,9 +105,10 @@ public final class HeadlessHostWindow implements HostWindow {
     private @Nullable PointerClip pointerClip;
 
     private @Nullable String clipboardText;
-    private @Nullable FileDropListener fileDropListener;
 
+    private @Nullable FileDropListener fileDropListener;
     private final @NotNull List<InputListener> listeners;
+
     private @Nullable HeadlessTextInputMethod textInputMethod;
 
     /**
@@ -133,10 +134,11 @@ public final class HeadlessHostWindow implements HostWindow {
         this.pointerMode = PointerMode.NORMAL;
         this.pointerClip = null;
 
-        this.clipboardText    = null;
-        this.fileDropListener = null;
+        this.clipboardText = null;
 
-        this.listeners       = new ArrayList<>();
+        this.fileDropListener = null;
+        this.listeners        = new ArrayList<>();
+
         this.textInputMethod = null;
     }
 

@@ -69,6 +69,7 @@ public final class MotionModel {
      */
     public static final class Builder {
         private final int directionCount;
+
         private int brakingCheckDistance;
         private int brakingMarginPercent;
 
@@ -83,7 +84,8 @@ public final class MotionModel {
                 throw Exceptions.newIllegalArgumentException("Invalid direction count: {0}", directionCount);
             }
 
-            this.directionCount       = directionCount;
+            this.directionCount = directionCount;
+
             this.brakingCheckDistance = 0;
             this.brakingMarginPercent = PERCENT;
         }
@@ -162,6 +164,7 @@ public final class MotionModel {
     }
 
     private final @NotNull DirectionResolution directions;
+
     private final int brakingCheckDistance;
     private final int brakingMarginPercent;
 
@@ -177,7 +180,8 @@ public final class MotionModel {
             quarterSines[step] = sine(QUARTER_TURN_RADIANS * step / quarterTurn);
         }
 
-        this.directions           = new DirectionResolution(builder.directionCount);
+        this.directions = new DirectionResolution(builder.directionCount);
+
         this.brakingCheckDistance = builder.brakingCheckDistance;
         this.brakingMarginPercent = builder.brakingMarginPercent;
 

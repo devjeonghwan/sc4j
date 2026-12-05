@@ -40,6 +40,7 @@ public final class SpriteSheet {
 
     private final int width;
     private final int height;
+
     private final int anchorX;
     private final int anchorY;
 
@@ -88,8 +89,9 @@ public final class SpriteSheet {
             }
         }
 
-        this.width   = width;
-        this.height  = height;
+        this.width  = width;
+        this.height = height;
+
         this.anchorX = anchorX;
         this.anchorY = anchorY;
 

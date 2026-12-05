@@ -52,8 +52,10 @@ final class DeclarativeRequirementSystemTest {
     private final @NotNull UnitType barracks;
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType knight;
+
     private final @NotNull UpgradeType armor;
     private final @NotNull TechType charge;
+
     private final @NotNull OrderType patrol;
 
     private final @NotNull GameDefinition.Builder definition;
@@ -63,9 +65,11 @@ final class DeclarativeRequirementSystemTest {
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.soldier  = new UnitType(ContentId.of("test", "soldier"));
         this.knight   = new UnitType(ContentId.of("test", "knight"));
-        this.armor    = new UpgradeType(ContentId.of("test", "armor"));
-        this.charge   = new TechType(ContentId.of("test", "charge"));
-        this.patrol   = new OrderType(ContentId.of("test", "patrol"));
+
+        this.armor  = new UpgradeType(ContentId.of("test", "armor"));
+        this.charge = new TechType(ContentId.of("test", "charge"));
+
+        this.patrol = new OrderType(ContentId.of("test", "patrol"));
 
         this.definition = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT);
 

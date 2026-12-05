@@ -76,12 +76,14 @@ public final class DemoGameScreen implements AutoCloseable {
     private static final class Feedback implements HudListener {
         private final @NotNull DemoSounds sounds;
         private final @NotNull Console console;
+
         private final @NotNull GameView view;
         private final @NotNull TypeTable<UnitType> unitTypes;
 
         private Feedback(@NotNull DemoSounds sounds, @NotNull Console console, @NotNull GameView view, @NotNull TypeTable<UnitType> unitTypes) {
-            this.sounds    = sounds;
-            this.console   = console;
+            this.sounds  = sounds;
+            this.console = console;
+
             this.view      = view;
             this.unitTypes = unitTypes;
         }
@@ -168,16 +170,21 @@ public final class DemoGameScreen implements AutoCloseable {
 
     private final @NotNull GameSession session;
     private final @NotNull GameView view;
+
     private final @NotNull Font font;
+
     private final @Nullable Player focus;
 
     private final @NotNull TilesetLayer terrain;
     private final @NotNull UnitSpriteLayer units;
     private final @NotNull ProjectileSpriteLayer projectiles;
+
     private final @NotNull GameScreen screen;
     private final @NotNull ProductionQueuePanel queuePanel;
+
     private final @NotNull ConsoleCommandRegistry commands;
     private final @NotNull Console console;
+
     private final @NotNull ContinuousScrollRate scrollRate;
 
     private boolean centered;
@@ -203,13 +210,16 @@ public final class DemoGameScreen implements AutoCloseable {
 
         this.session = session;
         this.view    = view;
-        this.font    = demo.getFont();
-        this.focus   = focus;
+
+        this.font = demo.getFont();
+
+        this.focus = focus;
 
         this.terrain     = DemoWorldUtils.createTerrainLayer(canvas, view, demo.getContent(), map, tiles);
         this.units       = new UnitSpriteLayer(canvas, view, demo.getSprites().getVisuals());
         this.projectiles = new ProjectileSpriteLayer(canvas, view, demo.getSprites().getVisuals(), demo.getSprites()::findImpact);
-        this.screen      = new GameScreen.Builder(session, view, canvas, layers, demo.getFont(), projection, DemoClient::getName, demo.getLocale())
+
+        this.screen     = new GameScreen.Builder(session, view, canvas, layers, demo.getFont(), projection, DemoClient::getName, demo.getLocale())
                 .setTerrainLayer(this.terrain)
                 .setUnitLayer(viewport -> {
                     this.units.draw(viewport);
@@ -217,11 +227,13 @@ public final class DemoGameScreen implements AutoCloseable {
                 })
                 .setCameraDriver(context -> new StandardCameraDriver(context.getCamera(), rate, StandardCameraDriver.createDefaultBindings()))
                 .build();
-        this.queuePanel  = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getIssuer(), demo.getFont(), DemoClient::getName,
-                                                    this.screen.getTexts());
-        this.commands    = new ConsoleCommandRegistry(PAGE_LINES);
-        this.console     = new Console(this.commands, this::addMessage, MESSAGE_LINES);
-        this.scrollRate  = rate;
+        this.queuePanel = new ProductionQueuePanel(view, this.screen.getSelection(), this.screen.getIssuer(), demo.getFont(), DemoClient::getName,
+                                                   this.screen.getTexts());
+
+        this.commands = new ConsoleCommandRegistry(PAGE_LINES);
+        this.console  = new Console(this.commands, this::addMessage, MESSAGE_LINES);
+
+        this.scrollRate = rate;
 
         this.centered = false;
 

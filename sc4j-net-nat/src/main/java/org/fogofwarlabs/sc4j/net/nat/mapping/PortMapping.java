@@ -12,8 +12,10 @@ import java.net.InetSocketAddress;
 public final class PortMapping {
     private final @NotNull MappingProtocol protocol;
     private final @NotNull InetAddress gateway;
+
     private final @NotNull InetSocketAddress externalAddress;
     private final int internalPort;
+
     private final int leaseSeconds;
 
     /**
@@ -27,11 +29,13 @@ public final class PortMapping {
      */
     public PortMapping(@NotNull MappingProtocol protocol, @NotNull InetAddress gateway,
                        @NotNull InetSocketAddress externalAddress, int internalPort, int leaseSeconds) {
-        this.protocol        = protocol;
-        this.gateway         = gateway;
+        this.protocol = protocol;
+        this.gateway  = gateway;
+
         this.externalAddress = externalAddress;
         this.internalPort    = internalPort;
-        this.leaseSeconds    = leaseSeconds;
+
+        this.leaseSeconds = leaseSeconds;
     }
 
     /**

@@ -130,6 +130,7 @@ public final class TransferService<A> implements Closeable {
     private final @NotNull List<@NotNull TransferOffer> offers;
     private final @NotNull List<@NotNull TransferUpload<A>> uploads;
     private final @NotNull List<@NotNull TransferDownload<A>> downloads;
+
     private final @NotNull Map<A, @NotNull PeerBudget> budgets;
 
     private int nextRequest;
@@ -174,7 +175,8 @@ public final class TransferService<A> implements Closeable {
         this.offers    = new ArrayList<>();
         this.uploads   = new ArrayList<>();
         this.downloads = new ArrayList<>();
-        this.budgets   = new HashMap<>();
+
+        this.budgets = new HashMap<>();
 
         this.nextRequest = new SecureRandom().nextInt();
         this.firstUpload = 0;

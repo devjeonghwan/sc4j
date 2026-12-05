@@ -108,7 +108,9 @@ final class ClientCommunity implements CommunitySession {
 
     private final @NotNull LinkedHashMap<@NotNull TopicKey, @NotNull CommunityTopic> topics;
     private final @NotNull List<@NotNull ClientChatChannel> channels;
+
     private final @NotNull List<@NotNull CommunityListener> listeners;
+
     private final @NotNull LinkedHashMap<@NotNull RecordId, @NotNull Long> seen;
 
     private final @NotNull RateLimiter<@NotNull IdentityKey> chatLimits;
@@ -136,10 +138,12 @@ final class ClientCommunity implements CommunitySession {
         this.signOuts      = new PlayerSignOuts(client);
         this.topicRequests = new TopicRequests(client, this);
 
-        this.topics    = new LinkedHashMap<>();
-        this.channels  = new ArrayList<>();
+        this.topics   = new LinkedHashMap<>();
+        this.channels = new ArrayList<>();
+
         this.listeners = new ArrayList<>();
-        this.seen      = new LinkedHashMap<>();
+
+        this.seen = new LinkedHashMap<>();
 
         this.chatLimits   = new RateLimiter<>(1, client.getConfiguration().getChatBurst(), client.getConfiguration().getChatRate());
         this.queuedLines  = new ArrayDeque<>();

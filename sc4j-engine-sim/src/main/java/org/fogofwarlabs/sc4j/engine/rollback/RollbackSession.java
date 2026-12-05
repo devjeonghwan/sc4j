@@ -96,8 +96,9 @@ public final class RollbackSession implements NetworkSession {
     private final @NotNull LongSupplier recordedHash;
     private final @NotNull LongSupplier tickHash;
 
-    private @Nullable TickInputSlot recordingSlot;
     private int resimulationBudget;
+
+    private @Nullable TickInputSlot recordingSlot;
     private int finalized;
     private boolean left;
 
@@ -155,10 +156,11 @@ public final class RollbackSession implements NetworkSession {
         this.recordedHash   = () -> this.requireRecordingSlot().getStateHash();
         this.tickHash       = this.timeline.getSimulation()::computeTickHash;
 
-        this.recordingSlot      = null;
         this.resimulationBudget = depth;
-        this.finalized          = 0;
-        this.left               = false;
+
+        this.recordingSlot = null;
+        this.finalized     = 0;
+        this.left          = false;
     }
 
     /**

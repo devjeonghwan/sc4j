@@ -42,6 +42,7 @@ final class CombatWeapons implements WeaponFire {
 
     private final @NotNull GameClock clock;
     private final @NotNull IntColumn readyTicks;
+
     private final @NotNull HookList<MissHook> missHooks;
     private final @NotNull ProjectileSystem projectiles;
     private final @NotNull SpatialIndex spatialIndex;
@@ -49,6 +50,7 @@ final class CombatWeapons implements WeaponFire {
 
     private final @NotNull UnitList splashUnits;
     private final @NotNull UnitFilter splashFilter;
+
     private int splashWeaponIndex;
     private @Nullable Unit splashAttacker;
     private @Nullable Unit splashTarget;
@@ -74,15 +76,17 @@ final class CombatWeapons implements WeaponFire {
         this.targeting     = targeting;
         this.splashTargets = splashTargets;
 
-        this.clock        = game.getClock();
-        this.readyTicks   = readyTicks;
+        this.clock      = game.getClock();
+        this.readyTicks = readyTicks;
+
         this.missHooks    = game.getHooks(StandardCombatSystem.MISS);
         this.projectiles  = game.getSystem(ProjectileSystem.KEY);
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.bounds       = game.getUnitBounds();
 
-        this.splashUnits         = new UnitList(Math.max(1, game.getPool(Unit.KIND).getCapacity()));
-        this.splashFilter        = this::isSplashCandidate;
+        this.splashUnits  = new UnitList(Math.max(1, game.getPool(Unit.KIND).getCapacity()));
+        this.splashFilter = this::isSplashCandidate;
+
         this.splashWeaponIndex   = TypeRegistry.NO_INDEX;
         this.splashAttacker      = null;
         this.splashTarget        = null;

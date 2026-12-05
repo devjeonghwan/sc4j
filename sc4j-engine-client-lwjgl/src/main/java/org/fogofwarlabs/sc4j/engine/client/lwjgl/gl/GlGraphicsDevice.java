@@ -69,6 +69,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     private final @NotNull GlRenderPass pass;
 
     private @Nullable GraphicsCapabilities capabilities;
+
     private @Nullable GlCanvas drawingCanvas;
 
     private @NotNull ByteBuffer staging;
@@ -91,7 +92,8 @@ public final class GlGraphicsDevice implements GraphicsDevice {
         this.windowTarget = new GlRenderTarget(this, true);
         this.pass         = new GlRenderPass();
 
-        this.capabilities  = null;
+        this.capabilities = null;
+
         this.drawingCanvas = null;
 
         this.staging       = ByteBuffer.allocateDirect(INITIAL_STAGING_BYTES).order(ByteOrder.nativeOrder());

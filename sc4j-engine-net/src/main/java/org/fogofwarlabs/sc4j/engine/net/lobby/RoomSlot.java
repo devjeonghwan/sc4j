@@ -38,6 +38,7 @@ public final class RoomSlot {
 
 
     private final int index;
+
     private final @NotNull SlotState state;
     private final @Nullable LockstepPeer member;
 
@@ -65,7 +66,8 @@ public final class RoomSlot {
             throw Exceptions.newIllegalArgumentException("The slot {0} is {1} with the member {2}.", index, state, member);
         }
 
-        this.index  = index;
+        this.index = index;
+
         this.state  = state;
         this.member = member;
 

@@ -48,8 +48,10 @@ public final class SimulationPacer {
     private int maximumTicksPerUpdate;
     private @NotNull OwedTimePolicy owedTimePolicy;
     private @NotNull List<@NotNull Integer> speedSteps;
+
     private @NotNull TickRate tickRate;
     private int speed;
+
     private boolean paused;
     private boolean unpaced;
 
@@ -78,10 +80,12 @@ public final class SimulationPacer {
         this.maximumTicksPerUpdate = maximumTicksPerUpdate;
         this.owedTimePolicy        = OwedTimePolicy.ONE_TICK;
         this.speedSteps            = DEFAULT_SPEED_STEPS;
-        this.tickRate              = tickRate;
-        this.speed                 = NORMAL_SPEED;
-        this.paused                = false;
-        this.unpaced               = false;
+
+        this.tickRate = tickRate;
+        this.speed    = NORMAL_SPEED;
+
+        this.paused  = false;
+        this.unpaced = false;
 
         this.owedMilliseconds = 0L;
     }

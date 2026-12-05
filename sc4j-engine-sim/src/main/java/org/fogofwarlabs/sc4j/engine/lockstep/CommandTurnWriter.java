@@ -28,6 +28,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
     private final byte @Nullable [] @NotNull [] turnArrays;
 
     private int commandCount;
+
     private boolean stateHashPresent;
     private int hashTick;
     private long stateHash;
@@ -45,7 +46,8 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
         this.turn       = new CommandOutput();
         this.turnArrays = new byte[REUSED_TURN_LENGTH_LIMIT + 1][];
 
-        this.commandCount     = 0;
+        this.commandCount = 0;
+
         this.stateHashPresent = false;
         this.hashTick         = 0;
         this.stateHash        = 0L;

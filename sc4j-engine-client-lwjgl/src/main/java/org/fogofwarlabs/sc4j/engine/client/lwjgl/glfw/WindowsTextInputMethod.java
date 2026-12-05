@@ -137,6 +137,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     private final @NotNull MemorySegment previousProcedure;
 
     private @Nullable TextCompositionListener listener;
+
     private boolean enabled;
 
     /**
@@ -196,7 +197,8 @@ public final class WindowsTextInputMethod implements TextInputMethod {
         }
 
         this.listener = null;
-        this.enabled  = false;
+
+        this.enabled = false;
     }
 
     /**

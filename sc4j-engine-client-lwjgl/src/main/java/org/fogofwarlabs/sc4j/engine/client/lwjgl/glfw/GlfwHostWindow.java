@@ -75,7 +75,9 @@ public final class GlfwHostWindow implements HostWindow {
     private static final long FRAME_FENCE_TIMEOUT_NANOSECONDS = 1_000_000_000L;
 
     private final @NotNull GlfwClientHost host;
+
     private final long handle;
+
     private final @NotNull WindowSettings settings;
     /**
      * Whether the platform lets a program read and set window positions and move the pointer.
@@ -87,13 +89,15 @@ public final class GlfwHostWindow implements HostWindow {
     private final boolean gammaRampSupported;
 
     private @Nullable DisplayMode displayMode;
+
     private int windowedLeft;
     private int windowedTop;
     private int windowedWidth;
     private int windowedHeight;
 
-    private @Nullable Integer swapInterval;
     private @Nullable GlGraphicsDevice device;
+
+    private @Nullable Integer swapInterval;
     /**
      * The fence after the previous buffer swap, or {@link MemoryUtil#NULL}.
      */
@@ -112,6 +116,7 @@ public final class GlfwHostWindow implements HostWindow {
      * The applied clip in window coordinates ({@link PointerClip#toWindowBounds}), or {@code null} while no clip applies.
      */
     private int @Nullable [] pointerClipBounds;
+
     private @Nullable WindowsCursorClip cursorClip;
     private boolean cursorClipBound;
     private boolean cursorClipApplied;
@@ -128,20 +133,24 @@ public final class GlfwHostWindow implements HostWindow {
     GlfwHostWindow(@NotNull GlfwClientHost host, long handle, @NotNull WindowSettings settings) {
         boolean wayland = GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_WAYLAND;
 
-        this.host               = host;
-        this.handle             = handle;
+        this.host = host;
+
+        this.handle = handle;
+
         this.settings           = settings;
         this.positionSupported  = !wayland;
         this.gammaRampSupported = !wayland;
 
-        this.displayMode    = null;
+        this.displayMode = null;
+
         this.windowedLeft   = 0;
         this.windowedTop    = 0;
         this.windowedWidth  = 0;
         this.windowedHeight = 0;
 
+        this.device = null;
+
         this.swapInterval = null;
-        this.device       = null;
         this.frameFence   = MemoryUtil.NULL;
 
         this.gammaControl = null;
@@ -154,6 +163,7 @@ public final class GlfwHostWindow implements HostWindow {
         this.pointerMode       = PointerMode.NORMAL;
         this.pointerClip       = null;
         this.pointerClipBounds = null;
+
         this.cursorClip        = null;
         this.cursorClipBound   = false;
         this.cursorClipApplied = false;

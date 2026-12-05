@@ -50,6 +50,7 @@ public final class TableBox extends Widget {
     private final boolean latencyShown;
 
     private final @NotNull ListModel<TableRow> rows;
+
     private final @NotNull StringBuilder shownCell;
 
     /**
@@ -66,7 +67,8 @@ public final class TableBox extends Widget {
         this.headers      = List.copyOf(headers);
         this.latencyShown = latencyShown;
 
-        this.rows      = new ListModel<>();
+        this.rows = new ListModel<>();
+
         this.shownCell = new StringBuilder();
     }
 

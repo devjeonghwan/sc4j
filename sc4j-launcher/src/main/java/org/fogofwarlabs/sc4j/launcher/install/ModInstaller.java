@@ -43,6 +43,7 @@ public final class ModInstaller {
 
     private final @NotNull InstallLayout install;
     private final @NotNull ReleaseClient client;
+
     private final @NotNull ModSourcesFile sourcesFile;
     private final @NotNull Path downloadDirectory;
 
@@ -53,8 +54,9 @@ public final class ModInstaller {
      * @param client  reads the releases
      */
     public ModInstaller(@NotNull InstallLayout install, @NotNull ReleaseClient client) {
-        this.install           = install;
-        this.client            = client;
+        this.install = install;
+        this.client  = client;
+
         this.sourcesFile       = new ModSourcesFile(install.getLauncherFiles().getModSourcesFile());
         this.downloadDirectory = UpdateFolder.of(install).getModsDirectory();
     }

@@ -229,21 +229,25 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     private final @NotNull PauseMode pauseMode;
+
     private final ReplayStart.@Nullable Factory starts;
     private final int startTick;
 
     private @NotNull Simulation simulation;
     private @NotNull TickInputs inputs;
     private @NotNull ReplayEnd end;
+
     private final @Nullable Timeline timeline;
     private final @NotNull BitSet heldTicks;
     private int presentTick;
 
     private final @NotNull SimulationPacer pacer;
+
     private final @NotNull TickInputs heldInputs;
     private final @NotNull TickInputs runningInputs;
     private final @NotNull BooleanSupplier tickRunner;
     private final @NotNull BooleanSupplier pausedTickRunner;
+
     private final @NotNull List<@NotNull Listener> listeners;
 
     private @NotNull TickInputs running;
@@ -252,6 +256,7 @@ public final class ReplayPlayer implements SimulationDriver {
 
     private @NotNull SeekBackMode seekBackMode;
     private long seekBudget;
+
     private int seekTarget;
     private int seekFirstTick;
 
@@ -332,29 +337,34 @@ public final class ReplayPlayer implements SimulationDriver {
         boolean seekingBack = snapshotInterval != FORWARD_ONLY;
 
         this.pauseMode = pauseMode;
+
         this.starts    = seekingBack ? starts : null;
         this.startTick = firstTick;
 
-        this.simulation  = startSimulation;
-        this.inputs      = start.getInputs();
-        this.end         = start.getEnd();
+        this.simulation = startSimulation;
+        this.inputs     = start.getInputs();
+        this.end        = start.getEnd();
+
         this.timeline    = seekingBack && game.canSnapshot() ? new Timeline(startSimulation, snapshotInterval) : null;
         this.heldTicks   = new BitSet();
         this.presentTick = firstTick;
 
-        this.pacer            = new SimulationPacer(game.getDefinition().getTickRate());
+        this.pacer = new SimulationPacer(game.getDefinition().getTickRate());
+
         this.heldInputs       = new HeldInputs();
         this.runningInputs    = new RunningInputs();
         this.tickRunner       = this::runUpdateTick;
         this.pausedTickRunner = this::runUpdatePausedTick;
-        this.listeners        = new ArrayList<>();
+
+        this.listeners = new ArrayList<>();
 
         this.running  = start.getInputs();
         this.tickGate = OPEN_GATE;
         this.paused   = false;
 
-        this.seekBackMode  = SeekBackMode.REPEAT_HELD_TICKS;
-        this.seekBudget    = DEFAULT_SEEK_BUDGET;
+        this.seekBackMode = SeekBackMode.REPEAT_HELD_TICKS;
+        this.seekBudget   = DEFAULT_SEEK_BUDGET;
+
         this.seekTarget    = NO_SEEK_TARGET;
         this.seekFirstTick = firstTick;
 

@@ -228,9 +228,11 @@ public final class LauncherWindow {
 
 
     private final @NotNull Stage stage;
+    private final @NotNull Scene scene;
+
     private final @NotNull LauncherController controller;
     private final @NotNull LauncherServices services;
-    private final @NotNull Scene scene;
+
     private final @NotNull SimpleBooleanProperty running;
 
     private double imageScale;
@@ -238,6 +240,7 @@ public final class LauncherWindow {
     private @NotNull LauncherTexts texts;
     private @NotNull LauncherShell shell;
     private @NotNull LoginScreen loginScreen;
+
     private @NotNull LauncherShell.Section section;
     private @Nullable RunScreen runScreen;
     private @Nullable ModalDialog closeDialog;
@@ -254,17 +257,20 @@ public final class LauncherWindow {
      * @param controller the launcher's state and actions
      */
     public LauncherWindow(@NotNull Stage stage, @NotNull LauncherController controller) {
-        this.stage      = stage;
+        this.stage = stage;
+        this.scene = new Scene(new StackPane(), DEFAULT_WIDTH, DEFAULT_HEIGHT);
+
         this.controller = controller;
         this.services   = controller.getServices();
-        this.scene      = new Scene(new StackPane(), DEFAULT_WIDTH, DEFAULT_HEIGHT);
-        this.running    = new SimpleBooleanProperty(controller.getRuns().isRunning());
+
+        this.running = new SimpleBooleanProperty(controller.getRuns().isRunning());
 
         this.imageScale = ThemeUtils.getImageScale();
 
         this.texts       = controller.getTexts();
         this.shell       = this.createShell();
         this.loginScreen = this.createLoginScreen();
+
         this.section     = LauncherShell.Section.MODS;
         this.runScreen   = null;
         this.closeDialog = null;

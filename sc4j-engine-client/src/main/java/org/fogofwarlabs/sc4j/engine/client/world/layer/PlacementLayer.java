@@ -52,6 +52,7 @@ public final class PlacementLayer implements WorldLayer {
     private final @NotNull CellRange footprintCells;
 
     private @Nullable PlacementGhost ghost;
+
     private int placeableColor;
     private int blockedColor;
     private int placeableOutlineColor;
@@ -60,6 +61,7 @@ public final class PlacementLayer implements WorldLayer {
     private @Nullable UnitType type;
     private @Nullable Unit builder;
     private @Nullable AttachedFootprint attached;
+
     private int footprintWidth;
     private int footprintHeight;
     private int left;
@@ -81,15 +83,17 @@ public final class PlacementLayer implements WorldLayer {
         this.cellOutlines   = new VisibleCellRange();
         this.footprintCells = new CellRange();
 
-        this.ghost                 = null;
+        this.ghost = null;
+
         this.placeableColor        = Theme.EMPTY.getColor(WorldStyles.PLACEABLE_COLOR);
         this.blockedColor          = Theme.EMPTY.getColor(WorldStyles.BLOCKED_COLOR);
         this.placeableOutlineColor = Theme.EMPTY.getColor(WorldStyles.PLACEABLE_OUTLINE_COLOR);
         this.blockedOutlineColor   = Theme.EMPTY.getColor(WorldStyles.BLOCKED_OUTLINE_COLOR);
 
-        this.type            = null;
-        this.builder         = null;
-        this.attached        = null;
+        this.type     = null;
+        this.builder  = null;
+        this.attached = null;
+
         this.footprintWidth  = 0;
         this.footprintHeight = 0;
         this.left            = 0;

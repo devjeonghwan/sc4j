@@ -24,6 +24,7 @@ public final class LauncherFiles {
     private final @NotNull Path settingsFile;
     private final @NotNull Path modSourcesFile;
     private final @NotNull Path runDirectory;
+
     private final @NotNull Path updateDirectory;
 
     /**
@@ -33,9 +34,10 @@ public final class LauncherFiles {
      * @param userData the absolute, normalized user data folder of the install
      */
     LauncherFiles(@NotNull Path root, @NotNull Path userData) {
-        this.settingsFile    = userData.resolve(SETTINGS_FILE);
-        this.modSourcesFile  = userData.resolve(MOD_SOURCES_FILE);
-        this.runDirectory    = userData.resolve(RUN_FOLDER);
+        this.settingsFile   = userData.resolve(SETTINGS_FILE);
+        this.modSourcesFile = userData.resolve(MOD_SOURCES_FILE);
+        this.runDirectory   = userData.resolve(RUN_FOLDER);
+
         this.updateDirectory = root.resolve(CACHE_FOLDER).resolve(UPDATE_FOLDER);
     }
 

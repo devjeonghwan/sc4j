@@ -28,6 +28,7 @@ public final class TerrainLayer {
 
     private final char @NotNull [] values;
     private final @Nullable TerrainStorage storage;
+
     private boolean sealed;
 
     /**
@@ -58,7 +59,8 @@ public final class TerrainLayer {
 
         this.values  = new char[this.cellCount];
         this.storage = null;
-        this.sealed  = false;
+
+        this.sealed = false;
     }
 
     /**
@@ -74,7 +76,8 @@ public final class TerrainLayer {
 
         this.values  = new char[this.cellCount];
         this.storage = null;
-        this.sealed  = true;
+
+        this.sealed = true;
 
         this.copyCells(source, 0, this.cellCount);
     }
@@ -93,7 +96,8 @@ public final class TerrainLayer {
 
         this.values  = NO_VALUES;
         this.storage = storage;
-        this.sealed  = true;
+
+        this.sealed = true;
     }
 
     /**

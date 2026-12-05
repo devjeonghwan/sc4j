@@ -51,7 +51,9 @@ public final class MusicPlayer implements AutoCloseable {
      * Whether a track was started and not stopped, including while silent.
      */
     private boolean active;
+
     private boolean ducked;
+
     /**
      * The music gain from the settings.
      */
@@ -105,8 +107,10 @@ public final class MusicPlayer implements AutoCloseable {
         this.volumeListener = this::followVolume;
         this.volumeSource   = null;
 
-        this.active  = false;
-        this.ducked  = false;
+        this.active = false;
+
+        this.ducked = false;
+
         this.volume  = FULL_LEVEL;
         this.audible = true;
 

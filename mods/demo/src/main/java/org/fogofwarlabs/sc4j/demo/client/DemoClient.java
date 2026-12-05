@@ -165,6 +165,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     private final @NotNull SceneClient client;
+
     private final @NotNull DemoContent content;
     private final @NotNull DemoMaps maps;
     private final @NotNull DemoGames games;
@@ -173,6 +174,7 @@ public final class DemoClient implements AutoCloseable {
     private final @NotNull DemoSprites sprites;
     private final @NotNull DemoSounds sounds;
     private final @NotNull DemoSkin skin;
+
     private final @NotNull DemoOptions options;
 
     private final @NotNull ControlKindRegistry controlKinds;
@@ -182,7 +184,8 @@ public final class DemoClient implements AutoCloseable {
     private DemoClient(@NotNull SceneClient client, @NotNull DemoContent content, @NotNull DemoMaps maps, @NotNull DemoGames games,
                        @NotNull BitmapFont font, @NotNull DemoSprites sprites, @NotNull DemoSounds sounds, @NotNull DemoSkin skin,
                        @NotNull DemoOptions options) {
-        this.client  = client;
+        this.client = client;
+
         this.content = content;
         this.maps    = maps;
         this.games   = games;
@@ -191,6 +194,7 @@ public final class DemoClient implements AutoCloseable {
         this.sprites = sprites;
         this.sounds  = sounds;
         this.skin    = skin;
+
         this.options = options;
 
         this.controlKinds  = ControlKindRegistry.createStandard();

@@ -74,12 +74,15 @@ final class BeaconLinkPanel {
     private final @NotNull CheckBox mapping;
     private final @NotNull TextField port;
     private final @NotNull Label message;
+
     private final @NotNull Label state;
     private final @NotNull Label reachability;
     private final @NotNull Label addresses;
     private final @NotNull Label peers;
+
     private final @NotNull Button advancedToggle;
     private final @NotNull VBox root;
+
     private final @NotNull Timeline refresh;
 
     /**
@@ -101,14 +104,16 @@ final class BeaconLinkPanel {
         this.runner   = runner;
         this.advanced = advanced;
 
-        this.helping        = new CheckBox(texts.get("beaconlink.node"));
-        this.mapping        = new CheckBox(texts.get("beaconlink.port.mapping"));
-        this.port           = new TextField(Integer.toString(saved.getPort()));
-        this.message        = LabelUtils.createParagraph("", "field-message");
-        this.state          = LabelUtils.createParagraph("", "list-title");
-        this.reachability   = LabelUtils.createParagraph("", "text-caption");
-        this.addresses      = LabelUtils.createLabel("", "text-caption", "text-mono");
-        this.peers          = LabelUtils.createLabel("", "text-caption");
+        this.helping = new CheckBox(texts.get("beaconlink.node"));
+        this.mapping = new CheckBox(texts.get("beaconlink.port.mapping"));
+        this.port    = new TextField(Integer.toString(saved.getPort()));
+        this.message = LabelUtils.createParagraph("", "field-message");
+
+        this.state        = LabelUtils.createParagraph("", "list-title");
+        this.reachability = LabelUtils.createParagraph("", "text-caption");
+        this.addresses    = LabelUtils.createLabel("", "text-caption", "text-mono");
+        this.peers        = LabelUtils.createLabel("", "text-caption");
+
         this.advancedToggle = ButtonUtils.createSmallButton(texts.get("beaconlink.advanced.show"), ButtonRole.SECONDARY);
 
         this.helping.setSelected(saved.getRole() == NodeRole.AUTOMATIC);

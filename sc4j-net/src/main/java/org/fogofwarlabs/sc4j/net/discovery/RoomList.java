@@ -23,10 +23,12 @@ import java.util.List;
 public final class RoomList<A> {
     private final @NotNull RoomDirectory<A> directory;
     private final @NotNull NetworkClock clock;
+
     private final long searchIntervalMillis;
 
     private @Nullable RoomSearch<A> search;
     private long searchStartMillis;
+
     private @NotNull List<@NotNull FoundRoom<A>> rooms;
     private boolean failed;
 
@@ -55,14 +57,16 @@ public final class RoomList<A> {
             throw Exceptions.newIllegalArgumentException("Invalid search interval: {0}", searchIntervalMillis);
         }
 
-        this.directory            = directory;
-        this.clock                = clock;
+        this.directory = directory;
+        this.clock     = clock;
+
         this.searchIntervalMillis = searchIntervalMillis;
 
         this.search            = directory.search();
         this.searchStartMillis = clock.getMillis();
-        this.rooms             = List.of();
-        this.failed            = false;
+
+        this.rooms  = List.of();
+        this.failed = false;
     }
 
     /**

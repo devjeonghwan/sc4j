@@ -15,12 +15,16 @@ import org.jetbrains.annotations.Nullable;
 public final class PlayerPresence {
     private final @NotNull LinkPlayer player;
     private final @NotNull String name;
+
     private final @NotNull String modId;
     private final @NotNull String modVersion;
     private final boolean playableTogether;
+
     private final @NotNull PlayerStatus status;
     private final @NotNull String awayText;
+
     private final @Nullable String channel;
+
     private final @NotNull LatencyEstimate latency;
     private final int deviceCount;
 
@@ -63,16 +67,20 @@ public final class PlayerPresence {
             throw Exceptions.newIllegalArgumentException("A presence has at least one device, not {0}.", deviceCount);
         }
 
-        this.player           = player;
-        this.name             = name;
+        this.player = player;
+        this.name   = name;
+
         this.modId            = modId;
         this.modVersion       = modVersion;
         this.playableTogether = playableTogether;
-        this.status           = status;
-        this.awayText         = awayText;
-        this.channel          = channel;
-        this.latency          = latency;
-        this.deviceCount      = deviceCount;
+
+        this.status   = status;
+        this.awayText = awayText;
+
+        this.channel = channel;
+
+        this.latency     = latency;
+        this.deviceCount = deviceCount;
     }
 
     /**

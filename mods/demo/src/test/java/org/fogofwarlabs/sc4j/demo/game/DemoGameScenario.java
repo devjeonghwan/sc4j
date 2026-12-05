@@ -62,6 +62,7 @@ public final class DemoGameScenario implements Closeable {
         private final @NotNull DemoOrders orders;
         private final @NotNull UnitType townHall;
         private final @NotNull UnitType worker;
+
         private final int trainTick;
         private final int cancelTick;
 
@@ -75,9 +76,10 @@ public final class DemoGameScenario implements Closeable {
          * @param cancelTick the first tick of the cancel commands
          */
         public QueueCommands(@NotNull DemoContent content, int trainTick, int cancelTick) {
-            this.orders     = content.getOrders();
-            this.townHall   = content.requireUnitType(DAWNHOLD_TOWN_HALL);
-            this.worker     = content.requireUnitType(DAWNHOLD_WORKER);
+            this.orders   = content.getOrders();
+            this.townHall = content.requireUnitType(DAWNHOLD_TOWN_HALL);
+            this.worker   = content.requireUnitType(DAWNHOLD_WORKER);
+
             this.trainTick  = trainTick;
             this.cancelTick = cancelTick;
 
@@ -136,12 +138,14 @@ public final class DemoGameScenario implements Closeable {
     public static final class Outcome {
         private final int ticks;
         private final @NotNull List<@NotNull Long> tickHashes;
+
         private final @NotNull String outcomes;
         private final @NotNull Set<@NotNull String> builtTypes;
 
         private Outcome(int ticks, @NotNull List<@NotNull Long> tickHashes, @NotNull String outcomes, @NotNull Set<@NotNull String> builtTypes) {
             this.ticks      = ticks;
             this.tickHashes = List.copyOf(tickHashes);
+
             this.outcomes   = outcomes;
             this.builtTypes = Set.copyOf(builtTypes);
         }

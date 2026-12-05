@@ -40,6 +40,7 @@ public final class ComboBoxModel<T> {
     private final @NotNull List<@NotNull Boolean> itemsEnabled;
 
     private int selection;
+
     private boolean inputEnabled;
 
     private boolean open;
@@ -53,7 +54,8 @@ public final class ComboBoxModel<T> {
         this.items        = new ArrayList<>();
         this.itemsEnabled = new ArrayList<>();
 
-        this.selection    = NO_SELECTION;
+        this.selection = NO_SELECTION;
+
         this.inputEnabled = true;
 
         this.open        = false;

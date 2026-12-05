@@ -90,9 +90,11 @@ public final class SelectionBox implements SelectionDrag {
 
     private final @NotNull List<@NotNull Unit> found;
     private final float @NotNull [] corners;
+
     private final @NotNull BoxDrag drag;
 
     private @NotNull SelectionFilter<Unit> filter;
+
     private boolean dragging;
     private float startX;
     private float startY;
@@ -130,9 +132,11 @@ public final class SelectionBox implements SelectionDrag {
 
         this.found   = new ArrayList<>();
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
-        this.drag    = new BoxDrag();
 
-        this.filter   = new SelectionFilter<>(selection.getCapacity(), rules);
+        this.drag = new BoxDrag();
+
+        this.filter = new SelectionFilter<>(selection.getCapacity(), rules);
+
         this.dragging = false;
         this.startX   = 0;
         this.startY   = 0;

@@ -106,9 +106,11 @@ public final class CommandTurn {
     private final @NotNull CommandInput payload;
 
     private final @NotNull List<@NotNull Entry<?>> entries;
+
     private boolean stateHashPresent;
     private int hashTick;
     private long stateHash;
+
     private byte @NotNull [] turn;
     private int commandsOffset;
 
@@ -126,12 +128,14 @@ public final class CommandTurn {
         this.input   = new CommandInput();
         this.payload = new CommandInput();
 
-        this.entries          = new ArrayList<>();
+        this.entries = new ArrayList<>();
+
         this.stateHashPresent = false;
         this.hashTick         = 0;
         this.stateHash        = 0L;
-        this.turn             = EMPTY_TURN;
-        this.commandsOffset   = FLAGS_LENGTH;
+
+        this.turn           = EMPTY_TURN;
+        this.commandsOffset = FLAGS_LENGTH;
     }
 
     /**
@@ -207,8 +211,9 @@ public final class CommandTurn {
         this.stateHashPresent = false;
         this.hashTick         = 0;
         this.stateHash        = 0L;
-        this.turn             = EMPTY_TURN;
-        this.commandsOffset   = FLAGS_LENGTH;
+
+        this.turn           = EMPTY_TURN;
+        this.commandsOffset = FLAGS_LENGTH;
     }
 
     /**
@@ -231,8 +236,9 @@ public final class CommandTurn {
         this.stateHashPresent = other.stateHashPresent;
         this.hashTick         = other.hashTick;
         this.stateHash        = other.stateHash;
-        this.turn             = other.turn;
-        this.commandsOffset   = other.commandsOffset;
+
+        this.turn           = other.turn;
+        this.commandsOffset = other.commandsOffset;
     }
 
     /**
@@ -336,7 +342,8 @@ public final class CommandTurn {
         this.stateHashPresent = hasHash;
         this.hashTick         = tick;
         this.stateHash        = hash;
-        this.turn             = bytes;
-        this.commandsOffset   = FLAGS_LENGTH + (hasHash ? STATE_HASH_LENGTH : 0);
+
+        this.turn           = bytes;
+        this.commandsOffset = FLAGS_LENGTH + (hasHash ? STATE_HASH_LENGTH : 0);
     }
 }

@@ -24,6 +24,7 @@ public final class WindowSettings {
 
         private int minimumWidth;
         private int minimumHeight;
+
         private boolean decorated;
         private boolean scaledToMonitor;
 
@@ -32,8 +33,9 @@ public final class WindowSettings {
             this.width  = width;
             this.height = height;
 
-            this.minimumWidth    = NO_SIZE_LIMIT;
-            this.minimumHeight   = NO_SIZE_LIMIT;
+            this.minimumWidth  = NO_SIZE_LIMIT;
+            this.minimumHeight = NO_SIZE_LIMIT;
+
             this.decorated       = true;
             this.scaledToMonitor = false;
         }
@@ -114,6 +116,7 @@ public final class WindowSettings {
 
     private final int minimumWidth;
     private final int minimumHeight;
+
     private final boolean decorated;
     private final boolean scaledToMonitor;
 
@@ -122,8 +125,9 @@ public final class WindowSettings {
         this.width  = builder.width;
         this.height = builder.height;
 
-        this.minimumWidth    = builder.minimumWidth;
-        this.minimumHeight   = builder.minimumHeight;
+        this.minimumWidth  = builder.minimumWidth;
+        this.minimumHeight = builder.minimumHeight;
+
         this.decorated       = builder.decorated;
         this.scaledToMonitor = builder.scaledToMonitor;
     }

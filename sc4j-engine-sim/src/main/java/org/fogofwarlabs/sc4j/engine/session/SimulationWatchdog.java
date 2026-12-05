@@ -55,6 +55,7 @@ public final class SimulationWatchdog implements AutoCloseable {
      */
     private volatile long tickStartNanoseconds;
     private volatile long tick;
+
     private volatile @Nullable Runnable stallListener;
 
     private long reportedTickStartNanoseconds;
@@ -89,7 +90,8 @@ public final class SimulationWatchdog implements AutoCloseable {
         this.simulationThread     = null;
         this.tickStartNanoseconds = 0;
         this.tick                 = 0;
-        this.stallListener        = null;
+
+        this.stallListener = null;
 
         this.reportedTickStartNanoseconds = 0;
         this.started                      = false;

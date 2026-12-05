@@ -27,13 +27,15 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ConstructAction implements CommandAction {
     private final @NotNull Game game;
+
     private final @NotNull ConstructBuildingCommandType commandType;
     private final @NotNull UnitType buildingType;
 
     private final @NotNull PlayerActions actions;
-    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ConstructionSystem construction;
     private final @NotNull ProductionSystem production;
+
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ActorCheckUtils.ActorCheck check;
 
     /**
@@ -44,14 +46,16 @@ public final class ConstructAction implements CommandAction {
      * @param buildingType the building type to construct
      */
     public ConstructAction(@NotNull Game game, @NotNull ConstructBuildingCommandType commandType, @NotNull UnitType buildingType) {
-        this.game         = game;
+        this.game = game;
+
         this.commandType  = commandType;
         this.buildingType = buildingType;
 
-        this.actions        = game.getPlayerActions();
+        this.actions      = game.getPlayerActions();
+        this.construction = game.getSystem(ConstructionSystem.KEY);
+        this.production   = game.getSystem(ProductionSystem.KEY);
+
         this.commandRequest = new CommandRequest(commandType);
-        this.construction   = game.getSystem(ConstructionSystem.KEY);
-        this.production     = game.getSystem(ProductionSystem.KEY);
         this.check          = this::checkConstruction;
     }
 

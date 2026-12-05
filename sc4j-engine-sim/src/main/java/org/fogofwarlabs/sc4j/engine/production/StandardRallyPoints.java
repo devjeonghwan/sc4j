@@ -66,6 +66,7 @@ public final class StandardRallyPoints implements RallyPoints {
     private final @NotNull MutableOrderTarget rallyTarget;
 
     private @Nullable OrderSystem orders;
+
     private @Nullable BooleanColumn rallyPointsSet;
     private @Nullable IntColumn rallyPointsX;
     private @Nullable IntColumn rallyPointsY;
@@ -81,7 +82,8 @@ public final class StandardRallyPoints implements RallyPoints {
 
         this.rallyTarget = new MutableOrderTarget();
 
-        this.orders         = null;
+        this.orders = null;
+
         this.rallyPointsSet = null;
         this.rallyPointsX   = null;
         this.rallyPointsY   = null;
@@ -166,7 +168,8 @@ public final class StandardRallyPoints implements RallyPoints {
     public void attach(@NotNull Game game) {
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
 
-        this.orders         = game.getSystem(OrderSystem.KEY);
+        this.orders = game.getSystem(OrderSystem.KEY);
+
         this.rallyPointsSet = pool.getColumn(RALLY_POINT_SET);
         this.rallyPointsX   = pool.getColumn(RALLY_POINT_X);
         this.rallyPointsY   = pool.getColumn(RALLY_POINT_Y);

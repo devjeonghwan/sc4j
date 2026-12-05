@@ -26,18 +26,21 @@ public final class TransferDownload<A> {
 
     private @NotNull TransferState state;
     private @Nullable TransferFailure failure;
+
     private @Nullable TransferPayload payload;
     private @Nullable MessageDigest digest;
 
     private long start;
     private int chunkSize;
     private int chunkCount;
+
     private int next;
     private final @NotNull Map<@NotNull Integer, byte @NotNull []> ahead;
 
     private long heardMillis;
     private long requestMillis;
     private long finishMillis;
+
     private boolean acknowledgementDue;
     private int unacknowledgedChunks;
     private boolean cancelUnsent;
@@ -52,18 +55,21 @@ public final class TransferDownload<A> {
 
         this.state   = TransferState.REQUESTING;
         this.failure = null;
+
         this.payload = null;
         this.digest  = null;
 
         this.start      = 0;
         this.chunkSize  = 0;
         this.chunkCount = 0;
-        this.next       = 0;
-        this.ahead      = new HashMap<>();
 
-        this.heardMillis          = nowMillis;
-        this.requestMillis        = nowMillis;
-        this.finishMillis         = 0;
+        this.next  = 0;
+        this.ahead = new HashMap<>();
+
+        this.heardMillis   = nowMillis;
+        this.requestMillis = nowMillis;
+        this.finishMillis  = 0;
+
         this.acknowledgementDue   = false;
         this.unacknowledgedChunks = 0;
         this.cancelUnsent         = false;

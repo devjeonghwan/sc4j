@@ -49,6 +49,7 @@ final class ResearchScenario {
 
     private final @NotNull ResourceKind ore;
     private final @NotNull UnitType academy;
+
     private final @NotNull TechType shieldWall;
     private final @NotNull UpgradeType plating;
 
@@ -56,8 +57,9 @@ final class ResearchScenario {
      * Creates a {@link ResearchScenario} instance.
      */
     ResearchScenario() {
-        this.ore        = new ResourceKind(ContentId.of("test", "ore"));
-        this.academy    = new UnitType(ContentId.of("test", "academy"));
+        this.ore     = new ResourceKind(ContentId.of("test", "ore"));
+        this.academy = new UnitType(ContentId.of("test", "academy"));
+
         this.shieldWall = new TechType(ContentId.of("test", "shield-wall"));
         this.plating    = new UpgradeType(ContentId.of("test", "plating"));
     }

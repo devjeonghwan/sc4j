@@ -91,6 +91,7 @@ public final class CameraScroll {
     private boolean keyboardScrolled;
     private float lastPointerX;
     private float lastPointerY;
+
     private int edgeX;
     private int edgeY;
 
@@ -117,8 +118,9 @@ public final class CameraScroll {
         this.keyboardScrolled = false;
         this.lastPointerX     = Float.NaN;
         this.lastPointerY     = Float.NaN;
-        this.edgeX            = 0;
-        this.edgeY            = 0;
+
+        this.edgeX = 0;
+        this.edgeY = 0;
     }
 
     /**
@@ -290,6 +292,7 @@ public final class CameraScroll {
         this.keyboardScrolled = false;
         this.lastPointerX     = Float.NaN;
         this.lastPointerY     = Float.NaN;
+
         this.clearEdge();
     }
 

@@ -59,6 +59,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
     private final @NotNull DemoClient demo;
     private final @NotNull MainMenuScene menu;
+
     private final @NotNull Path file;
 
     private @Nullable ReplayPlayer player;
@@ -79,6 +80,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     public ReplayViewerScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull Path file) {
         this.demo = demo;
         this.menu = menu;
+
         this.file = file;
 
         this.player = null;

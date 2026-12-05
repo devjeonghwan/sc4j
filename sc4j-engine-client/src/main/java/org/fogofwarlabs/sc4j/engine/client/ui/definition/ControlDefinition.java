@@ -19,6 +19,7 @@ public final class ControlDefinition {
      */
     public static final class Builder {
         private final @NotNull ControlKind kind;
+
         private int id;
         private @Nullable String name;
 
@@ -31,10 +32,12 @@ public final class ControlDefinition {
         private @NotNull TextAlignment textAlignment;
 
         private final @NotNull Map<@NotNull ControlProperty<?>, @NotNull Object> properties;
+
         private final @NotNull List<@NotNull ControlDefinition> children;
 
         private Builder(@NotNull ControlKind kind) {
             this.kind = kind;
+
             this.id   = Widget.NO_ID;
             this.name = null;
 
@@ -47,7 +50,8 @@ public final class ControlDefinition {
             this.textAlignment = TextAlignment.LEFT;
 
             this.properties = new LinkedHashMap<>();
-            this.children   = new ArrayList<>();
+
+            this.children = new ArrayList<>();
         }
 
         /**
@@ -171,6 +175,7 @@ public final class ControlDefinition {
 
 
     private final @NotNull ControlKind kind;
+
     private final int id;
     private final @Nullable String name;
 
@@ -183,6 +188,7 @@ public final class ControlDefinition {
     private final @NotNull TextAlignment textAlignment;
 
     private final @NotNull Map<@NotNull ControlProperty<?>, @NotNull Object> properties;
+
     private final @NotNull List<@NotNull ControlDefinition> children;
 
     private ControlDefinition(@NotNull Builder builder) {
@@ -191,6 +197,7 @@ public final class ControlDefinition {
         }
 
         this.kind = builder.kind;
+
         this.id   = builder.id;
         this.name = builder.name;
 
@@ -203,7 +210,8 @@ public final class ControlDefinition {
         this.textAlignment = builder.textAlignment;
 
         this.properties = Collections.unmodifiableMap(new LinkedHashMap<>(builder.properties));
-        this.children   = List.copyOf(builder.children);
+
+        this.children = List.copyOf(builder.children);
     }
 
     /**

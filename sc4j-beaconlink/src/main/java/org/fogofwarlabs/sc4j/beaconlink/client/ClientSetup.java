@@ -60,8 +60,10 @@ public final class ClientSetup {
 
     private @Nullable PlayerListStore friends;
     private @Nullable PlayerListStore ignored;
+
     private @Nullable IdentityKeyPair guestKey;
     private @Nullable PlayerStamp guestStamp;
+
     private @NotNull List<@NotNull IdentityKey> guestFriends;
     private @NotNull List<@NotNull IdentityKey> guestIgnored;
 
@@ -70,10 +72,12 @@ public final class ClientSetup {
         this.seeds     = List.copyOf(seeds);
         this.peersFile = peersFile;
 
-        this.friends      = null;
-        this.ignored      = null;
-        this.guestKey     = null;
-        this.guestStamp   = null;
+        this.friends = null;
+        this.ignored = null;
+
+        this.guestKey   = null;
+        this.guestStamp = null;
+
         this.guestFriends = List.of();
         this.guestIgnored = List.of();
     }

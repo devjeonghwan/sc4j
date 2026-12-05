@@ -66,6 +66,7 @@ final class OrderActionTest {
     private final @NotNull OrderType attack;
     private final @NotNull OrderType attackMove;
     private final @NotNull UnitType soldier;
+
     private final @NotNull IssueOrderCommandType commands;
 
     OrderActionTest() {
@@ -74,7 +75,8 @@ final class OrderActionTest {
         this.attack     = new OrderType(ContentId.of("test", "attack"));
         this.attackMove = new OrderType(ContentId.of("test", "attack-move"));
         this.soldier    = new UnitType(ContentId.of("test", "soldier"));
-        this.commands   = new IssueOrderCommandType(COMMAND_ID);
+
+        this.commands = new IssueOrderCommandType(COMMAND_ID);
     }
 
     @Test

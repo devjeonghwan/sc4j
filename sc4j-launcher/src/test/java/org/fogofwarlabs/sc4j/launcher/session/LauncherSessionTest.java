@@ -50,14 +50,18 @@ final class LauncherSessionTest {
      */
     private static final class Launchers implements AutoCloseable {
         private final @NotNull LauncherSessionScenario scenario;
+
         private final @NotNull Account alice;
+
         private final @NotNull LauncherSession aliceSession;
         private final @NotNull LauncherSession bobSession;
 
         private Launchers(@NotNull Path directory) throws IOException {
             this.scenario = new LauncherSessionScenario(directory.resolve("node"));
-            this.alice    = LauncherSessionScenario.createAccount(directory.resolve(ALICE_INSTALL), "Alice");
+
+            this.alice = LauncherSessionScenario.createAccount(directory.resolve(ALICE_INSTALL), "Alice");
             Account bob = LauncherSessionScenario.createAccount(directory.resolve("bob"), "Bob");
+
             this.aliceSession = this.scenario.startSession(this.alice, Runnable::run);
             this.bobSession   = this.scenario.startSession(bob, Runnable::run);
         }

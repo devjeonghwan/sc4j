@@ -28,12 +28,14 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
     private static final class HeldDatagram<A> implements Comparable<HeldDatagram<A>> {
         private final byte @NotNull [] bytes;
         private final @NotNull A target;
+
         private final long releaseTime;
         private final long order;
 
         private HeldDatagram(byte @NotNull [] bytes, @NotNull A target, long releaseTime, long order) {
-            this.bytes       = bytes;
-            this.target      = target;
+            this.bytes  = bytes;
+            this.target = target;
+
             this.releaseTime = releaseTime;
             this.order       = order;
         }
@@ -49,11 +51,13 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
     private final @NotNull DatagramLink<A> link;
     private final @NotNull NetworkClock clock;
     private final @NotNull Random random;
+
     private final long latencyMillis;
     private final long jitterMillis;
     private final int lossPercent;
 
     private final @NotNull PriorityQueue<@NotNull HeldDatagram<A>> held;
+
     private long sentCount;
     private int lostCount;
 
@@ -75,14 +79,16 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
                                                          latencyMillis, jitterMillis, lossPercent);
         }
 
-        this.link          = link;
-        this.clock         = clock;
-        this.random        = new Random(seed);
+        this.link   = link;
+        this.clock  = clock;
+        this.random = new Random(seed);
+
         this.latencyMillis = latencyMillis;
         this.jitterMillis  = jitterMillis;
         this.lossPercent   = lossPercent;
 
-        this.held      = new PriorityQueue<>();
+        this.held = new PriorityQueue<>();
+
         this.sentCount = 0L;
         this.lostCount = 0;
     }

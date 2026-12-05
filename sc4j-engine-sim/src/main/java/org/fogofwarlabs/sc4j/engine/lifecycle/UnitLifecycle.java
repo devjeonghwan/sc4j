@@ -63,6 +63,7 @@ public final class UnitLifecycle {
     private final @NotNull TypeRegistry<UnitType> unitTypes;
     private final @NotNull TypeTable<UnitType> unitTable;
     private final @NotNull GameClock clock;
+
     private final @NotNull UnitLifecycleListener @NotNull [] listeners;
 
     private final @NotNull MutablePoint freePosition;
@@ -91,6 +92,7 @@ public final class UnitLifecycle {
         this.unitTypes = content.getDefinition().getTypes(UnitType.KIND);
         this.unitTable = content.getTable(UnitType.KIND);
         this.clock     = clock;
+
         this.listeners = subscribed.toArray(new UnitLifecycleListener[0]);
 
         this.freePosition = new MutablePoint();

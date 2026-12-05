@@ -24,6 +24,7 @@ public final class ModListPanel {
 
     private final @NotNull LauncherTexts texts;
     private final @NotNull ModArt art;
+
     private final @NotNull ListView<ModEntry> list;
     private final @NotNull VBox root;
 
@@ -46,7 +47,8 @@ public final class ModListPanel {
 
         this.texts = texts;
         this.art   = art;
-        this.list  = ListViewUtils.createListView(ListItemSize.REGULAR);
+
+        this.list = ListViewUtils.createListView(ListItemSize.REGULAR);
 
         this.list.getItems().setAll(catalog.getEntries());
         this.list.setCellFactory(view -> new ListItemCell<>(this::createItem));

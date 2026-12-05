@@ -255,15 +255,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
+
     private final @NotNull String reason;
 
     private @Nullable BeaconLinkSession session;
+
     private @Nullable LinkRoomSearch search;
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> shownRooms;
     private final @NotNull RoomFilter filter;
 
     private @Nullable ChannelChat chat;
     private int shownPresence;
+
     private @NotNull SidePanel sidePanel;
     /**
      * The players or channel names of the side table's rows, in its order.
@@ -286,18 +289,21 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         this.menu     = menu;
         this.settings = settings;
-        this.reason   = reason;
 
-        this.session    = null;
+        this.reason = reason;
+
+        this.session = null;
+
         this.search     = null;
         this.shownRooms = List.of();
         this.filter     = new RoomFilter();
 
         this.chat          = null;
         this.shownPresence = ONLINE_CHOICE;
-        this.sidePanel     = SidePanel.USERS;
-        this.sidePlayers   = List.of();
-        this.sideChannels  = List.of();
+
+        this.sidePanel    = SidePanel.USERS;
+        this.sidePlayers  = List.of();
+        this.sideChannels = List.of();
 
         this.popup = null;
     }

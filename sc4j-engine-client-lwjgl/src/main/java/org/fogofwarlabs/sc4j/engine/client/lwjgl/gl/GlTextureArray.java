@@ -15,7 +15,9 @@ import static org.lwjgl.opengl.GL33C.*;
  */
 final class GlTextureArray implements TextureArray {
     private final @NotNull GlGraphicsDevice device;
+
     private final int name;
+
     private final int width;
     private final int height;
     private final int layerCount;
@@ -37,8 +39,10 @@ final class GlTextureArray implements TextureArray {
      */
     GlTextureArray(@NotNull GlGraphicsDevice device, int width, int height, int layerCount,
                    @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
-        this.device     = device;
-        this.name       = glGenTextures();
+        this.device = device;
+
+        this.name = glGenTextures();
+
         this.width      = width;
         this.height     = height;
         this.layerCount = layerCount;

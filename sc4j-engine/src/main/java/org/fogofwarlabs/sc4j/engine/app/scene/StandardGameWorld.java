@@ -18,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 public final class StandardGameWorld implements GameWorld {
     private final @NotNull WorldProjection projection;
     private final @NotNull TerrainColors terrainColors;
+
     private final @NotNull TerrainLayer terrainLayer;
     private final @NotNull WorldLayer unitLayer;
 
@@ -32,8 +33,9 @@ public final class StandardGameWorld implements GameWorld {
 
         this.projection    = new SquareProjection();
         this.terrainColors = colors;
-        this.terrainLayer  = new TerrainLayer(canvas, view, colors);
-        this.unitLayer     = new UnitLayer(canvas, view);
+
+        this.terrainLayer = new TerrainLayer(canvas, view, colors);
+        this.unitLayer    = new UnitLayer(canvas, view);
     }
 
     /**

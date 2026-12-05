@@ -295,6 +295,7 @@ final class GameScreenTest {
         private int keys;
         private int ticks;
         private long milliseconds;
+
         private boolean dragging;
         private boolean registered;
 
@@ -304,8 +305,9 @@ final class GameScreenTest {
             this.keys         = 0;
             this.ticks        = 0;
             this.milliseconds = 0;
-            this.dragging     = false;
-            this.registered   = false;
+
+            this.dragging   = false;
+            this.registered = false;
         }
 
         @Override
@@ -417,14 +419,16 @@ final class GameScreenTest {
         private int inputs;
         private int updates;
         private int picks;
+
         private boolean dragging;
 
         private GameSelection() {
             this.units = new GameUnits();
 
-            this.inputs   = 0;
-            this.updates  = 0;
-            this.picks    = 0;
+            this.inputs  = 0;
+            this.updates = 0;
+            this.picks   = 0;
+
             this.dragging = false;
         }
 
@@ -562,6 +566,7 @@ final class GameScreenTest {
         private int updateCount;
         private long updateMilliseconds;
         private int updateTicks;
+
         private int drawCount;
         private int themeCount;
 
@@ -569,8 +574,9 @@ final class GameScreenTest {
             this.updateCount        = 0;
             this.updateMilliseconds = 0;
             this.updateTicks        = 0;
-            this.drawCount          = 0;
-            this.themeCount         = 0;
+
+            this.drawCount  = 0;
+            this.themeCount = 0;
         }
 
         @Override
@@ -597,11 +603,13 @@ final class GameScreenTest {
     private static final class GameCursor implements CursorPresenter {
         private @Nullable CursorContext context;
         private @Nullable OrderType orderType;
+
         private int showCount;
 
         private GameCursor() {
             this.context   = null;
             this.orderType = null;
+
             this.showCount = 0;
         }
 

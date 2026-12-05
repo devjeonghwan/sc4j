@@ -136,13 +136,16 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
 
     private @Nullable UnitBounds bounds;
     private @Nullable GameTerrain terrain;
-    private @Nullable WalkClearance @NotNull [] clearances;
-    private @Nullable GridPathSearch @NotNull [] searches;
     private @Nullable EntityPool<Unit> units;
     private @Nullable UnitLayerRules layerRules;
     private @Nullable GameClock clock;
+
+    private @Nullable WalkClearance @NotNull [] clearances;
+    private @Nullable GridPathSearch @NotNull [] searches;
+
     private int arrivalDistance;
     private int lookaheadDistance;
+
     private int searchCount;
 
     private int sharedTick;
@@ -151,12 +154,11 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
     private int sharedRequirement;
     private int sharedTargetX;
     private int sharedTargetY;
+
     private int sharedFlags;
     private int sharedCount;
     private final int @NotNull [] sharedX;
     private final int @NotNull [] sharedY;
-    private final int @NotNull [] joinedX;
-    private final int @NotNull [] joinedY;
 
     private int structureTick;
     private boolean @NotNull [] structurePlaced;
@@ -167,6 +169,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
 
     private final int @NotNull [] pathX;
     private final int @NotNull [] pathY;
+    private final int @NotNull [] joinedX;
+    private final int @NotNull [] joinedY;
 
     private @NotNull BooleanColumn hasPath;
     private @NotNull IntColumn pathFlags;
@@ -181,16 +185,19 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
      * Creates a {@link StandardPathfindingSystem} instance; it finds no path until it is attached.
      */
     public StandardPathfindingSystem() {
-        this.bounds            = null;
-        this.terrain           = null;
-        this.clearances        = new WalkClearance[0];
-        this.searches          = new GridPathSearch[0];
-        this.units             = null;
-        this.layerRules        = null;
-        this.clock             = null;
+        this.bounds     = null;
+        this.terrain    = null;
+        this.units      = null;
+        this.layerRules = null;
+        this.clock      = null;
+
+        this.clearances = new WalkClearance[0];
+        this.searches   = new GridPathSearch[0];
+
         this.arrivalDistance   = 0;
         this.lookaheadDistance = 0;
-        this.searchCount       = 0;
+
+        this.searchCount = 0;
 
         this.sharedTick        = NO_TICK;
         this.sharedLayer       = TypeRegistry.NO_INDEX;
@@ -198,12 +205,11 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         this.sharedRequirement = 0;
         this.sharedTargetX     = 0;
         this.sharedTargetY     = 0;
-        this.sharedFlags       = 0;
-        this.sharedCount       = 0;
-        this.sharedX           = new int[WAYPOINT_CAPACITY];
-        this.sharedY           = new int[WAYPOINT_CAPACITY];
-        this.joinedX           = new int[WAYPOINT_CAPACITY];
-        this.joinedY           = new int[WAYPOINT_CAPACITY];
+
+        this.sharedFlags = 0;
+        this.sharedCount = 0;
+        this.sharedX     = new int[WAYPOINT_CAPACITY];
+        this.sharedY     = new int[WAYPOINT_CAPACITY];
 
         this.structureTick   = NO_TICK;
         this.structurePlaced = new boolean[0];
@@ -212,8 +218,10 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         this.structureRight  = new int[0];
         this.structureBottom = new int[0];
 
-        this.pathX = new int[WAYPOINT_CAPACITY];
-        this.pathY = new int[WAYPOINT_CAPACITY];
+        this.pathX   = new int[WAYPOINT_CAPACITY];
+        this.pathY   = new int[WAYPOINT_CAPACITY];
+        this.joinedX = new int[WAYPOINT_CAPACITY];
+        this.joinedY = new int[WAYPOINT_CAPACITY];
 
         this.hasPath         = HAS_PATH.createColumn(1);
         this.pathFlags       = PATH_FLAGS.createColumn(1);
@@ -261,13 +269,15 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         GridTopology walkGrid = gameTerrain.getWalkGrid();
         int cellSize = Math.min(walkGrid.getCellWidth(), walkGrid.getCellHeight());
 
-        this.bounds            = game.getUnitBounds();
-        this.terrain           = gameTerrain;
-        this.clearances        = new WalkClearance[layers.getCount()];
-        this.searches          = new GridPathSearch[layers.getCount()];
-        this.units             = game.getPool(Unit.KIND);
-        this.layerRules        = new UnitLayerRules(game.getContent());
-        this.clock             = game.getClock();
+        this.bounds     = game.getUnitBounds();
+        this.terrain    = gameTerrain;
+        this.units      = game.getPool(Unit.KIND);
+        this.layerRules = new UnitLayerRules(game.getContent());
+        this.clock      = game.getClock();
+
+        this.clearances = new WalkClearance[layers.getCount()];
+        this.searches   = new GridPathSearch[layers.getCount()];
+
         this.arrivalDistance   = Math.max(1, cellSize / ARRIVAL_DIVISOR);
         this.lookaheadDistance = cellSize * LOOKAHEAD_CELLS;
 

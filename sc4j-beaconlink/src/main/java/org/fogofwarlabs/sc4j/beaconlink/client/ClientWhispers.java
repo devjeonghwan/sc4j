@@ -36,9 +36,11 @@ final class ClientWhispers {
     private final @NotNull BeaconLinkClient client;
     private final @NotNull ClientCommunity community;
     private final @NotNull SecureRandom keyRandom;
+
     private final @NotNull EphemeralKeyPair whisperKeys;
 
     private final @NotNull List<@NotNull ClientWhisper> whispers;
+
     private final @NotNull LinkedHashMap<@NotNull String, @NotNull Long> seenWhispers;
 
     /**
@@ -49,12 +51,14 @@ final class ClientWhispers {
      * @param keyRandom the source of the whisper keys and the seals
      */
     ClientWhispers(@NotNull BeaconLinkClient client, @NotNull ClientCommunity community, @NotNull SecureRandom keyRandom) {
-        this.client      = client;
-        this.community   = community;
-        this.keyRandom   = keyRandom;
+        this.client    = client;
+        this.community = community;
+        this.keyRandom = keyRandom;
+
         this.whisperKeys = EphemeralKeyPair.generate(keyRandom);
 
-        this.whispers     = new ArrayList<>();
+        this.whispers = new ArrayList<>();
+
         this.seenWhispers = new LinkedHashMap<>();
     }
 

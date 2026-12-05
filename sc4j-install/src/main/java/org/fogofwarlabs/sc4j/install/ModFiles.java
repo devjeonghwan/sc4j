@@ -48,6 +48,7 @@ public final class ModFiles {
     private static final @NotNull String STORAGE_FOLDER = "mods";
 
     private final @NotNull String modId;
+
     private final @NotNull Path settingsFile;
     private final @NotNull Path logDirectory;
     private final @NotNull Path storageDirectory;
@@ -67,7 +68,8 @@ public final class ModFiles {
             throw Exceptions.newIllegalArgumentException("A mod id is one folder name: {0}", modId);
         }
 
-        this.modId            = modId;
+        this.modId = modId;
+
         this.settingsFile     = modStorage.resolve(SETTINGS_FILE);
         this.logDirectory     = userData.resolve(LOG_FOLDER).resolve(modId);
         this.storageDirectory = modStorage;
@@ -82,7 +84,8 @@ public final class ModFiles {
      * @param storageDirectory the absolute, normalized storage folder
      */
     private ModFiles(@NotNull String modId, @NotNull Path settingsFile, @NotNull Path logDirectory, @NotNull Path storageDirectory) {
-        this.modId            = modId;
+        this.modId = modId;
+
         this.settingsFile     = settingsFile;
         this.logDirectory     = logDirectory;
         this.storageDirectory = storageDirectory;

@@ -85,6 +85,7 @@ public final class ReplayGameScenario {
     private final @NotNull SkirmishScenario scenario;
     private final byte @NotNull [] mapContents;
     private final @NotNull MapModel map;
+
     private final @NotNull IssueOrderCommandType orders;
     private final @NotNull CommandRegistry<CommandType<?>> commands;
     private final @NotNull GameSetupCodec setupCodec;
@@ -98,9 +99,10 @@ public final class ReplayGameScenario {
         this.scenario    = new SkirmishScenario();
         this.mapContents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         this.map         = new JsonMapLoader(this.scenario.createSchema()).read(this.mapContents, MapTestResources.TWIN_ROCKS);
-        this.orders      = new IssueOrderCommandType(COMMAND_ID);
-        this.commands    = new CommandRegistry<>(1);
-        this.setupCodec  = new GameSetupCodec(List.of(this.scenario.getWardens(), this.scenario.getRaiders()), List.of());
+
+        this.orders     = new IssueOrderCommandType(COMMAND_ID);
+        this.commands   = new CommandRegistry<>(1);
+        this.setupCodec = new GameSetupCodec(List.of(this.scenario.getWardens(), this.scenario.getRaiders()), List.of());
 
         this.commands.register(this.orders);
         this.commands.freeze();

@@ -102,6 +102,7 @@ public final class ReplayPanel extends Container implements ReplayControls {
     private final @NotNull TickRate tickRate;
 
     private final @NotNull StringBuilder text;
+
     private final @NotNull List<@NotNull Button> buttons;
 
     private int shownSpeed;
@@ -124,7 +125,8 @@ public final class ReplayPanel extends Container implements ReplayControls {
         this.texts    = texts;
         this.tickRate = player.getSimulation().getGame().getDefinition().getTickRate();
 
-        this.text    = new StringBuilder();
+        this.text = new StringBuilder();
+
         this.buttons = new ArrayList<>(BUTTON_COUNT);
 
         this.shownSpeed = 0;

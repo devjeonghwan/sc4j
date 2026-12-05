@@ -59,6 +59,7 @@ final class WalkClearance {
 
     private final @NotNull MovementLayer layer;
     private final @Nullable TerrainLayerKey passabilityKey;
+
     private final @NotNull GridTopology cells;
     private final int columnCount;
     private final int rowCount;
@@ -70,8 +71,10 @@ final class WalkClearance {
     private final int @NotNull [] neighbourCells;
     private final int @NotNull [] centerX;
     private final int @NotNull [] centerY;
+
     private final boolean @NotNull [] terrainBlocked;
     private final int @NotNull [] structureCounts;
+
     private final byte @NotNull [] clearances;
     private final int @NotNull [] components;
 
@@ -97,6 +100,7 @@ final class WalkClearance {
 
         this.layer          = layer;
         this.passabilityKey = terrain.getMapTerrain().findPassabilityKey(layer);
+
         this.cells          = walkCells;
         this.columnCount    = walkCells.getColumnCount();
         this.rowCount       = walkCells.getRowCount();
@@ -104,13 +108,15 @@ final class WalkClearance {
         this.neighbourCount = walkCells.getNeighbourCount();
         this.sampleDistance = Math.max(1, Math.min(walkCells.getCellWidth(), walkCells.getCellHeight()) / SAMPLES_PER_CELL);
 
-        this.neighbourCells  = new int[count * this.neighbourCount];
-        this.centerX         = new int[count];
-        this.centerY         = new int[count];
+        this.neighbourCells = new int[count * this.neighbourCount];
+        this.centerX        = new int[count];
+        this.centerY        = new int[count];
+
         this.terrainBlocked  = new boolean[count];
         this.structureCounts = new int[count];
-        this.clearances      = new byte[count];
-        this.components      = new int[count];
+
+        this.clearances = new byte[count];
+        this.components = new int[count];
 
         this.changedCells = new int[count];
         this.pendingCells = new boolean[count];

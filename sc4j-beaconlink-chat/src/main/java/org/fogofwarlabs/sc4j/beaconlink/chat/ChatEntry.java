@@ -32,6 +32,7 @@ public final class ChatEntry {
     private final @NotNull String text;
 
     private final @Nullable ChatChannel channel;
+
     private final @Nullable LinkPlayer player;
     private final @Nullable String playerName;
 
@@ -70,7 +71,8 @@ public final class ChatEntry {
         this.prefix = prefix;
         this.text   = text;
 
-        this.channel    = channel;
+        this.channel = channel;
+
         this.player     = player;
         this.playerName = playerName;
 

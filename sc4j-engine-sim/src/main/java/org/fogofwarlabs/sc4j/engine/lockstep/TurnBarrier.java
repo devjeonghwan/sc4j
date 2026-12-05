@@ -33,12 +33,14 @@ public final class TurnBarrier {
     private final @NotNull List<@NotNull LockstepPeer> peers;
     private final @NotNull BarrierPeer @NotNull [] members;
     private final int localIndex;
+
     private final @NotNull WaitingPeers waiting;
     private final @NotNull DropAgreement agreement;
 
     private final @NotNull List<@NotNull PeerTurn> turns;
     private final @NotNull List<@NotNull LockstepPeer> awaited;
     private final @NotNull List<@NotNull PeerDeparture> departures;
+
     private int received;
 
     private boolean localDropped;
@@ -84,13 +86,15 @@ public final class TurnBarrier {
         this.peers      = List.copyOf(peers);
         this.members    = created;
         this.localIndex = local;
-        this.waiting    = waiting;
-        this.agreement  = new DropAgreement(created, local, resendMillis, messenger);
+
+        this.waiting   = waiting;
+        this.agreement = new DropAgreement(created, local, resendMillis, messenger);
 
         this.turns      = new ArrayList<>(created.length);
         this.awaited    = new ArrayList<>(created.length);
         this.departures = new ArrayList<>();
-        this.received   = 0;
+
+        this.received = 0;
 
         this.localDropped   = false;
         this.localDeparture = null;

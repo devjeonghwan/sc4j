@@ -88,8 +88,10 @@ public final class GameDefinition {
 
         private @Nullable MapSource maps;
         private @NotNull MapPopulator mapPopulator;
+
         private @NotNull UnitBoundsFactory unitBounds;
         private boolean countingUnits;
+
         private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
         private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
@@ -97,6 +99,7 @@ public final class GameDefinition {
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
         private final @NotNull List<@NotNull GameInitializer> initializers;
+
         private final @NotNull ContentRegistry content;
 
         private @Nullable GameDefinition definition;
@@ -117,10 +120,12 @@ public final class GameDefinition {
             this.localPools   = new ArrayList<>();
             this.scratchSlots = new ArrayList<>();
 
-            this.maps            = null;
-            this.mapPopulator    = new StandardMapPopulator();
-            this.unitBounds      = game -> new TableUnitBounds(game.getContent());
-            this.countingUnits   = true;
+            this.maps         = null;
+            this.mapPopulator = new StandardMapPopulator();
+
+            this.unitBounds    = game -> new TableUnitBounds(game.getContent());
+            this.countingUnits = true;
+
             this.terrainLayers   = new ArrayList<>();
             this.terrainStorages = new LinkedHashMap<>();
 
@@ -128,7 +133,8 @@ public final class GameDefinition {
             this.hooks        = new HookRegistry();
             this.phases       = new TickPhaseList.Builder();
             this.initializers = new ArrayList<>();
-            this.content      = new ContentRegistry();
+
+            this.content = new ContentRegistry();
 
             this.definition = null;
 
@@ -653,8 +659,10 @@ public final class GameDefinition {
 
     private final @Nullable MapSource maps;
     private final @NotNull MapPopulator mapPopulator;
+
     private final @NotNull UnitBoundsFactory unitBounds;
     private final boolean countingUnits;
+
     private final @NotNull List<@NotNull TerrainLayerKey> terrainLayers;
     private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
@@ -662,6 +670,7 @@ public final class GameDefinition {
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
     private final @NotNull List<@NotNull GameInitializer> initializers;
+
     private final @NotNull ContentDefinition content;
 
     private GameDefinition(@NotNull TickRate tickRate, @NotNull RandomFactory randomFactory, @NotNull PoolCapacities poolCapacities,
@@ -686,10 +695,12 @@ public final class GameDefinition {
         this.localPools   = localPools;
         this.scratchSlots = scratchSlots;
 
-        this.maps            = maps;
-        this.mapPopulator    = mapPopulator;
-        this.unitBounds      = unitBounds;
-        this.countingUnits   = countingUnits;
+        this.maps         = maps;
+        this.mapPopulator = mapPopulator;
+
+        this.unitBounds    = unitBounds;
+        this.countingUnits = countingUnits;
+
         this.terrainLayers   = terrainLayers;
         this.terrainStorages = terrainStorages;
 
@@ -697,7 +708,8 @@ public final class GameDefinition {
         this.hooks        = hooks;
         this.phases       = phases;
         this.initializers = initializers;
-        this.content      = content;
+
+        this.content = content;
     }
 
     /**

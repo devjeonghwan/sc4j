@@ -17,11 +17,13 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class RallyAction implements CommandAction {
     private final @NotNull Game game;
+
     private final @NotNull SetRallyPointCommandType commandType;
 
     private final @NotNull PlayerActions actions;
-    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ProductionOffers offers;
+
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ActorCheckUtils.ActorCheck check;
 
     /**
@@ -31,12 +33,14 @@ public final class RallyAction implements CommandAction {
      * @param commandType the rally command of the mod's command stream
      */
     public RallyAction(@NotNull Game game, @NotNull SetRallyPointCommandType commandType) {
-        this.game        = game;
+        this.game = game;
+
         this.commandType = commandType;
 
-        this.actions        = game.getPlayerActions();
+        this.actions = game.getPlayerActions();
+        this.offers  = new ProductionOffers(game);
+
         this.commandRequest = new CommandRequest(commandType);
-        this.offers         = new ProductionOffers(game);
         this.check          = this::checkRallyPoint;
     }
 

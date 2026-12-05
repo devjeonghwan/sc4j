@@ -84,6 +84,7 @@ final class MemoryTransferNetwork {
 
     private final @NotNull Map<String, List<Flight>> flights;
     private final @NotNull Map<String, List<Flight>> arrived;
+
     private final @NotNull Map<String, Integer> sent;
 
     private int lossPercent;
@@ -98,7 +99,8 @@ final class MemoryTransferNetwork {
 
         this.flights = new HashMap<>();
         this.arrived = new HashMap<>();
-        this.sent    = new HashMap<>();
+
+        this.sent = new HashMap<>();
 
         this.lossPercent     = 0;
         this.delayMillis     = 0;

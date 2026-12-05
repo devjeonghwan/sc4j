@@ -42,6 +42,7 @@ public final class ModRun {
     private final @NotNull GameDefinition gameDefinition;
     private final @Nullable ModPlaybackGames games;
     private final @Nullable ResourceProvider resourceProvider;
+
     private final @NotNull List<@NotNull GameFileFormat<?>> replayFormats;
     private final @NotNull List<@NotNull GameFileFormat<?>> saveFormats;
 
@@ -81,8 +82,9 @@ public final class ModRun {
         this.gameDefinition   = gameDefinition;
         this.games            = games;
         this.resourceProvider = resourceProvider;
-        this.replayFormats    = List.copyOf(replayFormats);
-        this.saveFormats      = List.copyOf(saveFormats);
+
+        this.replayFormats = List.copyOf(replayFormats);
+        this.saveFormats   = List.copyOf(saveFormats);
 
         this.options       = options;
         this.settingsStore = settingsStore;

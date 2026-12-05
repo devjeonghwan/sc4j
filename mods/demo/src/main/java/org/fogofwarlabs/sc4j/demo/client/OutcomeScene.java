@@ -46,10 +46,13 @@ public final class OutcomeScene extends DemoMenuScene {
     private static final float HALF = 2;
 
     private final @NotNull MainMenuScene menu;
+
     private final @NotNull PlayerOutcome outcome;
     private final @Nullable Faction faction;
+
     private final @NotNull String game;
     private final int gameTime;
+
     private final @NotNull String replay;
 
     /**
@@ -67,12 +70,15 @@ public final class OutcomeScene extends DemoMenuScene {
                         @NotNull String game, int gameTime, @NotNull String replay) {
         super(demo, DIALOG);
 
-        this.menu     = menu;
-        this.outcome  = outcome;
-        this.faction  = faction;
+        this.menu = menu;
+
+        this.outcome = outcome;
+        this.faction = faction;
+
         this.game     = game;
         this.gameTime = gameTime;
-        this.replay   = replay;
+
+        this.replay = replay;
     }
 
     /**

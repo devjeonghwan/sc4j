@@ -69,6 +69,7 @@ import java.util.List;
 public final class PlayerActions {
     private final @NotNull GameOutcome outcome;
     private final @NotNull ContentDefinition content;
+
     private final @NotNull ActionRequest @NotNull [] requests;
 
     private final @NotNull OrderSystem orders;
@@ -86,8 +87,9 @@ public final class PlayerActions {
      */
     @ApiStatus.Internal
     public PlayerActions(@NotNull Game game) {
-        this.outcome  = game.getOutcome();
-        this.content  = game.getContentDefinition();
+        this.outcome = game.getOutcome();
+        this.content = game.getContentDefinition();
+
         this.requests = game.getPlayers().stream().map(ActionRequest::of).toArray(ActionRequest[]::new);
 
         this.orders       = game.getSystem(OrderSystem.KEY);

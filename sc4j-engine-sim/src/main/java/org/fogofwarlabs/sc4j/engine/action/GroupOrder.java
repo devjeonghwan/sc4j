@@ -37,6 +37,7 @@ public final class GroupOrder {
 
     private @Nullable ActionRequest request;
     private @Nullable List<? extends Unit> units;
+
     private @Nullable OrderType orderType;
     private @Nullable OrderTarget target;
     private boolean queued;
@@ -47,8 +48,9 @@ public final class GroupOrder {
      * Creates a {@link GroupOrder} instance that holds no group order. Only the player actions create group orders.
      */
     GroupOrder() {
-        this.request   = null;
-        this.units     = null;
+        this.request = null;
+        this.units   = null;
+
         this.orderType = null;
         this.target    = null;
         this.queued    = false;
@@ -151,8 +153,9 @@ public final class GroupOrder {
     void start(@NotNull ActionRequest request, @NotNull List<? extends Unit> units,
                @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued,
                @Nullable Object state) {
-        this.request   = request;
-        this.units     = units;
+        this.request = request;
+        this.units   = units;
+
         this.orderType = orderType;
         this.target    = target;
         this.queued    = queued;
@@ -164,8 +167,9 @@ public final class GroupOrder {
      * Empties the group order when it ends, so it holds no unit, target or state.
      */
     void finish() {
-        this.request   = null;
-        this.units     = null;
+        this.request = null;
+        this.units   = null;
+
         this.orderType = null;
         this.target    = null;
         this.queued    = false;

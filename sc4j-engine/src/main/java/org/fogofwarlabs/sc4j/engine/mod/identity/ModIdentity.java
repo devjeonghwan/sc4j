@@ -46,6 +46,7 @@ public final class ModIdentity implements SessionIdentity {
     private final @NotNull EngineVersion engine;
     private final @NotNull String modId;
     private final @NotNull SemanticVersion modVersion;
+
     private final byte @NotNull [] contentDigest;
     private final byte @NotNull [] dataDigest;
 
@@ -60,9 +61,10 @@ public final class ModIdentity implements SessionIdentity {
      */
     private ModIdentity(@NotNull EngineVersion engine, @NotNull String modId, @NotNull SemanticVersion modVersion,
                         byte @NotNull [] contentDigest, byte @NotNull [] dataDigest) {
-        this.engine        = engine;
-        this.modId         = modId;
-        this.modVersion    = modVersion;
+        this.engine     = engine;
+        this.modId      = modId;
+        this.modVersion = modVersion;
+
         this.contentDigest = contentDigest;
         this.dataDigest    = dataDigest;
     }

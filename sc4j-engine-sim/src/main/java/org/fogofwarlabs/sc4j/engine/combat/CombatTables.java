@@ -75,7 +75,9 @@ final class CombatTables {
     private final TargetFilter.@Nullable Resolved @NotNull [] @NotNull [] mountFilters;
     private final TargetFilter.@NotNull Resolved @NotNull [] weaponFilters;
     private final @NotNull SplashProfile @NotNull [] splashProfiles;
+
     private final int maximumMountCount;
+
     private final @NotNull ValueColumn<List<WeaponMount>> mountColumn;
     private final @NotNull ValueColumn<TargetFilter> filterColumn;
     private final @NotNull ValueColumn<SplashProfile> splashColumn;
@@ -107,14 +109,16 @@ final class CombatTables {
         this.layers      = this.unitTable.getColumn(UnitProperties.MOVEMENT_LAYER);
         this.tags        = this.unitTable.getColumn(UnitProperties.TAGS);
 
-        this.mountWeapons      = new WeaponType[this.unitTypes.getCount()][];
-        this.mountFilters      = new TargetFilter.Resolved[this.unitTypes.getCount()][];
-        this.weaponFilters     = new TargetFilter.Resolved[this.weaponTypes.getCount()];
-        this.splashProfiles    = new SplashProfile[this.weaponTypes.getCount()];
+        this.mountWeapons   = new WeaponType[this.unitTypes.getCount()][];
+        this.mountFilters   = new TargetFilter.Resolved[this.unitTypes.getCount()][];
+        this.weaponFilters  = new TargetFilter.Resolved[this.weaponTypes.getCount()];
+        this.splashProfiles = new SplashProfile[this.weaponTypes.getCount()];
+
         this.maximumMountCount = findMountCount(definition);
-        this.mountColumn       = this.unitTable.getColumn(UnitProperties.WEAPONS);
-        this.filterColumn      = this.weaponTable.getColumn(WeaponProperties.TARGETS);
-        this.splashColumn      = this.weaponTable.getColumn(WeaponProperties.SPLASH);
+
+        this.mountColumn  = this.unitTable.getColumn(UnitProperties.WEAPONS);
+        this.filterColumn = this.weaponTable.getColumn(WeaponProperties.TARGETS);
+        this.splashColumn = this.weaponTable.getColumn(WeaponProperties.SPLASH);
 
         this.unitQuery   = new StatQuery<>(game);
         this.weaponQuery = new StatQuery<>(game);

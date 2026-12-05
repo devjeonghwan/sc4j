@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
  */
 public final class FontGlyph {
     private final int codePoint;
+
     private final int advance;
 
     private final int offsetX;
@@ -38,7 +39,8 @@ public final class FontGlyph {
         }
 
         this.codePoint = codePoint;
-        this.advance   = advance;
+
+        this.advance = advance;
 
         this.offsetX = offsetX;
         this.offsetY = offsetY;

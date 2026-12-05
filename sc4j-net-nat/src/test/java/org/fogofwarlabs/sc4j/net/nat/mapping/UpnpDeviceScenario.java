@@ -92,6 +92,7 @@ final class UpnpDeviceScenario implements Closeable {
 
     private final @NotNull InetAddress externalAddress;
     private final @NotNull String serviceType;
+
     private final @NotNull DatagramSocket search;
     private final @NotNull HttpServer http;
     private final @NotNull Thread thread;
@@ -108,9 +109,10 @@ final class UpnpDeviceScenario implements Closeable {
     private UpnpDeviceScenario(@NotNull InetAddress externalAddress, @NotNull String serviceType) throws IOException {
         this.externalAddress = externalAddress;
         this.serviceType     = serviceType;
-        this.search          = new DatagramSocket(new InetSocketAddress(LOOPBACK, 0));
-        this.http            = HttpServer.create(new InetSocketAddress(LOOPBACK, 0), 0);
-        this.thread          = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::answerSearches);
+
+        this.search = new DatagramSocket(new InetSocketAddress(LOOPBACK, 0));
+        this.http   = HttpServer.create(new InetSocketAddress(LOOPBACK, 0), 0);
+        this.thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::answerSearches);
 
         this.calls   = new ArrayList<>();
         this.entries = new ArrayList<>();

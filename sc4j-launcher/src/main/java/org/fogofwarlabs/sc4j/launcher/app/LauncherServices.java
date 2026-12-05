@@ -105,10 +105,12 @@ public final class LauncherServices implements Closeable {
 
     private final @NotNull LauncherUpdater launcherUpdater;
     private final @NotNull LauncherReleaseService releaseService;
+
     private final @NotNull ModInstaller modInstaller;
     private final @NotNull ModIndex modIndex;
 
     private final @NotNull GraphicsPreference graphicsPreference;
+
     private final @NotNull ScheduledExecutorService backgroundExecutor;
 
     /**
@@ -150,10 +152,12 @@ public final class LauncherServices implements Closeable {
 
         this.launcherUpdater = new LauncherUpdater(install, releaseClient);
         this.releaseService  = new LauncherReleaseService();
-        this.modInstaller    = new ModInstaller(install, releaseClient);
-        this.modIndex        = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
+
+        this.modInstaller = new ModInstaller(install, releaseClient);
+        this.modIndex     = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
 
         this.graphicsPreference = GraphicsPreference.createDefault();
+
         this.backgroundExecutor = createBackgroundExecutor();
 
         if (launcherLink != null) {

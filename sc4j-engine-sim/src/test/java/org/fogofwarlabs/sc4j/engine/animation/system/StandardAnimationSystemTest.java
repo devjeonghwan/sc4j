@@ -126,6 +126,7 @@ final class StandardAnimationSystemTest {
         private final int @NotNull [] frames;
         private final int @NotNull [] positions;
         private final long @NotNull [] hashes;
+
         private final @NotNull RandomState random;
         private final @NotNull List<@NotNull String> effects;
 
@@ -134,8 +135,9 @@ final class StandardAnimationSystemTest {
             this.frames    = frames;
             this.positions = positions;
             this.hashes    = hashes;
-            this.random    = random;
-            this.effects   = effects;
+
+            this.random  = random;
+            this.effects = effects;
         }
     }
 

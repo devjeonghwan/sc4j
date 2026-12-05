@@ -31,8 +31,10 @@ import java.util.function.LongSupplier;
 public final class ReplayRecorder implements TickRecorder {
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
+
     private final @Nullable StateSnapshot startSnapshot;
     private final int startTick;
+
     private final @NotNull HashSchedule checkpointSchedule;
 
     private final @NotNull CommandOutput payload;
@@ -56,10 +58,12 @@ public final class ReplayRecorder implements TickRecorder {
             throw Exceptions.newIllegalArgumentException("Invalid replay checkpoint interval: {0}", checkpointInterval);
         }
 
-        this.identity           = identity;
-        this.setup              = setup;
-        this.startSnapshot      = startSnapshot;
-        this.startTick          = startSnapshot != null ? startSnapshot.getTick() : 0;
+        this.identity = identity;
+        this.setup    = setup;
+
+        this.startSnapshot = startSnapshot;
+        this.startTick     = startSnapshot != null ? startSnapshot.getTick() : 0;
+
         this.checkpointSchedule = checkpointInterval == 0 ? HashSchedule.NONE : HashSchedule.every(checkpointInterval);
 
         this.payload = new CommandOutput();

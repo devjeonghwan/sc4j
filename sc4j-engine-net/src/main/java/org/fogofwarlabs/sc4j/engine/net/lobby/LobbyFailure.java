@@ -16,8 +16,10 @@ public final class LobbyFailure {
     private static final @NotNull String HOST_IDENTITY_KEY = "net.lobby_failure.host_identity";
 
     private final @NotNull LobbyFailureKind kind;
+
     private final @Nullable JoinRefusal refusal;
     private final @Nullable SessionIdentity hostIdentity;
+
     private final @Nullable String memberName;
 
     /**
@@ -31,10 +33,12 @@ public final class LobbyFailure {
     public LobbyFailure(@NotNull LobbyFailureKind kind,
                         @Nullable JoinRefusal refusal, @Nullable SessionIdentity hostIdentity,
                         @Nullable String memberName) {
-        this.kind         = kind;
+        this.kind = kind;
+
         this.refusal      = refusal;
         this.hostIdentity = hostIdentity;
-        this.memberName   = memberName;
+
+        this.memberName = memberName;
     }
 
     /**

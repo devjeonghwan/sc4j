@@ -68,14 +68,18 @@ final class StandardProductionSystemTest {
     private final @NotNull ResourceKind ore;
     private final @NotNull Faction humans;
     private final @NotNull CapacityKind supply;
+
     private final @NotNull OrderType guard;
     private final @NotNull OrderType attack;
     private final @NotNull OrderType move;
+
     private final @NotNull MotionProfile walker;
     private final @NotNull WeaponType rifle;
+
     private final @NotNull UnitType hall;
     private final @NotNull UnitType barracks;
     private final @NotNull UnitType academy;
+
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType knight;
     private final @NotNull UnitType peasant;
@@ -83,20 +87,24 @@ final class StandardProductionSystemTest {
     private final @NotNull List<@NotNull String> slotEvents;
 
     StandardProductionSystemTest() {
-        this.ore      = new ResourceKind(ContentId.of("test", "ore"));
-        this.humans   = new Faction(ContentId.of("test", "humans"));
-        this.supply   = new CapacityKind(ContentId.of("test", "supply"));
-        this.guard    = new OrderType(ContentId.of("test", "guard"));
-        this.attack   = new OrderType(ContentId.of("test", "attack"));
-        this.move     = new OrderType(ContentId.of("test", "move"));
-        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
-        this.rifle    = new WeaponType(ContentId.of("test", "rifle"));
+        this.ore    = new ResourceKind(ContentId.of("test", "ore"));
+        this.humans = new Faction(ContentId.of("test", "humans"));
+        this.supply = new CapacityKind(ContentId.of("test", "supply"));
+
+        this.guard  = new OrderType(ContentId.of("test", "guard"));
+        this.attack = new OrderType(ContentId.of("test", "attack"));
+        this.move   = new OrderType(ContentId.of("test", "move"));
+
+        this.walker = new MotionProfile(ContentId.of("test", "walker"));
+        this.rifle  = new WeaponType(ContentId.of("test", "rifle"));
+
         this.hall     = new UnitType(ContentId.of("test", "hall"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.academy  = new UnitType(ContentId.of("test", "academy"));
-        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
-        this.knight   = new UnitType(ContentId.of("test", "knight"));
-        this.peasant  = new UnitType(ContentId.of("test", "peasant"));
+
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.knight  = new UnitType(ContentId.of("test", "knight"));
+        this.peasant = new UnitType(ContentId.of("test", "peasant"));
 
         this.slotEvents = new ArrayList<>();
     }

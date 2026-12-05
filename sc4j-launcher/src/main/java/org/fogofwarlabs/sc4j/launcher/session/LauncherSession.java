@@ -156,7 +156,9 @@ public final class LauncherSession implements LauncherSessionView {
     private final @NotNull ClientBeaconLink link;
     private final @NotNull RuntimeFirewall firewall;
     private final @NotNull Executor publisher;
+
     private final @NotNull FriendCode friendCode;
+
     private final @NotNull BlockingQueue<@NotNull Runnable> commands;
     private final @NotNull Thread thread;
 
@@ -167,6 +169,7 @@ public final class LauncherSession implements LauncherSessionView {
     private @Nullable BeaconLinkClient connection;
     private @Nullable CommunitySession community;
     private long connectNanos;
+
     private @NotNull SelfStatus status;
     private @NotNull String awayText;
 
@@ -183,18 +186,22 @@ public final class LauncherSession implements LauncherSessionView {
     private volatile @NotNull List<@NotNull ChannelView> channels;
     private volatile @NotNull List<@NotNull ChannelView> knownChannels;
     private volatile @NotNull List<@NotNull ChatEntryView> chatEntryViews;
+
     private volatile @Nullable Runnable listener;
+
     private volatile boolean closed;
 
     private LauncherSession(@NotNull Account account, @NotNull ClientBeaconLink link, @NotNull RuntimeFirewall firewall,
                             @NotNull Executor publisher) {
-        this.account    = account;
-        this.link       = link;
-        this.firewall   = firewall;
-        this.publisher  = publisher;
+        this.account   = account;
+        this.link      = link;
+        this.firewall  = firewall;
+        this.publisher = publisher;
+
         this.friendCode = FriendCode.of(account.getKey().getBytes());
-        this.commands   = new LinkedBlockingQueue<>();
-        this.thread     = new Thread(this::run, THREAD_NAME);
+
+        this.commands = new LinkedBlockingQueue<>();
+        this.thread   = new Thread(this::run, THREAD_NAME);
 
         this.names    = new HashMap<>();
         this.whispers = new WhisperLog(this.names);
@@ -203,8 +210,9 @@ public final class LauncherSession implements LauncherSessionView {
         this.connection   = null;
         this.community    = null;
         this.connectNanos = 0L;
-        this.status       = SelfStatus.ONLINE;
-        this.awayText     = "";
+
+        this.status   = SelfStatus.ONLINE;
+        this.awayText = "";
 
         this.lastSelf          = new SelfView(SessionState.CONNECTING, SelfStatus.ONLINE, "", 0,
                                               null, LinkConnectivity.UNKNOWN, FirewallState.CHECKING);
@@ -220,8 +228,10 @@ public final class LauncherSession implements LauncherSessionView {
         this.channels       = this.lastChannels;
         this.knownChannels  = this.lastKnownChannels;
         this.chatEntryViews = this.lastChatEntries;
-        this.listener       = null;
-        this.closed         = false;
+
+        this.listener = null;
+
+        this.closed = false;
 
         this.thread.setDaemon(true);
     }

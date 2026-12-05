@@ -204,8 +204,10 @@ public final class TickPhaseList {
 
     private final @NotNull TickPhase @NotNull [] phases;
     private final @NotNull PhaseSchedule @NotNull [] schedules;
+
     private final @NotNull TickPhase @NotNull [] pausedPhases;
     private final @NotNull PhaseSchedule @NotNull [] pausedSchedules;
+
     private final @NotNull TickPhase @NotNull [] setupPhases;
     private final @NotNull PhaseSchedule @NotNull [] setupSchedules;
 
@@ -225,12 +227,14 @@ public final class TickPhaseList {
             }
         }
 
-        this.phases          = phases;
-        this.schedules       = collectSchedules(List.of(phases));
+        this.phases    = phases;
+        this.schedules = collectSchedules(List.of(phases));
+
         this.pausedPhases    = paused.toArray(new TickPhase[0]);
         this.pausedSchedules = collectSchedules(paused);
-        this.setupPhases     = setup.toArray(new TickPhase[0]);
-        this.setupSchedules  = collectSchedules(setup);
+
+        this.setupPhases    = setup.toArray(new TickPhase[0]);
+        this.setupSchedules = collectSchedules(setup);
     }
 
     /**

@@ -68,6 +68,7 @@ public final class Account {
 
     private final @NotNull PlayerStamp stamp;
     private final int stampDifficulty;
+
     private final long lastUsedMillis;
 
     /**
@@ -85,7 +86,8 @@ public final class Account {
 
         this.stamp           = stamp;
         this.stampDifficulty = stampDifficulty;
-        this.lastUsedMillis  = lastUsedMillis;
+
+        this.lastUsedMillis = lastUsedMillis;
     }
 
     /**

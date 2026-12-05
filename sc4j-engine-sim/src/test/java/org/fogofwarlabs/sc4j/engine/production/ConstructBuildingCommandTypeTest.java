@@ -29,14 +29,16 @@ final class ConstructBuildingCommandTypeTest {
 
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType build;
+
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType barracks;
 
     private final @NotNull ConstructBuildingCommandType construct;
 
     ConstructBuildingCommandTypeTest() {
-        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
-        this.build    = new OrderType(ContentId.of("test", "build"));
+        this.walker = new MotionProfile(ContentId.of("test", "walker"));
+        this.build  = new OrderType(ContentId.of("test", "build"));
+
         this.soldier  = new UnitType(ContentId.of("test", "soldier"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
 

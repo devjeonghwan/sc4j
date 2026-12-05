@@ -103,11 +103,13 @@ public final class LockstepGameScenario {
      */
     public final class Machine {
         private final @NotNull Game game;
-        private final @NotNull List<@NotNull String> departures;
         private final @NotNull LockstepSession session;
+
         private final int orderTick;
 
+        private final @NotNull List<@NotNull String> departures;
         private final @NotNull List<@NotNull Long> tickHashes;
+
         private int leaveTick;
         private int leaveReason;
         private boolean left;
@@ -119,12 +121,14 @@ public final class LockstepGameScenario {
                         int orderTick) {
             List<String> reported = new ArrayList<>();
 
-            this.game       = game;
-            this.departures = reported;
-            this.session    = sessionFactory.apply((departure, tick) -> reported.add(tick + " " + departure));
-            this.orderTick  = orderTick;
+            this.game    = game;
+            this.session = sessionFactory.apply((departure, tick) -> reported.add(tick + " " + departure));
 
-            this.tickHashes  = new ArrayList<>();
+            this.orderTick = orderTick;
+
+            this.departures = reported;
+            this.tickHashes = new ArrayList<>();
+
             this.leaveTick   = -1;
             this.leaveReason = PeerDeparture.NO_REASON;
             this.left        = false;
@@ -276,6 +280,7 @@ public final class LockstepGameScenario {
 
 
     private final @NotNull SkirmishScenario scenario;
+
     private final @NotNull IssueOrderCommandType orders;
     private final @NotNull CommandRegistry<CommandType<?>> commands;
 
@@ -284,6 +289,7 @@ public final class LockstepGameScenario {
      */
     public LockstepGameScenario() {
         this.scenario = new SkirmishScenario();
+
         this.orders   = new IssueOrderCommandType(COMMAND_ID);
         this.commands = new CommandRegistry<>(1);
 

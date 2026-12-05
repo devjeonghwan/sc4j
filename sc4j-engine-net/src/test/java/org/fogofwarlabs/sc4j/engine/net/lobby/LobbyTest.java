@@ -325,23 +325,27 @@ final class LobbyTest {
 
     private final @NotNull LockstepGameScenario scenario;
     private final @NotNull GameSetupCodec codec;
+
     private final @NotNull MemoryMaps hostMaps;
     private final @NotNull MapReference twinRocks;
 
     private final @NotNull InMemoryDatagramNetwork memory;
     private final @NotNull ManualNetworkClock clock;
+
     private final @NotNull List<@NotNull GameNetwork<InetSocketAddress>> networks;
     private final @NotNull List<@NotNull GameLobby<InetSocketAddress>> lobbies;
 
     LobbyTest() throws IOException {
-        this.scenario  = new LockstepGameScenario();
-        this.codec     = new GameSetupCodec(List.of(this.scenario.getScenario().getWardens(), this.scenario.getScenario().getRaiders()),
-                                            List.of(GOLD));
+        this.scenario = new LockstepGameScenario();
+        this.codec    = new GameSetupCodec(List.of(this.scenario.getScenario().getWardens(), this.scenario.getScenario().getRaiders()),
+                                           List.of(GOLD));
+
         this.hostMaps  = new MemoryMaps();
         this.twinRocks = this.scenario.createSetup(LockstepGameScenario.SEED).getMap();
 
-        this.memory   = new InMemoryDatagramNetwork();
-        this.clock    = new ManualNetworkClock();
+        this.memory = new InMemoryDatagramNetwork();
+        this.clock  = new ManualNetworkClock();
+
         this.networks = new ArrayList<>();
         this.lobbies  = new ArrayList<>();
 

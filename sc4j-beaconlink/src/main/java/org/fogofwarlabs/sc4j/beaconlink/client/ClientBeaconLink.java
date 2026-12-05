@@ -81,8 +81,10 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
 
     private final @NotNull ClientSetup setup;
     private final @NotNull ParticipantIdentity identity;
+
     private final @NotNull ClientConfiguration configuration;
     private final @Nullable PeerConfiguration peerConfiguration;
+
     private final @NotNull InetSocketAddress bindAddress;
     private final @NotNull ProtocolClock clock;
 
@@ -115,12 +117,14 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      */
     public ClientBeaconLink(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity, @NotNull ClientConfiguration configuration,
                             @Nullable PeerConfiguration peerConfiguration, @NotNull InetSocketAddress bindAddress, @NotNull ProtocolClock clock) {
-        this.setup             = setup;
-        this.identity          = identity;
+        this.setup    = setup;
+        this.identity = identity;
+
         this.configuration     = configuration;
         this.peerConfiguration = peerConfiguration;
-        this.bindAddress       = bindAddress;
-        this.clock             = clock;
+
+        this.bindAddress = bindAddress;
+        this.clock       = clock;
 
         this.sessions    = new ArrayList<>();
         this.peerKeyPair = null;

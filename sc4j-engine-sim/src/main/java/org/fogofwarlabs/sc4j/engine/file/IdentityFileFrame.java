@@ -51,6 +51,7 @@ public final class IdentityFileFrame {
 
     private final int magic;
     private final int formatVersion;
+
     private final @NotNull String formatName;
     private final @NotNull String fileKind;
 
@@ -65,8 +66,9 @@ public final class IdentityFileFrame {
     public IdentityFileFrame(int magic, int formatVersion, @NotNull String formatName, @NotNull String fileKind) {
         this.magic         = magic;
         this.formatVersion = formatVersion;
-        this.formatName    = formatName;
-        this.fileKind      = fileKind;
+
+        this.formatName = formatName;
+        this.fileKind   = fileKind;
     }
 
     /**

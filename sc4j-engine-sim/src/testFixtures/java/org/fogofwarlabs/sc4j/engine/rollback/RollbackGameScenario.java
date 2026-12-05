@@ -120,11 +120,13 @@ public final class RollbackGameScenario {
     public final class Machine {
         private final @NotNull Game game;
         private final @NotNull RollbackSession session;
-        private final int @NotNull [] orderTicks;
 
+        private final int @NotNull [] orderTicks;
         private final boolean @NotNull [] ordered;
+
         private final @NotNull List<@NotNull Long> confirmedHashes;
         private final @NotNull List<@NotNull String> departures;
+
         private int leaveTick;
         private int leaveReason;
         private int alterTick;
@@ -139,21 +141,23 @@ public final class RollbackGameScenario {
                                                     peer);
             List<String> reported = new ArrayList<>();
 
-            this.game       = game;
-            this.session    = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(),
-                                                  roster, rules, game.getDefinition().getTickRate(),
-                                                  policy, InputPrediction.NO_COMMANDS,
-                                                  null, (departure, tick) -> reported.add(tick + " " + departure));
-            this.orderTicks = orderTicks.clone();
+            this.game    = game;
+            this.session = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(),
+                                               roster, rules, game.getDefinition().getTickRate(),
+                                               policy, InputPrediction.NO_COMMANDS,
+                                               null, (departure, tick) -> reported.add(tick + " " + departure));
 
-            this.ordered         = new boolean[orderTicks.length];
+            this.orderTicks = orderTicks.clone();
+            this.ordered    = new boolean[orderTicks.length];
+
             this.confirmedHashes = new ArrayList<>();
             this.departures      = reported;
-            this.leaveTick       = NO_TICK;
-            this.leaveReason     = PeerDeparture.NO_REASON;
-            this.alterTick       = NO_TICK;
-            this.silentTick      = NO_TICK;
-            this.left            = false;
+
+            this.leaveTick   = NO_TICK;
+            this.leaveReason = PeerDeparture.NO_REASON;
+            this.alterTick   = NO_TICK;
+            this.silentTick  = NO_TICK;
+            this.left        = false;
 
             this.session.getHashExchange().setHashListener((tick, hash) -> this.confirmedHashes.add(hash));
         }

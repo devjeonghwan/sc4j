@@ -50,24 +50,28 @@ public final class InMemoryLockstepNetwork {
      */
     private final class Transport implements TickInputTransport, PeerTiming, DropMessenger {
         private final int index;
+
         private final @NotNull TurnBarrier barrier;
         private final @NotNull ArrayDeque<@NotNull QueuedReport> reports;
 
         private int sent;
         private int localTick;
+
         private boolean left;
         private boolean connected;
 
         private Transport(int index, @NotNull LockstepPeer peer) {
             InMemoryLockstepNetwork network = InMemoryLockstepNetwork.this;
 
-            this.index   = index;
+            this.index = index;
+
             this.barrier = new TurnBarrier(network.peers, peer,
                                            new WaitingPeers(network.overdueMillis, network.dropMillis), network.dropMillis, this);
             this.reports = new ArrayDeque<>();
 
             this.sent      = 0;
             this.localTick = 0;
+
             this.left      = false;
             this.connected = true;
         }
@@ -327,6 +331,7 @@ public final class InMemoryLockstepNetwork {
     }
 
     private final @NotNull List<@NotNull LockstepPeer> peers;
+
     private final @NotNull LongSupplier clock;
     private final long overdueMillis;
     private final long dropMillis;
@@ -360,7 +365,8 @@ public final class InMemoryLockstepNetwork {
             throw Exceptions.newIllegalArgumentException("An in-memory lockstep session needs a participant.");
         }
 
-        this.peers         = List.copyOf(peers);
+        this.peers = List.copyOf(peers);
+
         this.clock         = clock;
         this.overdueMillis = overdueMillis;
         this.dropMillis    = dropMillis;

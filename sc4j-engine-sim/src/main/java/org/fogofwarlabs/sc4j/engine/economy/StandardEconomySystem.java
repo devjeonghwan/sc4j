@@ -60,6 +60,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     private @Nullable TypeRegistry<CapacityKind> capacityKinds;
     private @Nullable TypeRegistry<Faction> factions;
     private @Nullable TypeRegistry<UnitType> unitTypes;
+
     private @Nullable IntColumn unitFactions;
     private @Nullable IntColumn capacitiesProvided;
     private @Nullable IntColumn capacitiesUsed;
@@ -79,10 +80,11 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
      * Creates a {@link StandardEconomySystem} instance; it holds no value until it is attached.
      */
     public StandardEconomySystem() {
-        this.resourceKinds      = null;
-        this.capacityKinds      = null;
-        this.factions           = null;
-        this.unitTypes          = null;
+        this.resourceKinds = null;
+        this.capacityKinds = null;
+        this.factions      = null;
+        this.unitTypes     = null;
+
         this.unitFactions       = null;
         this.capacitiesProvided = null;
         this.capacitiesUsed     = null;
@@ -122,10 +124,11 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
                                  slotCount += factionKinds[kind] ? factionCount : 1;
         }
 
-        this.resourceKinds      = content.getTypes(ResourceKind.KIND);
-        this.capacityKinds      = capacities;
-        this.factions           = content.getTypes(Faction.KIND);
-        this.unitTypes          = content.getTypes(UnitType.KIND);
+        this.resourceKinds = content.getTypes(ResourceKind.KIND);
+        this.capacityKinds = capacities;
+        this.factions      = content.getTypes(Faction.KIND);
+        this.unitTypes     = content.getTypes(UnitType.KIND);
+
         this.unitFactions       = unitTable.getColumn(UnitProperties.FACTION);
         this.capacitiesProvided = unitTable.getColumn(UnitProperties.CAPACITY_PROVIDED);
         this.capacitiesUsed     = unitTable.getColumn(UnitProperties.CAPACITY_USED);

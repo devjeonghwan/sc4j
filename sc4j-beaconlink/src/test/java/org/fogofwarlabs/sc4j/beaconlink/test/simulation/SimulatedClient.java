@@ -39,6 +39,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
     private final @NotNull DatagramSink sink;
     private final @NotNull InetSocketAddress address;
     private final @Nullable NatType nat;
+
     private final @NotNull Deque<@NotNull Received> received;
 
     private @Nullable BeaconLinkClient client;
@@ -53,9 +54,10 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
      * @param nat     the NAT in front of the host, or {@code null} for a public host
      */
     SimulatedClient(@NotNull DatagramSink sink, @NotNull InetSocketAddress address, @Nullable NatType nat) {
-        this.sink     = sink;
-        this.address  = address;
-        this.nat      = nat;
+        this.sink    = sink;
+        this.address = address;
+        this.nat     = nat;
+
         this.received = new ArrayDeque<>();
 
         this.client        = null;

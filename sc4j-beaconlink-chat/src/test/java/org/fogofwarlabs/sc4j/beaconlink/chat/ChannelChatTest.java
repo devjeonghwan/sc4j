@@ -69,25 +69,29 @@ final class ChannelChatTest {
 
 
     private final @NotNull PlayerPresence self;
+
     private final @NotNull PlayerPresence kira;
     private final @NotNull PlayerPresence tamsin;
     private final @NotNull PlayerPresence zane;
     private final @NotNull PlayerPresence ari;
 
     private final @NotNull RecordingCommunitySession community;
+
     private final @NotNull List<ChatEntry> entries;
     private final @NotNull Consumer<@NotNull ChatEntry> log;
 
     ChannelChatTest() {
-        this.self   = createPlayer(SELF_KEY, "Rowan");
+        this.self = createPlayer(SELF_KEY, "Rowan");
+
         this.kira   = createPlayer(KIRA_KEY, "Kira");
         this.tamsin = createPlayer(TAMSIN_KEY, "Tamsin");
         this.zane   = RecordingCommunitySession.createPresence(ZANE_KEY, "Zane", OTHER_MOD, OTHER_VERSION, false, PlayerStatus.IN_GAME);
         this.ari    = RecordingCommunitySession.createPresence(ARI_KEY, "Ari", MOD_ID, MOD_VERSION, true, PlayerStatus.AWAY);
 
         this.community = new RecordingCommunitySession(this.self);
-        this.entries   = new ArrayList<>();
-        this.log       = this.entries::add;
+
+        this.entries = new ArrayList<>();
+        this.log     = this.entries::add;
     }
 
     private @NotNull ChannelChat openChat(@NotNull Locale locale) {

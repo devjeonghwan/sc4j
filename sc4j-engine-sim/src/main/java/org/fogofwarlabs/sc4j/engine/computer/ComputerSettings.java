@@ -65,9 +65,11 @@ public final class ComputerSettings {
         private int workerTarget;
         private int capacityMargin;
         private int productionBuildingTarget;
+
         private int firstWaveSize;
         private int waveGrowth;
         private int maximumWaveSize;
+
         private int buildRadius;
         private int buildingSpacing;
         private int resourceClearance;
@@ -88,13 +90,15 @@ public final class ComputerSettings {
             this.workerTarget             = DEFAULT_WORKER_TARGET;
             this.capacityMargin           = DEFAULT_CAPACITY_MARGIN;
             this.productionBuildingTarget = DEFAULT_PRODUCTION_BUILDING_TARGET;
-            this.firstWaveSize            = DEFAULT_FIRST_WAVE_SIZE;
-            this.waveGrowth               = DEFAULT_WAVE_GROWTH;
-            this.maximumWaveSize          = DEFAULT_MAXIMUM_WAVE_SIZE;
-            this.buildRadius              = DEFAULT_BUILD_RADIUS;
-            this.buildingSpacing          = DEFAULT_BUILDING_SPACING;
-            this.resourceClearance        = DEFAULT_RESOURCE_CLEARANCE;
-            this.resourceSearchRange      = DEFAULT_RESOURCE_SEARCH_RANGE;
+
+            this.firstWaveSize   = DEFAULT_FIRST_WAVE_SIZE;
+            this.waveGrowth      = DEFAULT_WAVE_GROWTH;
+            this.maximumWaveSize = DEFAULT_MAXIMUM_WAVE_SIZE;
+
+            this.buildRadius         = DEFAULT_BUILD_RADIUS;
+            this.buildingSpacing     = DEFAULT_BUILDING_SPACING;
+            this.resourceClearance   = DEFAULT_RESOURCE_CLEARANCE;
+            this.resourceSearchRange = DEFAULT_RESOURCE_SEARCH_RANGE;
 
             this.omniscient = false;
         }
@@ -254,9 +258,11 @@ public final class ComputerSettings {
     private final int workerTarget;
     private final int capacityMargin;
     private final int productionBuildingTarget;
+
     private final int firstWaveSize;
     private final int waveGrowth;
     private final int maximumWaveSize;
+
     private final int buildRadius;
     private final int buildingSpacing;
     private final int resourceClearance;
@@ -271,13 +277,15 @@ public final class ComputerSettings {
         this.workerTarget             = builder.workerTarget;
         this.capacityMargin           = builder.capacityMargin;
         this.productionBuildingTarget = builder.productionBuildingTarget;
-        this.firstWaveSize            = builder.firstWaveSize;
-        this.waveGrowth               = builder.waveGrowth;
-        this.maximumWaveSize          = builder.maximumWaveSize;
-        this.buildRadius              = builder.buildRadius;
-        this.buildingSpacing          = builder.buildingSpacing;
-        this.resourceClearance        = builder.resourceClearance;
-        this.resourceSearchRange      = builder.resourceSearchRange;
+
+        this.firstWaveSize   = builder.firstWaveSize;
+        this.waveGrowth      = builder.waveGrowth;
+        this.maximumWaveSize = builder.maximumWaveSize;
+
+        this.buildRadius         = builder.buildRadius;
+        this.buildingSpacing     = builder.buildingSpacing;
+        this.resourceClearance   = builder.resourceClearance;
+        this.resourceSearchRange = builder.resourceSearchRange;
 
         this.omniscient = builder.omniscient;
     }

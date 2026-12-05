@@ -173,6 +173,7 @@ public final class PeerStore {
 
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull LearnedPeer> peers;
     private final @NotNull Set<@NotNull IdentityKey> tried;
+
     private final @NotNull Set<@NotNull IdentityKey> changed;
     private boolean rebuild;
     private long nextMergeMillis;
@@ -181,8 +182,9 @@ public final class PeerStore {
         this.file         = file;
         this.maximumPeers = maximumPeers;
 
-        this.peers           = new LinkedHashMap<>();
-        this.tried           = new HashSet<>();
+        this.peers = new LinkedHashMap<>();
+        this.tried = new HashSet<>();
+
         this.changed         = new HashSet<>();
         this.rebuild         = false;
         this.nextMergeMillis = NOT_SCHEDULED;

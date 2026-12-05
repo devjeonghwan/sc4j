@@ -97,14 +97,16 @@ final class CommandTurnTest {
 
     private final @NotNull NoteType notes;
     private final @NotNull CommandRegistry<CommandType<?>> registry;
+
     private final @NotNull Player player;
     private final @NotNull LockstepPeer peer;
 
     CommandTurnTest() {
         this.notes    = new NoteType();
         this.registry = new CommandRegistry<>(NOTE_ID + 1);
-        this.player   = new Player(2);
-        this.peer     = new LockstepPeer(5);
+
+        this.player = new Player(2);
+        this.peer   = new LockstepPeer(5);
 
         this.registry.register(this.notes);
         this.registry.freeze();

@@ -74,25 +74,29 @@ public final class DemoContent implements Closeable {
 
 
     private final @NotNull PackAssets pack;
+
     private final @NotNull DemoOrders orders;
     private final @NotNull PackContent content;
     private final @NotNull ContentSchema schema;
 
     private final @NotNull Faction dawnhold;
     private final @NotNull Faction cindermaw;
+
     private final @NotNull ResourceKind gold;
     private final @NotNull CapacityKind supply;
 
     private DemoContent(@NotNull PackAssets pack, @NotNull DemoOrders orders, @NotNull PackContent content, @NotNull ContentSchema schema) {
-        this.pack    = pack;
+        this.pack = pack;
+
         this.orders  = orders;
         this.content = content;
         this.schema  = schema;
 
         this.dawnhold  = content.require(Faction.KIND, ContentId.of(content.getNamespace(), DAWNHOLD));
         this.cindermaw = content.require(Faction.KIND, ContentId.of(content.getNamespace(), CINDERMAW));
-        this.gold      = content.require(ResourceKind.KIND, ContentId.of(content.getNamespace(), GOLD));
-        this.supply    = content.require(CapacityKind.KIND, ContentId.of(content.getNamespace(), SUPPLY));
+
+        this.gold   = content.require(ResourceKind.KIND, ContentId.of(content.getNamespace(), GOLD));
+        this.supply = content.require(CapacityKind.KIND, ContentId.of(content.getNamespace(), SUPPLY));
     }
 
     /**

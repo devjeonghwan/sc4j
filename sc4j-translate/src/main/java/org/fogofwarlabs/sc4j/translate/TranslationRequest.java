@@ -109,14 +109,16 @@ public final class TranslationRequest {
 
     private final @NotNull String text;
     private final @NotNull Locale target;
+
     private final @NotNull List<@NotNull ProtectedSpan> protectedSpans;
     private final @NotNull TranslationPriority priority;
     private final @Nullable TranslationContext context;
 
     private TranslationRequest(@NotNull String text, @NotNull Locale target, @NotNull List<@NotNull ProtectedSpan> protectedSpans,
                                @NotNull TranslationPriority priority, @Nullable TranslationContext context) {
-        this.text           = text;
-        this.target         = target;
+        this.text   = text;
+        this.target = target;
+
         this.protectedSpans = protectedSpans;
         this.priority       = priority;
         this.context        = context;

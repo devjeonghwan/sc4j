@@ -30,7 +30,9 @@ public final class MapModel {
 
         private final @NotNull List<@NotNull StartLocation> startLocations;
         private final @NotNull List<@NotNull Integer> neutralSlots;
+
         private final @NotNull List<@NotNull PreplacedUnit> preplacedUnits;
+
         private @NotNull ContentSettings contentSettings;
 
         private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
@@ -46,9 +48,11 @@ public final class MapModel {
             this.name    = name;
             this.terrain = terrain;
 
-            this.startLocations  = new ArrayList<>();
-            this.neutralSlots    = new ArrayList<>();
-            this.preplacedUnits  = new ArrayList<>();
+            this.startLocations = new ArrayList<>();
+            this.neutralSlots   = new ArrayList<>();
+
+            this.preplacedUnits = new ArrayList<>();
+
             this.contentSettings = ContentSettings.EMPTY;
 
             this.dataKeys   = new ArrayList<>();
@@ -147,7 +151,9 @@ public final class MapModel {
 
     private final @NotNull List<@NotNull StartLocation> startLocations;
     private final @NotNull List<@NotNull Integer> neutralSlots;
+
     private final @NotNull List<@NotNull PreplacedUnit> preplacedUnits;
+
     private final @NotNull ContentSettings contentSettings;
 
     private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
@@ -157,9 +163,11 @@ public final class MapModel {
         this.name    = builder.name;
         this.terrain = builder.terrain;
 
-        this.startLocations  = List.copyOf(builder.startLocations);
-        this.neutralSlots    = List.copyOf(builder.neutralSlots);
-        this.preplacedUnits  = List.copyOf(builder.preplacedUnits);
+        this.startLocations = List.copyOf(builder.startLocations);
+        this.neutralSlots   = List.copyOf(builder.neutralSlots);
+
+        this.preplacedUnits = List.copyOf(builder.preplacedUnits);
+
         this.contentSettings = builder.contentSettings;
 
         this.dataKeys   = List.copyOf(builder.dataKeys);

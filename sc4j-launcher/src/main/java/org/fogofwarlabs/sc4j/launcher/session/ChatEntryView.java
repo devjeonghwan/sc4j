@@ -10,9 +10,12 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class ChatEntryView {
     private final @NotNull ChatEntryKind kind;
+
     private final @NotNull String prefix;
     private final @NotNull String text;
+
     private final @Nullable String channel;
+
     private final @Nullable FriendCode player;
     private final @Nullable String playerName;
 
@@ -28,10 +31,13 @@ public final class ChatEntryView {
      */
     public ChatEntryView(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text, @Nullable String channel,
                          @Nullable FriendCode player, @Nullable String playerName) {
-        this.kind       = kind;
-        this.prefix     = prefix;
-        this.text       = text;
-        this.channel    = channel;
+        this.kind = kind;
+
+        this.prefix = prefix;
+        this.text   = text;
+
+        this.channel = channel;
+
         this.player     = player;
         this.playerName = playerName;
     }

@@ -67,6 +67,7 @@ public final class NetworkGame<A> implements Closeable {
 
     private long leftMillis;
     private boolean left;
+
     private boolean closed;
 
     /**
@@ -103,7 +104,8 @@ public final class NetworkGame<A> implements Closeable {
 
         this.leftMillis = 0L;
         this.left       = false;
-        this.closed     = false;
+
+        this.closed = false;
     }
 
     /**

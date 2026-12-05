@@ -24,8 +24,10 @@ final class WhisperLog implements CommunityListener {
     private static final class WhisperEntry {
         private final @NotNull FriendCode otherCode;
         private final @NotNull String otherTaggedName;
+
         private final @NotNull String text;
         private final long timestampMillis;
+
         private final @Nullable Whisper sent;
 
         private @NotNull WhisperState state;
@@ -34,9 +36,11 @@ final class WhisperLog implements CommunityListener {
                              @Nullable Whisper sent, @NotNull WhisperState state) {
             this.otherCode       = otherCode;
             this.otherTaggedName = otherTaggedName;
+
             this.text            = text;
             this.timestampMillis = timestampMillis;
-            this.sent            = sent;
+
+            this.sent = sent;
 
             this.state = state;
         }
@@ -48,6 +52,7 @@ final class WhisperLog implements CommunityListener {
 
 
     private final @NotNull Map<@NotNull FriendCode, @NotNull String> names;
+
     private final @NotNull List<@NotNull WhisperEntry> whispers;
 
     /**
@@ -56,7 +61,8 @@ final class WhisperLog implements CommunityListener {
      * @param names the tagged names of the players the session saw, by friend code, which the log reads and adds to
      */
     WhisperLog(@NotNull Map<@NotNull FriendCode, @NotNull String> names) {
-        this.names    = names;
+        this.names = names;
+
         this.whispers = new ArrayList<>();
     }
 

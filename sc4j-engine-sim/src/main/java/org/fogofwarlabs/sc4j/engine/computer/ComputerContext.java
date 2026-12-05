@@ -44,9 +44,10 @@ public final class ComputerContext {
     private final @NotNull Game game;
     private final @NotNull Player player;
     private final @NotNull ComputerSettings settings;
-    private final @NotNull ActionRequest request;
 
+    private final @NotNull ActionRequest request;
     private final @NotNull PlayerActions actions;
+
     private final @NotNull OrderSystem orders;
     private final @NotNull ProductionSystem production;
     private final @NotNull ConstructionSystem construction;
@@ -60,13 +61,14 @@ public final class ComputerContext {
     private final @Nullable UnitType capacityProvider;
     private final @NotNull List<@NotNull UnitType> productionTypes;
     private final @NotNull List<@NotNull UnitType> fightingTypes;
+
     private final @NotNull List<@NotNull CapacityKind> capacityKinds;
     private final @NotNull TypeTable<UnitType> unitTypes;
 
     private final int @NotNull [] counts;
-    private final @NotNull MutableOrderTarget scratchTarget;
-
     private @Nullable Unit base;
+
+    private final @NotNull MutableOrderTarget scratchTarget;
 
     /**
      * Creates a {@link ComputerContext} instance for a player of a game whose systems exist; it reads the faction of the player's setup slot and
@@ -91,9 +93,10 @@ public final class ComputerContext {
         this.game     = game;
         this.player   = player;
         this.settings = settings;
-        this.request  = game.getPlayerActions().getRequest(player);
 
-        this.actions      = game.getPlayerActions();
+        this.request = game.getPlayerActions().getRequest(player);
+        this.actions = game.getPlayerActions();
+
         this.orders       = game.getSystem(OrderSystem.KEY);
         this.production   = game.getSystem(ProductionSystem.KEY);
         this.construction = game.getSystem(ConstructionSystem.KEY);
@@ -115,13 +118,14 @@ public final class ComputerContext {
                                                      !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && type != ownWorker &&
                                                      !table.get(UnitProperties.WEAPONS, type).isEmpty())
                                      .toList();
-        this.capacityKinds    = game.getContent().getDefinition().getTypes(CapacityKind.KIND).getTypes();
-        this.unitTypes        = table;
 
-        this.counts        = new int[types.size()];
+        this.capacityKinds = game.getContent().getDefinition().getTypes(CapacityKind.KIND).getTypes();
+        this.unitTypes     = table;
+
+        this.counts = new int[types.size()];
+        this.base   = null;
+
         this.scratchTarget = new MutableOrderTarget();
-
-        this.base = null;
     }
 
     /**

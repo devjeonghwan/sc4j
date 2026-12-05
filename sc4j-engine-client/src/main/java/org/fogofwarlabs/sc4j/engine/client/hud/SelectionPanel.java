@@ -100,6 +100,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
 
     private final @NotNull StringBuilder text;
     private final @NotNull Tooltip tooltip;
+
     private final @NotNull SelectionGrid grid;
     private final @NotNull UnitDetails details;
     private final @NotNull ForceOverview overview;
@@ -108,6 +109,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     private @Nullable Player overviewPlayer;
 
     private @NotNull StatusBar statusBar;
+
     private float pointerX;
     private float pointerY;
 
@@ -127,8 +129,9 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
         this.font      = font;
         this.names     = names;
 
-        this.text     = new StringBuilder();
-        this.tooltip  = new Tooltip(font);
+        this.text    = new StringBuilder();
+        this.tooltip = new Tooltip(font);
+
         this.grid     = new SelectionGrid(this);
         this.details  = new UnitDetails(this, texts);
         this.overview = new ForceOverview(this, this.grid);
@@ -137,8 +140,9 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
         this.overviewPlayer = null;
 
         this.statusBar = StatusBar.DEFAULT;
-        this.pointerX  = -1;
-        this.pointerY  = -1;
+
+        this.pointerX = -1;
+        this.pointerY = -1;
     }
 
     /**

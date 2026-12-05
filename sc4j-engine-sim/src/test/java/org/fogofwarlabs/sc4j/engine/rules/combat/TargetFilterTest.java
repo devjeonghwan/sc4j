@@ -30,6 +30,7 @@ final class TargetFilterTest {
     private static final int TYPE_SET_COUNT = 4;
 
     private final @NotNull UnitTag heavy;
+
     private final @NotNull UnitType tank;
     private final @NotNull UnitType jet;
     private final @NotNull UnitType wall;
@@ -41,14 +42,15 @@ final class TargetFilterTest {
         ContentRegistry registry = new ContentRegistry();
 
         this.heavy = registry.register(new UnitTag(ContentId.of("test", "heavy")));
-        this.tank  = registry.register(new UnitType(ContentId.of("test", "tank")),
-                                       new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, this.heavy).build());
-        this.jet   = registry.register(new UnitType(ContentId.of("test", "jet")),
-                                       new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOVEMENT_LAYER, MovementLayer.AIR)
-                                                                                  .add(UnitProperties.TAGS, this.heavy)
-                                                                                  .build());
-        this.wall  = registry.register(new UnitType(ContentId.of("test", "wall")),
-                                       new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE).build());
+
+        this.tank = registry.register(new UnitType(ContentId.of("test", "tank")),
+                                      new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, this.heavy).build());
+        this.jet  = registry.register(new UnitType(ContentId.of("test", "jet")),
+                                      new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOVEMENT_LAYER, MovementLayer.AIR)
+                                                                                 .add(UnitProperties.TAGS, this.heavy)
+                                                                                 .build());
+        this.wall = registry.register(new UnitType(ContentId.of("test", "wall")),
+                                      new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE).build());
 
         this.definition = registry.build();
         this.units      = GameContent.create(this.definition, 1).getTable(UnitType.KIND);

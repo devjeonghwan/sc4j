@@ -141,6 +141,7 @@ public final class WaveData {
     private final int channels;
     private final int sampleRate;
     private final int sampleBits;
+
     private final byte @NotNull [] samples;
 
     /**
@@ -155,7 +156,8 @@ public final class WaveData {
         this.channels   = channels;
         this.sampleRate = sampleRate;
         this.sampleBits = sampleBits;
-        this.samples    = samples;
+
+        this.samples = samples;
     }
 
     /**

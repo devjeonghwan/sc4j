@@ -96,10 +96,13 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     private final int refundPercent;
 
     private @Nullable ProductionRules rules;
+
     private @Nullable GameContent content;
     private @Nullable TypeRegistry<TechType> techRegistry;
     private @Nullable TypeRegistry<UpgradeType> upgradeRegistry;
+
     private @Nullable EntityPool<Unit> units;
+
     private @Nullable IntColumn researchTechs;
     private @Nullable IntColumn researchUpgrades;
     private @Nullable IntColumn researchLevels;
@@ -121,11 +124,14 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     public StandardResearchSystem(int refundPercent) {
         this.refundPercent = StandardProductionSystem.requirePercent(refundPercent);
 
-        this.rules            = null;
-        this.content          = null;
-        this.techRegistry     = null;
-        this.upgradeRegistry  = null;
-        this.units            = null;
+        this.rules = null;
+
+        this.content         = null;
+        this.techRegistry    = null;
+        this.upgradeRegistry = null;
+
+        this.units = null;
+
         this.researchTechs    = null;
         this.researchUpgrades = null;
         this.researchLevels   = null;
@@ -263,11 +269,14 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     public void attach(@NotNull Game game) {
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
 
-        this.rules            = new ProductionRules(game);
-        this.content          = game.getContent();
-        this.techRegistry     = game.getContent().getDefinition().getTypes(TechType.KIND);
-        this.upgradeRegistry  = game.getContent().getDefinition().getTypes(UpgradeType.KIND);
-        this.units            = pool;
+        this.rules = new ProductionRules(game);
+
+        this.content         = game.getContent();
+        this.techRegistry    = game.getContent().getDefinition().getTypes(TechType.KIND);
+        this.upgradeRegistry = game.getContent().getDefinition().getTypes(UpgradeType.KIND);
+
+        this.units = pool;
+
         this.researchTechs    = pool.getColumn(RESEARCH_TECH);
         this.researchUpgrades = pool.getColumn(RESEARCH_UPGRADE);
         this.researchLevels   = pool.getColumn(RESEARCH_LEVEL);

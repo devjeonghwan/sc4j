@@ -144,6 +144,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     private final @NotNull CommandIssuer issuer;
     private final @NotNull ContentNames names;
     private final @NotNull HudTexts texts;
+
     private final @NotNull Tooltip tooltip;
 
     private @Nullable CancelAction cancelAction;
@@ -169,7 +170,8 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
         this.issuer    = issuer;
         this.names     = names;
         this.texts     = texts;
-        this.tooltip   = new Tooltip(font);
+
+        this.tooltip = new Tooltip(font);
 
         this.cancelAction = null;
 

@@ -113,7 +113,9 @@ public final class LauncherUpdater {
 
     private final @NotNull InstallLayout install;
     private final @NotNull UpdateFolder folder;
+
     private final @NotNull ReleaseClient client;
+
     private final @Nullable PackagePlatform platform;
 
     /**
@@ -134,9 +136,11 @@ public final class LauncherUpdater {
      * @param platform the platform whose packages the install takes, or {@code null} when no package is built for the install's platform
      */
     public LauncherUpdater(@NotNull InstallLayout install, @NotNull ReleaseClient client, @Nullable PackagePlatform platform) {
-        this.install  = install;
-        this.folder   = UpdateFolder.of(install);
-        this.client   = client;
+        this.install = install;
+        this.folder  = UpdateFolder.of(install);
+
+        this.client = client;
+
         this.platform = platform;
     }
 

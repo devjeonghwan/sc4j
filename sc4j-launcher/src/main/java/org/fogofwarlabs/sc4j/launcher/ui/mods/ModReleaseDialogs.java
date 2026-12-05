@@ -47,10 +47,13 @@ public final class ModReleaseDialogs {
 
     private final @NotNull LauncherShell shell;
     private final @NotNull LauncherTexts texts;
+
     private final @NotNull ModInstaller installer;
     private final @NotNull ModIndex index;
+
     private final @NotNull Supplier<@NotNull ModCatalog> catalog;
     private final @NotNull Consumer<@NotNull String> changed;
+
     private final @NotNull Map<@NotNull String, @NotNull ModIndexEntry> indexEntries;
 
     /**
@@ -65,12 +68,15 @@ public final class ModReleaseDialogs {
      */
     public ModReleaseDialogs(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @NotNull ModInstaller installer, @NotNull ModIndex index,
                              @NotNull Supplier<@NotNull ModCatalog> catalog, @NotNull Consumer<@NotNull String> changed) {
-        this.shell        = shell;
-        this.texts        = texts;
-        this.installer    = installer;
-        this.index        = index;
-        this.catalog      = catalog;
-        this.changed      = changed;
+        this.shell = shell;
+        this.texts = texts;
+
+        this.installer = installer;
+        this.index     = index;
+
+        this.catalog = catalog;
+        this.changed = changed;
+
         this.indexEntries = new HashMap<>();
     }
 

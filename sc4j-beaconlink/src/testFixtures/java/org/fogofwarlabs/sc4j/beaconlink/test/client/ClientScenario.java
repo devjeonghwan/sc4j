@@ -155,29 +155,37 @@ public final class ClientScenario implements AutoCloseable {
     private final @NotNull ManualProtocolClock clock;
     private final @NotNull SplittableRandom random;
     private final @NotNull LoopbackHosts hosts;
+
     private final @NotNull ClientConfiguration configuration;
 
     private final @NotNull List<@NotNull PeerSocket> nodes;
+
     private final @NotNull List<@NotNull BeaconLinkClient> clients;
     private final @NotNull Map<@NotNull BeaconLinkClient, @NotNull PlayerStamp> stamps;
     private final @NotNull Map<@NotNull BeaconLinkClient, @NotNull IdentityKeyPair> keyPairs;
+
     private final @NotNull List<@NotNull LoopbackNat> nats;
+
     private final @NotNull List<@NotNull PollAction> pollActions;
 
     /**
      * Creates a {@link ClientScenario} instance without nodes, clients and NATs.
      */
     public ClientScenario() {
-        this.clock         = new ManualProtocolClock();
-        this.random        = new SplittableRandom(RANDOM_SEED);
-        this.hosts         = new LoopbackHosts();
+        this.clock  = new ManualProtocolClock();
+        this.random = new SplittableRandom(RANDOM_SEED);
+        this.hosts  = new LoopbackHosts();
+
         this.configuration = new ClientConfiguration.Builder().setStampDifficulty(STAMP_DIFFICULTY).build();
 
-        this.nodes       = new ArrayList<>();
-        this.clients     = new ArrayList<>();
-        this.stamps      = new HashMap<>();
-        this.keyPairs    = new HashMap<>();
-        this.nats        = new ArrayList<>();
+        this.nodes = new ArrayList<>();
+
+        this.clients  = new ArrayList<>();
+        this.stamps   = new HashMap<>();
+        this.keyPairs = new HashMap<>();
+
+        this.nats = new ArrayList<>();
+
         this.pollActions = new ArrayList<>();
     }
 

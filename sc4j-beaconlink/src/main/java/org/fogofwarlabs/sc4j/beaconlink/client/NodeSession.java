@@ -59,11 +59,12 @@ final class NodeSession implements LinkNode, RequestOwner {
     private @NotNull LinkNodeState state;
     private @Nullable InetSocketAddress observedAddress;
     private @Nullable CoordinateReport coordinate;
+
     private int registrationCount;
     private long refreshMillis;
     private long nextAttemptMillis;
-
     private long registerRequest;
+
     private long nodeListRequest;
     private int nodeListCount;
     private long nodeListMillis;
@@ -84,15 +85,16 @@ final class NodeSession implements LinkNode, RequestOwner {
         this.address    = address;
         this.learned    = learned;
 
-        this.key               = configured.getKey();
-        this.state             = address == null ? LinkNodeState.UNRESOLVED : LinkNodeState.CONNECTING;
-        this.observedAddress   = null;
-        this.coordinate        = null;
+        this.key             = configured.getKey();
+        this.state           = address == null ? LinkNodeState.UNRESOLVED : LinkNodeState.CONNECTING;
+        this.observedAddress = null;
+        this.coordinate      = null;
+
         this.registrationCount = 0;
         this.refreshMillis     = nowMillis;
         this.nextAttemptMillis = nowMillis;
+        this.registerRequest   = NO_REQUEST;
 
-        this.registerRequest = NO_REQUEST;
         this.nodeListRequest = NO_REQUEST;
         this.nodeListCount   = 0;
         this.nodeListMillis  = nowMillis;

@@ -50,9 +50,12 @@ public final class ModHostOptions {
         private @NotNull List<@NotNull String> arguments;
 
         private @NotNull Translator translator;
+
         private @NotNull ClassLoader parentClassLoader;
+
         private @Nullable BeaconLinkFactory beaconLinkFactory;
         private @Nullable ReleaseStatus releaseStatus;
+
         private @Nullable ClientPlatform clientPlatform;
 
         /**
@@ -71,11 +74,14 @@ public final class ModHostOptions {
             this.locale    = Locale.getDefault();
             this.arguments = List.of();
 
-            this.translator        = Translator.unavailable();
+            this.translator = Translator.unavailable();
+
             this.parentClassLoader = ModHost.class.getClassLoader();
+
             this.beaconLinkFactory = null;
             this.releaseStatus     = null;
-            this.clientPlatform    = null;
+
+            this.clientPlatform = null;
         }
 
         /**
@@ -229,9 +235,12 @@ public final class ModHostOptions {
     private final @NotNull List<@NotNull String> arguments;
 
     private final @NotNull Translator translator;
+
     private final @NotNull ClassLoader parentClassLoader;
+
     private final @Nullable BeaconLinkFactory beaconLinkFactory;
     private final @Nullable ReleaseStatus releaseStatus;
+
     private final @Nullable ClientPlatform clientPlatform;
 
     /**
@@ -248,11 +257,14 @@ public final class ModHostOptions {
         this.locale    = builder.locale;
         this.arguments = builder.arguments;
 
-        this.translator        = builder.translator;
+        this.translator = builder.translator;
+
         this.parentClassLoader = builder.parentClassLoader;
+
         this.beaconLinkFactory = builder.beaconLinkFactory;
         this.releaseStatus     = builder.releaseStatus;
-        this.clientPlatform    = builder.clientPlatform;
+
+        this.clientPlatform = builder.clientPlatform;
     }
 
     /**

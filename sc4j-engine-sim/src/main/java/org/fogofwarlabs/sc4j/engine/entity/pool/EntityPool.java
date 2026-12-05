@@ -112,6 +112,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     private boolean @NotNull [] allocated;
     private boolean @NotNull [] retired;
     private int @NotNull [] generations;
+
     private final @NotNull SlotList freeSlots;
     private final @NotNull SlotList usedSlots;
     private final @NotNull SlotList retiredSlots;
@@ -174,9 +175,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.scratch     = scratchSlot ? this.createEntity(SCRATCH_INDEX) : null;
         this.scratchHeld = false;
 
-        this.allocated    = new boolean[capacity + 1];
-        this.retired      = new boolean[capacity + 1];
-        this.generations  = new int[capacity + 1];
+        this.allocated   = new boolean[capacity + 1];
+        this.retired     = new boolean[capacity + 1];
+        this.generations = new int[capacity + 1];
+
         this.freeSlots    = new SlotList(capacity);
         this.usedSlots    = new SlotList(capacity);
         this.retiredSlots = new SlotList(capacity);

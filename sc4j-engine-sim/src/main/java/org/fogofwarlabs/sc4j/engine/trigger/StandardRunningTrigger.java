@@ -78,8 +78,10 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
 
     private boolean runningActions;
     private int actionIndex;
+
     private int waitRemaining;
     private boolean waiting;
+
     private boolean repeating;
     private boolean done;
 
@@ -96,10 +98,12 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
 
         this.runningActions = false;
         this.actionIndex    = 0;
-        this.waitRemaining  = 0;
-        this.waiting        = false;
-        this.repeating      = trigger.isRepeating();
-        this.done           = false;
+
+        this.waitRemaining = 0;
+        this.waiting       = false;
+
+        this.repeating = trigger.isRepeating();
+        this.done      = false;
     }
 
     /**
@@ -263,9 +267,11 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.runningActions = reader.readBoolean();
         this.actionIndex    = reader.readInt();
-        this.waitRemaining  = reader.readInt();
-        this.waiting        = reader.readBoolean();
-        this.repeating      = reader.readBoolean();
-        this.done           = reader.readBoolean();
+
+        this.waitRemaining = reader.readInt();
+        this.waiting       = reader.readBoolean();
+
+        this.repeating = reader.readBoolean();
+        this.done      = reader.readBoolean();
     }
 }

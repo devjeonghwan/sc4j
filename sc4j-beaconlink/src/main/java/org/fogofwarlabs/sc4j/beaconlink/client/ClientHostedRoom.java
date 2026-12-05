@@ -69,13 +69,17 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
     private final @NotNull BeaconLinkClient client;
     private final long number;
+
     private final @NotNull Map<@NotNull NodeSession, @NotNull Publication> publications;
+
     private final @NotNull Deque<@NotNull PeerChannel> joinedChannels;
+
     private final @NotNull String password;
     private final @Nullable EphemeralKeyPair joinKeyPair;
 
     private @NotNull RoomDescription settings;
     private @NotNull AdvertisedRoomBody description;
+
     private long sequence;
     private @NotNull List<@NotNull NodeEndpoint> homePeers;
     private @NotNull RoomAdvertisement advertisement;
@@ -95,15 +99,19 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
      */
     ClientHostedRoom(@NotNull BeaconLinkClient client, long number, @NotNull RoomDescription settings, @NotNull String password,
                      @Nullable EphemeralKeyPair joinKey, long nowMillis) {
-        this.client         = client;
-        this.number         = number;
-        this.publications   = new LinkedHashMap<>();
-        this.joinedChannels = new ArrayDeque<>();
-        this.password       = password;
-        this.joinKeyPair    = joinKey;
+        this.client = client;
+        this.number = number;
 
-        this.settings      = settings;
-        this.description   = client.getRooms().createDescription(settings, this.getJoinKey());
+        this.publications = new LinkedHashMap<>();
+
+        this.joinedChannels = new ArrayDeque<>();
+
+        this.password    = password;
+        this.joinKeyPair = joinKey;
+
+        this.settings    = settings;
+        this.description = client.getRooms().createDescription(settings, this.getJoinKey());
+
         this.sequence      = nextSequence(0L, nowMillis);
         this.homePeers     = client.getNodeSessions().getHomeEndpoints();
         this.advertisement = this.signPublication(nowMillis);

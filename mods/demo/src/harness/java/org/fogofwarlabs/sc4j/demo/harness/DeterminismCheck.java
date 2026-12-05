@@ -171,6 +171,7 @@ public final class DeterminismCheck {
     private final @NotNull String runtimeClassPath;
     private final @NotNull Path modJar;
     private final @NotNull Path workFolder;
+
     private final @NotNull String seed;
     private final @NotNull String map;
 
@@ -182,8 +183,9 @@ public final class DeterminismCheck {
         this.runtimeClassPath = runtimeClassPath;
         this.modJar           = modJar;
         this.workFolder       = workFolder;
-        this.seed             = seed;
-        this.map              = map;
+
+        this.seed = seed;
+        this.map  = map;
 
         this.runs   = new ArrayList<>();
         this.report = new ArrayList<>();

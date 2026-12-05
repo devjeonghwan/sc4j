@@ -15,7 +15,9 @@ import static org.lwjgl.opengl.GL33C.*;
  */
 final class GlTextureBuffer implements TextureBuffer {
     private final @NotNull GlGraphicsDevice device;
+
     private final @NotNull TextureFormat format;
+
     private final int buffer;
     private final int texture;
 
@@ -30,8 +32,10 @@ final class GlTextureBuffer implements TextureBuffer {
      * @param format the uncompressed texel format
      */
     GlTextureBuffer(@NotNull GlGraphicsDevice device, @NotNull TextureFormat format) {
-        this.device  = device;
-        this.format  = format;
+        this.device = device;
+
+        this.format = format;
+
         this.buffer  = glGenBuffers();
         this.texture = glGenTextures();
 

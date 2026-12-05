@@ -363,14 +363,17 @@ final class UpnpClient implements MappingClient {
 
 
     private final @NotNull PortMappingConfiguration configuration;
+
     private final @NotNull GatewayRoute gateway;
     private final @NotNull URI location;
+
     private final @NotNull HttpClient http;
     private final @NotNull Random random;
 
     private @Nullable URI controlUrl;
     private @Nullable String serviceType;
     private @Nullable InetAddress localAddress;
+
     private @Nullable InetAddress externalAddress;
     private @NotNull String problem;
 
@@ -394,14 +397,17 @@ final class UpnpClient implements MappingClient {
         }
 
         this.configuration = configuration;
-        this.gateway       = gateway;
-        this.location      = location;
-        this.http          = http.build();
-        this.random        = new SecureRandom();
 
-        this.controlUrl      = null;
-        this.serviceType     = null;
-        this.localAddress    = null;
+        this.gateway  = gateway;
+        this.location = location;
+
+        this.http   = http.build();
+        this.random = new SecureRandom();
+
+        this.controlUrl   = null;
+        this.serviceType  = null;
+        this.localAddress = null;
+
         this.externalAddress = null;
         this.problem         = "no WAN service";
     }

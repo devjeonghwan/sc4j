@@ -47,6 +47,7 @@ public final class SessionRoster {
     private final @NotNull List<@NotNull Participant> participants;
     private final @NotNull List<@NotNull LockstepPeer> peers;
     private final int @NotNull [] indexByNumber;
+
     private final int localIndex;
 
     /**
@@ -92,7 +93,8 @@ public final class SessionRoster {
         this.participants  = List.copyOf(participants);
         this.peers         = List.copyOf(participantPeers);
         this.indexByNumber = indices;
-        this.localIndex    = local;
+
+        this.localIndex = local;
     }
 
     /**

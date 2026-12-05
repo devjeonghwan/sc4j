@@ -54,33 +54,41 @@ public final class ResearchAction implements CommandAction {
 
 
     private final @NotNull Game game;
+
     private final @NotNull ContentType researchedType;
+
     private final @Nullable ResearchTechCommandType techCommandType;
     private final @Nullable TechType tech;
+
     private final @Nullable ResearchUpgradeCommandType upgradeCommandType;
     private final @Nullable UpgradeType upgrade;
     private final @Nullable Player upgradePlayer;
 
     private final @NotNull PlayerActions actions;
-    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ResearchSystem research;
+
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ActorCheckUtils.ActorCheck check;
 
     private ResearchAction(@NotNull Game game,
                            @NotNull ContentType researchedType, @NotNull CommandType<?> commandType,
                            @Nullable ResearchTechCommandType techCommandType, @Nullable TechType tech,
                            @Nullable ResearchUpgradeCommandType upgradeCommandType, @Nullable UpgradeType upgrade, @Nullable Player upgradePlayer) {
-        this.game               = game;
-        this.researchedType     = researchedType;
-        this.techCommandType    = techCommandType;
-        this.tech               = tech;
+        this.game = game;
+
+        this.researchedType = researchedType;
+
+        this.techCommandType = techCommandType;
+        this.tech            = tech;
+
         this.upgradeCommandType = upgradeCommandType;
         this.upgrade            = upgrade;
         this.upgradePlayer      = upgradePlayer;
 
-        this.actions        = game.getPlayerActions();
+        this.actions  = game.getPlayerActions();
+        this.research = game.getSystem(ResearchSystem.KEY);
+
         this.commandRequest = new CommandRequest(commandType);
-        this.research       = game.getSystem(ResearchSystem.KEY);
         this.check          = this::checkResearch;
     }
 

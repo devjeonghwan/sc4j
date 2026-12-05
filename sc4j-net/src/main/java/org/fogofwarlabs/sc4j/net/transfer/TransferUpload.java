@@ -57,6 +57,7 @@ final class TransferUpload<A> {
     private final @NotNull TransferOffer offer;
     private final @NotNull A peer;
     private final int request;
+
     private final long start;
     private final int chunkSize;
     private final int chunkCount;
@@ -64,6 +65,7 @@ final class TransferUpload<A> {
     private int acknowledged;
     private int next;
     private int highestHeld;
+
     private double window;
     private double threshold;
     private int recoveryPoint;
@@ -80,16 +82,18 @@ final class TransferUpload<A> {
     private long heardMillis;
 
     TransferUpload(@NotNull TransferOffer offer, @NotNull A peer, int request, long start, int chunkSize, long nowMillis) {
-        this.offer      = offer;
-        this.peer       = peer;
-        this.request    = request;
+        this.offer   = offer;
+        this.peer    = peer;
+        this.request = request;
+
         this.start      = start;
         this.chunkSize  = chunkSize;
         this.chunkCount = (int) ((offer.getPayload().getSize() - start + chunkSize - 1) / chunkSize);
 
-        this.acknowledged  = 0;
-        this.next          = 0;
-        this.highestHeld   = -1;
+        this.acknowledged = 0;
+        this.next         = 0;
+        this.highestHeld  = -1;
+
         this.window        = INITIAL_WINDOW;
         this.threshold     = TransferService.MAXIMUM_WINDOW;
         this.recoveryPoint = 0;

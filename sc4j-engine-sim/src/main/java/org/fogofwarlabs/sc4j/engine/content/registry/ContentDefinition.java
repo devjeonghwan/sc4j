@@ -71,6 +71,7 @@ public final class ContentDefinition implements ContentSchema {
 
     private final @NotNull List<@NotNull KindEntry<?>> kinds;
     private final @NotNull List<@NotNull ContentKind<?>> kindList;
+
     private final @NotNull ContentRules rules;
     private final @NotNull AnimationLibrary animations;
 
@@ -88,8 +89,9 @@ public final class ContentDefinition implements ContentSchema {
             kindList.add(entry.getKind());
         }
 
-        this.kinds      = kinds;
-        this.kindList   = List.copyOf(kindList);
+        this.kinds    = kinds;
+        this.kindList = List.copyOf(kindList);
+
         this.rules      = rules;
         this.animations = animations;
     }

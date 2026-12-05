@@ -18,18 +18,22 @@ import org.jetbrains.annotations.NotNull;
 public final class StandardMotionStep implements MotionStep {
     private int positionX;
     private int positionY;
+
     private int fixedPositionX;
     private int fixedPositionY;
+
     private @NotNull MovementFlags postMovementFlags;
 
     /**
      * Creates a {@link StandardMotionStep} instance with every value {@code 0}.
      */
     public StandardMotionStep() {
-        this.positionX         = 0;
-        this.positionY         = 0;
-        this.fixedPositionX    = 0;
-        this.fixedPositionY    = 0;
+        this.positionX = 0;
+        this.positionY = 0;
+
+        this.fixedPositionX = 0;
+        this.fixedPositionY = 0;
+
         this.postMovementFlags = MovementFlags.NONE;
     }
 

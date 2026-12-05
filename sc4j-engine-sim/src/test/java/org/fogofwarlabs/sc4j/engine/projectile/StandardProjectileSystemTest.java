@@ -105,18 +105,22 @@ final class StandardProjectileSystemTest {
 
     private final @NotNull OrderType attack;
     private final @NotNull OrderType guard;
+
     private final @NotNull MotionProfile arrowFlight;
     private final @NotNull WeaponType bow;
+
     private final @NotNull UnitType archer;
 
     private final @NotNull List<@NotNull String> ends;
 
     StandardProjectileSystemTest() {
-        this.attack      = new OrderType(ContentId.of("test", "attack"));
-        this.guard       = new OrderType(ContentId.of("test", "guard"));
+        this.attack = new OrderType(ContentId.of("test", "attack"));
+        this.guard  = new OrderType(ContentId.of("test", "guard"));
+
         this.arrowFlight = new MotionProfile(ContentId.of("test", "arrow"));
         this.bow         = new WeaponType(ContentId.of("test", "bow"));
-        this.archer      = new UnitType(ContentId.of("test", "archer"));
+
+        this.archer = new UnitType(ContentId.of("test", "archer"));
 
         this.ends = new ArrayList<>();
     }

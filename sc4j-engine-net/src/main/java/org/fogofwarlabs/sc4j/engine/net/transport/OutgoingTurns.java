@@ -75,17 +75,19 @@ final class OutgoingTurns {
     private final int participantCount;
 
     private @NotNull Slot @NotNull [] slots;
-    private final int @NotNull [] acknowledged;
     private int first;
     private int sent;
+
+    private final int @NotNull [] acknowledged;
 
     OutgoingTurns(int participantCount) {
         this.participantCount = participantCount;
 
-        this.slots        = this.createSlots(INITIAL_CAPACITY);
+        this.slots = this.createSlots(INITIAL_CAPACITY);
+        this.first = 0;
+        this.sent  = 0;
+
         this.acknowledged = new int[participantCount];
-        this.first        = 0;
-        this.sent         = 0;
     }
 
     /**

@@ -104,21 +104,27 @@ public final class TargetFilter {
      */
     public static final class Builder {
         private final @NotNull Set<@NotNull MovementLayer> layers;
+
         private final @NotNull Set<@NotNull UnitTag> requiredTags;
         private final @NotNull Set<@NotNull UnitTag> anyTags;
         private final @NotNull Set<@NotNull UnitTag> excludedTags;
+
         private final @NotNull Set<@NotNull TargetRelation> relations;
+
         private boolean positionTarget;
 
         /**
          * Creates a {@link Builder} instance that selects every unit.
          */
         public Builder() {
-            this.layers         = new LinkedHashSet<>();
-            this.requiredTags   = new LinkedHashSet<>();
-            this.anyTags        = new LinkedHashSet<>();
-            this.excludedTags   = new LinkedHashSet<>();
-            this.relations      = EnumSet.noneOf(TargetRelation.class);
+            this.layers = new LinkedHashSet<>();
+
+            this.requiredTags = new LinkedHashSet<>();
+            this.anyTags      = new LinkedHashSet<>();
+            this.excludedTags = new LinkedHashSet<>();
+
+            this.relations = EnumSet.noneOf(TargetRelation.class);
+
             this.positionTarget = false;
         }
 
@@ -216,12 +222,15 @@ public final class TargetFilter {
     public static final class Resolved {
         private final boolean @NotNull [] layers;
         private final boolean anyLayer;
+
         private final int @NotNull [] requiredWords;
         private final int @NotNull [] anyWords;
         private final boolean anyTag;
         private final int @NotNull [] excludedWords;
+
         private final boolean @NotNull [] relations;
         private final boolean relationListed;
+
         private final boolean positionTarget;
 
         private Resolved(boolean @NotNull [] layers, boolean anyLayer,
@@ -230,14 +239,17 @@ public final class TargetFilter {
                          int @NotNull [] excludedWords,
                          boolean @NotNull [] relations, boolean relationListed,
                          boolean positionTarget) {
-            this.layers         = layers;
-            this.anyLayer       = anyLayer;
-            this.requiredWords  = requiredWords;
-            this.anyWords       = anyWords;
-            this.anyTag         = anyTag;
-            this.excludedWords  = excludedWords;
+            this.layers   = layers;
+            this.anyLayer = anyLayer;
+
+            this.requiredWords = requiredWords;
+            this.anyWords      = anyWords;
+            this.anyTag        = anyTag;
+            this.excludedWords = excludedWords;
+
             this.relations      = relations;
             this.relationListed = relationListed;
+
             this.positionTarget = positionTarget;
         }
 
@@ -425,20 +437,26 @@ public final class TargetFilter {
 
 
     private final @NotNull Set<@NotNull MovementLayer> layers;
+
     private final @NotNull Set<@NotNull UnitTag> requiredTags;
     private final @NotNull Set<@NotNull UnitTag> anyTags;
     private final @NotNull Set<@NotNull UnitTag> excludedTags;
+
     private final @NotNull Set<@NotNull TargetRelation> relations;
+
     private final boolean positionTarget;
 
     private TargetFilter(@NotNull Set<@NotNull MovementLayer> layers, @NotNull Set<@NotNull UnitTag> requiredTags,
                          @NotNull Set<@NotNull UnitTag> anyTags, @NotNull Set<@NotNull UnitTag> excludedTags,
                          @NotNull Set<@NotNull TargetRelation> relations, boolean positionTarget) {
-        this.layers         = layers;
-        this.requiredTags   = requiredTags;
-        this.anyTags        = anyTags;
-        this.excludedTags   = excludedTags;
-        this.relations      = relations;
+        this.layers = layers;
+
+        this.requiredTags = requiredTags;
+        this.anyTags      = anyTags;
+        this.excludedTags = excludedTags;
+
+        this.relations = relations;
+
         this.positionTarget = positionTarget;
     }
 

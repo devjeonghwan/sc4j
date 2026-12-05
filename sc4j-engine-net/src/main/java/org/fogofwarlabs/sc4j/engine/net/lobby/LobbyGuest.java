@@ -41,6 +41,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     private final @NotNull GameNetwork<A> network;
     private final @NotNull RoomJoin<A> join;
     private final @NotNull LobbyCodec<A> codec;
+
     private final @NotNull SessionIdentity identity;
     private final @NotNull String name;
 
@@ -50,10 +51,14 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     private final @NotNull Map<@NotNull Integer, @NotNull LockstepPeer> peers;
     private final @NotNull Map<@NotNull LockstepPeer, A> meshAddresses;
+
     private final @NotNull List<@NotNull LobbyChatLine> chat;
+
     private @Nullable LobbyConnection<A> connection;
+
     private @Nullable LockstepPeer localPeer;
     private @Nullable RoomState room;
+
     private @NotNull LobbyState state;
     private @Nullable LobbyFailure failure;
     private @Nullable NetworkGameStart<A> start;
@@ -81,9 +86,10 @@ public final class LobbyGuest<A> implements GameLobby<A> {
                       @NotNull String name) {
         network.getReachability().connect(join.getHost());
 
-        this.network  = network;
-        this.join     = join;
-        this.codec    = new LobbyCodec<>(setupCodec, network.getAddressCodec());
+        this.network = network;
+        this.join    = join;
+        this.codec   = new LobbyCodec<>(setupCodec, network.getAddressCodec());
+
         this.identity = identity;
         this.name     = name;
 
@@ -93,13 +99,17 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
         this.peers         = new HashMap<>();
         this.meshAddresses = new LinkedHashMap<>();
-        this.chat          = new ArrayList<>();
-        this.connection    = null;
-        this.localPeer     = null;
-        this.room          = null;
-        this.state         = LobbyState.JOINING;
-        this.failure       = null;
-        this.start         = null;
+
+        this.chat = new ArrayList<>();
+
+        this.connection = null;
+
+        this.localPeer = null;
+        this.room      = null;
+
+        this.state   = LobbyState.JOINING;
+        this.failure = null;
+        this.start   = null;
 
         this.reportedMap      = null;
         this.reportedMapState = LobbyMapState.UNKNOWN;

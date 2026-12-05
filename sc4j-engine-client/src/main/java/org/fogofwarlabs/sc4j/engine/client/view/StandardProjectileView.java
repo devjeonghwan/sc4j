@@ -18,6 +18,7 @@ final class StandardProjectileView implements ProjectileView {
     private final @NotNull EntityPool<@NotNull Projectile> pool;
     private final @NotNull MotionState motion;
     private final @Nullable VisualState visuals;
+
     private final @NotNull Projectile projectile;
 
     /**
@@ -30,9 +31,10 @@ final class StandardProjectileView implements ProjectileView {
      */
     StandardProjectileView(@NotNull EntityPool<@NotNull Projectile> pool, @NotNull MotionState motion, @Nullable VisualState visuals,
                            @NotNull Projectile projectile) {
-        this.pool       = pool;
-        this.motion     = motion;
-        this.visuals    = visuals;
+        this.pool    = pool;
+        this.motion  = motion;
+        this.visuals = visuals;
+
         this.projectile = projectile;
     }
 

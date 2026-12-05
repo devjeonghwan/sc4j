@@ -150,6 +150,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     private final @NotNull UnitFilter blockerFilter;
     private final @NotNull UnitFilter contactFilter;
     private final @NotNull UnitFilter structureFilter;
+
     private final @NotNull UnitList candidates;
     private final @NotNull UnitList contacts;
     private final @NotNull UnitList structures;
@@ -203,10 +204,11 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
         this.blockerFilter   = this::isSearchBlocker;
         this.contactFilter   = this::isContact;
         this.structureFilter = this::isStructureInPushWay;
-        this.candidates      = new UnitList(1);
-        this.contacts        = new UnitList(MAXIMUM_CONTACTS);
-        this.structures      = new UnitList(1);
-        this.walkCells       = new CellRange();
+
+        this.candidates = new UnitList(1);
+        this.contacts   = new UnitList(MAXIMUM_CONTACTS);
+        this.structures = new UnitList(1);
+        this.walkCells  = new CellRange();
 
         this.bounds        = null;
         this.terrain       = null;

@@ -30,6 +30,7 @@ public final class GlfwInput implements WindowInput {
 
     private final @NotNull GlfwHostWindow window;
     private final @NotNull InputListener listener;
+
     private final @NotNull DoublePressDetector doublePresses;
     private final @NotNull LongSupplier clock;
 
@@ -70,8 +71,9 @@ public final class GlfwInput implements WindowInput {
      */
     public GlfwInput(@NotNull GlfwHostWindow window, @NotNull InputListener listener,
                      @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock) {
-        this.window        = window;
-        this.listener      = listener;
+        this.window   = window;
+        this.listener = listener;
+
         this.doublePresses = doublePresses;
         this.clock         = clock;
 

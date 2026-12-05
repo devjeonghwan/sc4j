@@ -18,9 +18,11 @@ public final class FoundRoom<A> {
     private final @NotNull A host;
     private final long number;
     private final @NotNull RoomDescription description;
+
     private final @Nullable SessionIdentity identity;
     private final byte @Nullable [] joinKey;
     private final @Nullable JoinRefusal joinRefusal;
+
     private final @NotNull LatencyEstimate latency;
 
     /**
@@ -65,10 +67,12 @@ public final class FoundRoom<A> {
         this.host        = host;
         this.number      = number;
         this.description = description;
+
         this.identity    = identity;
         this.joinKey     = joinKey == null ? null : joinKey.clone();
         this.joinRefusal = joinRefusal;
-        this.latency     = latency;
+
+        this.latency = latency;
     }
 
     /**

@@ -118,13 +118,16 @@ public final class ChannelChat implements CommunityListener {
 
     private final @NotNull CommunitySession community;
     private final @NotNull Locale locale;
+
     private final @NotNull String channelBase;
     private final boolean keepChannels;
 
     private final @NotNull ChatPlayers players;
+
     private final @NotNull ChatChannels channels;
     private final @NotNull ChatHistory history;
     private final @NotNull ChatWhispers whispers;
+
     private final @NotNull FriendList friends;
     private final @NotNull BlockList blocks;
 
@@ -149,17 +152,20 @@ public final class ChannelChat implements CommunityListener {
      * @param keepChannels whether joining a channel keeps the channels the chat is in, up to {@value CommunitySession#MAXIMUM_CHANNELS}, instead of leaving the current one
      */
     public ChannelChat(@NotNull CommunitySession community, @NotNull Locale locale, @NotNull String channelBase, boolean keepChannels) {
-        this.community    = community;
-        this.locale       = locale;
+        this.community = community;
+        this.locale    = locale;
+
         this.channelBase  = channelBase;
         this.keepChannels = keepChannels;
 
-        this.players  = new ChatPlayers(community, locale);
+        this.players = new ChatPlayers(community, locale);
+
         this.channels = new ChatChannels();
         this.history  = new ChatHistory(this.channels, this.players);
         this.whispers = new ChatWhispers(community, locale, this.players, this.history);
-        this.friends  = new FriendList(community, locale, this.players, this.history);
-        this.blocks   = new BlockList(community, locale, this.players, this.whispers, this.history);
+
+        this.friends = new FriendList(community, locale, this.players, this.history);
+        this.blocks  = new BlockList(community, locale, this.players, this.whispers, this.history);
     }
 
     /**

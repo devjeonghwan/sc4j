@@ -71,10 +71,12 @@ public final class RunScreen {
 
 
     private final @Nullable RuntimeRun run;
+
     private final @NotNull LauncherTexts texts;
     private final @NotNull Actions actions;
 
     private final @NotNull VBox root;
+
     private final @NotNull VBox summarySlot;
     private final @NotNull VBox reportSlot;
     private final @NotNull TextArea log;
@@ -89,11 +91,13 @@ public final class RunScreen {
      * @param actions receives the actions
      */
     public RunScreen(@Nullable RuntimeRun run, @NotNull LauncherTexts texts, @NotNull Actions actions) {
-        this.run     = run;
+        this.run = run;
+
         this.texts   = texts;
         this.actions = actions;
 
-        this.root        = LayoutUtils.createColumn(Spacing.L);
+        this.root = LayoutUtils.createColumn(Spacing.L);
+
         this.summarySlot = new Slot();
         this.reportSlot  = new Slot();
         this.log         = TextAreaUtils.createCodeArea(run == null ? "" : String.join(LINE_SEPARATOR, run.getOutput().getLines()), "log-area");

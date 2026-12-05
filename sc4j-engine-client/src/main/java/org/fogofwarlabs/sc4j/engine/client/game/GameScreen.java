@@ -311,10 +311,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     public static final class Builder {
         private final @NotNull GameSession session;
         private final @NotNull GameView view;
+
         private final @NotNull Canvas canvas;
         private final @NotNull UiLayerStack layers;
         private final @NotNull Font font;
+
         private final @NotNull WorldProjection projection;
+
         private final @NotNull ContentNames names;
         private final @NotNull Locale locale;
 
@@ -353,14 +356,17 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                        @NotNull WorldProjection projection,
                        @NotNull ContentNames names,
                        @NotNull Locale locale) {
-            this.session    = session;
-            this.view       = view;
-            this.canvas     = canvas;
-            this.layers     = layers;
-            this.font       = font;
+            this.session = session;
+            this.view    = view;
+
+            this.canvas = canvas;
+            this.layers = layers;
+            this.font   = font;
+
             this.projection = projection;
-            this.names      = names;
-            this.locale     = locale;
+
+            this.names  = names;
+            this.locale = locale;
 
             this.terrainColors = new TerrainColors();
             this.terrainLayer  = null;
@@ -639,47 +645,59 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     private final @NotNull GameSession session;
     private final @NotNull GameView view;
+    private final @NotNull Simulation simulation;
+
     private final @NotNull Canvas canvas;
     private final @NotNull UiLayerStack layers;
     private final @NotNull Font font;
+
     private final @NotNull ContentNames names;
     private final @NotNull HudTexts texts;
+
     private final @NotNull TerrainColors terrainColors;
-    private final @NotNull Simulation simulation;
+
     private final @NotNull Camera camera;
 
     private final @NotNull SimulationPacer interfacePacer;
+
     private final @NotNull CameraDriver cameraDriver;
     private final @NotNull ScreenSelection selection;
     private final @NotNull CommandIssuer issuer;
+
     private final @NotNull PlacementLayer placement;
     private final @Nullable TerrainLayer standardTerrainLayer;
     private final @NotNull WorldView worldView;
+
     private final @NotNull HudLayer hud;
     private final @Nullable WaitingDialog waitingDialog;
     private final @NotNull ScreenNotices notices;
+
     private final @NotNull ProductionWaitListener waitListener;
+
     private final @NotNull ScreenInput input;
     private final @NotNull ScreenPointer pointer;
     private final @NotNull StandardCursorResolver standardCursorResolver;
 
-    private final @NotNull List<@NotNull String> commandCardLabels;
-
     private @Nullable BoxStyle backdrop;
+
     private @Nullable ThemeTable themes;
     private @Nullable Theme appliedTheme;
+
     private @Nullable CursorPresenter cursor;
     private @NotNull CursorResolver cursorResolver;
 
     private @Nullable Player viewedPlayer;
     private @NotNull String viewedPlayerName;
+
     private @Nullable ResourceDisplay viewedResources;
     private @Nullable SelectionDisplay viewedSelection;
 
     private @Nullable CommandCardSource commandCardSource;
+
     private @Nullable CommandDisplay commandCardDisplay;
     private int commandCardChanges;
     private int commandCardTime;
+    private final @NotNull List<@NotNull String> commandCardLabels;
 
     private GameScreen(@NotNull Builder builder) {
         PartContext context = new PartContext(this);
@@ -706,51 +724,63 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             worldViewFactory = parts -> createStandardWorldView(parts, terrainLayer, unitLayer);
         }
 
-        this.session       = shownSession;
-        this.view          = shownView;
-        this.canvas        = builder.canvas;
-        this.layers        = builder.layers;
-        this.font          = builder.font;
-        this.names         = builder.names;
-        this.texts         = new HudTexts(builder.locale);
-        this.terrainColors = builder.terrainColors;
-        this.simulation    = shownSession.getSimulation();
-        this.camera        = givenCamera != null ? givenCamera : new Camera(builder.projection, shownView.getMapWidth(), shownView.getMapHeight());
+        this.session    = shownSession;
+        this.view       = shownView;
+        this.simulation = shownSession.getSimulation();
 
-        this.interfacePacer         = new SimulationPacer(shownSession.getGame().getDefinition().getTickRate(), INTERFACE_MAXIMUM_TICKS_PER_UPDATE);
-        this.cameraDriver           = create(context, builder.cameraDriverFactory, GameScreen::createStandardCameraDriver);
-        this.selection              = create(context, builder.selectionFactory, GameScreen::createStandardSelection);
-        this.issuer                 = create(context, builder.issuerFactory, GameScreen::createStandardIssuer);
-        this.placement              = new PlacementLayer(this.canvas, shownView, new WorldPicker(shownView, this.camera));
-        this.standardTerrainLayer   = standardTerrain;
-        this.worldView              = worldViewFactory.create(context);
-        this.hud                    = create(context, builder.hudFactory, GameScreen::createStandardHud);
-        this.waitingDialog          = network != null ? new WaitingDialog(network, this.font, this.texts, createFontTheme(this.font)) : null;
-        this.notices                = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
-        this.waitListener           = new ProductionWaitListener(this.simulation.getEffects(), this.notices);
+        this.canvas = builder.canvas;
+        this.layers = builder.layers;
+        this.font   = builder.font;
+
+        this.names = builder.names;
+        this.texts = new HudTexts(builder.locale);
+
+        this.terrainColors = builder.terrainColors;
+
+        this.camera = givenCamera != null ? givenCamera : new Camera(builder.projection, shownView.getMapWidth(), shownView.getMapHeight());
+
+        this.interfacePacer = new SimulationPacer(shownSession.getGame().getDefinition().getTickRate(), INTERFACE_MAXIMUM_TICKS_PER_UPDATE);
+
+        this.cameraDriver = create(context, builder.cameraDriverFactory, GameScreen::createStandardCameraDriver);
+        this.selection    = create(context, builder.selectionFactory, GameScreen::createStandardSelection);
+        this.issuer       = create(context, builder.issuerFactory, GameScreen::createStandardIssuer);
+
+        this.placement            = new PlacementLayer(this.canvas, shownView, new WorldPicker(shownView, this.camera));
+        this.standardTerrainLayer = standardTerrain;
+        this.worldView            = worldViewFactory.create(context);
+
+        this.hud           = create(context, builder.hudFactory, GameScreen::createStandardHud);
+        this.waitingDialog = network != null ? new WaitingDialog(network, this.font, this.texts, createFontTheme(this.font)) : null;
+        this.notices       = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
+
+        this.waitListener = new ProductionWaitListener(this.simulation.getEffects(), this.notices);
+
         this.input                  = create(context, builder.inputFactory, GameScreen::createStandardInput);
         this.pointer                = givenPointer != null ? givenPointer : this.input;
         this.standardCursorResolver = new StandardCursorResolver(shownView, this.pointer, this.cameraDriver,
                                                                  this.selection, this.hud, this.placement,
                                                                  this.issuer);
 
-        this.commandCardLabels = new ArrayList<>();
+        this.backdrop = null;
 
-        this.backdrop       = null;
-        this.themes         = null;
-        this.appliedTheme   = null;
+        this.themes       = null;
+        this.appliedTheme = null;
+
         this.cursor         = null;
         this.cursorResolver = this.standardCursorResolver;
 
         this.viewedPlayer     = null;
         this.viewedPlayerName = "";
-        this.viewedResources  = this.hud.getResourceDisplay();
-        this.viewedSelection  = this.hud.getSelectionDisplay();
 
-        this.commandCardSource  = null;
+        this.viewedResources = this.hud.getResourceDisplay();
+        this.viewedSelection = this.hud.getSelectionDisplay();
+
+        this.commandCardSource = null;
+
         this.commandCardDisplay = this.hud.getCommandDisplay();
         this.commandCardChanges = STALE_CARD;
         this.commandCardTime    = 0;
+        this.commandCardLabels  = new ArrayList<>();
 
         this.simulation.addTickListener(this.waitListener);
         this.issuer.setRefusalListener(this.notices::reportRefusal);

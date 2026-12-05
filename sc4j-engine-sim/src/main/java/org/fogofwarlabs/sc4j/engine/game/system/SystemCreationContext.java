@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 final class SystemCreationContext implements SystemContext {
     private final @NotNull GameSetup setup;
     private final @Nullable MapModel map;
+
     private final @NotNull SystemKey<?> @NotNull [] keys;
     private final @NotNull GameSystem @NotNull [] systems;
 
@@ -29,8 +30,9 @@ final class SystemCreationContext implements SystemContext {
     SystemCreationContext(@NotNull GameSetup setup, @Nullable MapModel map,
                           @NotNull SystemKey<?> @NotNull [] keys, @NotNull GameSystem @NotNull [] systems,
                           int createdCount) {
-        this.setup   = setup;
-        this.map     = map;
+        this.setup = setup;
+        this.map   = map;
+
         this.keys    = keys;
         this.systems = systems;
 

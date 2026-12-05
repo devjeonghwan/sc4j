@@ -104,17 +104,21 @@ public final class PlayerListStore {
     private final int maximumPlayers;
 
     private final @NotNull LinkedHashMap<@NotNull IdentityKey, @NotNull Change> entries;
+
     private final @NotNull Map<@NotNull IdentityKey, @NotNull Change> changes;
     private boolean rebuild;
+
     private long nextReloadMillis;
 
     private PlayerListStore(@NotNull SharedFile file, int maximumPlayers) {
         this.file           = file;
         this.maximumPlayers = maximumPlayers;
 
-        this.entries          = new LinkedHashMap<>();
-        this.changes          = new HashMap<>();
-        this.rebuild          = false;
+        this.entries = new LinkedHashMap<>();
+
+        this.changes = new HashMap<>();
+        this.rebuild = false;
+
         this.nextReloadMillis = NOT_SCHEDULED;
     }
 

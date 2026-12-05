@@ -34,6 +34,7 @@ public final class IsometricGridTopology implements GridTopology {
 
     private final int cellWidth;
     private final int cellHeight;
+
     private final int columnCount;
     private final int rowCount;
 
@@ -58,8 +59,9 @@ public final class IsometricGridTopology implements GridTopology {
             );
         }
 
-        this.cellWidth   = cellWidth;
-        this.cellHeight  = cellHeight;
+        this.cellWidth  = cellWidth;
+        this.cellHeight = cellHeight;
+
         this.columnCount = columnCount;
         this.rowCount    = rowCount;
 

@@ -58,6 +58,7 @@ final class ClientRooms {
     private final @NotNull SecureRandom keyRandom;
 
     private final @NotNull List<@NotNull ClientHostedRoom> rooms;
+
     private final @NotNull List<@NotNull ClientRoomSearch> searches;
     private final @NotNull LinkedHashMap<@NotNull RoomKey, @NotNull List<@NotNull NodeEndpoint>> roomContacts;
 
@@ -73,7 +74,8 @@ final class ClientRooms {
         this.random    = random;
         this.keyRandom = keyRandom;
 
-        this.rooms        = new ArrayList<>();
+        this.rooms = new ArrayList<>();
+
         this.searches     = new ArrayList<>();
         this.roomContacts = new LinkedHashMap<>();
     }

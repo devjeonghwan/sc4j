@@ -151,15 +151,20 @@ public final class OptionsScreen {
 
     private final @NotNull LauncherTexts texts;
     private final @NotNull Actions actions;
+
     private final @NotNull NodeListEditor editor;
+
     private final @NotNull ListView<ConfiguredNode> nodeList;
+
     private final @NotNull TextField host;
     private final @NotNull TextField port;
     private final @NotNull Label message;
+
     private final @NotNull Label nodeCount;
     private final @NotNull Button ping;
     private final @NotNull Button moveUp;
     private final @NotNull Button moveDown;
+
     private final @NotNull GridPane root;
 
     private final @NotNull Map<@NotNull ConfiguredNode, @NotNull NodePingResult> pingResults;
@@ -189,13 +194,17 @@ public final class OptionsScreen {
         VBox launcherColumn;
         VBox beaconLinkColumn;
 
-        this.texts     = texts;
-        this.actions   = actions;
-        this.editor    = new NodeListEditor(nodes);
-        this.nodeList  = ListViewUtils.createListView(ListItemSize.REGULAR);
-        this.host      = new TextField();
-        this.port      = new TextField();
-        this.message   = LabelUtils.createLabel("", "field-message");
+        this.texts   = texts;
+        this.actions = actions;
+
+        this.editor = new NodeListEditor(nodes);
+
+        this.nodeList = ListViewUtils.createListView(ListItemSize.REGULAR);
+
+        this.host    = new TextField();
+        this.port    = new TextField();
+        this.message = LabelUtils.createLabel("", "field-message");
+
         this.nodeCount = LabelUtils.createLabel(texts.formatCount("nodes.count", nodes.size()), "text-caption");
         this.ping      = ButtonUtils.createSmallButton(texts.get("nodes.ping"), ButtonRole.SECONDARY);
         this.moveUp    = ButtonUtils.createSmallButton(texts.get("nodes.move.up"), ButtonRole.SECONDARY);

@@ -29,6 +29,7 @@ import java.util.List;
 final class DropAgreement {
     private final @NotNull BarrierPeer @NotNull [] members;
     private final int localIndex;
+
     private final long resendMillis;
     private final @NotNull DropMessenger messenger;
 
@@ -36,8 +37,9 @@ final class DropAgreement {
     private final @NotNull BitSet departedSet;
 
     DropAgreement(@NotNull BarrierPeer @NotNull [] members, int localIndex, long resendMillis, @NotNull DropMessenger messenger) {
-        this.members      = members;
-        this.localIndex   = localIndex;
+        this.members    = members;
+        this.localIndex = localIndex;
+
         this.resendMillis = resendMillis;
         this.messenger    = messenger;
 

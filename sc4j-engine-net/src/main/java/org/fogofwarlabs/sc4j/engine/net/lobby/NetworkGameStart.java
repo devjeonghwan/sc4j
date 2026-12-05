@@ -35,9 +35,11 @@ import java.util.List;
 public final class NetworkGameStart<A> {
     private final int sessionId;
     private final byte @Nullable [] roomKey;
+
     private final @NotNull SessionRules rules;
     private final @NotNull GameSetup setup;
     private final @NotNull RoomState room;
+
     private final @NotNull List<@NotNull PeerRoute<A>> routes;
     private final @NotNull LockstepPeer localPeer;
 
@@ -57,9 +59,11 @@ public final class NetworkGameStart<A> {
                      @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
         this.sessionId = sessionId;
         this.roomKey   = roomKey;
-        this.rules     = rules;
-        this.setup     = setup;
-        this.room      = room;
+
+        this.rules = rules;
+        this.setup = setup;
+        this.room  = room;
+
         this.routes    = List.copyOf(routes);
         this.localPeer = localPeer;
     }

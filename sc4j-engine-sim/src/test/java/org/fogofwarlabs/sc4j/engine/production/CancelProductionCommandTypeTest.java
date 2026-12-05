@@ -42,18 +42,22 @@ final class CancelProductionCommandTypeTest {
 
     private final @NotNull ResourceKind gold;
     private final @NotNull MotionProfile walker;
+
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType knight;
+
     private final @NotNull UnitType barracks;
     private final @NotNull UnitType tower;
 
     private final @NotNull CancelProductionCommandType cancel;
 
     CancelProductionCommandTypeTest() {
-        this.gold     = new ResourceKind(ContentId.of("test", "gold"));
-        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
-        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
-        this.knight   = new UnitType(ContentId.of("test", "knight"));
+        this.gold   = new ResourceKind(ContentId.of("test", "gold"));
+        this.walker = new MotionProfile(ContentId.of("test", "walker"));
+
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.knight  = new UnitType(ContentId.of("test", "knight"));
+
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.tower    = new UnitType(ContentId.of("test", "tower"));
 

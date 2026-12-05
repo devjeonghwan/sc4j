@@ -43,13 +43,15 @@ final class StandardCombatView implements CombatView {
 
     private final @NotNull Game game;
     private final @NotNull Unit unit;
+
     private final @NotNull CombatSystem combat;
     private final @NotNull OrderSystem orders;
     private final @NotNull TypeTable<UnitType> unitTypes;
 
     private StandardCombatView(@NotNull Game game, @NotNull Unit unit, @NotNull CombatSystem combat) {
-        this.game      = game;
-        this.unit      = unit;
+        this.game = game;
+        this.unit = unit;
+
         this.combat    = combat;
         this.orders    = game.getSystem(OrderSystem.KEY);
         this.unitTypes = game.getContent().getTable(UnitType.KIND);

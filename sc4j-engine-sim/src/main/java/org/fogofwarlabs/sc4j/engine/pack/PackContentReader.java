@@ -127,6 +127,7 @@ public final class PackContentReader implements PropertyReadContext {
 
     private final @NotNull PackAssets pack;
     private final @NotNull String namespace;
+
     private final @NotNull ContentSchema schema;
     private final @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes;
 
@@ -134,8 +135,9 @@ public final class PackContentReader implements PropertyReadContext {
 
     private PackContentReader(@NotNull PackAssets pack, @NotNull String namespace, @NotNull ContentSchema schema,
                               @NotNull Map<@NotNull String, @NotNull PackInstructionType> instructionTypes) {
-        this.pack             = pack;
-        this.namespace        = namespace;
+        this.pack      = pack;
+        this.namespace = namespace;
+
         this.schema           = schema;
         this.instructionTypes = instructionTypes;
 

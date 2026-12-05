@@ -96,11 +96,14 @@ final class TranslationPanel {
      */
     private final class PresetRow {
         private final @NotNull TranslationPreset preset;
+
         private final @NotNull Label state;
         private final @NotNull ProgressBar progress;
+
         private final @NotNull Button download;
         private final @NotNull Button cancel;
         private final @NotNull Button delete;
+
         private final @NotNull VBox root;
 
         /**
@@ -113,9 +116,11 @@ final class TranslationPanel {
             Label size = LabelUtils.createLabel(texts.format("translation.size", texts.formatSize(getTotalSize(preset))), "text-caption");
             HBox buttons;
 
-            this.preset   = preset;
+            this.preset = preset;
+
             this.state    = LabelUtils.createLabel("", "text-caption");
             this.progress = new ProgressBar(0);
+
             this.download = ButtonUtils.createSmallButton(texts.get("translation.download"), ButtonRole.SECONDARY);
             this.cancel   = ButtonUtils.createSmallButton(texts.get("translation.cancel"), ButtonRole.SECONDARY);
             this.delete   = ButtonUtils.createSmallButton(texts.get("translation.delete"), ButtonRole.DANGER);
@@ -189,12 +194,14 @@ final class TranslationPanel {
     private final @NotNull PresetOption off;
     private final @NotNull ComboBox<PresetOption> choice;
     private final @NotNull ComboBox<DeviceOption> deviceChoice;
+
     private final @NotNull List<@NotNull PresetRow> rows;
 
     private @NotNull List<@NotNull TranslationPreset> listedPresets;
     private boolean listing;
 
     private final @NotNull VBox root;
+
     private final @NotNull Timeline refresh;
 
     /**
@@ -217,7 +224,8 @@ final class TranslationPanel {
         this.off          = new PresetOption(null, texts.get("translation.none"));
         this.choice       = new FittedComboBox<>(ControlWidth.M);
         this.deviceChoice = new FittedComboBox<>(ControlWidth.M);
-        this.rows         = new ArrayList<>();
+
+        this.rows = new ArrayList<>();
 
         this.listedPresets = List.of();
         this.listing       = false;
@@ -248,7 +256,8 @@ final class TranslationPanel {
             body.getChildren().addAll(new Separator(), row.root);
         }
 
-        this.root    = PanelUtils.createPanel(texts.get("settings.translation"), body);
+        this.root = PanelUtils.createPanel(texts.get("settings.translation"), body);
+
         this.refresh = new Timeline(new KeyFrame(REFRESH_INTERVAL, event -> this.refreshRows()));
 
         this.refresh.setCycleCount(Timeline.INDEFINITE);

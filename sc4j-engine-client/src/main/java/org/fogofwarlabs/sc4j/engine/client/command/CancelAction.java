@@ -18,13 +18,15 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class CancelAction implements CommandAction {
     private final @NotNull Game game;
+
     private final @NotNull CancelProductionCommandType commandType;
     private final @Nullable CancelResearchCommandType researchCommandType;
 
     private final @NotNull PlayerActions actions;
+    private final @NotNull ProductionSystem production;
+
     private final @NotNull CommandRequest commandRequest;
     private final @Nullable CommandRequest researchCommandRequest;
-    private final @NotNull ProductionSystem production;
 
     /**
      * Creates a {@link CancelAction} instance.
@@ -34,14 +36,16 @@ public final class CancelAction implements CommandAction {
      * @param researchCommandType the research cancel command of the mod's command stream, or {@code null} if research is not cancelled
      */
     public CancelAction(@NotNull Game game, @NotNull CancelProductionCommandType commandType, @Nullable CancelResearchCommandType researchCommandType) {
-        this.game                = game;
+        this.game = game;
+
         this.commandType         = commandType;
         this.researchCommandType = researchCommandType;
 
-        this.actions                = game.getPlayerActions();
+        this.actions    = game.getPlayerActions();
+        this.production = game.getSystem(ProductionSystem.KEY);
+
         this.commandRequest         = new CommandRequest(commandType);
         this.researchCommandRequest = researchCommandType != null ? new CommandRequest(researchCommandType) : null;
-        this.production             = game.getSystem(ProductionSystem.KEY);
     }
 
     /**

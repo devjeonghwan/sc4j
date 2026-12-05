@@ -61,13 +61,15 @@ public final class DatagramPorts<A> implements Closeable {
         private final int number;
 
         private final @NotNull ArrayDeque<@NotNull Arrival<A>> arrivals;
+
         private boolean closed;
 
         private Port(int number) {
             this.number = number;
 
             this.arrivals = new ArrayDeque<>();
-            this.closed   = false;
+
+            this.closed = false;
         }
 
         /**
@@ -165,9 +167,11 @@ public final class DatagramPorts<A> implements Closeable {
     private final @NotNull DatagramLink<A> link;
 
     private final @NotNull List<@Nullable Port> ports;
+
     private final @NotNull ByteBuffer receiveBuffer;
     private final @NotNull ByteBuffer sendBuffer;
     private final @NotNull ArrayDeque<@NotNull Arrival<A>> spareArrivals;
+
     private boolean closed;
 
     /**
@@ -185,11 +189,13 @@ public final class DatagramPorts<A> implements Closeable {
 
         this.link = link;
 
-        this.ports         = new ArrayList<>(Collections.nCopies(MAXIMUM_PORT + 1, null));
+        this.ports = new ArrayList<>(Collections.nCopies(MAXIMUM_PORT + 1, null));
+
         this.receiveBuffer = ByteBuffer.allocate(length);
         this.sendBuffer    = ByteBuffer.allocate(length);
         this.spareArrivals = new ArrayDeque<>();
-        this.closed        = false;
+
+        this.closed = false;
     }
 
     /**

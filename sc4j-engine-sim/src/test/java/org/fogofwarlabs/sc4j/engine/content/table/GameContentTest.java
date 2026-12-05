@@ -56,15 +56,17 @@ final class GameContentTest {
     private final @NotNull UnitType fort;
     private final @NotNull WeaponType sword;
     private final @NotNull UpgradeType blades;
+
     private final @NotNull ContentRegistry registry;
 
     GameContentTest() {
-        this.gold     = new ResourceKind(ContentId.of("test", "gold"));
-        this.wood     = new ResourceKind(ContentId.of("test", "wood"));
-        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
-        this.fort     = new UnitType(ContentId.of("test", "fort"));
-        this.sword    = new WeaponType(ContentId.of("test", "sword"));
-        this.blades   = new UpgradeType(ContentId.of("test", "blades"));
+        this.gold    = new ResourceKind(ContentId.of("test", "gold"));
+        this.wood    = new ResourceKind(ContentId.of("test", "wood"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.fort    = new UnitType(ContentId.of("test", "fort"));
+        this.sword   = new WeaponType(ContentId.of("test", "sword"));
+        this.blades  = new UpgradeType(ContentId.of("test", "blades"));
+
         this.registry = new ContentRegistry();
 
         this.registry.addProperty(UnitType.KIND, GROUP);

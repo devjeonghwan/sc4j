@@ -68,6 +68,7 @@ public final class Simulation {
 
     private final @NotNull TickEffects effects;
     private final @NotNull List<@NotNull TickListener> listeners;
+
     private final @NotNull ExecutingSink sink;
     private final @NotNull Runnable commandPoint;
     private final @NotNull LongSupplier tickHash;
@@ -105,8 +106,9 @@ public final class Simulation {
         this.inputs      = inputs;
         this.inputsBound = inputsBound;
 
-        this.effects      = new TickEffects();
-        this.listeners    = new ArrayList<>();
+        this.effects   = new TickEffects();
+        this.listeners = new ArrayList<>();
+
         this.sink         = new ExecutingSink();
         this.commandPoint = this::applyInputs;
         this.tickHash     = this::computeTickHash;

@@ -95,6 +95,7 @@ public final class LauncherLinkClient implements Closeable {
     private final @NotNull String version;
 
     private final @NotNull CompletableFuture<Void> accepted;
+
     private final @NotNull AtomicInteger lastCorrelation;
     private final @NotNull Map<@NotNull Integer, @NotNull CompletableFuture<byte @NotNull []>> pendingRequests;
 
@@ -113,7 +114,8 @@ public final class LauncherLinkClient implements Closeable {
         this.connection = connection;
         this.version    = version;
 
-        this.accepted        = new CompletableFuture<>();
+        this.accepted = new CompletableFuture<>();
+
         this.lastCorrelation = new AtomicInteger(LinkFrame.NO_CORRELATION);
         this.pendingRequests = new ConcurrentHashMap<>();
 

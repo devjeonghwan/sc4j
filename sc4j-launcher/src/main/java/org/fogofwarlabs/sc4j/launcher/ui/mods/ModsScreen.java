@@ -80,6 +80,7 @@ public final class ModsScreen {
     private final @NotNull HBox root;
 
     private @NotNull Map<@NotNull String, @NotNull String> updates;
+
     private @Nullable ModEntry shown;
 
     /**
@@ -111,7 +112,8 @@ public final class ModsScreen {
         this.root       = LayoutUtils.createRow(Spacing.L, this.listPanel.getRoot(), this.detailArea);
 
         this.updates = Map.of();
-        this.shown   = null;
+
+        this.shown = null;
 
         this.detailArea.setAlignment(Pos.TOP_LEFT);
         HBox.setHgrow(this.detailArea, Priority.ALWAYS);

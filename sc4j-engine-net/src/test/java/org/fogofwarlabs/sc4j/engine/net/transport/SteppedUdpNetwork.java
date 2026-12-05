@@ -46,6 +46,7 @@ public final class SteppedUdpNetwork {
         private final @NotNull Map<@NotNull InetSocketAddress, @NotNull Integer> sentCounts;
 
         private final @NotNull ByteBuffer takeInBuffer;
+
         private final @NotNull Deque<@NotNull Arrival> arrivals;
         private int accountedCount;
 
@@ -54,7 +55,8 @@ public final class SteppedUdpNetwork {
             this.localAddress = endpoint.getLocalAddress();
             this.sentCounts   = sentCounts;
 
-            this.takeInBuffer   = ByteBuffer.allocate(MAXIMUM_DATAGRAM_LENGTH);
+            this.takeInBuffer = ByteBuffer.allocate(MAXIMUM_DATAGRAM_LENGTH);
+
             this.arrivals       = new ArrayDeque<>();
             this.accountedCount = 0;
         }

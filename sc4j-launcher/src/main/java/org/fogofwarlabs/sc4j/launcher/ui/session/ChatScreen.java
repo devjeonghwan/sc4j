@@ -63,25 +63,33 @@ public final class ChatScreen {
     private final @NotNull Actions actions;
 
     private final @NotNull VBox root;
+
     private final @NotNull ListView<ChannelView> channelList;
     private final @NotNull ListView<Conversation> conversationList;
+
     private final @NotNull Label logTitle;
     private final @NotNull Button leave;
     private final @NotNull ChatLog log;
+
     private final @NotNull TextField input;
     private final @NotNull Button send;
     private final @NotNull Label inputMessage;
+
     private final @NotNull Label memberCount;
     private final @NotNull ListView<FriendView> memberList;
+
     private final @NotNull HBox columns;
 
     private final @NotNull Set<@NotNull String> seenChannels;
+    private boolean listed;
+
     private @Nullable String shownChannel;
     private @Nullable Conversation shownConversation;
+
     private @NotNull List<?> shownSource;
     private @Nullable Object shownKey;
     private int shownTranslations;
-    private boolean listed;
+
     private boolean updating;
 
     /**
@@ -110,27 +118,35 @@ public final class ChatScreen {
         this.playerTexts   = new PlayerTexts(texts, modNames);
         this.actions       = actions;
 
-        this.root             = LayoutUtils.createColumn(Spacing.L);
+        this.root = LayoutUtils.createColumn(Spacing.L);
+
         this.channelList      = ListViewUtils.createListView(ListItemSize.COMPACT);
         this.conversationList = ListViewUtils.createListView(ListItemSize.COMPACT);
-        this.logTitle         = LabelUtils.createLabel("");
-        this.leave            = ButtonUtils.createSmallButton(texts.get("chat.leave"), ButtonRole.SECONDARY);
-        this.log              = new ChatLog(shell, texts, actions, this::openPlayerMenu);
-        this.input            = new TextField();
-        this.send             = ButtonUtils.createButton(texts.get("session.whispers.send"), ButtonRole.PRIMARY);
-        this.inputMessage     = LabelUtils.createLabel("", "field-message");
-        this.memberCount      = LabelUtils.createLabel("", "text-caption");
-        this.memberList       = ListViewUtils.createListView(ListItemSize.COMPACT);
-        this.columns          = LayoutUtils.createRow(Spacing.L, this.createSide(join), this.createLog(), this.createMembers());
 
-        this.seenChannels      = new HashSet<>();
+        this.logTitle = LabelUtils.createLabel("");
+        this.leave    = ButtonUtils.createSmallButton(texts.get("chat.leave"), ButtonRole.SECONDARY);
+        this.log      = new ChatLog(shell, texts, actions, this::openPlayerMenu);
+
+        this.input        = new TextField();
+        this.send         = ButtonUtils.createButton(texts.get("session.whispers.send"), ButtonRole.PRIMARY);
+        this.inputMessage = LabelUtils.createLabel("", "field-message");
+
+        this.memberCount = LabelUtils.createLabel("", "text-caption");
+        this.memberList  = ListViewUtils.createListView(ListItemSize.COMPACT);
+
+        this.columns = LayoutUtils.createRow(Spacing.L, this.createSide(join), this.createLog(), this.createMembers());
+
+        this.seenChannels = new HashSet<>();
+        this.listed       = false;
+
         this.shownChannel      = null;
         this.shownConversation = null;
+
         this.shownSource       = List.of();
         this.shownKey          = null;
         this.shownTranslations = translations.getVersion();
-        this.listed            = false;
-        this.updating          = false;
+
+        this.updating = false;
 
         join.setOnAction(event -> this.openJoin());
         this.columns.setAlignment(Pos.TOP_LEFT);

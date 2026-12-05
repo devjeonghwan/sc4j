@@ -123,6 +123,7 @@ public final class SemanticVersion implements Comparable<SemanticVersion> {
     private final int major;
     private final int minor;
     private final int patch;
+
     private final @NotNull String preRelease;
 
     /**
@@ -134,9 +135,10 @@ public final class SemanticVersion implements Comparable<SemanticVersion> {
      * @param preRelease the pre-release label, or an empty string for a release
      */
     private SemanticVersion(int major, int minor, int patch, @NotNull String preRelease) {
-        this.major      = major;
-        this.minor      = minor;
-        this.patch      = patch;
+        this.major = major;
+        this.minor = minor;
+        this.patch = patch;
+
         this.preRelease = preRelease;
     }
 

@@ -31,6 +31,7 @@ final class StandardUnitView implements UnitView {
 
     private final @NotNull Game game;
     private final @NotNull Unit unit;
+
     private final @NotNull UnitBounds bounds;
     private final @NotNull OrderSystem orders;
     private final @Nullable MotionState motion;
@@ -38,6 +39,7 @@ final class StandardUnitView implements UnitView {
 
     private final @NotNull ViewFacet<?> @NotNull [] facets;
     private final @NotNull UnitFacetFactory<?> @NotNull [] factories;
+
     private final @Nullable UnitFacet @NotNull [] created;
     private final boolean @NotNull [] resolved;
 
@@ -54,8 +56,9 @@ final class StandardUnitView implements UnitView {
         MovementSystem movement = game.findSystem(MovementSystem.KEY);
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
-        this.game    = game;
-        this.unit    = unit;
+        this.game = game;
+        this.unit = unit;
+
         this.bounds  = game.getUnitBounds();
         this.orders  = game.getSystem(OrderSystem.KEY);
         this.motion  = movement != null ? movement.getMotionState() : null;
@@ -63,8 +66,9 @@ final class StandardUnitView implements UnitView {
 
         this.facets    = facets;
         this.factories = factories;
-        this.created   = new UnitFacet[facets.length];
-        this.resolved  = new boolean[facets.length];
+
+        this.created  = new UnitFacet[facets.length];
+        this.resolved = new boolean[facets.length];
     }
 
     /**

@@ -25,25 +25,27 @@ public final class Trigger {
      * Builds {@link Trigger} instances.
      */
     public static final class Builder {
+        private boolean allPlayers;
         private final @NotNull List<@NotNull Integer> playerSlots;
+
         private final @NotNull List<@NotNull TriggerCondition> conditions;
         private final @NotNull List<@NotNull TriggerAction> actions;
-
-        private boolean allPlayers;
-        private boolean repeating;
         private @Nullable TriggerRecords records;
+
+        private boolean repeating;
 
         /**
          * Creates a {@link Builder} instance of a trigger that runs once, for no player yet.
          */
         public Builder() {
+            this.allPlayers  = false;
             this.playerSlots = new ArrayList<>();
-            this.conditions  = new ArrayList<>();
-            this.actions     = new ArrayList<>();
 
-            this.allPlayers = false;
-            this.repeating  = false;
+            this.conditions = new ArrayList<>();
+            this.actions    = new ArrayList<>();
             this.records    = null;
+
+            this.repeating = false;
         }
 
         /**
@@ -195,6 +197,7 @@ public final class Trigger {
     private final @NotNull List<@NotNull Integer> playerSlots;
 
     private final @NotNull TriggerRecords records;
+
     private final boolean repeating;
 
     private Trigger(@NotNull Builder builder) {
@@ -203,7 +206,8 @@ public final class Trigger {
         this.allPlayers  = builder.allPlayers;
         this.playerSlots = List.copyOf(builder.playerSlots);
 
-        this.records   = builderRecords != null ? builderRecords : new ListRecords(builder.conditions, builder.actions);
+        this.records = builderRecords != null ? builderRecords : new ListRecords(builder.conditions, builder.actions);
+
         this.repeating = builder.repeating;
     }
 

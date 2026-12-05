@@ -95,6 +95,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     private final @NotNull JoinCheck joinCheck;
     private final @NotNull LobbyMaps maps;
     private final @NotNull RoomRules rules;
+
     private final @NotNull String hostName;
     private final @NotNull String password;
 
@@ -103,13 +104,17 @@ public final class LobbyHost<A> implements GameLobby<A> {
     private final @NotNull MeshCheck<A> mesh;
 
     private final @NotNull List<@NotNull Guest<A>> guests;
+
     private final @NotNull List<@NotNull LobbyChatLine> chat;
+
     private final @NotNull LockstepPeer localPeer;
     private @NotNull RoomState room;
+    private boolean roomChanged;
+
     private @NotNull LobbyState state;
     private @Nullable NetworkGameStart<A> start;
+
     private int nextPeerNumber;
-    private boolean roomChanged;
 
     private @Nullable RoomDirectory<A> directory;
     private @Nullable PublishedRoom published;
@@ -155,21 +160,26 @@ public final class LobbyHost<A> implements GameLobby<A> {
         this.joinCheck = new JoinCheck(identity, password);
         this.maps      = maps;
         this.rules     = rules;
-        this.hostName  = hostName;
-        this.password  = password;
+
+        this.hostName = hostName;
+        this.password = password;
 
         this.port        = new ReliablePort<>(network.openPort(GameNetwork.LOBBY_PORT), clock, true);
         this.mapExchange = this.openMapExchange(clock);
         this.mesh        = new MeshCheck<>(network.getReachability());
 
-        this.guests         = new ArrayList<>();
-        this.chat           = new ArrayList<>();
-        this.localPeer      = hostPeer;
-        this.room           = room.withJoined(new RoomMember(hostPeer, hostName, false, LobbyMapState.PRESENT));
-        this.state          = LobbyState.OPEN;
-        this.start          = null;
+        this.guests = new ArrayList<>();
+
+        this.chat = new ArrayList<>();
+
+        this.localPeer   = hostPeer;
+        this.room        = room.withJoined(new RoomMember(hostPeer, hostName, false, LobbyMapState.PRESENT));
+        this.roomChanged = false;
+
+        this.state = LobbyState.OPEN;
+        this.start = null;
+
         this.nextPeerNumber = HOST_PEER_NUMBER + 1;
-        this.roomChanged    = false;
 
         this.directory          = null;
         this.published          = null;

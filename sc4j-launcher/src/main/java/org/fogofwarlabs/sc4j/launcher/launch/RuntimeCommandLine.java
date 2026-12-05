@@ -243,8 +243,10 @@ public final class RuntimeCommandLine {
     private final @NotNull List<@NotNull String> arguments;
     private final @NotNull Map<@NotNull String, @NotNull String> environment;
     private final @NotNull Path workingDirectory;
+
     private final @NotNull Path settingsFile;
     private final @NotNull Path logDirectory;
+
     private final @Nullable Path missingProgram;
 
     /**
@@ -263,9 +265,11 @@ public final class RuntimeCommandLine {
         this.arguments        = List.copyOf(arguments);
         this.environment      = Map.copyOf(environment);
         this.workingDirectory = workingDirectory;
-        this.settingsFile     = settingsFile;
-        this.logDirectory     = logDirectory;
-        this.missingProgram   = missingProgram;
+
+        this.settingsFile = settingsFile;
+        this.logDirectory = logDirectory;
+
+        this.missingProgram = missingProgram;
     }
 
     /**

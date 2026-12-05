@@ -56,6 +56,7 @@ public final class PackContent {
     }
 
     private final @NotNull String namespace;
+
     private final @NotNull List<@NotNull KindContent<?>> kinds;
     private final @NotNull DeclarativeRequirements requirements;
     private final @Nullable AnimationLibrary animations;
@@ -70,7 +71,8 @@ public final class PackContent {
      */
     PackContent(@NotNull String namespace, @NotNull List<@NotNull KindContent<?>> kinds, @NotNull DeclarativeRequirements requirements,
                 @Nullable AnimationLibrary animations) {
-        this.namespace    = namespace;
+        this.namespace = namespace;
+
         this.kinds        = List.copyOf(kinds);
         this.requirements = requirements;
         this.animations   = animations;

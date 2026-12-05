@@ -137,23 +137,27 @@ final class PeerChannel implements ParticipantChannel {
     private final @NotNull IdentityKey peer;
     private final long peerConnection;
     private final @NotNull LinkParticipant participant;
+
     private final long receiveNumber;
     private final @NotNull EphemeralKeyPair ephemeral;
 
     private final @NotNull ChannelHandshake handshake;
     private final @NotNull RelaySearch relays;
+
     private @Nullable ClientHostedRoom room;
 
     private @NotNull Phase phase;
     private boolean opened;
     private @Nullable ChannelFailure failure;
     private @Nullable JoinRefusal joinRefusal;
+
     private long remoteReceiveNumber;
     /**
      * The signed time of the other participant's offer or answer the channel took, or {@link #NO_SIGNAL_MILLIS}.
      */
     private long remoteSignalMillis;
     private @Nullable ChannelCipher cipher;
+
     private final @NotNull Set<@NotNull InetSocketAddress> probeTargets;
     private @Nullable InetSocketAddress directAddress;
     private @Nullable PeerChannel relay;
@@ -163,6 +167,7 @@ final class PeerChannel implements ParticipantChannel {
     private long nextProbeMillis;
 
     private final @NotNull Deque<byte @NotNull []> payloads;
+
     private long lastReceivedMillis;
     private long nextPingMillis;
     private long delayMillis;
@@ -183,29 +188,34 @@ final class PeerChannel implements ParticipantChannel {
         this.peer           = IdentityKey.of(participant.getPlayer().getKey());
         this.peerConnection = participant.getConnection();
         this.participant    = participant;
-        this.receiveNumber  = receiveNumber;
-        this.ephemeral      = ephemeral;
+
+        this.receiveNumber = receiveNumber;
+        this.ephemeral     = ephemeral;
 
         this.handshake = new ChannelHandshake(client, this.peer, this.peerConnection, receiveNumber, ephemeral, nowMillis);
         this.relays    = new RelaySearch(nowMillis);
-        this.room      = null;
 
-        this.phase               = initiator ? Phase.OFFERING : Phase.AWAITING_OFFER;
-        this.opened              = false;
-        this.failure             = null;
-        this.joinRefusal         = null;
+        this.room = null;
+
+        this.phase       = initiator ? Phase.OFFERING : Phase.AWAITING_OFFER;
+        this.opened      = false;
+        this.failure     = null;
+        this.joinRefusal = null;
+
         this.remoteReceiveNumber = 0L;
         this.remoteSignalMillis  = NO_SIGNAL_MILLIS;
         this.cipher              = null;
-        this.probeTargets        = new LinkedHashSet<>();
-        this.directAddress       = null;
-        this.relay               = null;
+
+        this.probeTargets  = new LinkedHashSet<>();
+        this.directAddress = null;
+        this.relay         = null;
 
         this.punchStartMillis = nowMillis;
         this.punchEndMillis   = nowMillis;
         this.nextProbeMillis  = nowMillis;
 
-        this.payloads           = new ArrayDeque<>();
+        this.payloads = new ArrayDeque<>();
+
         this.lastReceivedMillis = nowMillis;
         this.nextPingMillis     = nowMillis;
         this.delayMillis        = UNKNOWN_DELAY;

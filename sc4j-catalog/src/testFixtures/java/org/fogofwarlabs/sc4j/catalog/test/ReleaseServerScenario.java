@@ -95,10 +95,12 @@ public final class ReleaseServerScenario implements AutoCloseable {
 
 
     private final @NotNull HttpServer server;
+
     private final @NotNull Map<@NotNull String, byte @NotNull []> files;
     private final @NotNull Map<@NotNull String, @NotNull String> redirects;
     private final @NotNull Map<@NotNull String, @NotNull CountDownLatch> pauses;
     private final @NotNull Map<@NotNull String, @NotNull List<@NotNull Object>> releases;
+
     private final @NotNull AtomicInteger notModifiedAnswers;
 
     /**
@@ -107,11 +109,13 @@ public final class ReleaseServerScenario implements AutoCloseable {
      * @param server the bound server
      */
     private ReleaseServerScenario(@NotNull HttpServer server) {
-        this.server             = server;
-        this.files              = new ConcurrentHashMap<>();
-        this.redirects          = new ConcurrentHashMap<>();
-        this.pauses             = new ConcurrentHashMap<>();
-        this.releases           = new ConcurrentHashMap<>();
+        this.server = server;
+
+        this.files     = new ConcurrentHashMap<>();
+        this.redirects = new ConcurrentHashMap<>();
+        this.pauses    = new ConcurrentHashMap<>();
+        this.releases  = new ConcurrentHashMap<>();
+
         this.notModifiedAnswers = new AtomicInteger();
 
         this.server.createContext("/", this::answer);

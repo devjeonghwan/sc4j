@@ -100,6 +100,7 @@ public final class BitmapFont implements Font, AutoCloseable {
     private final @NotNull FontFace face;
     private final @NotNull FontFace @NotNull [] detailFaces;
     private final int @NotNull [] detailMultiples;
+
     private final int kerning;
     private final @NotNull TextStyle defaultStyle;
 
@@ -161,8 +162,9 @@ public final class BitmapFont implements Font, AutoCloseable {
         this.face            = face;
         this.detailFaces     = sorted.toArray(new FontFace[0]);
         this.detailMultiples = multiples;
-        this.kerning         = kerning;
-        this.defaultStyle    = defaultStyle;
+
+        this.kerning      = kerning;
+        this.defaultStyle = defaultStyle;
 
         this.atlas         = canvas.uploadTexture(face.getImageWidth(), face.getImageHeight(), createAtlasColors(face));
         this.detailAtlases = new Texture[this.detailFaces.length];

@@ -22,12 +22,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class TrainAction implements CommandAction {
     private final @NotNull Game game;
+
     private final @NotNull TrainUnitCommandType commandType;
     private final @NotNull UnitType unitType;
 
     private final @NotNull PlayerActions actions;
-    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ProductionSystem production;
+
+    private final @NotNull CommandRequest commandRequest;
     private final @NotNull ActorCheckUtils.ActorCheck check;
 
     /**
@@ -38,13 +40,15 @@ public final class TrainAction implements CommandAction {
      * @param unitType    the unit type to train
      */
     public TrainAction(@NotNull Game game, @NotNull TrainUnitCommandType commandType, @NotNull UnitType unitType) {
-        this.game        = game;
+        this.game = game;
+
         this.commandType = commandType;
         this.unitType    = unitType;
 
-        this.actions        = game.getPlayerActions();
+        this.actions    = game.getPlayerActions();
+        this.production = game.getSystem(ProductionSystem.KEY);
+
         this.commandRequest = new CommandRequest(commandType);
-        this.production     = game.getSystem(ProductionSystem.KEY);
         this.check          = this::checkTraining;
     }
 

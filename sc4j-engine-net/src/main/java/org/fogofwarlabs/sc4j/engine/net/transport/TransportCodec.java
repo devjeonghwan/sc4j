@@ -66,6 +66,7 @@ final class TransportCodec {
     }
 
     private final int sessionId;
+
     private final int @NotNull [] numbers;
     private final int @NotNull [] indexByNumber;
     private final int localIndex;
@@ -87,7 +88,8 @@ final class TransportCodec {
             highest = Math.max(highest, number);
         }
 
-        this.sessionId     = sessionId;
+        this.sessionId = sessionId;
+
         this.numbers       = numbers.clone();
         this.indexByNumber = new int[highest + 1];
         this.localIndex    = localIndex;

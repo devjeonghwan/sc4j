@@ -229,8 +229,10 @@ public final class RuntimeSession {
     private final @NotNull ClassLoader modParent;
 
     private final @NotNull Deque<IgnoreException.@NotNull Callback> shutdownSteps;
+
     private @Nullable RollingLogFile logFile;
     private @Nullable LauncherLinkClient launcherLink;
+
     private int toolStatus;
 
     /**
@@ -244,9 +246,11 @@ public final class RuntimeSession {
         this.modParent   = modParent;
 
         this.shutdownSteps = new ArrayDeque<>();
-        this.logFile       = null;
-        this.launcherLink  = null;
-        this.toolStatus    = RuntimeExitCode.SUCCESS.getStatus();
+
+        this.logFile      = null;
+        this.launcherLink = null;
+
+        this.toolStatus = RuntimeExitCode.SUCCESS.getStatus();
     }
 
     /**

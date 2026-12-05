@@ -99,6 +99,7 @@ public class Button extends TextWidget {
 
 
     private @NotNull StyleKey<ButtonStyle> styleKey;
+
     private @Nullable Listener listener;
     private boolean pressActivated;
 
@@ -117,7 +118,8 @@ public class Button extends TextWidget {
     public Button(@NotNull String text) {
         super(text);
 
-        this.styleKey       = STYLE;
+        this.styleKey = STYLE;
+
         this.listener       = null;
         this.pressActivated = false;
 

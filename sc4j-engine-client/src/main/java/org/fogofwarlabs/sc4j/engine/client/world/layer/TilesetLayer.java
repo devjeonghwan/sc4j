@@ -55,10 +55,12 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
 
     private final @NotNull Canvas canvas;
     private final @NotNull DetailSet<TileGraphics> graphics;
+
     private final @NotNull TerrainTileCache tiles;
 
     private final @NotNull VisibleCellRange cells;
     private final float @NotNull [] corners;
+
     /**
      * The uploaded tile pictures: row {@code 0} the tileset's own, row {@code n} those of detail {@code n - 1}.
      */
@@ -82,11 +84,13 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
 
         this.canvas   = canvas;
         this.graphics = graphics;
-        this.tiles    = new TerrainTileCache(view.getTerrain(), List.of(TerrainLayerKey.TILE),
-                                             (terrain, column, row) -> selectTile(legend, terrain, column, row));
 
-        this.cells    = new VisibleCellRange();
-        this.corners  = new float[WorldProjection.OUTLINE_LENGTH];
+        this.tiles = new TerrainTileCache(view.getTerrain(), List.of(TerrainLayerKey.TILE),
+                                          (terrain, column, row) -> selectTile(legend, terrain, column, row));
+
+        this.cells   = new VisibleCellRange();
+        this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+
         this.textures = new Texture[graphics.getDetailCount() + 1][graphics.getResource().getTileCount()];
     }
 

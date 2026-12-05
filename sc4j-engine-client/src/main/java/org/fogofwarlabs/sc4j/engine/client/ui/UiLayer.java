@@ -86,9 +86,11 @@ public class UiLayer extends Container {
     }
 
     private final boolean modal;
+
     private @NotNull Placement placement;
     private float margin;
     private @Nullable UiSpace space;
+
     private boolean hoveringWhilePressed;
     private @NotNull MoveRouting moveRouting;
 
@@ -111,10 +113,12 @@ public class UiLayer extends Container {
      */
     @SuppressWarnings("this-escape")
     public UiLayer(@NotNull String name, @NotNull Theme theme, boolean modal) {
-        this.modal                = modal;
-        this.placement            = Placement.FIXED;
-        this.margin               = 0;
-        this.space                = null;
+        this.modal = modal;
+
+        this.placement = Placement.FIXED;
+        this.margin    = 0;
+        this.space     = null;
+
         this.hoveringWhilePressed = false;
         this.moveRouting          = MoveRouting.PRESS_HOLDER;
 

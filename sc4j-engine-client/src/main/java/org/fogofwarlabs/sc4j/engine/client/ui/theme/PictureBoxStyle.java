@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class PictureBoxStyle implements BoxStyle {
     private final @NotNull PictureRenderer renderer;
+
     private final @Nullable Picture fill;
     private final @NotNull Picture picture;
     private final @NotNull SliceFill sliceFill;
@@ -53,7 +54,8 @@ public final class PictureBoxStyle implements BoxStyle {
      */
     public PictureBoxStyle(@NotNull PictureRenderer renderer, @Nullable Picture fill, @NotNull Picture picture, @NotNull SliceFill sliceFill,
                            int color) {
-        this.renderer  = renderer;
+        this.renderer = renderer;
+
         this.fill      = fill;
         this.picture   = picture;
         this.sliceFill = sliceFill;

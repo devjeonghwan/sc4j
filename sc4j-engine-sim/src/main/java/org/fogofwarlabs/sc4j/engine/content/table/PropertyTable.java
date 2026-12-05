@@ -56,8 +56,8 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     private final @NotNull ContentDefinition content;
     private final @NotNull ContentKind<T> kind;
     private final @NotNull TypeRegistry<T> types;
-    private final int rowCount;
 
+    private final int rowCount;
     private final @NotNull TypeProperty<?> @NotNull [] properties;
     private final @NotNull Column @NotNull [] columns;
     private final int @NotNull [] columnIndices;
@@ -91,11 +91,11 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
             }
         }
 
-        this.content  = content;
-        this.kind     = kind;
-        this.types    = content.getTypes(kind);
-        this.rowCount = rowCount;
+        this.content = content;
+        this.kind    = kind;
+        this.types   = content.getTypes(kind);
 
+        this.rowCount      = rowCount;
         this.properties    = stored.toArray(new TypeProperty<?>[0]);
         this.columns       = columns.toArray(new Column[0]);
         this.columnIndices = columnIndices;

@@ -206,11 +206,13 @@ public final class StandardCommandCardSource implements CommandCardSource {
 
     private final @NotNull List<@NotNull OrderButton> orderButtons;
     private final @NotNull List<@NotNull OrderAction> orderActions;
+
     private final @NotNull CancelAction cancelAction;
     private final @Nullable RallyAction rallyAction;
 
     private final @NotNull ProductionOffers offers;
     private final @NotNull TypeTable<UnitType> unitTypes;
+
     private final @NotNull Map<@NotNull UnitType, @NotNull TrainAction> trainActions;
     private final @NotNull Map<@NotNull UnitType, @NotNull ConstructAction> constructActions;
     private final @NotNull Map<@NotNull TechType, @NotNull ResearchAction> techActions;
@@ -231,11 +233,13 @@ public final class StandardCommandCardSource implements CommandCardSource {
 
         this.orderButtons = builder.orderButtons;
         this.orderActions = new ArrayList<>(builder.orderButtons.size());
+
         this.cancelAction = new CancelAction(game, builder.cancellation, builder.researchCancellation);
         this.rallyAction  = rallying != null ? new RallyAction(game, rallying) : null;
 
-        this.offers           = new ProductionOffers(game);
-        this.unitTypes        = game.getContent().getTable(UnitType.KIND);
+        this.offers    = new ProductionOffers(game);
+        this.unitTypes = game.getContent().getTable(UnitType.KIND);
+
         this.trainActions     = new HashMap<>();
         this.constructActions = new HashMap<>();
         this.techActions      = new HashMap<>();

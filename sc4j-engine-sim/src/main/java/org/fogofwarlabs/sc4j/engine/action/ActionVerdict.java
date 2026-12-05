@@ -184,6 +184,7 @@ public final class ActionVerdict {
     }
 
     private final @NotNull Reason reason;
+
     private final @Nullable RequirementResult requirement;
     private final @Nullable ResourceKind resourceKind;
     private final @Nullable CapacityKind capacityKind;
@@ -193,7 +194,8 @@ public final class ActionVerdict {
                           @Nullable RequirementResult requirement,
                           @Nullable ResourceKind resourceKind, @Nullable CapacityKind capacityKind,
                           @Nullable PlacementVerdict placement) {
-        this.reason       = reason;
+        this.reason = reason;
+
         this.requirement  = requirement;
         this.resourceKind = resourceKind;
         this.capacityKind = capacityKind;

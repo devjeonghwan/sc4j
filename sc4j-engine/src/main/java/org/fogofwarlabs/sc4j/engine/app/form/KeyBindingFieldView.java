@@ -25,6 +25,7 @@ public final class KeyBindingFieldView implements FieldView {
     private final @NotNull Runnable onChange;
 
     private final @NotNull List<@NotNull String> actions;
+
     private final @NotNull Container panel;
     private final @NotNull List<@NotNull Label> names;
     private final @NotNull List<@NotNull TextInput> inputs;
@@ -45,9 +46,10 @@ public final class KeyBindingFieldView implements FieldView {
         this.onChange = onChange;
 
         this.actions = setting.getActions();
-        this.panel   = new Container();
-        this.names   = new ArrayList<>();
-        this.inputs  = new ArrayList<>();
+
+        this.panel  = new Container();
+        this.names  = new ArrayList<>();
+        this.inputs = new ArrayList<>();
 
         for (String action : this.actions) {
             Label name = new Label(action);

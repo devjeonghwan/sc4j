@@ -44,6 +44,7 @@ public final class ImageCanvas implements DeviceCanvas {
 
     private @Nullable Graphics2D graphics;
     private @Nullable ImageTexture targetTexture;
+
     private int width;
     private int height;
     private float scaleX;
@@ -72,10 +73,11 @@ public final class ImageCanvas implements DeviceCanvas {
 
         this.graphics      = null;
         this.targetTexture = null;
-        this.width         = device.getWindowImage().getWidth();
-        this.height        = device.getWindowImage().getHeight();
-        this.scaleX        = 1;
-        this.scaleY        = 1;
+
+        this.width  = device.getWindowImage().getWidth();
+        this.height = device.getWindowImage().getHeight();
+        this.scaleX = 1;
+        this.scaleY = 1;
 
         this.drawingClip = null;
 

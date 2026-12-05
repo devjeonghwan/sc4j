@@ -20,8 +20,10 @@ import java.util.Map;
  */
 public final class SettingValueStore {
     private final @NotNull SettingsSchema schema;
+
     private final @NotNull SettingValuesFile modFile;
     private final @NotNull SettingValuesFile sharedFile;
+
     private final boolean shared;
 
     /**
@@ -38,10 +40,12 @@ public final class SettingValueStore {
             anyShared |= definition.getSharedName() != null;
         }
 
-        this.schema     = schema;
+        this.schema = schema;
+
         this.modFile    = modFile;
         this.sharedFile = sharedFile;
-        this.shared     = anyShared;
+
+        this.shared = anyShared;
     }
 
     /**

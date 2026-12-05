@@ -119,15 +119,17 @@ public final class FrameTiming implements AutoCloseable {
     private final @NotNull BufferedWriter writer;
 
     private long garbageCollectionMilliseconds;
-    private int totalCount;
     private long frameStartNanoseconds;
     private long lastMarkNanoseconds;
     private long soundNanoseconds;
     private int simulationTicks;
+
     private long renderedFrames;
+    private int totalCount;
     private int spikes;
 
     private @Nullable GpuTimestamps gpuTimestampSlots;
+
     private int gpuSlot;
     private long gpuFrames;
     private long gpuTotalNanoseconds;
@@ -179,15 +181,17 @@ public final class FrameTiming implements AutoCloseable {
         }
 
         this.garbageCollectionMilliseconds = this.readCollectionMilliseconds();
-        this.totalCount                    = 0;
         this.frameStartNanoseconds         = 0;
         this.lastMarkNanoseconds           = 0;
         this.soundNanoseconds              = 0;
         this.simulationTicks               = 0;
-        this.renderedFrames                = 0;
-        this.spikes                        = 0;
 
-        this.gpuTimestampSlots   = null;
+        this.renderedFrames = 0;
+        this.totalCount     = 0;
+        this.spikes         = 0;
+
+        this.gpuTimestampSlots = null;
+
         this.gpuSlot             = 0;
         this.gpuFrames           = 0;
         this.gpuTotalNanoseconds = 0;

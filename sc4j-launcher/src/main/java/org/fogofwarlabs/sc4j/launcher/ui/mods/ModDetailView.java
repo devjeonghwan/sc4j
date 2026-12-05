@@ -101,10 +101,13 @@ public final class ModDetailView {
 
     private final @NotNull ModEntry entry;
     private final @Nullable String updateRelease;
+
     private final @NotNull LauncherTexts texts;
     private final @NotNull ModArt art;
+
     private final @NotNull Runnable onSettingsChanged;
     private final @NotNull Actions actions;
+
     private final @NotNull Region root;
 
     /**
@@ -121,13 +124,16 @@ public final class ModDetailView {
      */
     public ModDetailView(@NotNull ModEntry entry, @Nullable String updateRelease, @Nullable SettingsForm form, @NotNull LauncherTexts texts,
                          @NotNull ModArt art, @NotNull ObservableBooleanValue running, @NotNull Runnable onSettingsChanged, @NotNull Actions actions) {
-        this.entry             = entry;
-        this.updateRelease     = updateRelease;
-        this.texts             = texts;
-        this.art               = art;
+        this.entry         = entry;
+        this.updateRelease = updateRelease;
+
+        this.texts = texts;
+        this.art   = art;
+
         this.onSettingsChanged = onSettingsChanged;
         this.actions           = actions;
-        this.root              = form != null && entry.getStatus().isStartable() ? this.createUsableView(form, running) : this.createUnusableView();
+
+        this.root = form != null && entry.getStatus().isStartable() ? this.createUsableView(form, running) : this.createUnusableView();
     }
 
     /**

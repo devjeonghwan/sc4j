@@ -29,10 +29,12 @@ public final class HashExchange {
     private final @NotNull DesyncMonitor monitor;
 
     private final int @NotNull [] checkedTicks;
+
     private @NotNull LockstepPeer @NotNull [] pendingPeers;
     private int @NotNull [] pendingTicks;
     private long @NotNull [] pendingHashes;
     private int pendingCount;
+
     private int latestTick;
 
     private @Nullable TickHashListener hashListener;
@@ -56,12 +58,14 @@ public final class HashExchange {
         this.check   = new StateHashCheck(capacity);
         this.monitor = new DesyncMonitor(this.check, desyncListener);
 
-        this.checkedTicks  = new int[roster.getCount()];
+        this.checkedTicks = new int[roster.getCount()];
+
         this.pendingPeers  = new LockstepPeer[INITIAL_PENDING_CAPACITY];
         this.pendingTicks  = new int[INITIAL_PENDING_CAPACITY];
         this.pendingHashes = new long[INITIAL_PENDING_CAPACITY];
         this.pendingCount  = 0;
-        this.latestTick    = 0;
+
+        this.latestTick = 0;
 
         this.hashListener = null;
     }

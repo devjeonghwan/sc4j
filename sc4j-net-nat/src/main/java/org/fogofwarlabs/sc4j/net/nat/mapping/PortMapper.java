@@ -203,11 +203,13 @@ public final class PortMapper implements Closeable {
 
     private final int internalPort;
     private final @NotNull PortMappingConfiguration configuration;
+
     private final @NotNull Thread thread;
 
     private final @NotNull List<@NotNull HeldMapping> held;
     private final @NotNull List<@NotNull HeldMapping> unused;
     private @Nullable HeldMapping kept;
+
     private volatile @Nullable PortMapping mapping;
     private volatile @NotNull PortMappingState state;
     private volatile @Nullable String problem;
@@ -215,16 +217,19 @@ public final class PortMapper implements Closeable {
     private @Nullable InetAddress observedAddress;
     private volatile boolean chosen;
     private boolean established;
+
     private boolean closed;
 
     private PortMapper(int internalPort, @NotNull PortMappingConfiguration configuration) {
         this.internalPort  = internalPort;
         this.configuration = configuration;
-        this.thread        = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::run);
 
-        this.held    = new ArrayList<>();
-        this.unused  = new ArrayList<>();
-        this.kept    = null;
+        this.thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::run);
+
+        this.held   = new ArrayList<>();
+        this.unused = new ArrayList<>();
+        this.kept   = null;
+
         this.mapping = null;
         this.state   = PortMappingState.STARTING;
         this.problem = null;
@@ -232,7 +237,8 @@ public final class PortMapper implements Closeable {
         this.observedAddress = null;
         this.chosen          = false;
         this.established     = false;
-        this.closed          = false;
+
+        this.closed = false;
     }
 
     /**

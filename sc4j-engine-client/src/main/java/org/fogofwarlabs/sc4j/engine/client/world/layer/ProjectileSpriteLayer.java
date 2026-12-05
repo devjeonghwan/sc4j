@@ -46,21 +46,25 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     private static final class Flight {
         private final @NotNull ProjectileView view;
         private final int flight;
+
         private final @NotNull VisualSprite sprite;
         private final @Nullable ImpactSprite impact;
 
         private int x;
         private int y;
+
         private int impactTick;
 
         private Flight(@NotNull ProjectileView view, @NotNull VisualSprite sprite, @Nullable ImpactSprite impact) {
             this.view   = view;
             this.flight = view.getFlight();
+
             this.sprite = sprite;
             this.impact = impact;
 
-            this.x          = view.getX();
-            this.y          = view.getY();
+            this.x = view.getX();
+            this.y = view.getY();
+
             this.impactTick = NO_TICK;
         }
 
@@ -81,6 +85,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     private final @NotNull Function<@NotNull VisualType, @Nullable ImpactSprite> impacts;
 
     private final @NotNull TeamColorTextures textures;
+
     private final @NotNull List<@NotNull Flight> flights;
     private int seenTick;
 
@@ -100,6 +105,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         this.impacts = impacts;
 
         this.textures = new TeamColorTextures(canvas);
+
         this.flights  = new ArrayList<>();
         this.seenTick = NO_TICK;
     }

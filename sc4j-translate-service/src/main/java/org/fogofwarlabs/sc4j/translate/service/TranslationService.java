@@ -90,24 +90,30 @@ public final class TranslationService implements Translator, AutoCloseable {
     private static final class PendingRequest {
         private final @NotNull TranslationRequest request;
         private final @NotNull CompletableFuture<@NotNull Translation> future;
+
         private final @NotNull List<int @NotNull []> runs;
+
         private final @NotNull Locale source;
         private final @NotNull String sourceCode;
         private final @NotNull String targetCode;
         private final @NotNull String contextId;
+
         private final @Nullable String @NotNull [] translatedRuns;
 
         private PendingRequest(@NotNull TranslationRequest request, @NotNull CompletableFuture<@NotNull Translation> future,
                                @NotNull List<int @NotNull []> runs, @NotNull Locale source, @NotNull String sourceCode, @NotNull String targetCode) {
             TranslationContext context = request.getContext();
 
-            this.request        = request;
-            this.future         = future;
-            this.runs           = runs;
-            this.source         = source;
-            this.sourceCode     = sourceCode;
-            this.targetCode     = targetCode;
-            this.contextId      = context == null ? NO_CONTEXT_ID : context.getId();
+            this.request = request;
+            this.future  = future;
+
+            this.runs = runs;
+
+            this.source     = source;
+            this.sourceCode = sourceCode;
+            this.targetCode = targetCode;
+            this.contextId  = context == null ? NO_CONTEXT_ID : context.getId();
+
             this.translatedRuns = new String[runs.size()];
         }
 
@@ -218,9 +224,11 @@ public final class TranslationService implements Translator, AutoCloseable {
     private final long idleNanos;
 
     private final @NotNull TranslationCache cache;
+
     private final @NotNull PriorityBlockingQueue<@NotNull Task> queue;
     private final @NotNull AtomicLong sequence;
     private final @NotNull Thread worker;
+
     private volatile boolean closed;
 
     /**
@@ -229,6 +237,7 @@ public final class TranslationService implements Translator, AutoCloseable {
     private @Nullable TranslationModel model;
     private @Nullable LanguageIdentifier identifier;
     private boolean identifierLoaded;
+
     private long modelFailedNanos;
     private long identifierFailedNanos;
     private long lastRequestNanos;
@@ -261,15 +270,18 @@ public final class TranslationService implements Translator, AutoCloseable {
         this.presetFolder = presetFolder;
         this.idleNanos    = idleTime.toNanos();
 
-        this.cache    = new TranslationCache(cacheFolder);
+        this.cache = new TranslationCache(cacheFolder);
+
         this.queue    = new PriorityBlockingQueue<>(16, Comparator.comparingInt(Task::getOrder).thenComparingLong(task -> task.sequence));
         this.sequence = new AtomicLong();
         this.worker   = new Thread(this::runWorker, WORKER_NAME);
-        this.closed   = false;
 
-        this.model                 = null;
-        this.identifier            = null;
-        this.identifierLoaded      = false;
+        this.closed = false;
+
+        this.model            = null;
+        this.identifier       = null;
+        this.identifierLoaded = false;
+
         this.modelFailedNanos      = 0L;
         this.identifierFailedNanos = 0L;
         this.lastRequestNanos      = System.nanoTime();

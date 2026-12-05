@@ -132,6 +132,7 @@ public final class SimulatedNetwork {
         private final @NotNull Map<@NotNull InetSocketAddress, @NotNull Long> sentToAddresses;
         private final @NotNull Map<@NotNull InetAddress, @NotNull Long> sentToHosts;
         private final @NotNull Map<@NotNull InetSocketAddress, @NotNull InetSocketAddress> mappings;
+
         private @Nullable Endpoint endpoint;
         private boolean running;
 
@@ -143,8 +144,9 @@ public final class SimulatedNetwork {
             this.sentToAddresses = new HashMap<>();
             this.sentToHosts     = new HashMap<>();
             this.mappings        = new HashMap<>();
-            this.endpoint        = null;
-            this.running         = true;
+
+            this.endpoint = null;
+            this.running  = true;
         }
 
         @Override
@@ -201,6 +203,7 @@ public final class SimulatedNetwork {
     private static final class Delivery {
         private final long timeMillis;
         private final long sequence;
+
         private final byte @NotNull [] datagram;
         private final @NotNull InetSocketAddress source;
         private final @NotNull InetSocketAddress target;
@@ -209,9 +212,10 @@ public final class SimulatedNetwork {
                          @NotNull InetSocketAddress target) {
             this.timeMillis = timeMillis;
             this.sequence   = sequence;
-            this.datagram   = datagram;
-            this.source     = source;
-            this.target     = target;
+
+            this.datagram = datagram;
+            this.source   = source;
+            this.target   = target;
         }
     }
 
@@ -231,14 +235,18 @@ public final class SimulatedNetwork {
     private final @NotNull ManualProtocolClock clock;
     private final @NotNull SplittableRandom random;
     private final @NotNull SecureRandom keyRandom;
+
     private final @NotNull LatencyModel latency;
     private final double lossRate;
 
     private final @NotNull PriorityQueue<@NotNull Delivery> deliveries;
+
     private final @NotNull Map<@NotNull InetSocketAddress, @NotNull Host> hosts;
     private final @NotNull List<@NotNull Host> hostList;
     private final @NotNull List<@NotNull SimulatedPeer> peers;
+
     private @Nullable Tap tap;
+
     private long nextSequence;
     private int nextHostNumber;
 
@@ -268,16 +276,20 @@ public final class SimulatedNetwork {
         this.clock     = new ManualProtocolClock();
         this.random    = new SplittableRandom(seed);
         this.keyRandom = createKeyRandom(seed);
-        this.latency   = latency.apply(this.random);
-        this.lossRate  = lossRate;
 
-        this.deliveries     = new PriorityQueue<>((first, second) -> first.timeMillis != second.timeMillis
-                                                                     ? Long.compare(first.timeMillis, second.timeMillis)
-                                                                     : Long.compare(first.sequence, second.sequence));
-        this.hosts          = new HashMap<>();
-        this.hostList       = new ArrayList<>();
-        this.peers          = new ArrayList<>();
-        this.tap            = null;
+        this.latency  = latency.apply(this.random);
+        this.lossRate = lossRate;
+
+        this.deliveries = new PriorityQueue<>((first, second) -> first.timeMillis != second.timeMillis
+                                                                 ? Long.compare(first.timeMillis, second.timeMillis)
+                                                                 : Long.compare(first.sequence, second.sequence));
+
+        this.hosts    = new HashMap<>();
+        this.hostList = new ArrayList<>();
+        this.peers    = new ArrayList<>();
+
+        this.tap = null;
+
         this.nextSequence   = 0L;
         this.nextHostNumber = 0;
 

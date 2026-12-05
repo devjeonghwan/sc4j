@@ -35,6 +35,7 @@ public final class TerrainGrid {
 
     private final @NotNull TerrainLayer buildability;
     private final @NotNull TerrainLayer elevations;
+
     private final @NotNull List<@NotNull MovementLayer> movementLayers;
     private final @NotNull List<@NotNull TerrainLayerKey> passabilityKeys;
 
@@ -60,8 +61,9 @@ public final class TerrainGrid {
         this.tileGrid = tileGrid;
         this.walkGrid = walkGrid;
 
-        this.buildability    = new TerrainLayer(tileGrid, TerrainLayerKey.BUILDABILITY.getMaximumValue());
-        this.elevations      = new TerrainLayer(walkGrid, TerrainLayerKey.ELEVATION.getMaximumValue());
+        this.buildability = new TerrainLayer(tileGrid, TerrainLayerKey.BUILDABILITY.getMaximumValue());
+        this.elevations   = new TerrainLayer(walkGrid, TerrainLayerKey.ELEVATION.getMaximumValue());
+
         this.movementLayers  = new ArrayList<>();
         this.passabilityKeys = new ArrayList<>();
 

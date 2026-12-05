@@ -29,6 +29,7 @@ final class TimeSync {
 
     private int tickAdvantage;
     private int lastHeldTick;
+
     private int holdCount;
 
     /**
@@ -45,7 +46,8 @@ final class TimeSync {
 
         this.tickAdvantage = 0;
         this.lastHeldTick  = -SPACING;
-        this.holdCount     = 0;
+
+        this.holdCount = 0;
     }
 
     /**

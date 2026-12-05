@@ -242,18 +242,21 @@ public final class SkirmishScenario {
     private final @NotNull StandardOrders orders;
 
     private final @NotNull UnitType goldMine;
+
     private final @NotNull UnitType keeper;
     private final @NotNull UnitType keep;
     private final @NotNull UnitType granary;
     private final @NotNull UnitType barracks;
     private final @NotNull UnitType spearman;
     private final @NotNull UnitType archer;
+
     private final @NotNull UnitType thrall;
     private final @NotNull UnitType lodge;
     private final @NotNull UnitType pen;
     private final @NotNull UnitType warcamp;
     private final @NotNull UnitType brute;
     private final @NotNull UnitType slinger;
+
     private final @NotNull UnitType scout;
 
     private final @NotNull AnimationProgram figureProgram;
@@ -282,19 +285,22 @@ public final class SkirmishScenario {
         this.orders = StandardOrders.create("test");
 
         this.goldMine = new UnitType(ContentId.of("test", "gold-mine"));
+
         this.keeper   = new UnitType(ContentId.of("test", "keeper"));
         this.keep     = new UnitType(ContentId.of("test", "keep"));
         this.granary  = new UnitType(ContentId.of("test", "granary"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.spearman = new UnitType(ContentId.of("test", "spearman"));
         this.archer   = new UnitType(ContentId.of("test", "archer"));
-        this.thrall   = new UnitType(ContentId.of("test", "thrall"));
-        this.lodge    = new UnitType(ContentId.of("test", "lodge"));
-        this.pen      = new UnitType(ContentId.of("test", "pen"));
-        this.warcamp  = new UnitType(ContentId.of("test", "warcamp"));
-        this.brute    = new UnitType(ContentId.of("test", "brute"));
-        this.slinger  = new UnitType(ContentId.of("test", "slinger"));
-        this.scout    = new UnitType(ContentId.of("test", "scout"));
+
+        this.thrall  = new UnitType(ContentId.of("test", "thrall"));
+        this.lodge   = new UnitType(ContentId.of("test", "lodge"));
+        this.pen     = new UnitType(ContentId.of("test", "pen"));
+        this.warcamp = new UnitType(ContentId.of("test", "warcamp"));
+        this.brute   = new UnitType(ContentId.of("test", "brute"));
+        this.slinger = new UnitType(ContentId.of("test", "slinger"));
+
+        this.scout = new UnitType(ContentId.of("test", "scout"));
 
         this.figureProgram = createFigureProgram();
         this.figureSet     = createFigureSet(this.figureProgram);

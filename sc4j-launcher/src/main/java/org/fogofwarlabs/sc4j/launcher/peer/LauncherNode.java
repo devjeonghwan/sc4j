@@ -190,8 +190,10 @@ public final class LauncherNode implements Closeable {
 
     private final @NotNull NodeSettings settings;
     private final @NotNull ProtocolClock clock;
+
     private final @NotNull PeerSocket socket;
     private final @NotNull InetSocketAddress localAddress;
+
     private final @NotNull PeerBootstrap bootstrap;
     private final @NotNull Thread thread;
 
@@ -199,26 +201,32 @@ public final class LauncherNode implements Closeable {
     private final @NotNull FileLock lock;
 
     private volatile @Nullable PortMapper portMapper;
+
     private volatile @NotNull List<@NotNull NodeEndpoint> liveNodes;
     private volatile @NotNull LauncherNodeStatus status;
+
     private boolean closed;
 
     private LauncherNode(@NotNull NodeSettings settings, @NotNull ProtocolClock clock, @NotNull PeerSocket socket, @NotNull KnownNodes knownNodes,
                          @NotNull FileChannel lockChannel, @NotNull FileLock lock) throws IOException {
-        this.settings     = settings;
-        this.clock        = clock;
+        this.settings = settings;
+        this.clock    = clock;
+
         this.socket       = socket;
         this.localAddress = socket.getLocalAddress();
-        this.bootstrap    = new PeerBootstrap(socket.getPeer(), knownNodes, PeerBootstrap.DEFAULT_CONNECT_TIMEOUT_MILLIS);
-        this.thread       = new Thread(this::run, THREAD_NAME);
+
+        this.bootstrap = new PeerBootstrap(socket.getPeer(), knownNodes, PeerBootstrap.DEFAULT_CONNECT_TIMEOUT_MILLIS);
+        this.thread    = new Thread(this::run, THREAD_NAME);
 
         this.lockChannel = lockChannel;
         this.lock        = lock;
 
         this.portMapper = null;
-        this.liveNodes  = List.of();
-        this.status     = this.createStatus();
-        this.closed     = false;
+
+        this.liveNodes = List.of();
+        this.status    = this.createStatus();
+
+        this.closed = false;
 
         this.thread.setDaemon(true);
     }

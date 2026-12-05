@@ -73,9 +73,11 @@ public final class LauncherUpdates {
 
     private @Nullable LauncherRelease available;
     private @Nullable SemanticVersion offeredVersion;
+
     private boolean checking;
     private @Nullable ReleaseProblem problem;
     private boolean current;
+
     private @Nullable String failure;
 
     /**
@@ -92,10 +94,12 @@ public final class LauncherUpdates {
 
         this.available      = null;
         this.offeredVersion = null;
-        this.checking       = false;
-        this.problem        = null;
-        this.current        = false;
-        this.failure        = null;
+
+        this.checking = false;
+        this.problem  = null;
+        this.current  = false;
+
+        this.failure = null;
     }
 
     /**

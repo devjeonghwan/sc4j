@@ -19,14 +19,17 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class OrderAction implements CommandAction {
     private final @NotNull Game game;
+
     private final @NotNull IssueOrderCommandType commandType;
     private final @NotNull OrderType orderType;
     private final @Nullable OrderType pointOrderType;
     private final boolean targeted;
 
     private final @NotNull PlayerActions actions;
+
     private final @NotNull CommandRequest commandRequest;
     private final @NotNull ActorCheckUtils.ActorCheck check;
+
     private final @NotNull MutableOrderTarget scratchTarget;
 
     /**
@@ -52,16 +55,19 @@ public final class OrderAction implements CommandAction {
      */
     public OrderAction(@NotNull Game game, @NotNull IssueOrderCommandType commandType,
                        @NotNull OrderType orderType, @Nullable OrderType pointOrderType, boolean targeted) {
-        this.game           = game;
+        this.game = game;
+
         this.commandType    = commandType;
         this.orderType      = orderType;
         this.pointOrderType = pointOrderType;
         this.targeted       = targeted;
 
-        this.actions        = game.getPlayerActions();
+        this.actions = game.getPlayerActions();
+
         this.commandRequest = new CommandRequest(commandType);
         this.check          = this::checkOrder;
-        this.scratchTarget  = new MutableOrderTarget();
+
+        this.scratchTarget = new MutableOrderTarget();
     }
 
     /**

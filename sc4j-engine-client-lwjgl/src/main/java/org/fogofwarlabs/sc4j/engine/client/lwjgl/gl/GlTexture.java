@@ -17,7 +17,9 @@ import static org.lwjgl.opengl.GL33C.*;
  */
 final class GlTexture implements Texture {
     private final @NotNull GlGraphicsDevice device;
+
     private final int name;
+
     private final int width;
     private final int height;
     private final @NotNull TextureFormat format;
@@ -37,7 +39,9 @@ final class GlTexture implements Texture {
      */
     GlTexture(@NotNull GlGraphicsDevice device, int width, int height, @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
         this.device = device;
-        this.name   = glGenTextures();
+
+        this.name = glGenTextures();
+
         this.width  = width;
         this.height = height;
         this.format = format;

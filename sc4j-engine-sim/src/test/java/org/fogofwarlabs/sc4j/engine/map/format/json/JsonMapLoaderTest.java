@@ -66,14 +66,16 @@ final class JsonMapLoaderTest {
 
     private final @NotNull UnitType scout;
     private final @NotNull ResourceKind gold;
+
     private final @NotNull ContentRegistry content;
     private final @NotNull JsonMapLoader loader;
 
     JsonMapLoaderTest() {
         UnitType mine = new UnitType(ContentId.of("test", "gold-mine"));
 
-        this.scout   = new UnitType(ContentId.of("test", "scout"));
-        this.gold    = new ResourceKind(ContentId.of("test", "gold"));
+        this.scout = new UnitType(ContentId.of("test", "scout"));
+        this.gold  = new ResourceKind(ContentId.of("test", "gold"));
+
         this.content = new ContentRegistry();
         this.loader  = new JsonMapLoader(this.content);
 

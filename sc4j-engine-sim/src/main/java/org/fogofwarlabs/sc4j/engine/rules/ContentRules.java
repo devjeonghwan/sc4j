@@ -115,13 +115,15 @@ public final class ContentRules {
 
     private final @NotNull TypeRegistry<Stat<?>> stats;
     private final @NotNull StatModifier<?> @NotNull [] @NotNull [] modifiers;
+
     private final @NotNull TypeRegistry<UnitType> unitTypes;
     private final @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers;
 
     private ContentRules(@NotNull TypeRegistry<Stat<?>> stats, @NotNull StatModifier<?> @NotNull [] @NotNull [] modifiers,
                          @NotNull TypeRegistry<UnitType> unitTypes, @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers) {
-        this.stats        = stats;
-        this.modifiers    = modifiers;
+        this.stats     = stats;
+        this.modifiers = modifiers;
+
         this.unitTypes    = unitTypes;
         this.damageLayers = damageLayers;
     }

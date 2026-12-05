@@ -80,15 +80,18 @@ public final class LauncherShell {
 
 
     private final @NotNull StackPane root;
+
     private final @NotNull StackPane contentArea;
     private final @NotNull StackPane screenArea;
     private final @NotNull ScrollPane screenScroll;
+
     private final @NotNull HBox navigation;
     private final @NotNull Map<@NotNull Section, @NotNull ToggleButton> navigationButtons;
     private final @NotNull Button accountButton;
+    private final @NotNull HBox appBar;
+
     private final @NotNull Label catalogStatus;
     private final @NotNull Label nodeStatus;
-    private final @NotNull HBox appBar;
 
     private @Nullable Pane menuLayer;
 
@@ -107,16 +110,19 @@ public final class LauncherShell {
         BorderPane frame = new BorderPane();
         Region fog = new Region();
 
-        this.root              = new StackPane(fog, frame);
-        this.contentArea       = new StackPane();
-        this.screenArea        = new StackPane();
-        this.screenScroll      = new ScrollPane(this.screenArea);
+        this.root = new StackPane(fog, frame);
+
+        this.contentArea  = new StackPane();
+        this.screenArea   = new StackPane();
+        this.screenScroll = new ScrollPane(this.screenArea);
+
         this.navigation        = new HBox();
         this.navigationButtons = new EnumMap<>(Section.class);
         this.accountButton     = ButtonUtils.createSmallButton("", ButtonRole.SECONDARY);
-        this.catalogStatus     = LabelUtils.createLabel("");
-        this.nodeStatus        = LabelUtils.createLabel("");
         this.appBar            = this.createAppBar(texts, imageScale, navigate, about, accountMenu);
+
+        this.catalogStatus = LabelUtils.createLabel("");
+        this.nodeStatus    = LabelUtils.createLabel("");
 
         this.menuLayer = null;
 

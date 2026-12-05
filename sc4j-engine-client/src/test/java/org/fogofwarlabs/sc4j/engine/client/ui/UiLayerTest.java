@@ -95,12 +95,14 @@ final class UiLayerTest {
         private final @NotNull List<Integer> activated;
         private final @NotNull List<Integer> changed;
         private final @NotNull List<Integer> hovered;
+
         private int cancelled;
 
         private Recorder(@NotNull UiLayer layer) {
             this.activated = new ArrayList<>();
             this.changed   = new ArrayList<>();
             this.hovered   = new ArrayList<>();
+
             this.cancelled = 0;
 
             layer.getController().bindAll()

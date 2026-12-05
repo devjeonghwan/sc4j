@@ -170,6 +170,7 @@ public final class ConsoleCommand {
     private final @NotNull List<@NotNull String> examples;
 
     private final @NotNull List<@NotNull Requirement> requirements;
+
     private final @NotNull Map<@NotNull String, @NotNull Handler> subcommands;
     private @Nullable Handler emptyHandler;
     private @Nullable Handler otherHandler;
@@ -193,6 +194,7 @@ public final class ConsoleCommand {
         this.examples     = new ArrayList<>();
 
         this.requirements = new ArrayList<>();
+
         this.subcommands  = new LinkedHashMap<>();
         this.emptyHandler = null;
         this.otherHandler = null;

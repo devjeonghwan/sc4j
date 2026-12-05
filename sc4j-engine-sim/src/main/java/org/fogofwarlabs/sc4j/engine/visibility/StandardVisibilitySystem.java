@@ -86,10 +86,11 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private @Nullable StatQuery<UnitType> statQuery;
     private @NotNull BooleanColumn cloaked;
     private @Nullable PlayerRelations relations;
+
     private @Nullable GridTopology cells;
     private @Nullable GameTerrain terrain;
-    private int wordCount;
 
+    private int wordCount;
     private long @NotNull [] visible;
     private long @NotNull [] explored;
     private long @NotNull [] detections;
@@ -97,6 +98,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private int @NotNull [] cellElevations;
     private int @NotNull [] firstWalkCells;
     private int @NotNull [] nextWalkCells;
+
     private int @NotNull [] elevationMarks;
     private int elevationMark;
 
@@ -113,10 +115,11 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.statQuery = null;
         this.cloaked   = CLOAKED.createColumn(1);
         this.relations = null;
-        this.cells     = null;
-        this.terrain   = null;
-        this.wordCount = 0;
 
+        this.cells   = null;
+        this.terrain = null;
+
+        this.wordCount  = 0;
         this.visible    = new long[0];
         this.explored   = new long[0];
         this.detections = new long[0];
@@ -124,6 +127,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.cellElevations = new int[0];
         this.firstWalkCells = new int[0];
         this.nextWalkCells  = new int[0];
+
         this.elevationMarks = new int[0];
         this.elevationMark  = 0;
 
@@ -168,10 +172,11 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.statQuery = new StatQuery<>(game);
         this.cloaked   = this.units.getColumn(CLOAKED);
         this.relations = game.getRelations();
-        this.cells     = topology;
-        this.terrain   = gameTerrain;
-        this.wordCount = PlayerSet.getWordCount(game.getPlayerCount());
 
+        this.cells   = topology;
+        this.terrain = gameTerrain;
+
+        this.wordCount  = PlayerSet.getWordCount(game.getPlayerCount());
         this.visible    = new long[cellCount * this.wordCount];
         this.explored   = new long[cellCount * this.wordCount];
         this.detections = new long[Math.multiplyExact(this.units.getCapacity() + 1, this.wordCount)];
@@ -179,6 +184,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.cellElevations = new int[cellCount];
         this.firstWalkCells = new int[cellCount];
         this.nextWalkCells  = new int[walkCells.getColumnCount() * walkCells.getRowCount()];
+
         this.elevationMarks = new int[cellCount];
         this.elevationMark  = 0;
 

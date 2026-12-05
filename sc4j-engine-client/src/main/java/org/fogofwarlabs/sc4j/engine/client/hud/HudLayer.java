@@ -45,6 +45,7 @@ public class HudLayer extends UiLayer {
 
 
     private final @NotNull HudTexts texts;
+
     private final @NotNull Panel queueRegion;
 
     private @Nullable HudPart consolePlate;
@@ -76,7 +77,8 @@ public class HudLayer extends UiLayer {
     public HudLayer(@NotNull Theme theme, @NotNull HudTexts texts) {
         super(NAME, theme, false);
 
-        this.texts       = texts;
+        this.texts = texts;
+
         this.queueRegion = new Panel();
 
         this.consolePlate     = null;

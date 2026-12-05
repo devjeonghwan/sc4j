@@ -27,13 +27,17 @@ public final class LauncherSettings {
                                                                                  true);
 
     private final @Nullable UiLanguage language;
+
     private final @Nullable String lastMod;
     private final @Nullable WindowState window;
+
     private final @Nullable String updateRepository;
     private final @Nullable String skippedVersion;
+
     private final boolean chatSoundMuted;
     private final @Nullable String translationPreset;
     private final @NotNull TranslationDevice translationDevice;
+
     private final boolean highPerformanceGpu;
 
     /**
@@ -52,14 +56,18 @@ public final class LauncherSettings {
     public LauncherSettings(@Nullable UiLanguage language, @Nullable String lastMod, @Nullable WindowState window, @Nullable String updateRepository,
                             @Nullable String skippedVersion, boolean chatSoundMuted, @Nullable String translationPreset,
                             @NotNull TranslationDevice translationDevice, boolean highPerformanceGpu) {
-        this.language           = language;
-        this.lastMod            = lastMod;
-        this.window             = window;
-        this.updateRepository   = updateRepository;
-        this.skippedVersion     = skippedVersion;
-        this.chatSoundMuted     = chatSoundMuted;
-        this.translationPreset  = translationPreset;
-        this.translationDevice  = translationDevice;
+        this.language = language;
+
+        this.lastMod = lastMod;
+        this.window  = window;
+
+        this.updateRepository = updateRepository;
+        this.skippedVersion   = skippedVersion;
+
+        this.chatSoundMuted    = chatSoundMuted;
+        this.translationPreset = translationPreset;
+        this.translationDevice = translationDevice;
+
         this.highPerformanceGpu = highPerformanceGpu;
     }
 

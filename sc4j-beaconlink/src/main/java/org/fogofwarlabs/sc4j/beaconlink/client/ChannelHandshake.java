@@ -25,8 +25,10 @@ import java.util.List;
  */
 final class ChannelHandshake implements RequestOwner {
     private final @NotNull BeaconLinkClient client;
+
     private final @NotNull IdentityKey peer;
     private final long peerConnection;
+
     private final long receiveNumber;
     private final @NotNull EphemeralKeyPair ephemeral;
 
@@ -38,6 +40,7 @@ final class ChannelHandshake implements RequestOwner {
     private long nextOfferMillis;
     private long offerSentMillis;
     private boolean delivered;
+
     private @Nullable ChannelAnswer answer;
     private final long awaitEndMillis;
 
@@ -57,11 +60,13 @@ final class ChannelHandshake implements RequestOwner {
      */
     ChannelHandshake(@NotNull BeaconLinkClient client, @NotNull IdentityKey peer, long peerConnection, long receiveNumber,
                      @NotNull EphemeralKeyPair ephemeral, long nowMillis) {
-        this.client         = client;
+        this.client = client;
+
         this.peer           = peer;
         this.peerConnection = peerConnection;
-        this.receiveNumber  = receiveNumber;
-        this.ephemeral      = ephemeral;
+
+        this.receiveNumber = receiveNumber;
+        this.ephemeral     = ephemeral;
 
         this.roomNumber   = ChannelOffer.NO_ROOM;
         this.joinIdentity = null;
@@ -71,8 +76,9 @@ final class ChannelHandshake implements RequestOwner {
         this.nextOfferMillis = nowMillis;
         this.offerSentMillis = nowMillis;
         this.delivered       = false;
-        this.answer          = null;
-        this.awaitEndMillis  = nowMillis + PeerChannel.HANDSHAKE_RESEND_MILLIS * (PeerChannel.HANDSHAKE_ATTEMPTS + 1);
+
+        this.answer         = null;
+        this.awaitEndMillis = nowMillis + PeerChannel.HANDSHAKE_RESEND_MILLIS * (PeerChannel.HANDSHAKE_ATTEMPTS + 1);
 
         this.remoteCandidateCount = 0;
         this.mappedCandidateSent  = false;

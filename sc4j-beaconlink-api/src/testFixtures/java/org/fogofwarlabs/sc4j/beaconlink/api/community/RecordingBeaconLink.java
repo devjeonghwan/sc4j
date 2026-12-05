@@ -286,9 +286,11 @@ public final class RecordingBeaconLink implements BeaconLink {
     private final @NotNull CommunitySession community;
     private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
     private final @Nullable InetSocketAddress observedAddress;
+
     private final @Nullable String accountName;
 
     private final @NotNull List<@NotNull String> displayNames;
+
     private @Nullable LinkFailure failure;
 
     /**
@@ -304,10 +306,12 @@ public final class RecordingBeaconLink implements BeaconLink {
         this.community       = community;
         this.rooms           = List.copyOf(rooms);
         this.observedAddress = observedAddress;
-        this.accountName     = accountName;
+
+        this.accountName = accountName;
 
         this.displayNames = new ArrayList<>();
-        this.failure      = null;
+
+        this.failure = null;
     }
 
     /**

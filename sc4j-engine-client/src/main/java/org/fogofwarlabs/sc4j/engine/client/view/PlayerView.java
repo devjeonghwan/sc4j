@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class PlayerView {
     private final @NotNull Player player;
+
     private final @Nullable Faction faction;
     private final int team;
     private final @NotNull ControllerKind controllerKind;
@@ -32,7 +33,8 @@ public final class PlayerView {
      */
     public PlayerView(@NotNull Player player, @Nullable Faction faction, int team, @NotNull ControllerKind controllerKind,
                       int colorIndex, int color) {
-        this.player         = player;
+        this.player = player;
+
         this.faction        = faction;
         this.team           = team;
         this.controllerKind = controllerKind;

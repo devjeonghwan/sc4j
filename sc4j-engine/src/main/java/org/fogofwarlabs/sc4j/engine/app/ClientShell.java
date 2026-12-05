@@ -104,13 +104,15 @@ public final class ClientShell implements HostApplication {
     private final @NotNull ClientHost host;
     private final @NotNull ClientDisplay display;
     private final @NotNull WindowInput input;
+
     private final @NotNull SceneClient client;
 
     private ClientShell(@NotNull ClientHost host, @NotNull ClientDisplay display, @NotNull WindowInput input, @NotNull SceneClient client) {
         this.host    = host;
         this.display = display;
         this.input   = input;
-        this.client  = client;
+
+        this.client = client;
     }
 
     /**

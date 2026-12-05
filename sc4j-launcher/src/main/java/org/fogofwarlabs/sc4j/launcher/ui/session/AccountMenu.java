@@ -59,10 +59,12 @@ public final class AccountMenu {
      */
     private final class FriendsPanel {
         private final @NotNull ModalDialog dialog;
+
         private final @NotNull ListView<FriendView> list;
         private final @NotNull Button whisper;
         private final @NotNull Button ignore;
         private final @NotNull Button remove;
+
         private final @NotNull TextField added;
 
         /**
@@ -75,12 +77,14 @@ public final class AccountMenu {
             Button add = ButtonUtils.createButton(texts.get("session.friends.add"), ButtonRole.SECONDARY);
             Button close = ButtonUtils.createButton(texts.get("session.close"), ButtonRole.SECONDARY);
 
-            this.dialog  = new ModalDialog(texts.get("session.friends.title"), ModalDialog.Height.TALL);
+            this.dialog = new ModalDialog(texts.get("session.friends.title"), ModalDialog.Height.TALL);
+
             this.list    = ListViewUtils.createSunkenListView(ListItemSize.COMPACT);
             this.whisper = ButtonUtils.createButton(texts.get("session.friends.whisper"), ButtonRole.SECONDARY);
             this.ignore  = ButtonUtils.createButton(texts.get("session.friends.ignore"), ButtonRole.SECONDARY);
             this.remove  = ButtonUtils.createButton(texts.get("session.friends.remove"), ButtonRole.SECONDARY);
-            this.added   = new TextField();
+
+            this.added = new TextField();
 
             // The code wraps between its groups; Copy takes it whole.
             code.setMaxWidth(Double.MAX_VALUE);

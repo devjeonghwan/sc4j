@@ -76,9 +76,11 @@ public final class ChannelOffer extends ChannelSignal {
 
     private final long receiveNumber;
     private final byte @NotNull [] ephemeralKey;
+
     private final long roomNumber;
     private final @Nullable ModFingerprint identity;
     private final byte @Nullable [] proof;
+
     private final @NotNull List<@NotNull InetSocketAddress> candidates;
 
     /**
@@ -140,10 +142,12 @@ public final class ChannelOffer extends ChannelSignal {
 
         this.receiveNumber = receiveNumber;
         this.ephemeralKey  = copyEphemeralKey(ephemeralKey);
-        this.roomNumber    = roomNumber;
-        this.identity      = identity;
-        this.proof         = proof == null ? null : proof.clone();
-        this.candidates    = copyCandidates(candidates);
+
+        this.roomNumber = roomNumber;
+        this.identity   = identity;
+        this.proof      = proof == null ? null : proof.clone();
+
+        this.candidates = copyCandidates(candidates);
     }
 
     /**

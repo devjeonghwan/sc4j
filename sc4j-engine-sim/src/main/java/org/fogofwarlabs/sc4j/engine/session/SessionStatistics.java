@@ -17,6 +17,7 @@ public final class SessionStatistics {
 
     private final int tick;
     private final int confirmedTick;
+
     private final int inputDelay;
     private final @NotNull InputMode inputMode;
 
@@ -49,8 +50,9 @@ public final class SessionStatistics {
                              long captureNanos, long restoreNanos, long simulationNanos) {
         this.tick          = tick;
         this.confirmedTick = confirmedTick;
-        this.inputDelay    = inputDelay;
-        this.inputMode     = inputMode;
+
+        this.inputDelay = inputDelay;
+        this.inputMode  = inputMode;
 
         this.rollbackCount      = rollbackCount;
         this.resimulatedTicks   = resimulatedTicks;

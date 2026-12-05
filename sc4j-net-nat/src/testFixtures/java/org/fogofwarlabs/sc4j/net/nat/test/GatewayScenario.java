@@ -131,6 +131,7 @@ public final class GatewayScenario implements Closeable {
     private volatile int maximumLifetimeSeconds;
 
     private volatile int datagramCount;
+
     private volatile boolean closed;
 
     private GatewayScenario(@NotNull InetAddress externalAddress) throws IOException {
@@ -148,7 +149,8 @@ public final class GatewayScenario implements Closeable {
         this.maximumLifetimeSeconds = Integer.MAX_VALUE;
 
         this.datagramCount = 0;
-        this.closed        = false;
+
+        this.closed = false;
 
         this.socket.setSoTimeout(RECEIVE_TIMEOUT_MILLIS);
     }

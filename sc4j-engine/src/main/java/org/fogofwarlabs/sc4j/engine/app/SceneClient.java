@@ -203,31 +203,37 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
+
     private final @NotNull ClientDisplay display;
+    private final boolean ownsDisplay;
+
     private final @NotNull GraphicsDevice device;
     private final @NotNull Canvas canvas;
     private final @NotNull AudioMixer audio;
     private final @NotNull CursorSurface cursor;
     private final @NotNull TextInputMethod inputMethod;
 
-    private final boolean ownsDisplay;
-
-    private final @NotNull MusicPlaylist music;
     private final @NotNull UiLayerStack layers;
     private final @NotNull SceneSwitcher<SceneClient, Canvas, ClientScene> scenes;
+
     private final @NotNull DoublePressDetector doublePresses;
     private final @NotNull List<@NotNull InputHandler> inputHandlers;
+
+    private final @NotNull MusicPlaylist music;
     private final @NotNull SettingVolume soundVolume;
     private final @NotNull SettingVolume musicVolume;
     private final @NotNull Map<@NotNull AudioBus, @NotNull BusVolume> volumes;
+
     private final SettingValues.@NotNull Listener settingsListener;
 
     private @NotNull LongSupplier inputClock;
     private long time;
+
     private @NotNull DisplayScale displayScale;
     private @Nullable UiSurface surface;
     private int width;
     private int height;
+
     private boolean frameSkipped;
     private boolean quitRequested;
 
@@ -274,34 +280,40 @@ public final class SceneClient implements AutoCloseable {
     private SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request,
                         @NotNull ClientDisplay display, boolean ownsDisplay,
                         @NotNull GraphicsDevice device, @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
-        this.platform    = platform;
-        this.run         = run;
-        this.request     = request;
+        this.platform = platform;
+        this.run      = run;
+        this.request  = request;
+
         this.display     = display;
+        this.ownsDisplay = ownsDisplay;
+
         this.device      = device;
         this.canvas      = canvas;
         this.audio       = audio;
         this.cursor      = cursor;
         this.inputMethod = display.getWindow().getTextInputMethod();
 
-        this.ownsDisplay = ownsDisplay;
+        this.layers = new UiLayerStack();
+        this.scenes = new SceneSwitcher<>(this, new SwitchLog(), this.layers.getPointerCapture());
 
-        this.music            = new MusicPlaylist(audio);
-        this.layers           = new UiLayerStack();
-        this.scenes           = new SceneSwitcher<>(this, new SwitchLog(), this.layers.getPointerCapture());
-        this.doublePresses    = new DoublePressDetector();
-        this.inputHandlers    = new CopyOnWriteArrayList<>();
-        this.soundVolume      = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
-        this.musicVolume      = new SettingVolume(run.getContext().getSettings(), EngineSettings.MUSIC_VOLUME);
-        this.volumes          = new LinkedHashMap<>();
+        this.doublePresses = new DoublePressDetector();
+        this.inputHandlers = new CopyOnWriteArrayList<>();
+
+        this.music       = new MusicPlaylist(audio);
+        this.soundVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
+        this.musicVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.MUSIC_VOLUME);
+        this.volumes     = new LinkedHashMap<>();
+
         this.settingsListener = this::applySetting;
 
-        this.inputClock    = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
-        this.time          = 0;
-        this.displayScale  = DisplayScale.ONE;
-        this.surface       = null;
-        this.width         = canvas.getWidth();
-        this.height        = canvas.getHeight();
+        this.inputClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
+        this.time       = 0;
+
+        this.displayScale = DisplayScale.ONE;
+        this.surface      = null;
+        this.width        = canvas.getWidth();
+        this.height       = canvas.getHeight();
+
         this.frameSkipped  = false;
         this.quitRequested = false;
 

@@ -23,13 +23,17 @@ public final class ScrollModel {
 
     private int minimum;
     private int maximum;
+
     private int value;
+
     private int page;
 
     private @NotNull ScrollPart heldPart;
     private boolean pointerOver;
+
     private boolean dragging;
     private int dragOffset;
+
     private int countdown;
 
     /**
@@ -38,14 +42,18 @@ public final class ScrollModel {
     public ScrollModel() {
         this.minimum = 0;
         this.maximum = 0;
-        this.value   = 0;
-        this.page    = 1;
+
+        this.value = 0;
+
+        this.page = 1;
 
         this.heldPart    = ScrollPart.NONE;
         this.pointerOver = false;
-        this.dragging    = false;
-        this.dragOffset  = 0;
-        this.countdown   = 0;
+
+        this.dragging   = false;
+        this.dragOffset = 0;
+
+        this.countdown = 0;
     }
 
     /**

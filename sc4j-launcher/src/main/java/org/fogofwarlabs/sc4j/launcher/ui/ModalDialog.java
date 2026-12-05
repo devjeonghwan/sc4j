@@ -119,10 +119,13 @@ public final class ModalDialog {
 
     private final @NotNull VBox body;
     private final @NotNull Label message;
+
     private final @NotNull Label progressText;
     private final @NotNull ProgressBar progress;
     private final @NotNull VBox progressRow;
+
     private final @NotNull HBox footer;
+
     private final @NotNull StackPane root;
 
     /**
@@ -162,13 +165,16 @@ public final class ModalDialog {
      * @param height the height
      */
     public ModalDialog(@NotNull String title, @NotNull Width width, @NotNull Height height) {
-        this.body         = PanelUtils.createPanelBody();
-        this.message      = LabelUtils.createParagraph("", "field-message");
+        this.body    = PanelUtils.createPanelBody();
+        this.message = LabelUtils.createParagraph("", "field-message");
+
         this.progressText = LabelUtils.createLabel("", "text-caption");
         this.progress     = new ProgressBar(0);
         this.progressRow  = LayoutUtils.createColumn(Spacing.XS, this.progressText, this.progress);
-        this.footer       = PanelUtils.createPanelFooter();
-        this.root         = new StackPane();
+
+        this.footer = PanelUtils.createPanelFooter();
+
+        this.root = new StackPane();
 
         this.progress.setMaxWidth(Double.MAX_VALUE);
         this.body.getChildren().addAll(this.message, this.progressRow);

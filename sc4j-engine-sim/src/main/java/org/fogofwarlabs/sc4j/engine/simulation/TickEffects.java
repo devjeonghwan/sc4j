@@ -91,6 +91,7 @@ public final class TickEffects {
     private boolean presenting;
 
     private int confirmedTicks;
+
     private int playedCount;
     private int skippedCount;
     private int cancelledCount;
@@ -107,6 +108,7 @@ public final class TickEffects {
         this.presenting = true;
 
         this.confirmedTicks = 0;
+
         this.playedCount    = 0;
         this.skippedCount   = 0;
         this.cancelledCount = 0;

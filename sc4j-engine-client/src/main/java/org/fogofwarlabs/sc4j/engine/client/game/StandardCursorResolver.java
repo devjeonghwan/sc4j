@@ -25,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class StandardCursorResolver implements CursorResolver {
     private final @NotNull GameView view;
+
     private final @NotNull ScreenPointer pointer;
     private final @NotNull CameraDriver cameraDriver;
     private final @NotNull ScreenSelection selection;
@@ -46,7 +47,8 @@ public final class StandardCursorResolver implements CursorResolver {
     public StandardCursorResolver(@NotNull GameView view, @NotNull ScreenPointer pointer, @NotNull CameraDriver cameraDriver,
                                   @NotNull ScreenSelection selection, @NotNull HudLayer hud, @NotNull PlacementLayer placement,
                                   @NotNull CommandIssuer issuer) {
-        this.view         = view;
+        this.view = view;
+
         this.pointer      = pointer;
         this.cameraDriver = cameraDriver;
         this.selection    = selection;

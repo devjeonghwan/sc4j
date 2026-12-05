@@ -96,6 +96,7 @@ public final class Game implements SnapshotSubject {
      */
     private static final class PoolColumns implements ColumnRegistrar {
         private final @NotNull ContentDefinition content;
+
         private final @NotNull List<@NotNull EntityKind<?>> kinds;
         private final @NotNull List<@NotNull List<@NotNull ColumnKey<?>>> columns;
 
@@ -106,6 +107,7 @@ public final class Game implements SnapshotSubject {
          */
         PoolColumns(@NotNull GameDefinition definition) {
             this.content = definition.getContentDefinition();
+
             this.kinds   = definition.getEntityKinds();
             this.columns = new ArrayList<>(this.kinds.size());
 
@@ -235,10 +237,13 @@ public final class Game implements SnapshotSubject {
 
     private final @NotNull DeterministicRandom random;
     private final @NotNull GameClock clock;
+
     private final @NotNull GameContent content;
+
     private final @NotNull List<@NotNull Player> players;
     private final @Nullable PlayerSlot @NotNull [] playerSlots;
     private final @NotNull PlayerRelations relations;
+
     private @Nullable MapModel map;
     private @Nullable GameTerrain terrain;
     private final @NotNull UnitBounds unitBounds;
@@ -251,6 +256,7 @@ public final class Game implements SnapshotSubject {
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
     private final @NotNull LocalStateRebuilder @NotNull [] localStateRebuilders;
+
     private final @NotNull HookTable hooks;
     private final @NotNull GameOutcome outcome;
     private final @NotNull UnitLifecycle unitLifecycle;
@@ -269,7 +275,8 @@ public final class Game implements SnapshotSubject {
         this.random = definition.getRandomFactory().create(setup.getSeed());
         this.clock  = new GameClock();
 
-        this.content     = GameContent.create(definition.getContentDefinition(), setup.getPlayerCount());
+        this.content = GameContent.create(definition.getContentDefinition(), setup.getPlayerCount());
+
         this.players     = createPlayers(setup.getPlayerCount());
         this.playerSlots = new PlayerSlot[this.players.size()];
 

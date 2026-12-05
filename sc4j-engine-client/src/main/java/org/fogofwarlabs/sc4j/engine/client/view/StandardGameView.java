@@ -196,8 +196,9 @@ public final class StandardGameView implements GameView {
 
 
     private final @NotNull Game game;
-    private final @Nullable Player localPlayer;
     private final @NotNull GameTerrain terrain;
+
+    private final @Nullable Player localPlayer;
     private final @NotNull List<@NotNull ResourceKind> resourceKinds;
 
     private final @NotNull List<@NotNull Player> players;
@@ -210,14 +211,18 @@ public final class StandardGameView implements GameView {
     private final @NotNull UnitList foundUnits;
 
     private @Nullable StandardUnitView @NotNull [] unitViews;
+
     private final @NotNull List<@NotNull Unit> units;
     private final @NotNull List<@NotNull Unit> unitList;
+
     private final @NotNull List<@NotNull Unit> dyingUnits;
     private final @NotNull List<@NotNull Unit> dyingUnitList;
 
     private final @Nullable MotionState projectileMotion;
     private final @Nullable VisualState projectileVisuals;
+
     private @Nullable StandardProjectileView @NotNull [] projectileViews;
+
     private final @NotNull List<@NotNull ProjectileView> projectiles;
     private final @NotNull List<@NotNull ProjectileView> projectileList;
 
@@ -226,9 +231,10 @@ public final class StandardGameView implements GameView {
         int unitCapacity = game.getPool(Unit.KIND).getCapacity();
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
 
-        this.game          = game;
+        this.game    = game;
+        this.terrain = game.getTerrain();
+
         this.localPlayer   = builder.localPlayer;
-        this.terrain       = game.getTerrain();
         this.resourceKinds = builder.resourceKinds;
 
         this.players     = createPlayers(game);
@@ -240,17 +246,21 @@ public final class StandardGameView implements GameView {
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.foundUnits   = new UnitList(unitCapacity + 1);
 
-        this.unitViews     = new StandardUnitView[unitCapacity + 1];
-        this.units         = new ArrayList<>();
-        this.unitList      = Collections.unmodifiableList(this.units);
+        this.unitViews = new StandardUnitView[unitCapacity + 1];
+
+        this.units    = new ArrayList<>();
+        this.unitList = Collections.unmodifiableList(this.units);
+
         this.dyingUnits    = new ArrayList<>();
         this.dyingUnitList = Collections.unmodifiableList(this.dyingUnits);
 
         this.projectileMotion  = game.getSystem(ProjectileSystem.KEY).getMotionState();
         this.projectileVisuals = animation != null ? animation.findVisuals(Projectile.KIND) : null;
-        this.projectileViews   = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
-        this.projectiles       = new ArrayList<>();
-        this.projectileList    = Collections.unmodifiableList(this.projectiles);
+
+        this.projectileViews = new StandardProjectileView[game.getPool(Projectile.KIND).getCapacity() + 1];
+
+        this.projectiles    = new ArrayList<>();
+        this.projectileList = Collections.unmodifiableList(this.projectiles);
     }
 
     /**

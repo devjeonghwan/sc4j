@@ -127,17 +127,20 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private final @NotNull SecureRandom keyRandom;
 
     private final @NotNull IdentityKeyPair keyPair;
+    private final @NotNull PlayerStamp stamp;
     private final long connection;
     private final long connectionStartMillis;
     private final @NotNull LinkParticipant participant;
+
     private final @NotNull ParticipantIdentity identity;
     private final @NotNull ModFingerprint fingerprint;
     private final @NotNull TopicKey topic;
-    private final @NotNull PlayerStamp stamp;
 
     private final @NotNull DatagramEndpoint endpoint;
-    private final @Nullable ClientSetup setup;
     private final @NotNull ByteBuffer receiveBuffer;
+
+    private final @Nullable ClientSetup setup;
+
     private final @NotNull CoordinateEstimator coordinates;
 
     private final @NotNull NodeRequests requests;
@@ -151,6 +154,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private @Nullable ClientCommunity community;
 
     private int droppedCount;
+
     private boolean signedOut;
     private boolean closed;
 
@@ -187,18 +191,21 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         this.keyRandom     = new SecureRandom();
 
         this.keyPair               = keyPair;
+        this.stamp                 = stamp;
         this.connection            = connection;
         this.connectionStartMillis = clock.getEpochMillis();
         this.participant           = LinkParticipant.of(LinkPlayer.of(keyPair.getPublicKey().getBytes()), connection);
-        this.identity              = identity;
-        this.fingerprint           = createFingerprint(identity);
-        this.topic                 = TopicKey.of(TopicKind.MOD, identity.getId());
-        this.stamp                 = stamp;
+
+        this.identity    = identity;
+        this.fingerprint = createFingerprint(identity);
+        this.topic       = TopicKey.of(TopicKind.MOD, identity.getId());
 
         this.endpoint      = endpoint;
-        this.setup         = setup;
         this.receiveBuffer = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
-        this.coordinates   = new CoordinateEstimator(random);
+
+        this.setup = setup;
+
+        this.coordinates = new CoordinateEstimator(random);
 
         this.requests     = new NodeRequests(this, keyPair, random);
         this.nodes        = new NodeSessions(this, knownNodes, clock.getEpochMillis());
@@ -211,8 +218,9 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         this.community = null;
 
         this.droppedCount = 0;
-        this.signedOut    = false;
-        this.closed       = false;
+
+        this.signedOut = false;
+        this.closed    = false;
 
         LOGGER.info("BEACON.LINK: session {0} opened with {1} nodes at {2}", this.participant, this.nodes.getAll().size(), this.getLocalAddress());
     }

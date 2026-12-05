@@ -51,6 +51,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
 
     private final @NotNull UnitDrawOrder order;
     private final @NotNull UnitLayer footprints;
+
     private final @NotNull TeamColorTextures textures;
 
     /**
@@ -67,7 +68,8 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
 
         this.order      = new UnitDrawOrder();
         this.footprints = new UnitLayer(canvas, view);
-        this.textures   = new TeamColorTextures(canvas);
+
+        this.textures = new TeamColorTextures(canvas);
     }
 
     /**

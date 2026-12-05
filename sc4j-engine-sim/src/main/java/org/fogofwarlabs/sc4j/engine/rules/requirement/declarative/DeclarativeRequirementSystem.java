@@ -26,6 +26,7 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
 
     private @Nullable ContentDefinition definition;
     private @Nullable RequirementContext context;
+
     private @NotNull RequirementAction<?> @NotNull [] actions;
     private @Nullable Requirement @NotNull [] @NotNull [] resolved;
 
@@ -39,8 +40,9 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
 
         this.definition = null;
         this.context    = null;
-        this.actions    = new RequirementAction<?>[0];
-        this.resolved   = new Requirement[0][];
+
+        this.actions  = new RequirementAction<?>[0];
+        this.resolved = new Requirement[0][];
     }
 
     /**
@@ -64,8 +66,9 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
 
         this.definition = content;
         this.context    = new RequirementContext(game.getContent());
-        this.actions    = declared.toArray(new RequirementAction<?>[0]);
-        this.resolved   = byAction;
+
+        this.actions  = declared.toArray(new RequirementAction<?>[0]);
+        this.resolved = byAction;
     }
 
     /**

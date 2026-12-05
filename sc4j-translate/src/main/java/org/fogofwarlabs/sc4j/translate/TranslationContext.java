@@ -155,13 +155,15 @@ public final class TranslationContext {
     private final @NotNull String textKind;
     private final @NotNull String description;
     private final @NotNull List<@NotNull GlossaryEntry> glossary;
+
     private final @NotNull String id;
 
     private TranslationContext(@NotNull String textKind, @NotNull String description, @NotNull List<@NotNull GlossaryEntry> glossary) {
         this.textKind    = textKind;
         this.description = description;
         this.glossary    = glossary;
-        this.id          = computeId(textKind, description, glossary);
+
+        this.id = computeId(textKind, description, glossary);
     }
 
     /**

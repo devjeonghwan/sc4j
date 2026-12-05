@@ -42,6 +42,7 @@ public final class RoundTripEstimator {
     private boolean measured;
     private double roundTripMillis;
     private double variationMillis;
+
     private long measuredTimeoutMillis;
     private long timeoutMillis;
 
@@ -63,9 +64,10 @@ public final class RoundTripEstimator {
         this.minimumTimeoutMillis = minimumTimeoutMillis;
         this.maximumTimeoutMillis = maximumTimeoutMillis;
 
-        this.measured              = false;
-        this.roundTripMillis       = 0.0;
-        this.variationMillis       = 0.0;
+        this.measured        = false;
+        this.roundTripMillis = 0.0;
+        this.variationMillis = 0.0;
+
         this.measuredTimeoutMillis = initialTimeoutMillis;
         this.timeoutMillis         = initialTimeoutMillis;
     }

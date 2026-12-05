@@ -54,6 +54,7 @@ final class StatModifierTest {
     private final @NotNull UpgradeType plating;
     private final @NotNull UpgradeType blades;
     private final @NotNull TechType optics;
+
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType scout;
     private final @NotNull WeaponType sword;
@@ -65,6 +66,7 @@ final class StatModifierTest {
         this.plating = new UpgradeType(ContentId.of("test", "plating"));
         this.blades  = new UpgradeType(ContentId.of("test", "blades"));
         this.optics  = new TechType(ContentId.of("test", "optics"));
+
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
         this.scout   = new UnitType(ContentId.of("test", "scout"));
         this.sword   = new WeaponType(ContentId.of("test", "sword"));

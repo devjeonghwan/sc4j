@@ -36,12 +36,15 @@ public final class LauncherTranslation implements Translator, Closeable {
 
     private final @NotNull TranslationFiles files;
     private final @NotNull List<@NotNull TranslationPreset> presets;
+
     private final @NotNull Map<@NotNull String, @NotNull PresetInstallation> installations;
     private final @NotNull Map<@NotNull String, @NotNull PresetDownload> downloads;
 
     private @Nullable String chosenPreset;
     private @NotNull TranslationDevice device;
+
     private volatile @Nullable TranslationService service;
+
     private boolean closed;
 
     /**
@@ -51,15 +54,18 @@ public final class LauncherTranslation implements Translator, Closeable {
      * @param presets the presets offered for download
      */
     public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets) {
-        this.files         = files;
-        this.presets       = List.copyOf(presets);
+        this.files   = files;
+        this.presets = List.copyOf(presets);
+
         this.installations = new LinkedHashMap<>();
         this.downloads     = new ConcurrentHashMap<>();
 
         this.chosenPreset = null;
         this.device       = TranslationDevice.AUTOMATIC;
-        this.service      = null;
-        this.closed       = false;
+
+        this.service = null;
+
+        this.closed = false;
 
         for (TranslationPreset preset : this.presets) {
             this.installations.put(preset.getId(), new PresetInstallation(preset, files.getPresetDirectory(preset.getId())));

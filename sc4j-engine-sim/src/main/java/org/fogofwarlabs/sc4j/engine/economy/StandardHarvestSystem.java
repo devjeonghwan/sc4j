@@ -125,6 +125,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     private @Nullable IntColumn gatherAmounts;
     private @Nullable IntColumn gatherTimes;
     private @Nullable IntColumn workerGatherAmounts;
+
     private @Nullable IntColumn tags;
     private @Nullable IntColumn acceptedResources;
     private int tagWordCount;
@@ -160,11 +161,12 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         this.gatherAmounts       = null;
         this.gatherTimes         = null;
         this.workerGatherAmounts = null;
-        this.tags                = null;
-        this.acceptedResources   = null;
-        this.tagWordCount        = 0;
-        this.resourceWordCount   = 0;
-        this.depotTagIndex       = TypeRegistry.NO_INDEX;
+
+        this.tags              = null;
+        this.acceptedResources = null;
+        this.tagWordCount      = 0;
+        this.resourceWordCount = 0;
+        this.depotTagIndex     = TypeRegistry.NO_INDEX;
 
         this.resourceKindColumn   = null;
         this.resourceAmounts      = null;
@@ -214,11 +216,12 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         this.gatherAmounts       = kindTable.getColumn(ResourceKindProperties.GATHER_AMOUNT);
         this.gatherTimes         = kindTable.getColumn(ResourceKindProperties.GATHER_TIME);
         this.workerGatherAmounts = unitTable.getColumn(UnitProperties.GATHER_AMOUNTS);
-        this.tags                = unitTable.getColumn(UnitProperties.TAGS);
-        this.acceptedResources   = unitTable.getColumn(UnitProperties.ACCEPTED_RESOURCES);
-        this.tagWordCount        = UnitProperties.TAGS.getWidth(game.getContent().getDefinition());
-        this.resourceWordCount   = UnitProperties.ACCEPTED_RESOURCES.getWidth(game.getContent().getDefinition());
-        this.depotTagIndex       = game.getContent().getDefinition().getTypes(UnitTag.KIND).indexOf(UnitTag.RESOURCE_DEPOT);
+
+        this.tags              = unitTable.getColumn(UnitProperties.TAGS);
+        this.acceptedResources = unitTable.getColumn(UnitProperties.ACCEPTED_RESOURCES);
+        this.tagWordCount      = UnitProperties.TAGS.getWidth(game.getContent().getDefinition());
+        this.resourceWordCount = UnitProperties.ACCEPTED_RESOURCES.getWidth(game.getContent().getDefinition());
+        this.depotTagIndex     = game.getContent().getDefinition().getTypes(UnitTag.KIND).indexOf(UnitTag.RESOURCE_DEPOT);
 
         this.resourceKindColumn   = pool.getColumn(RESOURCE_KIND);
         this.resourceAmounts      = pool.getColumn(RESOURCE_AMOUNT);

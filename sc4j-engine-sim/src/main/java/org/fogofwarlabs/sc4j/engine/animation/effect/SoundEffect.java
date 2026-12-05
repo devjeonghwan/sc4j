@@ -9,14 +9,14 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holds one sound a tick raised, as a {@link SoundEffectListener} hands it to the {@link SoundPlayer}: the entity whose animation made it, its
  * sound type, the world position its source had and the values the game took when it raised it ({@link SoundEffects#getValues}), such as a voice
- * or a volume choice that depends on the state of that tick.
+ * or a volume choice that depends on the state of that tick. A sound without a source has no entity, only the position the game played it at.
  * <p>
  * The player gets the sound at the play step of the tick effect journal, possibly after later ticks: the position and the values are those of
  * the sound's tick, while the source entity may by then be freed and its slot taken by another entity, whose state a player that reads the
  * source sees. The values are the object the game took, or none: the player reads them as the game's own type ({@link #findValues}).
  */
 public final class SoundEffect {
-    private final @NotNull Entity source;
+    private final @Nullable Entity source;
     private final @NotNull SoundType sound;
 
     private final int x;
@@ -27,13 +27,13 @@ public final class SoundEffect {
     /**
      * Creates a {@link SoundEffect} instance.
      *
-     * @param source the entity whose animation made the sound
+     * @param source the entity whose animation made the sound, or {@code null} for a sound without a source
      * @param sound  the sound type
-     * @param x      the world x of the sound in world units: the position its source had, {@code 0} for a source without position
-     * @param y      the world y of the sound in world units: the position its source had, {@code 0} for a source without position
+     * @param x      the world x of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
+     * @param y      the world y of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
      * @param values the values the game took when it raised the sound, or {@code null} for none
      */
-    public SoundEffect(@NotNull Entity source, @NotNull SoundType sound, int x, int y, @Nullable Object values) {
+    public SoundEffect(@Nullable Entity source, @NotNull SoundType sound, int x, int y, @Nullable Object values) {
         this.source = source;
         this.sound  = sound;
 
@@ -44,9 +44,9 @@ public final class SoundEffect {
     }
 
     /**
-     * @return the entity whose animation made the sound
+     * @return the entity whose animation made the sound, or {@code null} for a sound without a source
      */
-    public @NotNull Entity getSource() {
+    public @Nullable Entity getSource() {
         return this.source;
     }
 
@@ -58,14 +58,14 @@ public final class SoundEffect {
     }
 
     /**
-     * @return the world x of the sound in world units: the position its source had when it raised the sound, {@code 0} for a source without position
+     * @return the world x of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
      */
     public int getX() {
         return this.x;
     }
 
     /**
-     * @return the world y of the sound in world units: the position its source had when it raised the sound, {@code 0} for a source without position
+     * @return the world y of the sound in world units: where its source was or the game played it, {@code 0} for a source without position
      */
     public int getY() {
         return this.y;
@@ -102,10 +102,12 @@ public final class SoundEffect {
 
 
     /**
-     * @return the sound type, the source and the position, for diagnostics
+     * @return the sound type, the source if it has one and the position, for diagnostics
      */
     @Override
     public @NotNull String toString() {
-        return "SoundEffect[" + this.sound + " of " + this.source + " at " + this.x + ", " + this.y + "]";
+        String origin = this.source != null ? " of " + this.source : " without source";
+
+        return "SoundEffect[" + this.sound + origin + " at " + this.x + ", " + this.y + "]";
     }
 }

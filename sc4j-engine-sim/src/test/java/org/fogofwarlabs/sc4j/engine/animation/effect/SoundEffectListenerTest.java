@@ -18,7 +18,9 @@ import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -26,14 +28,16 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Tests the sound effect listener: it submits each sound of a tick with its source entity and its occurrence to the simulation's effect journal,
- * which plays it once also when a restore runs the tick again and plays equal sounds of one source in one tick each, hands the player the values
- * taken when the sound was raised, submits the sounds of a setup tick for the next play step, clears the sounds after each tick and on a
- * restore, takes the sound effects a game without animation system registers as its system, refuses a game whose sound effects system is
- * not its animation sound service, and plays no sound of a tick the client does not present.
+ * which plays it once also when a restore runs the tick again and plays equal sounds of one source, or equal sounds without a source, in one
+ * tick each, hands the player the values taken when the sound was raised, submits the sounds of a setup tick for the next play step, clears the
+ * sounds after each tick and on a restore, takes the sound effects a game without animation system registers as its system, refuses a game
+ * whose sound effects system is not its animation sound service, and plays no sound of a tick the client does not present.
  */
 final class SoundEffectListenerTest {
     private static final int CALL_STACK_CAPACITY = 1;
@@ -42,6 +46,7 @@ final class SoundEffectListenerTest {
     private static final int UNIT_Y = 20;
     private static final int MOVED_X = 30;
     private static final int WAIT_TICKS = 5;
+    private static final int POSITION_CLICKS = 2;
     private static final @NotNull SoundType CLICK = new SoundType(ContentId.of("test", "click"));
     private static final @NotNull String CLICK_AT_UNIT = "click " + UNIT_X + " " + UNIT_Y;
 
@@ -78,6 +83,66 @@ final class SoundEffectListenerTest {
         @Override
         public void run(@NotNull Game game) {
             game.getSystem(SoundEffects.KEY).playSound(this, CLICK);
+        }
+    }
+
+    /**
+     * Plays equal clicks without a source entity at one position in every tick, as the sound effects a game registers as its system do for a
+     * sound at a map position.
+     */
+    private static final class PositionSounds implements SoundEffects, TickPhase {
+        private int count;
+
+        private PositionSounds() {
+            this.count = 0;
+        }
+
+        @Override
+        public int getCount() {
+            return this.count;
+        }
+
+        @Override
+        public @Nullable Entity getSource(int index) {
+            Objects.checkIndex(index, this.count);
+
+            return null;
+        }
+
+        @Override
+        public @NotNull SoundType getSound(int index) {
+            Objects.checkIndex(index, this.count);
+
+            return CLICK;
+        }
+
+        @Override
+        public int getX(int index) {
+            Objects.checkIndex(index, this.count);
+
+            return UNIT_X;
+        }
+
+        @Override
+        public int getY(int index) {
+            Objects.checkIndex(index, this.count);
+
+            return UNIT_Y;
+        }
+
+        @Override
+        public void playSound(@NotNull Animated animated, @NotNull SoundType sound) {
+            Assertions.fail("no animation plays " + sound);
+        }
+
+        @Override
+        public void clear() {
+            this.count = 0;
+        }
+
+        @Override
+        public void run(@NotNull Game game) {
+            this.count = POSITION_CLICKS;
         }
     }
 
@@ -180,6 +245,39 @@ final class SoundEffectListenerTest {
         Assertions.assertEquals(List.of(CLICK_AT_UNIT, CLICK_AT_UNIT), played, "the tick that runs again plays neither sound twice");
         Assertions.assertEquals(2, journal.getPlayedCount());
         Assertions.assertEquals(2, journal.getSkippedCount());
+        Assertions.assertEquals(0, journal.getCancelledCount());
+    }
+
+    @Test
+    void on_tick_should_play_equal_sounds_without_a_source_in_one_tick_once_each_across_a_restore() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(SoundEffects.KEY, context -> new PositionSounds())
+                                                                .addTickPhase(SoundEffects.KEY)
+                                                                .build();
+        Timeline timeline = new Timeline(Game.create(definition, createSetup()));
+        TickEffects journal = timeline.getSimulation().getEffects();
+        List<String> played = new ArrayList<>();
+        List<Entity> sources = new ArrayList<>();
+
+        timeline.getSimulation().addTickListener(new SoundEffectListener(journal, effect -> {
+            sources.add(effect.getSource());
+            played.add(describe(effect));
+        }));
+        timeline.advance(TickInputs.NONE);
+        journal.play();
+
+        Assertions.assertEquals(List.of(CLICK_AT_UNIT, CLICK_AT_UNIT), played, "both sounds of the tick play");
+        Assertions.assertEquals(Collections.nCopies(POSITION_CLICKS, null), sources, "the player gets no source entity");
+
+        timeline.setInputs(0, TickInputs.NONE);
+
+        Assertions.assertTrue(timeline.resimulate(1), "the timeline restores the tick and runs it again");
+
+        journal.play();
+
+        Assertions.assertEquals(List.of(CLICK_AT_UNIT, CLICK_AT_UNIT), played, "the tick that runs again plays neither sound twice");
+        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(POSITION_CLICKS, journal.getPlayedCount());
+        Assertions.assertEquals(POSITION_CLICKS, journal.getSkippedCount());
         Assertions.assertEquals(0, journal.getCancelledCount());
     }
 

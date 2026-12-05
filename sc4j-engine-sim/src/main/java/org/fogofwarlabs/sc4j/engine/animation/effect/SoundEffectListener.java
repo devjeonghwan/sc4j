@@ -11,13 +11,16 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Objects;
+
 /**
  * Plays the sounds the animations of each tick asked for ({@link SoundEffects}) through the tick effect journal of a simulation: each sound is
  * an effect keyed by its tick, its source entity, its sound type and its occurrence, the number of sounds of that type its source raised before
- * it in the tick. Two equal sounds of one source in one tick both play, as the tick raised both; a tick that a rollback runs again names each
- * sound by the same key whatever the other sources raise, so it plays no sound twice and cancels the sounds its new run no longer has. The
- * player gets each sound as a {@link SoundEffect}: its source entity, its position and the values the game took when it raised it
- * ({@link SoundEffects#getValues}). A client adds the listener to the simulation that runs its game
+ * it in the tick. The sounds without a source share one fixed source key, so their occurrence counts the equal sounds without a source before
+ * it. Two equal sounds of one source, or two equal sounds without a source, in one tick both play, as the tick raised both; a tick that a
+ * rollback runs again names each sound by the same key whatever the other sources raise, so it plays no sound twice and cancels the sounds its
+ * new run no longer has. The player gets each sound as a {@link SoundEffect}: its source entity or none, its position and the values the game
+ * took when it raised it ({@link SoundEffects#getValues}). A client adds the listener to the simulation that runs its game
  * ({@code simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), player))}); the sounds play at the journal's play step,
  * which the client calls after its ticks ({@link TickEffects#play()}). The sounds of a setup tick are submitted with the tick
  * {@link TickEffects#SETUP_TICK} and play at the next play step, for a listener added before the setup ticks.
@@ -35,6 +38,11 @@ import org.jetbrains.annotations.Nullable;
  * neither plays nothing through it. The listener finds the sound effects of a game once and keeps them while the game stays the same.
  */
 public final class SoundEffectListener implements TickListener {
+    /**
+     * The journal source of every sound without a source entity: no entity equals it.
+     */
+    private static final @NotNull Object NO_SOURCE = new Object();
+
     /**
      * Keys a later occurrence of a sound in its tick: the sound type with the index of the occurrence among the sounds of that type its source
      * raised in the tick, which counts the equal sounds before it. The first occurrence uses the sound type itself, so the usual sound allocates
@@ -93,19 +101,19 @@ public final class SoundEffectListener implements TickListener {
     }
 
     /**
-     * Counts the held sounds before a sound that have its source and its sound type.
+     * Counts the held sounds before a sound that have its source and its sound type; the sounds without a source count as one source.
      *
      * @param sounds the held sounds
      * @param index  the index of the sound
-     * @param source the source entity of the sound
+     * @param source the source entity of the sound, or {@code null} for a sound without a source
      * @param sound  the sound type of the sound
      * @return the number of equal sounds of the same source before it
      */
-    private static int countEarlierEqualSounds(@NotNull SoundEffects sounds, int index, @NotNull Entity source, @NotNull SoundType sound) {
+    private static int countEarlierEqualSounds(@NotNull SoundEffects sounds, int index, @Nullable Entity source, @NotNull SoundType sound) {
         int count = 0;
 
         for (int earlier = 0; earlier < index; earlier++) {
-            if (sounds.getSound(earlier) == sound && sounds.getSource(earlier).equals(source)) {
+            if (sounds.getSound(earlier) == sound && Objects.equals(sounds.getSource(earlier), source)) {
                 count++;
             }
         }
@@ -187,7 +195,8 @@ public final class SoundEffectListener implements TickListener {
     }
 
     /**
-     * Submits every sound the game holds to the journal with a tick, keyed by its occurrence, and drops them.
+     * Submits every sound the game holds to the journal with a tick, keyed by its source, or the fixed key of the sounds without a source, and
+     * its occurrence, and drops them.
      *
      * @param game the game
      * @param tick the tick of the sounds, {@link TickEffects#SETUP_TICK} for the sounds of a setup tick
@@ -204,9 +213,10 @@ public final class SoundEffectListener implements TickListener {
             SoundType sound = gameSounds.getSound(index);
             SoundEffect effect = new SoundEffect(source, sound, gameSounds.getX(index), gameSounds.getY(index), gameSounds.getValues(index));
             int occurrence = countEarlierEqualSounds(gameSounds, index, source, sound);
+            Object sourceKey = source != null ? source : NO_SOURCE;
             Object kind = occurrence == 0 ? sound : new Occurrence(sound, occurrence);
 
-            this.journal.submit(tick, source, kind, () -> this.player.play(effect));
+            this.journal.submit(tick, sourceKey, kind, () -> this.player.play(effect));
         }
 
         gameSounds.clear();

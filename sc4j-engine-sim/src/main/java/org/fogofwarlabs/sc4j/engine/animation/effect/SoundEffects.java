@@ -16,8 +16,9 @@ import java.util.Objects;
 /**
  * Plays the sounds an animation asks for ({@code PlaySound}) and holds the sounds of the latest tick that asked for one, each with its source
  * entity, the world position the source had and the values the game took when it raised the sound, for the client to play through the tick
- * effect journal ({@link SoundEffectListener}). The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. The
- * engine default is {@link StandardSoundEffects}.
+ * effect journal ({@link SoundEffectListener}). A game's own sound effects may also hold sounds without a source entity, each at the world
+ * position the game played it at. The sounds are output of the tick, not game state: they are neither hashed nor snapshotted. The engine
+ * default is {@link StandardSoundEffects}.
  * <p>
  * The listener finds the sound effects of a game where the game registers them: as the game's system under {@link #KEY}, or else as the effect
  * service of the game's animation system ({@link AnimationSystem#findService}). A game whose own animation interpreter raises its sounds
@@ -42,10 +43,10 @@ public interface SoundEffects extends AnimationService, GameSystem {
      * Returns the entity a held sound plays at.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the entity
+     * @return the entity, or {@code null} for a sound without a source
      * @throws IndexOutOfBoundsException if no sound has the index
      */
-    @NotNull Entity getSource(int index);
+    @Nullable Entity getSource(int index);
 
     /**
      * Returns the sound type of a held sound.
@@ -57,7 +58,8 @@ public interface SoundEffects extends AnimationService, GameSystem {
     @NotNull SoundType getSound(int index);
 
     /**
-     * Returns the world x of a held sound in world units: the position its source had, {@code 0} for a source without position.
+     * Returns the world x of a held sound in world units: the position its source had, or the position the game played a sound without a
+     * source at, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world x
@@ -66,7 +68,8 @@ public interface SoundEffects extends AnimationService, GameSystem {
     int getX(int index);
 
     /**
-     * Returns the world y of a held sound in world units: the position its source had, {@code 0} for a source without position.
+     * Returns the world y of a held sound in world units: the position its source had, or the position the game played a sound without a
+     * source at, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world y

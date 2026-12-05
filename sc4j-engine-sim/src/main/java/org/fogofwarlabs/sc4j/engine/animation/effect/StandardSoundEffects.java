@@ -89,6 +89,8 @@ public final class StandardSoundEffects implements SoundEffects {
 
     /**
      * Returns the entity a held sound plays at.
+     * <p>
+     * Returns the animated entity that raised the sound: the effects hold no sound without a source.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the entity

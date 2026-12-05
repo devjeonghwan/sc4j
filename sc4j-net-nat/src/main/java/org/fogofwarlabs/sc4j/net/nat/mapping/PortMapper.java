@@ -33,14 +33,17 @@ public final class PortMapper implements Closeable {
      * The longest time {@link #close()} waits for the release, in milliseconds.
      */
     private static final long CLOSE_WAIT_MILLIS = 3_000L;
+
     private static final long MINIMUM_RENEW_MILLIS = 500L;
     private static final long MILLIS_PER_SECOND = 1_000L;
     private static final int RENEW_DIVISOR = 2;
+
     private static final int MINIMUM_SUBNET_PREFIX = 1;
     private static final int MAXIMUM_SUBNET_PREFIX = 30;
     private static final int ADDRESS_BITS = 32;
     private static final int BYTE_BITS = 8;
     private static final int BYTE_MASK = 0xff;
+
     private static final int CARRIER_GRADE_FIRST_OCTET = 100;
     private static final int CARRIER_GRADE_SECOND_MASK = 0xc0;
     private static final int CARRIER_GRADE_SECOND_OCTET = 0x40;
@@ -50,11 +53,13 @@ public final class PortMapper implements Closeable {
      */
     private static final class HeldMapping {
         private final @NotNull MappingClient client;
+
         private @NotNull PortMapping mapping;
         private long renewNanos;
 
         private HeldMapping(@NotNull MappingClient client, @NotNull PortMapping mapping) {
-            this.client     = client;
+            this.client = client;
+
             this.mapping    = mapping;
             this.renewNanos = computeRenewNanos(mapping);
         }
@@ -115,8 +120,8 @@ public final class PortMapper implements Closeable {
                 for (InterfaceAddress interfaceAddress : networkInterface.getInterfaceAddresses()) {
                     int prefix = interfaceAddress.getNetworkPrefixLength();
 
-                    if (!(interfaceAddress.getAddress() instanceof Inet4Address address) || prefix < MINIMUM_SUBNET_PREFIX ||
-                        prefix > MAXIMUM_SUBNET_PREFIX) {
+                    if (!(interfaceAddress.getAddress() instanceof Inet4Address address) ||
+                        prefix < MINIMUM_SUBNET_PREFIX || prefix > MAXIMUM_SUBNET_PREFIX) {
                         continue;
                     }
 
@@ -300,6 +305,7 @@ public final class PortMapper implements Closeable {
             this.logSkipped(skipped, observed);
             this.held.remove(skipped);
             this.unused.add(skipped);
+
             this.kept    = null;
             this.mapping = null;
             this.state   = PortMappingState.SKIPPED;
@@ -346,8 +352,10 @@ public final class PortMapper implements Closeable {
     }
 
     private void logSkipped(@NotNull HeldMapping skipped, @NotNull InetAddress observed) {
-        LOGGER.info("BEACON.LINK: port mapping at {0} skipped: mapped address {1} differs from observed {2} (another NAT outside, or not on the route)",
-                    skipped.client.getGateway(), skipped.getExternalAddress().getHostAddress(), observed.getHostAddress());
+        LOGGER.info(
+                "BEACON.LINK: port mapping at {0} skipped: mapped address {1} differs from observed {2} (another NAT outside, or not on the route)",
+                skipped.client.getGateway(), skipped.getExternalAddress().getHostAddress(), observed.getHostAddress()
+        );
     }
 
     private synchronized boolean isClosed() {

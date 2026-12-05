@@ -70,6 +70,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      * The largest number of entries a producer's queue can hold.
      */
     public static final int MAXIMUM_QUEUE_CAPACITY = 16;
+
     /**
      * The unit column holding the number of entries of a producer's queue.
      */
@@ -94,6 +95,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
      */
     private static final @NotNull ColumnKey<BooleanColumn> QUEUE_WAITING = ColumnKey.ofBoolean("production.queue-waiting", false,
                                                                                                 ColumnReset.ON_ALLOCATE);
+
     /**
      * The smallest number of ticks a production entry takes.
      */
@@ -372,8 +374,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}); the
-     * default has none.
+     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}).
      * <p>
      * A front entry starts to wait in the tick its phase first finds the owner lacking the capacity of its unit type; it waits until it starts.
      *
@@ -699,7 +700,6 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     private void updateQueue(@NotNull Unit producer) {
         int index = producer.getIndex();
         Player owner = producer.getOwner();
-
         BooleanColumn waitingEntries = requireAttached(this.waiting);
 
         if (owner == null || requireAttached(this.lengths).get(index) == 0) {

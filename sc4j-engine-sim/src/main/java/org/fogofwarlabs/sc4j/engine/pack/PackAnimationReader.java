@@ -45,22 +45,6 @@ final class PackAnimationReader {
     private static final @NotNull String COLUMNS_FIELD = "columns";
 
     /**
-     * Finds the engine kind of a bare name in {@code animationKinds}.
-     *
-     * @param name the listed name
-     * @return the engine kind, or {@code null} if the name is qualified or names no engine kind
-     */
-    private static @Nullable AnimationKind findEngineKind(@NotNull String name) {
-        for (AnimationKind kind : AnimationKind.getEngineKinds()) {
-            if (kind.getId().getName().equals(name)) {
-                return kind;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * Collects the instruction types of a pack reader: the engine types and the mod's.
      *
      * @param instructionTypes the mod's instruction types
@@ -81,6 +65,22 @@ final class PackAnimationReader {
         }
 
         return Collections.unmodifiableMap(types);
+    }
+
+    /**
+     * Finds the engine kind of a bare name in {@code animationKinds}.
+     *
+     * @param name the listed name
+     * @return the engine kind, or {@code null} if the name is qualified or names no engine kind
+     */
+    private static @Nullable AnimationKind findEngineKind(@NotNull String name) {
+        for (AnimationKind kind : AnimationKind.getEngineKinds()) {
+            if (kind.getId().getName().equals(name)) {
+                return kind;
+            }
+        }
+
+        return null;
     }
 
 
@@ -283,8 +283,7 @@ final class PackAnimationReader {
         return program;
     }
 
-    private void addLabel(@NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull String label, int position,
-                          @NotNull String location) throws IOException {
+    private void addLabel(@NotNull Map<@NotNull String, @NotNull Integer> labels, @NotNull String label, int position, @NotNull String location) throws IOException {
         if (label.isEmpty() || labels.putIfAbsent(label, position) != null) {
             throw Exceptions.newIOException("{0}: the label {1} is empty or defined twice.", location, label);
         }

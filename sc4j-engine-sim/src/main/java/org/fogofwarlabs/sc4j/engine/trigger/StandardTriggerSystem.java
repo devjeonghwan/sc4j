@@ -361,6 +361,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         return value;
     }
 
+
     private final @NotNull List<@NotNull Trigger> triggers;
     private final int interval;
     private final @NotNull TriggerWaitUnit waitUnit;
@@ -470,7 +471,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Evaluates the triggers of the current tick.
+     * Runs this phase of the current tick.
      * <p>
      * Counts the timers down by the interval and every wait once by the context's wait countdown and runs the triggers, as the class description
      * says; the schedule runs it in the ticks of the interval ({@link #getSchedule()}).
@@ -503,8 +504,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the timers, the regions and, in run order, the running triggers that contribute to
-     * it.
+     * Mixes this part of the simulation state into the hash: the timers, the regions and, in run order, the running triggers that contribute to it.
      *
      * @param hash the hash being computed
      */

@@ -33,6 +33,7 @@ import java.util.Objects;
  */
 final class DialogBuilderTest {
     private static final float ROW_HEIGHT = 12;
+
     /**
      * The sequence a game's animation control plays.
      */
@@ -41,6 +42,7 @@ final class DialogBuilderTest {
      * A game's animation control kind.
      */
     private static final @NotNull ControlKind ANIMATION = new ControlKind("animation", List.of(SEQUENCE), DialogBuilderTest::createAnimation);
+
     private static final @NotNull String MENU = "{\"width\": 320, \"height\": 200, \"controls\": [" +
                                                 "{\"id\": 1, \"kind\": \"panel\", \"x\": 10, \"y\": 10, \"width\": 300, \"height\": 180," +
                                                 " \"children\": [" +
@@ -187,6 +189,7 @@ final class DialogBuilderTest {
 
         layer.getController().bind("start").onActivated(widget -> calls.add("name"));
         layer.getController().bind(2, Button.class).onActivated(button -> calls.add("id " + button.getText()));
+
         layer.handleCharacter('s');
 
         Assertions.assertEquals(List.of("name", "id Start"), calls);

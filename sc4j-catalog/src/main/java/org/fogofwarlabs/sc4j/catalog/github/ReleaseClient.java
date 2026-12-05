@@ -52,8 +52,10 @@ public final class ReleaseClient {
      * The number of releases {@link #findReleases} reads: one page of the GitHub REST API at its largest size.
      */
     private static final int RELEASE_PAGE_SIZE = 100;
+
     private static final @NotNull Duration CONNECT_TIMEOUT = Duration.ofSeconds(15);
     private static final @NotNull Duration RESPONSE_TIMEOUT = Duration.ofSeconds(30);
+
     private static final @NotNull String USER_AGENT_HEADER = "User-Agent";
     private static final @NotNull String USER_AGENT = "SC4J";
     private static final @NotNull String ACCEPT_HEADER = "Accept";
@@ -61,9 +63,11 @@ public final class ReleaseClient {
     private static final @NotNull String GITHUB_JSON = "application/vnd.github+json";
     private static final @NotNull String ENTITY_TAG_HEADER = "ETag";
     private static final @NotNull String IF_NONE_MATCH_HEADER = "If-None-Match";
+
     private static final int OK_STATUS = 200;
     private static final int NOT_MODIFIED_STATUS = 304;
     private static final int NOT_FOUND_STATUS = 404;
+
     /**
      * The number of API answers kept for conditional requests, the least recently used one being dropped first.
      */
@@ -72,8 +76,10 @@ public final class ReleaseClient {
     private static final int MAXIMUM_RELEASE_LIST_SIZE = 16 * 1024 * 1024;
     private static final int MAXIMUM_CHECKSUM_SIZE = 4 * 1024;
     private static final int BUFFER_SIZE = 64 * 1024;
+
     private static final @NotNull Pattern CHECKSUM_PATTERN = Pattern.compile("(?<![0-9A-Fa-f])[0-9A-Fa-f]{64}(?![0-9A-Fa-f])");
     private static final @NotNull String PARTIAL_SUFFIX = ".part";
+
     private static final @NotNull String RELEASE_LOCATION = "release";
     private static final @NotNull String RELEASES_LOCATION = "releases";
     private static final @NotNull String TAG_FIELD = "tag_name";
@@ -140,8 +146,8 @@ public final class ReleaseClient {
     }
 
     private static @NotNull ReleaseException newNotReleaseException(@NotNull ReleaseRepository repository, @NotNull JsonFieldException cause) {
-        return new ReleaseException(ReleaseProblem.INVALID_RESPONSE, Exceptions.format("The answer for {0} is not a release: {1}", repository,
-                                                                                       cause.getMessage()), cause);
+        return new ReleaseException(ReleaseProblem.INVALID_RESPONSE,
+                                    Exceptions.format("The answer for {0} is not a release: {1}", repository, cause.getMessage()), cause);
     }
 
     private static @Nullable Instant parseTime(@Nullable String text) {
@@ -229,7 +235,6 @@ public final class ReleaseClient {
      */
     public @NotNull List<@NotNull Release> findReleases(@NotNull ReleaseRepository repository) throws ReleaseException {
         URI address = this.api.resolve(Exceptions.format(RELEASES_PATH, repository.getOwner(), repository.getName(), RELEASE_PAGE_SIZE));
-
         Object parsed = parseJson(repository, this.read(address, GITHUB_JSON, MAXIMUM_RELEASE_LIST_SIZE));
         List<?> listed;
 

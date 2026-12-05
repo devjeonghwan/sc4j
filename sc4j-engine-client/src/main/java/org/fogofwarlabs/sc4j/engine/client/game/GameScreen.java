@@ -373,11 +373,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * @param session    the session the screen shows
          * @param view       the read-only view of the session's game
          * @param canvas     the canvas the screen draws on
-         * @param layers     the client's layer stack, whose pointer capture holds the drags of the minimap and the selection box and which shows
-         *                   the waiting dialog
+         * @param layers     the client's layer stack, whose pointer capture holds the drags of the minimap and the selection box and which shows the waiting dialog
          * @param font       the font of the HUD texts
-         * @param projection the projection of the camera the screen creates, which the world view and the minimap draw through; a camera of
-         *                   the game's own keeps its own ({@link #setCamera})
+         * @param projection the projection of the camera the screen creates, which the world view and the minimap draw through; a camera of the game's own keeps its own ({@link #setCamera})
          * @param names      the shown names of the content
          * @param locale     the run's locale, the language of the engine HUD texts
          */
@@ -491,8 +489,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         /**
          * Sets the factory of the command issuer; the screen sets the issuer's refusal listener to its notices.
          *
-         * @param factory the factory, or {@code null} for the {@link StandardCommandIssuer} of the session's local player and command sink over the
-         *                selection, with the screen as its target picker
+         * @param factory the factory, or {@code null} for the {@link StandardCommandIssuer} of the session's local player and command sink over the selection, with the screen as its target picker
          * @return this instance for chaining
          */
         public @NotNull Builder setIssuer(@Nullable PartFactory<CommandIssuer> factory) {
@@ -767,7 +764,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.waitListener           = new ProductionWaitListener(this.simulation.getEffects(), this.notices);
         this.input                  = create(context, builder.inputFactory, GameScreen::createStandardInput);
         this.pointer                = givenPointer != null ? givenPointer : this.input;
-        this.standardCursorResolver = new StandardCursorResolver(shownView, this.pointer, this.cameraDriver, this.selection, this.hud, this.placement,
+        this.standardCursorResolver = new StandardCursorResolver(shownView, this.pointer, this.cameraDriver,
+                                                                 this.selection, this.hud, this.placement,
                                                                  this.issuer);
 
         this.commandCardLabels = new ArrayList<>();
@@ -855,17 +853,18 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the pacer of the interface ticks, which counts the ticks of each update ({@link #update(long)}) on the real time of the frames: it
-     *         starts at the game's nominal tick rate and at most {@value #INTERFACE_MAXIMUM_TICKS_PER_UPDATE} ticks per update, so a client that
-     *         stalled does not catch up in a burst; a game whose interface runs at a rate of its own sets it ({@link SimulationPacer#setTickRate})
+     * Returns the pacer of the interface ticks, which counts the ticks of each update ({@link #update(long)}) on the real time of the frames: it
+     * starts at the game's nominal tick rate and at most {@value #INTERFACE_MAXIMUM_TICKS_PER_UPDATE} ticks per update, so a client that stalled
+     * does not catch up in a burst; a game whose interface runs at a rate of its own sets it ({@link SimulationPacer#setTickRate}).
+     *
+     * @return the pacer of the interface ticks
      */
     public @NotNull SimulationPacer getInterfacePacer() {
         return this.interfacePacer;
     }
 
     /**
-     * @return the driver of the camera by the player's input (for example for the game's scroll speed option with the
-     *         {@link StandardCameraDriver})
+     * @return the driver of the camera by the player's input (for example for the game's scroll speed option with the {@link StandardCameraDriver})
      */
     public @NotNull CameraDriver getCameraDriver() {
         return this.cameraDriver;

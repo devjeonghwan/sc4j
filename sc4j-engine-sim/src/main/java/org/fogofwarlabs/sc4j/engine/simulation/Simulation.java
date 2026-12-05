@@ -75,6 +75,7 @@ public final class Simulation {
     private @Nullable TickRecorder recorder;
     private @NotNull HashSchedule hashSchedule;
     private @Nullable TickHashListener hashListener;
+
     private int runningTick;
     private boolean recording;
     private boolean started;
@@ -113,9 +114,10 @@ public final class Simulation {
         this.recorder     = null;
         this.hashSchedule = HashSchedule.NONE;
         this.hashListener = null;
-        this.runningTick  = 0;
-        this.recording    = false;
-        this.started      = false;
+
+        this.runningTick = 0;
+        this.recording   = false;
+        this.started     = false;
     }
 
     /**
@@ -133,7 +135,7 @@ public final class Simulation {
     }
 
     /**
-     * Binds the inputs of a simulation created without inputs, once, before its first regular tick: a game whose input source exists only
+     * Sets the inputs of a simulation created without inputs, once, before its first regular tick: a game whose input source exists only
      * after its setup ticks runs them through this simulation, then sets the inputs.
      *
      * @param inputs the inputs of every tick

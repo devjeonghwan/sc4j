@@ -39,6 +39,15 @@ final class MusicPlayerTest {
             return this.gain;
         }
 
+        private void setGain(float gain) {
+            this.gain = gain;
+
+            for (Listener listener : List.copyOf(this.listeners)) {
+                listener.onGainChanged(this);
+            }
+        }
+
+
         @Override
         public void addListener(@NotNull Listener listener) {
             this.listeners.add(listener);
@@ -47,14 +56,6 @@ final class MusicPlayerTest {
         @Override
         public void removeListener(@NotNull Listener listener) {
             this.listeners.remove(listener);
-        }
-
-        private void setGain(float gain) {
-            this.gain = gain;
-
-            for (Listener listener : List.copyOf(this.listeners)) {
-                listener.onGainChanged(this);
-            }
         }
     }
 

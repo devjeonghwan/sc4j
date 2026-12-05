@@ -12,9 +12,9 @@ import java.util.Locale;
 
 /**
  * Runs a test input script for a hidden or offscreen client, a test fixture of the client module: window input events fed on client frames,
- * so that menus, dialogs and in-game input can be exercised without a person at the keyboard. The client hands its window input entry points to the script as a {@link Sink},
- * so the scripted events take the same paths as real input. Any client loop can run a script: it loads it once ({@link #load(Path)}) and
- * calls {@link #advance(long, Sink)} once per frame.
+ * so that menus, dialogs and in-game input can be exercised without a person at the keyboard. The client hands its window input entry points
+ * to the script as a {@link Sink}, so the scripted events take the same paths as real input. Any client loop can run a script: it loads it once
+ * ({@link #load(Path)}) and calls {@link #advance(long, Sink)} once per frame.
  * <p>
  * One step per line; blank lines and lines starting with {@code #} are ignored:
  * <ul>
@@ -41,8 +41,10 @@ public final class InputScript {
     private static final int STEP_PART_COUNT = 2;
     private static final int POINT_COORDINATE_COUNT = 2;
     private static final int MODIFIERS_PART_INDEX = 2;
+
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
     private static final int DECIMAL_RADIX = 10;
+
     private static final @NotNull String KEYPAD_SHORT_PREFIX = "KP_";
     private static final @NotNull String KEYPAD_PREFIX = "KEYPAD_";
     private static final @NotNull String COMMENT_PREFIX = "#";
@@ -68,6 +70,7 @@ public final class InputScript {
     private static final @NotNull String SHIFT_MODIFIER = "shift";
     private static final @NotNull String CONTROL_MODIFIER = "ctrl";
     private static final @NotNull String ALT_MODIFIER = "alt";
+
     private static final @NotNull String LEFT_BUTTON = "left";
     private static final @NotNull String RIGHT_BUTTON = "right";
     private static final @NotNull String MIDDLE_BUTTON = "middle";
@@ -283,7 +286,7 @@ public final class InputScript {
         return new float[]{horizontal, vertical};
     }
 
-    private static float @NotNull [] getFramebufferPoint(@NotNull String text, @NotNull Sink sink) {
+    private static float @NotNull [] parseFramebufferPoint(@NotNull String text, @NotNull Sink sink) {
         float[] fractions = parsePointFractions(text);
 
         return new float[]{fractions[0] * sink.getFramebufferWidth(), fractions[1] * sink.getFramebufferHeight()};
@@ -363,13 +366,13 @@ public final class InputScript {
                 }
                 case TYPE_STEP -> argument.codePoints().forEach(sink::onCharacterTyped);
                 case MOVE_STEP -> {
-                    float[] point = getFramebufferPoint(argument.split(WORD_SEPARATOR_PATTERN)[0], sink);
+                    float[] point = parseFramebufferPoint(argument.split(WORD_SEPARATOR_PATTERN)[0], sink);
 
                     sink.onPointerMoved(point[0], point[1]);
                 }
                 case CLICK_STEP, PRESS_STEP, RELEASE_STEP -> {
                     String[] parts = argument.split(WORD_SEPARATOR_PATTERN);
-                    float[] point = getFramebufferPoint(parts[0], sink);
+                    float[] point = parseFramebufferPoint(parts[0], sink);
                     PointerButton button = parts.length > 1 ? parsePointerButton(parts[1]) : PointerButton.LEFT;
                     int modifiers = parts.length > MODIFIERS_PART_INDEX ? parseModifiers(parts[MODIFIERS_PART_INDEX]) : 0;
 

@@ -19,6 +19,11 @@ import java.util.regex.Pattern;
  */
 public final class ControlProperty<T> {
     /**
+     * The pattern of a property name: letters, digits, {@code _}, {@code -}, {@code .} and {@code :}.
+     */
+    private static final @NotNull Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.:-]+");
+
+    /**
      * Reads a value of a property from a parsed JSON value ({@code Boolean}, {@code Long}, {@code String}, {@code List} or {@code Map}).
      *
      * @param <T> the value type
@@ -35,11 +40,6 @@ public final class ControlProperty<T> {
          */
         @NotNull T read(@NotNull Object value, @NotNull String location) throws IOException;
     }
-
-    /**
-     * The pattern of a property name: letters, digits, {@code _}, {@code -}, {@code .} and {@code :}.
-     */
-    private static final @NotNull Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.:-]+");
 
     /**
      * Creates a {@link ControlProperty} instance of a flag, {@code true} or {@code false} in files.

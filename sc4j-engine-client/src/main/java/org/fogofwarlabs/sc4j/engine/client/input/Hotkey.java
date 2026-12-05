@@ -113,8 +113,7 @@ public final class Hotkey {
     /**
      * Finds the physical key of the hotkey on a US layout, for example to press it in a script or to name it.
      *
-     * @return the physical key, or for a character the key that types it on a US layout ({@link Key#findOfCharacter}); {@code null} if no key
-     *         types the character there
+     * @return the physical key, or the key that types the character on a US layout ({@link Key#findOfCharacter}); {@code null} if no key types it
      */
     public @Nullable Key findDefaultKey() {
         return this.isCharacter() ? Key.findOfCharacter(this.character) : this.key;
@@ -155,8 +154,7 @@ public final class Hotkey {
      * Compares this hotkey with another object.
      *
      * @param other the object
-     * @return {@code true} if the other object is a hotkey of the same key or character (a letter in either case) and modifiers,
-     *         {@code false} otherwise
+     * @return {@code true} if the object is a hotkey of the same key or character (a letter in either case) and modifiers, {@code false} otherwise
      */
     @Override
     public boolean equals(@Nullable Object other) {
@@ -173,8 +171,7 @@ public final class Hotkey {
     }
 
     /**
-     * @return the modifier names in mask order, then the key name or the quoted character, joined by {@code +}, for example
-     *         {@code SHIFT+Q} or {@code 'q'}
+     * @return the modifier names in mask order and the key name or quoted character, joined by {@code +}, for example {@code SHIFT+Q} or {@code 'q'}
      */
     @Override
     public @NotNull String toString() {

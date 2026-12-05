@@ -17,13 +17,15 @@ import java.util.Objects;
 public final class SettingKey<T> {
     /**
      * Creates a {@link SettingKey} instance.
+     * <p>
+     * The value type of a setting type is {@link java.nio.file.Path} for {@code directory} and {@code file}, {@link String} for {@code choice}
+     * and {@code string}, {@link Boolean} for {@code boolean}, {@link Integer} for {@code integer}, {@link Double} for {@code decimal}, the
+     * enumeration for {@code enum}, {@link KeyBindings} for {@code keyBindings}, {@link IntegerPair} for {@code pair} and {@link DecimalPair} for
+     * {@code decimalPair}.
      *
      * @param <T>       the Java type of the value
      * @param name      the name of the setting, its {@code key} in the manifest and in the settings value file
-     * @param valueType the Java type of the value: {@link java.nio.file.Path} for {@code directory} and {@code file}, {@link String} for
-     *                  {@code choice} and {@code string}, {@link Boolean} for {@code boolean}, {@link Integer} for {@code integer},
-     *                  {@link Double} for {@code decimal}, the enumeration for {@code enum}, {@link KeyBindings} for {@code keyBindings},
-     *                  {@link IntegerPair} for {@code pair} and {@link DecimalPair} for {@code decimalPair}
+     * @param valueType the Java type of the value
      * @return the created {@link SettingKey} instance
      */
     public static <T> @NotNull SettingKey<T> of(@NotNull String name, @NotNull Class<T> valueType) {
@@ -79,18 +81,23 @@ public final class SettingKey<T> {
 
 
     /**
-     * Compares this key with another object.
+     * Indicates whether some other object is "equal to" this one.
      *
-     * @param other the object
-     * @return {@code true} if the other object is a key of the same name, value type and element type, {@code false} otherwise
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two keys are equal when their name, value type and element type are equal.
      */
     @Override
     public boolean equals(@Nullable Object other) {
-        return other instanceof SettingKey<?> key && key.name.equals(this.name) && key.valueType == this.valueType && key.elementType == this.elementType;
+        return other instanceof SettingKey<?> key && key.name.equals(this.name) && key.valueType == this.valueType &&
+               key.elementType == this.elementType;
     }
 
     /**
-     * @return the hash code of the name, value type and element type
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Combines the name, the value type and the element type, consistent with {@link #equals(Object)}.
      */
     @Override
     public int hashCode() {
@@ -98,7 +105,9 @@ public final class SettingKey<T> {
     }
 
     /**
-     * @return the name of the setting
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the name of the setting.
      */
     @Override
     public @NotNull String toString() {

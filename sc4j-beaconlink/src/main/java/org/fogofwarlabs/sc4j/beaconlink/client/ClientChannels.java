@@ -44,11 +44,13 @@ import java.util.random.RandomGenerator;
  */
 final class ClientChannels {
     private static final @NotNull Logger LOGGER = Logger.of(ClientChannels.class);
+
     /**
      * The most remembered nonces of signals, in all and of one sender: a channel takes a few offers and answers per attempt.
      */
     private static final int SIGNAL_REPLAY_CAPACITY = 4096;
     private static final int SIGNAL_REPLAY_SENDER_CAPACITY = 64;
+
     /**
      * The most channels of one session, open or connecting.
      */
@@ -57,6 +59,7 @@ final class ClientChannels {
      * The most channels of joins to the session's rooms that did not open yet; a newer join takes the place of the oldest.
      */
     private static final int MAXIMUM_PENDING_JOINS = 16;
+
     /**
      * The most offers kept for channels the session has not opened yet.
      */
@@ -65,6 +68,7 @@ final class ClientChannels {
      * The time an offer for a channel the session has not opened yet is kept, in milliseconds.
      */
     private static final long WAITING_OFFER_MILLIS = PeerChannel.HANDSHAKE_RESEND_MILLIS * PeerChannel.HANDSHAKE_ATTEMPTS;
+
     /**
      * The largest delay a relay status reports, in milliseconds (the field is unsigned 32-bit).
      */
@@ -400,7 +404,9 @@ final class ClientChannels {
     boolean handleSignal(@NotNull Envelope envelope, @NotNull InetSocketAddress source, long nowMillis) {
         NodeSession node = this.client.getNodeSessions().find(source);
         ChannelSignal payload = envelope.getBody() instanceof SignalMessage signal && signal.getTarget().equals(this.client.getKey()) &&
-                                signal.getTargetConnection() == this.client.getConnection() ? ChannelSignal.read(signal.getPayload()) : null;
+                                signal.getTargetConnection() == this.client.getConnection()
+                                ? ChannelSignal.read(signal.getPayload())
+                                : null;
         LinkParticipant sender = payload == null ? null : LinkParticipant.of(LinkPlayer.of(envelope.getSender().getBytes()),
                                                                              payload.getSenderConnection());
 

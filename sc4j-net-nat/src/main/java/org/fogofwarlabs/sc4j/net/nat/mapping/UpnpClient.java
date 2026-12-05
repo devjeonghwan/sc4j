@@ -29,13 +29,12 @@ import java.util.concurrent.*;
 
 /**
  * Maps a UDP port with UPnP Internet Gateway Device versions 1 and 2 at one device: an SSDP search finds the devices
- * ({@link #search(PortMappingConfiguration)}), a device's description names the control URL
- * of its WAN connection service ({@code WANIPConnection} version 2 first, then version 1, then {@code WANPPPConnection}), and SOAP actions
- * read the external address ({@code GetExternalIPAddress}), map ({@code AddPortMapping}, {@code AddAnyPortMapping} on version 2), renew
- * (the same {@code AddPortMapping}) and delete ({@code DeletePortMapping}). The mapping's internal client is the local address facing the
- * device. A conflict (error {@value #ERROR_CONFLICT}) is answered with another external port, or on version 2 with
- * {@code AddAnyPortMapping}; a device that takes only permanent leases (error {@value #ERROR_ONLY_PERMANENT_LEASES}) is asked again with lease
- * {@code 0}.
+ * ({@link #search(PortMappingConfiguration)}), a device's description names the control URL of its WAN connection service ({@code WANIPConnection}
+ * version 2 first, then version 1, then {@code WANPPPConnection}), and SOAP actions read the external address ({@code GetExternalIPAddress}), map
+ * ({@code AddPortMapping}, {@code AddAnyPortMapping} on version 2), renew (the same {@code AddPortMapping}) and delete ({@code DeletePortMapping}).
+ * The mapping's internal client is the local address facing the device. A conflict (error {@value #ERROR_CONFLICT}) is answered with another external
+ * port, or on version 2 with {@code AddAnyPortMapping}; a device that takes only permanent leases (error {@value #ERROR_ONLY_PERMANENT_LEASES}) is
+ * asked again with lease {@code 0}.
  * <p>
  * Before mapping, the client removes leftover mappings of this computer: the device's mappings ({@code GetGenericPortMappingEntry}) of the
  * UDP protocol to the local address with the configured description whose internal port no socket of this computer holds.
@@ -47,18 +46,35 @@ final class UpnpClient implements MappingClient {
     private static final @NotNull Logger LOGGER = Logger.of(UpnpClient.class);
     private static final @NotNull List<@NotNull String> SEARCH_TARGETS = List.of("urn:schemas-upnp-org:device:InternetGatewayDevice:1",
                                                                                  "urn:schemas-upnp-org:device:InternetGatewayDevice:2");
+    private static final @NotNull String SEARCH_OK_PREFIX = "HTTP/1.1 200";
+    private static final @NotNull String LOCATION_HEADER = "location:";
+    private static final int SEARCH_WAIT_SECONDS = 1;
+    private static final int SEARCH_SENDS = 2;
+    private static final int MAXIMUM_SEARCH_ANSWER_LENGTH = 2048;
+
     private static final @NotNull List<@NotNull String> SERVICE_TYPES = List.of("urn:schemas-upnp-org:service:WANIPConnection:2",
                                                                                 "urn:schemas-upnp-org:service:WANIPConnection:1",
                                                                                 "urn:schemas-upnp-org:service:WANPPPConnection:1");
     private static final @NotNull String VERSION_2_SERVICE_TYPE = "urn:schemas-upnp-org:service:WANIPConnection:2";
     private static final @NotNull String HTTP_SCHEME = "http";
-    private static final @NotNull String SEARCH_OK_PREFIX = "HTTP/1.1 200";
-    private static final @NotNull String LOCATION_HEADER = "location:";
+    private static final int HTTP_OK = 200;
+    /**
+     * The time an HTTP connection or request to the device may take, in milliseconds: longer than the datagram answer time, since the first
+     * HTTP exchange of a process also starts the HTTP client.
+     */
+    private static final long HTTP_TIMEOUT_MILLIS = 8_000L;
+    private static final int MAXIMUM_DOCUMENT_LENGTH = 65_536;
+
     private static final @NotNull String UDP_PROTOCOL = "UDP";
     private static final @NotNull String ANY_REMOTE_HOST = "";
     private static final @NotNull String ENABLED = "1";
     private static final @NotNull String NO_ADDRESS = "0.0.0.0";
-
+    private static final int PERMANENT_LEASE = 0;
+    private static final int DYNAMIC_PORT_MINIMUM = 49_152;
+    private static final int DYNAMIC_PORT_COUNT = 16_384;
+    private static final int MAXIMUM_ADD_ATTEMPTS = 4;
+    private static final int MAXIMUM_LISTED_MAPPINGS = 256;
+    private static final int MAXIMUM_NUMBER_DIGITS = 9;
     /**
      * The SOAP error of a mapping whose external port another client holds.
      */
@@ -67,22 +83,6 @@ final class UpnpClient implements MappingClient {
      * The SOAP error of a device that takes only mappings with lease {@code 0}.
      */
     private static final int ERROR_ONLY_PERMANENT_LEASES = 725;
-    private static final int HTTP_OK = 200;
-    /**
-     * The time an HTTP connection or request to the device may take, in milliseconds: longer than the datagram answer time, since the first
-     * HTTP exchange of a process also starts the HTTP client.
-     */
-    private static final long HTTP_TIMEOUT_MILLIS = 8_000L;
-    private static final int SEARCH_WAIT_SECONDS = 1;
-    private static final int SEARCH_SENDS = 2;
-    private static final int MAXIMUM_SEARCH_ANSWER_LENGTH = 2048;
-    private static final int MAXIMUM_DOCUMENT_LENGTH = 65_536;
-    private static final int MAXIMUM_ADD_ATTEMPTS = 4;
-    private static final int MAXIMUM_LISTED_MAPPINGS = 256;
-    private static final int DYNAMIC_PORT_MINIMUM = 49_152;
-    private static final int DYNAMIC_PORT_COUNT = 16_384;
-    private static final int PERMANENT_LEASE = 0;
-    private static final int MAXIMUM_NUMBER_DIGITS = 9;
 
     /**
      * Holds the answer to a SOAP action: the HTTP status, the UPnP error code of a fault and the parsed document.
@@ -108,121 +108,6 @@ final class UpnpClient implements MappingClient {
 
         private @NotNull String describe() {
             return this.errorCode > 0 ? "error " + this.errorCode : "HTTP " + this.status;
-        }
-    }
-
-    private static @NotNull DocumentBuilder createDocumentBuilder() throws IOException {
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-
-        try {
-            factory.setNamespaceAware(true);
-            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            factory.setXIncludeAware(false);
-            factory.setExpandEntityReferences(false);
-
-            return factory.newDocumentBuilder();
-        } catch (ParserConfigurationException exception) {
-            throw Exceptions.newIOException(exception, "The XML parser cannot be configured: {0}", exception.getMessage());
-        }
-    }
-
-    private static @NotNull Document parseDocument(byte @NotNull [] contents) throws IOException {
-        try {
-            return createDocumentBuilder().parse(new ByteArrayInputStream(contents));
-        } catch (SAXException exception) {
-            throw Exceptions.newIOException(exception, "Invalid XML: {0}", exception.getMessage());
-        }
-    }
-
-    /**
-     * Reads the trimmed text of the first element of a local name below an element.
-     */
-    private static @Nullable String readText(@NotNull Element parent, @NotNull String name) {
-        NodeList elements = parent.getElementsByTagNameNS("*", name);
-
-        return elements.getLength() == 0 ? null : elements.item(0).getTextContent().strip();
-    }
-
-    /**
-     * Reads a response body of at most {@value #MAXIMUM_DOCUMENT_LENGTH} bytes.
-     */
-    private static byte @NotNull [] readBody(@NotNull HttpResponse<InputStream> response) throws IOException {
-        try (InputStream input = response.body()) {
-            byte[] contents = input.readNBytes(MAXIMUM_DOCUMENT_LENGTH + 1);
-
-            if (contents.length > MAXIMUM_DOCUMENT_LENGTH) {
-                throw Exceptions.newIOException("The answer is longer than {0} bytes.", MAXIMUM_DOCUMENT_LENGTH);
-            }
-
-            return contents;
-        }
-    }
-
-    /**
-     * Reads a decimal number of an answer.
-     *
-     * @return the number, or {@code -1} if the text is missing or no decimal number of at most nine digits
-     */
-    private static int parseNumber(@Nullable String text) {
-        if (text == null || text.isEmpty() || text.length() > MAXIMUM_NUMBER_DIGITS || !text.chars().allMatch(Character::isDigit)) {
-            return -1;
-        }
-
-        return Integer.parseInt(text);
-    }
-
-    private static @NotNull String escapeXml(@NotNull String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
-    }
-
-    /**
-     * Reads the location of an SSDP search answer.
-     *
-     * @return the location, or {@code null} if the datagram is no positive search answer with a location
-     */
-    private static @Nullable String readLocation(@NotNull DatagramPacket packet) {
-        String text = new String(packet.getData(), 0, packet.getLength(), StandardCharsets.ISO_8859_1);
-        String[] lines = text.split("\r?\n");
-
-        if (lines.length == 0 || !lines[0].startsWith(SEARCH_OK_PREFIX)) {
-            return null;
-        }
-
-        for (String line : lines) {
-            if (line.toLowerCase(Locale.ROOT).startsWith(LOCATION_HEADER)) {
-                return line.substring(LOCATION_HEADER.length()).strip();
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Tells whether a URL is a plain HTTP URL at an address.
-     */
-    private static boolean isAt(@NotNull URI uri, @NotNull InetAddress address) {
-        String host = uri.getHost();
-
-        if (!HTTP_SCHEME.equalsIgnoreCase(uri.getScheme()) || host == null) {
-            return false;
-        }
-
-        try {
-            return InetAddress.ofLiteral(host).equals(address);
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
-    }
-
-    /**
-     * Tells whether no socket of this computer holds a UDP port: a socket on every local address can take it.
-     */
-    private static boolean isPortFree(int port) {
-        try (DatagramSocket socket = new DatagramSocket(port)) {
-            return socket.getLocalPort() == port;
-        } catch (SocketException exception) {
-            return false;
         }
     }
 
@@ -278,8 +163,8 @@ final class UpnpClient implements MappingClient {
      * Searches UPnP devices from one socket: the search for each device type, sent twice in the answer time, and every answer with a
      * location at the answering address.
      */
-    private static @NotNull List<@NotNull UpnpClient> searchFrom(@NotNull PortMappingConfiguration configuration, @Nullable InetAddress localAddress,
-                                                                 @Nullable NetworkInterface networkInterface) {
+    private static @NotNull List<@NotNull UpnpClient> searchFrom(@NotNull PortMappingConfiguration configuration,
+                                                                 @Nullable InetAddress localAddress, @Nullable NetworkInterface networkInterface) {
         List<UpnpClient> devices = new ArrayList<>();
 
         try (DatagramSocket socket = new DatagramSocket(new InetSocketAddress(localAddress, 0))) {
@@ -356,6 +241,123 @@ final class UpnpClient implements MappingClient {
             return new URI(location);
         } catch (URISyntaxException exception) {
             return null;
+        }
+    }
+
+    private static @NotNull DocumentBuilder createDocumentBuilder() throws IOException {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+
+        try {
+            factory.setNamespaceAware(true);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+
+            return factory.newDocumentBuilder();
+        } catch (ParserConfigurationException exception) {
+            throw Exceptions.newIOException(exception, "The XML parser cannot be configured: {0}", exception.getMessage());
+        }
+    }
+
+    private static @NotNull Document parseDocument(byte @NotNull [] contents) throws IOException {
+        try {
+            return createDocumentBuilder().parse(new ByteArrayInputStream(contents));
+        } catch (SAXException exception) {
+            throw Exceptions.newIOException(exception, "Invalid XML: {0}", exception.getMessage());
+        }
+    }
+
+    /**
+     * Reads the trimmed text of the first element of a local name below an element.
+     */
+    private static @Nullable String readText(@NotNull Element parent, @NotNull String name) {
+        NodeList elements = parent.getElementsByTagNameNS("*", name);
+
+        return elements.getLength() == 0 ? null : elements.item(0).getTextContent().strip();
+    }
+
+    /**
+     * Reads a response body of at most {@value #MAXIMUM_DOCUMENT_LENGTH} bytes.
+     */
+    private static byte @NotNull [] readBody(@NotNull HttpResponse<InputStream> response) throws IOException {
+        try (InputStream input = response.body()) {
+            byte[] contents = input.readNBytes(MAXIMUM_DOCUMENT_LENGTH + 1);
+
+            if (contents.length > MAXIMUM_DOCUMENT_LENGTH) {
+                throw Exceptions.newIOException("The answer is longer than {0} bytes.", MAXIMUM_DOCUMENT_LENGTH);
+            }
+
+            return contents;
+        }
+    }
+
+    /**
+     * Reads a decimal number of an answer.
+     *
+     * @param text the text of the answer, or {@code null} if the answer has none
+     * @return the number, or {@code -1} if the text is missing or no decimal number of at most nine digits
+     */
+    private static int parseNumber(@Nullable String text) {
+        if (text == null || text.isEmpty() || text.length() > MAXIMUM_NUMBER_DIGITS || !text.chars().allMatch(Character::isDigit)) {
+            return -1;
+        }
+
+        return Integer.parseInt(text);
+    }
+
+    private static @NotNull String escapeXml(@NotNull String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    /**
+     * Reads the location of an SSDP search answer.
+     *
+     * @param packet the received datagram
+     * @return the location, or {@code null} if the datagram is no positive search answer with a location
+     */
+    private static @Nullable String readLocation(@NotNull DatagramPacket packet) {
+        String text = new String(packet.getData(), 0, packet.getLength(), StandardCharsets.ISO_8859_1);
+        String[] lines = text.split("\r?\n");
+
+        if (lines.length == 0 || !lines[0].startsWith(SEARCH_OK_PREFIX)) {
+            return null;
+        }
+
+        for (String line : lines) {
+            if (line.toLowerCase(Locale.ROOT).startsWith(LOCATION_HEADER)) {
+                return line.substring(LOCATION_HEADER.length()).strip();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Tells whether a URL is a plain HTTP URL at an address.
+     */
+    private static boolean isAt(@NotNull URI uri, @NotNull InetAddress address) {
+        String host = uri.getHost();
+
+        if (!HTTP_SCHEME.equalsIgnoreCase(uri.getScheme()) || host == null) {
+            return false;
+        }
+
+        try {
+            return InetAddress.ofLiteral(host).equals(address);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Tells whether no socket of this computer holds a UDP port: a socket on every local address can take it.
+     */
+    private static boolean isPortFree(int port) {
+        try (DatagramSocket socket = new DatagramSocket(port)) {
+            return socket.getLocalPort() == port;
+        } catch (SocketException exception) {
+            return false;
         }
     }
 
@@ -463,6 +465,7 @@ final class UpnpClient implements MappingClient {
      * Reads the device's description and chooses its WAN connection service with an external address.
      *
      * @return {@code true} if the device has one, {@code false} otherwise
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     private boolean useDevice() throws InterruptedException {
         URI description = this.location;
@@ -473,7 +476,6 @@ final class UpnpClient implements MappingClient {
                                                                            .timeout(Duration.ofMillis(HTTP_TIMEOUT_MILLIS))
                                                                            .GET()
                                                                            .build(), HttpResponse.BodyHandlers.ofInputStream());
-
             byte[] contents = readBody(response);
 
             if (response.statusCode() != HTTP_OK) {
@@ -587,7 +589,8 @@ final class UpnpClient implements MappingClient {
         }
 
         for (int externalPort : leftovers) {
-            SoapAnswer answer = this.call("DeletePortMapping", "NewRemoteHost", ANY_REMOTE_HOST, "NewExternalPort", Integer.toString(externalPort),
+            SoapAnswer answer = this.call("DeletePortMapping", "NewRemoteHost", ANY_REMOTE_HOST,
+                                          "NewExternalPort", Integer.toString(externalPort),
                                           "NewProtocol", UDP_PROTOCOL);
 
             LOGGER.info("BEACON.LINK: port mapping leftover :{0}/UDP {1}", externalPort, answer.isSuccess() ? "removed" : answer.describe());
@@ -621,8 +624,8 @@ final class UpnpClient implements MappingClient {
                 int granted = any ? parseNumber(answer.readValue("NewReservedPort")) : externalPort;
 
                 if (answer.isSuccess() && granted > 0) {
-                    return new PortMapping(MappingProtocol.UPNP, this.gateway.getAddress().getAddress(), new InetSocketAddress(external, granted),
-                                           internalPort, lease);
+                    return new PortMapping(MappingProtocol.UPNP, this.gateway.getAddress().getAddress(),
+                                           new InetSocketAddress(external, granted), internalPort, lease);
                 }
 
                 if (answer.errorCode == ERROR_ONLY_PERMANENT_LEASES && lease != PERMANENT_LEASE) {
@@ -669,8 +672,8 @@ final class UpnpClient implements MappingClient {
                                                     this.configuration.getLeaseSeconds());
 
             if (answer.isSuccess()) {
-                return new PortMapping(MappingProtocol.UPNP, mapping.getGateway(), mapping.getExternalAddress(), mapping.getInternalPort(),
-                                       this.configuration.getLeaseSeconds());
+                return new PortMapping(MappingProtocol.UPNP, mapping.getGateway(),
+                                       mapping.getExternalAddress(), mapping.getInternalPort(), this.configuration.getLeaseSeconds());
             }
 
             this.problem = answer.describe();
@@ -691,7 +694,8 @@ final class UpnpClient implements MappingClient {
     public void release(@NotNull PortMapping mapping) {
         try {
             SoapAnswer answer = this.call("DeletePortMapping", "NewRemoteHost", ANY_REMOTE_HOST,
-                                          "NewExternalPort", Integer.toString(mapping.getExternalAddress().getPort()), "NewProtocol", UDP_PROTOCOL);
+                                          "NewExternalPort", Integer.toString(mapping.getExternalAddress().getPort()),
+                                          "NewProtocol", UDP_PROTOCOL);
 
             if (!answer.isSuccess()) {
                 LOGGER.info("BEACON.LINK: port mapping release by UPnP at {0} failed: {1}", this.gateway, answer.describe());
@@ -720,6 +724,7 @@ final class UpnpClient implements MappingClient {
      * @param action    the action name
      * @param arguments the argument names and values, alternating, in the order the action declares them
      * @return the answer; a request that fails has status {@code 0}
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     private @NotNull SoapAnswer call(@NotNull String action, @NotNull String @NotNull ... arguments) throws InterruptedException {
         URI control = this.controlUrl;

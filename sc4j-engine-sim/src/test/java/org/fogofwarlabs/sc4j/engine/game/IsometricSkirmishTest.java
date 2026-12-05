@@ -25,13 +25,16 @@ final class IsometricSkirmishTest {
     private static final long SEED = 0x1503_2026_1201L;
     private static final int TICK_LIMIT = 60000;
     private static final int CHECK_INTERVAL = 500;
+
     private static final int MAP_CELLS = 48;
     private static final int DIAMOND_WIDTH = 64;
     private static final int DIAMOND_HEIGHT = 32;
     private static final int WALK_DIVISIONS = 4;
+
     private static final int NEAR_START = 8;
     private static final int FAR_START = MAP_CELLS - 1 - NEAR_START;
     private static final int NEUTRAL_SLOT = 2;
+
     private static final int MINE_AMOUNT = 1500;
     private static final int @NotNull [][] MINE_OFFSETS = {{-5, 1}, {1, -5}, {-4, -4}};
 
@@ -127,7 +130,8 @@ final class IsometricSkirmishTest {
     }
 
     private void addMine(MapModel.@NotNull Builder builder, @NotNull GridTopology tiles, int column, int row) {
-        builder.addPreplacedUnit(new PreplacedUnit(this.scenario.getGoldMine(), NEUTRAL_SLOT, tiles.getCenterX(column, row), tiles.getCenterY(column, row),
+        builder.addPreplacedUnit(new PreplacedUnit(this.scenario.getGoldMine(), NEUTRAL_SLOT,
+                                                   tiles.getCenterX(column, row), tiles.getCenterY(column, row),
                                                    this.scenario.getGold(), MINE_AMOUNT));
     }
 }

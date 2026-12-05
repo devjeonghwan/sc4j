@@ -88,7 +88,7 @@ public final class ScanningSpatialIndex implements SpatialIndex {
      * Finds the units whose bounds intersect a rectangle. The result is cleared first and collects the accepted units in
      * index order up to its capacity.
      * <p>
-     * The units whose bounds intersect the rectangle, in slot order.
+     * The index order is the unit slot order.
      *
      * @param left   the left edge
      * @param top    the top edge
@@ -106,8 +106,8 @@ public final class ScanningSpatialIndex implements SpatialIndex {
         result.clear();
 
         for (Unit unit = pool.getFirstUsed(); unit != null && !result.isFull(); unit = pool.getNextUsed(unit)) {
-            if (attachedBounds.getLeft(unit) <= right && attachedBounds.getRight(unit) >= left && attachedBounds.getTop(unit) <= bottom &&
-                attachedBounds.getBottom(unit) >= top && filter.accepts(unit)) {
+            if (attachedBounds.getLeft(unit) <= right && attachedBounds.getRight(unit) >= left &&
+                attachedBounds.getTop(unit) <= bottom && attachedBounds.getBottom(unit) >= top && filter.accepts(unit)) {
                 result.add(unit);
             }
         }

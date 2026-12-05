@@ -49,21 +49,46 @@ final class HudLayerTest {
      * Measures nothing and draws nothing.
      */
     private static final class EmptyFont implements Font {
+        /**
+         * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
+         */
         @Override
         public int getLineHeight() {
             return LINE_HEIGHT;
         }
 
+        /**
+         * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
+         */
         @Override
         public @NotNull TextStyle getDefaultStyle() {
             return TextStyle.DEFAULT;
         }
 
+
+        /**
+         * Measures how far the pen moves over a line in a style.
+         *
+         * @param text  the line, without line breaks
+         * @param style the style: its colour codes do not advance, its kerning and scale apply
+         * @return the advance of the line in canvas units
+         */
         @Override
         public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
             return 0;
         }
 
+        /**
+         * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
+         *
+         * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
+         * @param text   the line, without line breaks
+         * @param x      the left edge of the pen in canvas units
+         * @param y      the line top in canvas units
+         * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
+         * @param style  the style of the line
+         * @return the pen position after the line
+         */
         @Override
         public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
             return x;
@@ -86,41 +111,88 @@ final class HudLayerTest {
             this.closed              = false;
         }
 
+        /**
+         * @return the widget that shows the part in the HUD layer, the same widget for the whole life of the part
+         */
         @Override
         public @NotNull Widget getWidget() {
             return this;
         }
 
+        /**
+         * @return the width-to-height ratio of the map as the minimap shows it, positive, which the layout keeps
+         */
         @Override
         public float getMapAspect() {
             return MAP_ASPECT;
         }
 
+
+        /**
+         * Lets time pass for what the minimap animates, for example its pings.
+         *
+         * @param milliseconds the time since the last frame
+         */
         @Override
         public void update(long milliseconds) {
             this.updatedMilliseconds += milliseconds;
         }
 
+        /**
+         * Marks a world position for a while with a ping of a kind, for example where a unit of the local player is attacked.
+         *
+         * @param worldX the world x
+         * @param worldY the world y
+         * @param kind   the kind of the ping, for example {@link MinimapPingKind#ALERT}
+         */
         @Override
         public void addPing(int worldX, int worldY, @NotNull MinimapPingKind kind) {
         }
 
+        /**
+         * Marks a world position for a while with a ping in a player's colour, for example where an ally points.
+         *
+         * @param worldX the world x
+         * @param worldY the world y
+         * @param player the player whose colour the ping shows
+         */
         @Override
         public void addPing(int worldX, int worldY, @NotNull Player player) {
         }
 
+        /**
+         * Picks the target at a framebuffer position.
+         *
+         * @param x the framebuffer column
+         * @param y the framebuffer row
+         * @return the target, or {@code null} if the position shows no map (for example the HUD)
+         */
         @Override
         public @Nullable CommandTarget pick(float x, float y) {
             return this.target;
         }
 
+        /**
+         * Draws the widget itself, without its children.
+         *
+         * @param canvas the canvas that draws
+         * @param theme  the theme
+         * @param x      the widget's left edge on the canvas
+         * @param y      the widget's top edge on the canvas
+         */
+        @Override
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+        }
+
+
+        /**
+         * Disposes resources.
+         * <p>
+         * The HUD closes a part it replaces and every part it holds when it closes.
+         */
         @Override
         public void close() {
             this.closed = true;
-        }
-
-        @Override
-        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         }
     }
 
@@ -134,21 +206,42 @@ final class HudLayerTest {
             this.viewedPlayer = null;
         }
 
+        /**
+         * @return the widget that shows the part in the HUD layer, the same widget for the whole life of the part
+         */
         @Override
         public @NotNull Widget getWidget() {
             return this;
         }
 
+        /**
+         * @return the player whose resources a session without local player shows, or {@code null} for none
+         */
         @Override
         public @Nullable Player getViewedPlayer() {
             return this.viewedPlayer;
         }
 
+        /**
+         * Sets the player whose resources a session without local player shows, for example the player a replay's viewer follows.
+         *
+         * @param player the player, or {@code null} to show none
+         * @param name   the player's shown name
+         */
         @Override
         public void setViewedPlayer(@Nullable Player player, @NotNull String name) {
             this.viewedPlayer = player;
         }
 
+
+        /**
+         * Draws the widget itself, without its children.
+         *
+         * @param canvas the canvas that draws
+         * @param theme  the theme
+         * @param x      the widget's left edge on the canvas
+         * @param y      the widget's top edge on the canvas
+         */
         @Override
         protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         }
@@ -170,33 +263,62 @@ final class HudLayerTest {
             this.rows    = 1;
         }
 
+        /**
+         * @return the widget that shows the part in the HUD layer, the same widget for the whole life of the part
+         */
         @Override
         public @NotNull Widget getWidget() {
             return this;
         }
 
+        /**
+         * @return a copy of the shown buttons in the order they were set
+         */
         @Override
         public @NotNull List<@NotNull CommandButton> getButtons() {
             return List.copyOf(this.buttons);
         }
 
+        /**
+         * Sets the shown buttons, whether or not they fit the grid.
+         *
+         * @param buttons the buttons; the ones without a cell in the order they take the free cells
+         */
         @Override
         public void setButtons(@NotNull List<@NotNull CommandButton> buttons) {
             this.buttons.clear();
             this.buttons.addAll(buttons);
         }
 
+        /**
+         * @return the number of button cells: the grid's columns times its rows
+         */
         @Override
         public int getCellCount() {
             return this.columns * this.rows;
         }
 
+        /**
+         * Sets the grid of the buttons, for example from the HUD layout; the buttons stay as they are.
+         *
+         * @param columns the number of button columns
+         * @param rows    the number of button rows
+         */
         @Override
         public void setGrid(int columns, int rows) {
             this.columns = columns;
             this.rows    = rows;
         }
 
+
+        /**
+         * Draws the widget itself, without its children.
+         *
+         * @param canvas the canvas that draws
+         * @param theme  the theme
+         * @param x      the widget's left edge on the canvas
+         * @param y      the widget's top edge on the canvas
+         */
         @Override
         protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         }
@@ -221,8 +343,8 @@ final class HudLayerTest {
 
         skirmish.runTicks(TICKS);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
-                                                                      font)) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), font)) {
             HudLayer hud = screen.getHud();
 
             hud.setMinimapDisplay(replaced);
@@ -284,8 +406,8 @@ final class HudLayerTest {
 
         Unit unit = view.getUnits().stream().filter(candidate -> candidate.getOwner() == player).findFirst().orElseThrow();
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
-                                                                      new EmptyFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), new EmptyFont())) {
             screen.setCommandCardSource((owner, units, capacity) -> List.of(new CommandButton("Move", Key.M, move)), move);
             screen.getSelection().select(unit);
             screen.setViewedPlayer(player, "Viewed");

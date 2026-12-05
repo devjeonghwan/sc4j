@@ -249,15 +249,16 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
             int chunkCount = reader.readInt();
 
             if (chunkCount < 0 || chunkCount > this.listed.length) {
-                throw Exceptions.newIOException("The terrain snapshot lists {0} chunks of {1} in the layer {2}.", chunkCount, this.listed.length,
-                                                this.key);
+                throw Exceptions.newIOException("The terrain snapshot lists {0} chunks of {1} in the layer {2}.",
+                                                chunkCount, this.listed.length, this.key);
             }
 
             for (int index = 0; index < chunkCount; index++) {
                 int chunk = reader.readInt();
 
                 if (chunk < 0 || chunk >= this.listed.length || this.listed[chunk]) {
-                    throw Exceptions.newIOException("The terrain snapshot holds the chunk {0} of the layer {1} again or outside it.", chunk, this.key);
+                    throw Exceptions.newIOException("The terrain snapshot holds the chunk {0} of the layer {1} again or outside it.",
+                                                    chunk, this.key);
                 }
 
                 int firstCell = chunk * CHUNK_CELLS;
@@ -434,8 +435,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * @return the number of changes and restores since the game was created; a system that derives data from the terrain recomputes it when
-     *         the count differs from the one it saw
+     * @return the number of changes and restores since the game was created; a system that derives data from the terrain recomputes it when the count differs from the one it saw
      */
     public int getChangeCount() {
         return this.changeCount;
@@ -446,8 +446,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
      * Checks whether a layer lives in storage the game supplies ({@link TerrainStorage}).
      *
      * @param key the layer key
-     * @return {@code true} if the game's layer of the key reads and writes the game's storage, {@code false} if the terrain holds it or has no
-     *         layer of the key
+     * @return {@code true} if the game's layer of the key reads and writes the game's storage, {@code false} if the terrain holds it or has no layer of the key
      */
     public boolean isInGameStorage(@NotNull TerrainLayerKey key) {
         LayerChanges changes = this.findChanges(key);
@@ -495,8 +494,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
      * Finds the game's passability of a movement layer.
      *
      * @param layer the movement layer
-     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, sealed: it changes through
-     *         {@link #setPassable}; or {@code null} if the terrain has no passability for the movement layer and its units pass nowhere
+     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, sealed: it changes through {@link #setPassable}; or {@code null} if the terrain has no passability for the movement layer and its units pass nowhere
      */
     public @Nullable TerrainLayer findPassability(@NotNull MovementLayer layer) {
         int index = this.movementLayers.indexOf(layer);
@@ -721,8 +719,7 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
      * @param firstRow    the first row of the rectangle
      * @param lastColumn  the last column of the rectangle, inclusive
      * @param lastRow     the last row of the rectangle, inclusive
-     * @throws IllegalArgumentException  if the game has no layer of the key, the layer does not live in the game's storage or the rectangle is
-     *                                   empty
+     * @throws IllegalArgumentException  if the game has no layer of the key, the layer does not live in the game's storage or the rectangle is empty
      * @throws IndexOutOfBoundsException if the rectangle reaches outside the grid
      */
     public void reportChange(@NotNull TerrainLayerKey key, int firstColumn, int firstRow, int lastColumn, int lastRow) {
@@ -735,13 +732,13 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
         }
 
         if (lastColumn < firstColumn || lastRow < firstRow) {
-            throw Exceptions.newIllegalArgumentException("A terrain rectangle from {0}, {1} to {2}, {3} is empty.", firstColumn, firstRow, lastColumn,
-                                                         lastRow);
+            throw Exceptions.newIllegalArgumentException("A terrain rectangle from {0}, {1} to {2}, {3} is empty.",
+                                                         firstColumn, firstRow, lastColumn, lastRow);
         }
 
         if (!grid.contains(firstColumn, firstRow) || !grid.contains(lastColumn, lastRow)) {
-            throw Exceptions.newIndexOutOfBoundsException("The terrain rectangle from {0}, {1} to {2}, {3} reaches outside the layer.", firstColumn,
-                                                          firstRow, lastColumn, lastRow);
+            throw Exceptions.newIndexOutOfBoundsException("The terrain rectangle from {0}, {1} to {2}, {3} reaches outside the layer.",
+                                                          firstColumn, firstRow, lastColumn, lastRow);
         }
 
         for (int row = firstRow; row <= lastRow; row++) {
@@ -795,8 +792,8 @@ public final class GameTerrain implements StateHashContributor, SnapshotContribu
                 int cellCount = changes.layer.getCellCount();
                 int columnCount = changes.layer.getGrid().getColumnCount();
 
-                this.notifyListeners(changes.key, 0, (int) (range / cellCount) / columnCount, columnCount - 1,
-                                     (int) (range % cellCount) / columnCount);
+                this.notifyListeners(changes.key, 0, (int) (range / cellCount) / columnCount,
+                                     columnCount - 1, (int) (range % cellCount) / columnCount);
             }
         }
 

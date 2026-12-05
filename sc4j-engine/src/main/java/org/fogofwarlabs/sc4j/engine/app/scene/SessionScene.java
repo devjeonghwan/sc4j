@@ -31,9 +31,8 @@ import java.util.List;
 /**
  * Shows a session on the engine {@link GameScreen}, the common part of the default game and replay scenes: the screen in the look's world
  * ({@link ClientLook#createWorld}) with the console of messages and typed lines and a status line at the top right in the HUD's message display
- * ({@link MessagePanel}), the screen's and the
- * session's slash commands ({@link SessionCommands}), the elapsed time of each update and the game menu (Escape or F10) with resume and leave. A
- * line starting with {@code /} runs a command, any other line shows as a message.
+ * ({@link MessagePanel}), the screen's and the session's slash commands ({@link SessionCommands}), the elapsed time of each update and the game menu
+ * (Escape or F10) with resume and leave. A line starting with {@code /} runs a command, any other line shows as a message.
  */
 public abstract class SessionScene implements ClientScene {
     /**
@@ -137,6 +136,7 @@ public abstract class SessionScene implements ClientScene {
         shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
         shown.getHud().setMessageDisplay(new MessagePanel(shownConsole, look.getFont()));
         shown.getPlacement().setGhost(shownWorld.findGhost());
+
         shown.registerCommands(commands);
         new SessionCommands(pacer, pause, this::leave).register(commands);
         this.registerCommands(commands);
@@ -256,6 +256,7 @@ public abstract class SessionScene implements ClientScene {
 
         if (!this.centered) {
             this.centered = true;
+
             current.getCamera().setScreenSize(width, height);
             current.getCamera().centerOn(current.getView().getMapWidth() / HALF, current.getView().getMapHeight() / HALF);
         }
@@ -332,6 +333,7 @@ public abstract class SessionScene implements ClientScene {
         });
 
         this.menu = shown;
+
         this.onMenuOpened(true);
         this.getScreen().getHud().cancelPress();
         services.openPopup(shown);
@@ -345,6 +347,7 @@ public abstract class SessionScene implements ClientScene {
         }
 
         this.menu = null;
+
         this.standard.closePopup(shown);
         this.onMenuOpened(false);
     }
@@ -365,6 +368,7 @@ public abstract class SessionScene implements ClientScene {
     public final @NotNull String leave() {
         if (!this.left) {
             this.left = true;
+
             this.onLeft();
             this.standard.showMenu();
         }
@@ -378,6 +382,7 @@ public abstract class SessionScene implements ClientScene {
     protected final void end() {
         if (!this.left) {
             this.left = true;
+
             this.onLeft();
         }
     }

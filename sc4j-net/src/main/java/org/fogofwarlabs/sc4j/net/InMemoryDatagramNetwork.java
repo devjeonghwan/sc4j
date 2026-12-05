@@ -90,8 +90,8 @@ public final class InMemoryDatagramNetwork {
             this.requireOpen();
 
             if (datagram.remaining() > this.getMaximumDatagramLength()) {
-                throw Exceptions.newIOException("An in-memory datagram has at most {0} bytes, not {1}.", this.getMaximumDatagramLength(),
-                                                datagram.remaining());
+                throw Exceptions.newIOException("An in-memory datagram has at most {0} bytes, not {1}.",
+                                                this.getMaximumDatagramLength(), datagram.remaining());
             }
 
             byte[] bytes = new byte[datagram.remaining()];
@@ -127,6 +127,12 @@ public final class InMemoryDatagramNetwork {
             return arrival.source;
         }
 
+        private void requireOpen() throws IOException {
+            if (this.closed) {
+                throw Exceptions.newIOException("The in-memory endpoint {0} is closed.", this.address);
+            }
+        }
+
         /**
          * Closes the endpoint; it receives and sends nothing afterwards, and datagrams to it are lost.
          */
@@ -134,12 +140,6 @@ public final class InMemoryDatagramNetwork {
         public void close() {
             this.closed = true;
             this.arrivals.clear();
-        }
-
-        private void requireOpen() throws IOException {
-            if (this.closed) {
-                throw Exceptions.newIOException("The in-memory endpoint {0} is closed.", this.address);
-            }
         }
     }
 

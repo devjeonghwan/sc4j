@@ -167,8 +167,8 @@ final class SelectionGrid {
             shown.drawSlot(canvas, theme, unitView, x, y, size);
 
             if (width > size) {
-                this.drawCardTexts(canvas, theme, unitView, count, x + size + SelectionPanel.PADDING, y, width - size - SelectionPanel.PADDING,
-                                   y + size);
+                this.drawCardTexts(canvas, theme, unitView, count,
+                                   x + size + SelectionPanel.PADDING, y, width - size - SelectionPanel.PADDING, y + size);
             } else if (count != NO_COUNT) {
                 StringBuilder text = shown.getLineText();
 

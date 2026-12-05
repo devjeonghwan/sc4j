@@ -46,6 +46,11 @@ final class VisualStateTest {
     private static final int OUTSIDE_POOL_CAPACITY = 2;
     private static final @NotNull AnimationServices NO_SERVICES = new AnimationServices.Builder().build();
 
+    private static @NotNull AnimationScenario createScenario() {
+        return new AnimationScenario(AnimationScenario.createProgram(List.of(new ShowFrame(SHOWN_FRAME), new Wait(2), End.INSTANCE)),
+                                     NO_SERVICES, CALL_STACK_CAPACITY);
+    }
+
     @Test
     void set_visual_type_should_reset_the_frame_and_the_animation() {
         AnimationScenario scenario = createScenario();
@@ -359,10 +364,5 @@ final class VisualStateTest {
 
         Assertions.assertSame(listedUnit, listed.allocate());
         Assertions.assertEquals(RAW_POSITION, listedState.getPosition(listedUnit), "kept columns hold the values of the previous use");
-    }
-
-    private static @NotNull AnimationScenario createScenario() {
-        return new AnimationScenario(AnimationScenario.createProgram(List.of(new ShowFrame(SHOWN_FRAME), new Wait(2), End.INSTANCE)), NO_SERVICES,
-                                     CALL_STACK_CAPACITY);
     }
 }

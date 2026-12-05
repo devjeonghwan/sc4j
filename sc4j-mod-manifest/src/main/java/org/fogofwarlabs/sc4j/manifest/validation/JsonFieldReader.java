@@ -304,7 +304,8 @@ public final class JsonFieldReader {
 
         for (int index = 0; index < values.size(); index++) {
             if (!(values.get(index) instanceof String text) || text.isBlank()) {
-                this.problems.add(ProblemCode.FIELD_TYPE, JsonObjectReader.getElementLocation(this.getPath(name), index), "Expected a non-empty text.");
+                this.problems.add(ProblemCode.FIELD_TYPE, JsonObjectReader.getElementLocation(this.getPath(name), index),
+                                  "Expected a non-empty text.");
 
                 return null;
             }
@@ -356,6 +357,7 @@ public final class JsonFieldReader {
     private void report(@NotNull JsonFieldException exception) {
         String detail = exception.getDetail();
 
-        this.problems.add(toProblemCode(exception), exception.getPath(), "{0}{1}", detail.substring(0, 1).toUpperCase(Locale.ROOT), detail.substring(1));
+        this.problems.add(toProblemCode(exception), exception.getPath(),
+                          "{0}{1}", detail.substring(0, 1).toUpperCase(Locale.ROOT), detail.substring(1));
     }
 }

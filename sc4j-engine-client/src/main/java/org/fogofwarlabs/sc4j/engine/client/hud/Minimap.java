@@ -77,13 +77,6 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     private static final int COORDINATES_PER_CORNER = 2;
 
     /**
-     * Draws a minimap in the engine's plain look.
-     */
-    private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull Minimap minimap, float x, float y) {
-        minimap.drawContent(canvas, theme, x, y);
-    }
-
-    /**
      * Moves the camera's centre to the pointer while the left button is held.
      */
     private final class CameraDrag implements PointerDrag {
@@ -119,6 +112,13 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         }
     }
 
+    /**
+     * Draws a minimap in the engine's plain look.
+     */
+    private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull Minimap minimap, float x, float y) {
+        minimap.drawContent(canvas, theme, x, y);
+    }
+
 
     private final @NotNull GameView view;
     private final @NotNull Camera camera;
@@ -127,6 +127,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     private final @NotNull CameraDrag drag;
 
     private final float @NotNull [] corners;
+
     private final @NotNull MinimapPings pings;
     private final long pingFrameInterval;
     private long pingTime;
@@ -176,7 +177,8 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.capture = capture;
         this.drag    = new CameraDrag();
 
-        this.corners           = new float[WorldProjection.OUTLINE_LENGTH];
+        this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+
         this.pings             = new MinimapPings(pingSlots, pingFrames);
         this.pingFrameInterval = pingFrameInterval;
         this.pingTime          = 0;
@@ -274,6 +276,22 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
      */
     public boolean isDragging() {
         return this.capture.getDrag() == this.drag;
+    }
+
+    /**
+     * @return {@code true} always: every press on the minimap belongs to the HUD
+     */
+    @Override
+    public boolean isSolid() {
+        return true;
+    }
+
+    /**
+     * @return {@code true} always: a left press moves the camera
+     */
+    @Override
+    public boolean isPressable() {
+        return true;
     }
 
 
@@ -409,8 +427,8 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
         canvas.drawRectangle(this.areaLeft + (this.camera.getShownX() - this.camera.getBoundsLeft()) * scaleX,
                              this.areaTop + (this.camera.getShownY() - this.camera.getBoundsTop()) * scaleY,
-                             this.camera.getShownWidth() * scaleX, this.camera.getShownHeight() * scaleY, LINE_THICKNESS,
-                             this.style.getCameraColor());
+                             this.camera.getShownWidth() * scaleX, this.camera.getShownHeight() * scaleY,
+                             LINE_THICKNESS, this.style.getCameraColor());
         canvas.setClip(0, 0, -1, -1);
         theme.get(HudStyles.MINIMAP_BORDER).draw(canvas, x, y, this.getWidth(), this.getHeight());
     }
@@ -557,22 +575,6 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
             this.outlineOnMinimap(this.pings.getX(slot), this.pings.getY(slot), this.pings.getX(slot), this.pings.getY(slot));
             canvas.drawRectangle(this.corners[0] - size / HALF_DIVISOR, this.corners[1] - size / HALF_DIVISOR, size, size, LINE_THICKNESS, color);
         }
-    }
-
-    /**
-     * @return {@code true} always: every press on the minimap belongs to the HUD
-     */
-    @Override
-    public boolean isSolid() {
-        return true;
-    }
-
-    /**
-     * @return {@code true} always: a left press moves the camera
-     */
-    @Override
-    public boolean isPressable() {
-        return true;
     }
 
     /**

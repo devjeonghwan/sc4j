@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Changes the value of one {@link Stat}: how an upgrade, a tech or another rule of the mod changes a table value for a player. A mod registers
- * the modifiers of each stat in the content ({@code ContentRegistry.addModifier}); the rule set of the content applies them
- * ({@link org.fogofwarlabs.sc4j.engine.rules.ContentRules#apply}).
+ * the modifiers of each stat in the content ({@link org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry#addModifier}); the rule set
+ * of the content applies them ({@link org.fogofwarlabs.sc4j.engine.rules.ContentRules#apply}).
  * <p>
  * Determinism contract: the modifiers of a stat are applied in registration order, each to the result of the previous one, starting from the
  * table value. A modifier is immutable and shared by every game of a definition; it reads only the game state its query names, draws no random
@@ -25,8 +25,7 @@ public interface StatModifier<S extends ContentType> {
     /**
      * Applies this modifier to a value.
      *
-     * @param query the query: the game content, the player, the subject if it names one ({@link StatQuery#findSubject()}) and the unit the value
-     *              is for
+     * @param query the query: the game content, the player, the subject if any ({@link StatQuery#findSubject()}) and the unit the value is for
      * @param value the value before this modifier
      * @return the value after this modifier
      */

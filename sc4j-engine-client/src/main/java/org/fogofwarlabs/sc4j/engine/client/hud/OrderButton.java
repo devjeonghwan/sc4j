@@ -45,13 +45,9 @@ public final class OrderButton {
      * @param requiredTag    the tag a selected unit needs to show the button, or {@code null} for none
      * @param excludedTag    the tag a selected unit must not have to show the button, or {@code null} for none
      */
-    public OrderButton(@NotNull OrderType orderType,
-                       @Nullable OrderType pointOrderType,
-                       @NotNull String label,
-                       @Nullable Hotkey hotkey,
-                       boolean targeted,
-                       @Nullable UnitTag requiredTag,
-                       @Nullable UnitTag excludedTag) {
+    public OrderButton(@NotNull OrderType orderType, @Nullable OrderType pointOrderType,
+                       @NotNull String label, @Nullable Hotkey hotkey, boolean targeted,
+                       @Nullable UnitTag requiredTag, @Nullable UnitTag excludedTag) {
         this.orderType      = orderType;
         this.pointOrderType = pointOrderType;
         this.label          = label;

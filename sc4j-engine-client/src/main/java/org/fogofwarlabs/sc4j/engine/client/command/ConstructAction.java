@@ -121,10 +121,9 @@ public final class ConstructAction implements CommandAction {
      * now, if the preview of the build action the command executes allows it ({@link PlayerActions#build}).
      *
      * @param issuer the issuer: the local player, the selection and the command sink
-     * @param target     the target the player pointed at, or {@code null} for an action without a target
-     * @param queued     whether the commands queue after the units' current orders (Shift held)
-     * @return {@code true} if the action took the target, {@code false} if it refused it: here without target, without a unit that may
-     *         construct the type or at a site the order would be refused at
+     * @param target the target the player pointed at, or {@code null} for an action without a target
+     * @param queued whether the commands queue after the units' current orders (Shift held)
+     * @return {@code true} if the action took the target, {@code false} if it refused it: here without target, without a unit that may construct the type or at a site the order would be refused at
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {

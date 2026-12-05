@@ -19,9 +19,8 @@ import java.util.List;
 
 /**
  * Shows the engine default game setup, built in code: the map among the mod's maps ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#getMaps()}).
- * Start plays the mod's setup of the map ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#createSetup}) with the person in its first computer
- * slot ({@link #createPersonSetup}) in a {@link StandardGameScene}; back returns to the main menu. The game's seed is the client time of the
- * start.
+ * Start plays the mod's setup of the map ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#createSetup}) with the person in its first computer slot
+ * ({@link #createPersonSetup}) in a {@link StandardGameScene}; back returns to the main menu. The game's seed is the client time of the start.
  */
 public final class SkirmishSetupScene implements ClientScene {
     /**
@@ -48,6 +47,7 @@ public final class SkirmishSetupScene implements ClientScene {
         for (PlayerSlot slot : setup.getPlayers()) {
             if (!personPlaced && slot.getControllerKind() == ControllerKind.COMPUTER) {
                 personPlaced = true;
+
                 builder.addPlayer(new PlayerSlot(slot.getSlotIndex(), ControllerKind.HUMAN, slot.getTeam(), slot.getColorIndex(), slot.getFaction()));
             } else {
                 builder.addPlayer(slot);

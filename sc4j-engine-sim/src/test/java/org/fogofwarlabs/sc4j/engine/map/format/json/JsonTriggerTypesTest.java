@@ -66,11 +66,11 @@ final class JsonTriggerTypesTest {
         Assertions.assertNotNull(count);
         Assertions.assertNotNull(relation);
 
-        UnitCountCondition condition = (UnitCountCondition) count.read(this.createFields("{\"type\": \"unit-count\", \"player\": 1, "
-                                                                                         + "\"unitType\": \"test:spearman\", \"location\": \"ford\", "
-                                                                                         + "\"comparison\": \"at-most\", \"amount\": 2}"));
-        SetRelationAction action = (SetRelationAction) relation.read(this.createFields("{\"type\": \"set-relation\", \"otherPlayer\": 1, "
-                                                                                       + "\"relation\": \"ally\"}"));
+        UnitCountCondition condition = (UnitCountCondition) count.read(this.createFields("{\"type\": \"unit-count\", \"player\": 1, " +
+                                                                                         "\"unitType\": \"test:spearman\", \"location\": \"ford\", " +
+                                                                                         "\"comparison\": \"at-most\", \"amount\": 2}"));
+        SetRelationAction action = (SetRelationAction) relation.read(this.createFields("{\"type\": \"set-relation\", \"otherPlayer\": 1, " +
+                                                                                       "\"relation\": \"ally\"}"));
 
         Assertions.assertSame(this.ford, condition.getUnits().getRegion());
         Assertions.assertSame(this.schema.getTypes(UnitType.KIND).get(ContentId.of("test", "spearman")), condition.getUnits().getUnitType());
@@ -99,7 +99,6 @@ final class JsonTriggerTypesTest {
 
     private @NotNull JsonTriggerFields createFields(@NotNull String json) throws IOException {
         JsonObjectReader object = JsonObjectReader.parse(json.getBytes(StandardCharsets.UTF_8), "test");
-
         PropertyReadContext types = new PropertyReadContext() {
             @Override
             public <T extends ContentType> @NotNull T resolve(@NotNull ContentKind<T> kind, @NotNull String text, @NotNull String location) {

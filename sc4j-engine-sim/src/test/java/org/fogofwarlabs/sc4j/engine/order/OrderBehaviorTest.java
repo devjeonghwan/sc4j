@@ -40,6 +40,7 @@ final class OrderBehaviorTest {
     private final @NotNull OrderType move;
     private final @NotNull OrderType stop;
     private final @NotNull UnitType soldier;
+
     private final @NotNull List<@NotNull String> starts;
 
     OrderBehaviorTest() {
@@ -48,7 +49,8 @@ final class OrderBehaviorTest {
         this.move    = new OrderType(ContentId.of("test", "move"));
         this.stop    = new OrderType(ContentId.of("test", "stop"));
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
-        this.starts  = new ArrayList<>();
+
+        this.starts = new ArrayList<>();
     }
 
     @Test

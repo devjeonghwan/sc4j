@@ -51,6 +51,7 @@ final class DemoGameSceneTest {
             Game game = gameScene.getGame();
 
             Assertions.assertNotNull(game);
+
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.press(Key.ESCAPE);
             scenario.runFrame();
@@ -63,11 +64,13 @@ final class DemoGameSceneTest {
 
             scenario.press(Key.ESCAPE);
             Assertions.assertTrue(scenario.getClient().getLayers().getLayers().isEmpty(), "Escape resumes");
+
             scenario.runUpdate(UPDATE_MILLISECONDS);
             Assertions.assertTrue(game.getClock().getGameTime() > tick, "the game runs on");
 
             scenario.press(Key.F10);
             assertMenuOpen(scenario);
+
             scenario.type("l");
             scenario.runFrame();
 

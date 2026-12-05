@@ -216,15 +216,14 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         float width = frame.getWidth() * zoom;
         float height = frame.getHeight() * zoom;
 
-        if (frame.getWidth() == 0 || frame.getHeight() == 0 || left + width < 0 || top + height < 0 || left > viewport.getWidth() ||
-            top > viewport.getHeight()) {
+        if (frame.getWidth() == 0 || frame.getHeight() == 0 ||
+            left + width < 0 || top + height < 0 || left > viewport.getWidth() || top > viewport.getHeight()) {
             return;
         }
 
         SpriteSheet drawn = sheets.find(this.canvas.getPixelScale() * zoom);
 
-        this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, TeamColorTextures.NO_TEAM_COLOR),
-                                left, top, width, height, OPAQUE_WHITE);
+        this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, TeamColorTextures.NO_TEAM_COLOR), left, top, width, height, OPAQUE_WHITE);
     }
 
 

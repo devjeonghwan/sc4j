@@ -492,6 +492,7 @@ final class LauncherNodeTest {
         List<LinkParticipant> hosts = search.getRooms().stream().map(FoundRoom<LinkParticipant>::getHost).toList();
 
         Assertions.assertEquals(List.of(host.getParticipant()), hosts, "the other player lists the host's room");
+
         room.withdraw();
     }
 
@@ -532,6 +533,7 @@ final class LauncherNodeTest {
             NodeEndpoint thirdEndpoint = third.getEndpoint();
 
             await(() -> seed.getLiveNodes().contains(thirdEndpoint), "the third peer joins the seed");
+
             writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
             try (LauncherNode user = start(userInstall, settings, createConfiguration())) {
@@ -698,6 +700,7 @@ final class LauncherNodeTest {
         InstallLayout helperInstall = InstallLayout.of(directory.resolve("helper"));
         Path aliceFolder = InstallLayout.of(directory.resolve("alice")).getBeaconLinkFiles().getDirectory();
         Path bobFolder = InstallLayout.of(directory.resolve("bob")).getBeaconLinkFiles().getDirectory();
+
         try (SteppedClock clock = new SteppedClock();
              LauncherNode seed = clock.track(start(InstallLayout.of(directory.resolve("seed")), new NodeSettings(NodeRole.AUTOMATIC, findFreePort()),
                                                    createSharedHostConfiguration(), clock))) {

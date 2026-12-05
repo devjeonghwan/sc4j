@@ -62,6 +62,26 @@ final class TimeSync {
         return this.holdCount;
     }
 
+    /**
+     * @return the worst round trip time to the other participants that did not depart, in milliseconds, or {@link PeerTiming#UNKNOWN_ROUND_TRIP}
+     */
+    long getWorstRoundTripMillis() {
+        PeerTiming peerTiming = this.timing;
+        long worst = PeerTiming.UNKNOWN_ROUND_TRIP;
+
+        if (peerTiming == null) {
+            return worst;
+        }
+
+        for (int index = 0; index < this.roster.getCount(); index++) {
+            if (index != this.roster.getLocalIndex() && !this.departures.hasDeparted(index)) {
+                worst = Math.max(worst, peerTiming.getRoundTripMillis(this.roster.getParticipant(index).getPeer()));
+            }
+        }
+
+        return worst;
+    }
+
 
     /**
      * Reports the local tick to the other participants.
@@ -112,25 +132,5 @@ final class TimeSync {
         this.holdCount++;
 
         return true;
-    }
-
-    /**
-     * @return the worst round trip time to the other participants that did not depart, in milliseconds, or {@link PeerTiming#UNKNOWN_ROUND_TRIP}
-     */
-    long getWorstRoundTripMillis() {
-        PeerTiming peerTiming = this.timing;
-        long worst = PeerTiming.UNKNOWN_ROUND_TRIP;
-
-        if (peerTiming == null) {
-            return worst;
-        }
-
-        for (int index = 0; index < this.roster.getCount(); index++) {
-            if (index != this.roster.getLocalIndex() && !this.departures.hasDeparted(index)) {
-                worst = Math.max(worst, peerTiming.getRoundTripMillis(this.roster.getParticipant(index).getPeer()));
-            }
-        }
-
-        return worst;
     }
 }

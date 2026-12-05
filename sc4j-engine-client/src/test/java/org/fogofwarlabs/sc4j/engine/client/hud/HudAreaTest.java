@@ -31,9 +31,11 @@ final class HudAreaTest {
     private static final int WIDTH = 800;
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 10;
+
     private static final float AREA_SIZE = 100;
     private static final float INSIDE_AREA = AREA_SIZE / 2;
     private static final float OFF_AREA = AREA_SIZE * 2;
+
     /**
      * How far the shaped art reaches above the console strip, in logical units.
      */
@@ -48,21 +50,46 @@ final class HudAreaTest {
      * Measures nothing and draws nothing.
      */
     private static final class EmptyFont implements Font {
+        /**
+         * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
+         */
         @Override
         public int getLineHeight() {
             return LINE_HEIGHT;
         }
 
+        /**
+         * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
+         */
         @Override
         public @NotNull TextStyle getDefaultStyle() {
             return TextStyle.DEFAULT;
         }
 
+
+        /**
+         * Measures how far the pen moves over a line in a style.
+         *
+         * @param text  the line, without line breaks
+         * @param style the style: its colour codes do not advance, its kerning and scale apply
+         * @return the advance of the line in canvas units
+         */
         @Override
         public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
             return 0;
         }
 
+        /**
+         * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
+         *
+         * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
+         * @param text   the line, without line breaks
+         * @param x      the left edge of the pen in canvas units
+         * @param y      the line top in canvas units
+         * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
+         * @param style  the style of the line
+         * @return the pen position after the line
+         */
         @Override
         public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
             return x;
@@ -79,6 +106,14 @@ final class HudAreaTest {
             this.events = new ArrayList<>();
         }
 
+        /**
+         * Called when a left press goes to the area.
+         *
+         * @param area the pressed area
+         * @param x    the x relative to the area's left edge
+         * @param y    the y relative to the area's top edge
+         * @return {@code true} if the press itself activates the area (the layer reports it), {@code false} otherwise
+         */
         @Override
         public boolean onPressed(@NotNull HudArea area, float x, float y) {
             this.events.add("pressed");
@@ -86,6 +121,16 @@ final class HudAreaTest {
             return false;
         }
 
+        /**
+         * Called when the press of the area is released, on the area or elsewhere; the area no longer holds the press. Only a release on the area
+         * activates it: the layer reports no activation for a release elsewhere.
+         *
+         * @param area   the released area
+         * @param x      the x relative to the area's left edge
+         * @param y      the y relative to the area's top edge
+         * @param inside {@code true} if the release lies on the area (a press there would go to it), {@code false} if it lies elsewhere
+         * @return {@code true} if a release on the area activates it (the layer reports it), {@code false} otherwise
+         */
         @Override
         public boolean onReleased(@NotNull HudArea area, float x, float y, boolean inside) {
             this.events.add(inside ? "released on" : "released off");
@@ -93,6 +138,12 @@ final class HudAreaTest {
             return inside;
         }
 
+        /**
+         * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
+         * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates.
+         *
+         * @param area the area whose press ended
+         */
         @Override
         public void onPressCanceled(@NotNull HudArea area) {
             this.events.add("canceled");

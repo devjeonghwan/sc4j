@@ -239,9 +239,11 @@ public final class RunScreen {
     }
 
     private @NotNull VBox createOutputPanel(@NotNull RuntimeRun shown) {
-        TabPane tabs = new TabPane(new Tab(this.texts.get("run.tab.log"), this.log),
-                                   new Tab(this.texts.get("run.tab.command"), TextAreaUtils.createCodeArea(shown.getCommandLine().describe(), "code-area")),
-                                   new Tab(this.texts.get("run.tab.settings"), TextAreaUtils.createCodeArea(shown.getSettingsText(), "code-area")));
+        TabPane tabs = new TabPane(
+                new Tab(this.texts.get("run.tab.log"), this.log),
+                new Tab(this.texts.get("run.tab.command"), TextAreaUtils.createCodeArea(shown.getCommandLine().describe(), "code-area")),
+                new Tab(this.texts.get("run.tab.settings"), TextAreaUtils.createCodeArea(shown.getSettingsText(), "code-area"))
+        );
         VBox panel;
 
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);

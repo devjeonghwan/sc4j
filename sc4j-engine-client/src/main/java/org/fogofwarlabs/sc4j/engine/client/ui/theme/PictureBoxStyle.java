@@ -10,10 +10,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Draws a box as a picture sliced by its borders (nine-slice, {@link PictureRenderer#drawSliced}): the corners keep their size and the edges
  * and the centre stretch to the rectangle, or repeat at the picture's own size ({@link SliceFill#TILE}). A box may lay a fill picture under
- * the sliced one, repeated at its own size over the whole rectangle in a grid of tiles from the canvas origin
- * ({@link PictureRenderer#drawTiled}), for example a seamless texture under a frame with an open centre: boxes side by side with the same fill
- * show one continuous texture, and each box shows its own part of it; with {@link SliceFill#TILE} neither picture is scaled at any rectangle
- * size.
+ * the sliced one, repeated at its own size over the whole rectangle in a grid of tiles from the canvas origin ({@link PictureRenderer#drawTiled}),
+ * for example a seamless texture under a frame with an open centre: boxes side by side with the same fill show one continuous texture, and each box
+ * shows its own part of it; with {@link SliceFill#TILE} neither picture is scaled at any rectangle size.
  */
 public final class PictureBoxStyle implements BoxStyle {
     private final @NotNull PictureRenderer renderer;

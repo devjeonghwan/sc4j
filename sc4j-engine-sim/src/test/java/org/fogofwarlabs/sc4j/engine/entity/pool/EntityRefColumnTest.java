@@ -24,6 +24,7 @@ import java.io.IOException;
  */
 final class EntityRefColumnTest {
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> TARGET = EntityRefColumn.key("test.target", Unit.KIND, ColumnReset.ON_ALLOCATE);
+
     private static final int UNIT_CAPACITY = 4;
     private static final int GROWN_CAPACITY = 70_000;
     private static final int HIGH_GENERATION = 0x1_2345;
@@ -89,6 +90,7 @@ final class EntityRefColumnTest {
 
         units.free(target);
         targets.set(unit.getIndex(), null);
+
         snapshot.restore(game);
 
         Assertions.assertTrue(units.isAllocated(target.getIndex()));

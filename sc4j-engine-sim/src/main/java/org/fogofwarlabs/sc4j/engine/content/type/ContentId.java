@@ -94,8 +94,8 @@ public final class ContentId {
 
         for (int index = 0; index < part.length(); index++) {
             char character = part.charAt(index);
-            boolean valid = character >= 'a' && character <= 'z' || character >= '0' && character <= '9' || character == '_' || character == '-' ||
-                            character == '.' || name && character == '/';
+            boolean valid = character >= 'a' && character <= 'z' || character >= '0' && character <= '9' ||
+                            character == '_' || character == '-' || character == '.' || name && character == '/';
 
             if (!valid) {
                 return false;

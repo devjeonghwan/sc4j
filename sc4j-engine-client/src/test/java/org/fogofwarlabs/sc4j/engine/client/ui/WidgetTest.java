@@ -34,6 +34,7 @@ final class WidgetTest {
         @Override
         protected void onAttached(@NotNull UiLayer layer) {
             this.events.add(this.label + " attached to " + layer.getName());
+
             layer.getController().bind(this).onActivated(button -> this.events.add(this.label + " activated"));
         }
 
@@ -100,8 +101,9 @@ final class WidgetTest {
         dialog.add(region);
         click(dialog);
 
-        Assertions.assertEquals(List.of("button attached to dialog", "button activated", "button detached from dialog", "button attached to dialog",
-                                        "button activated"), events, "the binding ends with the removal and starts again once per hosting");
+        Assertions.assertEquals(List.of("button attached to dialog", "button activated", "button detached from dialog",
+                                        "button attached to dialog", "button activated"), events,
+                                "the binding ends with the removal and starts again once per hosting");
 
         events.clear();
         region.remove(button);
@@ -122,6 +124,7 @@ final class WidgetTest {
 
         inner.add(button);
         outer.add(inner);
+
         layer.add(outer);
         layer.remove(outer);
 
@@ -142,13 +145,14 @@ final class WidgetTest {
         replaced.add(button);
         layer.add(replaced);
         layer.getController().bind(button).onActivated(widget -> events.add("bound by the replaced panel"));
+
         events.clear();
         layer.replaceWidget(replaced, replacement);
         click(layer);
 
         Assertions.assertSame(replacement, button.getParent());
-        Assertions.assertEquals(List.of("button detached from layer", "replaced detached from layer", "replacement attached to layer",
-                                        "button attached to layer", "button activated"), events,
+        Assertions.assertEquals(List.of("button detached from layer", "replaced detached from layer",
+                                        "replacement attached to layer", "button attached to layer", "button activated"), events,
                                 "the moved child binds itself once again, and the bindings of the replaced tree end");
     }
 }

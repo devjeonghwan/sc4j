@@ -23,8 +23,8 @@ final class SessionFailure extends Exception {
      * @param arguments the placeholder arguments
      * @return the created {@link SessionFailure} instance
      */
-    static @NotNull SessionFailure create(@NotNull RuntimeExitCode exitCode, @Nullable Throwable cause, @NotNull String message,
-                                          @Nullable Object @NotNull ... arguments) {
+    static @NotNull SessionFailure create(@NotNull RuntimeExitCode exitCode, @Nullable Throwable cause,
+                                          @NotNull String message, @Nullable Object @NotNull ... arguments) {
         return new SessionFailure(exitCode, Exceptions.format(message, arguments), cause);
     }
 

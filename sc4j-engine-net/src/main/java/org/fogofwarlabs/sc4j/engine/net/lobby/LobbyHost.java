@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
+import org.fogofwarlabs.sc4j.net.reliable.MessageFraming;
 import org.fogofwarlabs.sc4j.net.reliable.ReliablePort;
 import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
 import org.jetbrains.annotations.NotNull;
@@ -45,8 +46,8 @@ import java.util.List;
  * A host may publish its room in a {@link RoomDirectory} ({@link #publish}): the host keeps the published description up to date with the room
  * and withdraws it at the start, and polls the directory, which makes the joiners reachable.
  * <p>
- * Wire format, every message framed on a {@link ReliableStream} ({@link org.fogofwarlabs.sc4j.net.reliable.MessageFraming}),
- * big-endian, starting with its type (one byte); rooms, changes, maps, factions and options as {@link LobbyCodec} writes them:
+ * Wire format, every message framed on a {@link ReliableStream} ({@link MessageFraming}), big-endian, starting with its type (one byte); rooms,
+ * changes, maps, factions and options as {@link LobbyCodec} writes them:
  * <ul>
  *     <li>greeting (1, guest): the lobby protocol version (two bytes), the guest's {@link SessionIdentity}, its name (modified UTF-8) and the
  *     digest of its password (a one-byte length and the bytes, {@link JoinCheck#digestPassword});</li>
@@ -112,6 +113,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     private @Nullable RoomDirectory<A> directory;
     private @Nullable PublishedRoom published;
     private @NotNull String roomName;
+
     private boolean closed;
 
     /**
@@ -165,7 +167,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
         this.directory = null;
         this.published = null;
         this.roomName  = "";
-        this.closed    = false;
+
+        this.closed = false;
 
         try {
             this.mapExchange.offer(this.room.getMap());
@@ -411,8 +414,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
         GameSetup setup = this.rules.createSetup(this.room, seed);
 
         if (!setup.getMap().isSameMap(this.room.getMap())) {
-            throw Exceptions.newIllegalArgumentException("The setup is of the map {0}, not of the room's map {1}.", setup.getMap().getName(),
-                                                         this.room.getMap().getName());
+            throw Exceptions.newIllegalArgumentException("The setup is of the map {0}, not of the room's map {1}.",
+                                                         setup.getMap().getName(), this.room.getMap().getName());
         }
 
         List<PeerRoute<A>> routes = this.createRoutes();

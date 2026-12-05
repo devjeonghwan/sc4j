@@ -46,6 +46,7 @@ public final class HudIcons {
      * The icon of a command button without content subject, by the command name ({@link #CANCEL_COMMAND}, {@link #RALLY_COMMAND}).
      */
     public static final @NotNull IconKind<String> COMMAND = IconKind.of("command");
+
     /**
      * The command name of the cancel button.
      */

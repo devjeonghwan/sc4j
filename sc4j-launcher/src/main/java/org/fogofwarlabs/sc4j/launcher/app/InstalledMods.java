@@ -142,6 +142,7 @@ public final class InstalledMods {
      */
     public void refresh() {
         this.catalog = this.scan();
+
         this.controller.getListener().onCatalogChanged();
     }
 
@@ -154,6 +155,7 @@ public final class InstalledMods {
     public void onChanged(@NotNull String jarName) {
         this.updates.remove(jarName);
         this.selectedJar = jarName;
+
         this.refresh();
         this.checkUpdates();
     }
@@ -177,6 +179,7 @@ public final class InstalledMods {
 
             this.uiExecutor.execute(() -> {
                 this.updates = new LinkedHashMap<>(found);
+
                 this.controller.getListener().onModUpdatesChanged();
             });
         });

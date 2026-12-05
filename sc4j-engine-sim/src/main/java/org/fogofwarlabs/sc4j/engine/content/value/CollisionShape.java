@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -26,6 +27,7 @@ public final class CollisionShape {
      * The number of fields of a shape in a data file.
      */
     private static final int FIELD_COUNT = 4;
+
     /**
      * The odd multiplier of the hash code.
      */
@@ -69,8 +71,7 @@ public final class CollisionShape {
      * @return the shape
      * @throws IOException if the value is not such an object or an extent is negative
      */
-    public static @NotNull CollisionShape readJson(@NotNull Object value, @NotNull String location,
-                                                   @NotNull PropertyReadContext context) throws IOException {
+    public static @NotNull CollisionShape readJson(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
         JsonObjectReader object = JsonObjectReader.of(value, location);
         int left = object.getInt(LEFT_FIELD);
         int up = object.getInt(UP_FIELD);
@@ -131,9 +132,9 @@ public final class CollisionShape {
      * @return {@code true} if the other object is a shape of the same extents, {@code false} otherwise
      */
     @Override
-    public boolean equals(Object object) {
-        return object instanceof CollisionShape other && other.left == this.left && other.up == this.up && other.right == this.right &&
-               other.down == this.down;
+    public boolean equals(@Nullable Object object) {
+        return object instanceof CollisionShape other &&
+               other.left == this.left && other.up == this.up && other.right == this.right && other.down == this.down;
     }
 
     /**

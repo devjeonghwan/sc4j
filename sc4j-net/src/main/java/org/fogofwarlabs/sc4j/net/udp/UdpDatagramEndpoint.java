@@ -21,6 +21,7 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
      * The size of the send and receive buffers the endpoint asks the system for, in bytes.
      */
     public static final int SOCKET_BUFFER_SIZE = 4 * 1024 * 1024;
+
     /**
      * The longest datagram an endpoint carries by default, below the usual path MTU.
      */
@@ -116,8 +117,8 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
     @Override
     public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
         if (datagram.remaining() > this.maximumDatagramLength) {
-            throw Exceptions.newIOException("A datagram of the endpoint has at most {0} bytes, not {1}.", this.maximumDatagramLength,
-                                            datagram.remaining());
+            throw Exceptions.newIOException("A datagram of the endpoint has at most {0} bytes, not {1}.",
+                                            this.maximumDatagramLength, datagram.remaining());
         }
 
         this.channel.send(datagram, target);

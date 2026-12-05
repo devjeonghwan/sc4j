@@ -94,10 +94,6 @@ public final class CommandTurn {
         return decoded;
     }
 
-    private static int findCommandsOffset(byte @NotNull [] turn) {
-        return turn.length > 0 && (turn[0] & STATE_HASH_FLAG) != 0 ? FLAGS_LENGTH + STATE_HASH_LENGTH : FLAGS_LENGTH;
-    }
-
     private static <C> @NotNull Entry<C> readEntry(@NotNull CommandType<C> type, @NotNull CommandInput payload) throws IOException {
         return new Entry<>(type, CommandRegistry.readCommand(type, payload));
     }
@@ -108,6 +104,7 @@ public final class CommandTurn {
 
     private final @NotNull CommandInput input;
     private final @NotNull CommandInput payload;
+
     private final @NotNull List<@NotNull Entry<?>> entries;
     private boolean stateHashPresent;
     private int hashTick;
@@ -126,8 +123,9 @@ public final class CommandTurn {
         this.peer   = peer;
         this.player = player;
 
-        this.input            = new CommandInput();
-        this.payload          = new CommandInput();
+        this.input   = new CommandInput();
+        this.payload = new CommandInput();
+
         this.entries          = new ArrayList<>();
         this.stateHashPresent = false;
         this.hashTick         = 0;
@@ -255,7 +253,7 @@ public final class CommandTurn {
      * @return {@code true} if both carry the same commands, {@code false} otherwise
      */
     public boolean hasSameCommands(byte @NotNull [] other) {
-        int otherOffset = findCommandsOffset(other);
+        int otherOffset = other.length > 0 && (other[0] & STATE_HASH_FLAG) != 0 ? FLAGS_LENGTH + STATE_HASH_LENGTH : FLAGS_LENGTH;
 
         return otherOffset <= other.length &&
                Arrays.equals(this.turn, this.commandsOffset, this.turn.length, other, otherOffset, other.length);

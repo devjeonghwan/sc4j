@@ -14,10 +14,10 @@ import org.jetbrains.annotations.Nullable;
  * live in its implementation or its hooks. Starting an attack is an order of the unit, not an operation of this system. Who is an enemy is the
  * player relations of the game ({@link org.fogofwarlabs.sc4j.engine.game.PlayerRelations}).
  * <p>
- * Determinism contract: the checks read the game state only, draw no random value and allocate nothing.
- * {@link #pursueTarget} and {@link #dealDamage} run at the point of the tick their caller runs, draw random values only
- * from the game generator with the sources the implementation documents (animation programs they start included,
- * within the run budget of the animation system) and visit affected units in spatial index order.
+ * Determinism contract: the checks read the game state only, draw no random value and allocate nothing. {@link #pursueTarget} and
+ * {@link #dealDamage} run at the point of the tick their caller runs, draw random values only from the game generator with the sources the
+ * implementation documents (animation programs they start included, within the run budget of the animation system) and visit affected units in
+ * spatial index order.
  */
 public interface CombatSystem extends GameSystem, Targeting, WeaponFire {
     /**
@@ -26,11 +26,11 @@ public interface CombatSystem extends GameSystem, Targeting, WeaponFire {
     @NotNull SystemKey<CombatSystem> KEY = SystemKey.of("combat", CombatSystem.class);
 
     /**
-     * Returns the hit points of a unit, which this system keeps per unit.
+     * Returns the hit points of a unit, which this system keeps per unit. The standard combat system keeps
+     * {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits.
      *
      * @param unit the unit
-     * @return the hit points in this system's fixed-point unit; the standard combat system keeps
-     *         {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits
+     * @return the hit points in this system's fixed-point unit
      */
     int getHitPoints(@NotNull Unit unit);
 
@@ -59,12 +59,12 @@ public interface CombatSystem extends GameSystem, Targeting, WeaponFire {
     int getKillCount(@NotNull Unit unit);
 
     /**
-     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range.
+     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
+     * arrived without reaching the target or another system took the unit over.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
-     * @return {@code true} if the pursuit goes on, {@code false} if it ended: the unit arrived without reaching the target, or another system took
-     *         the unit over
+     * @return {@code true} if the pursuit goes on, {@code false} if it ended
      */
     boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit);
 

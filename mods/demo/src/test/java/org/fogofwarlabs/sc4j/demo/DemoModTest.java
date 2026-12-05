@@ -54,8 +54,8 @@ final class DemoModTest {
 
         Assertions.assertTrue(Files.isRegularFile(replay));
 
-        try (ModHost host = openJar(directory, PlayReplayTask.TICK_HASHES_OPTION, replayHashes.toString(), PlayReplayTask.OUTCOME_OPTION,
-                                    replayOutcome.toString())) {
+        try (ModHost host = openJar(directory, PlayReplayTask.TICK_HASHES_OPTION, replayHashes.toString(),
+                                    PlayReplayTask.OUTCOME_OPTION, replayOutcome.toString())) {
             ReplayRequest request = ReplayRequest.find(replay, host.getRun().getReplayFormats());
 
             Assertions.assertNotNull(request, "the demo reads its own replay");
@@ -76,15 +76,15 @@ final class DemoModTest {
                                                                                                          SettingValuesException {
         Path hashes = directory.resolve("network-hashes.txt");
 
-        try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory, NetworkTestTask.TICKS_OPTION,
-                                             NETWORK_TICKS, NetworkTestTask.TICK_HASHES_OPTION, hashes.toString())) {
+        try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory,
+                                             NetworkTestTask.TICKS_OPTION, NETWORK_TICKS, NetworkTestTask.TICK_HASHES_OPTION, hashes.toString())) {
             host.launch(createTask(NetworkTestTask.NAME));
         }
 
         Assertions.assertEquals(Integer.parseInt(NETWORK_TICKS), Files.readAllLines(hashes).size());
 
-        try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory, NetworkTestTask.TICKS_OPTION,
-                                             NETWORK_TICKS, NetworkTestTask.ROLLBACK_FLAG)) {
+        try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory,
+                                             NetworkTestTask.TICKS_OPTION, NETWORK_TICKS, NetworkTestTask.ROLLBACK_FLAG)) {
             host.launch(createTask(NetworkTestTask.NAME));
         }
     }
@@ -96,8 +96,7 @@ final class DemoModTest {
                                                                                                        SettingValuesException {
         Path damaged = Files.write(directory.resolve("damaged.sc4r"), new byte[]{'S', 'C', '4', 'R', 0, 1, 0, 0, 0, 0});
 
-        try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory, SimulateTask.MAP_OPTION,
-                                             "Nowhere")) {
+        try (ModHost host = TestModHost.open(TestModHost.readManifest(DemoMod.class), new DemoMod(), directory, SimulateTask.MAP_OPTION, "Nowhere")) {
             Assertions.assertThrows(ModException.class, () -> host.launch(createTask(SimulateTask.NAME)));
             Assertions.assertThrows(ModException.class, () -> host.launch(createTask("unknown")));
         }
@@ -116,6 +115,7 @@ final class DemoModTest {
     private static @NotNull ModHost openJar(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException,
                                                                                                                     ModException,
                                                                                                                     SettingValuesException {
-        return ModHost.open(JarModSource.read(DemoTestResources.getModJar()), TestModHost.createOptions(directory).setArguments(List.of(arguments)).build());
+        return ModHost.open(JarModSource.read(DemoTestResources.getModJar()),
+                            TestModHost.createOptions(directory).setArguments(List.of(arguments)).build());
     }
 }

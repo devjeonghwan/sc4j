@@ -16,6 +16,7 @@ final class GlfwCursorSurfaceTest {
     private static final int GREEN = 0xFF00FF00;
     private static final int BLUE = 0xFF0000FF;
     private static final int WHITE = 0xFFFFFFFF;
+
     private static final int DOUBLE = 2;
     private static final int TRIPLE = 3;
 

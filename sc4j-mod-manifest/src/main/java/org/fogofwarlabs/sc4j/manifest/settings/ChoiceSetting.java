@@ -24,6 +24,7 @@ public final class ChoiceSetting extends SettingDefinition<String> {
 
     private final @NotNull List<@NotNull String> options;
     private final boolean localeDefault;
+
     private final @Nullable Locale locale;
 
     /**
@@ -70,7 +71,8 @@ public final class ChoiceSetting extends SettingDefinition<String> {
 
         this.options       = List.copyOf(options);
         this.localeDefault = localeDefault;
-        this.locale        = locale;
+
+        this.locale = locale;
     }
 
     /**
@@ -82,8 +84,7 @@ public final class ChoiceSetting extends SettingDefinition<String> {
     }
 
     /**
-     * Returns the value used when none is saved: with {@code localeDefault} the option of the locale the setting is resolved for when there is
-     * one.
+     * Returns the value used when none is saved: with {@code localeDefault} the option of the locale the setting is resolved for when there is one.
      *
      * @return the locale's option, otherwise the declared default or {@code null}
      */

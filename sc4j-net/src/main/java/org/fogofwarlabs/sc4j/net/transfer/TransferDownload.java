@@ -124,19 +124,6 @@ public final class TransferDownload<A> {
         return this.state == TransferState.COMPLETE || this.state == TransferState.FAILED || this.state == TransferState.CANCELED;
     }
 
-    /**
-     * Cancels the download: the service's next update tells the peer. A download that ended stays as it is.
-     */
-    public void cancel() {
-        if (this.isDone()) {
-            return;
-        }
-
-        this.state        = TransferState.CANCELED;
-        this.cancelUnsent = true;
-    }
-
-
     int getRequest() {
         return this.request;
     }
@@ -151,6 +138,19 @@ public final class TransferDownload<A> {
 
     long getFinishMillis() {
         return this.finishMillis;
+    }
+
+
+    /**
+     * Cancels the download: the service's next update tells the peer. A download that ended stays as it is.
+     */
+    public void cancel() {
+        if (this.isDone()) {
+            return;
+        }
+
+        this.state        = TransferState.CANCELED;
+        this.cancelUnsent = true;
     }
 
     /**

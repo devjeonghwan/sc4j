@@ -12,10 +12,12 @@ final class IsometricGridTopologyTest {
     private static final int CELL_HEIGHT = 32;
     private static final int COLUMNS = 5;
     private static final int ROWS = 4;
+
     private static final int RING_MAP_SIZE = 40;
     private static final int RING_CENTER = RING_MAP_SIZE / 2;
     private static final int RING_DISTANCE = 200;
     private static final int CELLS_PER_RING_STEP = 8;
+
     private static final int WALK_DIVISIONS = 4;
 
     @Test
@@ -104,8 +106,8 @@ final class IsometricGridTopologyTest {
 
         Assertions.assertTrue(grid.overlaps(1, 1, centerX, centerY, centerX, centerY));
         Assertions.assertTrue(grid.overlaps(1, 1, centerX + CELL_WIDTH / 2, centerY, centerX + CELL_WIDTH, centerY + 4));
-        Assertions.assertFalse(grid.overlaps(1, 1, centerX + CELL_WIDTH / 4 + 2, centerY + CELL_HEIGHT / 4 + 2, centerX + CELL_WIDTH,
-                                             centerY + CELL_HEIGHT));
+        Assertions.assertFalse(grid.overlaps(1, 1, centerX + CELL_WIDTH / 4 + 2, centerY + CELL_HEIGHT / 4 + 2,
+                                             centerX + CELL_WIDTH, centerY + CELL_HEIGHT));
         Assertions.assertEquals(centerX, grid.getCornerX(1, 1, 0));
         Assertions.assertEquals(centerY - CELL_HEIGHT / 2, grid.getCornerY(1, 1, 0));
         Assertions.assertEquals(centerX + CELL_WIDTH / 2, grid.getCornerX(1, 1, 1));

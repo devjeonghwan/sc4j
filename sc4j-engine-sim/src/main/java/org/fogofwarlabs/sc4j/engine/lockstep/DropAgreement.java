@@ -197,8 +197,8 @@ final class DropAgreement {
             BitSet[] departedSets = dropped.reportedDepartedSets;
             PeerDeparture departure = dropped.departure;
 
-            if (reports == null || departedSets == null || departure == null || dropped.departureTurns == BarrierPeer.UNSETTLED ||
-                dropped.getHeldTurns() >= dropped.departureTurns) {
+            if (reports == null || departedSets == null || departure == null ||
+                dropped.departureTurns == BarrierPeer.UNSETTLED || dropped.getHeldTurns() >= dropped.departureTurns) {
                 continue;
             }
 
@@ -312,8 +312,9 @@ final class DropAgreement {
         for (BarrierPeer receiver : this.members) {
             int report = reports[receiver.index];
 
-            if (receiver.index == this.localIndex || receiver.isDeparting() || report == BarrierPeer.NO_REPORT || report >= held ||
-                report < dropped.log.getFirstKeptTurn() || !this.isResendDue(sentTimes[receiver.index], now)) {
+            if (receiver.index == this.localIndex || receiver.isDeparting() ||
+                report == BarrierPeer.NO_REPORT || report >= held || report < dropped.log.getFirstKeptTurn() ||
+                !this.isResendDue(sentTimes[receiver.index], now)) {
                 continue;
             }
 

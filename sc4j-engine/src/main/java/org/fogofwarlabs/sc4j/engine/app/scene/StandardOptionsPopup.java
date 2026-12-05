@@ -71,6 +71,7 @@ public final class StandardOptionsPopup {
             standard.closePopup(popup);
         });
         controller.bind(CANCEL_ID).onActivated(button -> standard.closePopup(popup));
+
         standard.openPopup(popup);
 
         return popup;

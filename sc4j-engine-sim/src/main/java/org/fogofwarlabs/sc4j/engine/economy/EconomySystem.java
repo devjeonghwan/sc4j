@@ -20,9 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * ({@code CapacityKindProperties.PER_FACTION}) has one capacity per faction: the units of a faction provide and use only it, and units without
  * faction none; any other capacity kind has one capacity per player, whatever the faction.
  * <p>
- * Determinism contract: every operation changes only the named player's values, draws no random value and allocates
- * nothing; {@link #spend} changes all amounts of a cost or none. An implementation that holds the values mixes them into
- * the state hash in player order, then kind order.
+ * Determinism contract: every operation changes only the named player's values, draws no random value and allocates nothing; {@link #spend}
+ * changes all amounts of a cost or none. An implementation that holds the values mixes them into the state hash in player order, then kind order.
  * <p>
  * A game without economy system gets {@link UnlimitedEconomy}, under which everything is free.
  */
@@ -97,26 +96,6 @@ public interface EconomySystem extends GameSystem {
     int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction);
 
     /**
-     * Changes the capacity of a kind the units of a player provide.
-     *
-     * @param player  the player
-     * @param kind    the capacity kind
-     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
-     * @param change  the change, negative when a provider is lost
-     */
-    void addCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change);
-
-    /**
-     * Changes the capacity of a kind the units of a player use.
-     *
-     * @param player  the player
-     * @param kind    the capacity kind
-     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
-     * @param change  the change, negative when a unit is lost
-     */
-    void addCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change);
-
-    /**
      * Changes the capacity of every kind a number of units of a type provide to a player ({@code UnitProperties.CAPACITY_PROVIDED}), in the
      * capacity of the type's faction for a kind that counts per faction.
      *
@@ -125,6 +104,16 @@ public interface EconomySystem extends GameSystem {
      * @param count  the number of units, negative when they are lost
      */
     void addCapacityProvided(@NotNull Player player, @NotNull UnitType type, int count);
+
+    /**
+     * Changes the capacity of a kind the units of a player provide.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param change  the change, negative when a provider is lost
+     */
+    void addCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change);
 
     /**
      * Changes the capacity of every kind a number of units of a type use for a player ({@code UnitProperties.CAPACITY_USED}), in the capacity
@@ -137,12 +126,21 @@ public interface EconomySystem extends GameSystem {
     void addCapacityUsed(@NotNull Player player, @NotNull UnitType type, int count);
 
     /**
+     * Changes the capacity of a kind the units of a player use.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param change  the change, negative when a unit is lost
+     */
+    void addCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change);
+
+    /**
      * Checks whether a player has the free capacity of every kind one more unit of a type uses.
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false}
-     *         otherwise
+     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false} otherwise
      */
     boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type);
 }

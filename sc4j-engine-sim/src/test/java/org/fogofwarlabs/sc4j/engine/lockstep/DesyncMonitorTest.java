@@ -16,6 +16,7 @@ import java.util.List;
 final class DesyncMonitorTest {
     private static final int CHECKED_TICK = 12;
     private static final int CURRENT_TICK = 20;
+
     private static final byte @NotNull [] LOCAL_PAYLOAD = {0x12, 0x34};
     private static final byte @NotNull [] RECEIVED_PAYLOAD = {0x43, 0x21};
     private static final byte @NotNull [] UNREADABLE_PAYLOAD = {0x43, 0x21, 0x00};

@@ -66,8 +66,7 @@ public final class RoomList<A> {
     }
 
     /**
-     * @return the least time between the starts of two searches in milliseconds, {@code 0} if each search starts as soon as the one before it is
-     *         complete
+     * @return the least time between the starts of two searches in milliseconds, {@code 0} if each search starts as soon as the one before it is complete
      */
     public long getSearchIntervalMillis() {
         return this.searchIntervalMillis;
@@ -99,8 +98,7 @@ public final class RoomList<A> {
      * Takes the rooms of the running search once it is complete, and starts the next search once the search interval passed since the last one
      * started.
      *
-     * @return {@code true} if a search completed and the list now holds its rooms, with their latest descriptions and latencies,
-     *         {@code false} while the search runs or the list waits for the interval
+     * @return {@code true} if a search completed and the list now holds its rooms, with their latest descriptions and latencies, {@code false} while the search runs or the list waits for the interval
      * @throws IllegalStateException if the directory is closed
      */
     public boolean update() {

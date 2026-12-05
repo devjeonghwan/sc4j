@@ -31,6 +31,10 @@ final class LauncherReleaseReaderTest {
     private static final @NotNull SemanticVersion FALLBACK_LATEST = SemanticVersion.parse("1.1.0");
     private static final @NotNull Duration SHORT_TIMEOUT = Duration.ofMillis(200);
 
+    private static @NotNull LauncherLinkServer openServer(@NotNull Path directory) throws Exception {
+        return LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION);
+    }
+
     @Test
     void reader_takes_the_launchers_answer_and_reads_itself_only_when_the_launcher_fails_the_request(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws Exception {
         AtomicInteger fallbackReads = new AtomicInteger();
@@ -79,9 +83,5 @@ final class LauncherReleaseReaderTest {
             Assertions.assertEquals(ReleaseProblem.UNAVAILABLE, late.getProblem(), "the launcher does not answer in time");
             Assertions.assertEquals(2, requests.get());
         }
-    }
-
-    private static @NotNull LauncherLinkServer openServer(@NotNull Path directory) throws Exception {
-        return LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION);
     }
 }

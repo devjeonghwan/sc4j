@@ -72,7 +72,7 @@ final class CombatTables {
     private final @NotNull IntColumn tags;
 
     private final @NotNull WeaponType @NotNull [] @NotNull [] mountWeapons;
-    private final @Nullable TargetFilter.Resolved @NotNull [] @NotNull [] mountFilters;
+    private final TargetFilter.@Nullable Resolved @NotNull [] @NotNull [] mountFilters;
     private final TargetFilter.@NotNull Resolved @NotNull [] weaponFilters;
     private final @NotNull SplashProfile @NotNull [] splashProfiles;
     private final int maximumMountCount;
@@ -80,12 +80,12 @@ final class CombatTables {
     private final @NotNull ValueColumn<TargetFilter> filterColumn;
     private final @NotNull ValueColumn<SplashProfile> splashColumn;
 
+    private final @NotNull StatQuery<UnitType> unitQuery;
+    private final @NotNull StatQuery<WeaponType> weaponQuery;
+
     private long mountWriteCount;
     private long filterWriteCount;
     private long splashWriteCount;
-
-    private final @NotNull StatQuery<UnitType> unitQuery;
-    private final @NotNull StatQuery<WeaponType> weaponQuery;
 
     /**
      * Creates a {@link CombatTables} instance over the content of a game.
@@ -124,53 +124,6 @@ final class CombatTables {
         this.splashWriteCount = -1L;
 
         this.refresh();
-    }
-
-    /**
-     * Resolves the mounts, filters and splash profiles again if their columns were written since they were last resolved.
-     *
-     * @throws IllegalStateException if a game gave a unit type more mounts than the content's largest mount count
-     */
-    private void refresh() {
-        if (this.mountColumn.getWriteCount() != this.mountWriteCount) {
-            for (int typeIndex = 0; typeIndex < this.mountWeapons.length; typeIndex++) {
-                this.resolveMounts(typeIndex);
-            }
-
-            this.mountWriteCount = this.mountColumn.getWriteCount();
-        }
-
-        if (this.filterColumn.getWriteCount() != this.filterWriteCount || this.splashColumn.getWriteCount() != this.splashWriteCount) {
-            for (int weaponIndex = 0; weaponIndex < this.weaponFilters.length; weaponIndex++) {
-                this.weaponFilters[weaponIndex]  = this.filterColumn.get(weaponIndex).resolve(this.definition);
-                this.splashProfiles[weaponIndex] = this.splashColumn.get(weaponIndex);
-            }
-
-            this.filterWriteCount = this.filterColumn.getWriteCount();
-            this.splashWriteCount = this.splashColumn.getWriteCount();
-        }
-    }
-
-    private void resolveMounts(int typeIndex) {
-        List<WeaponMount> typeMounts = this.mountColumn.get(typeIndex);
-
-        if (typeMounts.size() > this.maximumMountCount) {
-            throw Exceptions.newIllegalStateException("The unit type {0} has {1} weapon mounts in this game; the content allows {2}.",
-                                                      this.unitTypes.get(typeIndex), typeMounts.size(), this.maximumMountCount);
-        }
-
-        this.mountWeapons[typeIndex] = new WeaponType[typeMounts.size()];
-        this.mountFilters[typeIndex] = new TargetFilter.Resolved[typeMounts.size()];
-
-        for (int mountIndex = 0; mountIndex < typeMounts.size(); mountIndex++) {
-            WeaponMount mount = typeMounts.get(mountIndex);
-            TargetFilter mountTargets = mount.getTargets();
-
-            this.weaponTypes.requireIndex(mount.getWeapon());
-
-            this.mountWeapons[typeIndex][mountIndex] = mount.getWeapon();
-            this.mountFilters[typeIndex][mountIndex] = mountTargets != null ? mountTargets.resolve(this.definition) : null;
-        }
     }
 
     /**
@@ -337,5 +290,52 @@ final class CombatTables {
      */
     int getWeaponStat(@NotNull Stat<WeaponType> stat, @NotNull Player owner, @NotNull WeaponType weapon, @NotNull Unit unit, int value) {
         return this.rules.apply(stat, this.weaponQuery.set(owner, weapon, unit.getType(), unit), value);
+    }
+
+    /**
+     * Resolves the mounts, filters and splash profiles again if their columns were written since they were last resolved.
+     *
+     * @throws IllegalStateException if a game gave a unit type more mounts than the content's largest mount count
+     */
+    private void refresh() {
+        if (this.mountColumn.getWriteCount() != this.mountWriteCount) {
+            for (int typeIndex = 0; typeIndex < this.mountWeapons.length; typeIndex++) {
+                this.resolveMounts(typeIndex);
+            }
+
+            this.mountWriteCount = this.mountColumn.getWriteCount();
+        }
+
+        if (this.filterColumn.getWriteCount() != this.filterWriteCount || this.splashColumn.getWriteCount() != this.splashWriteCount) {
+            for (int weaponIndex = 0; weaponIndex < this.weaponFilters.length; weaponIndex++) {
+                this.weaponFilters[weaponIndex]  = this.filterColumn.get(weaponIndex).resolve(this.definition);
+                this.splashProfiles[weaponIndex] = this.splashColumn.get(weaponIndex);
+            }
+
+            this.filterWriteCount = this.filterColumn.getWriteCount();
+            this.splashWriteCount = this.splashColumn.getWriteCount();
+        }
+    }
+
+    private void resolveMounts(int typeIndex) {
+        List<WeaponMount> typeMounts = this.mountColumn.get(typeIndex);
+
+        if (typeMounts.size() > this.maximumMountCount) {
+            throw Exceptions.newIllegalStateException("The unit type {0} has {1} weapon mounts in this game; the content allows {2}.",
+                                                      this.unitTypes.get(typeIndex), typeMounts.size(), this.maximumMountCount);
+        }
+
+        this.mountWeapons[typeIndex] = new WeaponType[typeMounts.size()];
+        this.mountFilters[typeIndex] = new TargetFilter.Resolved[typeMounts.size()];
+
+        for (int mountIndex = 0; mountIndex < typeMounts.size(); mountIndex++) {
+            WeaponMount mount = typeMounts.get(mountIndex);
+            TargetFilter mountTargets = mount.getTargets();
+
+            this.weaponTypes.requireIndex(mount.getWeapon());
+
+            this.mountWeapons[typeIndex][mountIndex] = mount.getWeapon();
+            this.mountFilters[typeIndex][mountIndex] = mountTargets != null ? mountTargets.resolve(this.definition) : null;
+        }
     }
 }

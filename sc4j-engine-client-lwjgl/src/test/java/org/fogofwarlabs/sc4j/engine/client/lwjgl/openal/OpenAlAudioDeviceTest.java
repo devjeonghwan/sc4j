@@ -20,13 +20,16 @@ final class OpenAlAudioDeviceTest {
     private static final short LEVEL = 8000;
     private static final int RENDER_FRAMES = 1024;
     private static final int STEREO = 2;
+
     /**
      * The rendered blocks after which a voice of one block has ended.
      */
     private static final int PLAYED_BLOCKS = 4;
     private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
+
     private static final float HALF_GAIN = 0.5f;
     private static final float RIGHT = 1.0f;
+
     private static final double HALF_RATIO_TOLERANCE = 0.05;
     private static final double PAN_DOMINANCE = 4.0;
     /**

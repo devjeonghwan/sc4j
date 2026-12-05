@@ -21,10 +21,6 @@ import java.util.Properties;
  */
 final class NativeLibraryUtils {
     /**
-     * The file of the native library folder that lists its libraries, one file name per line.
-     */
-    private static final @NotNull String LIBRARY_LIST = "libraries.list";
-    /**
      * The LWJGL property of the native library folder; when it is set, it names the folder for every backend.
      */
     private static final @NotNull String LWJGL_LIBRARY_PATH = "org.lwjgl.librarypath";
@@ -38,6 +34,10 @@ final class NativeLibraryUtils {
 
     private static final @NotNull String LIBRARY_FOLDER = "lib";
     private static final @NotNull String NATIVE_FOLDER = "natives";
+    /**
+     * The file of the native library folder that lists its libraries, one file name per line.
+     */
+    private static final @NotNull String LIBRARY_LIST = "libraries.list";
     private static final @NotNull String CACHE_FOLDER = ".cache";
     private static final @NotNull String JAVACPP_CACHE_FOLDER = "javacpp";
 

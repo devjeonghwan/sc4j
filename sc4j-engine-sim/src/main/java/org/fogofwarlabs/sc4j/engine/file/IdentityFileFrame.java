@@ -11,13 +11,21 @@ import java.nio.ByteBuffer;
 import java.util.zip.CRC32;
 
 /**
- * Writes and checks the frame the engine file formats (the engine replay and save formats) share around their contents: the magic of the
- * format (four bytes), the format version (two bytes), the identity of the writing session ({@link SessionIdentity#write}), the format's body, and the
- * CRC-32 of everything before it (four bytes), big-endian ({@link DataOutputStream}). Reading checks the frame in this order: length and
- * magic, format version, checksum ("truncated or damaged"), then the identity, which another session identity fails with a
- * {@link SessionIdentityException}.
+ * Writes and checks the frame the engine file formats (the engine replay and save formats) share around their contents: the magic of the format (four
+ * bytes), the format version (two bytes), the identity of the writing session ({@link SessionIdentity#write}), the format's body, and the CRC-32 of
+ * everything before it (four bytes), big-endian ({@link DataOutputStream}). Reading checks the frame in this order: length and magic, format version,
+ * checksum ("truncated or damaged"), then the identity, which another session identity fails with a {@link SessionIdentityException}.
  */
 public final class IdentityFileFrame {
+    /**
+     * The bytes of the magic, the format version and the checksum: the shortest file that can be framed.
+     */
+    private static final int MINIMUM_LENGTH = Integer.BYTES + Short.BYTES + Integer.BYTES;
+    /**
+     * The offset of the body after the magic and the format version, where the identity starts.
+     */
+    private static final int BODY_START = Integer.BYTES + Short.BYTES;
+
     /**
      * Writes the body of a framed file, after the writer's identity.
      */
@@ -31,15 +39,6 @@ public final class IdentityFileFrame {
          */
         void write(@NotNull DataOutputStream output) throws IOException;
     }
-
-    /**
-     * The bytes of the magic, the format version and the checksum: the shortest file that can be framed.
-     */
-    private static final int MINIMUM_LENGTH = Integer.BYTES + Short.BYTES + Integer.BYTES;
-    /**
-     * The offset of the body after the magic and the format version, where the identity starts.
-     */
-    private static final int BODY_START = Integer.BYTES + Short.BYTES;
 
     private static long computeChecksum(byte @NotNull [] contents, int length) {
         CRC32 checksum = new CRC32();

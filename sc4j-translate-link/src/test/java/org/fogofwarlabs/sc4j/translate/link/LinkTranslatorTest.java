@@ -31,17 +31,18 @@ import java.util.function.Supplier;
 final class LinkTranslatorTest {
     private static final @NotNull String VERSION = "0.1.0-TEST";
     private static final @NotNull String SOCKET_NAME = "t.sock";
-    private static final @NotNull String KOREAN_TEXT = "안녕하세요";
+
     private static final int LARGE_INPUT_LIMIT = 512;
     private static final @NotNull Duration IDLE_TIME = Duration.ofMinutes(10);
-    private static final long TIMEOUT_SECONDS = 10L;
+
+    private static final @NotNull String KOREAN_TEXT = "안녕하세요";
     private static final @NotNull TranslationContext CONTEXT = new TranslationContext.Builder().setTextKind("chat message")
                                                                                                .setDescription("Short messages between players.")
                                                                                                .addGlossaryEntry("tower", Locale.ENGLISH, "Tower")
                                                                                                .build();
 
-    @TempDir(factory = SocketTempDirFactory.class)
-    Path folder;
+    private static final long TIMEOUT_SECONDS = 10L;
+    private static final long POLL_INTERVAL_MILLIS = 10L;
 
     private static @NotNull Translation translate(@NotNull Translator translator, @NotNull TranslationRequest request) throws Exception {
         return translator.translate(request).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -51,11 +52,15 @@ final class LinkTranslatorTest {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
 
         while (!client.isClosed() && System.nanoTime() < deadline) {
-            Thread.sleep(10);
+            Thread.sleep(POLL_INTERVAL_MILLIS);
         }
 
         Assertions.assertTrue(client.isClosed());
     }
+
+
+    @TempDir(factory = SocketTempDirFactory.class)
+    @NotNull Path folder;
 
     @Test
     void translate_should_answer_through_the_launcher_service() throws Exception {

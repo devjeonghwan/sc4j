@@ -22,6 +22,7 @@ final class GlTextureArray implements TextureArray {
     private final @NotNull TextureFormat format;
 
     private @NotNull TextureSampling sampling;
+
     private boolean closed;
 
     /**
@@ -34,8 +35,8 @@ final class GlTextureArray implements TextureArray {
      * @param format     the texel format
      * @param sampling   the sampling
      */
-    GlTextureArray(@NotNull GlGraphicsDevice device, int width, int height, int layerCount, @NotNull TextureFormat format,
-                   @NotNull TextureSampling sampling) {
+    GlTextureArray(@NotNull GlGraphicsDevice device, int width, int height, int layerCount,
+                   @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
         this.device     = device;
         this.name       = glGenTextures();
         this.width      = width;
@@ -44,7 +45,8 @@ final class GlTextureArray implements TextureArray {
         this.format     = format;
 
         this.sampling = sampling;
-        this.closed   = false;
+
+        this.closed = false;
 
         device.flushCanvas();
         glActiveTexture(GL_TEXTURE0);
@@ -126,7 +128,7 @@ final class GlTextureArray implements TextureArray {
      * Replaces the texels of one layer.
      *
      * @param layer  the layer, from {@code 0} below {@link #getLayerCount()}
-     * @param texels the layer's texels in the array's format, from the buffer's position
+     * @param texels the layer's texels in the array's format ({@link TextureFormat#getDataSize}), from the buffer's position
      * @throws IllegalArgumentException  if the buffer holds fewer bytes than a layer needs
      * @throws IndexOutOfBoundsException if the layer is outside the array
      * @throws IllegalStateException     if the array is closed
@@ -149,11 +151,11 @@ final class GlTextureArray implements TextureArray {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
         if (this.format.isCompressed()) {
-            glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.width, this.height, 1, GlFormatUtils.toInternalFormat(this.format),
-                                      data);
+            glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.width, this.height, 1,
+                                      GlFormatUtils.toInternalFormat(this.format), data);
         } else {
-            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.width, this.height, 1, GlFormatUtils.toPixelFormat(this.format),
-                            GlFormatUtils.toPixelType(this.format), data);
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.width, this.height, 1,
+                            GlFormatUtils.toPixelFormat(this.format), GlFormatUtils.toPixelType(this.format), data);
         }
     }
 
@@ -178,6 +180,7 @@ final class GlTextureArray implements TextureArray {
         }
 
         this.closed = true;
+
         glDeleteTextures(this.name);
     }
 }

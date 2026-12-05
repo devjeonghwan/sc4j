@@ -103,8 +103,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      *
      * @param game the game
      * @return the created {@link EngineSave} instance
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a
-     *                               pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public @NotNull EngineSave createSave(@NotNull Game game) {
         return new EngineSave(this.identity, game.getSetup(), StateSnapshot.capture(game));
@@ -126,8 +125,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      *
      * @param save the saved game
      * @return the file contents
-     * @throws IllegalArgumentException if the saved game's setup names a faction or an option the setup codec cannot write
-     *                                  ({@link GameSetupCodec#write})
+     * @throws IllegalArgumentException if the setup names a faction or an option the setup codec cannot write ({@link GameSetupCodec#write})
      */
     public byte @NotNull [] write(@NotNull EngineSave save) {
         return FRAME.write(save.getIdentity(), output -> {
@@ -142,7 +140,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      * @param contents the file contents
      * @return the created {@link EngineSave} instance
      * @throws SessionIdentityException if the game was saved by another session identity
-     * @throws IOException          if the contents are no engine saved game, have another format version, or are truncated or damaged
+     * @throws IOException              if the contents are no engine saved game, have another format version, or are truncated or damaged
      */
     public @NotNull EngineSave read(byte @NotNull [] contents) throws IOException {
         DataInputStream input = FRAME.openBody(contents, this.identity);
@@ -168,7 +166,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      * @param contents the file contents
      * @return the created {@link GameFileSummary} instance
      * @throws SessionIdentityException if the game was saved by another session identity
-     * @throws IOException          if the contents are no engine saved game, have another format version, or are truncated or damaged
+     * @throws IOException              if the contents are no engine saved game, have another format version, or are truncated or damaged
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {

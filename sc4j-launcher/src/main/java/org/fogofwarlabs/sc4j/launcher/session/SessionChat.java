@@ -170,6 +170,7 @@ final class SessionChat {
 
         if (opened != null) {
             this.rejoinedChannels = opened.getChannels().stream().map(ChatChannel::getName).toList();
+
             opened.close();
         }
 

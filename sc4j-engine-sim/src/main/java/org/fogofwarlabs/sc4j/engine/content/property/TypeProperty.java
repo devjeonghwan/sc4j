@@ -61,6 +61,7 @@ public abstract class TypeProperty<V> {
 
 
     private final @NotNull String name;
+
     private volatile int index;
 
     /**
@@ -74,7 +75,8 @@ public abstract class TypeProperty<V> {
             throw Exceptions.newIllegalArgumentException("Invalid property name: {0}", name);
         }
 
-        this.name  = name;
+        this.name = name;
+
         this.index = NO_INDEX;
     }
 
@@ -86,8 +88,7 @@ public abstract class TypeProperty<V> {
     }
 
     /**
-     * @return the position of the property among the properties of its kind, which the content registry gave it, or {@link #NO_INDEX} before
-     *         its first registration
+     * @return the position of the property among the properties of its kind, which the content registry gave it, or {@link #NO_INDEX} before its first registration
      */
     public final int getIndex() {
         return this.index;
@@ -97,8 +98,7 @@ public abstract class TypeProperty<V> {
      * Gives the property its position among the properties of its kind. The content registry calls it when it registers the property.
      *
      * @param index the position, at least {@code 0}
-     * @throws IllegalArgumentException if the property already has another position: it is registered for another kind, or at another position
-     *                                  in another content
+     * @throws IllegalArgumentException if the property already has another position: it is registered for another kind, or at another position in another content
      */
     @ApiStatus.Internal
     public final synchronized void bindIndex(int index) {

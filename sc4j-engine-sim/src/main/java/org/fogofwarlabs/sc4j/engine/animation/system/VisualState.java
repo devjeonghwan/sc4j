@@ -72,12 +72,12 @@ public final class VisualState {
      *
      * @param pool        the pool whose kind declares the visual columns, or that was created with their keys
      * @param visualTypes the visual type registry: the one of the game's content, or one of its own for a pool outside a game
-     * @param library     the animation library whose sets, kinds and programs the engine runner runs, {@link AnimationLibrary#EMPTY} for a pool
-     *                    whose programs only a game's own interpreter runs
+     * @param library     the animation library whose sets, kinds and programs the engine runner runs, {@link AnimationLibrary#EMPTY} for a pool whose programs only a game's own interpreter runs
      * @param columns     the keys of the visual columns of the pool
      * @throws IllegalArgumentException if the pool has no visual columns of the keys
      */
-    public VisualState(@NotNull EntityPool<?> pool, @NotNull TypeRegistry<VisualType> visualTypes, @NotNull AnimationLibrary library,
+    public VisualState(@NotNull EntityPool<?> pool,
+                       @NotNull TypeRegistry<VisualType> visualTypes, @NotNull AnimationLibrary library,
                        @NotNull VisualColumns columns) {
         this.pool        = pool;
         this.visualTypes = visualTypes;
@@ -278,8 +278,7 @@ public final class VisualState {
      * Returns the value of the program column of an entity.
      *
      * @param entity the entity of the pool
-     * @return the registry index of the program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of a game's own interpreter,
-     *         such as its own program identity
+     * @return the registry index of the program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of a game's own interpreter, such as its own program identity
      */
     public int getRawProgram(@NotNull Entity entity) {
         return this.program.get(entity.getIndex());
@@ -289,8 +288,7 @@ public final class VisualState {
      * Sets the value of the program column of an entity, for a game's own interpreter.
      *
      * @param entity the entity of the pool
-     * @param value  the registry index of a program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own, such
-     *               as its own program identity
+     * @param value  the registry index of a program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own, such as its own program identity
      */
     public void setRawProgram(@NotNull Entity entity, int value) {
         this.program.set(entity.getIndex(), value);
@@ -300,8 +298,7 @@ public final class VisualState {
      * Returns the position of the next instruction of an entity.
      *
      * @param entity the entity of the pool
-     * @return the position: a program position for the engine runner, which may be the program length after the last instruction paused or
-     *         ended the program, or a value of a game's own interpreter, such as a byte offset
+     * @return the position: a program position for the engine runner, which may be the program length after the last instruction paused or ended the program, or a value of a game's own interpreter, such as a byte offset
      */
     public int getPosition(@NotNull Entity entity) {
         return this.position.get(entity.getIndex());
@@ -389,6 +386,7 @@ public final class VisualState {
      */
     public void setCallEntry(@NotNull Entity entity, int level, int returnPosition) {
         this.checkCallLevel(level);
+
         this.callStack.set(entity.getIndex(), level, returnPosition);
     }
 
@@ -424,8 +422,8 @@ public final class VisualState {
      * @param startPosition the start position in the program
      * @throws IllegalArgumentException if the position lies outside the program or the set, kind or program is not registered in the library
      */
-    public void start(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program,
-                      int startPosition) {
+    public void start(@NotNull Entity entity,
+                      @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program, int startPosition) {
         this.begin(entity, set, kind, program, startPosition, false);
     }
 
@@ -440,8 +438,8 @@ public final class VisualState {
      * @param startPosition the start position in the program
      * @throws IllegalArgumentException if the position lies outside the program or the set, kind or program is not registered in the library
      */
-    public void startKeepingCallStack(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind,
-                                      @NotNull AnimationProgram program, int startPosition) {
+    public void startKeepingCallStack(@NotNull Entity entity,
+                                      @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program, int startPosition) {
         this.begin(entity, set, kind, program, startPosition, true);
     }
 
@@ -451,13 +449,11 @@ public final class VisualState {
      * entity running. No value is checked against the library and no instruction runs.
      *
      * @param entity        the entity of the pool
-     * @param set           the value of the animation set column: a registry index of the library, {@link TypeRegistry#NO_INDEX} or a value of
-     *                      the game's own
+     * @param set           the value of the animation set column: a registry index of the library, {@link TypeRegistry#NO_INDEX} or a value of the game's own
      * @param kind          the value of the animation kind column, as the set
      * @param program       the value of the program column, as the set, such as the game's own program identity
      * @param position      the position of the first instruction: a program position, or a value of the game's own, such as a byte offset
-     * @param keepCallStack {@code true} to keep the call depth and entries, for a game whose rule keeps the return positions across the starts of
-     *                      its animations; {@code false} to clear the call stack
+     * @param keepCallStack {@code true} to keep the call depth and entries, for a game whose rule keeps the return positions across the starts of its animations; {@code false} to clear the call stack
      */
     public void startRaw(@NotNull Entity entity, int set, int kind, int program, int position, boolean keepCallStack) {
         int index = entity.getIndex();
@@ -489,8 +485,7 @@ public final class VisualState {
      * they act on) calls it first and skips the preparation for a waiting entity.
      *
      * @param entity the entity of the pool
-     * @return {@code true} if the entity waited and its timer was counted down, {@code false} if an update would run instructions or the entity
-     *         does not run its program
+     * @return {@code true} if the entity waited and its timer was counted down, {@code false} if an update would run instructions or the entity does not run its program
      */
     public boolean countDown(@NotNull Entity entity) {
         return this.countDown(entity.getIndex());
@@ -563,8 +558,9 @@ public final class VisualState {
         this.callStack.set(index, level, returnPosition);
     }
 
-    private void begin(@NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program,
-                       int startPosition, boolean keepCallStack) {
+    private void begin(@NotNull Entity entity,
+                       @NotNull AnimationSet set, @NotNull AnimationKind kind, @NotNull AnimationProgram program, int startPosition,
+                       boolean keepCallStack) {
         if (!program.contains(startPosition)) {
             throw Exceptions.newIllegalArgumentException("The position {0} lies outside the program {1}.", startPosition, program);
         }

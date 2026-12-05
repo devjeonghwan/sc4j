@@ -43,8 +43,7 @@ public final class PreplacedUnit {
      * @param x              the x coordinate in world units
      * @param y              the y coordinate in world units
      * @param resourceKind   the kind of the resources the unit holds, or {@code null} for what the game gives the type
-     * @param resourceAmount the amount of the resources, at least {@code 0} with a kind ({@code 0} for an emptied container) and {@code 0}
-     *                       without
+     * @param resourceAmount the amount of the resources, at least {@code 0} with a kind ({@code 0} for an emptied container) and {@code 0} without
      * @throws IllegalArgumentException if the slot is negative or the amount does not fit the kind
      */
     public PreplacedUnit(@NotNull UnitType type, int ownerSlotIndex, int x, int y, @Nullable ResourceKind resourceKind, int resourceAmount) {

@@ -107,8 +107,8 @@ public final class RecordingStart {
          */
         public @NotNull Builder addMember(@NotNull String name, @Nullable Player player) {
             if (player != null && (player.getIndex() >= this.game.getPlayers().size() || this.game.getPlayer(player.getIndex()) != player)) {
-                throw Exceptions.newIllegalArgumentException("The member {0} plays the player {1}, which is not a player of the game.", name,
-                                                             player);
+                throw Exceptions.newIllegalArgumentException("The member {0} plays the player {1}, which is not a player of the game.",
+                                                             name, player);
             }
 
             this.members.add(new Member(name, player));
@@ -139,8 +139,8 @@ public final class RecordingStart {
          */
         public <T> @NotNull Builder set(@NotNull StartDataKey<T> key, @NotNull T value) {
             if (!key.getType().isInstance(value)) {
-                throw Exceptions.newIllegalArgumentException("The start data {0} takes a {1}, not a {2}.", key, key.getType().getName(),
-                                                             value.getClass().getName());
+                throw Exceptions.newIllegalArgumentException("The start data {0} takes a {1}, not a {2}.",
+                                                             key, key.getType().getName(), value.getClass().getName());
             }
 
             this.data.put(key, value);
@@ -169,6 +169,7 @@ public final class RecordingStart {
         return new Builder(game).build();
     }
 
+
     private final @NotNull Game game;
 
     private final @NotNull List<@NotNull Member> members;
@@ -176,7 +177,8 @@ public final class RecordingStart {
 
     private final @NotNull Map<@NotNull StartDataKey<?>, @NotNull Object> data;
 
-    private RecordingStart(@NotNull Game game, @NotNull List<@NotNull Member> members, @Nullable SessionRules rules,
+    private RecordingStart(@NotNull Game game,
+                           @NotNull List<@NotNull Member> members, @Nullable SessionRules rules,
                            @NotNull Map<@NotNull StartDataKey<?>, @NotNull Object> data) {
         this.game = game;
 

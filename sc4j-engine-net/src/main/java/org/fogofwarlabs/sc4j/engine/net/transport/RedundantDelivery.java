@@ -28,23 +28,27 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
 
     private long @NotNull [] inputsSentTimes;
     private int @NotNull [] acknowledgementsSent;
+
     private int @NotNull [] remoteTicks;
     private int @NotNull [] remoteAdvantages;
     private int @NotNull [] remoteSendTimes;
     private long @NotNull [] remoteSendReceivedTimes;
+
     private int localTick;
 
     /**
      * Creates a {@link RedundantDelivery} instance for one transport.
      */
     public RedundantDelivery() {
-        this.inputsSentTimes         = new long[0];
-        this.acknowledgementsSent    = new int[0];
+        this.inputsSentTimes      = new long[0];
+        this.acknowledgementsSent = new int[0];
+
         this.remoteTicks             = new int[0];
         this.remoteAdvantages        = new int[0];
         this.remoteSendTimes         = new int[0];
         this.remoteSendReceivedTimes = new long[0];
-        this.localTick               = 0;
+
+        this.localTick = 0;
     }
 
     /**
@@ -60,7 +64,8 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
     }
 
     /**
-     * Returns how many ticks a participant reported to run ahead of the local participant, as it saw the local tick.
+     * Returns how many ticks a participant reported to run ahead of the local participant, as it saw the local tick: its own tick less the
+     * latest local tick it received.
      *
      * @param peer the participant
      * @return the participant's reported advantage in ticks, negative if it runs behind, {@code 0} before its first report
@@ -113,8 +118,9 @@ public final class RedundantDelivery extends TurnDelivery implements PeerTiming 
     void attach(@NotNull DatagramLockstepTransport<?> served, int participantCount) {
         super.attach(served, participantCount);
 
-        this.inputsSentTimes         = new long[participantCount];
-        this.acknowledgementsSent    = new int[participantCount];
+        this.inputsSentTimes      = new long[participantCount];
+        this.acknowledgementsSent = new int[participantCount];
+
         this.remoteTicks             = new int[participantCount];
         this.remoteAdvantages        = new int[participantCount];
         this.remoteSendTimes         = new int[participantCount];

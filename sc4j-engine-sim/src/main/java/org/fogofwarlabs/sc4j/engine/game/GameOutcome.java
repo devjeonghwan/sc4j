@@ -115,8 +115,8 @@ public final class GameOutcome implements StateHashContributor, SnapshotContribu
 
         this.outcomes[index] = outcome.ordinal();
 
-        for (int hook = 0; hook < this.hooks.size(); hook++) {
-            this.hooks.get(hook).onOutcome(player, outcome);
+        for (int hookIndex = 0; hookIndex < this.hooks.size(); hookIndex++) {
+            this.hooks.get(hookIndex).onOutcome(player, outcome);
         }
 
         return true;

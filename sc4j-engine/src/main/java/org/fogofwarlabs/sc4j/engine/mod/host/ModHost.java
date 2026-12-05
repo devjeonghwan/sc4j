@@ -11,7 +11,16 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileContext;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
+import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames;
+import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.mod.ModServices;
+import org.fogofwarlabs.sc4j.engine.mod.ModTool;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
@@ -35,7 +44,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Runs one mod in the process: the boot sequence of a mod, its launch and its tools, independent of a command line, a launcher or a window.
@@ -63,15 +78,13 @@ import java.util.*;
 public final class ModHost implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(ModHost.class);
 
-
     /**
      * Boots a mod.
      *
      * @param source  the mod
      * @param options what the mod runs with
      * @return the created {@link ModHost} instance with the mod's run
-     * @throws ModException           if the mod needs another engine, a required mod is missing, the mod cannot be created or loaded, refuses
-     *                                the run or registers an invalid simulation
+     * @throws ModException           if the mod needs another engine, a required mod is missing, the mod cannot be created or loaded, refuses the run or registers an invalid simulation
      * @throws IOException            if the settings files cannot be read or written, or the storage folder cannot be created
      * @throws SettingValuesException if the saved settings are missing or invalid; every problem is logged
      */
@@ -121,8 +134,8 @@ public final class ModHost implements AutoCloseable {
         thread.setContextClassLoader(loaded.getClassLoader());
         shutdownSteps.push(() -> thread.setContextClassLoader(previous));
 
-        ModContext context = new ModContext(manifest, settings, files, options.getLocale(), options.getArguments(), Logger.of(mod.getClass()),
-                                            options.getTranslator());
+        ModContext context = new ModContext(manifest, settings, files, options.getLocale(), options.getArguments(),
+                                            Logger.of(mod.getClass()), options.getTranslator());
         HostModRegistration registration = loadMod(mod, context, manifest);
 
         shutdownSteps.push(mod::close);
@@ -396,10 +409,9 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Reads the values of the client's launch options from the mod arguments of a client run: for a mod that registered launch options
-     * ({@link ModRegistration#registerLaunchOptions}), resolved for the run's player locale ({@link SettingsSchema#withLocale}), the arguments
-     * are parsed against them and their aliases, checked and typed; a mod without launch options gets the values of the empty schema and reads
-     * its arguments itself. The caller puts the values into the launch request
-     * ({@link LaunchRequest.Builder#setOptions}).
+     * ({@link ModRegistration#registerLaunchOptions}), resolved for the run's player locale ({@link SettingsSchema#withLocale}), the arguments are
+     * parsed against them and their aliases, checked and typed; a mod without launch options gets the values of the empty schema and reads its
+     * arguments itself. The caller puts the values into the launch request ({@link LaunchRequest.Builder#setOptions}).
      *
      * @param arguments the mod arguments of the run, for example those after {@code --} on the runtime's command line
      * @return the values of the launch options
@@ -426,8 +438,7 @@ public final class ModHost implements AutoCloseable {
      * window of the engine's {@link ClientShell} on the options' client platform.
      *
      * @param request what to start
-     * @throws ModException if the run has no task of the requested name, the run has no client or no client platform for a request without a
-     *                      task, or the task or the client refuses the request or fails
+     * @throws ModException if the run has no task of the requested name, the run has no client or no client platform for a request without a task, or the task or the client refuses the request or fails
      * @throws IOException  if the client cannot read a resource it opens or draws
      */
     public void launch(@NotNull LaunchRequest request) throws ModException, IOException {

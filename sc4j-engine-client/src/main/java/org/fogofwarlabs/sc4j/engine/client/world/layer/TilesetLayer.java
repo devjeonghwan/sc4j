@@ -23,8 +23,8 @@ import java.util.List;
 /**
  * Draws the terrain of a game with the pictures of a tileset: the engine default terrain {@link WorldLayer} of a mod with tile pictures. Every
  * tile the viewport may show draws the picture its tile code selects ({@link TilesetLegend#selectTile}) into the box of the tile's screen
- * outline through the projection, so square pictures fit the top-down projection and diamond pictures ({@link
- * org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape#DIAMOND}) the isometric one; the transparent corners of a diamond picture show the
+ * outline through the projection, so square pictures fit the top-down projection and diamond pictures
+ * ({@link org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape#DIAMOND}) the isometric one; the transparent corners of a diamond picture show the
  * neighbouring tiles drawn before it. Tiles draw row by row, top row first. A code the legend does not know leaves its tile undrawn.
  * <p>
  * The tile code of a tile is its value in the tile layer of the game's terrain ({@link TerrainLayerKey#TILE}, {@link GameView#getTerrain()}),
@@ -128,8 +128,9 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
                 float width = QuadrilateralUtils.getWidth(this.corners);
                 int detail = this.graphics.findDetail(pixelScale * width / tileWidth);
 
-                this.canvas.drawTexture(this.getTexture(detail, tile), QuadrilateralUtils.getLeft(this.corners),
-                                        QuadrilateralUtils.getTop(this.corners), width, QuadrilateralUtils.getHeight(this.corners), OPAQUE_WHITE);
+                this.canvas.drawTexture(this.getTexture(detail, tile),
+                                        QuadrilateralUtils.getLeft(this.corners), QuadrilateralUtils.getTop(this.corners),
+                                        width, QuadrilateralUtils.getHeight(this.corners), OPAQUE_WHITE);
             }
         }
     }

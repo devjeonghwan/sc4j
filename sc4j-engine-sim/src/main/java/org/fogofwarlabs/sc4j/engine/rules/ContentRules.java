@@ -29,6 +29,7 @@ public final class ContentRules {
     public static final class Builder {
         private final @NotNull List<@NotNull Stat<?>> modifierStats;
         private final @NotNull List<@NotNull StatModifier<?>> modifiers;
+
         private final @NotNull List<@NotNull UnitType> layerTypes;
         private final @NotNull List<@NotNull DamageLayer> layers;
 
@@ -38,8 +39,9 @@ public final class ContentRules {
         public Builder() {
             this.modifierStats = new ArrayList<>();
             this.modifiers     = new ArrayList<>();
-            this.layerTypes    = new ArrayList<>();
-            this.layers        = new ArrayList<>();
+
+            this.layerTypes = new ArrayList<>();
+            this.layers     = new ArrayList<>();
         }
 
         /**
@@ -121,7 +123,7 @@ public final class ContentRules {
     private final @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers;
 
     private ContentRules(@NotNull TypeRegistry<Stat<?>> stats, @NotNull StatModifier<?> @NotNull [] @NotNull [] modifiers,
-                    @NotNull TypeRegistry<UnitType> unitTypes, @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers) {
+                         @NotNull TypeRegistry<UnitType> unitTypes, @NotNull List<@NotNull List<@NotNull DamageLayer>> damageLayers) {
         this.stats        = stats;
         this.modifiers    = modifiers;
         this.unitTypes    = unitTypes;

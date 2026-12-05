@@ -52,7 +52,6 @@ final class SettingsFormTest {
                                                       ]
                                                     }
                                                     """;
-
     /**
      * A mod whose game folder, under a key of its own, is shared under the name {@code example-game}.
      */
@@ -71,6 +70,7 @@ final class SettingsFormTest {
                                                              "settings": [{"key": "locale", "type": "choice", "options": ["en-US", "ko-KR"], "default": "en-US",
                                                                            "label": {"en": "Text language"}}]}
                                                             """;
+
     private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Option"));
     private static final double GAMMA = 1.25;
     private static final double TOO_BRIGHT = 3;
@@ -81,6 +81,26 @@ final class SettingsFormTest {
     private enum Speed {
         SLOW,
         FAST
+    }
+
+    private static @NotNull SettingsSchema readSchema() throws ManifestException {
+        return ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)).getSettings();
+    }
+
+    private static @NotNull FormField requireField(@NotNull SettingsForm form, @NotNull String key) {
+        FormField field = form.findField(key);
+
+        Assertions.assertNotNull(field, key);
+
+        return field;
+    }
+
+    private static @NotNull ValidationProblem requireProblem(@NotNull FormField field) {
+        ValidationProblem problem = field.findProblem();
+
+        Assertions.assertNotNull(problem, field.getDefinition().getName());
+
+        return problem;
     }
 
     @Test
@@ -244,8 +264,8 @@ final class SettingsFormTest {
         ListSetting<Integer> seeks = new ListSetting<>("seeks", LABEL, null, false, List.of(), null,
                                                        new IntegerSetting("seek", LABEL, null, false, null, null, 0, null), 0, 3);
         PairSetting window = new PairSetting("window", LABEL, null, false, new IntegerPair(640, 480), null, 'x', new IntegerPair(1, 1), null);
-        DecimalPairSetting scale = new DecimalPairSetting("scale", LABEL, null, false, new DecimalPair(1, 1), null, 'x', new DecimalPair(0.5, 0.5),
-                                                          new DecimalPair(4, 4));
+        DecimalPairSetting scale = new DecimalPairSetting("scale", LABEL, null, false, new DecimalPair(1, 1), null,
+                                                          'x', new DecimalPair(0.5, 0.5), new DecimalPair(4, 4));
         BooleanSetting sound = new BooleanSetting("sound", LABEL, null, false, true, null);
         SettingValues values = SettingValues.ofDefaults(SettingsSchema.of(List.of(speed, gamma, keys, seeks, window, scale, sound)));
         SettingsForm form = SettingsForm.create(values);
@@ -300,25 +320,5 @@ final class SettingsFormTest {
         form.applyTo(values);
 
         Assertions.assertEquals(new DecimalPair(1, 1), values.get(scale.getKey()));
-    }
-
-    private static @NotNull SettingsSchema readSchema() throws ManifestException {
-        return ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)).getSettings();
-    }
-
-    private static @NotNull FormField requireField(@NotNull SettingsForm form, @NotNull String key) {
-        FormField field = form.findField(key);
-
-        Assertions.assertNotNull(field, key);
-
-        return field;
-    }
-
-    private static @NotNull ValidationProblem requireProblem(@NotNull FormField field) {
-        ValidationProblem problem = field.findProblem();
-
-        Assertions.assertNotNull(problem, field.getDefinition().getName());
-
-        return problem;
     }
 }

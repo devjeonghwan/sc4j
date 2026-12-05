@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -24,6 +25,7 @@ public final class Footprint {
      * The number of fields of a footprint in a data file.
      */
     private static final int FIELD_COUNT = 2;
+
     /**
      * The odd multiplier of the hash code.
      */
@@ -102,7 +104,7 @@ public final class Footprint {
      * @return {@code true} if the other object is a footprint of the same size, {@code false} otherwise
      */
     @Override
-    public boolean equals(Object object) {
+    public boolean equals(@Nullable Object object) {
         return object instanceof Footprint other && other.width == this.width && other.height == this.height;
     }
 

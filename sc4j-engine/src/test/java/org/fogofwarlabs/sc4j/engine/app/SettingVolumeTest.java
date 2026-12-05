@@ -23,12 +23,14 @@ import java.util.Map;
 final class SettingVolumeTest {
     private static final float TOLERANCE = 0.0001f;
     private static final float PERCENT = 100f;
+
     private static final int DEFAULT_VOLUME = 80;
     private static final int CHANGED_VOLUME = 30;
     private static final int OTHER_VOLUME = 50;
     private static final int LOUDER_THAN_FULL = 150;
     private static final int BELOW_SILENT = -20;
     private static final int SPEED = 4;
+
     private static final @NotNull SettingKey<Integer> VOLUME = SettingKey.of("musicVolume", Integer.class);
     private static final @NotNull SettingKey<Boolean> ENABLED = SettingKey.of("music", Boolean.class);
     private static final @NotNull SettingKey<Integer> SPEED_KEY = SettingKey.of("speed", Integer.class);

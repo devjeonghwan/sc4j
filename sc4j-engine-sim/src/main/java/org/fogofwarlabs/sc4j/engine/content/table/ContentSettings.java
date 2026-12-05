@@ -17,14 +17,14 @@ import java.util.List;
  */
 public final class ContentSettings {
     /**
-     * The player index of a value of a type property.
-     */
-    private static final int NO_PLAYER = -1;
-
-    /**
      * The settings without values.
      */
     public static final @NotNull ContentSettings EMPTY = new Builder().build();
+
+    /**
+     * The player index of a value of a type property.
+     */
+    private static final int NO_PLAYER = -1;
 
     /**
      * Builds {@link ContentSettings} instances.
@@ -66,8 +66,8 @@ public final class ContentSettings {
          * @param value       the value, {@code null} only for a property that allows it
          * @return this instance for chaining
          */
-        public <T extends ContentType, V> @NotNull Builder setPlayer(int playerIndex, @NotNull T type, @NotNull TypeProperty<V> property,
-                                                                     @Nullable V value) {
+        public <T extends ContentType, V> @NotNull Builder setPlayer(int playerIndex, @NotNull T type,
+                                                                     @NotNull TypeProperty<V> property, @Nullable V value) {
             this.settings.add(new Setting<>(playerIndex, type, property, property.copyValue(value)));
 
             return this;

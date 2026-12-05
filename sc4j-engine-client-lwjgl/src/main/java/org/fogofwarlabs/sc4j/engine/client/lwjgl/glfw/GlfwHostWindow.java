@@ -12,7 +12,10 @@ import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsCursorClip;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.*;
+import org.lwjgl.glfw.Callbacks;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.glfw.GLFWDropCallback;
+import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL32C;
 import org.lwjgl.system.MemoryStack;
@@ -31,12 +34,11 @@ import java.util.function.LongSupplier;
  * Holds one GLFW window of a {@link GlfwClientHost} with its OpenGL context and {@link GlGraphicsDevice}: the {@link HostWindow} of the LWJGL
  * platform. It holds its size, display mode, vertical sync, close request and presentation, creates the window's input ({@link GlfwInput})
  * and pointer ({@link GlfwCursorSurface}), and serves the window services (focus, key state, pointer, clipboard, dropped files, gamma ramp)
- * through GLFW. A window is created hidden
- * ({@link ClientHost#createWindow}); {@link #show} shows it.
+ * through GLFW. A window is created hidden ({@link ClientHost#createWindow}); {@link #show} shows it.
  * <p>
- * The display mode keeps the windowed bounds while the window is fullscreen or borderless, so returning to windowed mode
- * restores them. The swap interval is only passed on when it changes. A buffer swap waits until the previous frame's commands completed, so at most
- * one presented frame is queued ahead of the display.
+ * The display mode keeps the windowed bounds while the window is fullscreen or borderless, so returning to windowed mode restores them. The
+ * swap interval is only passed on when it changes. A buffer swap waits until the previous frame's commands completed, so at most one presented
+ * frame is queued ahead of the display.
  * <p>
  * On Wayland, where a program can neither read nor set window positions, move the pointer or set gamma ramps, the window is never placed (the
  * compositor places it), the pointer is never moved and gamma ramps are not applied.
@@ -54,19 +56,25 @@ public final class GlfwHostWindow implements HostWindow {
     private static final int SWAP_INTERVAL_OFF = 0;
     private static final int SWAP_INTERVAL_ON = 1;
     private static final int SWAP_INTERVAL_ADAPTIVE = -1;
+
     /**
      * The divisor that centers a length in a larger one.
      */
     private static final int CENTER_DIVISOR = 2;
+
     private static final @NotNull GlfwKeyCodes KEY_CODES = GlfwKeyCodes.getInstance();
+
     private static final @NotNull Logger LOGGER = Logger.of(GlfwHostWindow.class);
+
     private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
     private static final @NotNull String WINDOWS_PREFIX = "windows";
+
     /**
      * The longest wait for the previous frame's commands at a buffer swap.
      */
     private static final long FRAME_FENCE_TIMEOUT_NANOSECONDS = 1_000_000_000L;
 
+    private final @NotNull GlfwClientHost host;
     private final long handle;
     private final @NotNull WindowSettings settings;
     /**
@@ -77,13 +85,13 @@ public final class GlfwHostWindow implements HostWindow {
      * Whether the platform lets a program read and set the gamma ramps of monitors.
      */
     private final boolean gammaRampSupported;
-    private final @NotNull GlfwClientHost host;
 
     private @Nullable DisplayMode displayMode;
     private int windowedLeft;
     private int windowedTop;
     private int windowedWidth;
     private int windowedHeight;
+
     private @Nullable Integer swapInterval;
     private @Nullable GlGraphicsDevice device;
     /**
@@ -120,20 +128,21 @@ public final class GlfwHostWindow implements HostWindow {
     GlfwHostWindow(@NotNull GlfwClientHost host, long handle, @NotNull WindowSettings settings) {
         boolean wayland = GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_WAYLAND;
 
+        this.host               = host;
         this.handle             = handle;
         this.settings           = settings;
         this.positionSupported  = !wayland;
         this.gammaRampSupported = !wayland;
-        this.host               = host;
 
         this.displayMode    = null;
         this.windowedLeft   = 0;
         this.windowedTop    = 0;
         this.windowedWidth  = 0;
         this.windowedHeight = 0;
-        this.swapInterval   = null;
-        this.device         = null;
-        this.frameFence     = MemoryUtil.NULL;
+
+        this.swapInterval = null;
+        this.device       = null;
+        this.frameFence   = MemoryUtil.NULL;
 
         this.gammaControl = null;
 
@@ -174,6 +183,7 @@ public final class GlfwHostWindow implements HostWindow {
      * there and its function table created.
      *
      * @return the device; one instance per window
+     * @throws IllegalStateException if the device cannot be readied
      */
     @Override
     public @NotNull GlGraphicsDevice getGraphicsDevice() {

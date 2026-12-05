@@ -46,6 +46,7 @@ public final class WindowsHostTickClock implements HostTickClock {
         }
     }
 
+
     private final @NotNull MethodHandle tickCount;
 
     /**

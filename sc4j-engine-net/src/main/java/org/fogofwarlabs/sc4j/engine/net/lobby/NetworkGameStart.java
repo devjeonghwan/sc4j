@@ -50,15 +50,15 @@ public final class NetworkGameStart<A> {
      * Creates a {@link NetworkGameStart} instance.
      *
      * @param sessionId the session id of the game's transport
-     * @param roomKey   the key that authenticates the game's datagrams ({@link AuthenticatedDatagramLink}), or {@code null} on a network that
-     *                  authenticates them itself
+     * @param roomKey   the key that authenticates the game's datagrams ({@link AuthenticatedDatagramLink}), or {@code null} on a network that authenticates them itself
      * @param rules     the rules of the game's session
      * @param setup     the game setup
      * @param room      the room as it started
      * @param routes    the participants' addresses on the network in the members' order; copied
      * @param localPeer the local participant
      */
-    NetworkGameStart(int sessionId, byte @Nullable [] roomKey, @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
+    NetworkGameStart(int sessionId, byte @Nullable [] roomKey,
+                     @NotNull SessionRules rules, @NotNull GameSetup setup, @NotNull RoomState room,
                      @NotNull List<@NotNull PeerRoute<A>> routes, @NotNull LockstepPeer localPeer) {
         this.sessionId = sessionId;
         this.roomKey   = roomKey;
@@ -77,8 +77,7 @@ public final class NetworkGameStart<A> {
     }
 
     /**
-     * @return {@code true} if the game's datagrams carry a tag of the room key ({@link AuthenticatedDatagramLink}), {@code false} on a network
-     *         that authenticates them itself
+     * @return {@code true} if the game's datagrams carry a tag of the room key ({@link AuthenticatedDatagramLink}), {@code false} on a network that authenticates them itself
      */
     public boolean isAuthenticatedByRoomKey() {
         return this.roomKey != null;
@@ -158,8 +157,8 @@ public final class NetworkGameStart<A> {
                                                                  @NotNull NetworkClock clock, @NotNull TransportTimeouts timeouts) {
         DatagramLink<A> gameLink = this.roomKey == null ? link : new AuthenticatedDatagramLink<>(link, this.roomKey);
 
-        return new DatagramLockstepTransport<>(gameLink, reachability, clock, timeouts, this.createDelivery(), this.sessionId, this.routes,
-                                               this.localPeer);
+        return new DatagramLockstepTransport<>(gameLink, reachability, clock, timeouts, this.createDelivery(),
+                                               this.sessionId, this.routes, this.localPeer);
     }
 
     /**
@@ -273,8 +272,8 @@ public final class NetworkGameStart<A> {
             throw Exceptions.newIllegalStateException("The game is turn-based, not tick-stamped.");
         }
 
-        return new RollbackSession(game, transport, commands, this.createRoster(game), this.rules, tickRate, policy, prediction, desyncListener,
-                                   departureListener);
+        return new RollbackSession(game, transport, commands, this.createRoster(game), this.rules, tickRate, policy, prediction,
+                                   desyncListener, departureListener);
     }
 
     /**
@@ -285,8 +284,7 @@ public final class NetworkGameStart<A> {
      * @param transport         this machine's transport ({@link #createTransport})
      * @param commands          the command types of the game by id
      * @param policy            the choice of the local delay and mode of a tick-stamped session, such as an {@link AdaptiveDelayPolicy}
-     * @param prediction        the prediction of the missing remote inputs of a tick-stamped session, such as
-     *                          {@link InputPrediction#NO_COMMANDS}
+     * @param prediction        the prediction of the missing remote inputs of a tick-stamped session, such as {@link InputPrediction#NO_COMMANDS}
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created session

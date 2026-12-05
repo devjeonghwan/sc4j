@@ -60,6 +60,7 @@ public final class StandardCommands {
      * The id of the surrender command ({@link SurrenderCommandType}).
      */
     public static final int SURRENDER_ID = 8;
+
     /**
      * The first id of a mod's own command types.
      */
@@ -87,8 +88,8 @@ public final class StandardCommands {
          */
         public @NotNull Builder addCommand(@NotNull CommandType<?> type) {
             if (type.getId() < FIRST_MOD_ID) {
-                throw Exceptions.newIllegalArgumentException("The command id {0} is an engine command id; a mod's ids start at {1}.", type.getId(),
-                                                             FIRST_MOD_ID);
+                throw Exceptions.newIllegalArgumentException("The command id {0} is an engine command id; a mod's ids start at {1}.",
+                                                             type.getId(), FIRST_MOD_ID);
             }
 
             this.modCommands.add(type);

@@ -193,6 +193,7 @@ public final class ModManifestReader {
         List<LocalizedText> notices = root.readOptionalLocalizedTextList(NOTICES_FIELD);
         String website = root.readOptionalString(WEBSITE_FIELD);
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
+
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
         SettingsSchema engineSettings = EngineSettings.SCHEMA.readDefaults(root.readOptionalObject(ENGINE_DEFAULTS_FIELD));
         SettingsSchema shownEngineSettings = readShownEngineSettings(root, engineSettings);
@@ -243,8 +244,8 @@ public final class ModManifestReader {
                 requirement.getProblems().add(ProblemCode.FIELD_VALUE, requirement.getPath(REQUIREMENT_ID_FIELD), "A mod cannot require itself.");
                 requiredId = null;
             } else if (requiredId != null && !requiredIds.add(requiredId)) {
-                requirement.getProblems().add(ProblemCode.FIELD_VALUE, requirement.getPath(REQUIREMENT_ID_FIELD), "Duplicate required mod {0}.",
-                                              requiredId);
+                requirement.getProblems().add(ProblemCode.FIELD_VALUE, requirement.getPath(REQUIREMENT_ID_FIELD),
+                                              "Duplicate required mod {0}.", requiredId);
                 requiredId = null;
             }
 

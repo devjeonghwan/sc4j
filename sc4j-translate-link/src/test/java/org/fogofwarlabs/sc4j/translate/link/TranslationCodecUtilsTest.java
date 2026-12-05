@@ -16,10 +16,11 @@ import java.util.Locale;
 final class TranslationCodecUtilsTest {
     @Test
     void decode_request_should_return_the_encoded_request() throws IOException {
-        TranslationRequest request = new TranslationRequest.Builder("^1안녕 ^2하세요", Locale.forLanguageTag("zh-Hans-CN")).addProtectedSpan(0, 2)
-                                                                                                                      .addProtectedSpan(5, 7)
-                                                                                                                      .setPriority(TranslationPriority.BACKGROUND)
-                                                                                                                      .build();
+        Locale target = Locale.forLanguageTag("zh-Hans-CN");
+        TranslationRequest request = new TranslationRequest.Builder("^1안녕 ^2하세요", target).addProtectedSpan(0, 2)
+                                                                                         .addProtectedSpan(5, 7)
+                                                                                         .setPriority(TranslationPriority.BACKGROUND)
+                                                                                         .build();
 
         TranslationRequest decoded = TranslationCodecUtils.decodeRequest(TranslationCodecUtils.encodeRequest(request));
 

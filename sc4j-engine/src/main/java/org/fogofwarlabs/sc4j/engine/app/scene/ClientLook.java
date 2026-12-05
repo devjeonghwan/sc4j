@@ -48,7 +48,7 @@ public interface ClientLook extends AutoCloseable {
      *
      * @param canvas the canvas the world draws on
      * @param view   the view of the shown game
-     * @return the created world, closed by the screen
+     * @return the created {@link GameWorld} instance, closed by the screen
      */
     default @NotNull GameWorld createWorld(@NotNull Canvas canvas, @NotNull GameView view) {
         return new StandardGameWorld(canvas, view);
@@ -60,7 +60,7 @@ public interface ClientLook extends AutoCloseable {
      * @param game   the game
      * @param games  the mod's games, with their command types
      * @param locale the run's locale
-     * @return the created setup, or {@code null} for a game without command card
+     * @return the created {@link CommandCardSetup} instance, or {@code null} for a game without command card
      */
     default @Nullable CommandCardSetup createCommandCard(@NotNull Game game, @NotNull ModGames games, @NotNull Locale locale) {
         return CommandCardUtils.create(game, games.getCommands(), this.getNames(), locale, this.createHotkeys());

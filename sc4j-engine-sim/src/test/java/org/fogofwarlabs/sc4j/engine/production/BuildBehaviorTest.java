@@ -55,18 +55,23 @@ import java.util.function.Function;
 final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;
     private static final int ORDER_LIMIT = 8;
+
     private static final int TILE_SIZE = 32;
     private static final int MAP_TILES = 16;
+
     private static final int FARM_COST = 100;
     private static final int FARM_TIME = 30;
     private static final int FARM_SUPPLY = 8;
     private static final int FARM_HIT_POINTS = 100;
     private static final int FARM_TILES = 2;
+
     private static final int REFUND_PERCENT = 75;
     private static final int START_PERCENT = 10;
+
     private static final int FRAME_LIMIT = 600;
     private static final int WORKER_SITE_X = 160;
     private static final int WORKER_SITE_Y = 64;
+
     /**
      * The refusal of the placement rules of a test game.
      */
@@ -129,6 +134,7 @@ final class BuildBehaviorTest {
     private final @NotNull UnitType hall;
     private final @NotNull UnitType farm;
     private final @NotNull UnitType peasant;
+
     private final @NotNull MapModel map;
 
     BuildBehaviorTest() {
@@ -470,34 +476,39 @@ final class BuildBehaviorTest {
 
         builder.getContent().register(this.gold);
         builder.getContent().register(this.humans);
-        builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
+        builder.getContent().register(this.supply,
+                                      new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
         builder.getContent().register(this.idle);
         builder.getContent().register(this.build);
         builder.getContent().register(this.warp);
-        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
-                                                                                                   .set(MotionProperties.ACCELERATION, 64)
-                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 2048)
-                                                                                                   .set(MotionProperties.TURN_RATE, 40)
-                                                                                                   .build());
-        builder.getContent().register(this.hall, this.createBox(16).set(UnitProperties.FACTION, this.humans)
-                                                                    .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                    .set(UnitProperties.HIT_POINTS, 500)
-                                                                    .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
-                                                                    .build());
-        builder.getContent().register(this.farm, this.createBox(TILE_SIZE - 1).set(UnitProperties.FACTION, this.humans)
-                                                                    .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                    .set(UnitProperties.HIT_POINTS, FARM_HIT_POINTS)
-                                                                    .set(UnitProperties.COST, ResourceCost.of(this.gold, FARM_COST))
-                                                                    .set(UnitProperties.BUILD_TIME, FARM_TIME)
-                                                                    .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
-                                                                    .set(UnitProperties.FOOTPRINT, Footprint.of(FARM_TILES, FARM_TILES))
-                                                                    .build());
-        builder.getContent().register(this.peasant, this.createBox(4).set(UnitProperties.FACTION, this.humans)
-                                                                       .add(UnitProperties.TAGS, UnitTag.WORKER)
-                                                                       .set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                                       .set(UnitProperties.HIT_POINTS, 10)
-                                                                       .set(UnitProperties.IDLE_ORDER, this.idle)
-                                                                       .build());
+        builder.getContent().register(this.walker,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512)
+                                                                                      .set(MotionProperties.ACCELERATION, 64)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, 2048)
+                                                                                      .set(MotionProperties.TURN_RATE, 40)
+                                                                                      .build());
+        builder.getContent().register(this.hall,
+                                      this.createBox(16).set(UnitProperties.FACTION, this.humans)
+                                                        .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                        .set(UnitProperties.HIT_POINTS, 500)
+                                                        .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
+                                                        .build());
+        builder.getContent().register(this.farm,
+                                      this.createBox(TILE_SIZE - 1).set(UnitProperties.FACTION, this.humans)
+                                                                   .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                   .set(UnitProperties.HIT_POINTS, FARM_HIT_POINTS)
+                                                                   .set(UnitProperties.COST, ResourceCost.of(this.gold, FARM_COST))
+                                                                   .set(UnitProperties.BUILD_TIME, FARM_TIME)
+                                                                   .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, FARM_SUPPLY))
+                                                                   .set(UnitProperties.FOOTPRINT, Footprint.of(FARM_TILES, FARM_TILES))
+                                                                   .build());
+        builder.getContent().register(this.peasant,
+                                      this.createBox(4).set(UnitProperties.FACTION, this.humans)
+                                                       .add(UnitProperties.TAGS, UnitTag.WORKER)
+                                                       .set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                       .set(UnitProperties.HIT_POINTS, 10)
+                                                       .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                       .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))

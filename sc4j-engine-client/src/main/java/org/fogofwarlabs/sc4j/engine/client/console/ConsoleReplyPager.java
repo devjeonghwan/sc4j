@@ -24,7 +24,6 @@ final class ConsoleReplyPager {
     private final int pageLines;
 
     private final @NotNull List<@NotNull String> lines;
-
     private int shownLineCount;
 
     /**
@@ -40,8 +39,7 @@ final class ConsoleReplyPager {
 
         this.pageLines = pageLines;
 
-        this.lines = new ArrayList<>();
-
+        this.lines          = new ArrayList<>();
         this.shownLineCount = 0;
     }
 

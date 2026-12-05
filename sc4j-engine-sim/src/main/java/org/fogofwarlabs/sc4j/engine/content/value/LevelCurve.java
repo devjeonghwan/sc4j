@@ -83,6 +83,7 @@ public abstract class LevelCurve {
      * The number of fields of a linear curve in a data file.
      */
     private static final int LINEAR_FIELD_COUNT = 2;
+
     /**
      * The first level.
      */
@@ -129,31 +130,31 @@ public abstract class LevelCurve {
     }
 
     /**
-     * Creates the curve of the same value at every level.
+     * Creates a {@link LevelCurve} instance of the same value at every level.
      *
      * @param value the value
-     * @return the created curve
+     * @return the created {@link LevelCurve} instance
      */
     public static @NotNull LevelCurve constant(int value) {
         return new LinearCurve(value, 0);
     }
 
     /**
-     * Creates a linear curve: the first value at level {@code 1}, and the increment added for every further level.
+     * Creates a linear {@link LevelCurve} instance: the first value at level {@code 1}, and the increment added for every further level.
      *
      * @param first     the value of level {@code 1}
      * @param increment the value added per further level
-     * @return the created curve
+     * @return the created {@link LevelCurve} instance
      */
     public static @NotNull LevelCurve linear(int first, int increment) {
         return new LinearCurve(first, increment);
     }
 
     /**
-     * Creates a table curve: one value per level from level {@code 1}; the last value counts for every higher level.
+     * Creates a table {@link LevelCurve} instance: one value per level from level {@code 1}; the last value counts for every higher level.
      *
      * @param values the values, copied
-     * @return the created curve
+     * @return the created {@link LevelCurve} instance
      * @throws IllegalArgumentException if no value is given
      */
     public static @NotNull LevelCurve table(int @NotNull ... values) {

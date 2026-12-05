@@ -88,7 +88,6 @@ public final class ComputerContext {
         TypeDefinition<Faction> definition = slotFaction != null ? game.getContent().getDefinition().getDefinition(slotFaction) : null;
         List<UnitType> types = game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes();
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
-        Faction ownFaction = slotFaction;
         UnitType ownWorker = definition != null ? definition.get(FactionProperties.WORKER) : null;
         UnitType ownTownHall = definition != null ? definition.get(FactionProperties.TOWN_HALL) : null;
         UnitType ownProvider = definition != null ? definition.get(FactionProperties.CAPACITY_PROVIDER) : null;
@@ -106,17 +105,17 @@ public final class ComputerContext {
         this.harvest      = game.getSystem(HarvestSystem.KEY);
         this.visibility   = game.getSystem(VisibilitySystem.KEY);
 
-        this.faction          = ownFaction;
+        this.faction          = slotFaction;
         this.worker           = ownWorker;
         this.townHall         = ownTownHall;
         this.capacityProvider = ownProvider;
         this.productionTypes  = types.stream()
-                                     .filter(type -> table.get(UnitProperties.FACTION, type) == ownFaction &&
+                                     .filter(type -> table.get(UnitProperties.FACTION, type) == slotFaction &&
                                                      table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
                                                      type != ownTownHall && type != ownProvider)
                                      .toList();
         this.fightingTypes    = types.stream()
-                                     .filter(type -> table.get(UnitProperties.FACTION, type) == ownFaction &&
+                                     .filter(type -> table.get(UnitProperties.FACTION, type) == slotFaction &&
                                                      !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && type != ownWorker &&
                                                      !table.get(UnitProperties.WEAPONS, type).isEmpty())
                                      .toList();

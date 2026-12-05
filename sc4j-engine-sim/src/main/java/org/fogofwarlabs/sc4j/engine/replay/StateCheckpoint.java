@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
 /**
- * Holds one state hash checkpoint of an {@link EngineReplay}: the state hash of a tick, between ticks before the
- * tick's commands.
+ * Holds one state hash checkpoint of an {@link EngineReplay}: the state hash of a tick, between ticks before the tick's commands.
  */
 final class StateCheckpoint {
     private final int tick;

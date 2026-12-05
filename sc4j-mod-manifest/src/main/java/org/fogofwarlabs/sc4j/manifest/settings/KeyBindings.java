@@ -73,10 +73,11 @@ public final class KeyBindings {
 
 
     /**
-     * Compares these bindings with another object.
+     * Indicates whether some other object is "equal to" this one.
      *
-     * @param other the object
-     * @return {@code true} if the other object binds the same actions to the same key strokes, {@code false} otherwise
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two bindings are equal when they bind the same actions to the same key strokes.
      */
     @Override
     public boolean equals(@Nullable Object other) {
@@ -84,7 +85,10 @@ public final class KeyBindings {
     }
 
     /**
-     * @return the hash code of the bindings
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Returns the hash code of the bindings, consistent with {@link #equals(Object)}.
      */
     @Override
     public int hashCode() {
@@ -92,7 +96,9 @@ public final class KeyBindings {
     }
 
     /**
-     * @return the bindings as {@code action=stroke} pairs, for diagnostics
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the bindings as {@code action=stroke} pairs, for diagnostics.
      */
     @Override
     public @NotNull String toString() {

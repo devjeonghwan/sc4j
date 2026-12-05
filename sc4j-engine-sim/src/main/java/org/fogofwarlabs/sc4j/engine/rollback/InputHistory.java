@@ -43,6 +43,7 @@ final class InputHistory {
     private final int @NotNull [] latestTicks;
     private final @Nullable CommandTurnWriter @NotNull [] predictionWriters;
     private final int @NotNull [] correctedTicks;
+
     private int confirmed;
     private int mispredictionCount;
 
@@ -62,11 +63,12 @@ final class InputHistory {
         this.commands   = commands;
         this.prediction = prediction;
 
-        this.slots              = new TickInputSlot[capacity];
-        this.latestInputs       = new CommandTurn[count];
-        this.latestTicks        = new int[count];
-        this.predictionWriters  = new CommandTurnWriter[count];
-        this.correctedTicks     = new int[count];
+        this.slots             = new TickInputSlot[capacity];
+        this.latestInputs      = new CommandTurn[count];
+        this.latestTicks       = new int[count];
+        this.predictionWriters = new CommandTurnWriter[count];
+        this.correctedTicks    = new int[count];
+
         this.confirmed          = 0;
         this.mispredictionCount = 0;
 
@@ -173,7 +175,9 @@ final class InputHistory {
             if (writer == null || departures.hasDeparted(index)) {
                 input.clear();
             } else {
-                this.prediction.predict(this.roster.getParticipant(index), tick, this.latestTicks[index] >= 0 ? this.latestInputs[index] : null, writer);
+                CommandTurn latest = this.latestTicks[index] >= 0 ? this.latestInputs[index] : null;
+
+                this.prediction.predict(this.roster.getParticipant(index), tick, latest, writer);
                 this.readPrediction(input, writer);
             }
 
@@ -305,8 +309,8 @@ final class InputHistory {
         try {
             input.read(bytes, this.commands);
         } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception, "The input of {0} for tick {1} is refused before it runs: {2}", input.getPeer(),
-                                                     tick, exception.getMessage());
+            throw Exceptions.newUncheckedIOException(exception, "The input of {0} for tick {1} is refused before it runs: {2}",
+                                                     input.getPeer(), tick, exception.getMessage());
         }
 
         if (tick > this.latestTicks[index]) {

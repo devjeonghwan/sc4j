@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.CancelAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.command.ResearchAction;
@@ -139,9 +139,13 @@ final class StandardCommandCardSourceTest {
 
     /**
      * Places a keep under construction on the first free site on a diagonal away from the worker.
+     *
+     * @param construction the construction system of the game
+     * @param worker       the worker that places the keep
+     * @param content      the skirmish content
+     * @return the placed keep
      */
-    private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker,
-                                               @NotNull SkirmishScenario content) {
+    private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker, @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SITE_STEP;
             Unit building = construction.requireSteps().placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
@@ -211,6 +215,7 @@ final class StandardCommandCardSourceTest {
 
         for (int entry = 0; entry < QUEUE_CAPACITY; entry++) {
             Assertions.assertNull(keeper.getAction().findRefusal(issuer), "entry " + entry + " fits the queue");
+
             production.enqueueUnit(keep, content.getKeeper());
         }
 
@@ -415,21 +420,24 @@ final class StandardCommandCardSourceTest {
                 .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem(0));
 
         definition.getContent().register(ore);
-        definition.getContent().register(academy, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
-                                                                                           .set(UnitProperties.RESEARCHES, List.of(shieldWall))
-                                                                                           .set(UnitProperties.UPGRADES, List.of(plating))
-                                                                                           .build());
-        definition.getContent().register(shieldWall, new TypeDefinition.Builder<>(TechType.KIND).set(TechProperties.COST, ResourceCost.of(ore, TECH_COST))
-                                                                                                .set(TechProperties.RESEARCH_TIME, RESEARCH_TIME)
-                                                                                                .build());
+        definition.getContent().register(academy, new TypeDefinition.Builder<>(UnitType.KIND)
+                .set(UnitProperties.HIT_POINTS, 100)
+                .set(UnitProperties.RESEARCHES, List.of(shieldWall))
+                .set(UnitProperties.UPGRADES, List.of(plating))
+                .build());
+        definition.getContent().register(shieldWall, new TypeDefinition.Builder<>(TechType.KIND)
+                .set(TechProperties.COST, ResourceCost.of(ore, TECH_COST))
+                .set(TechProperties.RESEARCH_TIME, RESEARCH_TIME)
+                .build());
         definition.getContent().register(plating, new TypeDefinition.Builder<>(UpgradeType.KIND)
                 .set(UpgradeProperties.COST, new LevelCost.Builder().set(ore, LevelCurve.linear(UPGRADE_COST, UPGRADE_COST)).build())
                 .set(UpgradeProperties.TIME, LevelCurve.linear(RESEARCH_TIME, RESEARCH_TIME))
                 .set(UpgradeProperties.MAXIMUM_LEVEL, UPGRADE_LEVELS)
                 .build());
 
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
         Game game = Game.create(definition.build(), setup);
         Player player = game.getPlayer(0);
 
@@ -440,9 +448,9 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertNotNull(academyUnit);
 
-        StandardCommandCardSource source = createBuilder(game).setResearch(new ResearchTechCommandType(TECH_ID), new ResearchUpgradeCommandType(UPGRADE_ID),
-                                                                           null)
-                                                              .build();
+        StandardCommandCardSource source = createBuilder(game)
+                .setResearch(new ResearchTechCommandType(TECH_ID), new ResearchUpgradeCommandType(UPGRADE_ID), null)
+                .build();
         OrderedSelection selection = new OrderedSelection(SELECTION_CAPACITY);
         CommandIssuer issuer = new StandardCommandIssuer(player, null, selection, new KeyBindingTable<>(), (x, y) -> null);
         List<CommandButton> buttons = source.createButtons(player, List.of(academyUnit), CARD_CELLS);

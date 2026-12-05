@@ -45,6 +45,7 @@ public final class Console {
 
     private final @NotNull Deque<@NotNull String> lines;
     private final long @NotNull [] ages;
+
     private final @NotNull StringBuilder input;
     private @NotNull String composition;
     private boolean open;
@@ -69,8 +70,9 @@ public final class Console {
         this.chat         = chat;
         this.maximumLines = maximumLines;
 
-        this.lines       = new ArrayDeque<>(maximumLines);
-        this.ages        = new long[maximumLines];
+        this.lines = new ArrayDeque<>(maximumLines);
+        this.ages  = new long[maximumLines];
+
         this.input       = new StringBuilder();
         this.composition = "";
         this.open        = false;

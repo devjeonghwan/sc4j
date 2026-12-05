@@ -15,8 +15,9 @@ import java.util.List;
  * every tile ({@link #getBuildability()}), the elevation of every walk cell ({@link #getElevations()}, {@code 0} for the lowest ground; a higher
  * level hides the lower ones from sight), the tile every tile cell shows ({@link TerrainLayerKey#TILE}) and, for every movement layer the map names,
  * the passability of every walk cell for the units of that layer ({@link #findPassability}): ground units pass over land, naval units over water.
- * A game's own layers ({@link #addLayer}) follow, such as the creep a map starts with. A movement layer the terrain has no passability for passes no walk cell; a movement layer without pathing
- * ({@code MovementLayerProperties.PATHING}), such as the air, ignores the terrain.
+ * A game's own layers ({@link #addLayer}) follow, such as ground a map starts with that spreads under buildings. A movement layer the terrain
+ * has no passability for passes no walk cell; a movement layer without pathing ({@code MovementLayerProperties.PATHING}), such as the air,
+ * ignores the terrain.
  * <p>
  * A new terrain passes no cell, takes no building and is at elevation {@code 0} everywhere until the map loader fills it. The systems find a cell
  * through the grids ({@link #getTileGrid()}, {@link #getWalkGrid()}), so the cell layout is stated in one place.
@@ -52,8 +53,8 @@ public final class TerrainGrid {
     public TerrainGrid(@NotNull GridTopology tileGrid, @NotNull GridTopology walkGrid) {
         if (tileGrid.getWorldWidth() != walkGrid.getWorldWidth() || tileGrid.getWorldHeight() != walkGrid.getWorldHeight()) {
             throw Exceptions.newIllegalArgumentException("The tile grid of {0}x{1} and the walk grid of {2}x{3} world units differ.",
-                                                         tileGrid.getWorldWidth(), tileGrid.getWorldHeight(), walkGrid.getWorldWidth(),
-                                                         walkGrid.getWorldHeight());
+                                                         tileGrid.getWorldWidth(), tileGrid.getWorldHeight(),
+                                                         walkGrid.getWorldWidth(), walkGrid.getWorldHeight());
         }
 
         this.tileGrid = tileGrid;
@@ -108,8 +109,7 @@ public final class TerrainGrid {
     }
 
     /**
-     * @return the keys of every layer in the order they were added: the buildability, the elevations, the tiles, then the passabilities and the
-     *         game's layers in the order they were first set or added
+     * @return the keys of every layer in the order they were added: the buildability, the elevations, the tiles, then the passabilities and the game's layers in the order they were first set or added
      */
     public @NotNull List<@NotNull TerrainLayerKey> getLayerKeys() {
         return List.copyOf(this.layerKeys);
@@ -178,8 +178,7 @@ public final class TerrainGrid {
      * Finds the passability of a movement layer.
      *
      * @param layer the movement layer
-     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, or {@code null} if the terrain has no
-     *         passability for it and they pass nowhere
+     * @return the layer over the walk cells that is {@code 1} where the units of the movement layer pass, or {@code null} if the terrain has no passability for it and they pass nowhere
      */
     public @Nullable TerrainLayer findPassability(@NotNull MovementLayer layer) {
         TerrainLayerKey key = this.findPassabilityKey(layer);

@@ -33,8 +33,7 @@ public interface AnimationInterpreter {
          *
          * @param game             the game the system is attached to
          * @param services         the effect services of the system, attached to the game
-         * @param instructionLimit the number of instructions one update of an entity may run, the nested updates its instructions start
-         *                         included
+         * @param instructionLimit the number of instructions one update of an entity may run, the nested updates its instructions start included
          * @return the created {@link AnimationInterpreter} instance
          */
         @NotNull AnimationInterpreter create(@NotNull Game game, @NotNull AnimationServices services, int instructionLimit);

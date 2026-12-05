@@ -7,9 +7,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Draws the world of a frame as an ordered list of {@link WorldLayer}s, bottom first: for example terrain, sprites in draw
- * order, overlays and fog. A layer that cannot read a resource stops the frame's world drawing; layers that can draw around a
- * missing resource handle it themselves. Before a frame, {@link #update} runs the layers' timed visuals.
+ * Draws the world of a frame as an ordered list of {@link WorldLayer}s, bottom first: for example terrain, sprites in draw order, overlays and fog.
+ * A layer that cannot read a resource stops the frame's world drawing; layers that can draw around a missing resource handle it themselves.
+ * Before a frame, {@link #update} runs the layers' timed visuals.
  */
 public final class WorldView {
     private final @NotNull List<@NotNull WorldLayer> layers;

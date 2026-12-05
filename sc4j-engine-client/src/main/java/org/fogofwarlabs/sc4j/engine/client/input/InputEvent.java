@@ -250,6 +250,7 @@ public final class InputEvent {
                               null, "", List.copyOf(files));
     }
 
+
     private final @NotNull Type type;
 
     private final @NotNull Key key;
@@ -414,8 +415,7 @@ public final class InputEvent {
     }
 
     /**
-     * @return {@code true} if the event carries a pointer position: a pointer movement, a button press or release, a wheel movement or a file
-     *         drop, {@code false} otherwise
+     * @return {@code true} if the event carries a pointer position (a pointer, button, wheel or file drop event), {@code false} otherwise
      */
     public boolean hasPosition() {
         return this.isPointerEvent() || this.type == Type.WHEEL_SCROLLED || this.type == Type.FILES_DROPPED;

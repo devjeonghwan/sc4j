@@ -97,6 +97,7 @@ final class ReplayPlayerTest {
 
         Assertions.assertEquals(SEEK_BACK_TICK, player.getTick());
         Assertions.assertEquals(getRecordedHash(live, SEEK_BACK_TICK), game.computeStateHash());
+
         Timeline timeline = player.findTimeline();
 
         Assertions.assertNotNull(timeline, "the game can snapshot");

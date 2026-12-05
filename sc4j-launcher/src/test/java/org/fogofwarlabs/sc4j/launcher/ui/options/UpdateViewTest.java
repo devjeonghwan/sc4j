@@ -122,8 +122,7 @@ final class UpdateViewTest {
         }, () -> {
         }, () -> {
         });
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(),
-                                                                  TranslationPresetUtils.getPresets());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
 
         return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, new LauncherNodeRunner(install), translation,
                                  new NoActions()).getRoot();

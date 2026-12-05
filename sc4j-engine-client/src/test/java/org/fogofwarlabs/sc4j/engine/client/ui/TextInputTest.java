@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
  */
 final class TextInputTest {
     private static final int LIMIT = 3;
+
     /**
      * A character outside the Basic Multilingual Plane: two UTF-16 units, one code point.
      */

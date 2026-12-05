@@ -18,6 +18,7 @@ import java.io.IOException;
 final class ThemeTest {
     private static final int TEXT_COLOR = 0x102030FF;
     private static final float PADDING = 5;
+
     private static final @NotNull StyleKey<Integer> GAME_COLOR = StyleKey.of("game-color", null);
 
     @Test

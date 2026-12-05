@@ -110,8 +110,8 @@ final class RuntimeCommandLineTest {
                                                          TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                  .getArguments().contains("--no-port-mapping"));
         Assertions.assertEquals("--no-port-mapping", RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), false, null, null,
-                                                                               TranslationDevice.AUTOMATIC, Locale.ENGLISH,
-                                                                               directory, true).getArguments().getLast());
+                                                                               TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
+                                                                       .getArguments().getLast());
     }
 
     @Test
@@ -177,11 +177,13 @@ final class RuntimeCommandLineTest {
 
         Files.delete(libraries);
         Assertions.assertEquals(libraries, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                                     TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true).getMissingProgram());
+                                                                     TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true)
+                                                             .getMissingProgram());
 
         Files.delete(launchFile);
         Assertions.assertEquals(launchFile, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
-                                                                      TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true).getMissingProgram());
+                                                                      TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true)
+                                                              .getMissingProgram());
 
         Files.delete(java);
         Assertions.assertEquals(java, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,

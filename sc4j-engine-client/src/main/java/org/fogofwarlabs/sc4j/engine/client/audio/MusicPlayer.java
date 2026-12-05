@@ -357,6 +357,8 @@ public final class MusicPlayer implements AutoCloseable {
 
     /**
      * Takes the gain of the followed volume as the volume, audible while above {@code 0}, and stops the track at a silent gain.
+     *
+     * @param source the followed volume
      */
     private void followVolume(@NotNull VolumeSource source) {
         float gain = source.getGain();

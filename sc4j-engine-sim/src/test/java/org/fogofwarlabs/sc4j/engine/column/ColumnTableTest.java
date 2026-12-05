@@ -44,6 +44,7 @@ final class ColumnTableTest {
         table.get(COUNT).set(1, 9);
         table.get(FLAGS).set(1, (byte) 2);
         table.get(MARKED).set(1, false);
+
         table.resetSlot(1);
 
         Assertions.assertEquals(4, table.get(COUNT).get(1));

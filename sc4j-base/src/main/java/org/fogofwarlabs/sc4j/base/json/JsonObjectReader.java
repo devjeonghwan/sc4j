@@ -27,11 +27,11 @@ public final class JsonObjectReader {
     private static final char PATH_SEPARATOR = '.';
 
     /**
-     * Parses a data file that holds one JSON object.
+     * Creates a {@link JsonObjectReader} instance of a data file that holds one JSON object.
      *
      * @param contents the file contents
      * @param location the file location, for diagnostics
-     * @return the object reader
+     * @return the created {@link JsonObjectReader} instance
      * @throws IOException if the contents are not JSON or not an object
      */
     public static @NotNull JsonObjectReader parse(byte @NotNull [] contents, @NotNull String location) throws IOException {
@@ -39,12 +39,12 @@ public final class JsonObjectReader {
     }
 
     /**
-     * Parses a data file that holds one JSON object from a buffer without copying its bytes ({@link JsonReader#parse(ByteBuffer)}): the bytes
-     * from the buffer's position up to its limit, which stay as they are.
+     * Creates a {@link JsonObjectReader} instance of a data file that holds one JSON object, read from a buffer without copying its bytes
+     * ({@link JsonReader#parse(ByteBuffer)}): the bytes from the buffer's position up to its limit, which stay as they are.
      *
      * @param contents the buffer whose remaining bytes are the file contents
      * @param location the file location, for diagnostics
-     * @return the object reader
+     * @return the created {@link JsonObjectReader} instance
      * @throws IOException if the contents are not JSON or not an object
      */
     public static @NotNull JsonObjectReader parse(@NotNull ByteBuffer contents, @NotNull String location) throws IOException {
@@ -214,13 +214,6 @@ public final class JsonObjectReader {
     }
 
     /**
-     * @return the field names in file order
-     */
-    public @NotNull Set<?> getNames() {
-        return this.object.keySet();
-    }
-
-    /**
      * Returns the path of a field.
      *
      * @param name the field name
@@ -228,6 +221,13 @@ public final class JsonObjectReader {
      */
     public @NotNull String getLocation(@NotNull String name) {
         return this.location.isEmpty() ? name : this.location + PATH_SEPARATOR + name;
+    }
+
+    /**
+     * @return the field names in file order
+     */
+    public @NotNull Set<?> getNames() {
+        return this.object.keySet();
     }
 
     /**

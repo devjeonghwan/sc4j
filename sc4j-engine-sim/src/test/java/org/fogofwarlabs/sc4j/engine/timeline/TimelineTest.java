@@ -28,16 +28,21 @@ final class TimelineTest {
     private static final int SECOND_ORDER_TICK = 120;
     private static final int THIRD_ORDER_TICK = 210;
     private static final int REPLACED_ORDER_TICK = 125;
+
     private static final int REWIND_STEP = 7;
     private static final int FORWARD_REWIND_TICK = 150;
+
     private static final int SNAPSHOT_INTERVAL = 10;
     private static final int INTERVAL_REWIND_TICK = 137;
     private static final int INTERVAL_CONFIRMED_TICKS = 155;
+
     private static final int BUDGET = 5;
     private static final int CONFIRMED_TICKS = 100;
     private static final int EFFECTS_PER_TICK = 2;
+
     private static final int FAILED_TICK = 175;
     private static final int FAILED_REWIND_TICK = 143;
+
     private static final int KEPT_SNAPSHOTS = 8;
     private static final int THINNED_REWIND_TICK = 150;
 
@@ -110,20 +115,23 @@ final class TimelineTest {
         ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
         List<Long> reference = this.runStraight(orders);
         Game game = this.createGame();
-        Timeline timeline = this.createTimeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        Timeline timeline = new Timeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             timeline.advance(orders);
+
             Assertions.assertEquals(reference.get(tick + 1), game.computeStateHash());
         }
 
         for (int tick = TICK_COUNT; tick >= 0; tick -= REWIND_STEP) {
             timeline.rewind(tick);
+
             Assertions.assertEquals(tick, timeline.getTick());
             Assertions.assertEquals(reference.get(tick), game.computeStateHash(), "rewind to tick " + tick);
         }
 
         timeline.rewind(FORWARD_REWIND_TICK);
+
         Assertions.assertEquals(reference.get(FORWARD_REWIND_TICK), game.computeStateHash());
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
@@ -137,13 +145,14 @@ final class TimelineTest {
         ScoutOrders replaced = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
         List<Long> reference = this.runStraight(replaced);
         Game game = this.createGame();
-        Timeline timeline = this.createTimeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        Timeline timeline = new Timeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             timeline.advance(first);
         }
 
         timeline.confirm(CONFIRMED_TICKS);
+
         Assertions.assertEquals(CONFIRMED_TICKS, timeline.getOldestTick());
         Assertions.assertEquals(TICK_COUNT - CONFIRMED_TICKS, timeline.getSnapshotCount());
         Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setInputs(CONFIRMED_TICKS - 1, replaced));
@@ -151,6 +160,7 @@ final class TimelineTest {
 
         timeline.setInputs(THIRD_ORDER_TICK, replaced);
         timeline.setInputs(SECOND_ORDER_TICK, replaced);
+
         Assertions.assertTrue(timeline.isDirty());
         Assertions.assertThrows(IllegalStateException.class, () -> timeline.advance(replaced));
 
@@ -158,6 +168,7 @@ final class TimelineTest {
 
         while (!timeline.resimulate(BUDGET)) {
             Assertions.assertEquals(SECOND_ORDER_TICK + BUDGET * calls, timeline.getTick());
+
             calls++;
         }
 
@@ -175,7 +186,7 @@ final class TimelineTest {
         List<Long> reference = this.runStraight(orders);
         List<Long> replacedReference = this.runStraight(replaced);
         Game game = this.createGame();
-        Timeline timeline = this.createTimeline(game, SNAPSHOT_INTERVAL);
+        Timeline timeline = new Timeline(game, SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < TICK_COUNT; tick++) {
             timeline.advance(orders);
@@ -188,17 +199,20 @@ final class TimelineTest {
         Assertions.assertEquals(TICK_COUNT / SNAPSHOT_INTERVAL, timeline.getSnapshotCount());
 
         timeline.rewind(INTERVAL_REWIND_TICK);
+
         Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash());
         Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks());
 
         int restoredTick = REPLACED_ORDER_TICK - REPLACED_ORDER_TICK % SNAPSHOT_INTERVAL;
 
         timeline.setInputs(REPLACED_ORDER_TICK, replaced);
+
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(replacedReference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL + TICK_COUNT - restoredTick, timeline.getResimulatedTicks());
 
         timeline.confirm(INTERVAL_CONFIRMED_TICKS);
+
         Assertions.assertEquals(INTERVAL_CONFIRMED_TICKS - INTERVAL_CONFIRMED_TICKS % SNAPSHOT_INTERVAL, timeline.getOldestTick());
     }
 
@@ -207,7 +221,7 @@ final class TimelineTest {
         ScoutOrders first = new ScoutOrders();
         ScoutOrders replaced = new ScoutOrders(SECOND_ORDER_TICK);
         Game game = this.createGame();
-        Timeline timeline = this.createTimeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        Timeline timeline = new Timeline(game, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
         TickEffects effects = timeline.getSimulation().getEffects();
 
         timeline.getSimulation().addTickListener((played, tick) -> {
@@ -225,7 +239,9 @@ final class TimelineTest {
 
         timeline.confirm(CONFIRMED_TICKS);
         timeline.setInputs(SECOND_ORDER_TICK, replaced);
+
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
+
         effects.play();
 
         Assertions.assertTrue(effects.getSkippedCount() > 0);
@@ -234,6 +250,7 @@ final class TimelineTest {
         Assertions.assertEquals(EFFECTS_PER_TICK * (TICK_COUNT - CONFIRMED_TICKS), effects.getPendingCount());
 
         timeline.confirm(TICK_COUNT);
+
         Assertions.assertEquals(0, effects.getPendingCount());
         Assertions.assertEquals(0, timeline.getSnapshotCount());
     }
@@ -244,7 +261,7 @@ final class TimelineTest {
         FailingInputs failing = new FailingInputs(orders, FAILED_TICK);
         List<Long> reference = this.runStraight(orders);
         Game game = this.createGame();
-        Timeline timeline = this.createTimeline(game, SNAPSHOT_INTERVAL);
+        Timeline timeline = new Timeline(game, SNAPSHOT_INTERVAL);
 
         for (int tick = 0; tick < FAILED_TICK; tick++) {
             timeline.advance(failing);
@@ -276,7 +293,7 @@ final class TimelineTest {
         ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
         List<Long> reference = this.runStraight(orders);
         Game game = this.createGame();
-        Timeline timeline = this.createTimeline(game, SNAPSHOT_INTERVAL);
+        Timeline timeline = new Timeline(game, SNAPSHOT_INTERVAL);
         TimelineCosts costs = timeline.getCosts();
 
         Assertions.assertEquals(Timeline.NO_SNAPSHOT_BYTE_LIMIT, timeline.getSnapshotByteLimit());
@@ -292,6 +309,7 @@ final class TimelineTest {
 
         for (int tick = 1; tick < TICK_COUNT; tick++) {
             timeline.advance(orders);
+
             Assertions.assertTrue(costs.getSnapshotBytes() <= timeline.getSnapshotByteLimit(), "kept bytes at tick " + tick);
         }
 
@@ -335,7 +353,7 @@ final class TimelineTest {
     void a_confirm_into_a_gap_of_thinned_snapshots_keeps_the_snapshot_a_rewind_needs() throws IOException {
         ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, THIRD_ORDER_TICK);
         Game game = this.createGame();
-        Timeline timeline = this.createTimeline(game, SNAPSHOT_INTERVAL);
+        Timeline timeline = new Timeline(game, SNAPSHOT_INTERVAL);
 
         timeline.advance(orders);
         timeline.setSnapshotByteLimit(timeline.getCosts().getSnapshotBytes() * KEPT_SNAPSHOTS);
@@ -366,14 +384,12 @@ final class TimelineTest {
         return this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
     }
 
-    private @NotNull Timeline createTimeline(@NotNull Game game, int snapshotInterval) {
-        return new Timeline(game, snapshotInterval);
-    }
-
     /**
      * Runs a new game straight through the inputs, without timeline.
      *
+     * @param inputs the inputs of the ticks
      * @return the state hash before every tick and after the last one
+     * @throws IOException if the map cannot be read
      */
     private @NotNull List<@NotNull Long> runStraight(@NotNull TickInputs inputs) throws IOException {
         Simulation simulation = new Simulation(this.createGame(), inputs);

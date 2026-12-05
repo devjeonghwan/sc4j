@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -64,6 +65,20 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class StandardCollisionSystem implements CollisionSystem, TickPhase {
     /**
+     * The distance in world units a free position for a new or blocked unit is searched at in the standard ruleset.
+     */
+    public static final int DEFAULT_SEARCH_DISTANCE = 128;
+    /**
+     * The distance in world units overlapping units are pushed apart per tick when the mod names none.
+     */
+    public static final int DEFAULT_PUSH_DISTANCE = 4;
+    /**
+     * The overlap in world units along the push axis that two idle units tolerate: an idle pair that overlaps by no more is not pushed apart, so that
+     * a settled crowd stands still instead of pushing its last world units to and fro.
+     */
+    public static final int IDLE_OVERLAP_TOLERANCE = 2;
+
+    /**
      * The unit column of the remembered slide of each unit ({@link #NO_SLIDE} for none).
      */
     private static final @NotNull ColumnKey<IntColumn> SLIDE = ColumnKey.ofInt("collision.slide", 0, ColumnReset.ON_ALLOCATE);
@@ -77,20 +92,6 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     private static final @NotNull ColumnKey<IntColumn> ORIGIN_Y = ColumnKey.ofInt("collision.origin-y", 0, ColumnReset.ON_ALLOCATE);
 
     /**
-     * The distance in world units a free position for a new or blocked unit is searched at in the standard ruleset.
-     */
-    public static final int DEFAULT_SEARCH_DISTANCE = 128;
-    /**
-     * The distance in world units overlapping units are pushed apart per tick when the mod names none.
-     */
-    public static final int DEFAULT_PUSH_DISTANCE = 4;
-    /**
-     * The overlap in world units along the push axis that two idle units tolerate: an idle pair that overlaps by no more is not pushed apart, so that a
-     * settled crowd stands still instead of pushing its last world units to and fro.
-     */
-    public static final int IDLE_OVERLAP_TOLERANCE = 2;
-
-    /**
      * The largest number of overlapping units one unit is pushed apart from in a tick.
      */
     private static final int MAXIMUM_CONTACTS = 16;
@@ -99,9 +100,15 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      */
     private static final int PUSH_SHARE_DIVISOR = 2;
     /**
-     * The largest ring of walk cells a unit on a walk cell it does not pass is moved out to.
+     * The smallest speed a push bound allows, one world unit per tick.
      */
-    private static final int MAXIMUM_ESCAPE_RING = 8;
+    private static final int MINIMUM_PUSH_SPEED = FixedPointUtils.ONE;
+    /**
+     * The world units a unit may stand away from its position at the previous phase end, beyond its top speed, before that position no longer bounds
+     * its pushes (the unit was put elsewhere).
+     */
+    private static final int RELOCATION_MARGIN = 2;
+
     /**
      * The remembered slide of a unit that did not slide around a unit that cannot be pushed in the last tick.
      */
@@ -114,19 +121,15 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * The magnitude of a remembered slide along the horizontal axis.
      */
     private static final int SLIDE_HORIZONTAL = 2;
+
     /**
-     * The smallest speed a push bound allows, one world unit per tick.
+     * The largest ring of walk cells a unit on a walk cell it does not pass is moved out to.
      */
-    private static final int MINIMUM_PUSH_SPEED = FixedPointUtils.ONE;
+    private static final int MAXIMUM_ESCAPE_RING = 8;
     /**
      * The square lattice of one world unit the free position search walks in a game without a map, scaled to the unit's size.
      */
     private static final @NotNull GridTopology PLAIN_LATTICE = new SquareGridTopology(1, 1, 1);
-    /**
-     * The world units a unit may stand away from its position at the previous phase end, beyond its top speed, before that position no longer bounds
-     * its pushes (the unit was put elsewhere).
-     */
-    private static final int RELOCATION_MARGIN = 2;
 
     private static boolean containsPosition(@NotNull GridTopology grid, int x, int y) {
         return grid.contains(grid.findColumn(x, y), grid.findRow(x, y));
@@ -307,8 +310,9 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     }
 
     /**
-     * Finds a free position for a unit near a position, within the search area of the implementation: the requested
-     * position itself if the unit can stand there, else the nearest free one the search meets.
+     * Finds a free position for a unit near a position, within the search area of the implementation: the requested position itself if the unit can
+     * stand there, else the nearest free one the search meets. The unit lifecycle asks it for a new unit ({@link UnitPlacement}), before the unit is
+     * in the spatial index.
      *
      * @param unit     the unit to put down
      * @param x        the x coordinate to search around
@@ -413,8 +417,7 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
      * Checks whether the phase pushes a unit when it overlaps another.
      *
      * @param unit the unit
-     * @return {@code true} if the unit is placed, can move, is not immovable, moves on a layer with collision and is no structure, {@code false}
-     *         otherwise
+     * @return {@code true} if the unit is placed, can move, is not immovable, moves on a layer with collision and is no structure, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
     public boolean isPushable(@NotNull Unit unit) {
@@ -449,7 +452,8 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
 
         try {
             index.findInRectangle(this.getBounds().getLeft(unit), this.getBounds().getTop(unit),
-                                  this.getBounds().getRight(unit), this.getBounds().getBottom(unit), this.contactFilter, found);
+                                  this.getBounds().getRight(unit), this.getBounds().getBottom(unit),
+                                  this.contactFilter, found);
         } finally {
             this.searchedUnit = null;
         }
@@ -650,8 +654,8 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     }
 
     /**
-     * Shortens a push so that the unit stays within its top speed (at least one world unit per tick) of its position at the previous phase end; a push
-     * back towards that position is never shortened below it.
+     * Shortens a push so that the unit stays within its top speed (at least one world unit per tick) of its position at the previous phase end; a
+     * push back towards that position is never shortened below it.
      *
      * @return the shortened signed distance
      */

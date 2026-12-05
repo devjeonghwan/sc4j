@@ -27,11 +27,13 @@ final class UiLayerStackTest {
     private static final float LAYER_SIZE = 50;
     private static final float BUTTON_SIZE = 20;
     private static final float SURFACE_SIZE = 400;
+
     private static final float SPACE_WIDTH = 320;
     private static final float SPACE_HEIGHT = 240;
     private static final float SPACE_LEFT = 100;
     private static final float SPACE_TOP = 50;
     private static final float SPACE_SCALE = 2;
+
     private static final int TEXT_LIMIT = 8;
     /**
      * A composed Hangul syllable.
@@ -265,6 +267,7 @@ final class UiLayerStackTest {
 
         stack.push(screen);
         stack.push(panel);
+
         click(stack, 105, 5);
         click(stack, 5, 5);
 
@@ -274,6 +277,7 @@ final class UiLayerStackTest {
         UiLayer popup = createLayer("popup", 200, 200, true, activated);
 
         stack.push(popup);
+
         click(stack, 5, 5);
 
         Assertions.assertEquals(List.of("panel", "screen"), activated, "the modal popup blocks the layers under it");
@@ -305,6 +309,7 @@ final class UiLayerStackTest {
 
         space.setPlacement(SPACE_LEFT, SPACE_TOP, SPACE_SCALE, SPACE_SCALE);
         dialog.setSpace(space);
+
         stack.push(screen);
         stack.push(dialog);
         stack.place(SURFACE_SIZE, SURFACE_SIZE);
@@ -320,7 +325,9 @@ final class UiLayerStackTest {
         ProcedureLayer modal = new ProcedureLayer("modal", true);
 
         modal.setBounds(SURFACE_SIZE - LAYER_SIZE, SURFACE_SIZE - LAYER_SIZE, LAYER_SIZE, LAYER_SIZE);
+
         stack.push(modal);
+
         click(stack, BUTTON_SIZE / 2, BUTTON_SIZE / 2);
 
         Assertions.assertEquals(List.of("dialog", "screen"), activated, "the modal layer keeps the press from the layers under it");
@@ -348,7 +355,9 @@ final class UiLayerStackTest {
         layer.add(disabled);
         layer.getController().bind(first).onActivated(widget -> activated.add("first"));
         layer.getController().bind(disabled).onActivated(widget -> activated.add("disabled"));
+
         stack.push(layer);
+
         stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
 
         Assertions.assertSame(disabled, layer.getHovered(), "the disabled widget shows hover");
@@ -362,7 +371,9 @@ final class UiLayerStackTest {
         Assertions.assertSame(first, layer.getHovered(), "by default the hover stays during the press");
 
         stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, disabledX, y));
+
         layer.setHoveringWhilePressed(true);
+
         stack.handleInput(InputEvent.createPointerMoved(firstX, y));
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, firstX, y, false));
         stack.handleInput(InputEvent.createPointerMoved(disabledX, y));
@@ -395,8 +406,10 @@ final class UiLayerStackTest {
         pressed.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
         upper.add(pressed);
         upper.getController().bindAll().onActivated(widget -> activated.add("upper"));
+
         stack.push(lower);
         stack.push(upper);
+
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
         stack.handleInput(InputEvent.createPointerMoved(lowerX, y));
 
@@ -406,8 +419,10 @@ final class UiLayerStackTest {
         Assertions.assertNull(lower.getHovered(), "the press holder takes the move");
 
         stack.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, upperX, y));
+
         upper.setMoveRouting(UiLayer.MoveRouting.HOVER_UNDER_POINTER);
         upper.setHoveringWhilePressed(true);
+
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
 
         Assertions.assertTrue(stack.handleInput(InputEvent.createPointerMoved(lowerX, y)));
@@ -449,8 +464,10 @@ final class UiLayerStackTest {
         lower.add(lowerButton);
         upper.add(upperButton);
         lower.getController().bindAll().onActivated(widget -> activated.add("lower"));
+
         stack.push(lower);
         stack.push(upper);
+
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, upperX, y, false));
         stack.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, 0, lowerX, y, false));
 
@@ -481,6 +498,7 @@ final class UiLayerStackTest {
         hud.setPlacement(UiLayer.Placement.FILL);
         popup.setPlacement(UiLayer.Placement.CENTERED);
         popup.setMargin(BUTTON_SIZE);
+
         stack.place(SURFACE_SIZE, SURFACE_SIZE);
         stack.getPointerCapture().begin(drag);
         stack.push(hud);
@@ -509,6 +527,7 @@ final class UiLayerStackTest {
         dialog.setPlacement(UiLayer.Placement.CENTERED);
         dialog.setSpace(space);
         space.setPlacement(SPACE_LEFT, SPACE_TOP, SPACE_SCALE, SPACE_SCALE);
+
         stack.place(SURFACE_SIZE, SURFACE_SIZE);
         stack.push(dialog);
 
@@ -546,6 +565,7 @@ final class UiLayerStackTest {
         form.setBounds(0, 0, LAYER_SIZE, LAYER_SIZE);
         input.setBounds(0, 0, BUTTON_SIZE, BUTTON_SIZE);
         form.add(input);
+
         stack.push(form);
 
         Assertions.assertFalse(stack.isTakingText());
@@ -587,6 +607,7 @@ final class UiLayerStackTest {
 
         target.setBounds(BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE);
         screen.add(target);
+
         stack.push(screen);
 
         Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, BUTTON_SIZE + 1, BUTTON_SIZE + 1)));

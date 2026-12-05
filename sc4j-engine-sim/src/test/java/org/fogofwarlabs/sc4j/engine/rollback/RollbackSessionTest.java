@@ -33,18 +33,22 @@ final class RollbackSessionTest {
     private static final int FIRST_ORDER_TICK = 40;
     private static final int SECOND_ORDER_TICK = 300;
     private static final int THIRD_ORDER_TICK = 420;
+
     private static final int ALTER_TICK = 200;
     private static final int LEAVE_TICK = 350;
     private static final int LEAVE_REASON = 7;
+
     private static final int SLOW_PERIOD = 3;
     private static final int ROLLBACK_DELAY = 1;
     private static final int DELAY = 3;
     private static final int SHORT_DELAY = 2;
     private static final int LONG_DELAY = 5;
+
     private static final int LONG_DELAY_TICK = 50;
     private static final int SHORT_DELAY_TICK = 100;
     private static final int LAST_ORDER_TICK = 110;
     private static final int DELAY_CHANGE_TICKS = 150;
+
     private static final int EFFECTS_PER_TICK = 2;
 
     /**
@@ -62,6 +66,7 @@ final class RollbackSessionTest {
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {
             Assertions.assertEquals(this.tickCount, tick, "every tick is recorded once, in order");
+
             this.tickCount++;
         }
 
@@ -101,7 +106,8 @@ final class RollbackSessionTest {
     void a_machine_that_predicts_rolls_back_and_reaches_the_confirmed_hashes_of_the_reference_run() throws IOException {
         List<RollbackGameScenario.Machine> machines = this.createMachines(new int[]{ROLLBACK_DELAY, ROLLBACK_DELAY},
                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK});
-        List<ReplayRecorder> recorders = List.of(this.scenario.record(machines.get(0), FRAME_COUNT), this.scenario.record(machines.get(1), FRAME_COUNT));
+        List<ReplayRecorder> recorders = List.of(this.scenario.record(machines.get(0), FRAME_COUNT),
+                                                 this.scenario.record(machines.get(1), FRAME_COUNT));
 
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine == 0 || round % SLOW_PERIOD == 0, () -> {
         });
@@ -121,9 +127,10 @@ final class RollbackSessionTest {
     @Test
     void mixed_modes_and_delays_reach_the_confirmed_hashes_of_the_reference_run() throws IOException {
         int[] delays = {ROLLBACK_DELAY, DELAY, 0};
-        List<RollbackGameScenario.Machine> machines = this.createMachines(delays, new InputMode[]{InputMode.ROLLBACK, InputMode.DELAY,
-                                                                                                  InputMode.ROLLBACK});
-        List<ReplayRecorder> recorders = List.of(this.scenario.record(machines.get(0), FRAME_COUNT), this.scenario.record(machines.get(1), FRAME_COUNT),
+        List<RollbackGameScenario.Machine> machines = this.createMachines(delays,
+                                                                          new InputMode[]{InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK});
+        List<ReplayRecorder> recorders = List.of(this.scenario.record(machines.get(0), FRAME_COUNT),
+                                                 this.scenario.record(machines.get(1), FRAME_COUNT),
                                                  this.scenario.record(machines.get(2), FRAME_COUNT));
 
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> machine != 1 || round % SLOW_PERIOD == 0, () -> {
@@ -136,7 +143,8 @@ final class RollbackSessionTest {
             Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
         }
 
-        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() + machines.get(2).getSession().getStatistics().getRollbackCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() +
+                              machines.get(2).getSession().getStatistics().getRollbackCount() > 0);
         Assertions.assertEquals(0, machines.get(1).getSession().getStatistics().getRollbackCount());
         this.assertSameReplays(recorders);
     }
@@ -199,7 +207,8 @@ final class RollbackSessionTest {
         // The leaver's last input is the one of the tick before the leave plus its delay; the departure takes effect at the tick after it.
         Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
-        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
+        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT),
+                                machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 

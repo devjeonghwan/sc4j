@@ -120,11 +120,13 @@ final class FrameTimingTest {
         private static final int SIZE = 1;
 
         private final @NotNull ImageGraphicsDevice software;
+
         private @Nullable CountingTimestamps timestamps;
         private int flushes;
 
         private CountingDevice() {
-            this.software   = new ImageGraphicsDevice(SIZE, SIZE);
+            this.software = new ImageGraphicsDevice(SIZE, SIZE);
+
             this.timestamps = null;
             this.flushes    = 0;
         }
@@ -144,6 +146,7 @@ final class FrameTimingTest {
         public @NotNull RenderTarget getWindowTarget() {
             return this.software.getWindowTarget();
         }
+
 
         /**
          * Creates a {@link DeviceCanvas} instance that draws the device's textures into its targets.
@@ -185,8 +188,8 @@ final class FrameTimingTest {
          * @throws IllegalStateException    if the device fails
          */
         @Override
-        public @NotNull TextureArray createTextureArray(int width, int height, int layerCount, @NotNull TextureFormat format,
-                                                        @NotNull TextureSampling sampling) {
+        public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
+                                                        @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
             return this.software.createTextureArray(width, height, layerCount, format, sampling);
         }
 
@@ -264,6 +267,7 @@ final class FrameTimingTest {
         public @Nullable SharedGraphicsContext createSharedContext() {
             return null;
         }
+
 
         /**
          * Begins a pass of a renderer's own drawing into a target.

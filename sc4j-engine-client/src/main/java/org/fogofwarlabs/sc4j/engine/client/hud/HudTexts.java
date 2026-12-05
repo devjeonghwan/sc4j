@@ -19,7 +19,8 @@ import java.util.MissingResourceException;
  * widgets. A language the catalog does not have reads the English texts.
  */
 public final class HudTexts {
-    private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud", HudTexts.class.getClassLoader());
+    private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
+                                                                        HudTexts.class.getClassLoader());
 
     private final @NotNull Locale locale;
     private final @NotNull String @NotNull [] texts;

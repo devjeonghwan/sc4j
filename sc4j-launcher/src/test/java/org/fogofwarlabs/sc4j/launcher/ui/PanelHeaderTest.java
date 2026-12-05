@@ -69,13 +69,12 @@ final class PanelHeaderTest {
             VBox withLabel = PanelUtils.createPanel("LABEL", createBody(), count);
             VBox withButton = PanelUtils.createPanel("BUTTON", createBody(), button);
             VBox root = new VBox(titleOnly, withLabel, withButton);
-            double height;
 
             ThemeUtils.apply(new Scene(root, SCENE_WIDTH, SCENE_HEIGHT), language);
 
             List<Double> heights = layOut(root);
+            double height = heights.getFirst();
 
-            height = heights.getFirst();
             Assertions.assertTrue(height > 0);
             Assertions.assertEquals(List.of(height, height, height), heights, "title only, label and button headers have one height");
             assertCentred(withLabel.lookup(HEADER_SELECTOR), count);

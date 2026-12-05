@@ -14,9 +14,6 @@ import java.util.function.Consumer;
  * Writes values with a value codec into state snapshot bytes and reads them back, for the tests of the engine value codecs.
  */
 public final class ValueCodecScenario {
-    private ValueCodecScenario() {
-    }
-
     /**
      * Writes a value and reads it back: the read takes every written byte and gives a value with the state hash of the written one.
      *
@@ -68,5 +65,8 @@ public final class ValueCodecScenario {
         codec.contributeStateHash(hash, value);
 
         return hash.getValue();
+    }
+
+    private ValueCodecScenario() {
     }
 }

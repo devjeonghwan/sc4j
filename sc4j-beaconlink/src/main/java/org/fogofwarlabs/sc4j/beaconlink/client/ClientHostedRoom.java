@@ -255,12 +255,13 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
         this.description = this.client.getRooms().createDescription(published, this.getJoinKey());
         this.settings    = published;
+
         this.renew(nowMillis);
     }
 
     /**
-     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version and the session identity are
-     * the room's) and its channel opened. Returns at once when none waits.
+     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version, the session identity and
+     * the password are the room's) and its channel opened. Returns at once when none waits.
      *
      * @return the channel, or {@code null} if no joined participant waits
      */
@@ -294,6 +295,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
                                                            this.number, this.sequence,
                                                            nowMillis + this.client.getConfiguration().getRoomLifetimeMillis(), this.description,
                                                            this.homePeers);
+
         this.client.getRequests().cancel(this);
 
         for (Publication publication : this.publications.values()) {

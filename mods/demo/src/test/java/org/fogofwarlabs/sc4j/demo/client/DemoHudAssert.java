@@ -16,9 +16,6 @@ import org.junit.jupiter.api.Assertions;
  * in the HUD's roles.
  */
 final class DemoHudAssert {
-    private DemoHudAssert() {
-    }
-
     /**
      * Asserts that a screen has the engine selection.
      *
@@ -77,5 +74,8 @@ final class DemoHudAssert {
      */
     static @NotNull CommandCard assertCommandCard(@NotNull HudLayer hud) {
         return Assertions.assertInstanceOf(CommandCard.class, hud.getCommandDisplay(), "the HUD has the engine command card");
+    }
+
+    private DemoHudAssert() {
     }
 }

@@ -39,15 +39,6 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
         return new GameContent(definition, playerCount);
     }
 
-    private static <T extends ContentType> @NotNull TypeTable<T> createTypeTable(@NotNull ContentDefinition definition, @NotNull ContentKind<T> kind) {
-        return new TypeTable<>(definition, kind);
-    }
-
-    private static <T extends ContentType> @NotNull PlayerTable<T> createPlayerTable(@NotNull ContentDefinition definition,
-                                                                                     @NotNull ContentKind<T> kind, int playerCount) {
-        return new PlayerTable<>(definition, kind, playerCount);
-    }
-
 
     private final @NotNull ContentDefinition definition;
 
@@ -63,11 +54,11 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
         this.playerTables = new PlayerTable<?>[kinds.size()];
 
         for (int index = 0; index < kinds.size(); index++) {
-            this.tables[index] = createTypeTable(definition, kinds.get(index));
+            this.tables[index] = new TypeTable<>(definition, kinds.get(index));
         }
 
         for (int index = 0; index < kinds.size(); index++) {
-            this.playerTables[index] = createPlayerTable(definition, kinds.get(index), playerCount);
+            this.playerTables[index] = new PlayerTable<>(definition, kinds.get(index), playerCount);
         }
     }
 

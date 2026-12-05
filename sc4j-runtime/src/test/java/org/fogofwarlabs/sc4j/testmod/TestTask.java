@@ -43,7 +43,7 @@ public final class TestTask implements HeadlessTask {
     }
 
     /**
-     * @return the name of the task, {@value #NAME}
+     * @return the name of the task on the command line, {@value #NAME}
      */
     @Override
     public @NotNull String getName() {
@@ -53,9 +53,9 @@ public final class TestTask implements HeadlessTask {
     /**
      * Runs the task until it is done.
      *
-     * @param run     the mod's run
-     * @param request the launch request
-     * @throws ModException if the task fails
+     * @param run     the mod's run: context, identity, game definition, games, resources, formats and services
+     * @param request what the run is asked to start: a replay to play or a game to join
+     * @throws ModException if the task refuses its arguments or the launch request, or fails
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {

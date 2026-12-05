@@ -22,6 +22,7 @@ public final class DropReport {
     private int lastTurns;
     private @NotNull DepartureKind kind;
     private int reason;
+
     private final @NotNull BitSet departedSet;
 
     /**

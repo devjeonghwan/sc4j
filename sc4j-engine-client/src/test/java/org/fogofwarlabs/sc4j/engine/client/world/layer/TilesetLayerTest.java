@@ -23,6 +23,7 @@ final class TilesetLayerTest {
     private static final int TILE_SIZE = 2;
     private static final int TILE_COUNT = 4;
     private static final int CANVAS_SIZE = 8;
+
     private static final int GROUND_TILE = 2;
     private static final int WALL_TILE = 3;
     private static final char GROUND_CODE = '.';

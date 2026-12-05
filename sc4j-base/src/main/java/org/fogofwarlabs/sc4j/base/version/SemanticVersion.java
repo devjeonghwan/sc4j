@@ -22,13 +22,16 @@ public final class SemanticVersion implements Comparable<SemanticVersion> {
     private static final @NotNull Pattern NUMBER_PATTERN = Pattern.compile(NUMBER);
     private static final @NotNull Pattern VERSION_PATTERN = Pattern.compile(VERSION);
     private static final @NotNull Pattern TAG_PATTERN = Pattern.compile("[vV]?" + VERSION + "(?:\\+[0-9A-Za-z.-]+)?");
-    private static final @NotNull Pattern DIGITS_PATTERN = Pattern.compile("[0-9]+");
-    private static final @NotNull Pattern PART_SEPARATOR_PATTERN = Pattern.compile("\\.");
-    private static final @NotNull String SNAPSHOT_LABEL = "SNAPSHOT";
+
     private static final int MAJOR_GROUP = 1;
     private static final int MINOR_GROUP = 2;
     private static final int PATCH_GROUP = 3;
     private static final int PRE_RELEASE_GROUP = 4;
+
+    private static final @NotNull Pattern DIGITS_PATTERN = Pattern.compile("[0-9]+");
+    private static final @NotNull Pattern PART_SEPARATOR_PATTERN = Pattern.compile("\\.");
+    private static final @NotNull String SNAPSHOT_LABEL = "SNAPSHOT";
+
     private static final int HASH_MULTIPLIER = 31;
 
     /**
@@ -74,8 +77,10 @@ public final class SemanticVersion implements Comparable<SemanticVersion> {
     private static @NotNull SemanticVersion of(@NotNull Matcher matcher) {
         String preRelease = matcher.group(PRE_RELEASE_GROUP);
 
-        return new SemanticVersion(Integer.parseInt(matcher.group(MAJOR_GROUP)), Integer.parseInt(matcher.group(MINOR_GROUP)),
-                                   Integer.parseInt(matcher.group(PATCH_GROUP)), preRelease == null ? "" : preRelease);
+        return new SemanticVersion(Integer.parseInt(matcher.group(MAJOR_GROUP)),
+                                   Integer.parseInt(matcher.group(MINOR_GROUP)),
+                                   Integer.parseInt(matcher.group(PATCH_GROUP)),
+                                   preRelease == null ? "" : preRelease);
     }
 
     private static int compareParts(@NotNull String first, @NotNull String second) {

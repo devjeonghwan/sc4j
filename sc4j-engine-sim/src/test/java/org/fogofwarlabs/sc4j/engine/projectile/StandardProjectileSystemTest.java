@@ -36,18 +36,20 @@ import java.util.List;
 
 /**
  * Tests the engine default projectile system in an engine-only game: an attack with a projectile weapon launches a projectile that flies by the
- * motion algorithm and hits on arrival, a projectile whose target died vanishes without a hit, and a projectile vanishes after its flight time;
- * the end hooks hear both ends with the projectile's weapon. A projectile launched on its target from a source of a movement system with its
- * own motion model faces up.
+ * motion algorithm and hits on arrival, a projectile whose target died vanishes without a hit, a projectile vanishes after its flight time, the
+ * end hooks hear both ends with the projectile's weapon, and a projectile launched on its target from a source of a movement system with its own
+ * motion model faces up.
  */
 final class StandardProjectileSystemTest {
     private static final int UNIT_LIMIT = 4;
     private static final int ORDER_LIMIT = 4;
     private static final int PROJECTILE_LIMIT = 4;
     private static final int FRAME_LIMIT = 400;
+
     private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
     private static final int MOUNT_COUNT = 1;
     private static final int UP_HEADING_STEP = 0;
+
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static final int ARCHER_HIT_POINTS = 30;
@@ -272,21 +274,24 @@ final class StandardProjectileSystemTest {
 
         builder.getContent().register(this.attack);
         builder.getContent().register(this.guard);
-        builder.getContent().register(this.arrowFlight, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, ARROW_SPEED)
-                                                                                                        .set(MotionProperties.ACCELERATION, ARROW_SPEED)
-                                                                                                        .set(MotionProperties.TURN_RATE, 127)
-                                                                                                        .build());
-        builder.getContent().register(this.bow, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, ARROW_DAMAGE)
-                                                                                             .set(WeaponProperties.DAMAGE_FACTOR, 1)
-                                                                                             .set(WeaponProperties.COOLDOWN, ARROW_COOLDOWN)
-                                                                                             .set(WeaponProperties.MAXIMUM_RANGE, ARROW_RANGE)
-                                                                                             .set(WeaponProperties.PROJECTILE, this.arrowFlight)
-                                                                                             .set(WeaponProperties.TARGETS, GROUND_TARGETS)
-                                                                                             .build());
-        builder.getContent().register(this.archer, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, ARCHER_HIT_POINTS)
-                                                                                              .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.bow)))
-                                                                                              .set(UnitProperties.IDLE_ORDER, this.guard)
-                                                                                              .build());
+        builder.getContent().register(this.arrowFlight,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, ARROW_SPEED)
+                                                                                      .set(MotionProperties.ACCELERATION, ARROW_SPEED)
+                                                                                      .set(MotionProperties.TURN_RATE, 127)
+                                                                                      .build());
+        builder.getContent().register(this.bow,
+                                      new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, ARROW_DAMAGE)
+                                                                                   .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                                                   .set(WeaponProperties.COOLDOWN, ARROW_COOLDOWN)
+                                                                                   .set(WeaponProperties.MAXIMUM_RANGE, ARROW_RANGE)
+                                                                                   .set(WeaponProperties.PROJECTILE, this.arrowFlight)
+                                                                                   .set(WeaponProperties.TARGETS, GROUND_TARGETS)
+                                                                                   .build());
+        builder.getContent().register(this.archer,
+                                      new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, ARCHER_HIT_POINTS)
+                                                                                 .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.bow)))
+                                                                                 .set(UnitProperties.IDLE_ORDER, this.guard)
+                                                                                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
@@ -301,6 +306,7 @@ final class StandardProjectileSystemTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }

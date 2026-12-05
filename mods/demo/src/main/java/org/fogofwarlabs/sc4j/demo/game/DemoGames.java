@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
+import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.definition.FactionProperties;
@@ -25,10 +26,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the demo's games from the demo's game definition: the setups of the menu's game kinds and new games of a setup in their start
- * state with the demo's command types (the {@link GameSource} of a network game), and reads how a game ends.
+ * state with the demo's command types (the {@link GameSource} of a network game).
  * <p>
- * A game starts in the start state of {@link org.fogofwarlabs.sc4j.demo.rules.DemoRules}, then the engine default populator puts the map into it:
- * its gold mines for the neutral slot, then the town hall and the start workers of each player's faction at the player's start location.
+ * A game starts in the start state of {@link DemoRules}, then the engine default populator puts the map into it: its gold mines for the neutral slot,
+ * then the town hall and the start workers of each player's faction at the player's start location.
  */
 public final class DemoGames implements GameSource {
     /**
@@ -47,7 +48,7 @@ public final class DemoGames implements GameSource {
     /**
      * Creates a {@link DemoGames} instance.
      *
-     * @param definition the game definition of the demo, built from {@link org.fogofwarlabs.sc4j.demo.rules.DemoRules}
+     * @param definition the game definition of the demo, built from {@link DemoRules}
      * @param content    the demo's content
      * @param maps       the demo's maps
      */

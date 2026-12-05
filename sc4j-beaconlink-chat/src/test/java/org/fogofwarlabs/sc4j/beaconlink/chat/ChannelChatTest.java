@@ -23,13 +23,21 @@ final class ChannelChatTest {
     private static final @NotNull Locale ENGLISH = Locale.ENGLISH;
     private static final @NotNull Locale KOREAN = Locale.KOREAN;
     private static final @NotNull Locale CHINESE = Locale.SIMPLIFIED_CHINESE;
+
     private static final @NotNull String BASE = "Demo";
     private static final @NotNull String FIRST_CHANNEL = BASE + "-1";
     private static final @NotNull String SECOND_CHANNEL = BASE + "-2";
+    /**
+     * The member counts of the known channels.
+     */
+    private static final int KOREAN_CHANNEL_MEMBERS = 12;
+    private static final int SHARED_CHANNEL_MEMBERS = 2;
+
     private static final @NotNull String OTHER_MOD = "other";
     private static final @NotNull String OTHER_VERSION = "0.0.9";
     private static final @NotNull String MOD_ID = "demo";
     private static final @NotNull String MOD_VERSION = "1.0.0";
+
     /**
      * The key bytes of the players.
      */
@@ -39,6 +47,7 @@ final class ChannelChatTest {
     private static final int ZANE_KEY = 4;
     private static final int ARI_KEY = 5;
     private static final int IVY_KEY = 6;
+
     /**
      * A text one byte longer than a line takes.
      */
@@ -47,15 +56,17 @@ final class ChannelChatTest {
      * The help's title and its twelve command lines.
      */
     private static final int HELP_LINES = 13;
-    /**
-     * The member counts of the known channels.
-     */
-    private static final int KOREAN_CHANNEL_MEMBERS = 12;
-    private static final int SHARED_CHANNEL_MEMBERS = 2;
 
     private static @NotNull PlayerPresence createPlayer(int key, @NotNull String name) {
         return RecordingCommunitySession.createPresence(key, name, MOD_ID, MOD_VERSION, true, PlayerStatus.AVAILABLE);
     }
+
+    private static @Nullable String describeChannel(@NotNull ChatEntry entry) {
+        ChatChannel channel = entry.getChannel();
+
+        return channel == null ? null : channel.getName();
+    }
+
 
     private final @NotNull PlayerPresence self;
     private final @NotNull PlayerPresence kira;
@@ -95,12 +106,6 @@ final class ChannelChatTest {
         Assertions.assertNotNull(channel, name);
 
         return channel;
-    }
-
-    private static @Nullable String describeChannel(@NotNull ChatEntry entry) {
-        ChatChannel channel = entry.getChannel();
-
-        return channel == null ? null : channel.getName();
     }
 
     private @NotNull List<String> describeEntries() {
@@ -561,9 +566,10 @@ final class ChannelChatTest {
         });
 
         ChannelChat chat = new ChannelChat(this.community, ENGLISH, BASE);
-        FoundRoom<LinkParticipant> kiraRoom = new FoundRoom<>(LinkParticipant.of(this.kira.getPlayer(), 1L), 1, new RoomDescription("Kira's game", "Ashen Ford", 1, 2));
+        FoundRoom<LinkParticipant> kiraRoom = new FoundRoom<>(LinkParticipant.of(this.kira.getPlayer(), 1L), 1,
+                                                              new RoomDescription("Kira's game", "Ashen Ford", 1, 2));
         FoundRoom<LinkParticipant> tamsinRoom = new FoundRoom<>(LinkParticipant.of(this.tamsin.getPlayer(), 1L), 1,
-                                             new RoomDescription("Tamsin's game", "Ashen Ford", 1, 2));
+                                                                new RoomDescription("Tamsin's game", "Ashen Ford", 1, 2));
         RecordingCommunitySession.Channel channel;
 
         chat.addLog(this.log, false);

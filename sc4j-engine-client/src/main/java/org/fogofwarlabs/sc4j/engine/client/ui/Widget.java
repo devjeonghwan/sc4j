@@ -24,10 +24,10 @@ import java.util.List;
  * {@link #onPressCanceled}, {@link #onPointerMoved}, {@link #onFocusLost}, {@link #activate} (a released press, Enter or its hotkey),
  * {@link #handleKey}, {@link #handleCharacter}, {@link #handleWheel}, the composition of the input method ({@link #isTextInput},
  * {@link #handleCompositionChanged}, {@link #handleCompositionCommitted}, {@link #handleCompositionCanceled}) and dropped files
- * ({@link #handleFilesDropped}). Positions a widget receives are relative to its own left and top edges. A widget whose
- * value the user changes reports it ({@link #reportChanged}); the layer's {@link LayerController} hands activations, changes and hovers to the
- * handlers bound to the widget, by the widget itself, its id ({@link #getId}) or its name ({@link #getName}). A widget hears when it joins and
- * leaves a layer ({@link #onAttached}, {@link #onDetached}), so a widget that binds handlers of its own binds them again each time it is hosted.
+ * ({@link #handleFilesDropped}). Positions a widget receives are relative to its own left and top edges. A widget whose value the user changes
+ * reports it ({@link #reportChanged}); the layer's {@link LayerController} hands activations, changes and hovers to the handlers bound to the widget,
+ * by the widget itself, its id ({@link #getId}) or its name ({@link #getName}). A widget hears when it joins and leaves a layer ({@link #onAttached},
+ * {@link #onDetached}), so a widget that binds handlers of its own binds them again each time it is hosted.
  * <p>
  * A widget draws through {@link #drawWidget}; the engine's widgets draw through the {@link org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin}
  * their theme gives under their skin key, so a game restyles them without subclassing. The style keys of this class are shared by every
@@ -164,8 +164,7 @@ public abstract class Widget {
     }
 
     /**
-     * Sets the widget's name, for content that finds widgets by name ({@link UiLayer#findWidget(String)},
-     * {@link LayerController#bind(String)}).
+     * Sets the widget's name, for content that finds widgets by name ({@link UiLayer#findWidget(String)}, {@link LayerController#bind(String)}).
      *
      * @param name the name, or {@code null} for none
      */
@@ -630,8 +629,7 @@ public abstract class Widget {
      * Takes a changed composition of the input method while the widget has the focus: the widget shows it in place of the previous one.
      *
      * @param composition the composition; an empty text ends it
-     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it (the client cancels a
-     *         composition nothing shows)
+     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it (the client cancels a composition nothing shows)
      */
     public boolean handleCompositionChanged(@NotNull TextComposition composition) {
         return false;

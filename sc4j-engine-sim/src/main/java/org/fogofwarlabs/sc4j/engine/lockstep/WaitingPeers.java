@@ -49,8 +49,8 @@ public final class WaitingPeers {
      */
     public WaitingPeers(long overdueMillis, long dropMillis) {
         if (overdueMillis < 0L || dropMillis < overdueMillis) {
-            throw Exceptions.newIllegalArgumentException("Invalid waiting times: overdue after {0} ms, dropped after {1} ms.", overdueMillis,
-                                                         dropMillis);
+            throw Exceptions.newIllegalArgumentException("Invalid waiting times: overdue after {0} ms, dropped after {1} ms.",
+                                                         overdueMillis, dropMillis);
         }
 
         this.overdueMillis = overdueMillis;
@@ -169,8 +169,7 @@ public final class WaitingPeers {
     }
 
     /**
-     * Requests the drop of an overdue participant before its drop time, on a person's request; the transport drops it at its next
-     * receive.
+     * Requests the drop of an overdue participant before its drop time, on a person's request; the transport drops it at its next receive.
      *
      * @param peer the participant
      * @return {@code true} if the participant is overdue and will be dropped, {@code false} otherwise

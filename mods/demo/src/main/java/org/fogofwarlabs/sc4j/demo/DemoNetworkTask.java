@@ -58,6 +58,7 @@ import java.util.concurrent.locks.LockSupport;
  *     address keeps every socket on it), the host publishes a room, the joiner searches the rooms of the demo until it finds one and joins it;
  *     the lobby and the game go over the overlay's channels.</li>
  * </ul>
+ * <p>
  * Its arguments (after {@code --}, read by the engine's {@link TaskArguments}): {@code --map <name>} (default {@value DemoMaps#ASHEN_FORD}),
  * {@code --seed <number>}, {@value #HOST_ARGUMENT} {@code <file>}, {@code --tick-hashes <file>}, which writes the state hash after every tick
  * as one hexadecimal number per line, so that two runs can be compared, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks
@@ -76,6 +77,7 @@ public final class DemoNetworkTask implements HeadlessTask {
      * The file name of the replay of the last played network game in the mod's replay folder, without the file name extension of the format.
      */
     public static final @NotNull String NETWORK_REPLAY_BASE_NAME = "last-network-game";
+
     /**
      * The argument that names the map.
      */
@@ -112,6 +114,7 @@ public final class DemoNetworkTask implements HeadlessTask {
      * The argument that adds jitter, latency and loss to the game link of a network game on the loopback address.
      */
     public static final @NotNull String JITTER_ARGUMENT = "--jitter";
+
     /**
      * The share of game datagrams the link of {@value #JITTER_ARGUMENT} loses, in percent.
      */
@@ -140,17 +143,16 @@ public final class DemoNetworkTask implements HeadlessTask {
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(MAP_ARGUMENT, SEED_ARGUMENT, TICK_HASHES_ARGUMENT, OUTCOME_ARGUMENT,
                                                                               HOST_ARGUMENT, JITTER_ARGUMENT);
     private static final @NotNull Set<@NotNull String> FLAGS = Set.of(BEACON_LINK_HOST_ARGUMENT, BEACON_LINK_JOIN_ARGUMENT, ROLLBACK_ARGUMENT);
+
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String JOINER_NAME = "joiner";
     private static final @NotNull String PORT_FILE_SUFFIX = ".part";
+
     private static final long WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
     private static final long SEARCH_PAUSE_NANOS = TimeUnit.MILLISECONDS.toNanos(200L);
+
     private static final long JITTER_LATENCY_DIVISOR = 2L;
     private static final int NO_JITTER = 0;
-
-    private static void waitBriefly() {
-        LockSupport.parkNanos(WAIT_NANOS);
-    }
 
 
     private final @NotNull DemoContent content;
@@ -205,8 +207,8 @@ public final class DemoNetworkTask implements HeadlessTask {
         Game game;
 
         if (!linkHost && !linkJoin && hostFile == null && request.getJoin() == null) {
-            throw ModException.create("The task {0} hosts ({1}, {2}) or joins (--join, {3}) a network game; none is asked.", NAME, HOST_ARGUMENT,
-                                      BEACON_LINK_HOST_ARGUMENT, BEACON_LINK_JOIN_ARGUMENT);
+            throw ModException.create("The task {0} hosts ({1}, {2}) or joins (--join, {3}) a network game; none is asked.",
+                                      NAME, HOST_ARGUMENT, BEACON_LINK_HOST_ARGUMENT, BEACON_LINK_JOIN_ARGUMENT);
         }
 
         MapReference map = this.requireMap(arguments.find(MAP_ARGUMENT));
@@ -352,7 +354,7 @@ public final class DemoNetworkTask implements HeadlessTask {
                 throw ModException.create("No Beacon.Link node answered in {0} ms.", NETWORK_TIMEOUT_MILLIS);
             }
 
-            waitBriefly();
+            LockSupport.parkNanos(WAIT_NANOS);
         }
     }
 
@@ -365,7 +367,7 @@ public final class DemoNetworkTask implements HeadlessTask {
 
             while (!search.isComplete()) {
                 session.poll();
-                waitBriefly();
+                LockSupport.parkNanos(WAIT_NANOS);
             }
 
             if (!search.getRooms().isEmpty()) {
@@ -415,8 +417,7 @@ public final class DemoNetworkTask implements HeadlessTask {
      * Polls the room until it started: every member says it is ready once it has the map (a joiner once the room is full), and the host starts
      * the game once the room is full and ready, tick-stamped with {@value #ROLLBACK_ARGUMENT}.
      */
-    private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, long seed, boolean rollback,
-                                                          long deadline) throws ModException, IOException {
+    private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, long seed, boolean rollback, long deadline) throws ModException, IOException {
         GameLobby<A> lobby = room.getLobby();
         boolean readySent = false;
 
@@ -457,7 +458,7 @@ public final class DemoNetworkTask implements HeadlessTask {
                 throw ModException.create("The network room did not start in {0} ms.", NETWORK_TIMEOUT_MILLIS);
             }
 
-            waitBriefly();
+            LockSupport.parkNanos(WAIT_NANOS);
         }
     }
 
@@ -486,25 +487,23 @@ public final class DemoNetworkTask implements HeadlessTask {
             if (network.runTick()) {
                 waitStart = System.nanoTime();
             } else {
-                waitStart = this.waitForNetwork(waitStart, simulation.getTick());
+                this.waitForNetwork(waitStart, simulation.getTick());
             }
         }
 
         while (!network.update()) {
-            waitStart = this.waitForNetwork(waitStart, simulation.getTick());
+            this.waitForNetwork(waitStart, simulation.getTick());
         }
 
         this.logger.info("DEMO: network game: {0}.", networkSession.getStatistics());
     }
 
-    private long waitForNetwork(long waitStart, int tick) throws ModException {
+    private void waitForNetwork(long waitStart, int tick) throws ModException {
         if (System.nanoTime() - waitStart > TimeUnit.MILLISECONDS.toNanos(NETWORK_TIMEOUT_MILLIS)) {
             throw ModException.create("The network game waited too long for an input at tick {0}.", tick);
         }
 
-        waitBriefly();
-
-        return waitStart;
+        LockSupport.parkNanos(WAIT_NANOS);
     }
 
     /**

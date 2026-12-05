@@ -26,6 +26,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
     private final @NotNull CommandOutput payload;
     private final @NotNull CommandOutput turn;
     private final byte @Nullable [] @NotNull [] turnArrays;
+
     private int commandCount;
     private boolean stateHashPresent;
     private int hashTick;
@@ -39,10 +40,11 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
     public CommandTurnWriter(@Nullable Player localPlayer) {
         this.localPlayer = localPlayer;
 
-        this.commands         = new CommandOutput();
-        this.payload          = new CommandOutput();
-        this.turn             = new CommandOutput();
-        this.turnArrays       = new byte[REUSED_TURN_LENGTH_LIMIT + 1][];
+        this.commands   = new CommandOutput();
+        this.payload    = new CommandOutput();
+        this.turn       = new CommandOutput();
+        this.turnArrays = new byte[REUSED_TURN_LENGTH_LIMIT + 1][];
+
         this.commandCount     = 0;
         this.stateHashPresent = false;
         this.hashTick         = 0;
@@ -86,16 +88,16 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
         }
 
         if (type.getId() > CommandTurn.MAXIMUM_FIELD_VALUE || this.commandCount == CommandTurn.MAXIMUM_FIELD_VALUE) {
-            throw Exceptions.newIllegalArgumentException("The command id {0} does not fit the turn of {1} commands.", type.getId(),
-                                                         this.commandCount);
+            throw Exceptions.newIllegalArgumentException("The command id {0} does not fit the turn of {1} commands.",
+                                                         type.getId(), this.commandCount);
         }
 
         this.payload.clear();
         type.write(command, this.payload);
 
         if (this.payload.getLength() > CommandTurn.MAXIMUM_FIELD_VALUE) {
-            throw Exceptions.newIllegalArgumentException("The payload of {0} bytes of command id {1} does not fit a turn.", this.payload.getLength(),
-                                                         type.getId());
+            throw Exceptions.newIllegalArgumentException("The payload of {0} bytes of command id {1} does not fit a turn.",
+                                                         this.payload.getLength(), type.getId());
         }
 
         this.commands.writeShort(type.getId())

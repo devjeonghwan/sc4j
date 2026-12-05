@@ -36,9 +36,20 @@ public final class ChannelChat implements CommunityListener {
      */
     public static final int DEFAULT_CHANNEL_CAPACITY = 64;
     /**
+     * The first number of the default channels ({@code <base>-1}, {@code <base>-2}, ...).
+     */
+    private static final int FIRST_CHANNEL_NUMBER = 1;
+    /**
+     * The most default channels the chat tries before it takes the last one.
+     */
+    private static final int MAXIMUM_CHANNEL_NUMBER = 99;
+    private static final @NotNull String CHANNEL_NUMBER_SEPARATOR = "-";
+
+    /**
      * The channel every mod's players meet in.
      */
     public static final @NotNull String SHARED_CHANNEL = "SC4J";
+
     /**
      * The most log entries the chat keeps for the next visit of the chat screen.
      */
@@ -50,16 +61,6 @@ public final class ChannelChat implements CommunityListener {
     static final @NotNull String WORD_SEPARATOR = " ";
     static final @NotNull String LIST_SEPARATOR = ", ";
     static final @NotNull String NAME_SEPARATOR = ": ";
-
-    /**
-     * The first number of the default channels ({@code <base>-1}, {@code <base>-2}, ...).
-     */
-    private static final int FIRST_CHANNEL_NUMBER = 1;
-    /**
-     * The most default channels the chat tries before it takes the last one.
-     */
-    private static final int MAXIMUM_CHANNEL_NUMBER = 99;
-    private static final @NotNull String CHANNEL_NUMBER_SEPARATOR = "-";
 
     /**
      * Returns the default channel of a channel base name: the first numbered channel ({@code <base>-1}, {@code <base>-2}, ...) with fewer
@@ -117,6 +118,7 @@ public final class ChannelChat implements CommunityListener {
     static boolean isTextTooLong(@NotNull String text) {
         return getTextLength(text) > ChatChannel.MAXIMUM_TEXT_LENGTH;
     }
+
 
     private final @NotNull CommunitySession community;
     private final @NotNull Locale locale;
@@ -377,8 +379,8 @@ public final class ChannelChat implements CommunityListener {
     }
 
     /**
-     * Shows this player away or available, as the status choice sets it, and notes the change in the log; the same status changes nothing.
-     * The away text stays.
+     * Sets whether this player shows away or available, as the status choice sets it, and notes the change in the log; the same status changes
+     * nothing. The away text stays.
      *
      * @param away {@code true} to show away, {@code false} to show available
      */
@@ -420,7 +422,7 @@ public final class ChannelChat implements CommunityListener {
     /**
      * Adds a log that takes the new entries, beside the logs added before.
      *
-     * @param log           takes the entries in order
+     * @param log           the log, which takes the entries in order
      * @param replayHistory whether the log takes the recent entries, at most {@value #HISTORY}, first
      */
     public void addLog(@NotNull Consumer<@NotNull ChatEntry> log, boolean replayHistory) {
@@ -467,7 +469,7 @@ public final class ChannelChat implements CommunityListener {
     }
 
     /**
-     * Removes the rooms of blocked players.
+     * Filters out the rooms of blocked players.
      *
      * @param rooms the found rooms
      * @return the rooms whose host is not blocked, in their order

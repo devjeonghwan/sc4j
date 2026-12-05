@@ -32,6 +32,42 @@ final class StandardSpatialIndexTest {
 
     private static final @NotNull UnitType BOX = new UnitType(ContentId.of("test", "box"));
 
+    private static boolean containsUnit(@NotNull UnitList list, @NotNull Unit unit) {
+        for (int position = 0; position < list.size(); position++) {
+            if (list.get(position) == unit) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static @NotNull Unit spawn(@NotNull Game game, int x, int y) {
+        Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(0), BOX, x, y);
+
+        Assertions.assertNotNull(unit);
+
+        return unit;
+    }
+
+    private static @NotNull Game createGame() {
+        MapModel map = SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES);
+        GameDefinition.Builder builder = new GameDefinition.Builder()
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .setMaps(setup -> map)
+                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(BUCKET_SIZE));
+
+        builder.getContent().register(BOX, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                      .build());
+
+        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
+
+        return Game.create(builder.build(), setup);
+    }
+
+
     @Test
     void rectangle_queries_return_units_bucket_by_bucket_in_slot_order() {
         Game game = createGame();
@@ -101,40 +137,5 @@ final class StandardSpatialIndexTest {
         index.findInRectangle(-1010, 2990, -990, 3010, UnitFilter.ANY, result);
 
         Assertions.assertTrue(result.isEmpty());
-    }
-
-    private static boolean containsUnit(@NotNull UnitList list, @NotNull Unit unit) {
-        for (int position = 0; position < list.size(); position++) {
-            if (list.get(position) == unit) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static @NotNull Unit spawn(@NotNull Game game, int x, int y) {
-        Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(0), BOX, x, y);
-
-        Assertions.assertNotNull(unit);
-
-        return unit;
-    }
-
-    private static @NotNull Game createGame() {
-        MapModel map = SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES);
-        GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .setMaps(setup -> map)
-                .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex(BUCKET_SIZE));
-
-        builder.getContent().register(BOX, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
-                                                                                      .build());
-
-        GameSetup setup = new GameSetup.Builder(new MapReference(map.getName(), new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .build();
-
-        return Game.create(builder.build(), setup);
     }
 }

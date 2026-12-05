@@ -28,12 +28,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Shows the Mods screen: the mod list on the left and the selected mod's details on the right. The settings form of each
- * mod is created once from its saved values and kept while the screen lives, so edits survive switching between mods. Every change of a
- * form, invalid values and a reset to the defaults included, is saved at once to the mod's settings value file and the shared settings
- * value file ({@link ModCatalog#createSettingValueStore}); a failed save is logged and the form keeps the values. The field of a shared setting is created
- * once per shared name and used by the forms of every mod that declares it. The details show the newer release of a mod when the launcher
- * has found one ({@link #setUpdates}).
+ * Shows the Mods screen: the mod list on the left and the selected mod's details on the right. The settings form of each mod is created once from its
+ * saved values and kept while the screen lives, so edits survive switching between mods. Every change of a form, invalid values and a reset to the
+ * defaults included, is saved at once to the mod's settings value file and the shared settings value file
+ * ({@link ModCatalog#createSettingValueStore}); a failed save is logged and the form keeps the values. The field of a shared setting is created once
+ * per shared name and used by the forms of every mod that declares it. The details show the newer release of a mod when the launcher has found one
+ * ({@link #setUpdates}).
  */
 public final class ModsScreen {
     private static final @NotNull Logger LOGGER = Logger.of(ModsScreen.class);
@@ -70,9 +70,11 @@ public final class ModsScreen {
     private final @NotNull LauncherTexts texts;
     private final @NotNull ObservableBooleanValue running;
     private final @NotNull Actions actions;
+
     private final @NotNull ModArt art;
     private final @NotNull Map<@NotNull String, @NotNull SettingsForm> forms;
     private final @NotNull Map<@NotNull String, @NotNull FormField> sharedFields;
+
     private final @NotNull ModListPanel listPanel;
     private final @NotNull StackPane detailArea;
     private final @NotNull HBox root;
@@ -94,17 +96,19 @@ public final class ModsScreen {
                       @NotNull ObservableBooleanValue running, @NotNull Actions actions) {
         VBox prompt = PanelUtils.createPanel(PanelUtils.createPanelBody(LabelUtils.createParagraph(texts.get("mods.select"), "text-caption")));
 
-        this.install      = install;
-        this.texts        = texts;
-        this.running      = running;
-        this.actions      = actions;
+        this.install = install;
+        this.texts   = texts;
+        this.running = running;
+        this.actions = actions;
+
         this.art          = new ModArt(imageScale);
         this.forms        = new HashMap<>();
         this.sharedFields = new HashMap<>();
-        this.listPanel    = new ModListPanel(catalog, texts, this.art, this::showDetail, actions::onOpenModsFolder, actions::onRefresh,
-                                             actions::onInstall);
-        this.detailArea   = new StackPane(prompt);
-        this.root         = LayoutUtils.createRow(Spacing.L, this.listPanel.getRoot(), this.detailArea);
+
+        this.listPanel  = new ModListPanel(catalog, texts, this.art, this::showDetail, actions::onOpenModsFolder, actions::onRefresh,
+                                           actions::onInstall);
+        this.detailArea = new StackPane(prompt);
+        this.root       = LayoutUtils.createRow(Spacing.L, this.listPanel.getRoot(), this.detailArea);
 
         this.updates = Map.of();
         this.shown   = null;

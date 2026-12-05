@@ -26,6 +26,7 @@ public final class Notice extends HBox {
         this.getChildren().add(label);
         this.getChildren().addAll(trailing);
         HBox.setHgrow(label, Priority.ALWAYS);
+
         this.getStyleClass().add(NOTICE_STYLE_CLASS);
 
         if (tone != Tone.ACCENT && tone != Tone.NEUTRAL) {

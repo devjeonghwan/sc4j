@@ -104,6 +104,12 @@ final class WaitingDialogTest {
             this.cancelCount = 0;
         }
 
+        /**
+         * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
+         * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates.
+         *
+         * @param area the area whose press ended
+         */
         @Override
         public void onPressCanceled(@NotNull HudArea area) {
             this.cancelCount++;
@@ -173,8 +179,8 @@ final class WaitingDialogTest {
         PressListener listener = new PressListener();
         UiLayerStack layers = new UiLayerStack();
 
-        try (GameScreen localScreen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(),
-                                                                           new FixedFont());
+        try (GameScreen localScreen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas,
+                                                                           new UiLayerStack(), new FixedFont());
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFont())) {
             WaitingDialog dialog = screen.getWaitingDialog();
 
@@ -288,8 +294,8 @@ final class WaitingDialogTest {
         CountingCancels presses = new CountingCancels();
         HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), layers,
-                                                                      new FixedFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      layers, new FixedFont())) {
             WaitingDialog dialog = screen.getWaitingDialog();
             HudLayer hud = screen.getHud();
 

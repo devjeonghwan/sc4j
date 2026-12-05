@@ -67,12 +67,14 @@ final class IssueOrderCommandTypeTest {
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType move;
     private final @NotNull UnitType soldier;
+
     private final @NotNull IssueOrderCommandType commands;
 
     IssueOrderCommandTypeTest() {
-        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
-        this.move     = new OrderType(ContentId.of("test", "move"));
-        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.walker  = new MotionProfile(ContentId.of("test", "walker"));
+        this.move    = new OrderType(ContentId.of("test", "move"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+
         this.commands = new IssueOrderCommandType(COMMAND_ID);
     }
 
@@ -174,17 +176,17 @@ final class IssueOrderCommandTypeTest {
         game.getUnitLifecycle().remove(other, RemovalCause.REMOVED);
         this.createUnit(game, 1);
         this.commands.execute(game, game.getPlayer(1), stale);
-        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 99, true, 0, 0, null,
-                                                                             TypeRegistry.NO_INDEX, 0, false));
-        this.commands.execute(game, game.getPlayer(0), new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 0, true, 0, 0, null,
-                                                                             UNKNOWN_KIND_INDEX, 0, false));
+        this.commands.execute(game, game.getPlayer(0),
+                              new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 99, true, 0, 0, null, TypeRegistry.NO_INDEX, 0, false));
+        this.commands.execute(game, game.getPlayer(0),
+                              new IssueOrderCommand(game.getPool(Unit.KIND).createRef(unit), 0, true, 0, 0, null, UNKNOWN_KIND_INDEX, 0, false));
 
         Assertions.assertSame(this.move, orders.getOrderType(unit));
         Assertions.assertEquals(90, orders.getOrderTargetX(unit));
     }
 
-    private @NotNull Unit createUnit(@NotNull Game game, int player) {
-        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), this.soldier, 20, 20);
+    private @NotNull Unit createUnit(@NotNull Game game, int playerIndex) {
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(playerIndex), this.soldier, 20, 20);
 
         Assertions.assertNotNull(unit);
 
@@ -201,8 +203,8 @@ final class IssueOrderCommandTypeTest {
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 4)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
-                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0)),
-                                                                               validators));
+                .useSystem(OrderSystem.KEY,
+                           context -> new StandardOrderSystem((game, behaviors) -> behaviors.register(this.move, new MoveBehavior(0)), validators));
 
         builder.getContent().register(this.move);
         builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 512).build());

@@ -12,10 +12,10 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface UnitBoundsFactory {
     /**
-     * Creates the unit bounds of a game.
+     * Creates a {@link UnitBounds} instance of a game.
      *
      * @param game the new game, with its content, terrain and created systems
-     * @return the created unit bounds
+     * @return the created {@link UnitBounds} instance
      */
     @NotNull UnitBounds create(@NotNull Game game);
 }

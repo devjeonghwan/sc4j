@@ -99,6 +99,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     private int @NotNull [] nextWalkCells;
     private int @NotNull [] elevationMarks;
     private int elevationMark;
+
     private int @NotNull [] reachMarks;
     private int @NotNull [] reachRings;
     private int reachMark;
@@ -125,9 +126,10 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.nextWalkCells  = new int[0];
         this.elevationMarks = new int[0];
         this.elevationMark  = 0;
-        this.reachMarks     = new int[0];
-        this.reachRings     = new int[0];
-        this.reachMark      = 0;
+
+        this.reachMarks = new int[0];
+        this.reachRings = new int[0];
+        this.reachMark  = 0;
     }
 
     /**
@@ -179,9 +181,10 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
         this.nextWalkCells  = new int[walkCells.getColumnCount() * walkCells.getRowCount()];
         this.elevationMarks = new int[cellCount];
         this.elevationMark  = 0;
-        this.reachMarks     = new int[cellCount];
-        this.reachRings     = new int[cellCount];
-        this.reachMark      = 0;
+
+        this.reachMarks = new int[cellCount];
+        this.reachRings = new int[cellCount];
+        this.reachMark  = 0;
 
         this.linkWalkCells(walkCells, topology);
 

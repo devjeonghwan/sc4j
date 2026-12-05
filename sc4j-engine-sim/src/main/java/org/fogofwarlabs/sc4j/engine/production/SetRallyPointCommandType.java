@@ -96,7 +96,7 @@ public final class SetRallyPointCommandType implements CommandType<SetRallyPoint
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
     public @NotNull SetRallyPointCommand read(@NotNull CommandInput input) throws IOException {

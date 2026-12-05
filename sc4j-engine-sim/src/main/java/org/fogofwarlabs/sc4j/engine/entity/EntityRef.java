@@ -5,8 +5,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Names one entity of a pool as it was when the reference was made: its slot and the slot's generation. A reference kept after the entity
- * was freed, or after its slot was reused, resolves to nothing ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#resolve}). References compare by value; the entity type is
- * a compile-time tag.
+ * was freed, or after its slot was reused, resolves to nothing ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#resolve}).
+ * References compare by value; the entity type is a compile-time tag.
  * <p>
  * Commands, events and other APIs that outlive a tick name entities by reference. The {@code long} form ({@link #encode()},
  * {@link #decode(long)}) is the one wire and storage encoding of references, in command codecs, reference columns, state hashes, snapshots,

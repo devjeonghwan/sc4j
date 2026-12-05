@@ -49,7 +49,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          *
          * @param input the input
          * @return the address
-         * @throws IOException if the input fails
+         * @throws IOException if the input fails or holds no address of the wire form
          */
         @Override
         public @NotNull LinkParticipant read(@NotNull DataInput input) throws IOException {
@@ -66,8 +66,11 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
      */
     private final class ChannelReachability implements PeerReachability<LinkParticipant> {
         /**
+         * Returns whether the peer can be reached now, by its channel: {@link Reachability#REACHABLE} while the channel is open,
+         * {@link Reachability#CONNECTING} while it opens, {@link Reachability#UNREACHABLE} otherwise.
+         *
          * @param peer the peer's address
-         * @return {@link Reachability#REACHABLE} while its channel is open, {@link Reachability#CONNECTING} while it opens, {@link Reachability#UNREACHABLE} otherwise
+         * @return whether the peer can be reached now
          */
         @Override
         public @NotNull Reachability getReachability(@NotNull LinkParticipant peer) {
@@ -230,7 +233,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
     }
 
     /**
-     * Closes the network with its session, which withdraws its published rooms and closes its channels.
+     * Closes the network with its session, which withdraws its published rooms and closes its channels. Calling it again does nothing.
      */
     @Override
     public void close() {

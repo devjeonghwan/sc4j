@@ -18,9 +18,8 @@ import java.util.List;
 
 /**
  * Holds the engine's control kinds, each creating the engine widget of its name: {@code panel} ({@link Panel}, with its {@code image}),
- * {@code label}, {@code button} ({@code selected}), {@code check-box}, {@code option-button} ({@code group}), {@code list-box},
- * {@code combo-box}, {@code text-input} ({@code maximumLength}) and {@code scroll-bar}. {@link ControlKindRegistry#createStandard} registers
- * them.
+ * {@code label}, {@code button} ({@code selected}), {@code check-box}, {@code option-button} ({@code group}), {@code list-box}, {@code combo-box},
+ * {@code text-input} ({@code maximumLength}) and {@code scroll-bar}. {@link ControlKindRegistry#createStandard} registers them.
  */
 public final class ControlKinds {
     /**
@@ -47,13 +46,11 @@ public final class ControlKinds {
     /**
      * A list of entries to select from, in rows of the builder's row height.
      */
-    public static final @NotNull ControlKind LIST_BOX = new ControlKind("list-box", List.of(),
-                                                                        (definition, builder) -> new ListBox());
+    public static final @NotNull ControlKind LIST_BOX = new ControlKind("list-box", List.of(), (definition, builder) -> new ListBox());
     /**
      * A closed list that opens to select an entry, in rows of the builder's row height.
      */
-    public static final @NotNull ControlKind COMBO_BOX = new ControlKind("combo-box", List.of(),
-                                                                         (definition, builder) -> new ComboBox());
+    public static final @NotNull ControlKind COMBO_BOX = new ControlKind("combo-box", List.of(), (definition, builder) -> new ComboBox());
     /**
      * A text the user edits.
      */

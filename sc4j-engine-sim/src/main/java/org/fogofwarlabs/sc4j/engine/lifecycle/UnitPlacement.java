@@ -12,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface UnitPlacement {
     /**
-     * Finds a free position for a unit near a position, within the search area of the implementation: the requested
-     * position itself if the unit can stand there, else the nearest free one the search meets.
+     * Finds a free position for a unit near a position, within the search area of the implementation: the requested position itself if the unit can
+     * stand there, else the nearest free one the search meets.
      *
      * @param unit     the unit to put down
      * @param x        the x coordinate to search around

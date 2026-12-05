@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 final class TextEditModelTest {
     private static final int TYPED_MAXIMUM_LENGTH = 78;
     private static final int PASTE_MAXIMUM_LENGTH = 8;
+
     /**
      * A maximum length above the acceptance test's limit.
      */
@@ -23,11 +24,13 @@ final class TextEditModelTest {
      * The acceptance test's byte limit: two Hangul syllables of three bytes and one more byte.
      */
     private static final int ACCEPTED_BYTES = 7;
+
     /**
      * A character outside the Basic Multilingual Plane: two UTF-16 units, one code point.
      */
     private static final @NotNull String SUPPLEMENTARY = "\uD83D\uDE00";
     private static final int SURROGATE_LIMIT = 3;
+
     /**
      * A composed Hangul syllable.
      */
@@ -65,10 +68,10 @@ final class TextEditModelTest {
     }
 
     /**
-     * Types the supplied characters into an empty model.
+     * Creates a {@link TextEditModel} instance with the supplied characters typed into it.
      *
      * @param text the characters to type
-     * @return the populated model
+     * @return the created {@link TextEditModel} instance
      */
     private static @NotNull TextEditModel createTypedModel(@NotNull String text) {
         TextEditModel edit = new TextEditModel("", TYPED_MAXIMUM_LENGTH, "");
@@ -127,6 +130,7 @@ final class TextEditModelTest {
         Assertions.assertEquals("j", edit.getText());
 
         edit = createTypedModel("hello");
+
         edit.apply(TextEditOperation.SELECT_ALL, new MemoryClipboard(null));
 
         Assertions.assertTrue(edit.press(TextEditKey.BACKSPACE));
@@ -165,6 +169,7 @@ final class TextEditModelTest {
         TextEditModel edit = new TextEditModel("", ACCEPTANCE_MAXIMUM_LENGTH, "");
 
         edit.setAcceptance(next -> next.getBytes(StandardCharsets.UTF_8).length <= ACCEPTED_BYTES);
+
         edit.apply(TextEditOperation.PASTE, new MemoryClipboard("안녕하세요"));
 
         Assertions.assertEquals("안녕", edit.getText());
@@ -230,6 +235,7 @@ final class TextEditModelTest {
         MemoryClipboard clipboard = new MemoryClipboard(null);
 
         Assertions.assertFalse(edit.press(TextEditKey.LEFT, true));
+
         edit.press(TextEditKey.LEFT, true);
 
         Assertions.assertEquals(9, edit.getSelectionStart());

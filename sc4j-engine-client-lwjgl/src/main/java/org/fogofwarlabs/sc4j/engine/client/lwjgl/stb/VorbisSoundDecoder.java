@@ -24,6 +24,7 @@ public final class VorbisSoundDecoder implements SoundDecoder {
      * The length of the Ogg page capture pattern {@code OggS} that starts an Ogg Vorbis file.
      */
     private static final int OGG_CAPTURE_PATTERN_BYTES = 4;
+
     private static final int MONO_CHANNELS = 1;
     private static final int STEREO_CHANNELS = 2;
     /**

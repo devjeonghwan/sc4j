@@ -66,8 +66,8 @@ public final class RallyAction implements CommandAction {
      * Sets the rally point of every selected producer of the local player that may have one now, on the target unit or the target's point.
      *
      * @param issuer the issuer: the local player, the selection and the command sink
-     * @param target     the target the player pointed at, or {@code null} for an action without a target
-     * @param queued     whether the commands queue after the units' current orders (Shift held)
+     * @param target the target the player pointed at, or {@code null} for an action without a target
+     * @param queued whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if a rally point was set, {@code false} without target or without such a producer
      */
     @Override

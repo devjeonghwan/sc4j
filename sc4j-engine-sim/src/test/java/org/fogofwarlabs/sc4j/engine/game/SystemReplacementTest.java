@@ -48,11 +48,13 @@ import java.io.IOException;
 final class SystemReplacementTest {
     private static final long SEED = 0x5E_2026_1201L;
     private static final int COMPUTER_TICKS = 400;
+
     private static final int RALLY_X = 300;
     private static final int RALLY_Y = 300;
+
     private static final int LETHAL_DAMAGE = 1 << 20;
     private static final int NO_MOUNT = -1;
-    private static final int NONE = 0;
+    private static final int NO_RESOURCE_KIND = 0;
 
     private static final @NotNull ColumnKey<IntColumn> HIT_POINTS = ColumnKey.ofInt("test.hit-points", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> RESOURCE_KIND = ColumnKey.ofInt("test.resource-kind", 0, ColumnReset.ON_ALLOCATE);
@@ -321,7 +323,8 @@ final class SystemReplacementTest {
 
         @Override
         public void setResources(@NotNull Unit container, @NotNull ResourceKind kind, int amount) {
-            requireValue(this.kinds).set(container.getIndex(), requireValue(this.game).getContent().getDefinition().getTypes(ResourceKind.KIND).indexOf(kind) + 1);
+            requireValue(this.kinds).set(container.getIndex(),
+                                         requireValue(this.game).getContent().getDefinition().getTypes(ResourceKind.KIND).indexOf(kind) + 1);
             requireValue(this.amounts).set(container.getIndex(), amount);
         }
 
@@ -329,7 +332,7 @@ final class SystemReplacementTest {
         public @Nullable ResourceKind getResourceKind(@NotNull Unit container) {
             int value = requireValue(this.kinds).get(container.getIndex());
 
-            return value != NONE ? requireValue(this.game).getContent().getDefinition().getTypes(ResourceKind.KIND).get(value - 1) : null;
+            return value != NO_RESOURCE_KIND ? requireValue(this.game).getContent().getDefinition().getTypes(ResourceKind.KIND).get(value - 1) : null;
         }
 
         @Override
@@ -411,7 +414,8 @@ final class SystemReplacementTest {
 
         Unit trained = this.findLastUnit(game, wardens, this.scenario.getKeeper());
 
-        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(trained), "the made unit goes to the rally point");
+        Assertions.assertSame(this.scenario.getMove(), game.getSystem(OrderSystem.KEY).getOrderType(trained),
+                              "the made unit goes to the rally point");
         Assertions.assertEquals(RALLY_X, game.getSystem(OrderSystem.KEY).getOrderTargetX(trained));
 
         int made = production.madeCount;

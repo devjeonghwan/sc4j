@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the checks of the animation model: resolved labels, branch targets and successor tables of a program, the entries
- * of a set and the kinds, with the engine kinds first, and references of a library.
+ * Tests the checks of the animation model: resolved labels, branch targets and successor tables of a program, the entries of a set and the kinds,
+ * with the engine kinds first, and references of a library.
  */
 final class AnimationProgramTest {
     private static final @NotNull AnimationKind IDLE = new AnimationKind(ContentId.of("test", "idle"));
@@ -23,7 +23,8 @@ final class AnimationProgramTest {
 
     @Test
     void program_resolves_labels_and_keeps_branch_targets_inside() {
-        AnimationProgram program = new AnimationProgram(ContentId.of("test", "unit"), List.of(new ShowFrame(0), new Jump(0), new ShowFrame(1), new Call(0)),
+        AnimationProgram program = new AnimationProgram(ContentId.of("test", "unit"),
+                                                        List.of(new ShowFrame(0), new Jump(0), new ShowFrame(1), new Call(0)),
                                                         List.of(new AnimationLabel("idle", 0), new AnimationLabel("walk", 2)));
         AnimationLabel walk = program.findLabel("walk");
 
@@ -37,10 +38,13 @@ final class AnimationProgramTest {
 
     @Test
     void program_rejects_targets_and_labels_outside_and_duplicate_labels() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationProgram(ContentId.of("test", "jump"), List.of(new Jump(1)), List.of()));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationProgram(ContentId.of("test", "call"), List.of(End.INSTANCE, new Call(2)), List.of()));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new AnimationProgram(ContentId.of("test", "label"), List.of(End.INSTANCE), List.of(new AnimationLabel("late", 1))));
+                                () -> new AnimationProgram(ContentId.of("test", "jump"), List.of(new Jump(1)), List.of()));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AnimationProgram(ContentId.of("test", "call"), List.of(End.INSTANCE, new Call(2)), List.of()));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AnimationProgram(ContentId.of("test", "label"), List.of(End.INSTANCE),
+                                                           List.of(new AnimationLabel("late", 1))));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new AnimationProgram(ContentId.of("test", "twice"), List.of(End.INSTANCE, End.INSTANCE),
                                                            List.of(new AnimationLabel("a", 0), new AnimationLabel("a", 1))));
@@ -59,14 +63,18 @@ final class AnimationProgramTest {
         Assertions.assertFalse(plain.hasSuccessorTable());
         Assertions.assertEquals(1, plain.getNextPosition(0));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> plain.getNextPosition(3));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationProgram(ContentId.of("test", "short"), instructions, List.of(), new int[]{1, 2}));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationProgram(ContentId.of("test", "outside"), instructions, List.of(), new int[]{1, 4, 3}));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationProgram(ContentId.of("test", "negative"), instructions, List.of(), new int[]{-1, 2, 3}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AnimationProgram(ContentId.of("test", "short"), instructions, List.of(), new int[]{1, 2}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AnimationProgram(ContentId.of("test", "outside"), instructions, List.of(), new int[]{1, 4, 3}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AnimationProgram(ContentId.of("test", "negative"), instructions, List.of(), new int[]{-1, 2, 3}));
     }
 
     @Test
     void set_maps_kinds_to_program_entries() {
-        AnimationProgram program = new AnimationProgram(ContentId.of("test", "unit"), List.of(new ShowFrame(0), End.INSTANCE, new ShowFrame(1), End.INSTANCE),
+        AnimationProgram program = new AnimationProgram(ContentId.of("test", "unit"),
+                                                        List.of(new ShowFrame(0), End.INSTANCE, new ShowFrame(1), End.INSTANCE),
                                                         List.of());
         AnimationSet set = new AnimationSet.Builder(ContentId.of("test", "unit")).setAnimation(WALK, program, 2).build();
 
@@ -75,9 +83,11 @@ final class AnimationProgramTest {
         Assertions.assertNull(set.getProgram(IDLE));
         Assertions.assertEquals(AnimationSet.NO_START_POSITION, set.getStartPosition(IDLE));
         Assertions.assertFalse(set.contains(new AnimationKind(ContentId.of("test", "walk"))));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new AnimationSet.Builder(ContentId.of("test", "late")).setAnimation(IDLE, program, 4));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new AnimationSet.Builder(ContentId.of("test", "twice")).setAnimation(IDLE, program, 0).setAnimation(IDLE, program, 2));
+                                () -> new AnimationSet.Builder(ContentId.of("test", "late")).setAnimation(IDLE, program, 4));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new AnimationSet.Builder(ContentId.of("test", "twice")).setAnimation(IDLE, program, 0)
+                                                                                             .setAnimation(IDLE, program, 2));
     }
 
     @Test

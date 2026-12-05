@@ -65,8 +65,9 @@ final class GlyphAtlasTest {
 
             atlas.upload();
             canvas.begin(WINDOW_SIZE, WINDOW_SIZE);
-            canvas.drawDistanceField(slot.getPage(), 0, 0, SHORT, SHORT, slot.getX() * scale, slot.getY() * scale, (slot.getX() + SHORT) * scale,
-                                     (slot.getY() + SHORT) * scale, RED, 0, 0);
+            canvas.drawDistanceField(slot.getPage(), 0, 0, SHORT, SHORT,
+                                     slot.getX() * scale, slot.getY() * scale, (slot.getX() + SHORT) * scale, (slot.getY() + SHORT) * scale,
+                                     RED, 0, 0);
             canvas.end();
         }
 

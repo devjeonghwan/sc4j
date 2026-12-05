@@ -60,6 +60,8 @@ public final class CollisionShapeProperty extends TypeProperty<CollisionShape> {
     }
 
     /**
+     * Returns the number of values one row of the column holds.
+     *
      * @param content the content the column is created for
      * @return {@value #VALUE_COUNT}, the four extents
      */

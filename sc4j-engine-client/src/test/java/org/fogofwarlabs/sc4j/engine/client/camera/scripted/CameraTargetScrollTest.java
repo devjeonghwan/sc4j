@@ -20,10 +20,12 @@ final class CameraTargetScrollTest {
     private static final int ARRIVAL_TICKS = 5;
     private static final int SMALL_MAXIMUM = 10;
     private static final int VIEW_SIZE = 64;
+
     private static final int MAP_SIZE = 2000;
     private static final int SCREEN_SIZE = 400;
     private static final int ENGINE_TARGET = 640;
     private static final int TICK_LIMIT = 100;
+
     private static final int SPEED_COUNT = 7;
     private static final int STEP_COUNT = 7;
     private static final int SMALL_SPEED_COUNT = 3;

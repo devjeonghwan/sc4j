@@ -19,8 +19,10 @@ import java.util.List;
  */
 final class KindEntry<T extends ContentType> {
     private final @NotNull ContentKind<T> kind;
+
     private final @NotNull TypeRegistry<T> types;
     private final @NotNull List<@NotNull TypeDefinition<T>> definitions;
+
     private final @NotNull List<@NotNull TypeProperty<?>> properties;
     private final @NotNull List<@NotNull TypeProperty<?>> playerProperties;
     private final @NotNull List<@Nullable TypeProperty<?>> initialValues;
@@ -31,18 +33,22 @@ final class KindEntry<T extends ContentType> {
      * @param kind the kind
      */
     KindEntry(@NotNull ContentKind<T> kind) {
-        this.kind             = kind;
-        this.types            = new TypeRegistry<>(kind.getName());
-        this.definitions      = new ArrayList<>();
+        this.kind = kind;
+
+        this.types       = new TypeRegistry<>(kind.getName());
+        this.definitions = new ArrayList<>();
+
         this.properties       = new ArrayList<>();
         this.playerProperties = new ArrayList<>();
         this.initialValues    = new ArrayList<>();
     }
 
     private KindEntry(@NotNull KindEntry<T> open) {
-        this.kind             = open.kind;
-        this.types            = open.types;
-        this.definitions      = List.copyOf(open.definitions);
+        this.kind = open.kind;
+
+        this.types       = open.types;
+        this.definitions = List.copyOf(open.definitions);
+
         this.properties       = List.copyOf(open.properties);
         this.playerProperties = List.copyOf(open.playerProperties);
         this.initialValues    = new ArrayList<>(open.initialValues);
@@ -127,7 +133,7 @@ final class KindEntry<T extends ContentType> {
     }
 
     /**
-     * Creates the frozen copy of this entry; the registry of the types must be frozen.
+     * Freezes the registry of the types and creates the frozen copy of this entry.
      *
      * @return the frozen copy
      */

@@ -17,8 +17,8 @@ import java.util.Map;
  */
 final class PairSettingTest {
     private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Window"));
-    private static final @NotNull PairSetting WINDOW = new PairSetting("window", LABEL, null, false, null, null, 'x', new IntegerPair(1, 1),
-                                                                       new IntegerPair(4096, 2160));
+    private static final @NotNull PairSetting WINDOW = new PairSetting("window", LABEL, null, false, null, null,
+                                                                       'x', new IntegerPair(1, 1), new IntegerPair(4096, 2160));
     private static final @NotNull PairSetting CAMERA = new PairSetting("camera", LABEL, null, false, null, null, ',', null, null);
 
     @Test

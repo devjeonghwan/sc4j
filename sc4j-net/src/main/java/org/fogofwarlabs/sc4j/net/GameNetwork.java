@@ -67,8 +67,7 @@ public interface GameNetwork<A> extends Closeable {
     int getMaximumDatagramLength();
 
     /**
-     * @return {@code true} if the network authenticates every datagram of its ports itself (an encrypted channel), {@code false} if any machine
-     *         that reaches the network's address can send a datagram to a port
+     * @return {@code true} if the network authenticates every datagram of its ports itself (an encrypted channel), {@code false} if any machine that reaches the network's address can send a datagram to a port
      */
     boolean isAuthenticated();
 

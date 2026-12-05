@@ -106,7 +106,8 @@ public final class SelectionLayer implements WorldLayer {
                 continue;
             }
 
-            this.statusBar.draw(this.canvas, x, barY, width, BAR_HEIGHT, combat.getHitPoints(), combat.getMaximumHitPoints(),
+            this.statusBar.draw(this.canvas, x, barY, width, BAR_HEIGHT,
+                                combat.getHitPoints(), combat.getMaximumHitPoints(),
                                 this.statusBar.findHitPointColor(combat.getHitPoints(), combat.getMaximumHitPoints()),
                                 this.statusBar.getEmptyColor());
 

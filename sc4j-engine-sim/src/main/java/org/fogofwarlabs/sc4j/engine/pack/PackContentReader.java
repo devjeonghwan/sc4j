@@ -10,8 +10,8 @@ import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementCondition;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementCondition;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -55,11 +55,9 @@ public final class PackContentReader implements PropertyReadContext {
      * Reads the content definitions file of a pack with the engine instructions.
      *
      * @param pack   the pack
-     * @param schema the kinds and properties the file may name, and the types it may name without declaring them, usually the mod's open
-     *               content registry
+     * @param schema the kinds and properties the file may name, and the types it may name without declaring them, usually the mod's open content registry
      * @return the content
-     * @throws IOException if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a content file
-     *                     of the format or names a missing type or sprite sheet
+     * @throws IOException if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a content file of the format or names a missing type or sprite sheet
      */
     public static @NotNull PackContent read(@NotNull PackAssets pack, @NotNull ContentSchema schema) throws IOException {
         return read(pack, schema, List.of());
@@ -70,13 +68,11 @@ public final class PackContentReader implements PropertyReadContext {
      * again and creates new types.
      *
      * @param pack             the pack
-     * @param schema           the kinds and properties the file may name, and the types it may name without declaring them, usually the
-     *                         mod's open content registry
+     * @param schema           the kinds and properties the file may name, and the types it may name without declaring them, usually the mod's open content registry
      * @param instructionTypes the mod's instruction types of the animations
      * @return the content
      * @throws IllegalArgumentException if a keyword of the mod's types is used twice, by an engine type or by inline labels
-     * @throws IOException              if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a
-     *                                  content file of the format or names a missing type or sprite sheet
+     * @throws IOException              if the pack has no content definitions file or no valid namespace, or the file cannot be read, is not a content file of the format or names a missing type or sprite sheet
      */
     public static @NotNull PackContent read(@NotNull PackAssets pack, @NotNull ContentSchema schema,
                                             @NotNull List<@NotNull PackInstructionType> instructionTypes) throws IOException {
@@ -157,15 +153,15 @@ public final class PackContentReader implements PropertyReadContext {
         int format = content.getInt(FORMAT_FIELD);
 
         if (format != FORMAT) {
-            throw Exceptions.newIOException("{0}: unsupported content format {1}; this engine reads format {2}.", content.getLocation(), format,
-                                            FORMAT);
+            throw Exceptions.newIOException("{0}: unsupported content format {1}; this engine reads format {2}.", content.getLocation(),
+                                            format, FORMAT);
         }
 
         for (Object name : content.getNames()) {
             String field = String.valueOf(name);
 
-            if (field.equals(FORMAT_FIELD) || field.equals(REQUIREMENTS_FIELD) || field.equals(AnimationKind.KIND.getName()) ||
-                field.equals(AnimationSet.KIND.getName())) {
+            if (field.equals(FORMAT_FIELD) || field.equals(REQUIREMENTS_FIELD) ||
+                field.equals(AnimationKind.KIND.getName()) || field.equals(AnimationSet.KIND.getName())) {
                 continue;
             }
 

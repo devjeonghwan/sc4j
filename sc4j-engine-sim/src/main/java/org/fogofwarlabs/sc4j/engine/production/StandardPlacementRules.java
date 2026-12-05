@@ -60,8 +60,8 @@ public final class StandardPlacementRules implements PlacementRules {
     private @Nullable Unit builder;
 
     /**
-     * Creates a {@link StandardPlacementRules} instance for a game whose systems exist; it reads the game's terrain, the unit types,
-     * the movement state, the spatial index and the visibility of the game.
+     * Creates a {@link StandardPlacementRules} instance for a game whose systems exist; it reads the game's terrain, the unit types, the movement
+     * state, the spatial index and the visibility of the game.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no movement system or no spatial index
@@ -84,8 +84,9 @@ public final class StandardPlacementRules implements PlacementRules {
     }
 
     /**
-     * @return the terrain of the game whose buildable tiles buildings are placed on, or {@code null} if the game has no map and buildings
-     *         are placed anywhere free of blockers
+     * Returns the terrain of the game whose buildable tiles buildings are placed on; without a map buildings are placed anywhere free of blockers.
+     *
+     * @return the terrain, or {@code null} if the game has no map
      */
     public @Nullable GameTerrain getTerrain() {
         return this.terrain;
@@ -163,6 +164,7 @@ public final class StandardPlacementRules implements PlacementRules {
         return attachedTerrain != null ? attachedTerrain.getTileGrid() : null;
     }
 
+
     /**
      * Checks whether a site takes a building that a builder places, as a viewer knows it: the terrain under its footprint and the units on it
      * that the viewer sees, the builder only when it stays where it stands.
@@ -184,6 +186,7 @@ public final class StandardPlacementRules implements PlacementRules {
         int top = y - this.getFootprintHeight(type) / HALF;
         int right = left + this.getFootprintWidth(type) - 1;
         int bottom = top + this.getFootprintHeight(type) - 1;
+
         GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain != null && !this.isBuildable(attachedTerrain, left, top, right, bottom)) {
@@ -227,6 +230,7 @@ public final class StandardPlacementRules implements PlacementRules {
 
         int footprintLeft = x - this.getFootprintWidth(type) / HALF;
         int footprintTop = y - this.getFootprintHeight(type) / HALF;
+
         int cellLeft = Integer.MAX_VALUE;
         int cellTop = Integer.MAX_VALUE;
         int cellRight = Integer.MIN_VALUE;
@@ -257,7 +261,9 @@ public final class StandardPlacementRules implements PlacementRules {
     private @NotNull PlacementVerdict findBlockers(@Nullable Unit checkedBuilder, int left, int top, int right, int bottom, @Nullable Player viewer) {
         this.viewer  = viewer;
         this.builder = checkedBuilder;
+
         this.spatialIndex.findInRectangle(left, top, right, bottom, this.blockerFilter, this.blockers);
+
         this.viewer  = null;
         this.builder = null;
 
@@ -305,9 +311,9 @@ public final class StandardPlacementRules implements PlacementRules {
         boolean horizontal = offset == FootprintProperty.WIDTH_OFFSET;
 
         if (cells > 0 && attachedTerrain != null) {
-            GridTopology tiles = attachedTerrain.getTileGrid();
+            GridTopology grid = attachedTerrain.getTileGrid();
 
-            return cells * (horizontal ? tiles.getCellWidth() : tiles.getCellHeight());
+            return cells * (horizontal ? grid.getCellWidth() : grid.getCellHeight());
         }
 
         IntColumn shapes = this.unitTypes.getColumn(UnitProperties.COLLISION);

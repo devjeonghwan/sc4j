@@ -53,8 +53,10 @@ public final class FrozenSlotTable<T> {
      * @param slot the slot, any value
      * @return the entry, or {@code null} if the slot has none or lies outside the table
      */
+    @SuppressWarnings("unchecked")
     public @Nullable T find(int slot) {
-        return slot >= 0 && slot < this.entries.length ? this.cast(this.entries[slot]) : null;
+        // Only set stores entries, and it takes them as T.
+        return slot >= 0 && slot < this.entries.length ? (T) this.entries[slot] : null;
     }
 
     /**
@@ -82,11 +84,5 @@ public final class FrozenSlotTable<T> {
      */
     public void freeze() {
         this.frozen = true;
-    }
-
-    @SuppressWarnings("unchecked")
-    private @Nullable T cast(@Nullable Object entry) {
-        // Only set stores entries, and it takes them as T.
-        return (T) entry;
     }
 }

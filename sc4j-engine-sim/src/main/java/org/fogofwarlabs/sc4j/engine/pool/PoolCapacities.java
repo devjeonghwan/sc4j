@@ -8,9 +8,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Holds the values of the pool capacities of a game ({@link PoolCapacityKey}), in the order they were first set. A pool capacity that is
- * not set is
- * {@code 0}. Instances are immutable.
+ * Holds the values of the pool capacities of a game ({@link PoolCapacityKey}), in the order they were first set. A pool capacity that is not set
+ * is {@code 0}. Instances are immutable.
  */
 public final class PoolCapacities {
     /**

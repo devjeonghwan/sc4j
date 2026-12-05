@@ -70,6 +70,7 @@ public final class DamageHit {
         this.damage = damage;
     }
 
+
     /**
      * Sets the hit.
      *

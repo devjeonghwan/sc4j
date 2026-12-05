@@ -117,14 +117,13 @@ public final class PointerClip {
 
     /**
      * Converts the clip to whole window coordinates: each edge scaled from the framebuffer to the window, rounded and kept inside the content
-     * area.
+     * area. The bounds are indexed by {@link #LEFT_INDEX}, {@link #TOP_INDEX}, {@link #RIGHT_INDEX} and {@link #BOTTOM_INDEX}.
      *
      * @param windowWidth       the content area's width in window coordinates
      * @param windowHeight      the content area's height in window coordinates
      * @param framebufferWidth  the framebuffer's width in pixels
      * @param framebufferHeight the framebuffer's height in pixels
-     * @return {@code {left, top, right, bottom}} (the {@code *_INDEX} indexes, exclusive right and bottom), or {@code null} if the clip holds no
-     *         whole window coordinate
+     * @return {@code {left, top, right, bottom}} with exclusive right and bottom, or {@code null} if the clip holds no whole window coordinate
      */
     public int @Nullable [] toWindowBounds(int windowWidth, int windowHeight, int framebufferWidth, int framebufferHeight) {
         int[] bounds = {toWindow(this.left, windowWidth, framebufferWidth), toWindow(this.top, windowHeight, framebufferHeight),

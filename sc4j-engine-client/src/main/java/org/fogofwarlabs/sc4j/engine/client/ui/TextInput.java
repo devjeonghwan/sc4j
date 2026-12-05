@@ -24,6 +24,7 @@ public class TextInput extends TextWidget {
     public static final @NotNull StyleKey<WidgetSkin<TextInput>> SKIN = StyleKey.of("text-input-skin", TextInput::drawPlain);
 
     private static final int FIRST_PRINTABLE = 0x20;
+
     private static final float TEXT_INSET = 3;
     private static final float CURSOR_WIDTH = 1;
     private static final float UNDERLINE_HEIGHT = 1;
@@ -49,8 +50,8 @@ public class TextInput extends TextWidget {
         if (composition != null) {
             float compositionLeft = x + inset + font.measure(text.substring(0, cursor));
 
-            canvas.fillRectangle(compositionLeft, textTop + font.getLineHeight() - UNDERLINE_HEIGHT, font.measure(composition.getText()),
-                                 UNDERLINE_HEIGHT, color);
+            canvas.fillRectangle(compositionLeft, textTop + font.getLineHeight() - UNDERLINE_HEIGHT,
+                                 font.measure(composition.getText()), UNDERLINE_HEIGHT, color);
         }
 
         if (input.isFocused()) {
@@ -207,8 +208,7 @@ public class TextInput extends TextWidget {
      * The composition shows at the cursor under the rules of typing ({@link TextEditModel#compose}); a refused one is not shown.
      *
      * @param composition the composition; an empty text ends it
-     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it (the client cancels a
-     *         composition nothing shows)
+     * @return {@code true} if the widget shows or ended the composition, {@code false} to let the layer handle it (the client cancels a composition nothing shows)
      */
     @Override
     public boolean handleCompositionChanged(@NotNull TextComposition composition) {

@@ -28,8 +28,7 @@ import java.util.List;
  * Determinism contract: what the inputs hand over at a tick depends only on the replay.
  */
 public final class ReplayInputs implements PlaybackInputs {
-    private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input, @NotNull Player player,
-                                   @NotNull CommandSink sink) throws IOException {
+    private static <C> void submit(@NotNull CommandType<C> type, @NotNull CommandInput input, @NotNull Player player, @NotNull CommandSink sink) throws IOException {
         sink.submit(player, type, type.read(input));
     }
 
@@ -39,6 +38,7 @@ public final class ReplayInputs implements PlaybackInputs {
     private final @Nullable CheckpointMismatchListener listener;
 
     private final @NotNull CommandInput input;
+
     private int tick;
     private int comparedTicks;
     private int nextCommand;
@@ -56,7 +56,8 @@ public final class ReplayInputs implements PlaybackInputs {
         this.checkpoints = replay.getCheckpoints();
         this.listener    = listener;
 
-        this.input          = new CommandInput();
+        this.input = new CommandInput();
+
         this.tick           = 0;
         this.comparedTicks  = replay.getStartTick();
         this.nextCommand    = 0;
@@ -67,8 +68,7 @@ public final class ReplayInputs implements PlaybackInputs {
     }
 
     /**
-     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without
-     *         checkpoints
+     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without checkpoints
      */
     @Override
     public int getMismatchCount() {

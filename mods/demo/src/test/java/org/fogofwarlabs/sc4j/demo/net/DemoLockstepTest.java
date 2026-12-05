@@ -74,12 +74,15 @@ import java.util.function.BooleanSupplier;
 final class DemoLockstepTest {
     private static final long SEED = 20261108L;
     private static final int CHECKPOINT_INTERVAL = 100;
+
     private static final int ORDER_TICK = 240;
     private static final int PERSON_COUNT = 2;
     private static final long NOT_RUN = -1L;
+
     private static final long WAIT_SECONDS = 120L;
     private static final long LINK_MILLIS = 60_000L;
     private static final long LINK_STEP_MILLIS = 100L;
+
     private static final int QUEUE_TRAIN_TICK = 120;
     private static final int QUEUE_CANCEL_TICK = 140;
     private static final int QUEUE_GAME_TICKS = 400;
@@ -88,6 +91,7 @@ final class DemoLockstepTest {
      * The commands each person submits in the queue game: one training and one cancel.
      */
     private static final int QUEUE_COMMANDS_PER_PERSON = 2;
+
     private static final @NotNull String @NotNull [] TOWN_HALLS = {"hearthstead", "ember-lodge"};
     private static final @NotNull String @NotNull [] WORKERS = {"tiller", "grubber"};
 
@@ -200,8 +204,10 @@ final class DemoLockstepTest {
                 IssueOrderCommand command = this.scoutOrders[slot];
                 Unit scout = command == null ? null : this.game.getPool(Unit.KIND).resolve(command.getUnit());
 
-                if (this.scoutTicks[slot] == NOT_RUN && scout != null && this.game.getSystem(OrderSystem.KEY).getOrderType(scout) == orders.getMove() &&
-                    this.game.getSystem(OrderSystem.KEY).getOrderTargetX(scout) == command.getTargetX() && this.game.getSystem(OrderSystem.KEY).getOrderTargetY(scout) == command.getTargetY()) {
+                if (this.scoutTicks[slot] == NOT_RUN && scout != null &&
+                    this.game.getSystem(OrderSystem.KEY).getOrderType(scout) == orders.getMove() &&
+                    this.game.getSystem(OrderSystem.KEY).getOrderTargetX(scout) == command.getTargetX() &&
+                    this.game.getSystem(OrderSystem.KEY).getOrderTargetY(scout) == command.getTargetY()) {
                     this.scoutTicks[slot] = this.game.getClock().getGameTime();
                 }
             }
@@ -279,8 +285,8 @@ final class DemoLockstepTest {
      * Asserts that each person's scout order ran on both machines at the same tick within the turn latency after it was submitted, and
      * that the game leaves the same game without the orders exactly at the first of those ticks.
      */
-    private static void assertOrdersChangeTheGame(@NotNull DemoGameScenario scenario, @NotNull GameSetup setup, @NotNull Machine first,
-                                                  @NotNull Machine second) {
+    private static void assertOrdersChangeTheGame(@NotNull DemoGameScenario scenario, @NotNull GameSetup setup,
+                                                  @NotNull Machine first, @NotNull Machine second) {
         TurnSchedule schedule = DemoNetworkSettings.ANY_PORTS.getSchedule();
         long latestTick = ORDER_TICK + (long) schedule.getTicksPerTurn() * (schedule.getLatencyTurns() + 1);
         List<Long> withoutOrders = scenario.play(setup, List.of(), null).getTickHashes();
@@ -290,6 +296,7 @@ final class DemoLockstepTest {
 
         for (long tick : first.scoutTicks) {
             Assertions.assertTrue(tick > ORDER_TICK && tick <= latestTick, "a scout order ran at tick " + tick);
+
             firstOrderTick = Math.min(firstOrderTick, tick);
         }
 
@@ -323,8 +330,8 @@ final class DemoLockstepTest {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
                 LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
-                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
-                                                               null);
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
+                                                               null, null);
                 GameSession session = SessionFactory.createNetwork(lockstep, scenario.getContent().getOrders().getCommands(),
                                                                    peerPlayers.get(peer.getNumber()));
                 GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
@@ -362,8 +369,8 @@ final class DemoLockstepTest {
                 Game game = games.createGame(setup);
                 List<Player> peerPlayers = List.of(game.getPlayer(DemoGames.FIRST_SLOT), game.getPlayer(DemoGames.SECOND_SLOT));
                 LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(),
-                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(), null,
-                                                               null);
+                                                               SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
+                                                               null, null);
                 GameSession session = SessionFactory.createNetwork(lockstep, content.getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
                 GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
@@ -392,11 +399,13 @@ final class DemoLockstepTest {
                 for (int slot = 0; slot < PERSON_COUNT; slot++) {
                     Player player = machine.game.getPlayer(slot);
                     Unit hall = DemoGameScenario.findUnit(machine.game, player, TOWN_HALLS[slot]);
-                    int workers = machine.game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, content.requireUnitType(WORKERS[slot]));
+                    int workers = machine.game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player,
+                                                                                              content.requireUnitType(WORKERS[slot]));
 
                     Assertions.assertNotNull(hall);
                     Assertions.assertEquals(0, machine.game.getSystem(ProductionSystem.KEY).getQueueLength(hall), "the queue is empty");
-                    Assertions.assertEquals(DemoRules.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()), "the gold is back");
+                    Assertions.assertEquals(DemoRules.START_GOLD, machine.game.getSystem(EconomySystem.KEY).getAmount(player, content.getGold()),
+                                            "the gold is back");
                     Assertions.assertEquals(START_WORKERS, workers, "no worker is made");
                 }
             }
@@ -432,6 +441,7 @@ final class DemoLockstepTest {
 
                     return local != null && local.getMapState() == LobbyMapState.PRESENT;
                 }, poll);
+
                 joiner.getLobby().request(RoomChange.faction(requireSlot(joiner, DemoGames.SECOND_SLOT), scenario.getContent().getCindermaw()));
                 joiner.getLobby().request(RoomChange.ready(true));
                 host.getLobby().request(RoomChange.faction(requireSlot(host, DemoGames.FIRST_SLOT), scenario.getContent().getDawnhold()));
@@ -475,7 +485,8 @@ final class DemoLockstepTest {
      */
     private static @NotNull BeaconLinkClient openLinkClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
                                                             @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
+        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
+                                                  link.openNat(type).openEndpoint());
 
         link.await(() -> client.getObservedAddress() != null, "the client registers");
 
@@ -539,6 +550,7 @@ final class DemoLockstepTest {
                                                                    "joiner " + rooms.size(), "", format, lobbyClock);
 
                 rooms.add(joiner);
+
                 link.advanceUntil(() -> {
                     RoomMember local = joiner.getLobby().getLocalMember();
 
@@ -560,8 +572,9 @@ final class DemoLockstepTest {
 
             List<NetworkGameStart<LinkParticipant>> starts = new ArrayList<>(List.of(host.start(ControllerKind.COMPUTER, SEED)));
 
-            link.advanceUntil(() -> rooms.stream().allMatch(room -> room.getLobby().getLobbyState() == LobbyState.STARTED), LINK_MILLIS,
-                              LINK_STEP_MILLIS, "the start reaches every member");
+            link.advanceUntil(() -> rooms.stream().allMatch(room -> room.getLobby().getLobbyState() == LobbyState.STARTED),
+                              LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches every member");
+
             link.removePollAction(pollRooms);
 
             for (DemoLobby<LinkParticipant> joiner : rooms.subList(1, rooms.size())) {

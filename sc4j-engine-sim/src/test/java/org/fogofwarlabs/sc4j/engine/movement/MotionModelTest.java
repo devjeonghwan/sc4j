@@ -25,14 +25,41 @@ import org.junit.jupiter.api.Test;
 final class MotionModelTest {
     private static final int DIRECTION_COUNT = 64;
     private static final int QUARTER_TURN = DIRECTION_COUNT / 4;
+
     private static final int TOP_SPEED = 512;
     private static final int ACCELERATION = 128;
     private static final int TURN_RATE = DIRECTION_COUNT;
+
     private static final int FRAME_LIMIT = 400;
     private static final int FAR_POSITION = 1_000_000;
     private static final int TRAVEL = 100;
     private static final int ARRIVAL_SPEED = 3 * ACCELERATION;
     private static final int PROJECTILE_CAPACITY = 2;
+
+    /**
+     * Reads the motion profile values of a projectile from the test constants: no stopping distance of its own and no accelerating turn.
+     */
+    private static final @NotNull MotionProfileSource PROPERTIES = new MotionProfileSource() {
+        @Override
+        public int getTopSpeed(@NotNull MotionState motion, @NotNull Entity object) {
+            return TOP_SPEED;
+        }
+
+        @Override
+        public int getAcceleration(@NotNull MotionState motion, @NotNull Entity object) {
+            return ACCELERATION;
+        }
+
+        @Override
+        public int getStoppingDistance(@NotNull MotionState motion, @NotNull Entity object) {
+            return TOP_SPEED * TOP_SPEED / (2 * ACCELERATION);
+        }
+
+        @Override
+        public boolean isAcceleratingTurn(@NotNull MotionState motion, @NotNull Entity object) {
+            return false;
+        }
+    };
 
     /**
      * Owns the projectile pool of the test game: declares the motion columns of the projectiles and allocates the moved objects.
@@ -85,31 +112,6 @@ final class MotionModelTest {
             return object;
         }
     }
-
-    /**
-     * Reads the motion profile values of a projectile from the test constants: no stopping distance of its own and no accelerating turn.
-     */
-    private static final @NotNull MotionProfileSource PROPERTIES = new MotionProfileSource() {
-        @Override
-        public int getTopSpeed(@NotNull MotionState motion, @NotNull Entity object) {
-            return TOP_SPEED;
-        }
-
-        @Override
-        public int getAcceleration(@NotNull MotionState motion, @NotNull Entity object) {
-            return ACCELERATION;
-        }
-
-        @Override
-        public int getStoppingDistance(@NotNull MotionState motion, @NotNull Entity object) {
-            return TOP_SPEED * TOP_SPEED / (2 * ACCELERATION);
-        }
-
-        @Override
-        public boolean isAcceleratingTurn(@NotNull MotionState motion, @NotNull Entity object) {
-            return false;
-        }
-    };
 
     @Test
     void directions_follow_the_direction_count() {

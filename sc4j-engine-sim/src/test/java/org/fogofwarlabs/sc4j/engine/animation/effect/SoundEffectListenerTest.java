@@ -90,6 +90,42 @@ final class SoundEffectListenerTest {
         }
     }
 
+    private static @NotNull Game createOwnInterpreterGame(@NotNull Unit source) {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(SoundEffects.KEY, context -> new StandardSoundEffects())
+                                                                .addTickPhase(new OwnInterpreter(source))
+                                                                .build();
+
+        return Game.create(definition, createSetup());
+    }
+
+    private static @NotNull GameSetup createSetup() {
+        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null)).build();
+    }
+
+    private static @NotNull AnimationSystem createAnimationSystem(@NotNull SoundEffects sounds) {
+        return new StandardAnimationSystem.Builder().setServices(new AnimationServices.Builder().add(SoundEffects.class, sounds).build()).build();
+    }
+
+    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds, @NotNull PhaseSchedule schedule) {
+        return createScenario(sounds, List.of(new PlaySound(CLICK), new Wait(WAIT_TICKS), End.INSTANCE), schedule);
+    }
+
+    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds,
+                                                             @NotNull List<@NotNull AnimationInstruction> instructions,
+                                                             @NotNull PhaseSchedule schedule) {
+        AnimationProgram program = AnimationScenario.createProgram(instructions);
+        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, sounds).build();
+        StandardAnimationSystem.Builder animations = new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+                                                                                          .setServices(services)
+                                                                                          .setCallStackCapacity(CALL_STACK_CAPACITY);
+
+        return new AnimationScenario(program, animations, schedule);
+    }
+
+    private static @NotNull String describe(@NotNull SoundEffect effect) {
+        return effect.getSound().getId().getName() + " " + effect.getX() + " " + effect.getY();
+    }
+
     @Test
     void on_tick_should_submit_each_sound_once_when_a_restore_runs_the_tick_again() throws IOException {
         StandardSoundEffects sounds = new StandardSoundEffects();
@@ -287,41 +323,5 @@ final class SoundEffectListenerTest {
 
         Assertions.assertEquals(1, journal.play(), "presenting resumes without the sounds of the earlier ticks");
         Assertions.assertEquals(List.of("click " + MOVED_X + " " + UNIT_Y), played);
-    }
-
-    private static @NotNull Game createOwnInterpreterGame(@NotNull Unit source) {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(SoundEffects.KEY, context -> new StandardSoundEffects())
-                                                                .addTickPhase(new OwnInterpreter(source))
-                                                                .build();
-
-        return Game.create(definition, createSetup());
-    }
-
-    private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null)).build();
-    }
-
-    private static @NotNull AnimationSystem createAnimationSystem(@NotNull SoundEffects sounds) {
-        return new StandardAnimationSystem.Builder().setServices(new AnimationServices.Builder().add(SoundEffects.class, sounds).build()).build();
-    }
-
-    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds, @NotNull PhaseSchedule schedule) {
-        return createScenario(sounds, List.of(new PlaySound(CLICK), new Wait(WAIT_TICKS), End.INSTANCE), schedule);
-    }
-
-    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds,
-                                                             @NotNull List<@NotNull AnimationInstruction> instructions,
-                                                             @NotNull PhaseSchedule schedule) {
-        AnimationProgram program = AnimationScenario.createProgram(instructions);
-        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, sounds).build();
-        StandardAnimationSystem.Builder animations = new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
-                                                                                          .setServices(services)
-                                                                                          .setCallStackCapacity(CALL_STACK_CAPACITY);
-
-        return new AnimationScenario(program, animations, schedule);
-    }
-
-    private static @NotNull String describe(@NotNull SoundEffect effect) {
-        return effect.getSound().getId().getName() + " " + effect.getX() + " " + effect.getY();
     }
 }

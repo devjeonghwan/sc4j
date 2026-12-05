@@ -49,6 +49,7 @@ public final class DemoClient implements AutoCloseable {
      * The id of the pack font of the demo's texts; the pack also has its detail face at twice the size ({@code body-2x}) for scaled displays.
      */
     public static final @NotNull String FONT = "body";
+
     /**
      * The music of the menus: the pack ids of its pieces.
      */
@@ -57,12 +58,15 @@ public final class DemoClient implements AutoCloseable {
      * The music of a game and a replay, the pieces in turn.
      */
     public static final @NotNull List<@NotNull ResourceKey> GAME_MUSIC = List.of(ResourceKey.of("music-ford"), ResourceKey.of("music-ridge"));
+
     /**
      * The team colours by colour index, packed {@code 0xRRGGBB}: the first player's blue, the second player's red and the neutral grey.
      */
     private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0xC8C8C8);
+
     private static final char WORD_SEPARATOR = '-';
     private static final @NotNull String SLOT_PREFIX = "Player ";
+
     /**
      * The folder of the dialog files among the pack's files: dialog {@code id} is the file {@code dialogs/id}.
      */

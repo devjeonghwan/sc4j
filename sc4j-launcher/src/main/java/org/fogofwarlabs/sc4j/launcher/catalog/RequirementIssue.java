@@ -16,6 +16,7 @@ public final class RequirementIssue implements ModIssue {
     private static final @NotNull String MISSING_KEY = "issue.requires.missing";
     private static final @NotNull String DUPLICATE_KEY = "issue.requires.duplicate";
     private static final @NotNull String VERSION_KEY = "issue.requires.version";
+
     private static final @NotNull String MISSING_DETAIL_FORMAT = "requires.missing: {0} {1} is not installed";
     private static final @NotNull String DUPLICATE_DETAIL_FORMAT = "requires.duplicate: {0} is installed more than once";
     private static final @NotNull String VERSION_DETAIL_FORMAT = "requires.version: {0} {1} is required, {2} is installed";

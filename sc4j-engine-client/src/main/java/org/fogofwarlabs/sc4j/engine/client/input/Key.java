@@ -551,7 +551,7 @@ public enum Key {
     }
 
     /**
-     * Returns the letter of a letter key.
+     * Returns the letter index of a letter key.
      *
      * @return the index of the letter from {@code 0} ({@link #A}) to {@code 25} ({@link #Z}), or {@code -1} if the key is no letter key
      */
@@ -590,8 +590,7 @@ public enum Key {
      * Returns the character the key types on a US layout without modifiers: the key character of a key event that names no layout of its own
      * ({@link InputEvent#createKey(InputEvent.Type, Key, int)}).
      *
-     * @return the Unicode code point, for example {@code a} for {@link #A} and {@code 1} for {@link #DIGIT_1} and {@link #KEYPAD_1}, or
-     *         {@code 0} if the key types no character
+     * @return the Unicode code point ({@code a} for {@link #A}, {@code 1} for {@link #DIGIT_1} and {@link #KEYPAD_1}), or {@code 0} if the key types none
      */
     public int getDefaultCharacter() {
         int letter = this.getLetterIndex();

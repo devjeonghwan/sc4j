@@ -394,6 +394,7 @@ final class LauncherWindowTest {
         InstallLayout install = InstallLayout.of(directory);
 
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
             LauncherWindow window = createWindow(stage, install, account -> LauncherSession.open(install, account, VERSION, Platform::runLater),
@@ -425,6 +426,7 @@ final class LauncherWindowTest {
         try (LauncherSessionScenario scenario = new LauncherSessionScenario(directory.resolve("node"))) {
             scenario.writeNodeList(install);
             new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
             LauncherFxScenario.run(() -> {
                 Stage stage = new Stage();
                 LauncherWindow window = createWindow(stage, install, account -> {
@@ -523,7 +525,9 @@ final class LauncherWindowTest {
 
                 window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
                 LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
+
                 Assertions.assertTrue(findNavigation(layRoot(stage), texts.get("nav.chat")).isSelected(), "logging in shows the chat");
+
                 findNavigation(layRoot(stage), texts.get("nav.mods")).fire();
 
                 Parent root = layRoot(stage);
@@ -567,6 +571,7 @@ final class LauncherWindowTest {
         session.setFriends(List.of(new FriendView(createCode(2), "Kerrigan#a1b2c3", FriendState.IN_LAUNCHER, null, "", 1, false),
                                    new FriendView(createCode(3), "Zeratul#d4e5f6", FriendState.IN_LAUNCHER, null, "", 1, false)));
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
             LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);
@@ -599,6 +604,7 @@ final class LauncherWindowTest {
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(language));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
             LauncherWindow window = createWindow(stage, install, account -> session, sounds::incrementAndGet);
@@ -657,6 +663,7 @@ final class LauncherWindowTest {
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
             LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);
@@ -702,6 +709,7 @@ final class LauncherWindowTest {
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
             LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);
@@ -753,6 +761,7 @@ final class LauncherWindowTest {
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         settingsFile.write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
             LauncherWindow window = createWindow(stage, install, account -> session, sounds::incrementAndGet);
@@ -792,6 +801,7 @@ final class LauncherWindowTest {
 
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         settingsFile.write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
+
         LauncherFxScenario.run(() -> {
             Stage stage = new Stage();
             LauncherWindow window = createWindow(stage, install, account -> session, NO_SOUND);

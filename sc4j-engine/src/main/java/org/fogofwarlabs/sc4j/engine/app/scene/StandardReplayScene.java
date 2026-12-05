@@ -200,6 +200,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
 
         if (this.restarted) {
             this.restarted = false;
+
             this.showGame(playing, true);
         }
 
@@ -228,6 +229,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
         }
 
         this.viewedPlayer = (this.viewedPlayer + 1) % this.players.size();
+
         this.showViewedPlayer();
     }
 

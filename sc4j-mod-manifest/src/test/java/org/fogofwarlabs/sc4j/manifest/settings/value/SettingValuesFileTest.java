@@ -35,6 +35,7 @@ final class SettingValuesFileTest {
                                                                                       new StringSetting("map", LABEL, null, false, null, null, null),
                                                                                       0, 2);
     private static final @NotNull SettingsSchema OPTIONS = SettingsSchema.of(List.of(QUALITY, SENSITIVITY, HOTKEYS, RECENT_MAPS));
+
     private static final @NotNull String SCHEMA = """
                                                   [
                                                     {"key": "folder", "type": "directory", "required": true, "label": {"en": "Folder"}},
@@ -102,7 +103,6 @@ final class SettingValuesFileTest {
         Assertions.assertTrue(exception.getResult().hasProblem(ProblemCode.VALUE_REQUIRED));
 
         SettingValues values = SettingValues.resolve(schema, Map.of("folder", directory.toString()));
-
         SettingKey<Boolean> music = SettingKey.of("music", Boolean.class);
         SettingKey<Integer> speed = SettingKey.of("speed", Integer.class);
 
@@ -161,6 +161,7 @@ final class SettingValuesFileTest {
         values.set(SENSITIVITY.getKey(), 2.5);
         values.set(HOTKEYS.getKey(), bindings);
         values.set(RECENT_MAPS.getKey(), List.of("Ford", "Plains"));
+
         file.write(values.toSavedValues());
 
         SettingValues read = SettingValues.resolve(OPTIONS, file.read());
@@ -179,7 +180,8 @@ final class SettingValuesFileTest {
         SettingValues values = SettingValues.ofDefaults(OPTIONS);
         KeyStroke save = KeyStroke.of("S", KeyStroke.CONTROL);
         KeyBindings twice = KeyBindings.EMPTY.withBinding("save", save).withBinding("scrollLeft", save);
-        EnumSetting<Quality> lowOrHigh = new EnumSetting<>("quality", LABEL, null, false, null, null, Quality.class, List.of(Quality.LOW, Quality.HIGH));
+        EnumSetting<Quality> lowOrHigh = new EnumSetting<>("quality", LABEL, null, false, null, null,
+                                                           Quality.class, List.of(Quality.LOW, Quality.HIGH));
         ValidationResult.Builder problems = new ValidationResult.Builder();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> values.set(SENSITIVITY.getKey(), 5.0));
@@ -212,6 +214,7 @@ final class SettingValuesFileTest {
                                                 .withBinding("tank.siege", KeyStroke.ofCharacter('o', KeyStroke.SHIFT));
 
         values.set(cards.getKey(), bindings);
+
         file.write(values.toSavedValues());
 
         SettingValues read = SettingValues.resolve(schema, file.read());

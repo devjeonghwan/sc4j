@@ -49,8 +49,7 @@ public final class LauncherUpdates {
      * @param repository     the update repository
      * @param runningVersion the running launcher's version, or {@code null} when it is not a semantic version
      * @return the newer release, or {@code null} when the running launcher is up to date
-     * @throws ReleaseException if the release cannot be read, its tag is not a version, or it lacks the package of this platform or the package's
-     *                          checksum file
+     * @throws ReleaseException if the release cannot be read, its tag is not a version, or it lacks the package of this platform or the package's checksum file
      */
     static @Nullable LauncherRelease look(@NotNull LauncherUpdater updater, @NotNull LauncherReleaseService releaseService,
                                           @NotNull ReleaseRepository repository, @Nullable SemanticVersion runningVersion) throws ReleaseException {
@@ -152,6 +151,7 @@ public final class LauncherUpdates {
         LauncherUpdater updater = this.services.getLauncherUpdater();
 
         this.failure = updater.takeFailure();
+
         updater.cleanUp();
     }
 
@@ -178,6 +178,7 @@ public final class LauncherUpdates {
         if (repository == null) {
             this.problem = ReleaseProblem.INVALID_REPOSITORY;
             this.current = false;
+
             this.controller.getListener().onUpdateStatusChanged();
 
             return;
@@ -192,6 +193,7 @@ public final class LauncherUpdates {
         SemanticVersion runningVersion = SemanticVersion.parseTag(this.services.getVersion());
 
         this.checking = true;
+
         this.controller.getListener().onUpdateStatusChanged();
         releaseService.startLook();
 
@@ -253,6 +255,7 @@ public final class LauncherUpdates {
         }
 
         this.offeredVersion = found.getVersion();
+
         this.controller.getListener().onLauncherUpdateOpened(found);
     }
 

@@ -34,9 +34,11 @@ final class ProjectileLandingTest {
     private static final int SPLASH_PERCENT = 100;
     private static final int HIT_POINTS = 50;
     private static final int DAMAGE = 10;
+
     private static final int FRAME_LIMIT = 200;
     private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
     private static final int MOUNT_COUNT = 1;
+
     private static final @NotNull SplashProfile SPLASH = new SplashProfile.Builder().addRing(SPLASH_RADIUS, SPLASH_PERCENT).build();
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
@@ -87,9 +89,9 @@ final class ProjectileLandingTest {
         Assertions.assertEquals(0, projectiles.getActiveCount());
     }
 
-    private @NotNull Unit createUnit(@NotNull Game game, int player, int x, int y) {
-        UnitType type = player == 0 ? this.slinger : this.target;
-        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, x, y);
+    private @NotNull Unit createUnit(@NotNull Game game, int playerIndex, int x, int y) {
+        UnitType type = playerIndex == 0 ? this.slinger : this.target;
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(playerIndex), type, x, y);
 
         Assertions.assertNotNull(unit);
 

@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.demo.content;
 
-import org.fogofwarlabs.sc4j.engine.animation.*;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.PlaySound;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
@@ -40,8 +43,8 @@ import java.util.stream.Stream;
  */
 final class DemoContentTest {
     private static final @NotNull List<@NotNull String> UNITS = List.of("tiller", "pikeward", "longeye", "grubber", "cleaver", "stonehurler");
-    private static final @NotNull List<@NotNull String> BUILDINGS = List.of("hearthstead", "larder", "muster-yard", "ember-lodge", "smokehouse",
-                                                                            "brawl-pit");
+    private static final @NotNull List<@NotNull String> BUILDINGS = List.of("hearthstead", "larder", "muster-yard",
+                                                                            "ember-lodge", "smokehouse", "brawl-pit");
     private static final @NotNull List<@NotNull String> OTHERS = List.of("gold-mine", "arrow", "hurled-stone", "spark", "dust");
     private static final @NotNull List<@NotNull String> SHEETS = Stream.of(UNITS, BUILDINGS, OTHERS).flatMap(List::stream).toList();
     private static final @NotNull String DETAIL_SUFFIX = "-2x";
@@ -50,10 +53,12 @@ final class DemoContentTest {
             "building", List.of("construct", "idle", "death"),
             "other", List.of("idle")
     );
-    private static final @NotNull List<@NotNull String> SOUNDS = List.of("attack", "hit", "death", "construction-done", "unit-ready",
-                                                                         "under-attack", "click", "refused", "select", "select-building",
-                                                                         "hover", "open");
+
+    private static final @NotNull List<@NotNull String> SOUNDS = List.of("attack", "hit", "death",
+                                                                         "construction-done", "unit-ready", "under-attack",
+                                                                         "click", "refused", "select", "select-building", "hover", "open");
     private static final @NotNull List<@NotNull String> MUSIC = List.of("music-hearth", "music-ford", "music-ridge");
+
     /**
      * The shortest piece of music in seconds.
      */
@@ -65,20 +70,22 @@ final class DemoContentTest {
      * The root mean square level a piece of music reaches at least, as a part of the largest sample.
      */
     private static final int MUSIC_LOUDNESS_PARTS = 10;
+
     private static final int FACINGS = 8;
     private static final int UNIT_FRAMES = 8;
     private static final int BUILDING_FRAMES = 5;
     private static final int CONSTRUCT_STAGES = 3;
+
     private static final int FIRST_PRINTABLE = 0x20;
     private static final int LAST_PRINTABLE = 0x7E;
     private static final int LINE_HEIGHT = 20;
+
     private static final int ALPHA_SHIFT = 24;
 
     @Test
     void pack_reads_every_sprite_sheet_with_its_frame_grid_and_layers() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
             PackAssets pack = content.getPack();
-
             List<ResourceKey> keys = pack.getKeys(ResourceTypes.SPRITE_SHEET);
 
             Assertions.assertEquals(SHEETS.size() * 2, keys.size(), "every sheet has a detail sheet");
@@ -201,7 +208,6 @@ final class DemoContentTest {
     void pack_decodes_every_sound_effect() throws IOException {
         try (DemoContent content = DemoContent.open(DemoContentTest.class.getClassLoader())) {
             PackAssets pack = content.getPack();
-
             List<ResourceKey> keys = new ArrayList<>();
 
             for (String id : SOUNDS) {

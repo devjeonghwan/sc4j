@@ -19,6 +19,7 @@ final class WorldViewTest {
     private static final float CAMERA_X = 96;
     private static final float CAMERA_Y = 64;
     private static final float ZOOM = 2;
+
     private static final long FRAME_MILLISECONDS = 16;
     private static final int INTERFACE_TICKS = 2;
 
@@ -54,6 +55,7 @@ final class WorldViewTest {
                                                frame -> drawn.add("fog")));
 
         viewport.set(WIDTH, HEIGHT, CAMERA_X, CAMERA_Y, ZOOM);
+
         view.draw(viewport);
 
         Assertions.assertEquals(List.of("terrain 640", "sprites 2.0", "fog"), drawn);

@@ -22,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -162,8 +163,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return the recorder of this machine's game ({@link NetworkGameFactory#createRecorder}), or {@code null} if it records nothing or before
-     *         the start
+     * @return the recorder of this machine's game ({@link NetworkGameFactory#createRecorder}), or {@code null} if it records nothing or before the start
      */
     public @Nullable TickRecorder getRecorder() {
         return this.recorder;
@@ -263,7 +263,7 @@ public final class NetworkGame<A> implements Closeable {
      * work.
      *
      * @return {@code true} if the tick ran, {@code false} before the start, while a turn is missing or after this machine left
-     * @throws java.io.UncheckedIOException if the network fails
+     * @throws UncheckedIOException if the network fails
      */
     public boolean runTick() {
         GameSession current = this.session;
@@ -281,7 +281,7 @@ public final class NetworkGame<A> implements Closeable {
      * Brings the game up to date without running a new tick ({@link NetworkSession#update}): first carries out the network's work.
      *
      * @return {@code true} if every tick that ran is final ({@link NetworkSession#isSettled()}), {@code false} otherwise or before the start
-     * @throws java.io.UncheckedIOException if the network fails
+     * @throws UncheckedIOException if the network fails
      */
     public boolean update() {
         NetworkSession current = this.networkSession;
@@ -310,8 +310,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return {@code true} if this machine left and every other machine acknowledged it, or the others dropped this machine, {@code false}
-     *         otherwise
+     * @return {@code true} if this machine left and every other machine acknowledged it, or the others dropped this machine, {@code false} otherwise
      */
     public boolean isDepartureComplete() {
         NetworkTransport current = this.transport;
@@ -321,8 +320,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return {@code true} if this machine left and its departure is complete or the departure time ({@value #DEPARTURE_MILLIS} ms on the
-     *         game's clock) passed, {@code false} otherwise
+     * @return {@code true} if this machine left and its departure is complete or the departure time ({@value #DEPARTURE_MILLIS} ms on the game's clock) passed, {@code false} otherwise
      */
     public boolean isFinished() {
         return this.left && (this.isDepartureComplete() || this.clock.getMillis() - this.leftMillis >= DEPARTURE_MILLIS);

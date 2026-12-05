@@ -5,8 +5,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Decodes an in-memory video clip to RGBA frames: {@code width * height * 4} bytes per frame, rows top to bottom, with the clip's alpha plane
- * where it has one. {@link #readNextLoopedFrame()} loops; {@link #readNextFrame()} stops at the end. Timed playback uses
- * {@link #readFrameAt(long)} and the optional signed {@code 16}-bit audio from {@link #readAudio(long)}.
+ * where it has one. {@link #readNextLoopedFrame()} loops; {@link #readNextFrame()} stops at the end. Timed playback uses {@link #readFrameAt(long)}
+ * and the optional signed {@code 16}-bit audio from {@link #readAudio(long)}.
  * <p>
  * A {@link VideoDecoder} of the client platform opens it ({@link VideoDecoder#open}).
  */
@@ -27,8 +27,7 @@ public interface VideoStream extends AutoCloseable {
     long getFrameMilliseconds();
 
     /**
-     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or
-     *         {@code -1} if the frame has none
+     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or {@code -1} if the frame has none
      */
     long getLastFrameMilliseconds();
 

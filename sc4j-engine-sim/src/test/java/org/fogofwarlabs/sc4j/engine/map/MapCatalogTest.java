@@ -23,6 +23,7 @@ final class MapCatalogTest {
                                                          "walkDivisions": 4},
                                                 "neutralSlot": 2, "terrain": {"legend": {".": {"passable": ["sc4j:ground"]}}, "rows": ["..", ".."]}}
                                                """;
+
     private static final int DIGEST_LENGTH = 32;
 
     @Test

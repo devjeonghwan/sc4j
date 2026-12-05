@@ -63,6 +63,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
      */
     public static final @NotNull ColumnKey<IntColumn> RESEARCH_REMAINING_TIME = ColumnKey.ofInt("production.research-remaining-time", 0,
                                                                                                 ColumnReset.ON_ALLOCATE);
+
     /**
      * The smallest number of ticks a research takes.
      */

@@ -18,6 +18,7 @@ import java.util.Locale;
 final class ChatWhispers {
     private final @NotNull CommunitySession community;
     private final @NotNull Locale locale;
+
     private final @NotNull ChatPlayers players;
     private final @NotNull ChatHistory history;
 
@@ -41,8 +42,9 @@ final class ChatWhispers {
     ChatWhispers(@NotNull CommunitySession community, @NotNull Locale locale, @NotNull ChatPlayers players, @NotNull ChatHistory history) {
         this.community = community;
         this.locale    = locale;
-        this.players   = players;
-        this.history   = history;
+
+        this.players = players;
+        this.history = history;
 
         this.target      = null;
         this.replyTarget = null;

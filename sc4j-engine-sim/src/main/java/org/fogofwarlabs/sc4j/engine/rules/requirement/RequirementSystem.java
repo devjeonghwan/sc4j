@@ -34,6 +34,6 @@ public interface RequirementSystem extends GameSystem {
      * @param actor  the acting unit, which the requirement may test, or {@code null} without one
      * @return the result; {@link RequirementResult#isMet()} if the player may do it
      */
-    <T extends ContentType> @NotNull RequirementResult check(@NotNull RequirementAction<T> action, @NotNull T type, @NotNull Player player,
-                                                             @Nullable Unit actor);
+    <T extends ContentType> @NotNull RequirementResult check(@NotNull RequirementAction<T> action, @NotNull T type,
+                                                             @NotNull Player player, @Nullable Unit actor);
 }

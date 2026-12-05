@@ -83,18 +83,6 @@ public final class PackAssets implements ResourceProvider, Closeable {
     }
 
     /**
-     * Opens a pack in the resources of a class loader, such as a pack a mod ships in its own jar.
-     *
-     * @param loader the class loader whose resources hold the pack, for a mod the class loader of its classes
-     * @param root   the resource path of the pack root, without leading or trailing {@code /}
-     * @return the opened pack; the caller closes it
-     * @throws IOException if the root is invalid, or the manifest is missing or invalid
-     */
-    public static @NotNull PackAssets openResources(@NotNull ClassLoader loader, @NotNull String root) throws IOException {
-        return open(PackSource.openResources(loader, root));
-    }
-
-    /**
      * Opens a pack over its files and reads its manifest; the source is closed if the manifest cannot be read.
      *
      * @param source the pack files, which the pack closes
@@ -111,6 +99,18 @@ public final class PackAssets implements ResourceProvider, Closeable {
 
             throw exception;
         }
+    }
+
+    /**
+     * Opens a pack in the resources of a class loader, such as a pack a mod ships in its own jar.
+     *
+     * @param loader the class loader whose resources hold the pack, for a mod the class loader of its classes
+     * @param root   the resource path of the pack root, without leading or trailing {@code /}
+     * @return the opened pack; the caller closes it
+     * @throws IOException if the root is invalid, or the manifest is missing or invalid
+     */
+    public static @NotNull PackAssets openResources(@NotNull ClassLoader loader, @NotNull String root) throws IOException {
+        return open(PackSource.openResources(loader, root));
     }
 
 

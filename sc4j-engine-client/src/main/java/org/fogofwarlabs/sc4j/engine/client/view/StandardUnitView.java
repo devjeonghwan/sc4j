@@ -184,8 +184,7 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
-     * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its
-     *         footprint)
+     * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its footprint)
      */
     @Override
     public @Nullable VisualType getVisualType() {

@@ -389,6 +389,7 @@ public final class LauncherController {
      */
     public void closeNetworkWarning() {
         this.networkWarningShown = false;
+
         this.listener.onNoticesChanged();
     }
 
@@ -397,6 +398,7 @@ public final class LauncherController {
      */
     public void closeFirewallWarning() {
         this.firewallDismissed = true;
+
         this.listener.onNoticesChanged();
     }
 
@@ -426,7 +428,8 @@ public final class LauncherController {
         this.listener.onNoticesChanged();
         this.runAutomaticChecks();
 
-        this.updateCheckTimer = executor.scheduleAtFixedRate(() -> this.uiExecutor.execute(this::runAutomaticChecks), tick, tick, TimeUnit.MILLISECONDS);
+        this.updateCheckTimer = executor.scheduleAtFixedRate(() -> this.uiExecutor.execute(this::runAutomaticChecks),
+                                                             tick, tick, TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -437,6 +440,7 @@ public final class LauncherController {
 
         if (timer != null) {
             timer.cancel(false);
+
             this.updateCheckTimer = null;
         }
     }
@@ -470,6 +474,7 @@ public final class LauncherController {
      */
     public void changeLanguage(@Nullable UiLanguage language) {
         this.texts = LauncherTexts.of(UiLanguage.select(language, Locale.getDefault()));
+
         this.changeSettings(this.settings.withLanguage(language));
         this.mods.refresh();
     }
@@ -568,6 +573,7 @@ public final class LauncherController {
 
         try {
             this.services.getSettingsFile().write(this.settings);
+
             this.settingsProblem = null;
         } catch (IOException exception) {
             this.settingsProblem = exception.getMessage();

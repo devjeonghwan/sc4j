@@ -106,9 +106,9 @@ public final class LauncherMain {
     }
 
     /**
-     * Prints the mod list of an install: one line per jar with its status, id and file, followed by the reasons of a
-     * warning or an error. An empty directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}), and
-     * the settings are checked for the launcher's display language ({@link #findDisplayLocale}).
+     * Prints the mod list of an install: one line per jar with its status, id and file, followed by the reasons of a warning or an error. An empty
+     * directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}), and the settings are checked for the
+     * launcher's display language ({@link #findDisplayLocale}).
      *
      * @param install the install
      * @param output  receives the lines
@@ -160,7 +160,9 @@ public final class LauncherMain {
         return UiLanguage.select(settings.getLanguage(), Locale.getDefault()).getLocale();
     }
 
-    // SC4J.exe starts the JVM directly, so no start script has made its temporary folder.
+    /**
+     * Creates the JVM's temporary folder, which no start script creates when SC4J.exe starts the JVM directly; a failure is ignored.
+     */
     private static void createTemporaryDirectory() {
         try {
             Files.createDirectories(Path.of(System.getProperty(TEMPORARY_DIRECTORY_PROPERTY)));

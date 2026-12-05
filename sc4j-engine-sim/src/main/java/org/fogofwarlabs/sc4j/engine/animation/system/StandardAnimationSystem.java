@@ -179,6 +179,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     private final @NotNull VisualBinding<?> @NotNull [] bindings;
     private final @NotNull VisualColumns @NotNull [] columns;
     private final boolean @NotNull [] animationsKept;
+
     private final @NotNull AnimationServices services;
     private final @NotNull AnimationInterpreter.Factory interpreterFactory;
     private final int instructionLimit;
@@ -192,9 +193,10 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         VisualColumns resetColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.ON_ALLOCATE);
         VisualColumns keptColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.KEEP);
 
-        this.bindings           = builder.bindings.toArray(new VisualBinding<?>[0]);
-        this.columns            = new VisualColumns[this.bindings.length];
-        this.animationsKept     = new boolean[this.bindings.length];
+        this.bindings       = builder.bindings.toArray(new VisualBinding<?>[0]);
+        this.columns        = new VisualColumns[this.bindings.length];
+        this.animationsKept = new boolean[this.bindings.length];
+
         this.services           = builder.services;
         this.interpreterFactory = builder.interpreter;
         this.instructionLimit   = builder.instructionLimit;
@@ -313,8 +315,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      *
      * @param entity the allocated entity of an animated kind
      * @param kind   the kind
-     * @return {@code true} if the entity's set has the animation and it was started, {@code false} if the entity has no visual, its visual no
-     *         set or the set no animation of the kind
+     * @return {@code true} if the entity's set has the animation and it was started, {@code false} if the entity has no visual, its visual no set or the set no animation of the kind
      * @throws IllegalArgumentException if the system does not animate the entity's kind
      * @throws IllegalStateException    if the system is not attached
      */
@@ -355,8 +356,7 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
      *
      * @param entity the entity of an animated kind
      * @throws IllegalArgumentException if the system does not animate the entity's kind
-     * @throws IllegalStateException    if the system is not attached, the update uses up its budget or runs past the end of the program, or an
-     *                                  instruction fails
+     * @throws IllegalStateException    if the system is not attached, the update uses up its budget or runs past the end of the program, or an instruction fails
      */
     @Override
     public void update(@NotNull Entity entity) {
@@ -406,8 +406,9 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         }
     }
 
-    private <E extends Entity> void animate(@NotNull AnimationInterpreter attachedInterpreter, @NotNull VisualBinding<E> binding,
-                                            boolean animationKept, @NotNull VisualState state, @NotNull E entity) {
+    private <E extends Entity> void animate(@NotNull AnimationInterpreter attachedInterpreter,
+                                            @NotNull VisualBinding<E> binding, boolean animationKept,
+                                            @NotNull VisualState state, @NotNull E entity) {
         VisualType type = binding.findVisualType(entity);
 
         if (type != state.getVisualType(entity)) {
@@ -431,7 +432,8 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
         attachedInterpreter.update(state, entity);
     }
 
-    private void select(@NotNull AnimationInterpreter attachedInterpreter, @NotNull VisualState state, @NotNull Entity entity,
+    private void select(@NotNull AnimationInterpreter attachedInterpreter,
+                        @NotNull VisualState state, @NotNull Entity entity,
                         @NotNull VisualType type, @NotNull AnimationKind selected) {
         AnimationSet set = this.findAnimationSet(type);
 

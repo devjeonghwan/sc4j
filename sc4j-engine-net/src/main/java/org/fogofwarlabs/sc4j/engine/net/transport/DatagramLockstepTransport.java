@@ -95,7 +95,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         }
 
         /**
-         * Relays a turn of a dropped participant in fragments.
+         * Relays one turn of a dropped participant that the receiver misses, in fragments.
          *
          * @param receiver the index of the receiving participant
          * @param owner    the index of the dropped participant
@@ -160,7 +160,8 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
         int local = -1;
 
         if (maximumLength < Math.max(TransportCodec.DROP_REPORT_LENGTH + Short.BYTES * count, TransportCodec.INPUTS_HEADER_LENGTH + Short.BYTES)) {
-            throw Exceptions.newIllegalArgumentException("A datagram of {0} bytes cannot hold every message of the lockstep transport.", maximumLength);
+            throw Exceptions.newIllegalArgumentException("A datagram of {0} bytes cannot hold every message of the lockstep transport.",
+                                                         maximumLength);
         }
 
         for (int index = 0; index < count; index++) {
@@ -323,7 +324,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
 
 
     /**
-     * Sends the local participant's next turn. The transport copies the bytes.
+     * Sends the local participant's next turn. The transport copies the bytes; the caller may reuse the array.
      *
      * @param turn the turn bytes
      * @throws IllegalStateException        if the local participant left
@@ -527,6 +528,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     }
 
     /**
+     * @param index the index of a participant
      * @return {@code true} if the participant is not the local one and has not departed at this machine, {@code false} otherwise
      */
     private boolean isRemaining(int index) {

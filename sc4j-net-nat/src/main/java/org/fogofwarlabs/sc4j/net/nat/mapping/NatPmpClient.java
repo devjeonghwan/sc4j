@@ -26,6 +26,8 @@ final class NatPmpClient implements MappingClient {
     private static final int OPCODE_MAP_UDP = 1;
     private static final int RESPONSE_BIT = 0x80;
     private static final int RESULT_SUCCESS = 0;
+    private static final int RELEASE_LIFETIME = 0;
+    private static final int ANY_PORT = 0;
 
     private static final int MAP_REQUEST_LENGTH = 12;
     private static final int MINIMUM_ANSWER_LENGTH = 4;
@@ -38,8 +40,6 @@ final class NatPmpClient implements MappingClient {
     private static final int LIFETIME_OFFSET = 12;
     private static final int PORT_MASK = 0xffff;
     private static final int BYTE_MASK = 0xff;
-    private static final int RELEASE_LIFETIME = 0;
-    private static final int ANY_PORT = 0;
 
     private final @NotNull PortMappingConfiguration configuration;
     private final @NotNull GatewayRoute gateway;
@@ -184,6 +184,9 @@ final class NatPmpClient implements MappingClient {
     /**
      * Sends a UDP mapping request to the server and reads its answer.
      *
+     * @param internalPort    the local UDP port
+     * @param externalPort    the suggested external port, {@code 0} for any
+     * @param lifetimeSeconds the lifetime to ask for, {@code 0} to delete the mapping
      * @return the granted mapping, or {@code null} if the server refused or did not answer
      */
     private @Nullable PortMapping requestMapping(int internalPort, int externalPort, int lifetimeSeconds) {
@@ -232,8 +235,8 @@ final class NatPmpClient implements MappingClient {
 
         int grantedPort = data.getShort(EXTERNAL_PORT_OFFSET) & PORT_MASK;
 
-        return new PortMapping(MappingProtocol.NAT_PMP, this.gateway.getAddress().getAddress(), new InetSocketAddress(external, grantedPort),
-                               internalPort, data.getInt(LIFETIME_OFFSET));
+        return new PortMapping(MappingProtocol.NAT_PMP, this.gateway.getAddress().getAddress(),
+                               new InetSocketAddress(external, grantedPort), internalPort, data.getInt(LIFETIME_OFFSET));
     }
 
     /**

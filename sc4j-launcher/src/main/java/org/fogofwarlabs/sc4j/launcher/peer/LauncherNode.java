@@ -36,12 +36,12 @@ import java.security.SecureRandom;
 import java.util.List;
 
 /**
- * Hosts the Beacon.Link node of a computer in its launcher: a {@link MeshPeer} with the install's peer key ({@link BeaconLinkFiles#getPeerKeyFile()}) on a
- * socket of its own, run by a daemon thread while the launcher is open, logged in or not and while games run.
+ * Hosts the Beacon.Link node of a computer in its launcher: a {@link MeshPeer} with the install's peer key ({@link BeaconLinkFiles#getPeerKeyFile()})
+ * on a socket of its own, run by a daemon thread while the launcher is open, logged in or not and while games run.
  * <p>
- * One launcher of an install runs the node: starting takes the lock file of the install's Beacon.Link folder ({@link BeaconLinkFiles#getNodeLockFile()}), and
- * a further launcher of the install, which finds it locked, runs no node ({@link LauncherNodeRunner} tries again later). So the node keeps
- * one key and one port, and other players' peers files keep a valid entry for it.
+ * One launcher of an install runs the node: starting takes the lock file of the install's Beacon.Link folder
+ * ({@link BeaconLinkFiles#getNodeLockFile()}), and a further launcher of the install, which finds it locked, runs no node ({@link LauncherNodeRunner}
+ * tries again later). So the node keeps one key and one port, and other players' peers files keep a valid entry for it.
  * <p>
  * The role ({@link NodeSettings}) decides how the node takes part. In the {@link NodeRole#AUTOMATIC} role it listens on its port on every
  * IPv4 interface (a free port, logged, when another program holds that port) and becomes a full peer once its reachability self-test proves

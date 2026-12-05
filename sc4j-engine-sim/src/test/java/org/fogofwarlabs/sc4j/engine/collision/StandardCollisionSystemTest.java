@@ -65,14 +65,16 @@ final class StandardCollisionSystemTest {
         Assertions.assertFalse(this.overlapsBeyondTolerance(bounds, second, third));
         Assertions.assertTrue(game.getSystem(MovementSystem.KEY).isAtDestination(first));
 
-        int[] positions = {first.getPositionX(), first.getPositionY(), second.getPositionX(), second.getPositionY(), third.getPositionX(),
-                           third.getPositionY()};
+        int[] positions = {first.getPositionX(), first.getPositionY(),
+                           second.getPositionX(), second.getPositionY(),
+                           third.getPositionX(), third.getPositionY()};
 
         for (int tick = 0; tick < STILL_TICKS; tick++) {
             this.runTicks(game, 1);
 
-            Assertions.assertArrayEquals(positions, new int[]{first.getPositionX(), first.getPositionY(), second.getPositionX(),
-                                                              second.getPositionY(), third.getPositionX(), third.getPositionY()});
+            Assertions.assertArrayEquals(positions, new int[]{first.getPositionX(), first.getPositionY(),
+                                                              second.getPositionX(), second.getPositionY(),
+                                                              third.getPositionX(), third.getPositionY()});
         }
     }
 
@@ -136,11 +138,13 @@ final class StandardCollisionSystemTest {
 
         units.add(eastward);
         units.add(westward);
+
         game.getSystem(MovementSystem.KEY).setDestination(eastward, 160, 121);
         game.getSystem(MovementSystem.KEY).setDestination(westward, 40, 119);
 
         int[] previousX = new int[units.size()];
         int[] previousY = new int[units.size()];
+
         // The motion step moves whole pixels of a fixed point position, so a step may round up by one pixel.
         int bound = TOP_SPEED / SPEED_FRACTION + 1;
 

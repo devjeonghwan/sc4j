@@ -38,8 +38,8 @@ import java.util.TreeSet;
 
 /**
  * Plays games of the demo headless without the runtime: the demo's content and maps from the test class loader, its game definition from
- * {@link DemoRules}, and games of two computer players on Ashen Ford, optionally with controllers and a command recorder, until the
- * annihilation triggers decide them. {@link QueueCommands} trains and cancels at a town hall as a person would.
+ * {@link DemoRules}, and games of two computer players on Ashen Ford, optionally with controllers and a command recorder, until the annihilation
+ * triggers decide them. {@link QueueCommands} trains and cancels at a town hall as a person would.
  */
 public final class DemoGameScenario implements Closeable {
     /**
@@ -49,14 +49,14 @@ public final class DemoGameScenario implements Closeable {
 
     private static final @NotNull String MANIFEST = "/sc4j-mod.json";
     private static final int DIGEST_LENGTH = 32;
+
     private static final @NotNull String DAWNHOLD_TOWN_HALL = "hearthstead";
     private static final @NotNull String DAWNHOLD_WORKER = "tiller";
 
     /**
-     * Trains workers at the town hall of the first player and cancels entries as a person would: at the train tick it submits one training
-     * command more than the queue holds (the last one meets a full queue if the gold suffices); at the first tick from the cancel tick on at which
-     * the queue holds entries, its own or the computer player's, it cancels the last entry and then the first one. It counts the cancels it
-     * submits.
+     * Trains workers at the town hall of the first player and cancels entries as a person would: at the train tick it submits one training command
+     * more than the queue holds (the last one meets a full queue if the gold suffices); at the first tick from the cancel tick on at which the queue
+     * holds entries, its own or the computer player's, it cancels the last entry and then the first one. It counts the cancels it submits.
      */
     public static final class QueueCommands implements TickInputs {
         private final @NotNull DemoOrders orders;

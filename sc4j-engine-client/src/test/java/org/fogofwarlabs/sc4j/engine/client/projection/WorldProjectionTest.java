@@ -118,8 +118,7 @@ final class WorldProjectionTest {
         Assertions.assertEquals(LEFT, turn(projection, DOWN_LEFT), "world down-left shows to the left");
         Assertions.assertEquals(0, turn(projection, UP_LEFT), "world up-left shows upward");
         Assertions.assertTrue(turn(projection, 0) > 0 && turn(projection, 0) < RIGHT, "world up shows up-right");
-        Assertions.assertTrue(turn(projection, RIGHT) > RIGHT && turn(projection, RIGHT) < DOWN,
-                              "world right shows down-right");
+        Assertions.assertTrue(turn(projection, RIGHT) > RIGHT && turn(projection, RIGHT) < DOWN, "world right shows down-right");
 
         Direction eighth = projection.toScreenDirection(EIGHT_DIRECTIONS.get(1));
 

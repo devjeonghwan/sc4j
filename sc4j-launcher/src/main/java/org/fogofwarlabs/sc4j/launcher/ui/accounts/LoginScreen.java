@@ -105,11 +105,6 @@ public final class LoginScreen {
     public LoginScreen(@NotNull AccountStore store, @NotNull LauncherTexts texts, @NotNull Actions actions) {
         Button create = ButtonUtils.createSmallButton(texts.get("accounts.new"), ButtonRole.SECONDARY);
         Button importButton = ButtonUtils.createSmallButton(texts.get("accounts.import"), ButtonRole.SECONDARY);
-        VBox listPanel;
-        VBox detailPanel;
-        VBox detailColumn;
-        HBox content;
-        StackPane page;
 
         this.store      = store;
         this.texts      = texts;
@@ -146,25 +141,31 @@ public final class LoginScreen {
         this.deleteButton.setOnAction(event -> this.withSelection(this::openDelete));
         this.logInButton.setOnAction(event -> this.withSelection(this::logIn));
 
-        listPanel = PanelUtils.createPanelWithFooter(texts.get("accounts.title"), PanelUtils.createFlushPanelBody(this.list),
-                                                     PanelUtils.createPanelFooter(create, LayoutUtils.createGrowingSpacer(), importButton));
+        VBox listPanel = PanelUtils.createPanelWithFooter(texts.get("accounts.title"), PanelUtils.createFlushPanelBody(this.list),
+                                                          PanelUtils.createPanelFooter(create, LayoutUtils.createGrowingSpacer(), importButton));
+
         ColumnWidth.WIDE.applyTo(listPanel);
 
-        detailPanel = PanelUtils.createPanelWithFooter(texts.get("accounts.detail"), this.detailBody,
-                                                       PanelUtils.createPanelFooter(this.exportButton, this.deleteButton, LayoutUtils.createGrowingSpacer(),
-                                                                                    this.logInButton));
+        VBox detailPanel = PanelUtils.createPanelWithFooter(texts.get("accounts.detail"), this.detailBody,
+                                                            PanelUtils.createPanelFooter(this.exportButton, this.deleteButton,
+                                                                                         LayoutUtils.createGrowingSpacer(), this.logInButton));
+
         LayoutUtils.fillHeight(detailPanel);
         VBox.setVgrow(detailPanel, Priority.ALWAYS);
 
-        detailColumn = LayoutUtils.createColumn(Spacing.M, this.notices, detailPanel);
+        VBox detailColumn = LayoutUtils.createColumn(Spacing.M, this.notices, detailPanel);
+
         this.notices.setVisible(false);
         this.notices.setManaged(false);
         HBox.setHgrow(detailColumn, Priority.ALWAYS);
 
-        content = LayoutUtils.createRow(Spacing.L, listPanel, detailColumn);
+        HBox content = LayoutUtils.createRow(Spacing.L, listPanel, detailColumn);
+
         content.setAlignment(Pos.TOP_LEFT);
         content.setMaxSize(CONTENT_WIDTH, CONTENT_HEIGHT);
-        page = new StackPane(content);
+
+        StackPane page = new StackPane(content);
+
         page.getStyleClass().add(LauncherShell.CONTENT_MARGIN_STYLE_CLASS);
         this.root.getChildren().add(page);
 
@@ -504,8 +505,7 @@ public final class LoginScreen {
      */
     private @NotNull ListItem createAccountItem(@NotNull Account account) {
         boolean used = this.inUse.contains(account.getId());
-        ListItem item = new ListItem(account.getTaggedName()).setMarker(used ? Tone.WARNING : Tone.NEUTRAL)
-                                                             .addCaption(this.describeLastUse(account));
+        ListItem item = new ListItem(account.getTaggedName()).setMarker(used ? Tone.WARNING : Tone.NEUTRAL).addCaption(this.describeLastUse(account));
 
         if (used) {
             item.setBadge(LabelUtils.createBadge(this.texts.get("accounts.in.use"), Tone.WARNING));

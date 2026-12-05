@@ -152,8 +152,7 @@ public final class AnimationRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another
-         *         part of the game reads the remaining count
+         * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
          */
         @Override
         public @NotNull InstructionBudget getInstructionBudget() {
@@ -320,8 +319,8 @@ public final class AnimationRunner implements AnimationInterpreter {
             int depth = running.getCallDepth(this.index);
 
             if (depth == running.getCallStackCapacity()) {
-                throw Exceptions.newIllegalStateException("The call stack of entity {0} is full at position {1} of {2}.", this.index, this.position,
-                                                          this.program);
+                throw Exceptions.newIllegalStateException("The call stack of entity {0} is full at position {1} of {2}.",
+                                                          this.index, this.position, this.program);
             }
 
             running.setCallEntry(this.index, depth, returnPosition);
@@ -340,8 +339,8 @@ public final class AnimationRunner implements AnimationInterpreter {
             int depth = running.getCallDepth(this.index);
 
             if (depth == 0) {
-                throw Exceptions.newIllegalStateException("The call stack of entity {0} is empty at position {1} of {2}.", this.index, this.position,
-                                                          this.program);
+                throw Exceptions.newIllegalStateException("The call stack of entity {0} is empty at position {1} of {2}.",
+                                                          this.index, this.position, this.program);
             }
 
             running.setCallDepth(this.index, depth - 1);
@@ -375,8 +374,7 @@ public final class AnimationRunner implements AnimationInterpreter {
      *
      * @param services         the effect services of the game
      * @param random           the random generator of the game
-     * @param instructionLimit the number of instructions one update may run, the nested updates its instructions start included, at least
-     *                         {@code 1}
+     * @param instructionLimit the number of instructions one update may run, the nested updates its instructions start included, at least {@code 1}
      * @throws IllegalArgumentException if the instruction limit is below {@code 1}
      */
     public AnimationRunner(@NotNull AnimationServices services, @NotNull DeterministicRandom random, int instructionLimit) {
@@ -416,7 +414,7 @@ public final class AnimationRunner implements AnimationInterpreter {
      * @param entity the entity
      * @param set    the animation set of the entity's visual
      * @param kind   the kind
-     * @return {@code true} if the set has the animation and it was started, {@code false} if the set has none and the state is unchanged
+     * @return {@code true} if the animation was started, {@code false} if the set has none of the kind and the state is unchanged
      */
     @Override
     public boolean start(@NotNull VisualState state, @NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind) {

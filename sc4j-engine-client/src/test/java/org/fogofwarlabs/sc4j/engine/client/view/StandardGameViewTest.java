@@ -58,16 +58,19 @@ final class StandardGameViewTest {
     private static final int SCOUT_Y = 144;
     private static final int MAP_SIZE = 48 * 32;
     private static final int TICKS = 8;
+
     private static final int MAP_TILES = 16;
     private static final int RALLY_X = 7;
     private static final int RALLY_Y = 9;
     private static final int DYING_TIME = 4;
+
     private static final int GROWN_COUNT = 3;
     private static final int LARGEST_CAPACITY = 8;
     private static final int FLIGHT_TIME = 100;
     private static final int ARROW_SPEED = 512;
     private static final int ARROW_TURN_RATE = 127;
     private static final int TARGET_SPACING = 32;
+
     private static final int ENEMY_SLOT = 1;
     private static final int RAIDER_DISTANCE = 48;
     private static final int FOGGED_POSITION = MAP_SIZE - 32;
@@ -251,11 +254,12 @@ final class StandardGameViewTest {
         Assertions.assertNotNull(local);
         Assertions.assertNotNull(scout);
 
-        Unit raider = SkirmishScenario.spawnUnit(game, game.getPlayer(ENEMY_SLOT), skirmish.getScenario().getScout(), SCOUT_X + RAIDER_DISTANCE,
-                                                 SCOUT_Y);
+        Unit raider = SkirmishScenario.spawnUnit(game, game.getPlayer(ENEMY_SLOT), skirmish.getScenario().getScout(),
+                                                 SCOUT_X + RAIDER_DISTANCE, SCOUT_Y);
 
         Assertions.assertNotNull(raider);
         Assertions.assertTrue(game.getSystem(RallyPoints.KEY).setRallyTarget(scout, raider).isAllowed());
+
         skirmish.runTicks(1);
 
         RallyPointView rallyPoint = view.getUnitView(scout).find(UnitFacets.RALLY_POINT);

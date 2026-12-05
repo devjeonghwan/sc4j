@@ -158,11 +158,11 @@ public final class PairSetting extends SettingDefinition<IntegerPair> {
         IntegerPair highest = this.maximum;
 
         if (lowest != null && (value.getFirst() < lowest.getFirst() || value.getSecond() < lowest.getSecond())) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is below the minimum {1}.", this.format(value),
-                                     this.format(lowest));
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+                                     "{0} is below the minimum {1}.", this.format(value), this.format(lowest));
         } else if (highest != null && (value.getFirst() > highest.getFirst() || value.getSecond() > highest.getSecond())) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is above the maximum {1}.", this.format(value),
-                                     this.format(highest));
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+                                     "{0} is above the maximum {1}.", this.format(value), this.format(highest));
         }
     }
 }

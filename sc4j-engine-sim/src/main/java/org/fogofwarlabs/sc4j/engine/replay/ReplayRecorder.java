@@ -36,6 +36,7 @@ public final class ReplayRecorder implements TickRecorder {
     private final @NotNull HashSchedule checkpointSchedule;
 
     private final @NotNull CommandOutput payload;
+
     private final @NotNull List<@NotNull RecordedCommand> commands;
     private final @NotNull List<@NotNull StateCheckpoint> checkpoints;
     private int endTick;
@@ -61,7 +62,8 @@ public final class ReplayRecorder implements TickRecorder {
         this.startTick          = startSnapshot != null ? startSnapshot.getTick() : 0;
         this.checkpointSchedule = checkpointInterval == 0 ? HashSchedule.NONE : HashSchedule.every(checkpointInterval);
 
-        this.payload     = new CommandOutput();
+        this.payload = new CommandOutput();
+
         this.commands    = new ArrayList<>();
         this.checkpoints = new ArrayList<>();
         this.endTick     = this.startTick;
@@ -94,7 +96,7 @@ public final class ReplayRecorder implements TickRecorder {
      * the state hash of the tick.
      *
      * @param tick     the tick, the next one the recorder has not recorded
-     * @param tickHash supplies the state hash of the tick on demand
+     * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()})
      * @throws IllegalStateException if the tick is not the next unrecorded one
      */
     @Override

@@ -24,22 +24,28 @@ public final class EngineSettings {
     private static final int DEFAULT_UI_SCALE = 100;
     private static final int MINIMUM_UI_SCALE = 100;
     private static final int MAXIMUM_UI_SCALE = 200;
+
     private static final @NotNull String VSYNC_OFF = "off";
     private static final @NotNull String VSYNC_ON = "on";
     private static final @NotNull String VSYNC_ADAPTIVE = "adaptive";
+
     private static final @NotNull String WINDOWED = "windowed";
     private static final @NotNull String BORDERLESS = "borderless";
     private static final @NotNull String FULLSCREEN = "fullscreen";
+
     private static final int DEFAULT_WINDOW_WIDTH = 1280;
     private static final int MINIMUM_WINDOW_WIDTH = 640;
     private static final int DEFAULT_WINDOW_HEIGHT = 720;
     private static final int MINIMUM_WINDOW_HEIGHT = 360;
     private static final int MAXIMUM_WINDOW_LENGTH = 16384;
+
     private static final int NO_FRAME_LIMIT = 0;
     private static final int MAXIMUM_FRAME_LIMIT = 1000;
+
     private static final int DEFAULT_DOUBLE_PRESS_INTERVAL = 500;
     private static final int MINIMUM_DOUBLE_PRESS_INTERVAL = 100;
     private static final int MAXIMUM_DOUBLE_PRESS_INTERVAL = 2000;
+
     private static final int SILENT_VOLUME = 0;
     private static final int FULL_VOLUME = 100;
     private static final int DEFAULT_MUSIC_VOLUME = 50;
@@ -61,26 +67,30 @@ public final class EngineSettings {
                                                                                       MINIMUM_UI_SCALE, MAXIMUM_UI_SCALE);
     private static final @NotNull ChoiceSetting VSYNC_SETTING = new ChoiceSetting("vsync", VSYNC_TEXT, null, false, VSYNC_OFF, null,
                                                                                  List.of(VSYNC_OFF, VSYNC_ON, VSYNC_ADAPTIVE), false);
-    private static final @NotNull ChoiceSetting WINDOW_MODE_SETTING = new ChoiceSetting("windowMode", WINDOW_MODE_TEXT, null, false, WINDOWED,
-                                                                                       null, List.of(WINDOWED, BORDERLESS, FULLSCREEN), false);
-    private static final @NotNull IntegerSetting WINDOW_WIDTH_SETTING = new IntegerSetting("windowWidth", WINDOW_WIDTH_TEXT, null, false,
-                                                                                          DEFAULT_WINDOW_WIDTH, null, MINIMUM_WINDOW_WIDTH,
-                                                                                          MAXIMUM_WINDOW_LENGTH);
-    private static final @NotNull IntegerSetting WINDOW_HEIGHT_SETTING = new IntegerSetting("windowHeight", WINDOW_HEIGHT_TEXT, null, false,
-                                                                                           DEFAULT_WINDOW_HEIGHT, null, MINIMUM_WINDOW_HEIGHT,
-                                                                                           MAXIMUM_WINDOW_LENGTH);
-    private static final @NotNull IntegerSetting GAME_FRAME_LIMIT_SETTING = new IntegerSetting("gameFrameLimit", GAME_FRAME_LIMIT_TEXT, null, false,
-                                                                                              NO_FRAME_LIMIT, null, NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
-    private static final @NotNull IntegerSetting MENU_FRAME_LIMIT_SETTING = new IntegerSetting("menuFrameLimit", MENU_FRAME_LIMIT_TEXT, null, false,
-                                                                                              NO_FRAME_LIMIT, null, NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
+    private static final @NotNull ChoiceSetting WINDOW_MODE_SETTING = new ChoiceSetting("windowMode", WINDOW_MODE_TEXT, null, false, WINDOWED, null,
+                                                                                       List.of(WINDOWED, BORDERLESS, FULLSCREEN), false);
+    private static final @NotNull IntegerSetting WINDOW_WIDTH_SETTING = new IntegerSetting("windowWidth", WINDOW_WIDTH_TEXT, null,
+                                                                                          false, DEFAULT_WINDOW_WIDTH, null,
+                                                                                          MINIMUM_WINDOW_WIDTH, MAXIMUM_WINDOW_LENGTH);
+    private static final @NotNull IntegerSetting WINDOW_HEIGHT_SETTING = new IntegerSetting("windowHeight", WINDOW_HEIGHT_TEXT, null,
+                                                                                           false, DEFAULT_WINDOW_HEIGHT, null,
+                                                                                           MINIMUM_WINDOW_HEIGHT, MAXIMUM_WINDOW_LENGTH);
+    private static final @NotNull IntegerSetting GAME_FRAME_LIMIT_SETTING = new IntegerSetting("gameFrameLimit", GAME_FRAME_LIMIT_TEXT, null,
+                                                                                              false, NO_FRAME_LIMIT, null,
+                                                                                              NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
+    private static final @NotNull IntegerSetting MENU_FRAME_LIMIT_SETTING = new IntegerSetting("menuFrameLimit", MENU_FRAME_LIMIT_TEXT, null,
+                                                                                              false, NO_FRAME_LIMIT, null,
+                                                                                              NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
     private static final @NotNull IntegerSetting DOUBLE_PRESS_INTERVAL_SETTING = new IntegerSetting("doublePressInterval", DOUBLE_PRESS_INTERVAL_TEXT,
                                                                                                    null, false, DEFAULT_DOUBLE_PRESS_INTERVAL, null,
                                                                                                    MINIMUM_DOUBLE_PRESS_INTERVAL,
                                                                                                    MAXIMUM_DOUBLE_PRESS_INTERVAL);
-    private static final @NotNull IntegerSetting SOUND_VOLUME_SETTING = new IntegerSetting("soundVolume", SOUND_VOLUME_TEXT, null, false, FULL_VOLUME,
-                                                                                          null, SILENT_VOLUME, FULL_VOLUME);
-    private static final @NotNull IntegerSetting MUSIC_VOLUME_SETTING = new IntegerSetting("musicVolume", MUSIC_VOLUME_TEXT, null, false,
-                                                                                          DEFAULT_MUSIC_VOLUME, null, SILENT_VOLUME, FULL_VOLUME);
+    private static final @NotNull IntegerSetting SOUND_VOLUME_SETTING = new IntegerSetting("soundVolume", SOUND_VOLUME_TEXT, null,
+                                                                                          false, FULL_VOLUME, null,
+                                                                                          SILENT_VOLUME, FULL_VOLUME);
+    private static final @NotNull IntegerSetting MUSIC_VOLUME_SETTING = new IntegerSetting("musicVolume", MUSIC_VOLUME_TEXT, null,
+                                                                                          false, DEFAULT_MUSIC_VOLUME, null,
+                                                                                          SILENT_VOLUME, FULL_VOLUME);
 
     /**
      * The key of the interface scale in percent of the operating system's scale.
@@ -123,6 +133,7 @@ public final class EngineSettings {
      * The key of the volume of the music in percent, under the sound volume.
      */
     public static final @NotNull SettingKey<Integer> MUSIC_VOLUME = MUSIC_VOLUME_SETTING.getKey();
+
     /**
      * The options of the setting {@link #VSYNC}, by name of the client's vertical sync modes.
      */
@@ -131,12 +142,14 @@ public final class EngineSettings {
      * The options of the setting {@link #WINDOW_MODE}, by name of the client's display modes.
      */
     public static final @NotNull List<@NotNull String> WINDOW_MODE_OPTIONS = WINDOW_MODE_SETTING.getOptions();
+
     /**
      * The engine's settings in form order.
      */
     public static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(UI_SCALE_SETTING, VSYNC_SETTING, WINDOW_MODE_SETTING,
-                                                                                   WINDOW_WIDTH_SETTING, WINDOW_HEIGHT_SETTING, GAME_FRAME_LIMIT_SETTING,
-                                                                                   MENU_FRAME_LIMIT_SETTING, DOUBLE_PRESS_INTERVAL_SETTING,
+                                                                                   WINDOW_WIDTH_SETTING, WINDOW_HEIGHT_SETTING,
+                                                                                   GAME_FRAME_LIMIT_SETTING, MENU_FRAME_LIMIT_SETTING,
+                                                                                   DOUBLE_PRESS_INTERVAL_SETTING,
                                                                                    SOUND_VOLUME_SETTING, MUSIC_VOLUME_SETTING));
 
     /**

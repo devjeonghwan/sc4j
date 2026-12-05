@@ -26,7 +26,8 @@ public final class CommandCardSetup {
      * @param cancelAction  the action the production queue panel's slots cancel with, or {@code null} for none
      * @param orderTexts    the texts of the current orders in the selection panel, or {@code null} for none
      */
-    public CommandCardSetup(@NotNull CommandCardSource source, @Nullable CommandAction defaultAction, @Nullable CancelAction cancelAction,
+    public CommandCardSetup(@NotNull CommandCardSource source,
+                            @Nullable CommandAction defaultAction, @Nullable CancelAction cancelAction,
                             @Nullable OrderTexts orderTexts) {
         this.source        = source;
         this.defaultAction = defaultAction;

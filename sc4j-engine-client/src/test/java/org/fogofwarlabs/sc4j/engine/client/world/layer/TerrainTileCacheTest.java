@@ -22,6 +22,7 @@ final class TerrainTileCacheTest {
     private static final int COLUMNS = 4;
     private static final int ROWS = 3;
     private static final char WALL_CODE = '#';
+
     private static final int ISOMETRIC_TILE_WIDTH = 64;
     private static final int ISOMETRIC_TILE_HEIGHT = 32;
     private static final int ISOMETRIC_WALK_DIVISIONS = 2;

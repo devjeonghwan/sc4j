@@ -34,6 +34,7 @@ public final class SimulateTask implements HeadlessTask {
      * The name of the task.
      */
     public static final @NotNull String NAME = "simulate";
+
     /**
      * The option that names the map.
      */
@@ -58,6 +59,7 @@ public final class SimulateTask implements HeadlessTask {
      * The option that names the file of the game's replay.
      */
     public static final @NotNull String RECORD_OPTION = "--record";
+
     /**
      * The seed of a game without {@value #SEED_OPTION}.
      */
@@ -66,6 +68,7 @@ public final class SimulateTask implements HeadlessTask {
      * The most ticks a game without {@value #TICKS_OPTION} runs.
      */
     public static final int DEFAULT_TICK_LIMIT = 100000;
+
     /**
      * The ticks between two state hash checkpoints of a recorded replay.
      */
@@ -118,6 +121,7 @@ public final class SimulateTask implements HeadlessTask {
         long seed = arguments.readLong(SEED_OPTION, DEFAULT_SEED);
         int tickLimit = arguments.readInt(TICKS_OPTION, DEFAULT_TICK_LIMIT, 0, Integer.MAX_VALUE);
         Path recordFile = arguments.findPath(RECORD_OPTION);
+
         GameSetup setup = games.createSetup(map, seed);
         Game game = games.createGame(setup);
         Simulation simulation = new Simulation(game);

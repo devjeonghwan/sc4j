@@ -28,6 +28,7 @@ public interface GraphicsDevice {
      * The vertices of a quad that a renderer draws as two triangles.
      */
     int QUAD_VERTICES = 6;
+
     /**
      * The color targets that a render target holds and a pass writes at most.
      */

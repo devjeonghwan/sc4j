@@ -11,10 +11,10 @@ import java.util.regex.Pattern;
 
 /**
  * Names one layer of a terrain: an open key a game declares once, as a constant, with the grid its cells lie on and the largest value a cell
- * holds, such as the creep under buildings, the amount left in a resource field or the damage marks of a cell. A game registers its own layers in
- * its definition ({@code GameDefinition.Builder.addTerrainLayer}); the engine layers ({@link #BUILDABILITY}, {@link #ELEVATION}, {@link #TILE} and
- * one passability layer per movement layer of a map, {@link #ofPassability}) are layers of the same kind that every terrain has, with the same key
- * on every map, so that a game names them in its definition, for example to put them into its own storage
+ * holds, such as ground that spreads under buildings, the amount left in a resource field or the damage marks of a cell. A game registers its
+ * own layers in its definition ({@code GameDefinition.Builder.addTerrainLayer}); the engine layers ({@link #BUILDABILITY}, {@link #ELEVATION},
+ * {@link #TILE} and one passability layer per movement layer of a map, {@link #ofPassability}) are layers of the same kind that every terrain
+ * has, with the same key on every map, so that a game names them in its definition, for example to put them into its own storage
  * ({@code GameDefinition.Builder.setTerrainStorage}). Keys compare by identity.
  */
 public final class TerrainLayerKey {
@@ -95,8 +95,8 @@ public final class TerrainLayerKey {
         }
 
         if (maximumValue < 1 || maximumValue > LARGEST_MAXIMUM_VALUE) {
-            throw Exceptions.newIllegalArgumentException("The largest value of the terrain layer {0} must be 1..{1}: {2}", name,
-                                                         LARGEST_MAXIMUM_VALUE, maximumValue);
+            throw Exceptions.newIllegalArgumentException("The largest value of the terrain layer {0} must be 1..{1}: {2}",
+                                                         name, LARGEST_MAXIMUM_VALUE, maximumValue);
         }
 
         this.name         = name;

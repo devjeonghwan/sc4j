@@ -42,17 +42,18 @@ import java.util.List;
  * Holds the look of the demo's client made of the pictures of its pack: the screen pictures (the menu background, the loading picture of each
  * faction, the victory and defeat backdrops), the emblem of each faction, the theme of the menus (the first faction's panel and buttons), the HUD
  * theme of each faction (with its icon catalog), the game's backdrop beyond the map's edge ({@value #BACKDROP}, a dark seamless texture apart from
- * the black of unexplored ground) and the cursors. The pack names the pictures by these rules: {@code loading-<faction>} and {@code
- * emblem-<faction>}; per faction {@code <faction>-panel}, {@code <faction>-field} (the recessed frame of the menus' text fields, drop-down lists,
- * lists and tables), {@code <faction>-selection} (the lit band under the selected row of a list or table), {@code <faction>-button-<state>} (normal,
- * hover, pressed, disabled, and selected: the lit frame of a chosen tab), {@code <faction>-topbar}, the console pieces {@code
- * <faction>-console-plate} (the seamless texture of the console's frame, with its nails), {@code <faction>-console-well} (the same texture without
- * nails or rivets, a little darker: the quiet ground of everything that shows texts or icons), {@code <faction>-console-frame} (the console's frame),
- * {@code <faction>-console-minimap}, {@code <faction>-console-selection}, {@code <faction>-console-queue} and {@code <faction>-console-command} (the
- * wells of the console's sections), {@code <faction>-slot}, {@code <faction>-supply}, {@code <faction>-order-<order type>}, {@code <faction>-cancel}
- * (the cancel button) and {@code <faction>-rally} (the rally button); per unit type {@code icon-<unit type>} (its train or build button) and {@code
- * portrait-<unit type>}; per resource kind {@code resource-<resource kind>}; and {@code cursor-<name>}. An order type, unit type or resource kind
- * without a picture, and a cancel or rally button without one, keeps the engine's text.
+ * the black of unexplored ground) and the cursors. The pack names the pictures by these rules: {@code loading-<faction>} and
+ * {@code emblem-<faction>}; per faction {@code <faction>-panel}, {@code <faction>-field} (the recessed frame of the menus' text fields, drop-down
+ * lists, lists and tables), {@code <faction>-selection} (the lit band under the selected row of a list or table), {@code <faction>-button-<state>}
+ * (normal, hover, pressed, disabled, and selected: the lit frame of a chosen tab), {@code <faction>-topbar}, the console pieces
+ * {@code <faction>-console-plate} (the seamless texture of the console's frame, with its nails), {@code <faction>-console-well} (the same texture
+ * without nails or rivets, a little darker: the quiet ground of everything that shows texts or icons), {@code <faction>-console-frame} (the console's
+ * frame), {@code <faction>-console-minimap}, {@code <faction>-console-selection}, {@code <faction>-console-queue} and
+ * {@code <faction>-console-command} (the wells of the console's sections), {@code <faction>-slot}, {@code <faction>-supply},
+ * {@code <faction>-order-<order type>}, {@code <faction>-cancel} (the cancel button) and {@code <faction>-rally} (the rally button); per unit type
+ * {@code icon-<unit type>} (its train or build button) and {@code portrait-<unit type>}; per resource kind {@code resource-<resource kind>}; and
+ * {@code cursor-<name>}. An order type, unit type or resource kind without a picture, and a cancel or rally button without one, keeps the engine's
+ * text.
  * <p>
  * The top bar, the console, the buttons and the menu panel are laid out from their pieces at the pieces' own resolution: the plate repeats
  * under the console's frame and the quiet texture under the top bar, the console's wells, the buttons and the menu panel, both from the canvas
@@ -77,6 +78,7 @@ public final class DemoSkin implements AutoCloseable {
      * The pack id of the game's backdrop beyond the map's edge.
      */
     public static final @NotNull String BACKDROP = "backdrop";
+
     /**
      * The side of a selected unit's slot in the selection panel, in framebuffer pixels.
      */
@@ -93,6 +95,7 @@ public final class DemoSkin implements AutoCloseable {
      * The distance of a menu field's text from the field's edges in logical units: the field frame's border and a gap.
      */
     public static final float FIELD_PADDING = 6;
+
     /**
      * The colour under a modal popup across the screen.
      */
@@ -100,6 +103,7 @@ public final class DemoSkin implements AutoCloseable {
 
     private static final char SEPARATOR = '-';
     private static final float HALF = 2;
+
     private static final @NotNull String LOADING_PREFIX = "loading-";
     private static final @NotNull String EMBLEM_PREFIX = "emblem-";
     private static final @NotNull String ICON_PREFIX = "icon-";
@@ -107,6 +111,7 @@ public final class DemoSkin implements AutoCloseable {
     private static final @NotNull String RESOURCE_PREFIX = "resource-";
     private static final @NotNull String CURSOR_PREFIX = "cursor-";
     private static final @NotNull String ORDER_PREFIX = "order-";
+
     private static final @NotNull String PANEL = "panel";
     private static final @NotNull String FIELD = "field";
     private static final @NotNull String SELECTION = "selection";
@@ -115,6 +120,7 @@ public final class DemoSkin implements AutoCloseable {
     private static final @NotNull String PRESSED_BUTTON = "button-pressed";
     private static final @NotNull String DISABLED_BUTTON = "button-disabled";
     private static final @NotNull String SELECTED_BUTTON = "button-selected";
+
     private static final @NotNull String TOP_BAR = "topbar";
     private static final @NotNull String CONSOLE_PLATE = "console-plate";
     private static final @NotNull String CONSOLE_WELL = "console-well";
@@ -127,6 +133,7 @@ public final class DemoSkin implements AutoCloseable {
     private static final @NotNull String SUPPLY = "supply";
     private static final @NotNull String CANCEL = "cancel";
     private static final @NotNull String RALLY = "rally";
+
     private static final @NotNull String ARROW_CURSOR = "arrow";
     private static final @NotNull String ATTACK_CURSOR = "attack";
     private static final @NotNull String MOVE_CURSOR = "move";

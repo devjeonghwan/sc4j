@@ -11,8 +11,7 @@ import java.io.IOException;
 @FunctionalInterface
 public interface VideoClipDecoder {
     /**
-     * Creates a {@link VideoClipDecoder} instance that opens a clip with a video decoder without audio and reads it with
-     * {@link VideoClip#read}.
+     * Creates a {@link VideoClipDecoder} instance that opens a clip with a video decoder without audio and reads it with {@link VideoClip#read}.
      *
      * @param decoder the video decoder
      * @return the created {@link VideoClipDecoder} instance

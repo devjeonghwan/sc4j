@@ -207,6 +207,7 @@ final class PackAnimationReaderTest {
 
             Assertions.assertNotNull(library);
             Assertions.assertInstanceOf(Vanish.class, library.getPrograms().get(0).get(1));
+
             List<PackInstructionType> engineKeyword = List.of(new VanishType("wait"));
             List<PackInstructionType> labelKeyword = List.of(new VanishType("label"));
 

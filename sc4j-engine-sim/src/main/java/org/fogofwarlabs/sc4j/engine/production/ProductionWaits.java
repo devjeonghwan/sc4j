@@ -25,6 +25,7 @@ public final class ProductionWaits {
     private static final int NO_TICK = -1;
 
     private int tick;
+
     private @Nullable Unit @NotNull [] producers;
     private @Nullable ActionVerdict @NotNull [] verdicts;
     private int count;
@@ -33,7 +34,8 @@ public final class ProductionWaits {
      * Creates a {@link ProductionWaits} instance without waits.
      */
     ProductionWaits() {
-        this.tick      = NO_TICK;
+        this.tick = NO_TICK;
+
         this.producers = new Unit[INITIAL_CAPACITY];
         this.verdicts  = new ActionVerdict[INITIAL_CAPACITY];
         this.count     = 0;

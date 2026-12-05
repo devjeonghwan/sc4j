@@ -42,7 +42,7 @@ final class ChatHistory {
     /**
      * Adds a log that takes the new entries, beside the logs added before.
      *
-     * @param log           takes the entries in order
+     * @param log           the log, which takes the entries in order
      * @param replayHistory whether the log takes the recent entries first
      */
     void addLog(@NotNull Consumer<@NotNull ChatEntry> log, boolean replayHistory) {

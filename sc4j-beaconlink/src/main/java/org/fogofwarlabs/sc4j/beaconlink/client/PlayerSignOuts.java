@@ -114,8 +114,8 @@ final class PlayerSignOuts {
      */
     @NotNull SignOutRecord signOwn(long nowMillis) {
         SignOutRecord previous = this.own;
-        long sequence = Math.min(SignOutRecord.MAXIMUM_SEQUENCE, Math.max(previous == null ? 0L : previous.getSequence() + 1L,
-                                                                          nowMillis / MILLIS_PER_SECOND));
+        long sequence = Math.min(SignOutRecord.MAXIMUM_SEQUENCE,
+                                 Math.max(previous == null ? 0L : previous.getSequence() + 1L, nowMillis / MILLIS_PER_SECOND));
         SignOutRecord signed = SignOutRecord.sign(this.client.getKeyPair(), this.client.getConnection(), sequence, nowMillis,
                                                   nowMillis + SIGN_OUT_LIFETIME_MILLIS);
 

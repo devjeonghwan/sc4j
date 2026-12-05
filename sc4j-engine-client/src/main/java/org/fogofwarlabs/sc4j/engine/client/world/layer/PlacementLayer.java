@@ -26,8 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * building over them ({@link #setGhost}) and the footprint's outline, green when the rules take the site ({@link PlacementRules#checkSite}) and red
  * otherwise. The unit that places the building ({@link #show(UnitType, Unit)}) is the builder of every check, so a worker does not block its own
  * site, and a footprint that comes with the site ({@link PlacementRules#findAttachedFootprint}), such as an add-on, is drawn the same way at its
- * offset.
- * Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
+ * offset. Rules without a site grid show the footprint alone. The snapped centre ({@link #getCenterX}, {@link #getCenterY}) is the target of the
  * build command. The cell and outline colours are the theme's {@link WorldStyles} ({@link #setTheme}). A view without placement rules shows no
  * footprint: the build command then takes the target the pointer picks, and the game alone decides the site.
  */
@@ -284,8 +283,8 @@ public final class PlacementLayer implements WorldLayer {
         this.drawFootprint(viewport, rules, shown, this.getCenterX(), this.getCenterY(), placeable);
 
         if (shownAttached != null) {
-            this.drawFootprint(viewport, rules, shownAttached.getType(), shownAttached.getCenterX(this.getCenterX()),
-                               shownAttached.getCenterY(this.getCenterY()), placeable);
+            this.drawFootprint(viewport, rules, shownAttached.getType(),
+                               shownAttached.getCenterX(this.getCenterX()), shownAttached.getCenterY(this.getCenterY()), placeable);
         }
     }
 
@@ -293,8 +292,8 @@ public final class PlacementLayer implements WorldLayer {
      * Draws one footprint centered on a point: its cells of the site grid in the colours of their verdicts, the ghost of its building and its
      * outline in the colour of the site's verdict.
      */
-    private void drawFootprint(@NotNull ViewTransform viewport, @NotNull PlacementRules rules, @NotNull UnitType shown, int centerX, int centerY,
-                               boolean placeable) {
+    private void drawFootprint(@NotNull ViewTransform viewport, @NotNull PlacementRules rules, @NotNull UnitType shown,
+                               int centerX, int centerY, boolean placeable) {
         GridTopology grid = rules.findSiteGrid();
         int width = Math.max(rules.getFootprintWidth(shown), 1);
         int height = Math.max(rules.getFootprintHeight(shown), 1);

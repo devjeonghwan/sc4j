@@ -53,9 +53,9 @@ final class RoomAdvertisementTest {
     void advertisement_reads_back_unchanged_with_a_valid_host_signature() {
         IdentityKeyPair host = IdentityKeyPair.generate(new SecureRandom());
         AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{1, 2, 3}),
-                                                          "Duel at noon", "Ashen Ford",
-                                                          1, CAPACITY,
-                                                          MOD_DATA);
+                                                                "Duel at noon", "Ashen Ford",
+                                                                1, CAPACITY,
+                                                                MOD_DATA);
         NetworkCoordinate coordinate = new NetworkCoordinate(new double[]{-3.0, 15.0, 120.0}, 4.0);
         RoomAdvertisement advertisement = RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, ROOM_NUMBER, SEQUENCE, EXPIRY_MILLIS,
                                                                             description, List.of(), coordinate);
@@ -94,10 +94,10 @@ final class RoomAdvertisementTest {
         joinKey[0] = 5;
 
         AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{4}),
-                                                          "Private duel", "Ashen Ford",
-                                                          1, CAPACITY,
-                                                          true, joinKey,
-                                                          MOD_DATA);
+                                                                "Private duel", "Ashen Ford",
+                                                                1, CAPACITY,
+                                                                true, joinKey,
+                                                                MOD_DATA);
         byte[] bytes = write(RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, ROOM_NUMBER, SEQUENCE, EXPIRY_MILLIS,
                                                                description, List.of(), null));
         AdvertisedRoomBody read = read(bytes).getDescription();
@@ -143,15 +143,14 @@ final class RoomAdvertisementTest {
         IdentityKeyPair host = IdentityKeyPair.generate(new SecureRandom());
         String name = "n".repeat(AdvertisedRoomBody.MAXIMUM_NAME_LENGTH);
         AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[ModFingerprint.MAXIMUM_LENGTH]),
-                                                          name, name,
-                                                          AdvertisedRoomBody.MAXIMUM_CAPACITY, AdvertisedRoomBody.MAXIMUM_CAPACITY,
-                                                          true, new byte[AdvertisedRoomBody.JOIN_KEY_LENGTH],
-                                                          new byte[AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH]);
+                                                                name, name,
+                                                                AdvertisedRoomBody.MAXIMUM_CAPACITY, AdvertisedRoomBody.MAXIMUM_CAPACITY,
+                                                                true, new byte[AdvertisedRoomBody.JOIN_KEY_LENGTH],
+                                                                new byte[AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH]);
         NodeEndpoint homePeer = new NodeEndpoint(host.getPublicKey(), new InetSocketAddress(InetAddress.ofLiteral("2001:db8::1"), HOME_PEER_PORT));
-        RoomAdvertisement advertisement = RoomAdvertisement.signPublication(host, CONNECTION, TOPIC,
-                                                                            RoomKey.MAXIMUM_NUMBER, RoomAdvertisement.MAXIMUM_SEQUENCE,
-                                                                            Long.MAX_VALUE, description, List.of(homePeer, homePeer, homePeer),
-                                                                            NetworkCoordinate.ORIGIN);
+        RoomAdvertisement advertisement = RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, RoomKey.MAXIMUM_NUMBER,
+                                                                            RoomAdvertisement.MAXIMUM_SEQUENCE, Long.MAX_VALUE, description,
+                                                                            List.of(homePeer, homePeer, homePeer), NetworkCoordinate.ORIGIN);
 
         Assertions.assertEquals(RoomAdvertisement.MAXIMUM_ENCODED_LENGTH, advertisement.getEncodedLength());
         Assertions.assertEquals(advertisement, read(write(advertisement)));
@@ -167,7 +166,8 @@ final class RoomAdvertisementTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 3, 2));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 0, 0));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 0, 1, new byte[AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH + 1]));
+                                () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 0, 1,
+                                                             new byte[AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH + 1]));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new AdvertisedRoomBody(fingerprint, "Room", "Map", 0, 1, false, new byte[1], new byte[0]));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ModFingerprint.of(new byte[0]));

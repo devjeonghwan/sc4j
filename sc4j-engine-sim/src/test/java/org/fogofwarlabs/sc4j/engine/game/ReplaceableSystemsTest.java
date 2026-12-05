@@ -85,6 +85,7 @@ final class ReplaceableSystemsTest {
         private @Nullable MotionState motion;
         private @Nullable HookList<ArrivalHook> arrivalHooks;
         private @Nullable HookList<StepHook> stepHooks;
+
         private int @NotNull [] destinationX;
         private int @NotNull [] destinationY;
 
@@ -93,6 +94,7 @@ final class ReplaceableSystemsTest {
             this.motion       = null;
             this.arrivalHooks = null;
             this.stepHooks    = null;
+
             this.destinationX = new int[0];
             this.destinationY = new int[0];
         }
@@ -368,8 +370,7 @@ final class ReplaceableSystemsTest {
         private void giveDestination(@NotNull Unit unit) {
             DeterministicRandom generator = requireValue(this.random);
 
-            requireValue(this.movement).setDestination(unit, generator.nextRange(0, MAP_SIZE - 1),
-                                                       generator.nextRange(0, MAP_SIZE - 1));
+            requireValue(this.movement).setDestination(unit, generator.nextRange(0, MAP_SIZE - 1), generator.nextRange(0, MAP_SIZE - 1));
         }
     }
 
@@ -494,7 +495,6 @@ final class ReplaceableSystemsTest {
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {
         Simulation simulation = new Simulation(game);
-
         long[] hashes = new long[count];
 
         for (int index = 0; index < count; index++) {

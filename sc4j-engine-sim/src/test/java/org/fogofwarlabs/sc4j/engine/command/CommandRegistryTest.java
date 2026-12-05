@@ -160,13 +160,13 @@ final class CommandRegistryTest {
     void read_command_should_refuse_a_malformed_payload_with_an_io_exception() throws IOException {
         LevelType type = new LevelType();
 
-        Assertions.assertEquals(MAXIMUM_LEVEL, CommandRegistry.readCommand(type, new CommandInput(new byte[] {MAXIMUM_LEVEL})));
+        Assertions.assertEquals(MAXIMUM_LEVEL, CommandRegistry.readCommand(type, new CommandInput(new byte[]{MAXIMUM_LEVEL})));
 
         IOException refused = Assertions.assertThrows(IOException.class,
-                                                      () -> CommandRegistry.readCommand(type, new CommandInput(new byte[] {MAXIMUM_LEVEL + 1})));
+                                                      () -> CommandRegistry.readCommand(type, new CommandInput(new byte[]{MAXIMUM_LEVEL + 1})));
 
         Assertions.assertInstanceOf(IllegalArgumentException.class, refused.getCause(), "a codec failure is refused as malformed");
-        Assertions.assertThrows(IOException.class, () -> CommandRegistry.readCommand(type, new CommandInput(new byte[] {1, 1})),
+        Assertions.assertThrows(IOException.class, () -> CommandRegistry.readCommand(type, new CommandInput(new byte[]{1, 1})),
                                 "a payload with bytes left is refused");
         Assertions.assertThrows(IOException.class, () -> CommandRegistry.readCommand(type, new CommandInput(new byte[0])));
     }

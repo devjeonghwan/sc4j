@@ -107,7 +107,8 @@ final class ModManifestReaderTest {
     }
 
     private static @NotNull String createManifestWithFolders(@NotNull String folders) {
-        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",", "\"website\": \"https://example.org\",\n  \"folders\": " + folders + ",");
+        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",",
+                                      "\"website\": \"https://example.org\",\n  \"folders\": " + folders + ",");
     }
 
     private static @NotNull List<@NotNull String> listFolderSubjects(@NotNull String folders) {
@@ -362,9 +363,11 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_reject_engine_defaults_of_unknown_settings_and_values_that_fail_their_checks() {
         String defaults = "{\"frameRate\": 60, \"gameFrameLimit\": 5000, \"vsync\": \"sometimes\", \"uiScale\": \"big\"}";
-        List<String> subjects = parseInvalid(createManifestWithEngineDefaults(defaults)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+        List<String> subjects = parseInvalid(createManifestWithEngineDefaults(defaults)).getProblems().stream()
+                                                                                        .map(ValidationProblem::getSubject).toList();
 
-        Assertions.assertEquals(List.of("engineDefaults.frameRate", "engineDefaults.gameFrameLimit", "engineDefaults.vsync", "engineDefaults.uiScale"),
+        Assertions.assertEquals(List.of("engineDefaults.frameRate", "engineDefaults.gameFrameLimit",
+                                        "engineDefaults.vsync", "engineDefaults.uiScale"),
                                 subjects);
         Assertions.assertTrue(parseInvalid(createManifestWithEngineDefaults("[]")).hasProblem(ProblemCode.FIELD_TYPE));
     }

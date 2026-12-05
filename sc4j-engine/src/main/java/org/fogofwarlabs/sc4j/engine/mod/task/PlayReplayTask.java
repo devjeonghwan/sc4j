@@ -30,6 +30,7 @@ public final class PlayReplayTask implements HeadlessTask {
      * The name of the task.
      */
     public static final @NotNull String NAME = "play-replay";
+
     /**
      * The option that names the file of the per-tick state hashes.
      */
@@ -72,9 +73,7 @@ public final class PlayReplayTask implements HeadlessTask {
      *
      * @param run     the mod's run: context, identity, game definition, games, resources, formats and services
      * @param request what the run is asked to start: the replay to play
-     * @throws ModException if the task refuses its arguments, the request names no replay or one of a format that plays no games back, the mod
-     *                      registered no games nor playback games or has no map of the replay, the replay cannot be read or does not reproduce
-     *                      its game, or a file cannot be written
+     * @throws ModException if the task refuses its arguments, the request names no replay or one of a format that plays no games back, the mod registered neither games nor playback games or has no map of the replay, the replay cannot be read or does not reproduce its game, or a file cannot be written
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {

@@ -100,6 +100,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
         return combat != null ? combat.getMaximumHitPoints() : 0;
     }
 
+
     private final @NotNull GameView view;
     private final @NotNull EditableSelection selection;
     private final @NotNull Font font;
@@ -314,8 +315,8 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
         }
 
         if (portrait != null) {
-            portrait.draw(canvas, x + PORTRAIT_INSET, y + PORTRAIT_INSET, size - 2 * PORTRAIT_INSET, size - 2 * PORTRAIT_INSET, teamColor,
-                          PictureRenderer.OPAQUE_WHITE);
+            portrait.draw(canvas, x + PORTRAIT_INSET, y + PORTRAIT_INSET, size - 2 * PORTRAIT_INSET, size - 2 * PORTRAIT_INSET,
+                          teamColor, PictureRenderer.OPAQUE_WHITE);
         }
     }
 
@@ -323,6 +324,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
      * Puts the text of a unit's current order into the panel's text ({@link #getLineText}): the order's text from the {@link OrderTexts}, followed by
      * the type name of the order's target unit when the text names it.
      *
+     * @param unitView the unit's view
      * @return {@code true} if the unit's order has a text, {@code false} otherwise (the panel's text is then unchanged)
      */
     boolean appendOrderText(@NotNull UnitView unitView) {

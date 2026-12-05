@@ -11,11 +11,13 @@ final class SteppedScrollRateTest {
     private static final int SPEED_COUNT = 7;
     private static final int STEP_COUNT = 7;
     private static final int MIDDLE_SPEED = 3;
+
     private static final int KEY_SPEED = 1;
     private static final int EDGE_SPEED = 5;
     private static final int STEP = 3;
     private static final long MILLISECONDS = 250;
     private static final float ZOOM = 2;
+
     private static final int SMALL_SPEED_COUNT = 3;
     private static final int SMALL_STEP_COUNT = 5;
     private static final int SMALL_MIDDLE_SPEED = 1;

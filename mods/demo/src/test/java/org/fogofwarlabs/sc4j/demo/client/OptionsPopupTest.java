@@ -22,27 +22,29 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the demo's options from the main menu and the game menu: OK applies the chosen sound volume, music volume and interface size to the
- * client and saves the options in the demo's own settings and options files, Cancel changes nothing, a new run reads them back, and a game starts at the
- * chosen game speed with the camera at the chosen scroll speed, which the game menu's options change at once. The menus play the menu music
- * and a game the game music.
+ * Tests the demo's options from the main menu and the game menu: OK applies the chosen sound volume, music volume and interface size to the client
+ * and saves the options in the demo's own settings and options files, Cancel changes nothing, a new run reads them back, and a game starts at the
+ * chosen game speed with the camera at the chosen scroll speed, which the game menu's options change at once. The menus play the menu music and a
+ * game the game music.
  */
 final class OptionsPopupTest {
     private static final int HALF_VOLUME = 2;
     private static final int QUARTER_VOLUME = 1;
-    private static final float QUARTER_GAIN = 0.25f;
     private static final int FOUR_TIMES = 2;
     private static final int FASTEST_SCROLL = 3;
     private static final int ONE_AND_A_HALF = 2;
     private static final int SLOW_SCROLL = 0;
-    private static final float DELTA = 0.001f;
+
     private static final float HALF_GAIN = 0.5f;
+    private static final float QUARTER_GAIN = 0.25f;
     private static final float CHOSEN_USER_SCALE = 1.5f;
     /**
      * The scroll speeds of the fastest and the slow choice as factors of the engine's default.
      */
     private static final float FASTEST_FACTOR = 2;
     private static final float SLOW_FACTOR = 0.5f;
+    private static final float DELTA = 0.001f;
+
     /**
      * The frames from the setup's start to the open game: the loading screen and the game's first frames.
      */

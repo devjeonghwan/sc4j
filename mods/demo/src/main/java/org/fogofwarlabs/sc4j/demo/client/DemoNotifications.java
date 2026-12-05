@@ -53,6 +53,7 @@ public final class DemoNotifications implements TickListener {
     private final @NotNull Map<@NotNull Unit, @NotNull Integer> hitPoints;
     private final @NotNull Set<@NotNull Unit> constructing;
     private final @NotNull Set<@NotNull Unit> seen;
+
     private boolean started;
     private int lastAttackTick;
     private int previousAttackTick;
@@ -74,10 +75,11 @@ public final class DemoNotifications implements TickListener {
         this.view    = view;
         this.effects = effects;
 
-        this.types              = new IdentityHashMap<>();
-        this.hitPoints          = new IdentityHashMap<>();
-        this.constructing       = new HashSet<>();
-        this.seen               = new HashSet<>();
+        this.types        = new IdentityHashMap<>();
+        this.hitPoints    = new IdentityHashMap<>();
+        this.constructing = new HashSet<>();
+        this.seen         = new HashSet<>();
+
         this.started            = false;
         this.lastAttackTick     = NO_ATTACK;
         this.previousAttackTick = NO_ATTACK;
@@ -85,6 +87,8 @@ public final class DemoNotifications implements TickListener {
 
 
     /**
+     * Called after a tick ran, for the first time or again after a restore.
+     * <p>
      * Compares the person's units with the previous tick and notifies what changed.
      *
      * @param game the game in its state after the tick
@@ -96,6 +100,9 @@ public final class DemoNotifications implements TickListener {
     }
 
     /**
+     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
+     * systems rebuilt their local state already.
+     * <p>
      * Takes in the units of the restored game without notifying, and forgets an attack notified after the restored tick.
      *
      * @param game the game in its restored state

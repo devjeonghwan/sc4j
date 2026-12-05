@@ -62,8 +62,8 @@ public final class InMemoryLockstepNetwork {
             InMemoryLockstepNetwork network = InMemoryLockstepNetwork.this;
 
             this.index   = index;
-            this.barrier = new TurnBarrier(network.peers, peer, new WaitingPeers(network.overdueMillis, network.dropMillis), network.dropMillis,
-                                           this);
+            this.barrier = new TurnBarrier(network.peers, peer,
+                                           new WaitingPeers(network.overdueMillis, network.dropMillis), network.dropMillis, this);
             this.reports = new ArrayDeque<>();
 
             this.sent      = 0;
@@ -73,7 +73,7 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * @return every participant in execution order, the local one included
+         * @return every participant's peer in execution order, the local one included
          */
         @Override
         public @NotNull List<@NotNull LockstepPeer> getPeers() {
@@ -89,7 +89,8 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Returns how many inputs of a participant the transport holds without gap from its first one.
+         * Returns how many inputs of a participant the transport holds without gap from its first one: the participant's inputs of the
+         * ticks below the returned count arrived. A participant that departed holds no input past its last one.
          *
          * @param peer the participant
          * @return the count of the participant's inputs held without gap, the local participant's sent inputs for itself
@@ -101,11 +102,11 @@ public final class InMemoryLockstepNetwork {
         }
 
         /**
-         * Returns a held input of a participant without taking it.
+         * Returns a held input of a participant without taking it: the receive still takes it at its tick.
          *
          * @param peer the participant
          * @param tick the tick of the input
-         * @return the input bytes, without copying, or {@code null} if the transport does not hold it
+         * @return the input bytes, without copying, or {@code null} if the transport does not hold it (not arrived yet, or forgotten after its tick was confirmed)
          * @throws IllegalArgumentException if the peer does not take part
          */
         @Override

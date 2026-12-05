@@ -15,8 +15,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Gives the engine the demo's games ({@link ModGames}): its maps, a game of two computer players ({@link DemoGames#createComputerSetup}), a
- * game of a setup in its start state and how it ends, so that the engine's default headless tasks run the demo.
+ * Gives the engine the demo's games ({@link ModGames}): its maps, a game of two computer players ({@link DemoGames#createComputerSetup}) and a
+ * game of a setup in its start state, so that the engine's default headless tasks run the demo.
  */
 public final class DemoModGames implements ModGames {
     private final @NotNull DemoGames games;
@@ -73,7 +73,7 @@ public final class DemoModGames implements ModGames {
      *
      * @param map  the map, one of {@link #getMaps()}
      * @param seed the seed of the game's random generator
-     * @return the created setup
+     * @return the created {@link GameSetup} instance
      * @throws IllegalArgumentException if the mod has no such map
      */
     @Override
@@ -85,7 +85,7 @@ public final class DemoModGames implements ModGames {
      * Creates a game of a setup in its start state, ready for its first tick.
      *
      * @param setup the setup, whose map is one of the mod's
-     * @return the created game
+     * @return the created {@link Game} instance
      * @throws IllegalArgumentException if the mod has no map of the setup
      */
     @Override

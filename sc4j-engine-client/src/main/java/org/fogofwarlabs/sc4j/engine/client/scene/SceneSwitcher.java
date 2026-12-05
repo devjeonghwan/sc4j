@@ -396,6 +396,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
         }
     }
 
+
     /**
      * Closes every scene: cancels the running pointer drag, closes the current scene, then the covered scene when a scene covers it, then the
      * retained scene when it is neither. A requested scene was never opened and is dropped.

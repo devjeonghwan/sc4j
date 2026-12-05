@@ -50,6 +50,7 @@ public final class DemoRoomRules extends StandardRoomRules {
 
 
     private final @NotNull DemoGames games;
+
     private @NotNull ControllerKind memberKind;
 
     /**
@@ -58,7 +59,8 @@ public final class DemoRoomRules extends StandardRoomRules {
      * @param games the demo's games, which make the setup
      */
     public DemoRoomRules(@NotNull DemoGames games) {
-        this.games      = games;
+        this.games = games;
+
         this.memberKind = ControllerKind.HUMAN;
     }
 

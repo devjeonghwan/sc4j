@@ -34,15 +34,19 @@ final class RoomJoinTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
     private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
     private static final @NotNull String OTHER_ENGINE = "0.2";
+
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 20_000L;
+
     private static final long MISSING_ROOM_NUMBER = 7L;
+
     /**
      * The participants whose join offers never connect: more than the channels a session holds.
      */
     private static final int STRANGERS = 70;
     private static final int RELAXED_LIMIT = 65_536;
     private static final int SETTLE_POLLS = 20;
+
     /**
      * How long before the scenario's clock the standing join and the late copy of an older join are signed.
      */
@@ -52,8 +56,8 @@ final class RoomJoinTest {
     /**
      * Creates a raw participant's offer to join a room, with a fresh ephemeral key and no address candidates.
      */
-    private static byte @NotNull [] createJoinOffer(@NotNull FoundRoom<LinkParticipant> target, @NotNull ModFingerprint fingerprint, long receiveNumber,
-                                                    @NotNull SecureRandom random) {
+    private static byte @NotNull [] createJoinOffer(@NotNull FoundRoom<LinkParticipant> target, @NotNull ModFingerprint fingerprint,
+                                                    long receiveNumber, @NotNull SecureRandom random) {
         return new ChannelOffer(RawClientScenario.CONNECTION, receiveNumber, EphemeralKeyPair.generate(random).getPublicKey(), target.getNumber(),
                                 fingerprint, List.of()).write();
     }
@@ -129,8 +133,8 @@ final class RoomJoinTest {
 
         this.scenario.await(() -> search.isComplete() && search.getRooms().size() == 2, "the search finds both rooms of the account");
 
-        FoundRoom<LinkParticipant> found = search.getRooms().stream().filter(candidate -> candidate.getHost().equals(host.getParticipant())).findFirst()
-                                .orElseThrow();
+        FoundRoom<LinkParticipant> found = search.getRooms().stream()
+                                                 .filter(candidate -> candidate.getHost().equals(host.getParticipant())).findFirst().orElseThrow();
 
         Assertions.assertEquals(hostElsewhere.getParticipant().getPlayer(), found.getHost().getPlayer(), "both rooms are of one account");
 
@@ -229,8 +233,7 @@ final class RoomJoinTest {
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         HostedRoom room = this.publish(host);
         FoundRoom<LinkParticipant> target = this.findOwnRoom(host);
-        BeaconLinkClient otherEngine = this.openClient(node, NatType.FULL_CONE,
-                                                       ClientScenario.createIdentity(OTHER_ENGINE, "1.0.0"));
+        BeaconLinkClient otherEngine = this.openClient(node, NatType.FULL_CONE, ClientScenario.createIdentity(OTHER_ENGINE, "1.0.0"));
         BeaconLinkClient otherMod = this.openClient(node, NatType.FULL_CONE, ClientScenario.createIdentity("1.0.1"));
         ParticipantChannel engineChannel = otherEngine.joinRoom(target);
         ParticipantChannel modChannel = otherMod.joinRoom(target);
@@ -250,6 +253,7 @@ final class RoomJoinTest {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
         BeaconLinkClient joiner = this.openClient(node, NatType.FULL_CONE, IDENTITY);
+
         this.publish(host);
 
         long published = this.findOwnRoom(host).getNumber();
@@ -307,6 +311,7 @@ final class RoomJoinTest {
     void join_signed_before_the_standing_join_does_not_replace_its_channel() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
         BeaconLinkClient host = this.openClient(node, NatType.FULL_CONE, IDENTITY);
+
         this.publish(host);
 
         FoundRoom<LinkParticipant> target = this.findOwnRoom(host);

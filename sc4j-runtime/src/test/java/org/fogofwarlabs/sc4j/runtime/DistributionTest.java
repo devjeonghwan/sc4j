@@ -342,12 +342,15 @@ final class DistributionTest {
         Path seedsFile = install.getBeaconLinkFiles().getSeedsFile();
 
         Assertions.assertFalse(Files.exists(install.getUserDataDirectory()));
-        TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(BeaconLinkMod.class.getName()), BeaconLinkMod.class, TestTask.class, TestTask.Body.class));
+
+        TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(BeaconLinkMod.class.getName()),
+                                                              BeaconLinkMod.class, TestTask.class, TestTask.Body.class));
 
         try (PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),
                                                new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM, new SecureRandom())) {
             // The shipped seed list names the public node; the test lists the node on 127.0.0.1 in its place.
-            Files.writeString(seedsFile, "{\"format\": 1, \"nodes\": [\"127.0.0.1:" + node.getLocalAddress().getPort() + "\"]}", StandardCharsets.UTF_8);
+            Files.writeString(seedsFile, "{\"format\": 1, \"nodes\": [\"127.0.0.1:" + node.getLocalAddress().getPort() + "\"]}",
+                              StandardCharsets.UTF_8);
 
             ProcessBuilder builder = new ProcessBuilder(script.toString(), "--install", install.getRoot().toString(), "--mod", modJar.toString(),
                                                         "--seeds", seedsFile.toString(), "--peers", peersFile.toString(), "--task", TestTask.NAME);

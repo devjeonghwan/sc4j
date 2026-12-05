@@ -334,7 +334,9 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
 
             ContentType type = findSlotType(unit, making, slot);
             ProductionView production = unit.find(UnitFacets.PRODUCTION);
-            ActionVerdict waiting = making == Making.QUEUE && slot == 0 && production != null ? production.getWaitingVerdict() : ActionVerdict.ALLOWED;
+            ActionVerdict waiting = making == Making.QUEUE && slot == 0 && production != null
+                                    ? production.getWaitingVerdict()
+                                    : ActionVerdict.ALLOWED;
             Tooltip shown = this.tooltip;
 
             shown.clear();

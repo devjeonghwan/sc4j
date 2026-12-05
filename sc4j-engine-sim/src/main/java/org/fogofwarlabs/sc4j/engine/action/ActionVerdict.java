@@ -22,6 +22,44 @@ import java.util.List;
  */
 public final class ActionVerdict {
     /**
+     * The verdict of an allowed action.
+     */
+    public static final @NotNull ActionVerdict ALLOWED = new ActionVerdict(Reason.ALLOWED, null, null, null, null);
+    /**
+     * The verdict of an action with a unit the player does not own.
+     */
+    public static final @NotNull ActionVerdict NOT_OWNED = new ActionVerdict(Reason.NOT_OWNED, null, null, null, null);
+    /**
+     * The verdict of an action with a unit that is not complete.
+     */
+    public static final @NotNull ActionVerdict NOT_COMPLETE = new ActionVerdict(Reason.NOT_COMPLETE, null, null, null, null);
+    /**
+     * The verdict of an action the game or the unit cannot do at all.
+     */
+    public static final @NotNull ActionVerdict UNSUPPORTED = new ActionVerdict(Reason.UNSUPPORTED, null, null, null, null);
+    /**
+     * The verdict of an action whose queue is full.
+     */
+    public static final @NotNull ActionVerdict QUEUE_FULL = new ActionVerdict(Reason.QUEUE_FULL, null, null, null, null);
+    /**
+     * The verdict of an action the acting unit already does, or of an order that would interrupt one that cannot be interrupted.
+     */
+    public static final @NotNull ActionVerdict BUSY = new ActionVerdict(Reason.BUSY, null, null, null, null);
+    /**
+     * The verdict of an action whose target is not valid.
+     */
+    public static final @NotNull ActionVerdict INVALID_TARGET = new ActionVerdict(Reason.INVALID_TARGET, null, null, null, null);
+    /**
+     * The verdict of a queued order whose type cannot be queued.
+     */
+    public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
+
+    /**
+     * The verdicts of the refused sites, one per placement verdict in the order of their first refusal; reads and writes hold its lock.
+     */
+    private static final @NotNull List<@NotNull ActionVerdict> SITE_VERDICTS = new ArrayList<>();
+
+    /**
      * Names why an action is allowed or refused.
      */
     public enum Reason {
@@ -75,44 +113,6 @@ public final class ActionVerdict {
          */
         INVALID_SITE
     }
-
-    /**
-     * The verdict of an allowed action.
-     */
-    public static final @NotNull ActionVerdict ALLOWED = new ActionVerdict(Reason.ALLOWED, null, null, null, null);
-    /**
-     * The verdict of an action with a unit the player does not own.
-     */
-    public static final @NotNull ActionVerdict NOT_OWNED = new ActionVerdict(Reason.NOT_OWNED, null, null, null, null);
-    /**
-     * The verdict of an action with a unit that is not complete.
-     */
-    public static final @NotNull ActionVerdict NOT_COMPLETE = new ActionVerdict(Reason.NOT_COMPLETE, null, null, null, null);
-    /**
-     * The verdict of an action the game or the unit cannot do at all.
-     */
-    public static final @NotNull ActionVerdict UNSUPPORTED = new ActionVerdict(Reason.UNSUPPORTED, null, null, null, null);
-    /**
-     * The verdict of an action whose queue is full.
-     */
-    public static final @NotNull ActionVerdict QUEUE_FULL = new ActionVerdict(Reason.QUEUE_FULL, null, null, null, null);
-    /**
-     * The verdict of an action the acting unit already does, or of an order that would interrupt one that cannot be interrupted.
-     */
-    public static final @NotNull ActionVerdict BUSY = new ActionVerdict(Reason.BUSY, null, null, null, null);
-    /**
-     * The verdict of an action whose target is not valid.
-     */
-    public static final @NotNull ActionVerdict INVALID_TARGET = new ActionVerdict(Reason.INVALID_TARGET, null, null, null, null);
-    /**
-     * The verdict of a queued order whose type cannot be queued.
-     */
-    public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
-
-    /**
-     * The verdicts of the refused sites, one per placement verdict in the order of their first refusal; reads and writes hold its lock.
-     */
-    private static final @NotNull List<@NotNull ActionVerdict> SITE_VERDICTS = new ArrayList<>();
 
     /**
      * Creates an {@link ActionVerdict} instance of a requirement that is not met.
@@ -187,8 +187,10 @@ public final class ActionVerdict {
     private final @Nullable CapacityKind capacityKind;
     private final @Nullable PlacementVerdict placement;
 
-    private ActionVerdict(@NotNull Reason reason, @Nullable RequirementResult requirement, @Nullable ResourceKind resourceKind,
-                          @Nullable CapacityKind capacityKind, @Nullable PlacementVerdict placement) {
+    private ActionVerdict(@NotNull Reason reason,
+                          @Nullable RequirementResult requirement,
+                          @Nullable ResourceKind resourceKind, @Nullable CapacityKind capacityKind,
+                          @Nullable PlacementVerdict placement) {
         this.reason       = reason;
         this.requirement  = requirement;
         this.resourceKind = resourceKind;
@@ -213,10 +215,10 @@ public final class ActionVerdict {
     /**
      * Returns whether the action is allowed or refused only for now: a requirement the player may still meet
      * ({@link RequirementResult#isAttainable}), a missing resource or capacity, a full queue, a busy or incomplete actor, a site that does not take
-     * the building. A client offers the action of an attainable verdict and shows it refused until it is allowed.
+     * the building. A client offers the action of an attainable verdict and shows it refused until it is allowed. The actor can never do the
+     * action when it is not owned, the action is unsupported, its target is invalid or a requirement is never met for the actor.
      *
-     * @return {@code true} if the action is allowed or may be allowed later, {@code false} if the actor can never do it: not owned, unsupported,
-     *         an invalid target or a requirement that is never met for the actor
+     * @return {@code true} if the action is allowed or may be allowed later, {@code false} if the actor can never do it
      */
     public boolean isAttainable() {
         RequirementResult missing = this.requirement;

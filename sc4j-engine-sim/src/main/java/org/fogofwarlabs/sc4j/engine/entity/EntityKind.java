@@ -23,15 +23,6 @@ public final class EntityKind<E extends Entity> {
      */
     private static final @NotNull Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+");
 
-    private static @NotNull String requireName(@NotNull String name) {
-        if (!NAME_PATTERN.matcher(name).matches()) {
-            throw Exceptions.newIllegalArgumentException("Invalid entity kind name: {0}", name);
-        }
-
-        return name;
-    }
-
-
     private final @NotNull String name;
     private final @NotNull EntityFactory<? extends E> factory;
 
@@ -45,7 +36,11 @@ public final class EntityKind<E extends Entity> {
      * @throws IllegalArgumentException if the name is not a valid kind name
      */
     public EntityKind(@NotNull String name, @NotNull EntityFactory<? extends E> factory) {
-        this.name    = requireName(name);
+        if (!NAME_PATTERN.matcher(name).matches()) {
+            throw Exceptions.newIllegalArgumentException("Invalid entity kind name: {0}", name);
+        }
+
+        this.name    = name;
         this.factory = factory;
 
         this.poolCapacityKey = new PoolCapacityKey(name, EntityPool.MAXIMUM_CAPACITY);

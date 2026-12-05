@@ -26,6 +26,7 @@ final class WidgetFactoryRegistryTest {
      * A data-declared banner control kind: name and properties only.
      */
     private static final @NotNull ControlKind BANNER = new ControlKind("banner", List.of(CAPTION));
+
     private static final @NotNull String DIALOG = "{\"width\": 64, \"height\": 32, \"controls\": [" +
                                                   "{\"name\": \"banner\", \"kind\": \"banner\", \"x\": 0, \"y\": 0, \"width\": 64, \"height\": 32," +
                                                   " \"properties\": {\"caption\": \"Ready\"}}]}";

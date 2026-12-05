@@ -51,8 +51,7 @@ public interface AnimationContext {
     @NotNull CallStack getCallStack();
 
     /**
-     * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part
-     *         of the game reads the remaining count
+     * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
      */
     @NotNull InstructionBudget getInstructionBudget();
 

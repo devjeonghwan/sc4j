@@ -34,10 +34,12 @@ final class StandardVisibilitySystemTest {
     private static final int TILE_SIZE = SkirmishScenario.TILE_SIZE;
     private static final int SCOUT_SIGHT_RANGE = 4 * TILE_SIZE;
     private static final int UNIT_LIMIT = 4;
+    private static final int MANY_PLAYERS = 70;
+
     private static final int DIAMOND_WIDTH = 64;
     private static final int DIAMOND_HEIGHT = 32;
     private static final int WALK_DIVISIONS = 4;
-    private static final int MANY_PLAYERS = 70;
+
     private static final int ELEVATION_CHANGES = 600;
     private static final int COLUMN_STRIDE = 37;
     private static final int COLUMN_START = 5;

@@ -30,10 +30,12 @@ public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;
     private static final int MAXIMUM_PLAYERS = 0xFF;
     private static final int MAXIMUM_OPTIONS = 0xFFFF;
+
     /**
      * The wire form of no faction: an empty content id.
      */
     private static final @NotNull String NO_FACTION = "";
+
     private static final int INTEGER_VALUE = 1;
     private static final int LONG_VALUE = 2;
     private static final int BOOLEAN_VALUE = 3;
@@ -66,7 +68,6 @@ public final class GameSetupCodec {
         this.options          = List.copyOf(options);
         this.poolCapacityKeys = List.copyOf(poolCapacityKeys);
     }
-
 
     /**
      * Writes a map reference in the wire form: the map name (modified UTF-8), then the digest's length (four bytes) and bytes.

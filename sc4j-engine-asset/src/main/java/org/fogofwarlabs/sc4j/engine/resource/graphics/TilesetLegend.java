@@ -8,9 +8,9 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Gives the pictures of each tile code of the engine map format in a tileset's
- * {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics}: one or more tile indices per code, the variants of that terrain.
- * {@link #selectTile} picks the variant of a map tile from its position only, so every view of a map shows the same pictures.
+ * Gives the pictures of each tile code of the engine map format in a tileset's {@link TileGraphics}: one or more tile indices per code, the
+ * variants of that terrain. {@link #selectTile} picks the variant of a map tile from its position only, so every view of a map shows the
+ * same pictures.
  */
 public final class TilesetLegend {
     /**

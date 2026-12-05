@@ -63,10 +63,12 @@ public final class PackageSwap {
     /**
      * The items of the install an update replaces, in the order they are replaced.
      */
-    public static final @NotNull List<@NotNull String> ITEMS = List.of(InstallLayout.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER,
-                                                                       WINDOWS_PROGRAM, WINDOWS_CONSOLE_PROGRAM, WINDOWS_PROGRAM_FOLDER,
-                                                                       WINDOWS_START_FILE, UNIX_START_FILE, MACOS_START_FILE, "LICENSE", "NOTICE",
-                                                                       "licenses");
+    public static final @NotNull List<@NotNull String> ITEMS = List.of(
+            InstallLayout.JAVA_FOLDER, InstallLayout.LAUNCHER_FOLDER, InstallLayout.RUNTIME_FOLDER,
+            WINDOWS_PROGRAM, WINDOWS_CONSOLE_PROGRAM, WINDOWS_PROGRAM_FOLDER,
+            WINDOWS_START_FILE, UNIX_START_FILE, MACOS_START_FILE,
+            "LICENSE", "NOTICE", "licenses"
+    );
 
     /**
      * The items of {@link #ITEMS} that only the packages of some platforms have: the Windows programs and the macOS start file.

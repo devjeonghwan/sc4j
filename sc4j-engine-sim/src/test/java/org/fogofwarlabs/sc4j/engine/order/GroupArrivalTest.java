@@ -129,16 +129,18 @@ final class GroupArrivalTest {
 
         builder.getContent().register(this.idle);
         builder.getContent().register(this.move);
-        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 320)
-                                                                                                   .set(MotionProperties.ACCELERATION, 64)
-                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, 1024)
-                                                                                                   .set(MotionProperties.TURN_RATE, 40)
-                                                                                                   .build());
-        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                                                               .set(UnitProperties.HIT_POINTS, 10)
-                                                                                               .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
-                                                                                               .set(UnitProperties.IDLE_ORDER, this.idle)
-                                                                                               .build());
+        builder.getContent().register(this.walker,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, 320)
+                                                                                      .set(MotionProperties.ACCELERATION, 64)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, 1024)
+                                                                                      .set(MotionProperties.TURN_RATE, 40)
+                                                                                      .build());
+        builder.getContent().register(this.soldier,
+                                      new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, this.walker)
+                                                                                 .set(UnitProperties.HIT_POINTS, 10)
+                                                                                 .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                 .set(UnitProperties.IDLE_ORDER, this.idle)
+                                                                                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .build();

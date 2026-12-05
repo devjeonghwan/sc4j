@@ -141,6 +141,7 @@ final class SceneSwitcherTest {
         @Override
         public void start(long time) {
             this.end = time + TRANSITION_LENGTH;
+
             EVENTS.add("transition start " + time);
         }
 
@@ -170,11 +171,23 @@ final class SceneSwitcherTest {
      * Records what the pointer capture hands to it in the shared event list.
      */
     private static final class RecordingDrag implements PointerDrag {
+        /**
+         * Follows a pointer move while the drag runs.
+         *
+         * @param x the pointer column
+         * @param y the pointer row
+         */
         @Override
         public void move(float x, float y) {
             EVENTS.add("drag move");
         }
 
+        /**
+         * Takes a button release while the drag runs and runs the drag's release action if the release ends the drag.
+         *
+         * @param event the button release
+         * @return {@code true} if the release ended the drag, {@code false} if the drag goes on
+         */
         @Override
         public boolean release(@NotNull InputEvent event) {
             EVENTS.add("drag release");
@@ -182,17 +195,20 @@ final class SceneSwitcherTest {
             return true;
         }
 
+        /**
+         * Drops the drag without its release action.
+         */
         @Override
         public void cancel() {
             EVENTS.add("drag cancel");
         }
     }
 
-    private static @NotNull SceneSwitcher<List<String>, List<String>, RecordingScene> createStack() {
-        return createStack(new PointerCapture());
+    private static @NotNull SceneSwitcher<List<String>, List<String>, RecordingScene> createSwitcher() {
+        return createSwitcher(new PointerCapture());
     }
 
-    private static @NotNull SceneSwitcher<List<String>, List<String>, RecordingScene> createStack(@NotNull PointerCapture capture) {
+    private static @NotNull SceneSwitcher<List<String>, List<String>, RecordingScene> createSwitcher(@NotNull PointerCapture capture) {
         EVENTS.clear();
 
         return new SceneSwitcher<>(EVENTS, new SceneSwitcher.Listener<>() {
@@ -236,68 +252,68 @@ final class SceneSwitcherTest {
 
     @Test
     void replace_should_switch_when_the_pending_scene_is_applied() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene title = new RecordingScene("title", false);
         RecordingScene menu = new RecordingScene("menu", false);
 
-        stack.start(title);
-        stack.replace(menu);
-        stack.update(FIRST_TIME);
-        stack.applyPendingScene(SECOND_TIME);
-        stack.update(SECOND_TIME);
+        switcher.start(title);
+        switcher.replace(menu);
+        switcher.update(FIRST_TIME);
+        switcher.applyPendingScene(SECOND_TIME);
+        switcher.update(SECOND_TIME);
 
         Assertions.assertEquals(List.of("open title", "switched - title", "update title 100", "open menu", "close title", "switched title menu",
                                         "update menu 200"), EVENTS);
-        Assertions.assertSame(menu, stack.requireScene());
-        Assertions.assertNull(stack.getPendingScene());
+        Assertions.assertSame(menu, switcher.requireScene());
+        Assertions.assertNull(switcher.getPendingScene());
     }
 
     @Test
     void switch_to_should_keep_the_current_scene_when_the_next_fails_to_open() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene title = new RecordingScene("title", false);
 
-        stack.start(title);
+        switcher.start(title);
 
-        Assertions.assertFalse(stack.switchTo(new RecordingScene("broken", true)));
-        Assertions.assertSame(title, stack.requireScene());
+        Assertions.assertFalse(switcher.switchTo(new RecordingScene("broken", true)));
+        Assertions.assertSame(title, switcher.requireScene());
         Assertions.assertEquals(List.of("open title", "switched - title", "open broken", "failed broken missing broken"), EVENTS);
     }
 
     @Test
-    void switch_to_should_keep_the_retained_scene_open_until_the_stack_closes() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+    void switch_to_should_keep_the_retained_scene_open_until_the_switcher_closes() throws IOException {
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene title = new RecordingScene("title", false);
         RecordingScene menu = new RecordingScene("menu", false);
 
-        stack.setRetainedScene(title);
-        stack.start(title);
-        stack.switchTo(menu);
-        stack.close();
+        switcher.setRetainedScene(title);
+        switcher.start(title);
+        switcher.switchTo(menu);
+        switcher.close();
 
         Assertions.assertEquals(List.of("open title", "switched - title", "open menu", "switched title menu", "close menu", "close title"), EVENTS);
-        Assertions.assertNull(stack.getScene());
+        Assertions.assertNull(switcher.getScene());
     }
 
     @Test
     void transition_defers_the_switch_until_it_completes_and_draws_over_the_scene() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene title = new RecordingScene("title", false);
         RecordingScene menu = new RecordingScene("menu", false);
         List<String> surface = new ArrayList<>();
 
-        stack.start(title);
-        stack.replace(menu, new TimedTransition());
-        stack.applyPendingScene(FIRST_TIME);
-        stack.draw(surface);
-        stack.applyPendingScene(SECOND_TIME);
+        switcher.start(title);
+        switcher.replace(menu, new TimedTransition());
+        switcher.applyPendingScene(FIRST_TIME);
+        switcher.draw(surface);
+        switcher.applyPendingScene(SECOND_TIME);
 
-        Assertions.assertSame(title, stack.requireScene());
+        Assertions.assertSame(title, switcher.requireScene());
 
-        stack.applyPendingScene(THIRD_TIME);
-        stack.draw(surface);
+        switcher.applyPendingScene(THIRD_TIME);
+        switcher.draw(surface);
 
-        Assertions.assertSame(menu, stack.requireScene());
+        Assertions.assertSame(menu, switcher.requireScene());
         Assertions.assertEquals(List.of("draw title", "draw transition", "draw menu"), surface);
         Assertions.assertEquals(List.of("open title", "switched - title", "transition start 100", "open menu", "close title", "switched title menu"),
                                 EVENTS);
@@ -306,17 +322,17 @@ final class SceneSwitcherTest {
     @Test
     void switch_to_should_cancel_the_running_pointer_drag_of_the_left_scene() throws IOException {
         PointerCapture capture = new PointerCapture();
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack(capture);
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher(capture);
         RecordingScene game = new RecordingScene("game", false);
         RecordingScene outcome = new RecordingScene("outcome", false);
 
-        stack.start(game);
+        switcher.start(game);
         capture.begin(new RecordingDrag());
 
-        Assertions.assertFalse(stack.switchTo(new RecordingScene("broken", true)));
+        Assertions.assertFalse(switcher.switchTo(new RecordingScene("broken", true)));
         Assertions.assertTrue(capture.isCaptured(), "a scene that fails to open leaves the drag");
 
-        stack.switchTo(outcome);
+        switcher.switchTo(outcome);
 
         Assertions.assertFalse(capture.isCaptured());
         Assertions.assertEquals(List.of("open game", "switched - game", "open broken", "failed broken missing broken", "open outcome", "drag cancel",
@@ -326,24 +342,24 @@ final class SceneSwitcherTest {
     @Test
     void cover_should_keep_the_covered_scene_and_its_pointer_drag_until_the_drag_ends_after_uncover() throws IOException {
         PointerCapture capture = new PointerCapture();
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack(capture);
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher(capture);
         RecordingScene game = new RecordingScene("game", false);
         RecordingScene loading = new RecordingScene("loading", false);
         List<String> surface = new ArrayList<>();
 
-        stack.start(game);
+        switcher.start(game);
         capture.begin(new RecordingDrag());
 
-        Assertions.assertTrue(stack.cover(loading));
-        Assertions.assertSame(loading, stack.requireScene());
-        Assertions.assertSame(game, stack.getCoveredScene());
+        Assertions.assertTrue(switcher.cover(loading));
+        Assertions.assertSame(loading, switcher.requireScene());
+        Assertions.assertSame(game, switcher.getCoveredScene());
 
-        stack.update(FIRST_TIME);
-        stack.draw(surface);
-        stack.uncover();
+        switcher.update(FIRST_TIME);
+        switcher.draw(surface);
+        switcher.uncover();
 
-        Assertions.assertSame(game, stack.requireScene());
-        Assertions.assertNull(stack.getCoveredScene());
+        Assertions.assertSame(game, switcher.requireScene());
+        Assertions.assertNull(switcher.getCoveredScene());
         Assertions.assertTrue(capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, POINTER_X, POINTER_Y)));
         Assertions.assertFalse(capture.isCaptured());
         Assertions.assertEquals(List.of("draw loading"), surface);
@@ -354,60 +370,60 @@ final class SceneSwitcherTest {
     @Test
     void cover_should_leave_the_current_scene_uncovered_when_the_covering_scene_fails_to_open() throws IOException {
         PointerCapture capture = new PointerCapture();
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack(capture);
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher(capture);
         RecordingScene game = new RecordingScene("game", false);
 
-        stack.start(game);
+        switcher.start(game);
         capture.begin(new RecordingDrag());
 
-        Assertions.assertFalse(stack.cover(new RecordingScene("broken", true)));
-        Assertions.assertSame(game, stack.requireScene());
-        Assertions.assertNull(stack.getCoveredScene());
+        Assertions.assertFalse(switcher.cover(new RecordingScene("broken", true)));
+        Assertions.assertSame(game, switcher.requireScene());
+        Assertions.assertNull(switcher.getCoveredScene());
         Assertions.assertTrue(capture.isCaptured());
         Assertions.assertEquals(List.of("open game", "switched - game", "open broken", "failed broken missing broken"), EVENTS);
     }
 
     @Test
     void cover_should_refuse_a_switcher_without_scene_or_with_a_covering_scene() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene game = new RecordingScene("game", false);
         RecordingScene loading = new RecordingScene("loading", false);
 
-        Assertions.assertThrows(IllegalStateException.class, () -> stack.cover(loading));
+        Assertions.assertThrows(IllegalStateException.class, () -> switcher.cover(loading));
 
-        stack.start(game);
-        stack.cover(loading);
+        switcher.start(game);
+        switcher.cover(loading);
 
-        Assertions.assertThrows(IllegalStateException.class, () -> stack.cover(new RecordingScene("other", false)));
-        Assertions.assertSame(loading, stack.requireScene());
-        Assertions.assertSame(game, stack.getCoveredScene());
+        Assertions.assertThrows(IllegalStateException.class, () -> switcher.cover(new RecordingScene("other", false)));
+        Assertions.assertSame(loading, switcher.requireScene());
+        Assertions.assertSame(game, switcher.getCoveredScene());
     }
 
     @Test
     void uncover_should_refuse_a_switcher_without_covering_scene() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
 
-        Assertions.assertThrows(IllegalStateException.class, stack::uncover);
+        Assertions.assertThrows(IllegalStateException.class, switcher::uncover);
 
-        stack.start(new RecordingScene("game", false));
+        switcher.start(new RecordingScene("game", false));
 
-        Assertions.assertThrows(IllegalStateException.class, stack::uncover);
+        Assertions.assertThrows(IllegalStateException.class, switcher::uncover);
     }
 
     @Test
     void uncover_should_keep_a_retained_covering_scene_open() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene game = new RecordingScene("game", false);
         RecordingScene menu = new RecordingScene("menu", false);
 
-        stack.start(game);
-        stack.setRetainedScene(menu);
-        stack.cover(menu);
-        stack.uncover();
+        switcher.start(game);
+        switcher.setRetainedScene(menu);
+        switcher.cover(menu);
+        switcher.uncover();
 
-        Assertions.assertSame(game, stack.requireScene());
+        Assertions.assertSame(game, switcher.requireScene());
 
-        stack.close();
+        switcher.close();
 
         Assertions.assertEquals(List.of("open game", "switched - game", "open menu", "switched game menu", "switched menu game", "close game",
                                         "close menu"), EVENTS);
@@ -416,23 +432,23 @@ final class SceneSwitcherTest {
     @Test
     void switch_to_should_replace_the_covered_scene_while_a_scene_covers_it() throws IOException {
         PointerCapture capture = new PointerCapture();
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack(capture);
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher(capture);
         RecordingScene title = new RecordingScene("title", false);
         RecordingScene loading = new RecordingScene("loading", false);
         RecordingScene menu = new RecordingScene("menu", false);
 
-        stack.start(title);
-        stack.cover(loading);
+        switcher.start(title);
+        switcher.cover(loading);
         capture.begin(new RecordingDrag());
 
-        Assertions.assertFalse(stack.switchTo(new RecordingScene("broken", true)));
-        Assertions.assertTrue(stack.switchTo(menu));
-        Assertions.assertSame(loading, stack.requireScene());
-        Assertions.assertSame(menu, stack.getCoveredScene());
+        Assertions.assertFalse(switcher.switchTo(new RecordingScene("broken", true)));
+        Assertions.assertTrue(switcher.switchTo(menu));
+        Assertions.assertSame(loading, switcher.requireScene());
+        Assertions.assertSame(menu, switcher.getCoveredScene());
 
-        stack.uncover();
+        switcher.uncover();
 
-        Assertions.assertSame(menu, stack.requireScene());
+        Assertions.assertSame(menu, switcher.requireScene());
         Assertions.assertEquals(List.of("open title", "switched - title", "open loading", "switched title loading", "open broken",
                                         "failed broken missing broken", "open menu", "drag cancel", "close title", "covered switched title menu",
                                         "close loading", "switched loading menu"), EVENTS);
@@ -440,47 +456,47 @@ final class SceneSwitcherTest {
 
     @Test
     void replace_should_switch_the_covered_scene_when_the_pending_scene_is_applied() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene title = new RecordingScene("title", false);
         RecordingScene loading = new RecordingScene("loading", false);
         RecordingScene menu = new RecordingScene("menu", false);
 
-        stack.start(title);
-        stack.cover(loading);
-        stack.replace(menu);
+        switcher.start(title);
+        switcher.cover(loading);
+        switcher.replace(menu);
 
-        Assertions.assertSame(menu, stack.getPendingScene());
+        Assertions.assertSame(menu, switcher.getPendingScene());
 
-        stack.applyPendingScene(FIRST_TIME);
-        stack.replace(new RecordingScene("credits", false));
-        stack.clearPendingScene();
-        stack.applyPendingScene(SECOND_TIME);
+        switcher.applyPendingScene(FIRST_TIME);
+        switcher.replace(new RecordingScene("credits", false));
+        switcher.clearPendingScene();
+        switcher.applyPendingScene(SECOND_TIME);
 
-        Assertions.assertSame(loading, stack.requireScene());
-        Assertions.assertSame(menu, stack.getCoveredScene());
-        Assertions.assertNull(stack.getPendingScene());
+        Assertions.assertSame(loading, switcher.requireScene());
+        Assertions.assertSame(menu, switcher.getCoveredScene());
+        Assertions.assertNull(switcher.getPendingScene());
         Assertions.assertEquals(List.of("open title", "switched - title", "open loading", "switched title loading", "open menu", "close title",
                                         "covered switched title menu"), EVENTS);
     }
 
     @Test
     void transition_runs_undrawn_under_a_cover_and_its_switch_replaces_the_covered_scene() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene title = new RecordingScene("title", false);
         RecordingScene loading = new RecordingScene("loading", false);
         RecordingScene menu = new RecordingScene("menu", false);
         List<String> surface = new ArrayList<>();
 
-        stack.start(title);
-        stack.replace(menu, new TimedTransition());
-        stack.applyPendingScene(FIRST_TIME);
-        stack.cover(loading);
-        stack.draw(surface);
-        stack.applyPendingScene(THIRD_TIME);
-        stack.draw(surface);
+        switcher.start(title);
+        switcher.replace(menu, new TimedTransition());
+        switcher.applyPendingScene(FIRST_TIME);
+        switcher.cover(loading);
+        switcher.draw(surface);
+        switcher.applyPendingScene(THIRD_TIME);
+        switcher.draw(surface);
 
-        Assertions.assertSame(loading, stack.requireScene());
-        Assertions.assertSame(menu, stack.getCoveredScene());
+        Assertions.assertSame(loading, switcher.requireScene());
+        Assertions.assertSame(menu, switcher.getCoveredScene());
         Assertions.assertEquals(List.of("draw loading", "draw loading"), surface);
         Assertions.assertEquals(List.of("open title", "switched - title", "transition start 100", "open loading", "switched title loading",
                                         "open menu", "close title", "covered switched title menu"), EVENTS);
@@ -488,20 +504,20 @@ final class SceneSwitcherTest {
 
     @Test
     void handle_input_should_reach_the_covered_scene_only_through_the_covering_scene() throws IOException {
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene game = new RecordingScene("game", false);
         RecordingScene loading = new RecordingScene("loading", false);
         InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, 0, POINTER_X, POINTER_Y, false);
 
-        stack.start(game);
-        loading.setInputSwitcher(stack);
-        stack.cover(loading);
+        switcher.start(game);
+        loading.setInputSwitcher(switcher);
+        switcher.cover(loading);
 
-        Assertions.assertTrue(stack.handleInput(press));
+        Assertions.assertTrue(switcher.handleInput(press));
 
-        stack.uncover();
+        switcher.uncover();
 
-        Assertions.assertTrue(stack.handleInput(press));
+        Assertions.assertTrue(switcher.handleInput(press));
         Assertions.assertEquals(List.of("open game", "switched - game", "open loading", "switched game loading", "input loading BUTTON_PRESSED",
                                         "input game BUTTON_PRESSED", "close loading", "switched loading game", "input game BUTTON_PRESSED"), EVENTS);
     }
@@ -509,19 +525,19 @@ final class SceneSwitcherTest {
     @Test
     void close_should_close_the_covering_the_covered_and_the_retained_scene() throws IOException {
         PointerCapture capture = new PointerCapture();
-        SceneSwitcher<List<String>, List<String>, RecordingScene> stack = createStack(capture);
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher(capture);
         RecordingScene title = new RecordingScene("title", false);
         RecordingScene game = new RecordingScene("game", false);
 
-        stack.setRetainedScene(title);
-        stack.start(title);
-        stack.switchTo(game);
-        stack.cover(new RecordingScene("loading", false));
+        switcher.setRetainedScene(title);
+        switcher.start(title);
+        switcher.switchTo(game);
+        switcher.cover(new RecordingScene("loading", false));
         capture.begin(new RecordingDrag());
-        stack.close();
+        switcher.close();
 
-        Assertions.assertNull(stack.getScene());
-        Assertions.assertNull(stack.getCoveredScene());
+        Assertions.assertNull(switcher.getScene());
+        Assertions.assertNull(switcher.getCoveredScene());
         Assertions.assertEquals(List.of("open title", "switched - title", "open game", "switched title game", "open loading", "switched game loading",
                                         "drag cancel", "close loading", "close game", "close title"), EVENTS);
     }

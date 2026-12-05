@@ -30,13 +30,15 @@ final class TrainUnitCommandTypeTest {
     private final @NotNull MotionProfile walker;
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType barracks;
+
     private final @NotNull TrainUnitCommandType train;
 
     TrainUnitCommandTypeTest() {
         this.walker   = new MotionProfile(ContentId.of("test", "walker"));
         this.soldier  = new UnitType(ContentId.of("test", "soldier"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
-        this.train    = new TrainUnitCommandType(TRAIN_ID);
+
+        this.train = new TrainUnitCommandType(TRAIN_ID);
     }
 
     @Test
@@ -75,8 +77,8 @@ final class TrainUnitCommandTypeTest {
         Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(producer));
     }
 
-    private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, 20, 20);
+    private @NotNull Unit createUnit(@NotNull Game game, int playerIndex, @NotNull UnitType type) {
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(playerIndex), type, 20, 20);
 
         Assertions.assertNotNull(unit);
 

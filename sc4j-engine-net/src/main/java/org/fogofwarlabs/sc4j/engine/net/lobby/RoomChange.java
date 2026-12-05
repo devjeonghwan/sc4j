@@ -231,8 +231,8 @@ public abstract sealed class RoomChange {
             RoomSlot slot = room.findSlot(this.slotIndex);
             RoomMember host = room.getHost();
 
-            return slot != null && (slot.getMember() == member.getPeer() || slot.getState() != SlotState.HUMAN && host != null &&
-                                                                            host.getPeer() == member.getPeer());
+            return slot != null && (slot.getMember() == member.getPeer() ||
+                                    slot.getState() != SlotState.HUMAN && host != null && host.getPeer() == member.getPeer());
         }
 
         /**
@@ -709,119 +709,120 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Creates the change of a member to play an open slot.
+     * Creates a {@link RoomChange} instance for a member to play an open slot.
      *
      * @param slot the slot, one of the room's
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange takeSlot(@NotNull RoomSlot slot) {
         return new TakeSlot(slot.getIndex());
     }
 
     /**
-     * Creates the change of a member to observe.
+     * Creates a {@link RoomChange} instance for a member to observe.
      *
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange observe() {
         return new Observe();
     }
 
     /**
-     * Creates the change of a member's ready flag.
+     * Creates a {@link RoomChange} instance of a member's ready flag.
      *
      * @param ready {@code true} if the member is ready, {@code false} otherwise
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange ready(boolean ready) {
         return new SetReady(ready);
     }
 
     /**
-     * Creates the change of a slot's faction.
+     * Creates a {@link RoomChange} instance of a slot's faction.
      *
      * @param slot    the slot, one of the room's
      * @param faction the faction, or {@code null} for one the rules choose at the start
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange faction(@NotNull RoomSlot slot, @Nullable Faction faction) {
         return new SetFaction(slot.getIndex(), faction);
     }
 
     /**
-     * Creates the change of a slot's team.
+     * Creates a {@link RoomChange} instance of a slot's team.
      *
      * @param slot the slot, one of the room's
      * @param team the team
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange team(@NotNull RoomSlot slot, int team) {
         return new SetTeam(slot.getIndex(), team);
     }
 
     /**
-     * Creates the change of a slot's color.
+     * Creates a {@link RoomChange} instance of a slot's color.
      *
      * @param slot       the slot, one of the room's
      * @param colorIndex the index of the player color
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange color(@NotNull RoomSlot slot, int colorIndex) {
         return new SetColor(slot.getIndex(), colorIndex);
     }
 
     /**
-     * Creates the change of a slot no member plays: open, closed or a computer player.
+     * Creates a {@link RoomChange} instance of a slot no member plays: open, closed or a computer player.
      *
      * @param slot  the slot, one of the room's
      * @param state the slot's new state, not {@link SlotState#HUMAN}
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange slotState(@NotNull RoomSlot slot, @NotNull SlotState state) {
         return new SetSlotState(slot.getIndex(), state);
     }
 
     /**
-     * Creates the change of the room's map.
+     * Creates a {@link RoomChange} instance of the room's map.
      *
      * @param map the map
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange map(@NotNull MapReference map) {
         return new SetMap(map);
     }
 
     /**
-     * Creates the change of a game option.
+     * Creates a {@link RoomChange} instance of a game option.
      *
      * @param <T>    the value type
      * @param option the option
      * @param value  the value
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static <T> @NotNull RoomChange option(@NotNull GameOption<T> option, @NotNull T value) {
         return new SetOptions(new GameOptions.Builder().set(option, value).build());
     }
 
     /**
-     * Creates the change of game options.
+     * Creates a {@link RoomChange} instance of game options.
      *
      * @param values the option values to set
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange options(@NotNull GameOptions values) {
         return new SetOptions(values);
     }
 
     /**
-     * Creates the change of the rules of the game's session.
+     * Creates a {@link RoomChange} instance of the rules of the game's session.
      *
      * @param rules the rules
-     * @return the created change
+     * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange rules(@NotNull SessionRules rules) {
         return new SetRules(rules);
     }
+
 
     private RoomChange() {
     }

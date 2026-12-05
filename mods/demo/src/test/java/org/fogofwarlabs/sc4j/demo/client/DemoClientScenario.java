@@ -63,12 +63,14 @@ public final class DemoClientScenario implements Closeable {
      * The height of the offscreen frames.
      */
     public static final int HEIGHT = 720;
+
     /**
      * The folder of a client's Beacon.Link key and node list in its storage folder.
      */
     public static final @NotNull String BEACON_LINK_FOLDER = "beaconlink";
 
     private static final @NotNull String MOD_ID = "demo";
+
     private static final long FRAME_MILLISECONDS = 16;
 
     private final @NotNull List<@NotNull ClientBeaconLink> beaconLinks;
@@ -144,9 +146,7 @@ public final class DemoClientScenario implements Closeable {
     }
 
     private DemoClientScenario(@NotNull Path storage, @Nullable String node, @Nullable String accountName, @Nullable BeaconLink givenLink,
-                               int width, int height) throws IOException,
-                                                             ManifestException,
-                                                             ModException {
+                               int width, int height) throws IOException, ManifestException, ModException {
         ModManifest manifest = TestModHost.readManifest(DemoMod.class);
         ModHostOptions.Builder options = TestModHost.createOptions(storage)
                                                     .setFiles(InstallLayout.of(storage).getModFiles(MOD_ID).withStorageDirectory(storage));

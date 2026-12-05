@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.MapLoader;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -47,31 +46,34 @@ import java.util.Set;
  * <p>
  * The file is one object (format {@value #FORMAT}, version {@value #VERSION}); every field name outside this list is an error:
  * <ul>
- * <li>{@code format}, {@code version}: the format name and version.</li> <li>{@code name}, {@code tileset}: the map name and the name of its tileset
- * graphics.</li> <li>{@code grid}: the map's topology, an object with {@code shape} ({@code "square"} or {@code "isometric"}), {@code cellWidth} and
- * {@code cellHeight} (world units; equal for square cells, even for diamonds), {@code columns}, {@code rows} and {@code walkDivisions}, the walk
- * cells along each side of a tile ({@link SquareGridTopology#subdivide}, {@link IsometricGridTopology#subdivide}).</li> <li>{@code terrain}:
- * {@code legend}, an object from one-character tile codes to {@code passable} (an array of the movement layers whose units pass the tile, such as
- * {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
- * {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row first.
- * Every walk cell of a tile gets the tile's passability and elevation; the tile's code is its value in the terrain's tile layer
- * ({@link TerrainLayerKey#TILE}), which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li>
- * <li>{@code neutralSlot}: the player slot that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
- * <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li> <li>{@code units}: preplaced units, objects with {@code type},
- * {@code slot}, {@code x}, {@code y}.</li> <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount}
- * ({@code 0} or more, {@code 0} for an emptied container that keeps its kind), {@code x}, {@code y}, preplaced units of the neutral slot that come
- * before the {@code units}.</li> <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom}
- * (world units, inclusive), read as {@link RectangleRegion}s.</li>
- * <li>{@code victory}:
- * {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of {@link StandardTriggerUtils} that come before the
- * map's own.</li> <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property
- * names to values, like the content file of a pack ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}): each value replaces the initial
- * value of the property of the type in every game of the map.</li> <li>{@code playerContent}: optional per-player settings, objects with
- * {@code slot} and, like {@code content}, kind names to type ids to per-player property names to values, such as
- * {@code "units": {"demo:pikeward": {"available": false}}}.</li> <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array
- * of slots), {@code repeating} (default {@code false}), {@code conditions} and {@code actions}. A condition or action names its {@code type},
- * a name of the loader's {@link JsonTriggerTypes} (by default {@link JsonTriggerTypes#STANDARD}, which lists the standard types and their
- * fields), and the fields its reader reads ({@link JsonTriggerFields}); the loader builds the condition and action objects.</li>
+ *     <li>{@code format}, {@code version}: the format name and version.</li>
+ *     <li>{@code name}, {@code tileset}: the map name and the name of its tileset graphics.</li>
+ *     <li>{@code grid}: the map's topology, an object with {@code shape} ({@code "square"} or {@code "isometric"}), {@code cellWidth} and
+ *     {@code cellHeight} (world units; equal for square cells, even for diamonds), {@code columns}, {@code rows} and {@code walkDivisions}, the walk
+ *     cells along each side of a tile ({@link SquareGridTopology#subdivide}, {@link IsometricGridTopology#subdivide}).</li>
+ *     <li>{@code terrain}: {@code legend}, an object from one-character tile codes to {@code passable} (an array of the movement layers whose units
+ *     pass the tile, such as {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
+ *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row
+ *     first. Every walk cell of a tile gets the tile's passability and elevation; the tile's code is its value in the terrain's tile layer
+ *     ({@link TerrainLayerKey#TILE}), which a {@link org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend} gives pictures.</li>
+ *     <li>{@code neutralSlot}: the player slot that owns the resources, the map's neutral slot ({@link MapModel#getNeutralSlots()}).</li>
+ *     <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li>
+ *     <li>{@code units}: preplaced units, objects with {@code type}, {@code slot}, {@code x}, {@code y}.</li>
+ *     <li>{@code resources}: resource containers, objects with {@code type}, {@code kind}, {@code amount} ({@code 0} or more, {@code 0} for an
+ *     emptied container that keeps its kind), {@code x}, {@code y}, preplaced units of the neutral slot that come before the {@code units}.</li>
+ *     <li>{@code locations}: objects with {@code name}, {@code left}, {@code top}, {@code right}, {@code bottom} (world units, inclusive), read as
+ *     {@link RectangleRegion}s.</li>
+ *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default): the triggers of {@link StandardTriggerUtils}
+ *     that come before the map's own.</li>
+ *     <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property names to values,
+ *     like the content file of a pack ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}): each value replaces the initial value of the
+ *     property of the type in every game of the map.</li>
+ *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
+ *     per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li>
+ *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
+ *     {@code conditions} and {@code actions}. A condition or action names its {@code type}, a name of the loader's {@link JsonTriggerTypes} (by
+ *     default {@link JsonTriggerTypes#STANDARD}, which lists the standard types and their fields), and the fields its reader reads
+ *     ({@link JsonTriggerFields}); the loader builds the condition and action objects.</li>
  * </ul>
  * Positions are world units and must lie in a cell of the map.
  * <p>
@@ -90,9 +92,9 @@ public final class JsonMapLoader implements MapLoader {
     /**
      * The field names a map object may have.
      */
-    private static final @NotNull Set<@NotNull String> MAP_FIELDS = Set.of("format", "version", "name", "tileset", "grid", "terrain", "neutralSlot",
-                                                                           "startLocations", "units", "resources", "locations", "victory",
-                                                                           "triggers", "content", "playerContent");
+    private static final @NotNull Set<@NotNull String> MAP_FIELDS = Set.of("format", "version", "name", "tileset", "grid", "terrain",
+                                                                           "neutralSlot", "startLocations", "units", "resources",
+                                                                           "locations", "victory", "triggers", "content", "playerContent");
     /**
      * The field names of the grid object.
      */
@@ -113,6 +115,27 @@ public final class JsonMapLoader implements MapLoader {
      * The value of {@code players} that names every player that is not neutral.
      */
     private static final @NotNull String ALL_PLAYERS = "all";
+
+    /**
+     * Checks that the position of an element lies in a cell of the map.
+     */
+    private static void requireOnMap(@NotNull JsonObjectReader element, @NotNull GridTopology topology) throws IOException {
+        int x = element.getInt("x");
+        int y = element.getInt("y");
+
+        if (!topology.contains(topology.findColumn(x, y), topology.findRow(x, y))) {
+            throw Exceptions.newIOException("{0}: the position {1},{2} lies in no cell of the map.", element.getLocation(), x, y);
+        }
+    }
+
+    private static int requireSlot(int slot, @NotNull String location) throws IOException {
+        if (slot < 0) {
+            throw Exceptions.newIOException("{0}: invalid player slot {1}.", location, slot);
+        }
+
+        return slot;
+    }
+
 
     private final @NotNull ContentSchema schema;
     private final @NotNull JsonTriggerTypes triggerTypes;
@@ -271,8 +294,8 @@ public final class JsonMapLoader implements MapLoader {
             return SQUARE_SHAPE.equals(shape) ? new SquareGridTopology(cellWidth, columns, rows)
                                               : new IsometricGridTopology(cellWidth, cellHeight, columns, rows);
         } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "{0}: invalid cell size {1}x{2} or size {3}x{4}.", grid.getLocation(), cellWidth, cellHeight,
-                                            columns, rows);
+            throw Exceptions.newIOException(exception, "{0}: invalid cell size {1}x{2} or size {3}x{4}.",
+                                            grid.getLocation(), cellWidth, cellHeight, columns, rows);
         }
     }
 
@@ -285,7 +308,8 @@ public final class JsonMapLoader implements MapLoader {
         List<MovementLayer> layers = new ArrayList<>();
 
         if (elevation < 0 || elevation > TerrainLayer.MAXIMUM_VALUE) {
-            throw Exceptions.newIOException("{0}: elevation {1} outside 0 to {2}.", tile.getLocation("elevation"), elevation, TerrainLayer.MAXIMUM_VALUE);
+            throw Exceptions.newIOException("{0}: elevation {1} outside 0 to {2}.",
+                                            tile.getLocation("elevation"), elevation, TerrainLayer.MAXIMUM_VALUE);
         }
 
         if (passable != null) {
@@ -327,7 +351,7 @@ public final class JsonMapLoader implements MapLoader {
 
         for (int index = 0; index < elements.size(); index++) {
             JsonObjectReader element = JsonObjectReader.of(elements.get(index), map.getLocation("units") + "[" + index + "]");
-            UnitType type = this.findUnitType(element.getText("type"), element.getLocation("type"));
+            UnitType type = this.findType(UnitType.KIND, element.getText("type"), element.getLocation("type"));
             int slot = requireSlot(element.getInt("slot"), element.getLocation("slot"));
 
             requireOnMap(element, topology);
@@ -336,14 +360,13 @@ public final class JsonMapLoader implements MapLoader {
         }
     }
 
-    private void readResources(@NotNull JsonObjectReader map, @NotNull GridTopology topology, int neutralSlot,
-                               MapModel.@NotNull Builder builder) throws IOException {
+    private void readResources(@NotNull JsonObjectReader map, @NotNull GridTopology topology, int neutralSlot, MapModel.@NotNull Builder builder) throws IOException {
         List<?> elements = map.getArray("resources");
 
         for (int index = 0; index < elements.size(); index++) {
             JsonObjectReader element = JsonObjectReader.of(elements.get(index), map.getLocation("resources") + "[" + index + "]");
-            UnitType type = this.findUnitType(element.getText("type"), element.getLocation("type"));
-            ResourceKind kind = this.findResourceKind(element.getText("kind"), element.getLocation("kind"));
+            UnitType type = this.findType(UnitType.KIND, element.getText("type"), element.getLocation("type"));
+            ResourceKind kind = this.findType(ResourceKind.KIND, element.getText("kind"), element.getLocation("kind"));
             int amount = element.getInt("amount");
 
             if (amount < 0) {
@@ -425,8 +448,8 @@ public final class JsonMapLoader implements MapLoader {
         List<?> actions = trigger.getArray("actions");
 
         for (int index = 0; index < conditions.size(); index++) {
-            JsonObjectReader condition = JsonObjectReader.of(conditions.get(index), JsonObjectReader.getElementLocation(trigger.getLocation("conditions"),
-                                                                                                                       index));
+            JsonObjectReader condition = JsonObjectReader.of(conditions.get(index),
+                                                             JsonObjectReader.getElementLocation(trigger.getLocation("conditions"), index));
             JsonConditionReader reader = this.triggerTypes.findCondition(condition.getText("type"));
 
             if (reader == null) {
@@ -437,7 +460,8 @@ public final class JsonMapLoader implements MapLoader {
         }
 
         for (int index = 0; index < actions.size(); index++) {
-            JsonObjectReader action = JsonObjectReader.of(actions.get(index), JsonObjectReader.getElementLocation(trigger.getLocation("actions"), index));
+            JsonObjectReader action = JsonObjectReader.of(actions.get(index),
+                                                          JsonObjectReader.getElementLocation(trigger.getLocation("actions"), index));
             JsonActionReader reader = this.triggerTypes.findAction(action.getText("type"));
 
             if (reader == null) {
@@ -448,14 +472,6 @@ public final class JsonMapLoader implements MapLoader {
         }
 
         return builder.build();
-    }
-
-    private @NotNull UnitType findUnitType(@NotNull String name, @NotNull String location) throws IOException {
-        return this.findType(UnitType.KIND, name, location);
-    }
-
-    private @NotNull ResourceKind findResourceKind(@NotNull String name, @NotNull String location) throws IOException {
-        return this.findType(ResourceKind.KIND, name, location);
     }
 
     private <T extends ContentType> @NotNull T findType(@NotNull ContentKind<T> kind, @NotNull String name, @NotNull String location) throws IOException {
@@ -492,8 +508,8 @@ public final class JsonMapLoader implements MapLoader {
 
         if (players != null) {
             for (int index = 0; index < players.size(); index++) {
-                JsonObjectReader player = JsonObjectReader.of(players.get(index), JsonObjectReader.getElementLocation(map.getLocation("playerContent"),
-                                                                                                                      index));
+                JsonObjectReader player = JsonObjectReader.of(players.get(index),
+                                                              JsonObjectReader.getElementLocation(map.getLocation("playerContent"), index));
                 int slot = requireSlot(player.getInt("slot"), player.getLocation("slot"));
 
                 this.readSettings(player, slot, settings);
@@ -564,25 +580,5 @@ public final class JsonMapLoader implements MapLoader {
         } else {
             settings.setPlayer(slot, type, property, read);
         }
-    }
-
-    /**
-     * Checks that the position of an element lies in a cell of the map.
-     */
-    private static void requireOnMap(@NotNull JsonObjectReader element, @NotNull GridTopology topology) throws IOException {
-        int x = element.getInt("x");
-        int y = element.getInt("y");
-
-        if (!topology.contains(topology.findColumn(x, y), topology.findRow(x, y))) {
-            throw Exceptions.newIOException("{0}: the position {1},{2} lies in no cell of the map.", element.getLocation(), x, y);
-        }
-    }
-
-    private static int requireSlot(int slot, @NotNull String location) throws IOException {
-        if (slot < 0) {
-            throw Exceptions.newIOException("{0}: invalid player slot {1}.", location, slot);
-        }
-
-        return slot;
     }
 }

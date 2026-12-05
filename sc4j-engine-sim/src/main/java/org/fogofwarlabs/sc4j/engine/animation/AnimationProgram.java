@@ -11,16 +11,15 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Holds one flattened animation program: its instructions in position order and its labels. Several animation sets and
- * kinds may enter the same program at different positions, so code that animations share exists once.
+ * Holds one flattened animation program: its instructions in position order and its labels. Several animation sets and kinds may enter the same
+ * program at different positions, so code that animations share exists once.
  * <p>
- * After an instruction the program goes on at the next position, which is the following position unless the program has
- * a successor table: then the table names the next position of each position, so that instructions of different lengths
- * in a binary script format can keep their byte addresses as positions ({@link #getNextPosition}).
+ * After an instruction the program goes on at the next position, which is the following position unless the program has a successor table: then the
+ * table names the next position of each position, so that instructions of different lengths in a binary script format can keep their byte addresses
+ * as positions ({@link #getNextPosition}).
  * <p>
- * A program is checked when it is created: every label, every branch target ({@link BranchInstruction}) and every
- * successor lies inside the program (a successor may also be the program length, the end), and label names are unique. The
- * library that registers a program owns its index.
+ * A program is checked when it is created: every label, every branch target ({@link BranchInstruction}) and every successor lies inside the program
+ * (a successor may also be the program length, the end), and label names are unique. The library that registers a program owns its index.
  */
 public final class AnimationProgram extends ContentType {
     /**

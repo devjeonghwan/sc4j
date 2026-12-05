@@ -29,8 +29,10 @@ import java.util.List;
 final class DemoWorldUtilsTest {
     private static final int TILE_WIDTH = 64;
     private static final int TILE_HEIGHT = 32;
+
     private static final long SEED = 7;
     private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0xC8C8C8);
+
     private static final @NotNull List<@NotNull String> TOWN_HALLS = List.of("hearthstead", "ember-lodge");
 
     private static @NotNull Unit findTownHall(@NotNull Game game) {

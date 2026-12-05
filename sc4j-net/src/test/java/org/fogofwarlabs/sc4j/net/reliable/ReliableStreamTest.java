@@ -25,11 +25,14 @@ final class ReliableStreamTest {
     private static final long LATENCY_MILLIS = 5L;
     private static final long JITTER_MILLIS = 30L;
     private static final int LOSS_PERCENT = 20;
+
     private static final long ROUND_MILLIS = 5L;
     private static final int ROUND_LIMIT = 20_000;
+
     private static final int MESSAGE_COUNT = 60;
     private static final int LONG_MESSAGE_LENGTH = 20_000;
     private static final int MAXIMUM_MESSAGE_LENGTH = 1 << 16;
+
     private static final int UNKNOWN_SEGMENT_TYPE = 9;
 
     /**
@@ -40,8 +43,7 @@ final class ReliableStreamTest {
         boolean isMet() throws IOException;
     }
 
-    private static void pollUntil(@NotNull ManualNetworkClock clock, @NotNull Condition condition,
-                                  @NotNull ReliablePort<?> @NotNull ... ports) throws IOException {
+    private static void pollUntil(@NotNull ManualNetworkClock clock, @NotNull Condition condition, @NotNull ReliablePort<?> @NotNull ... ports) throws IOException {
         for (int round = 0; round < ROUND_LIMIT && !condition.isMet(); round++) {
             clock.advance(ROUND_MILLIS);
 
@@ -150,7 +152,8 @@ final class ReliableStreamTest {
             return !accepted.isEmpty() && stream.isFlushed();
         }, client, server);
 
-        Assertions.assertThrows(IllegalStateException.class, () -> client.connect(serverEndpoint.getLocalAddress()), "one open stream per remote end");
+        Assertions.assertThrows(IllegalStateException.class, () -> client.connect(serverEndpoint.getLocalAddress()),
+                                "one open stream per remote end");
 
         stream.close();
         pollUntil(this.clock, () -> accepted.getFirst().isClosedByPeer(), client, server);
@@ -183,7 +186,8 @@ final class ReliableStreamTest {
     }
 
     private @NotNull ReliablePort<InetSocketAddress> openLossyPort(@NotNull DatagramEndpoint endpoint, int seedOffset, boolean accepting) {
-        return new ReliablePort<>(new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + seedOffset, LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT),
+        return new ReliablePort<>(new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + seedOffset,
+                                                            LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT),
                                   this.clock, accepting);
     }
 }

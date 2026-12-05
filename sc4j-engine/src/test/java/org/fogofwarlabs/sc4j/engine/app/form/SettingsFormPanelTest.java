@@ -31,8 +31,10 @@ final class SettingsFormPanelTest {
     private static final float ROW_HEIGHT = 20;
     private static final float LABEL_WIDTH = 100;
     private static final float PANEL_WIDTH = 400;
+
     private static final int SETTING_COUNT = 12;
     private static final int ROW_COUNT = 17;
+
     private static final double GAMMA = 1.25;
 
     /**
@@ -50,23 +52,21 @@ final class SettingsFormPanelTest {
     private static @NotNull SettingsSchema createSchema() {
         IntegerSetting seek = new IntegerSetting("seek", label("Seek"), null, false, null, null, 0, null);
 
-        return SettingsSchema.of(List.of(new DirectorySetting("folder", label("Folder"), null, false, null, null, List.of(), List.of(), List.of(),
-                                                              List.of(), null),
-                                         new FileSetting("replay", label("Replay"), null, false, null, null, List.of("sc4r")),
-                                         new ChoiceSetting("locale", label("Language"), null, false, "en-US", null, List.of("en-US", "ko-KR"),
-                                                           false),
-                                         new BooleanSetting("sound", label("Sound"), null, false, true, null),
-                                         new IntegerSetting("frames", label("Frames"), null, false, 60, null, 30, 240),
-                                         new StringSetting("player", label("Player"), null, true, "Player", null, Pattern.compile("[A-Za-z]+")),
-                                         new EnumSetting<>("speed", label("Speed"), null, false, Speed.SLOW, null, Speed.class),
-                                         new DecimalSetting("gamma", label("Gamma"), null, false, 1.0, null, 0.5, 2.0),
-                                         new KeyBindingSetting("keys", label("Keys"), null, false, KeyBindings.EMPTY, null, List.of("save", "load"),
-                                                               false),
-                                         new ListSetting<>("seeks", label("Seeks"), null, false, List.of(), null, seek, 0, 3),
-                                         new PairSetting("window", label("Window"), null, false, new IntegerPair(640, 480), null, 'x',
-                                                         new IntegerPair(1, 1), null),
-                                         new DecimalPairSetting("scale", label("Scale"), null, false, new DecimalPair(1, 1), null, 'x',
-                                                                new DecimalPair(0.5, 0.5), new DecimalPair(4, 4))));
+        return SettingsSchema.of(List.of(
+                new DirectorySetting("folder", label("Folder"), null, false, null, null, List.of(), List.of(), List.of(), List.of(), null),
+                new FileSetting("replay", label("Replay"), null, false, null, null, List.of("sc4r")),
+                new ChoiceSetting("locale", label("Language"), null, false, "en-US", null, List.of("en-US", "ko-KR"), false),
+                new BooleanSetting("sound", label("Sound"), null, false, true, null),
+                new IntegerSetting("frames", label("Frames"), null, false, 60, null, 30, 240),
+                new StringSetting("player", label("Player"), null, true, "Player", null, Pattern.compile("[A-Za-z]+")),
+                new EnumSetting<>("speed", label("Speed"), null, false, Speed.SLOW, null, Speed.class),
+                new DecimalSetting("gamma", label("Gamma"), null, false, 1.0, null, 0.5, 2.0),
+                new KeyBindingSetting("keys", label("Keys"), null, false, KeyBindings.EMPTY, null, List.of("save", "load"), false),
+                new ListSetting<>("seeks", label("Seeks"), null, false, List.of(), null, seek, 0, 3),
+                new PairSetting("window", label("Window"), null, false, new IntegerPair(640, 480), null, 'x', new IntegerPair(1, 1), null),
+                new DecimalPairSetting("scale", label("Scale"), null, false, new DecimalPair(1, 1), null, 'x',
+                                       new DecimalPair(0.5, 0.5), new DecimalPair(4, 4))
+        ));
     }
 
     private static @NotNull UiLayer host(@NotNull SettingsFormPanel panel) {

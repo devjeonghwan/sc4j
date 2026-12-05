@@ -128,6 +128,12 @@ public final class UnitLayerRules {
         return this.hasTag(type, this.unitTags.indexOf(tag));
     }
 
+    private boolean hasTag(@Nullable UnitType type, int tagIndex) {
+        int typeIndex = type != null ? this.unitTypes.indexOf(type) : TypeRegistry.NO_INDEX;
+
+        return typeIndex != TypeRegistry.NO_INDEX && TypeSetProperty.contains(this.tags, this.tagWordCount, typeIndex, tagIndex);
+    }
+
     /**
      * Checks whether the units of a type are obstacles: structures ({@link UnitTag#STRUCTURE}) on a layer with collision.
      *
@@ -136,11 +142,5 @@ public final class UnitLayerRules {
      */
     public boolean isObstacle(@Nullable UnitType type) {
         return this.hasTag(type, this.structureIndex) && this.hasCollision(type);
-    }
-
-    private boolean hasTag(@Nullable UnitType type, int tagIndex) {
-        int typeIndex = type != null ? this.unitTypes.indexOf(type) : TypeRegistry.NO_INDEX;
-
-        return typeIndex != TypeRegistry.NO_INDEX && TypeSetProperty.contains(this.tags, this.tagWordCount, typeIndex, tagIndex);
     }
 }

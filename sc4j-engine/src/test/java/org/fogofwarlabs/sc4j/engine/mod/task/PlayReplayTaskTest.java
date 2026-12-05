@@ -57,6 +57,7 @@ final class PlayReplayTaskTest {
                                                     {"format": 1, "id": "driven", "name": {"en": "Driven"}, "version": "1.0.0", "engine": "0.1",
                                                      "entry": "org.example.DrivenMod"}
                                                     """;
+
     private static final byte @NotNull [] MAGIC = {'D', 'R', 'V', '1'};
     private static final int SETUP_TICKS = 2;
     private static final int PLAYED_TICKS = 5;
@@ -222,9 +223,9 @@ final class PlayReplayTaskTest {
 
     @Test
     void a_mod_with_playback_games_only_plays_its_replay_through_the_player_of_its_format(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                                                  ModException,
-                                                                                                                                  IOException,
-                                                                                                                                  SettingValuesException {
+                                                                                                                                   ModException,
+                                                                                                                                   IOException,
+                                                                                                                                   SettingValuesException {
         List<String> events = new ArrayList<>();
         ResourceProvider provider = new EmptyProvider();
         Path file = directory.resolve("game.drv");

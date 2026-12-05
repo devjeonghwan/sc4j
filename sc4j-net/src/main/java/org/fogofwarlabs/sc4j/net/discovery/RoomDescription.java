@@ -74,7 +74,9 @@ public final class RoomDescription {
      * @param modData     the mod's data about the room, at most {@value #MAXIMUM_MOD_DATA_LENGTH} bytes, copied
      * @throws IllegalArgumentException if the room name is empty, a count is out of range or the mod data is too long
      */
-    public RoomDescription(@NotNull String roomName, @NotNull String mapName, int memberCount, int capacity, boolean started,
+    public RoomDescription(@NotNull String roomName, @NotNull String mapName,
+                           int memberCount, int capacity,
+                           boolean started,
                            byte @NotNull [] modData) {
         this(roomName, "", mapName, memberCount, capacity, started, false, modData);
     }
@@ -101,8 +103,8 @@ public final class RoomDescription {
         }
 
         if (capacity < 1 || capacity > MAXIMUM_MEMBERS || memberCount < 0 || memberCount > capacity) {
-            throw Exceptions.newIllegalArgumentException("The members {0} and the capacity {1} of the room {2} are out of range.", memberCount,
-                                                         capacity, roomName);
+            throw Exceptions.newIllegalArgumentException("The members {0} and the capacity {1} of the room {2} are out of range.",
+                                                         memberCount, capacity, roomName);
         }
 
         if (modData.length > MAXIMUM_MOD_DATA_LENGTH) {
@@ -197,7 +199,9 @@ public final class RoomDescription {
             return this;
         }
 
-        return new RoomDescription(this.roomName, this.hostName, this.mapName, this.memberCount, this.capacity, this.started, privateRoom,
+        return new RoomDescription(this.roomName, this.hostName, this.mapName,
+                                   this.memberCount, this.capacity,
+                                   this.started, privateRoom,
                                    this.modData);
     }
 
@@ -209,10 +213,11 @@ public final class RoomDescription {
      */
     @Override
     public boolean equals(@Nullable Object other) {
-        return other instanceof RoomDescription description && this.roomName.equals(description.roomName) &&
-               this.hostName.equals(description.hostName) && this.mapName.equals(description.mapName) &&
-               this.memberCount == description.memberCount && this.capacity == description.capacity && this.started == description.started &&
-               this.privateRoom == description.privateRoom && Arrays.equals(this.modData, description.modData);
+        return other instanceof RoomDescription description &&
+               this.roomName.equals(description.roomName) && this.hostName.equals(description.hostName) && this.mapName.equals(description.mapName) &&
+               this.memberCount == description.memberCount && this.capacity == description.capacity &&
+               this.started == description.started && this.privateRoom == description.privateRoom &&
+               Arrays.equals(this.modData, description.modData);
     }
 
     /**
@@ -237,7 +242,7 @@ public final class RoomDescription {
      */
     @Override
     public @NotNull String toString() {
-        return this.roomName + " (" + this.mapName + ", " + this.memberCount + "/" + this.capacity + (this.started ? ", started" : "") +
-               (this.privateRoom ? ", private" : "") + ")";
+        return this.roomName + " (" + this.mapName + ", " + this.memberCount + "/" + this.capacity +
+               (this.started ? ", started" : "") + (this.privateRoom ? ", private" : "") + ")";
     }
 }

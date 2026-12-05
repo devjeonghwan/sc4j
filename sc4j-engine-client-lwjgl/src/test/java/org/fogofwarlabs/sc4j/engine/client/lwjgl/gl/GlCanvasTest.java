@@ -23,6 +23,7 @@ final class GlCanvasTest {
     private static final int RED_ARGB = 0xFFFF0000;
     private static final int BLUE_ARGB = 0xFF0000FF;
     private static final int OPAQUE_WHITE = -1;
+
     private static final int TARGET_SIZE = 8;
     private static final int GLYPH_SIZE = 4;
     private static final int COORDINATE_SCALE = 2;

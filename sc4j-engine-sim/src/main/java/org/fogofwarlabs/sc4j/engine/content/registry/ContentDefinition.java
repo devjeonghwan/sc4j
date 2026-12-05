@@ -171,6 +171,7 @@ public final class ContentDefinition implements ContentSchema {
     public <T extends ContentType> @NotNull TypeDefinition<T> getDefinition(@NotNull ContentKind<T> kind, int index) {
         KindEntry<T> entry = this.requireEntry(kind);
 
+        // Rejects an index without a registered type.
         entry.getTypes().get(index);
 
         return entry.getDefinitions().get(index);

@@ -74,7 +74,8 @@ public final class HeadlessClientHost implements ClientHost {
 
 
     /**
-     * Disposes resources: closes the windows in reverse creation order. Closing again does nothing.
+     * Disposes resources: closes the windows in reverse creation order. A failing step is logged and the later steps still run. Closing again
+     * does nothing.
      */
     @Override
     public void close() {

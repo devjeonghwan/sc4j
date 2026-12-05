@@ -60,8 +60,7 @@ public final class ProjectileVisualBinding implements VisualBinding<Projectile> 
      * Returns the visual of the projectile's motion profile.
      *
      * @param projectile the allocated projectile
-     * @return the visual type, or {@code null} for a projectile without motion profile or without visual, or of a projectile system without
-     *         engine motion state
+     * @return the visual type, or {@code null} for a projectile without motion profile or without visual, or of a projectile system without engine motion state
      * @throws IllegalStateException if the binding is not attached
      */
     @Override

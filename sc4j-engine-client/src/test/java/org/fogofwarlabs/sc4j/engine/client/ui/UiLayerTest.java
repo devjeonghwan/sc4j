@@ -25,6 +25,7 @@ import java.util.List;
  */
 final class UiLayerTest {
     private static final int ROW_HEIGHT = 10;
+
     private static final int OK = 1;
     private static final int CANCEL = 2;
     private static final int CHECK = 3;
@@ -38,9 +39,11 @@ final class UiLayerTest {
     private static final int LABEL = 11;
     private static final int RECORDER = 12;
     private static final int COVER = 13;
+
     private static final int INPUT_LIMIT = 4;
     private static final @NotNull String SPEED_GROUP = "speed";
     private static final @NotNull String LABEL_NAME = "caption";
+
     private static final int MARKER_COLOR = 0x283848;
     private static final int LOWER_MARKER = 21;
     private static final int UPPER_MARKER = 22;
@@ -48,6 +51,7 @@ final class UiLayerTest {
     private static final int CANVAS_SIZE = 32;
     private static final int MARKER_OFFSET = 25;
     private static final int OVERLAP = 30;
+
     private static final int LAYER_SIZE = 200;
     private static final int RECORDER_SIZE = 40;
     /**
@@ -56,6 +60,7 @@ final class UiLayerTest {
     private static final int PRESSED_REACH = 20;
     private static final float INSIDE_RECORDER = 10;
     private static final float OFF_RECORDER = 150;
+
     private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new EmptyFont()).build();
 
     /**
@@ -436,6 +441,7 @@ final class UiLayerTest {
         dialog.handleInput(InputEvent.createPointerMoved(75, 25));
         dialog.handleInput(InputEvent.createPointerMoved(65, 25));
         dialog.handleInput(InputEvent.createPointerMoved(75, 25));
+
         dialog.replaceWidget(cancel, new MarkerControl());
 
         Assertions.assertEquals(List.of(OK, CANCEL, CANCEL), listener.hovered, "each move onto a control reports it once, a replacement does not");
@@ -495,6 +501,7 @@ final class UiLayerTest {
 
         slider.setRange(0, 10);
         slider.setPage(3);
+
         dialog.pressAt(5, 125);
         dialog.drag(80, 125);
 
@@ -512,6 +519,7 @@ final class UiLayerTest {
 
         combo.setEntries(List.of("slow", "fast"));
         combo.setSelection(0);
+
         click(dialog, 105, 65);
 
         Assertions.assertTrue(combo.isOpen());
@@ -607,6 +615,7 @@ final class UiLayerTest {
 
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.cancelPress();
+
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.pressAt(OFF_RECORDER, OFF_RECORDER);
@@ -615,12 +624,15 @@ final class UiLayerTest {
                                 "a cancel and each new press after a lost release");
 
         recorder.events.clear();
+
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         recorder.setVisible(false);
         recorder.setVisible(true);
+
         stack.push(layer);
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         stack.remove(layer);
+
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.remove(recorder);
 
@@ -657,6 +669,7 @@ final class UiLayerTest {
         ComboBox combo = (ComboBox) requireControl(dialog, COMBO);
 
         combo.setEntries(List.of("slow", "fast"));
+
         click(dialog, 105, 65);
         dialog.pressAt(105, 85);
         dialog.cancelPress();
@@ -752,6 +765,7 @@ final class UiLayerTest {
 
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
             dialog.draw(canvas);
+
             upper.imageMissing = true;
 
             WidgetDrawException exception = Assertions.assertThrows(WidgetDrawException.class, () -> dialog.draw(canvas));

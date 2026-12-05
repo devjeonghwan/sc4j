@@ -20,7 +20,7 @@ public final class MutableOrderTarget extends OrderTarget {
 
 
     /**
-     * Aims the target at nothing.
+     * Sets the target to nothing.
      *
      * @return this instance for chaining
      */
@@ -31,7 +31,7 @@ public final class MutableOrderTarget extends OrderTarget {
     }
 
     /**
-     * Aims the target at a point.
+     * Sets the target to a point.
      *
      * @param x the x coordinate of the point
      * @param y the y coordinate of the point
@@ -44,7 +44,7 @@ public final class MutableOrderTarget extends OrderTarget {
     }
 
     /**
-     * Aims the target at a unit, without a point of its own.
+     * Sets the target to a unit, without a point of its own.
      *
      * @param unit the target unit
      * @return this instance for chaining
@@ -56,7 +56,7 @@ public final class MutableOrderTarget extends OrderTarget {
     }
 
     /**
-     * Aims the target at a point and, if there is one, a unit at it.
+     * Sets the target to a point and, if there is one, a unit at it.
      *
      * @param x    the x coordinate of the point
      * @param y    the y coordinate of the point
@@ -70,7 +70,7 @@ public final class MutableOrderTarget extends OrderTarget {
     }
 
     /**
-     * Copies the values of another target, its operand included.
+     * Sets the target to the values of another target, its operand included.
      *
      * @param target the target to copy
      * @return this instance for chaining

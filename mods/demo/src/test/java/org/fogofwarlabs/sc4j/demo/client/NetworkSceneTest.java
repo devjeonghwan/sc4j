@@ -74,42 +74,54 @@ import java.util.function.BooleanSupplier;
 final class NetworkSceneTest {
     private static final long UPDATE_MILLISECONDS = 16L;
     private static final long WAIT_SECONDS = 60L;
+
     private static final int MID_GAME_TICK = 2400;
-    private static final long NODE_SEED = 20261108L;
     private static final int FIRST_TICKS = 100;
+
     private static final int SELF_KEY = 1;
     private static final int KIRA_KEY = 2;
     private static final int TAMSIN_KEY = 3;
     private static final int ARI_KEY = 4;
+
     private static final long GOOD_MILLISECONDS = 40;
     private static final long FAIR_MILLISECONDS = 150;
     private static final long POOR_MILLISECONDS = 320;
+
     private static final int TWO_PLAYERS = 2;
     private static final int FOUR_PLAYERS = 4;
+
+    private static final long NODE_SEED = 20261108L;
     private static final int OBSERVED_PORT = 50000;
+
     private static final @NotNull String MOD_ID = "demo";
     private static final @NotNull String MOD_VERSION = "0.1.0";
+
     /**
      * The help's title and its twelve command lines.
      */
     private static final int HELP_LINES = 13;
-    private static final int FAST_TURN_RATE = 24;
-    private static final int SLOW_TURN_RATE = 8;
-    private static final int TURN_RATE_COLUMN = 3;
-    /**
-     * The largest gap in logical units between the create popup's last row and its buttons.
-     */
-    private static final float LARGEST_BUTTON_GAP = 48;
-    private static final @NotNull String PASSWORD = "pw-4417";
-    private static final @NotNull String AWAY_TEXT = "back soon";
-    /**
-     * The offset from the waiting dialog's bottom right padding corner into its drop button.
-     */
-    private static final int BUTTON_INSET = 2;
     /**
      * The chat lines before the help: the channel line and the line of the channel setup.
      */
     private static final int LINES_BEFORE_HELP = 2;
+
+    private static final int FAST_TURN_RATE = 24;
+    private static final int SLOW_TURN_RATE = 8;
+    private static final int TURN_RATE_COLUMN = 3;
+
+    /**
+     * The largest gap in logical units between the create popup's last row and its buttons.
+     */
+    private static final float LARGEST_BUTTON_GAP = 48;
+
+    private static final @NotNull String PASSWORD = "pw-4417";
+    private static final @NotNull String AWAY_TEXT = "back soon";
+
+    /**
+     * The offset from the waiting dialog's bottom right padding corner into its drop button.
+     */
+    private static final int BUTTON_INSET = 2;
+
     /**
      * The colour of a friend's row in the side table, packed {@code 0xRRGGBBAA}.
      */
@@ -153,8 +165,8 @@ final class NetworkSceneTest {
         return room == null ? List.of() : room.getSlots().stream().filter(slot -> slot.getState() == SlotState.HUMAN).toList();
     }
 
-    private static @NotNull FoundRoom<LinkParticipant> createRoom(int key, @NotNull String name, int capacity, int turnRate, @Nullable JoinRefusal refusal,
-                                                 @NotNull LatencyEstimate latency) {
+    private static @NotNull FoundRoom<LinkParticipant> createRoom(int key, @NotNull String name, int capacity, int turnRate,
+                                                                  @Nullable JoinRefusal refusal, @NotNull LatencyEstimate latency) {
         byte[] bytes = new byte[LinkPlayer.KEY_LENGTH];
 
         Arrays.fill(bytes, (byte) key);
@@ -163,13 +175,14 @@ final class NetworkSceneTest {
                                new RoomDescription(name, "Ashen Ford", 1, capacity, new byte[]{(byte) turnRate}), refusal, latency);
     }
 
-    private static @NotNull FoundRoom<LinkParticipant> createPrivateRoom(int key, @NotNull String name, int capacity, @NotNull LatencyEstimate latency) {
+    private static @NotNull FoundRoom<LinkParticipant> createPrivateRoom(int key, @NotNull String name, int capacity,
+                                                                         @NotNull LatencyEstimate latency) {
         byte[] bytes = new byte[LinkPlayer.KEY_LENGTH];
 
         Arrays.fill(bytes, (byte) key);
 
-        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomDescription(name, "Ashen Ford", 1, capacity), null, bytes,
-                               null, latency);
+        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1,
+                               new RoomDescription(name, "Ashen Ford", 1, capacity), null, bytes, null, latency);
     }
 
     /**
@@ -205,14 +218,14 @@ final class NetworkSceneTest {
         return community;
     }
 
-    private static @NotNull List<FoundRoom<LinkParticipant>> createRooms() {
+    private static @NotNull List<@NotNull FoundRoom<LinkParticipant>> createRooms() {
         return List.of(createRoom(KIRA_KEY, "Kira's game", TWO_PLAYERS, FAST_TURN_RATE, null, LatencyEstimate.of(GOOD_MILLISECONDS)),
                        createPrivateRoom(ARI_KEY, "Open field", FOUR_PLAYERS, LatencyEstimate.of(POOR_MILLISECONDS)),
                        createRoom(TAMSIN_KEY, "Old rules", TWO_PLAYERS, SLOW_TURN_RATE, JoinRefusal.MOD_VERSION,
                                   LatencyEstimate.of(FAIR_MILLISECONDS)));
     }
 
-    private static @NotNull List<String> getRoomNames(@NotNull BeaconLinkScene tab) {
+    private static @NotNull List<@NotNull String> getRoomNames(@NotNull BeaconLinkScene tab) {
         return tab.getShownRooms().stream().map(room -> room.getDescription().getRoomName()).toList();
     }
 
@@ -259,6 +272,7 @@ final class NetworkSceneTest {
             Assertions.assertEquals(BeaconLink.GUEST_NAME, hostNetwork.getController().get(NetworkScene.NAME_ID, TextWidget.class).getText());
             Assertions.assertFalse(hostNetwork.getController().get(NetworkScene.BEACON_LINK_TAB_ID, Widget.class).isEnabled(),
                                    "a guest has no Beacon.Link");
+
             host.type("h");
             host.runFrame();
 
@@ -266,6 +280,7 @@ final class NetworkSceneTest {
             InetSocketAddress discovery = (InetSocketAddress) hostRoom.getLobby().getNetwork().getLocalAddress();
 
             Assertions.assertNotNull(discovery);
+
             joiner.getClient().getScenes().replace(new NetworkScene(joinerDemo, joiner.getMenu(),
                                                                     new DemoNetworkSettings(discovery.getPort())));
             joiner.runFrame();
@@ -274,6 +289,7 @@ final class NetworkSceneTest {
 
             runUntil("the room list shows the room", () -> joinerNetwork.getShownRooms().size() == 1, host, joiner);
             joiner.runFrame();
+
             joinerNetwork.getController().get(NetworkScene.ROOMS_ID, ListBox.class).setSelection(0);
             joiner.type("j");
             joiner.runFrame();
@@ -286,10 +302,11 @@ final class NetworkSceneTest {
                 return local != null && local.getMapState() == LobbyMapState.PRESENT &&
                        findMembers(hostRoom).size() == TWO_PLAYERS;
             }, host, joiner);
+
             joinerRoom.getController().get(NetworkRoomScene.FACTION_ID, ComboBox.class).setSelection(1);
             hostRoom.getController().get(NetworkRoomScene.FACTION_ID, ComboBox.class).setSelection(0);
-            runUntil("both factions are chosen",
-                     () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
+            runUntil("both factions are chosen", () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
+
             joiner.type("y");
             host.type("y");
             runUntil("everyone is ready", () -> hostRoom.getLobby().isReadyToStart(), host, joiner);
@@ -304,6 +321,7 @@ final class NetworkSceneTest {
             host.runUpdate(UPDATE_MILLISECONDS);
             Assertions.assertInstanceOf(DemoGameScene.class, host.getScene(),
                                         () -> hostRoom.getController().get(NetworkRoomScene.STATUS_ID, TextWidget.class).getText());
+
             runUntil("both clients play the game", () -> host.getScene() instanceof DemoGameScene && joiner.getScene() instanceof DemoGameScene,
                      host, joiner);
 
@@ -317,9 +335,13 @@ final class NetworkSceneTest {
             Assertions.assertNotNull(hostGame.getNetwork());
             Assertions.assertSame(joinerDemo.getContent().getCindermaw(),
                                   joinerState.getSetup().getPlayers().get(DemoGames.SECOND_SLOT).getFaction());
+
             runUntil("both games reach the middle",
-                     () -> hostState.getClock().getGameTime() >= MID_GAME_TICK && joinerState.getClock().getGameTime() >= MID_GAME_TICK, host, joiner);
-            Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount(), "no desync");
+                     () -> hostState.getClock().getGameTime() >= MID_GAME_TICK && joinerState.getClock().getGameTime() >= MID_GAME_TICK,
+                     host, joiner);
+            Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount(),
+                                    "no desync");
+
             host.runFrame();
 
             DemoGameScreen joinerScreen = joinerGame.getScreen();
@@ -327,6 +349,7 @@ final class NetworkSceneTest {
 
             Assertions.assertNotNull(joinerScreen);
             Assertions.assertNotNull(hostScreen);
+
             joinerScreen.runCommand("/leave");
             host.runUpdate(UPDATE_MILLISECONDS);
             hostScreen.runCommand("/leave");
@@ -339,6 +362,7 @@ final class NetworkSceneTest {
             Assertions.assertTrue(Files.isRegularFile(hostReplay), "the host stored the network game's replay");
             Assertions.assertTrue(Files.isRegularFile(directory.resolve("joiner").resolve(ModFiles.REPLAYS_FOLDER).resolve(replayName)),
                                   "the joiner stored the network game's replay");
+
             host.getClient().getScenes().replace(new ReplayViewerScene(hostDemo, host.getMenu(), hostReplay));
             host.runFrame();
 
@@ -347,6 +371,7 @@ final class NetworkSceneTest {
 
             Assertions.assertNotNull(viewerScreen);
             Assertions.assertTrue(viewer.getPlayer().getEndTick() >= MID_GAME_TICK);
+
             viewerScreen.runCommand("/seek " + viewer.getPlayer().getEndTick());
             host.runSeek(viewer.getPlayer());
             Assertions.assertEquals(viewer.getPlayer().getEndTick(), viewer.getPlayer().getTick(), "the network game's replay plays to its end");
@@ -368,6 +393,7 @@ final class NetworkSceneTest {
             InetSocketAddress discovery = (InetSocketAddress) hostRoom.getLobby().getNetwork().getLocalAddress();
 
             Assertions.assertNotNull(discovery);
+
             joiner.getClient().getScenes().replace(new NetworkScene(joiner.getMenu().getDemo(), joiner.getMenu(),
                                                                     new DemoNetworkSettings(discovery.getPort())));
             joiner.runFrame();
@@ -375,6 +401,7 @@ final class NetworkSceneTest {
             NetworkScene joinerNetwork = requireScene(joiner, NetworkScene.class);
 
             runUntil("the room list shows the room", () -> joinerNetwork.getShownRooms().size() == 1, host, joiner);
+
             joinerNetwork.getController().get(NetworkScene.ROOMS_ID, ListBox.class).setSelection(0);
             joiner.type("j");
             joiner.runFrame();
@@ -387,13 +414,15 @@ final class NetworkSceneTest {
                 return local != null && local.getMapState() == LobbyMapState.PRESENT &&
                        findMembers(hostRoom).size() == TWO_PLAYERS;
             }, host, joiner);
+
             joinerRoom.getController().get(NetworkRoomScene.FACTION_ID, ComboBox.class).setSelection(1);
             hostRoom.getController().get(NetworkRoomScene.FACTION_ID, ComboBox.class).setSelection(0);
-            runUntil("both factions are chosen",
-                     () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
+            runUntil("both factions are chosen", () -> findSlots(hostRoom).stream().allMatch(slot -> slot.getFaction() != null), host, joiner);
+
             joiner.type("y");
             host.type("y");
             runUntil("everyone is ready", () -> hostRoom.getLobby().isReadyToStart(), host, joiner);
+
             host.type("s");
             host.runUpdate(UPDATE_MILLISECONDS);
             runUntil("both clients play the game", () -> host.getScene() instanceof DemoGameScene && joiner.getScene() instanceof DemoGameScene,
@@ -405,6 +434,7 @@ final class NetworkSceneTest {
 
             Assertions.assertNotNull(hostState);
             Assertions.assertNotNull(hostScreen);
+
             runUntil("the game runs", () -> hostState.getClock().getGameTime() >= FIRST_TICKS, host, joiner);
 
             WaitingDialog dialog = hostScreen.getScreen().getWaitingDialog();
@@ -429,6 +459,7 @@ final class NetworkSceneTest {
             float buttonY = dialog.getY() + dialog.getHeight() - dialog.getTheme().getSize(HudStyles.DIALOG_PADDING) - BUTTON_INSET;
 
             Assertions.assertTrue(dialog.isDropButtonAt(buttonX, buttonY));
+
             host.click(PointerButton.LEFT, buttonX * scale, buttonY * scale);
 
             deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
@@ -470,9 +501,11 @@ final class NetworkSceneTest {
 
                 NetworkScene hostNetwork = requireScene(host, NetworkScene.class);
 
-                Assertions.assertEquals(hostDemo.getTaggedPlayerName(), hostNetwork.getController().get(NetworkScene.NAME_ID, TextWidget.class).getText());
+                Assertions.assertEquals(hostDemo.getTaggedPlayerName(),
+                                        hostNetwork.getController().get(NetworkScene.NAME_ID, TextWidget.class).getText());
                 Assertions.assertTrue(hostDemo.getTaggedPlayerName().startsWith("Raynor#"), "the menus show Name#tag");
                 Assertions.assertTrue(hostNetwork.getController().get(NetworkScene.BEACON_LINK_TAB_ID, Widget.class).isEnabled());
+
                 host.type("b");
                 host.runFrame();
 
@@ -481,10 +514,12 @@ final class NetworkSceneTest {
 
                 Assertions.assertInstanceOf(Label.class, hostTab.getController().get(BeaconLinkScene.NAME_ID, Widget.class),
                                             "the name is shown, not asked");
-                Assertions.assertEquals(hostDemo.getTaggedPlayerName(), hostTab.getController().get(BeaconLinkScene.NAME_ID, TextWidget.class).getText());
+                Assertions.assertEquals(hostDemo.getTaggedPlayerName(),
+                                        hostTab.getController().get(BeaconLinkScene.NAME_ID, TextWidget.class).getText());
 
                 Assertions.assertNotNull(hostSession, "the tab opens a Beacon.Link session");
                 runUntil("the host registers at the node", () -> hostSession.getObservedAddress() != null, host, joiner, pollNode);
+
                 host.type("h");
                 host.runFrame();
 
@@ -494,8 +529,9 @@ final class NetworkSceneTest {
                 Assertions.assertEquals("Raynor's game", create.getController().get(BeaconLinkScene.CREATE_NAME_ID, TextWidget.class).getText());
                 Assertions.assertFalse(create.getController().get(BeaconLinkScene.CREATE_PASSWORD_ID, Widget.class).isVisible(),
                                        "a public room has no password");
+
                 create.getController().get(BeaconLinkScene.CREATE_TURN_RATE_ID, ComboBox.class)
-                        .setSelection(DemoNetworkSettings.TURN_RATES.indexOf(FAST_TURN_RATE));
+                      .setSelection(DemoNetworkSettings.TURN_RATES.indexOf(FAST_TURN_RATE));
                 create.getController().get(BeaconLinkScene.CREATE_PRIVACY_ID, ComboBox.class).setSelection(1);
                 host.press(Key.ENTER);
 
@@ -507,6 +543,7 @@ final class NetworkSceneTest {
 
                 Assertions.assertTrue(create.getController().get(BeaconLinkScene.CREATE_PASSWORD_ID, Widget.class).isVisible(),
                                       "a private room shows its password");
+
                 host.press(Key.ENTER);
                 host.runFrame();
 
@@ -519,6 +556,7 @@ final class NetworkSceneTest {
                                         "the hosted map is a recent map");
                 Assertions.assertEquals("Turn rate " + FAST_TURN_RATE,
                                         hostRoom.getController().get(NetworkRoomScene.TURN_RATE_ID, TextWidget.class).getText());
+
                 joiner.getClient().getScenes().replace(new BeaconLinkScene(joinerDemo, joiner.getMenu(), DemoNetworkSettings.ANY_PORTS, ""));
                 joiner.runFrame();
 
@@ -528,28 +566,34 @@ final class NetworkSceneTest {
                 joiner.runFrame();
 
                 Assertions.assertEquals("Private",
-                                        firstTab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class).getRows().getFirst().getCells().getLast());
+                                        firstTab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class)
+                                                .getRows().getFirst().getCells().getLast());
+
                 firstTab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class).setSelection(0);
                 joiner.type("j");
 
                 DemoPopup wrongPrompt = firstTab.getPopup();
 
                 Assertions.assertNotNull(wrongPrompt, "a private room asks for its password");
+
                 joiner.type("guess");
                 joiner.runFrame();
                 joiner.press(Key.ENTER);
                 joiner.runFrame();
-                runUntil("the wrong password is refused", () -> joiner.getScene() instanceof BeaconLinkScene tab && tab != firstTab, host, joiner,
-                         pollNode);
+                runUntil("the wrong password is refused", () -> joiner.getScene() instanceof BeaconLinkScene tab && tab != firstTab,
+                         host, joiner, pollNode);
 
                 BeaconLinkScene secondTab = requireScene(joiner, BeaconLinkScene.class);
 
                 Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD.get(secondTab.getDemo().getLocale()),
                                         secondTab.getController().get(BeaconLinkScene.STATUS_ID, TextWidget.class).getText());
+
                 listRoom(secondTab, host, joiner, pollNode);
+
                 secondTab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class).setSelection(0);
                 joiner.type("j");
                 Assertions.assertNotNull(secondTab.getPopup());
+
                 joiner.type(PASSWORD);
                 joiner.press(Key.ENTER);
                 joiner.runFrame();
@@ -563,6 +607,7 @@ final class NetworkSceneTest {
                            findMembers(hostRoom).size() == TWO_PLAYERS;
                 }, host, joiner, pollNode);
                 Assertions.assertEquals(FAST_TURN_RATE, joinerRoom.getLobby().getTurnRate(), "the joiner knows the room's turn rate");
+
                 joiner.type("y");
                 host.type("y");
                 runUntil("everyone is ready", () -> hostRoom.getLobby().isReadyToStart(), host, joiner, pollNode);
@@ -571,6 +616,7 @@ final class NetworkSceneTest {
                 Assertions.assertEquals(List.of(hostDemo.getTaggedPlayerName(), joinerDemo.getTaggedPlayerName()),
                                         findMembers(hostRoom).stream().map(RoomMember::getName).toList(),
                                         "the room names the players by their account names with their tags");
+
                 host.type("s");
                 host.runUpdate(UPDATE_MILLISECONDS);
                 runUntil("both clients play the game", () -> host.getScene() instanceof DemoGameScene && joiner.getScene() instanceof DemoGameScene,
@@ -583,13 +629,16 @@ final class NetworkSceneTest {
                 Assertions.assertNotNull(hostState);
                 Assertions.assertNotNull(hostGame.getNetwork());
                 Assertions.assertNotNull(joinerGame.getNetwork());
+
                 TurnSchedule joinerSchedule = joinerGame.getNetwork().getStart().getRules().getTurnSchedule();
 
                 Assertions.assertNotNull(joinerSchedule, "the game is turn-based");
                 Assertions.assertEquals(DemoNetworkSettings.createSchedule(FAST_TURN_RATE).getTicksPerTurn(), joinerSchedule.getTicksPerTurn(),
                                         "the game runs at the host's turn rate");
+
                 runUntil("the game runs", () -> hostState.getClock().getGameTime() >= FIRST_TICKS, host, joiner, pollNode);
-                Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount(), "no desync");
+                Assertions.assertEquals(0, hostGame.getNetwork().getNetworkSession().getHashExchange().getDesyncMonitor().getMismatchCount(),
+                                        "no desync");
             }
         }
     }
@@ -605,8 +654,8 @@ final class NetworkSceneTest {
                                                            new InetSocketAddress(DemoNetworkSettings.LOOPBACK, OBSERVED_PORT),
                                                            community.getSelf().getName());
 
-        try (DemoClientScenario scenario = new DemoClientScenario(directory.resolve("tab"), link, DemoClientScenario.WIDTH,
-                                                                  DemoClientScenario.HEIGHT)) {
+        try (DemoClientScenario scenario = new DemoClientScenario(directory.resolve("tab"), link,
+                                                                  DemoClientScenario.WIDTH, DemoClientScenario.HEIGHT)) {
             BeaconLinkScene tab = openRecordedTab(scenario);
             ChatLogBox log = tab.getController().get(BeaconLinkScene.CHAT_LOG_ID, ChatLogBox.class);
             TableBox side = tab.getController().get(BeaconLinkScene.SIDE_ID, TableBox.class);
@@ -615,15 +664,17 @@ final class NetworkSceneTest {
             Assertions.assertNotNull(tab.getChat(), "the tab enters the chat once the node registered the session");
             Assertions.assertEquals(List.of("Kira's game", "Open field", "Old rules"), getRoomNames(tab));
             Assertions.assertEquals(List.of("Open", "Private", "Closed"),
-                                    tab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class).getRows().stream().map(row -> row.getCells().getLast())
-                                                                                             .toList(), "the rooms show their states");
+                                    tab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class).getRows().stream()
+                                       .map(row -> row.getCells().getLast()).toList(),
+                                    "the rooms show their states");
 
             List<String> turnRates = tab.getController().get(BeaconLinkScene.ROOMS_ID, TableBox.class).getRows().stream()
-                                                                                              .map(row -> row.getCells().get(TURN_RATE_COLUMN))
-                                                                                              .toList();
+                                        .map(row -> row.getCells().get(TURN_RATE_COLUMN))
+                                        .toList();
 
             Assertions.assertEquals(List.of(Integer.toString(FAST_TURN_RATE), Integer.toString(DemoNetworkSettings.DEFAULT_TURN_RATE),
-                                            Integer.toString(SLOW_TURN_RATE)), turnRates, "the rooms show their turn rates");
+                                            Integer.toString(SLOW_TURN_RATE)),
+                                    turnRates, "the rooms show their turn rates");
             Assertions.assertEquals(List.of("Channel: " + channel, kira.getTaggedName() + ": anyone for a duel?"), log.getTexts());
             Assertions.assertEquals(channel + " (4)", tab.getController().get(BeaconLinkScene.CHANNEL_ID, TextWidget.class).getText());
             Assertions.assertEquals(List.of("Rowan", "Ari", "Kira", "Tamsin"),
@@ -647,9 +698,12 @@ final class NetworkSceneTest {
             Assertions.assertEquals(List.of(kira.getPlayer()), community.getFriends());
 
             Assertions.assertEquals(kira.getTaggedName(), side.getRows().get(1).getCells().getFirst(), "a friend comes right after this player");
+
             side.setSelection(1);
             scenario.type("w");
-            Assertions.assertEquals("/w " + kira.getTaggedName() + " ", tab.getController().get(BeaconLinkScene.CHAT_INPUT_ID, TextWidget.class).getText());
+            Assertions.assertEquals("/w " + kira.getTaggedName() + " ",
+                                    tab.getController().get(BeaconLinkScene.CHAT_INPUT_ID, TextWidget.class).getText());
+
             scenario.type("hi");
             scenario.press(Key.ENTER);
             Assertions.assertEquals(kira.getPlayer(), community.getWhispers().getFirst().getOther());
@@ -667,6 +721,7 @@ final class NetworkSceneTest {
             TableBox channels = tab.getController().get(BeaconLinkScene.SIDE_ID, TableBox.class);
 
             Assertions.assertEquals(List.of("Trade", channel, "SC4J"), channels.getRows().stream().map(row -> row.getCells().getFirst()).toList());
+
             channels.setSelection(0);
             scenario.type("w");
             scenario.runFrame();
@@ -682,6 +737,7 @@ final class NetworkSceneTest {
             presence.setSelection(1);
             scenario.runFrame();
             Assertions.assertNotNull(tab.getPopup(), "Away asks for an away text");
+
             scenario.type(AWAY_TEXT);
             scenario.runFrame();
             scenario.press(Key.ENTER);
@@ -694,7 +750,9 @@ final class NetworkSceneTest {
             link.setFailure(LinkFailure.TOO_MANY_CONNECTIONS);
             scenario.runFrame();
             Assertions.assertNull(tab.getPopup(), "a refused session asks nothing");
-            Assertions.assertEquals(LinkFailure.TOO_MANY_CONNECTIONS.get(tab.getDemo().getLocale()), tab.getController().get(BeaconLinkScene.NODES_ID, TextWidget.class).getText());
+            Assertions.assertEquals(LinkFailure.TOO_MANY_CONNECTIONS.get(tab.getDemo().getLocale()),
+                                    tab.getController().get(BeaconLinkScene.NODES_ID, TextWidget.class).getText());
+
             link.setFailure(null);
         }
     }
@@ -721,6 +779,7 @@ final class NetworkSceneTest {
             rooms.setSelection(0);
             scenario.runFrame();
             DemoDialogAssert.assertShownWhole(scenario.getClient(), tab.requireLayer(), "the Beacon.Link tab");
+
             scenario.type("h");
             scenario.runFrame();
 
@@ -736,6 +795,7 @@ final class NetworkSceneTest {
                                   "the buttons follow the last row without an empty band");
             DemoDialogAssert.assertShownWhole(scenario.getClient(), create.requireLayer(), "the create popup");
             DemoDialogAssert.assertShownWhole(scenario.getClient(), tab.requireLayer(), "the Beacon.Link tab under the popup");
+
             scenario.press(Key.ESCAPE);
             Assertions.assertNull(tab.getPopup(), "Escape closes the popup");
 

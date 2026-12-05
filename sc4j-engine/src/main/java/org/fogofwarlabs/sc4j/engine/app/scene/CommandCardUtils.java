@@ -126,7 +126,7 @@ public final class CommandCardUtils {
      * @param names    the shown names of the content
      * @param locale   the run's locale
      * @param hotkeys  the hotkeys of the content, rally and cancel buttons, for example {@link #createHotkeys()} with the game's keys
-     * @return the created setup, or {@code null} if the game has no standard orders or its command stream no order or cancel command
+     * @return the created {@link CommandCardSetup} instance, or {@code null} if the game has no standard orders or its command stream no order or cancel command
      */
     public static @Nullable CommandCardSetup create(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                     @NotNull ContentNames names, @NotNull Locale locale, @NotNull CommandHotkeys hotkeys) {
@@ -151,7 +151,8 @@ public final class CommandCardUtils {
                 .setLocale(locale)
                 .build();
 
-        return new CommandCardSetup(source, new StandardSmartAction(game, orders, order, source.getRallyAction()), source.getCancelAction(),
+        return new CommandCardSetup(source,
+                                    new StandardSmartAction(game, orders, order, source.getRallyAction()), source.getCancelAction(),
                                     createOrderTexts(orders, texts));
     }
 

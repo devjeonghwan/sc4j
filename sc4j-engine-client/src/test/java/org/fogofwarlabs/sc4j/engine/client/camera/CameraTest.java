@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
-import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.junit.jupiter.api.Assertions;
@@ -17,9 +16,11 @@ final class CameraTest {
     private static final int SCREEN_WIDTH = 800;
     private static final int SCREEN_HEIGHT = 600;
     private static final float DELTA = 0.001f;
+
     private static final int TILE_SIZE = 32;
     private static final int ISOMETRIC_TILE_WIDTH = 64;
     private static final int ISOMETRIC_TILE_HEIGHT = 32;
+
     private static final float TOP_INSET = 20;
     private static final float BOTTOM_INSET = 100;
     private static final float SIDE_INSET = 50;

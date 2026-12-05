@@ -22,21 +22,26 @@ final class TransferServiceTest {
     private static final @NotNull String REQUESTER = "requester";
     private static final @NotNull TransferKey KEY = TransferKey.of("map");
     private static final int DATAGRAM_LENGTH = 1023;
+
     private static final long FRAME_MILLIS = 16L;
     private static final long STEP_LIMIT = 100_000L;
+
     private static final int LARGE_PAYLOAD = 3_000_000;
     private static final int RESUMED_PAYLOAD = 500_000;
     private static final int HELD_BYTES = 200_000;
     private static final int STREAMED_PAYLOAD = 2_000_000;
+
     private static final int LOSS_PERCENT = 3;
     private static final long DELAY_MILLIS = 20L;
     private static final long JITTER_MILLIS = 30L;
     private static final long STEADY_DELAY_MILLIS = 10L;
     private static final int RECEIVE_CAPACITY = 200;
+
     /**
      * The share of the missing chunks a resumed download may take in resends, as a divisor of their number.
      */
     private static final int RESEND_SHARE_DIVISOR = 10;
+
     private static final long LOSSY_PAYLOAD_SEED = 1L;
     private static final long LOSSY_NETWORK_SEED = 2L;
     private static final long RESUMED_PAYLOAD_SEED = 3L;
@@ -45,6 +50,7 @@ final class TransferServiceTest {
     private static final long WITHDRAWN_NETWORK_SEED = 6L;
     private static final long CANCELED_PAYLOAD_SEED = 7L;
     private static final long CANCELED_NETWORK_SEED = 8L;
+
     /**
      * The payload, loss, seeds and longest time of the download through heavy loss and reordering.
      */
@@ -66,6 +72,7 @@ final class TransferServiceTest {
                             @NotNull TransferService<?> @NotNull ... services) throws IOException {
         for (long step = 0; !condition.getAsBoolean(); step++) {
             Assertions.assertTrue(step < STEP_LIMIT, "the condition holds in time");
+
             network.advance(FRAME_MILLIS);
 
             for (TransferService<?> service : services) {
@@ -97,6 +104,7 @@ final class TransferServiceTest {
             Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.getFailure()));
             Assertions.assertEquals(offer.getPayload(), download.getPayload());
             Assertions.assertEquals(contents.length, download.getReceivedBytes());
+
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
         }
 
@@ -209,6 +217,7 @@ final class TransferServiceTest {
 
             Assertions.assertEquals(TransferFailure.TIMED_OUT, silent.getFailure());
             Assertions.assertTrue(network.getClock().getMillis() - start >= TransferService.IDLE_MILLIS);
+
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
         }
     }

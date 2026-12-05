@@ -29,6 +29,13 @@ final class StandardSoundEffectsTest {
     private static final @NotNull SoundType CLICK = new SoundType(ContentId.of("test", "click"));
     private static final @NotNull SoundType BELL = new SoundType(ContentId.of("test", "bell"));
 
+    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds) {
+        AnimationProgram program = AnimationScenario.createProgram(List.of(new PlaySound(CLICK), new PlaySound(BELL), new Wait(1), new Jump(0)));
+        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, sounds).build();
+
+        return new AnimationScenario(program, services, CALL_STACK_CAPACITY);
+    }
+
     @Test
     void play_sound_should_keep_the_sounds_of_the_current_tick_with_source_and_position() {
         StandardSoundEffects sounds = new StandardSoundEffects();
@@ -82,12 +89,5 @@ final class StandardSoundEffectsTest {
         sounds.clear();
 
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> sounds.getValues(0));
-    }
-
-    private static @NotNull AnimationScenario createScenario(@NotNull StandardSoundEffects sounds) {
-        AnimationProgram program = AnimationScenario.createProgram(List.of(new PlaySound(CLICK), new PlaySound(BELL), new Wait(1), new Jump(0)));
-        AnimationServices services = new AnimationServices.Builder().add(SoundEffects.class, sounds).build();
-
-        return new AnimationScenario(program, services, CALL_STACK_CAPACITY);
     }
 }

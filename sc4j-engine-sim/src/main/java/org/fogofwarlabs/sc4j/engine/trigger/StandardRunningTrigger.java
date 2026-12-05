@@ -29,8 +29,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
         }
 
         /**
-         * @return the time the wait still runs, in the wait unit: {@code 0} if it does not run or ran out, {@link #WITHOUT_EXPIRY} for a wait
-         *         without expiry
+         * @return the time the wait still runs, in the wait unit: {@code 0} if it does not run or ran out, {@link #WITHOUT_EXPIRY} for a wait without expiry
          */
         @Override
         public int getRemaining() {
@@ -120,8 +119,7 @@ public final class StandardRunningTrigger implements RunningTrigger, StateHashCo
     }
 
     /**
-     * @return {@code true} if the conditions of the trigger held and its actions run until the last one finished, so the next run resumes at the
-     *         action index without testing the conditions, {@code false} if the next run tests the conditions first
+     * @return {@code true} if the conditions of the trigger held and its actions run until the last one finished, so the next run resumes at the action index without testing the conditions, {@code false} if the next run tests the conditions first
      */
     @Override
     public boolean isRunningActions() {

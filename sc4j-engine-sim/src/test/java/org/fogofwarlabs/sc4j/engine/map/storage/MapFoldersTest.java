@@ -14,7 +14,7 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 /**
- * Verifies the map folders of a mod: the read folders searched in order with a folder's files before its subfolders and any file name, and the
+ * Tests the map folders of a mod: the read folders searched in order with a folder's files before its subfolders and any file name, and the
  * save folder that keeps a received map under a free name, reuses a file of the same contents and never leaves the folder.
  */
 final class MapFoldersTest {

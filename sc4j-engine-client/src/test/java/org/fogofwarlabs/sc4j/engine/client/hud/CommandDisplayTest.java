@@ -24,11 +24,24 @@ final class CommandDisplayTest {
      * Runs nothing and waits for no target.
      */
     private static final class IdleAction implements CommandAction {
+        /**
+         * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
+         */
         @Override
         public boolean isTargeted() {
             return false;
         }
 
+        /**
+         * Submits the action's commands. A targeted action is still the waiting action of the issuer's
+         * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; it may refuse the target (for example a place a
+         * building cannot stand on), and then it keeps waiting for another.
+         *
+         * @param issuer the issuer: the local player, the selection and the command sink
+         * @param target the target the player pointed at, or {@code null} for an action without a target
+         * @param queued whether the commands queue after the units' current orders (Shift held)
+         * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target
+         */
         @Override
         public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
             return false;

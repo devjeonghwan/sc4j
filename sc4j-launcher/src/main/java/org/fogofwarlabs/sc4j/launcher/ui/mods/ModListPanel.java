@@ -64,6 +64,7 @@ public final class ModListPanel {
 
         this.root = PanelUtils.createPanelWithFooter(texts.get("mods.title"), PanelUtils.createFlushPanelBody(this.list),
                                                      PanelUtils.createPanelFooter(openFolder, LayoutUtils.createGrowingSpacer(), refresh, install));
+
         ColumnWidth.WIDE.applyTo(this.root);
     }
 

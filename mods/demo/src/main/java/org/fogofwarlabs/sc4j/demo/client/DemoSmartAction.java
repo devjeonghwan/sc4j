@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.order.DemoOrders;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -59,8 +59,8 @@ public final class DemoSmartAction implements CommandAction {
      * producer of the player.
      *
      * @param issuer the issuer: the local player, the selection and the command sink
-     * @param target     the target the player pointed at, or {@code null} for an action without a target
-     * @param queued     whether the commands queue after the units' current orders (Shift held)
+     * @param target the target the player pointed at, or {@code null} for an action without a target
+     * @param queued whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target: here without a target
      */
     @Override

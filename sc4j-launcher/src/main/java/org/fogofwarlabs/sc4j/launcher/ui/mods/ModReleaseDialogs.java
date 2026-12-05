@@ -205,9 +205,12 @@ public final class ModReleaseDialogs {
      * Opens the confirmation of an install, a version change or an update, whose action downloads the jar of the chosen release and installs
      * it. With more than one release a choice offers them in the given order, the first chosen; the text follows the choice.
      *
-     * @param releases     the releases, newest first
-     * @param installedTag the tag of the installed release, marked in the choice, or {@code null}
-     * @param replaced     the installed mod the jar replaces, or {@code null} for the installed jar of the same id, if there is one
+     * @param title           the dialog title
+     * @param describeRelease gives the text of a release
+     * @param actionText      the text of the action button
+     * @param releases        the releases, newest first
+     * @param installedTag    the tag of the installed release, marked in the choice, or {@code null}
+     * @param replaced        the installed mod the jar replaces, or {@code null} for the installed jar of the same id, if there is one
      */
     private void openConfirmation(@NotNull String title, @NotNull Function<@NotNull ModRelease, @NotNull String> describeRelease,
                                   @NotNull String actionText, @NotNull List<@NotNull ModRelease> releases, @Nullable String installedTag,

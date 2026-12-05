@@ -175,8 +175,7 @@ public final class SettingValueStore {
      * Reads the values of the mod's own settings that a save of some settings keeps.
      *
      * @param written the settings whose values are saved
-     * @return the values of the mod's settings value file, empty when every setting of the mod's own is written or the file holds no settings
-     *         values
+     * @return the values of the mod's settings value file, empty when all the mod's own settings are written or the file holds no settings values
      * @throws IOException if the file exists but cannot be read
      */
     private @NotNull Map<@NotNull String, @NotNull Object> readKeptValues(@NotNull SettingsSchema written) throws IOException {

@@ -66,6 +66,7 @@ final class GlGraphicsDeviceTest {
      * A GLSL version that no OpenGL context compiles.
      */
     private static final int UNKNOWN_GLSL_VERSION = 999;
+
     private static final int TARGET_SIZE = 4;
     private static final int RGBA_BYTES = 4;
     private static final int RGBA_COMPONENTS = 4;
@@ -170,10 +171,12 @@ final class GlGraphicsDeviceTest {
                 layers.writeLayer(1, ByteBuffer.allocate(TextureFormat.RGBA8.getDataSize(TARGET_SIZE, TARGET_SIZE)));
                 data.write(ByteBuffer.allocate(RGBA_COMPONENTS * Float.BYTES));
                 vertices.replace(FloatBuffer.wrap(TRIANGLE));
+
                 program.getVector4Uniform("color").set(1, 1, 1, 1);
                 program.getIntUniform("image").set(0);
                 program.getIntUniform("layers").set(1);
                 program.getIntUniform("data").set(2);
+
                 target.setColorTarget(0, first);
                 target.setColorTarget(1, second);
 

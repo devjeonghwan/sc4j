@@ -22,7 +22,8 @@ final class InstallLayoutTest {
         Assertions.assertEquals(directory.resolve("mods"), install.getModsDirectory());
         Assertions.assertEquals(userData, install.getUserDataDirectory());
         Assertions.assertEquals(userData.resolve("shared-settings.json"), install.getSharedSettingsFile());
-        Assertions.assertEquals(directory.resolve("runtime").resolve("bin").resolve("sc4j-runtime.bat"), install.getRuntimeScript("sc4j-runtime.bat"));
+        Assertions.assertEquals(directory.resolve("runtime").resolve("bin").resolve("sc4j-runtime.bat"),
+                                install.getRuntimeScript("sc4j-runtime.bat"));
     }
 
     @Test
@@ -37,6 +38,7 @@ final class InstallLayoutTest {
         Assertions.assertEquals(userData.resolve("mod-sources.json"), launcher.getModSourcesFile());
         Assertions.assertEquals(userData.resolve("run"), launcher.getRunDirectory());
         Assertions.assertEquals(directory.resolve(".cache").resolve("update"), launcher.getUpdateDirectory());
+
         Assertions.assertEquals(directory.resolve("launcher").resolve("seeds.json"), beaconLink.getSeedsFile());
         Assertions.assertEquals(userData.resolve("beaconlink"), beaconLink.getDirectory());
         Assertions.assertEquals(userData.resolve("beaconlink").resolve("nodes.json"), beaconLink.getNodesFile());
@@ -44,6 +46,7 @@ final class InstallLayoutTest {
         Assertions.assertEquals(userData.resolve("beaconlink").resolve("node.json"), beaconLink.getNodeSettingsFile());
         Assertions.assertEquals(userData.resolve("beaconlink").resolve("peer.key"), beaconLink.getPeerKeyFile());
         Assertions.assertEquals(userData.resolve("beaconlink").resolve("node.lock"), beaconLink.getNodeLockFile());
+
         Assertions.assertEquals(userData.resolve("translation").resolve("presets").resolve("nllb"), translation.getPresetDirectory("nllb"));
         Assertions.assertEquals(userData.resolve("translation").resolve("cache"), translation.getCacheDirectory());
     }
@@ -62,6 +65,7 @@ final class InstallLayoutTest {
         Assertions.assertEquals(storage.resolve("replays"), files.getReplaysDirectory());
         Assertions.assertEquals(storage.resolve("saves"), files.getSavesDirectory());
         Assertions.assertEquals(storage.resolve("cache"), files.getCacheDirectory());
+
         Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModFiles("../other"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModFiles(""));
     }
@@ -74,6 +78,7 @@ final class InstallLayoutTest {
         Assertions.assertEquals(storage.resolve("replays").resolve("last.sc4r"), files.resolve("replays/last.sc4r"));
         Assertions.assertEquals(storage, files.resolve("."));
         Assertions.assertEquals(storage.resolve("replays").resolve("auto"), files.resolveFolder("replays/auto"));
+
         Assertions.assertThrows(IllegalArgumentException.class, () -> files.resolve("../other"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> files.resolve(directory.toString()));
         Assertions.assertThrows(IllegalArgumentException.class, () -> files.resolveFolder("."));
@@ -88,6 +93,7 @@ final class InstallLayoutTest {
 
         Assertions.assertEquals(directory, installed == null ? null : installed.getRoot());
         Assertions.assertEquals(directory.resolve("build").resolve("dev-install"), development == null ? null : development.getRoot());
+
         Assertions.assertNull(InstallLayout.fromCodeLocation(directory.resolve("lib").resolve("sc4j-runtime.jar"), InstallLayout.RUNTIME_FOLDER));
         Assertions.assertNull(InstallLayout.fromCodeLocation(installedJar, InstallLayout.LAUNCHER_FOLDER));
         Assertions.assertNull(InstallLayout.fromCodeLocation(directory.resolve("other"), InstallLayout.RUNTIME_FOLDER));

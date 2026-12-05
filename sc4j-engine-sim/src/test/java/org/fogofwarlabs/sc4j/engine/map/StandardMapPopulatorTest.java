@@ -26,8 +26,10 @@ final class StandardMapPopulatorTest {
     private static final int MAP_TILES = 24;
     private static final int START_X = 6 * SkirmishScenario.TILE_SIZE;
     private static final int MINE_X = 14 * SkirmishScenario.TILE_SIZE;
+
     private static final int NEUTRAL_SLOT = 1;
     private static final int MINE_AMOUNT = 700;
+
     private static final int START_UNIT_COUNT = 1 + 4;
 
     private final @NotNull SkirmishScenario scenario;
@@ -49,8 +51,8 @@ final class StandardMapPopulatorTest {
         Assertions.assertEquals(MINE_AMOUNT, harvest.getResourceAmount(mine));
         Assertions.assertEquals(1 + START_UNIT_COUNT, countUnits(game));
         Assertions.assertNotNull(findUnit(game, this.scenario.getKeep()));
-        Assertions.assertFalse(game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(0),
-                                                                                  this.scenario.getKeeper()));
+        Assertions.assertFalse(game.getContent().getPlayerTable(UnitType.KIND)
+                                   .get(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(0), this.scenario.getKeeper()));
     }
 
     @Test
@@ -70,8 +72,8 @@ final class StandardMapPopulatorTest {
                                 this.createSetup());
 
         Assertions.assertEquals(0, countUnits(game));
-        Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(0),
-                                                                                 this.scenario.getKeeper()));
+        Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND)
+                                  .get(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(0), this.scenario.getKeeper()));
     }
 
     private static int countUnits(@NotNull Game game) {

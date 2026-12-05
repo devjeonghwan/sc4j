@@ -17,10 +17,10 @@ import java.util.List;
  * ({@link TextureFormat#R8}, sampled linearly) of {@value #PAGE_SIZE} by {@value #PAGE_SIZE} texels, filled by shelves, drawn with
  * {@link Canvas#drawDistanceField}.
  * <p>
- * A glyph goes into the first page that takes it; a new page is made only when none does. Within a page the first shelf whose height is at least
- * {@code ceil(h) + 2} and whose free width is at least {@code ceil(w) + 2} takes the glyph at the shelf's cursor, which then moves by {@code w} (the
- * {@code 2}-texel margin is only tested, not kept horizontally). Without such a shelf a new one of height {@code ceil(h) + 2} opens below the last
- * when it still fits the page. The page keeps a dirty rectangle that is uploaded before drawing.
+ * A glyph of {@code width} by {@code height} texels goes into the first page that takes it; a new page is made only when none does. Within a page
+ * the first shelf whose height is at least {@code height + 2} and whose free width is at least {@code width + 2} takes the glyph at the shelf's
+ * cursor, which then moves by {@code width} (the {@code 2}-texel margin is only tested, not kept horizontally). Without such a shelf a new one of
+ * height {@code height + 2} opens below the last when it still fits the page. The page keeps a dirty rectangle that is uploaded before drawing.
  */
 public final class GlyphAtlas implements AutoCloseable {
     /**
@@ -139,6 +139,13 @@ public final class GlyphAtlas implements AutoCloseable {
             this.dirtyBottom = 0;
         }
 
+        /**
+         * Finds the first shelf that takes a glyph with its margin, or opens one below the last.
+         *
+         * @param width  the glyph width in texels
+         * @param height the glyph height in texels
+         * @return the shelf, or {@code null} if no shelf takes the glyph and a new one does not fit the page
+         */
         private @Nullable Shelf findOrOpenShelf(int width, int height) {
             for (Shelf shelf : this.shelves) {
                 if (height + MARGIN <= shelf.height && width + MARGIN <= PAGE_SIZE - shelf.cursor) {
@@ -207,6 +214,7 @@ public final class GlyphAtlas implements AutoCloseable {
         Page page = new Page(this.device.createTexture(PAGE_SIZE, PAGE_SIZE, TextureFormat.R8, TextureSampling.LINEAR));
 
         this.pages.add(page);
+
         page.dirtyLeft   = 0;
         page.dirtyTop    = 0;
         page.dirtyRight  = PAGE_SIZE;
@@ -217,6 +225,16 @@ public final class GlyphAtlas implements AutoCloseable {
         return shelf == null ? null : this.place(page, shelf, texels, width, height);
     }
 
+    /**
+     * Copies a glyph's texels to a shelf's cursor, moves the cursor by the glyph width and grows the page's dirty rectangle.
+     *
+     * @param page   the page of the shelf
+     * @param shelf  the shelf that takes the glyph
+     * @param texels the row-major texels, {@code width * height} bytes
+     * @param width  the width in texels
+     * @param height the height in texels
+     * @return the slot of the glyph
+     */
     private @NotNull Slot place(@NotNull Page page, @NotNull Shelf shelf, byte @NotNull [] texels, int width, int height) {
         int left = shelf.cursor;
         int top = shelf.top;

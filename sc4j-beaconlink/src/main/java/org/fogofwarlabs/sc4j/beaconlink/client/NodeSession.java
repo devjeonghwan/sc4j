@@ -347,8 +347,7 @@ final class NodeSession implements LinkNode, RequestOwner {
             case REGISTERED -> {
                 if (this.state != LinkNodeState.REGISTERED) {
                     this.registrationCount++;
-                    LOGGER.info("BEACON.LINK: registered at node {0} ({1}), observed address {2}", this.configured, this.key,
-                                observed.getAddress());
+                    LOGGER.info("BEACON.LINK: registered at node {0} ({1}), observed address {2}", this.configured, this.key, observed.getAddress());
                     this.client.getNodeSessions().onRegistered(this);
                 }
 
@@ -407,8 +406,9 @@ final class NodeSession implements LinkNode, RequestOwner {
     }
 
     private void sendRegister(byte @NotNull [] token) {
-        this.registerRequest = this.client.getRequests().send(this, this.createRegister(token, this.client.getConfiguration().getRegistrationSeconds()),
-                                                       true, this);
+        this.registerRequest = this.client.getRequests().send(this,
+                                                              this.createRegister(token, this.client.getConfiguration().getRegistrationSeconds()),
+                                                              true, this);
     }
 
     private @NotNull RegisterMessage createRegister(byte @NotNull [] token, int lifetimeSeconds) {

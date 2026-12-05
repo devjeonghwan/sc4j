@@ -19,10 +19,12 @@ final class ResearchTechCommandTypeTest {
     private static final int RESEARCH_ID = 6;
 
     private final @NotNull ResearchScenario scenario;
+
     private final @NotNull ResearchTechCommandType research;
 
     ResearchTechCommandTypeTest() {
         this.scenario = new ResearchScenario();
+
         this.research = new ResearchTechCommandType(RESEARCH_ID);
     }
 
@@ -51,6 +53,7 @@ final class ResearchTechCommandTypeTest {
         Unit producer = this.scenario.createAcademy(game, game.getPlayer(0));
 
         game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.scenario.getOre(), ResearchScenario.TECH_COST);
+
         this.research.execute(game, game.getPlayer(1), this.research.create(game, producer, this.scenario.getShieldWall()));
 
         Assertions.assertFalse(research.isResearching(producer));

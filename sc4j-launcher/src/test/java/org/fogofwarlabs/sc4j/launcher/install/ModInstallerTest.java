@@ -194,14 +194,17 @@ final class ModInstallerTest {
             installRelease(installer, install, null);
 
             catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+
             Assertions.assertEquals(Map.of(), installer.findUpdates(catalog));
 
             server.addCheckedRelease(REPOSITORY, SECOND_TAG, Map.of(JAR, createJar(directory, MOD_ID, engine)));
             updates = installer.findUpdates(catalog);
+
             Assertions.assertEquals(List.of(JAR), List.copyOf(updates.keySet()));
             Assertions.assertEquals(SECOND_TAG, updates.get(JAR).getTag());
 
             installed = catalog.findByJarName(JAR);
+
             Assertions.assertNotNull(installed);
             Assertions.assertEquals(JAR, installRelease(installer, install, installed).getJarName());
             assertRecord(installer, SECOND_TAG);

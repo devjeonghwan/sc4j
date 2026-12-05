@@ -27,6 +27,7 @@ final class ConstructActionTest {
     private static final int GROUP_SIZE = 4;
     private static final int MAP_TILES = 24;
     private static final int GOLD = 1000;
+
     private static final int WORKER_X = 3 * SkirmishScenario.TILE_SIZE;
     private static final int WORKER_Y = 3 * SkirmishScenario.TILE_SIZE;
     private static final int BLOCKED_SITE_X = 10 * SkirmishScenario.TILE_SIZE;

@@ -31,21 +31,24 @@ import java.util.List;
 
 /**
  * Tests the overlay over participant channels on 127.0.0.1 behind emulated NATs: datagrams go by participant and port, a datagram of a port
- * nobody opened or to a participant not added is dropped, and a removed participant's channel closes. A kept participant whose channel was
- * lost gets a new channel, a removed or released one does not, and a game over the overlay plays on after a lost channel and no longer keeps
- * a participant once it reported its departure. The engine's lobby and the lockstep transport of its start over the overlay are tested by
- * {@link OverlayLobbyTest}.
+ * nobody opened or to a participant not added is dropped, a removed participant's channel closes, a kept participant whose channel was lost
+ * gets a new channel while a removed or released one does not, and a game over the overlay plays on after a lost channel and no longer keeps
+ * a participant once it reported its departure.
  */
 final class ChannelOverlayTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
+
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 20_000L;
     private static final long OUTAGE_MILLIS = 30_000L;
     private static final long RECONNECT_MILLIS = 120_000L;
     private static final long REOPEN_WAIT_MILLIS = 3 * ChannelOverlay.REOPEN_INTERVAL_MILLIS;
+
     private static final double ALL_LOST = 1.0;
     private static final double NONE_LOST = 0.0;
+
     private static final int TEST_PORT = 9;
+
     private static final int SESSION_ID = 0x2026_1129;
     private static final int TURNS_IN_TRANSIT = 2;
     private static final int TURNS_BEFORE_OUTAGE = 10;
@@ -64,13 +67,15 @@ final class ChannelOverlayTest {
      */
     private static final class Machine {
         private final @NotNull DatagramLockstepTransport<LinkParticipant> transport;
+
         private final @NotNull List<@NotNull PeerDeparture> departures;
         private int sent;
         private int receivedSteps;
         private boolean left;
 
         private Machine(@NotNull DatagramLockstepTransport<LinkParticipant> transport) {
-            this.transport     = transport;
+            this.transport = transport;
+
             this.departures    = new ArrayList<>();
             this.sent          = 0;
             this.receivedSteps = 0;
@@ -300,8 +305,9 @@ final class ChannelOverlayTest {
         for (int index = 0; index < clients.size(); index++) {
             LinkNetwork network = new LinkNetwork(clients.get(index));
 
-            machines.add(new Machine(new DatagramLockstepTransport<>(network.openPort(GameNetwork.GAME_PORT), network.getReachability(), clock,
-                                                                     PATIENT_TIMEOUTS, new ResendDelivery(), SESSION_ID, peers, peers.get(index).getPeer())));
+            machines.add(new Machine(new DatagramLockstepTransport<>(network.openPort(GameNetwork.GAME_PORT), network.getReachability(),
+                                                                     clock, PATIENT_TIMEOUTS, new ResendDelivery(),
+                                                                     SESSION_ID, peers, peers.get(index).getPeer())));
         }
 
         Machine cutMachine = machines.get(0);

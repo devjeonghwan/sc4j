@@ -13,10 +13,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Describes a mod as its manifest {@code sc4j-mod.json} declares it: identity ({@code id}, {@code version}), the engine
- * API version it is built for, the mods it builds on, the entry class, the texts, legal notices and images the launcher shows, the pre-run settings schema, the
- * mod's defaults of the engine's settings, the engine settings the launcher's form shows, the command line tools and the storage folders the
- * launcher offers to open.
+ * Describes a mod as its manifest {@code sc4j-mod.json} declares it: identity ({@code id}, {@code version}), the engine API version it is built
+ * for, the mods it builds on, the entry class, the texts, legal notices and images the launcher shows, the pre-run settings schema, the mod's
+ * defaults of the engine's settings, the engine settings the launcher's form shows, the command line tools and the storage folders the launcher
+ * offers to open.
  * <p>
  * {@link ModManifestReader} creates instances from a mod jar or from manifest bytes; every field is already validated.
  */
@@ -195,33 +195,39 @@ public final class ModManifest {
     }
 
     /**
-     * @return the engine's settings ({@link EngineSettings#SCHEMA}) with the defaults the mod gives them ({@code engineDefaults}), for example
-     *         its own frame limits or volumes; the launcher's form starts an unsaved field at them and the runtime uses them while nothing is
-     *         saved
+     * Returns the engine's settings ({@link EngineSettings#SCHEMA}) with the defaults the mod gives them ({@code engineDefaults}), for example its
+     * own frame limits or volumes. The launcher's form starts an unsaved field at them and the runtime uses them while nothing is saved.
+     *
+     * @return the engine's settings with the mod's defaults
      */
     public @NotNull SettingsSchema getEngineSettings() {
         return this.engineSettings;
     }
 
     /**
-     * @return the engine settings the launcher's form shows ({@code engineSettings}) with the mod's defaults, in listed order; empty when the
-     *         manifest lists none
+     * Returns the engine settings the launcher's form shows ({@code engineSettings}) with the mod's defaults, in listed order.
+     *
+     * @return the listed engine settings with the mod's defaults; empty when the manifest lists none
      */
     public @NotNull SettingsSchema getShownEngineSettings() {
         return this.shownEngineSettings;
     }
 
     /**
-     * @return the settings of the mod's runs: the pre-run settings schema ({@code settings}) followed by every engine setting with the mod's
-     *         defaults ({@link #getEngineSettings()}), which the runtime reads, the in-game forms show and the settings value file keeps
+     * Returns the settings of the mod's runs: the pre-run settings schema ({@code settings}) followed by every engine setting with the mod's
+     * defaults ({@link #getEngineSettings()}), which the runtime reads, the in-game forms show and the settings value file keeps.
+     *
+     * @return the pre-run settings followed by every engine setting
      */
     public @NotNull SettingsSchema getRunSettings() {
         return this.runSettings;
     }
 
     /**
-     * @return the settings the launcher's form shows and the launcher checks: the pre-run settings schema ({@code settings}) followed by the
-     *         engine settings the manifest lists ({@link #getShownEngineSettings()}); the other run settings keep their saved values
+     * Returns the settings the launcher's form shows and the launcher checks: the pre-run settings schema ({@code settings}) followed by the
+     * engine settings the manifest lists ({@link #getShownEngineSettings()}). The other run settings keep their saved values.
+     *
+     * @return the pre-run settings followed by the listed engine settings
      */
     public @NotNull SettingsSchema getLauncherSettings() {
         return this.launcherSettings;

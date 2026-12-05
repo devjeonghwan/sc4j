@@ -196,8 +196,8 @@ final class OwnPresence {
                                        : previous.getCoordinate();
         PresenceContent current = new PresenceContent(this.client.getDisplayName(), identity.getId(), identity.getVersion().toString(),
                                                       this.identityDigest, this.status, this.status == PresenceStatus.AWAY ? this.awayText : "",
-                                                      channel, whisperKey, endpoints,
-                                                      coordinate);
+                                                      channel, whisperKey,
+                                                      endpoints, coordinate);
 
         if (current.equals(previous) && nowMillis < this.refreshMillis) {
             return;

@@ -125,8 +125,7 @@ public final class SplashProfile {
      * @return the profile
      * @throws IOException if the value is not such an array or the rings are not ordered by growing radius
      */
-    public static @NotNull SplashProfile readJson(@NotNull Object value, @NotNull String location,
-                                                  @NotNull PropertyReadContext context) throws IOException {
+    public static @NotNull SplashProfile readJson(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
         List<?> rings = JsonObjectReader.toArray(value, location);
         Builder builder = new Builder();
 

@@ -31,6 +31,7 @@ public final class DemoContent implements Closeable {
      * The resource path of the demo's pack root.
      */
     public static final @NotNull String PACK_ROOT = "demo/pack";
+
     /**
      * The name of the valley folk faction in the pack's namespace.
      */
@@ -39,6 +40,7 @@ public final class DemoContent implements Closeable {
      * The name of the hill clans faction in the pack's namespace.
      */
     public static final @NotNull String CINDERMAW = "cindermaw";
+
     /**
      * The name of the only resource kind in the pack's namespace.
      */
@@ -140,6 +142,13 @@ public final class DemoContent implements Closeable {
     }
 
     /**
+     * @return the gold resource kind
+     */
+    public @NotNull ResourceKind getGold() {
+        return this.gold;
+    }
+
+    /**
      * @return the supply, the only capacity kind: the units of a player use it and the town halls and supply buildings provide it
      */
     public @NotNull CapacityKind getSupply() {
@@ -151,13 +160,6 @@ public final class DemoContent implements Closeable {
      */
     public @NotNull List<@NotNull Faction> getFactions() {
         return this.content.getTypes(Faction.KIND);
-    }
-
-    /**
-     * @return the gold resource kind
-     */
-    public @NotNull ResourceKind getGold() {
-        return this.gold;
     }
 
     /**

@@ -41,6 +41,7 @@ public final class ComboBoxModel<T> {
 
     private int selection;
     private boolean inputEnabled;
+
     private boolean open;
     private boolean upward;
     private int hoveredItem;
@@ -54,9 +55,10 @@ public final class ComboBoxModel<T> {
 
         this.selection    = NO_SELECTION;
         this.inputEnabled = true;
-        this.open         = false;
-        this.upward       = false;
-        this.hoveredItem  = NO_SELECTION;
+
+        this.open        = false;
+        this.upward      = false;
+        this.hoveredItem = NO_SELECTION;
     }
 
     /**
@@ -112,7 +114,8 @@ public final class ComboBoxModel<T> {
         this.items.clear();
         this.itemsEnabled.clear();
 
-        this.selection   = NO_SELECTION;
+        this.selection = NO_SELECTION;
+
         this.open        = false;
         this.upward      = false;
         this.hoveredItem = NO_SELECTION;

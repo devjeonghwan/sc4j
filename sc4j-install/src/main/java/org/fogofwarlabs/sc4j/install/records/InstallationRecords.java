@@ -35,10 +35,11 @@ public interface InstallationRecords {
     };
 
     /**
-     * Returns the records of the running computer: the Windows uninstall entries and program folders on Windows; the application folders
-     * (macOS) and the program folders of the Wine, Proton and similar prefixes at their default places elsewhere.
+     * Creates a {@link InstallationRecords} instance that reads the records of the running computer: the Windows uninstall entries and program
+     * folders on Windows; the application folders (macOS) and the program folders of the Wine, Proton and similar prefixes at their default places
+     * elsewhere.
      *
-     * @return the records of the running computer
+     * @return the created {@link InstallationRecords} instance
      */
     static @NotNull InstallationRecords system() {
         return WindowsInstallationRecords.isRunning() ? new WindowsInstallationRecords() : UnixInstallationRecords.ofSystem();

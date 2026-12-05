@@ -111,6 +111,7 @@ public final class NodeMain {
 
             logFile = RollingLogFile.open(folder.getLogDirectory());
             Logging.addSink(logFile);
+
             runNode(folder, bind, commandLine.getPeers());
         } catch (IOException exception) {
             LOGGER.exception(LogLevel.ERROR, exception, "The node failed.");

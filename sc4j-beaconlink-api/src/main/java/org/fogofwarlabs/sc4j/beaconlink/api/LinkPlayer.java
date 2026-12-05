@@ -71,6 +71,7 @@ public final class LinkPlayer {
         return TAG_SEPARATOR + this.getTag();
     }
 
+
     /**
      * Formats a display name of this player with the player's tag.
      *

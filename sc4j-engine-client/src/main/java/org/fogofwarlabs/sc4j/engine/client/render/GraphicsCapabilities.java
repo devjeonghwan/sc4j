@@ -13,10 +13,12 @@ import java.util.Set;
  */
 public final class GraphicsCapabilities {
     private final @NotNull String description;
+
     private final int maximumTextureSize;
     private final int maximumViewportWidth;
     private final int maximumViewportHeight;
     private final int maximumColorTargets;
+
     private final @NotNull Set<TextureFormat> formats;
     private final @NotNull Set<@NotNull ShaderLanguage> shaderLanguages;
 
@@ -34,13 +36,15 @@ public final class GraphicsCapabilities {
     public GraphicsCapabilities(@NotNull String description,
                                 int maximumTextureSize, int maximumViewportWidth, int maximumViewportHeight, int maximumColorTargets,
                                 @NotNull Set<TextureFormat> formats, @NotNull Set<@NotNull ShaderLanguage> shaderLanguages) {
-        this.description           = description;
+        this.description = description;
+
         this.maximumTextureSize    = maximumTextureSize;
         this.maximumViewportWidth  = maximumViewportWidth;
         this.maximumViewportHeight = maximumViewportHeight;
         this.maximumColorTargets   = maximumColorTargets;
-        this.formats               = formats.isEmpty() ? EnumSet.noneOf(TextureFormat.class) : EnumSet.copyOf(formats);
-        this.shaderLanguages       = Collections.unmodifiableSet(new LinkedHashSet<>(shaderLanguages));
+
+        this.formats         = formats.isEmpty() ? EnumSet.noneOf(TextureFormat.class) : EnumSet.copyOf(formats);
+        this.shaderLanguages = Collections.unmodifiableSet(new LinkedHashSet<>(shaderLanguages));
     }
 
     /**

@@ -22,11 +22,13 @@ final class TransportCodec {
     static final int DROP_REPORT_LENGTH = HEADER_LENGTH + 21;
     static final int INPUTS_HEADER_LENGTH = HEADER_LENGTH + 30;
     static final int INPUT_LENGTH_BYTES = Short.BYTES;
+
     static final int MAXIMUM_WIRE_NUMBER = 0xFFFF;
     /**
      * The echo time of an inputs datagram whose sender received none from the receiver yet.
      */
     static final int NO_ECHO = -1;
+
     /**
      * The wire code of a drop report's departure of a dropped participant.
      */

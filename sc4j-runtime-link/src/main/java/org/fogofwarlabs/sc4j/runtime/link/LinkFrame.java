@@ -225,8 +225,8 @@ final class LinkFrame {
         int length = bytes.size() - Integer.BYTES;
 
         if (length > MAXIMUM_FRAME_LENGTH) {
-            throw LauncherLinkException.create("The launcher link frame of {0} has {1} bytes; at most {2} fit.", this.service, length,
-                                               MAXIMUM_FRAME_LENGTH);
+            throw LauncherLinkException.create("The launcher link frame of {0} has {1} bytes; at most {2} fit.",
+                                               this.service, length, MAXIMUM_FRAME_LENGTH);
         }
 
         return ByteBuffer.wrap(bytes.toByteArray()).putInt(0, length);

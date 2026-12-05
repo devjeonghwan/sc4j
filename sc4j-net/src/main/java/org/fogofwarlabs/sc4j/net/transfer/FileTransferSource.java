@@ -34,6 +34,28 @@ public final class FileTransferSource implements TransferSource, Closeable {
         }
     }
 
+    /**
+     * Reads file bytes into a buffer until it is full.
+     *
+     * @param channel the file
+     * @param offset  the offset of the first byte in the file
+     * @param target  the buffer that receives the bytes
+     * @throws IOException if the bytes cannot be read or the file ends before the buffer is full
+     */
+    static void readFully(@NotNull FileChannel channel, long offset, @NotNull ByteBuffer target) throws IOException {
+        long position = offset;
+
+        while (target.hasRemaining()) {
+            int read = channel.read(target, position);
+
+            if (read < 0) {
+                throw Exceptions.newIOException("The file ends at {0}, before the {1} bytes to read.", position, target.remaining());
+            }
+
+            position += read;
+        }
+    }
+
 
     private final @NotNull FileChannel channel;
     private final long size;
@@ -50,6 +72,7 @@ public final class FileTransferSource implements TransferSource, Closeable {
     public long getSize() {
         return this.size;
     }
+
 
     /**
      * Reads file bytes into a buffer: as many as the buffer has room for, from its position to its limit.
@@ -71,27 +94,5 @@ public final class FileTransferSource implements TransferSource, Closeable {
     @Override
     public void close() throws IOException {
         this.channel.close();
-    }
-
-    /**
-     * Reads file bytes into a buffer until it is full.
-     *
-     * @param channel the file
-     * @param offset  the offset of the first byte in the file
-     * @param target  the buffer that receives the bytes
-     * @throws IOException if the bytes cannot be read or the file ends before the buffer is full
-     */
-    static void readFully(@NotNull FileChannel channel, long offset, @NotNull ByteBuffer target) throws IOException {
-        long position = offset;
-
-        while (target.hasRemaining()) {
-            int read = channel.read(target, position);
-
-            if (read < 0) {
-                throw Exceptions.newIOException("The file ends at {0}, before the {1} bytes to read.", position, target.remaining());
-            }
-
-            position += read;
-        }
     }
 }

@@ -29,10 +29,11 @@ final class SettingArgumentsUtilsTest {
     private static final @NotNull PairSetting WINDOW = new PairSetting("window", LABEL, null, false, null, null, 'x', new IntegerPair(1, 1), null);
     private static final @NotNull PairSetting CAMERA = new PairSetting("camera", LABEL, null, false, null, null, ',', null, null);
     private static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(FRAMES, ZOOM, HIDDEN, SOUND, SEEKS, MAP, KEYS, WINDOW, CAMERA));
+
     private static final @NotNull Map<@NotNull String, @NotNull String> ALIASES = Map.of("-h", "hidden", "--frame-count", "frames", "-w", "window");
 
     @Test
-    void parse_should_read_typed_options_flags_and_repeated_list_options_and_to_arguments_should_write_them_back() throws SettingValuesException {
+    void parse_and_to_arguments_should_round_trip_typed_options_flags_and_repeated_list_options() throws SettingValuesException {
         List<String> arguments = List.of("--frames", "300", "--hidden", "--sound", "false", "--seek", "10", "--seek", "20", "--zoom", "1.5",
                                          "--map", "--Ford");
         SettingValues values = SettingValues.resolve(SCHEMA, SettingArgumentsUtils.parse(SCHEMA, arguments));
@@ -46,15 +47,16 @@ final class SettingArgumentsUtilsTest {
 
         List<String> written = SettingArgumentsUtils.toArguments(SCHEMA, values.toSavedValues());
 
-        Assertions.assertEquals(List.of("--frames", "300", "--zoom", "1.5", "--hidden", "--sound", "false", "--seek", "10", "--seek", "20", "--map",
-                                        "--Ford"), written);
+        Assertions.assertEquals(List.of("--frames", "300", "--zoom", "1.5", "--hidden", "--sound", "false", "--seek", "10", "--seek", "20",
+                                        "--map", "--Ford"), written);
         Assertions.assertEquals(values.toSavedValues(), SettingValues.resolve(SCHEMA, SettingArgumentsUtils.parse(SCHEMA, written)).toSavedValues());
     }
 
     @Test
     void parse_should_refuse_unknown_options_missing_values_repeats_and_options_without_command_line_form() throws SettingValuesException {
         List<String> arguments = List.of("replay.rep", "--speed", "2", "--frames", "1", "--frames", "2", "--keys", "save=S", "--map");
-        SettingValuesException exception = Assertions.assertThrows(SettingValuesException.class, () -> SettingArgumentsUtils.parse(SCHEMA, arguments));
+        SettingValuesException exception = Assertions.assertThrows(SettingValuesException.class,
+                                                                   () -> SettingArgumentsUtils.parse(SCHEMA, arguments));
         Map<String, Object> notNumber = SettingArgumentsUtils.parse(SCHEMA, List.of("--frames", "many"));
 
         Assertions.assertEquals(List.of("arguments", "arguments", "arguments", "frames", "keys", "arguments", "map"),
@@ -87,8 +89,8 @@ final class SettingArgumentsUtilsTest {
 
     @Test
     void parse_should_read_a_decimal_pair_by_its_alias_and_to_arguments_should_write_its_text_form() throws SettingValuesException {
-        DecimalPairSetting scale = new DecimalPairSetting("scale", LABEL, null, false, null, null, 'x', new DecimalPair(0.5, 0.5),
-                                                          new DecimalPair(4, 4));
+        DecimalPairSetting scale = new DecimalPairSetting("scale", LABEL, null, false, null, null,
+                                                          'x', new DecimalPair(0.5, 0.5), new DecimalPair(4, 4));
         DecimalPairSetting focus = new DecimalPairSetting("focus", LABEL, null, false, null, null, ',', null, null);
         SettingsSchema schema = SettingsSchema.of(List.of(scale, focus));
         Map<String, String> aliases = Map.of("-s", "scale");
@@ -122,7 +124,7 @@ final class SettingArgumentsUtilsTest {
     }
 
     @Test
-    void check_aliases_should_refuse_aliases_without_a_dash_options_and_aliases_of_no_option_with_a_command_line_form() {
+    void check_aliases_should_refuse_aliases_without_a_dash_options_and_aliases_of_no_command_line_option() {
         for (Map<String, String> aliases : List.of(Map.of("h", "hidden"), Map.of("-", "hidden"), Map.of("--", "hidden"), Map.of("--frames", "hidden"),
                                                    Map.of("-k", "keys"), Map.of("-s", "speed"))) {
             String refused = aliases.toString();

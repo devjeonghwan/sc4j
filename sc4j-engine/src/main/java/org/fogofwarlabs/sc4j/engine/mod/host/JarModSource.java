@@ -22,7 +22,12 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Provides the mod of a mod jar: its manifest is read and validated without loading a class, the entry class is created in the jar's own
@@ -158,8 +163,8 @@ public final class JarModSource extends ModSource {
             if (!this.getManifest().getRequirements().isEmpty()) {
                 Map<String, ModArchive> installed = readInstalledMods(options.getInstall().getModsDirectory());
 
-                requiredLoaders = this.resolveRequirements(this.getManifest(), installed, loader, resolved, new LinkedHashSet<>(), releases,
-                                                           requirementData);
+                requiredLoaders = this.resolveRequirements(this.getManifest(), installed, loader, resolved, new LinkedHashSet<>(),
+                                                           releases, requirementData);
             }
 
             LoadedMod loaded = loader.load(this.archive, requiredLoaders);
@@ -181,8 +186,9 @@ public final class JarModSource extends ModSource {
      * requirements; a mod required twice gets one class loader.
      */
     private @NotNull List<@NotNull ModClassLoader> resolveRequirements(@NotNull ModManifest manifest, @NotNull Map<String, ModArchive> installed,
-                                                                       @NotNull ModLoader loader, @NotNull Map<String, ModClassLoader> resolved,
-                                                                       @NotNull Set<String> resolving, @NotNull List<IgnoreException.Callback> releases,
+                                                                       @NotNull ModLoader loader,
+                                                                       @NotNull Map<String, ModClassLoader> resolved, @NotNull Set<String> resolving,
+                                                                       @NotNull List<IgnoreException.Callback> releases,
                                                                        @NotNull List<byte[]> requirementData) throws ModException {
         List<ModClassLoader> requiredLoaders = new ArrayList<>(manifest.getRequirements().size());
 
@@ -203,8 +209,8 @@ public final class JarModSource extends ModSource {
             }
 
             ModArchive required = this.findRequired(manifest, requirement, installed);
-            List<ModClassLoader> layers = this.resolveRequirements(required.getManifest(), installed, loader, resolved, resolving, releases,
-                                                                   requirementData);
+            List<ModClassLoader> layers = this.resolveRequirements(required.getManifest(), installed, loader, resolved, resolving,
+                                                                   releases, requirementData);
             ModClassLoader classLoader = loader.createClassLoader(required, layers);
 
             releases.add(classLoader::close);
@@ -241,7 +247,8 @@ public final class JarModSource extends ModSource {
         }
 
         if (!requiredManifest.checkEngine(EngineVersion.CURRENT).isValid()) {
-            throw ModException.create("The mod {0} requires {1}, which needs engine {2}.", manifest.getId(), requiredId, requiredManifest.getEngine());
+            throw ModException.create("The mod {0} requires {1}, which needs engine {2}.", manifest.getId(), requiredId,
+                                      requiredManifest.getEngine());
         }
 
         return required;

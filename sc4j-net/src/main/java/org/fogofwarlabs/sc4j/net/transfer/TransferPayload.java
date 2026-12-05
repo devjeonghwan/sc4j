@@ -97,16 +97,32 @@ public final class TransferPayload {
         return MessageDigest.isEqual(this.digest, digest);
     }
 
+    /**
+     * Indicates whether some other object is "equal to" this one.
+     *
+     * @param other the reference object with which to compare
+     * @return {@code true} if the other object is a payload with the same size and digest, {@code false} otherwise
+     */
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof TransferPayload payload && this.size == payload.size && Arrays.equals(this.digest, payload.digest);
     }
 
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value of the size and the digest
+     */
     @Override
     public int hashCode() {
         return HASH_MULTIPLIER * Long.hashCode(this.size) + Arrays.hashCode(this.digest);
     }
 
+    /**
+     * Returns a string representation of the object.
+     *
+     * @return the size in bytes and the digest as lowercase hexadecimal digits
+     */
     @Override
     public @NotNull String toString() {
         return this.size + " bytes, " + HexFormat.of().formatHex(this.digest);

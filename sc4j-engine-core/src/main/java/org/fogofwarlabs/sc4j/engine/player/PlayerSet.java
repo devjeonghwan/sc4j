@@ -27,6 +27,7 @@ public final class PlayerSet {
      * The mask that gives the bit of a player index in its word.
      */
     private static final int BIT_MASK = WORD_SIZE - 1;
+
     /**
      * The multiplier of the hash code.
      */
@@ -204,10 +205,10 @@ public final class PlayerSet {
     }
 
     /**
-     * Creates a set with the players of this set and one more.
+     * Creates a {@link PlayerSet} instance with the players of this set and one more.
      *
      * @param player the added player
-     * @return the created set, or this set if it holds the player already
+     * @return the created {@link PlayerSet} instance, or this set if it holds the player already
      * @throws IndexOutOfBoundsException if the player's slot index is not below the player count
      */
     public @NotNull PlayerSet with(@NotNull Player player) {
@@ -225,10 +226,10 @@ public final class PlayerSet {
     }
 
     /**
-     * Creates a set with the players of this set but one.
+     * Creates a {@link PlayerSet} instance with the players of this set but one.
      *
      * @param player the removed player
-     * @return the created set, or this set if it does not hold the player
+     * @return the created {@link PlayerSet} instance, or this set if it does not hold the player
      */
     public @NotNull PlayerSet without(@NotNull Player player) {
         if (!this.contains(player)) {
@@ -244,10 +245,10 @@ public final class PlayerSet {
     }
 
     /**
-     * Creates a set with the players of this set and of another set of the same player count.
+     * Creates a {@link PlayerSet} instance with the players of this set and of another set of the same player count.
      *
      * @param other the other set
-     * @return the created set
+     * @return the created {@link PlayerSet} instance
      * @throws IllegalArgumentException if the other set has another player count
      */
     public @NotNull PlayerSet union(@NotNull PlayerSet other) {
@@ -266,10 +267,11 @@ public final class PlayerSet {
 
 
     /**
-     * Compares two sets.
+     * Indicates whether some other object is "equal to" this one.
      *
-     * @param other the other object
-     * @return {@code true} if the other object is a {@link PlayerSet} with the same player count and players, {@code false} otherwise
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Equal to any {@link PlayerSet} with the same player count and the same players.
      */
     @Override
     public boolean equals(@Nullable Object other) {
@@ -277,7 +279,10 @@ public final class PlayerSet {
     }
 
     /**
-     * @return the hash code of the player count and the players
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Combines the player count and the players, consistent with {@link #equals(Object)}.
      */
     @Override
     public int hashCode() {
@@ -285,7 +290,9 @@ public final class PlayerSet {
     }
 
     /**
-     * @return the slot indices of the players, for diagnostics
+     * {@return a string representation of the object}
+     *
+     * @implSpec Lists the slot indices of the players in ascending order, for diagnostics.
      */
     @Override
     public @NotNull String toString() {

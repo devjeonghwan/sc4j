@@ -14,6 +14,7 @@ import java.util.List;
  */
 final class LayerControllerTest {
     private static final float ROW_HEIGHT = 10;
+
     private static final int OK = 1;
     private static final int CHECK = 2;
     private static final int LIST = 3;
@@ -31,13 +32,16 @@ final class LayerControllerTest {
     }
 
     /**
-     * Creates a layer of 100 by 200 at the origin: an OK button named {@value #OK_NAME}, a check box, a list, a combo box, a slider and a text
-     * input, one under the other every 30 pixels.
+     * Creates a {@link UiLayer} instance of 100 by 200 at the origin: an OK button named {@value #OK_NAME}, a check box, a list, a combo box, a
+     * slider and a text input, one under the other every 30 pixels.
+     *
+     * @return the created {@link UiLayer} instance
      */
     private static @NotNull UiLayer createLayer() {
         UiLayer layer = new UiLayer("test", Theme.builder().set(Widget.ROW_HEIGHT, ROW_HEIGHT).build(), false);
 
         layer.setBounds(0, 0, 100, 200);
+
         place(layer, new Button("OK"), OK, 0).setName(OK_NAME);
         place(layer, new CheckBox("Check", false), CHECK, 30);
         place(layer, new ListBox(), LIST, 60).setEntries(List.of("a", "b", "c"));

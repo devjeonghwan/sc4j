@@ -67,7 +67,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
      * The unit column of the unit each unit follows, none for a unit that does not follow.
      */
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> TARGET_UNIT = EntityRefColumn.key("movement.target-unit", Unit.KIND,
-                                                                                                    ColumnReset.ON_ALLOCATE);
+                                                                                                     ColumnReset.ON_ALLOCATE);
     /**
      * The distance in world units of the direction target {@link #turnTo} sets ahead of a unit.
      */
@@ -160,7 +160,8 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
         GameContent gameContent = game.getContent();
 
         this.units       = game.getPool(Unit.KIND);
-        this.motion      = new MotionState(this.units, gameContent.getDefinition().getTypes(MotionProfile.KIND), this.motionModel.getDirectionResolution());
+        this.motion      = new MotionState(this.units, gameContent.getDefinition().getTypes(MotionProfile.KIND),
+                                           this.motionModel.getDirectionResolution());
         this.targetUnits = this.units.getColumn(TARGET_UNIT);
 
         this.content    = gameContent;

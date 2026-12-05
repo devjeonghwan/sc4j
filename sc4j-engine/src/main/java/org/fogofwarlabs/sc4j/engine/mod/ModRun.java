@@ -116,8 +116,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the games the engine creates for the mod ({@link ModRegistration#registerGames}), or {@code null} if the mod registered none or
-     *         only playback games
+     * @return the games the engine creates for the mod ({@link ModRegistration#registerGames}), or {@code null} if the mod registered none or only playback games
      */
     public @Nullable ModGames findGames() {
         return this.games instanceof ModGames registered ? registered : null;
@@ -140,8 +139,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the games the engine creates for the playback of the mod's replays: its games ({@link ModRegistration#registerGames}) or its
-     *         playback games ({@link ModRegistration#registerPlaybackGames}), or {@code null} if the mod registered neither
+     * @return the games the engine creates for the playback of the mod's replays: its games ({@link ModRegistration#registerGames}) or its playback games ({@link ModRegistration#registerPlaybackGames}), or {@code null} if the mod registered neither
      */
     public @Nullable ModPlaybackGames findPlaybackGames() {
         return this.games;
@@ -178,8 +176,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the format the mod records its replays in, the first of its replay formats ({@link #getReplayFormats()}), or {@code null} if the
-     *         mod registered none
+     * @return the format the mod records its replays in, the first of its replay formats ({@link #getReplayFormats()}), or {@code null} if the mod registered none
      */
     public @Nullable GameFileFormat<?> findRecordingFormat() {
         return this.replayFormats.isEmpty() ? null : this.replayFormats.getFirst();
@@ -283,6 +280,7 @@ public final class ModRun {
 
     private void writeOptions() throws IOException {
         this.savedOptionsChanges = this.options.getChangeCount();
+
         this.optionsFile.write(this.options.toSavedValues());
     }
 }

@@ -51,7 +51,7 @@ public enum OrderTargetKind {
      *
      * @param value    the parsed JSON value
      * @param location the location of the value, for diagnostics
-     * @param context  resolves the content ids the value names; unused
+     * @param context  resolves content ids, unused
      * @return the target kind
      * @throws IOException if the value is not the name of a target kind
      */
@@ -64,6 +64,7 @@ public enum OrderTargetKind {
 
         return kind;
     }
+
 
     private final @NotNull String name;
 

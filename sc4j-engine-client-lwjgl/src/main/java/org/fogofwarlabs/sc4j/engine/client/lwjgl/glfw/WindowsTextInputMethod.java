@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
-import org.fogofwarlabs.sc4j.engine.client.host.*;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
+import org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener;
+import org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -23,16 +25,13 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     private static final int WM_IME_STARTCOMPOSITION = 0x010D;
     private static final int WM_IME_ENDCOMPOSITION = 0x010E;
     private static final int WM_IME_COMPOSITION = 0x010F;
+    private static final int GWLP_WNDPROC = -4;
+
     private static final int GCS_COMPSTR = 0x0008;
     private static final int GCS_COMPATTR = 0x0010;
     private static final int GCS_COMPCLAUSE = 0x0020;
     private static final int GCS_CURSORPOS = 0x0080;
     private static final int GCS_RESULTSTR = 0x0800;
-    private static final int GWLP_WNDPROC = -4;
-    /**
-     * {@code IME_CMODE_NATIVE}: bit {@code 0} of the conversion status.
-     */
-    private static final int NATIVE_CONVERSION = 1;
     /**
      * {@code ATTR_INPUT}: the attribute of unconverted input.
      */
@@ -43,20 +42,25 @@ public final class WindowsTextInputMethod implements TextInputMethod {
      */
     private static final int NI_COMPOSITIONSTR = 0x15;
     private static final int CPS_CANCEL = 4;
+
     /**
-     * The language identifier in the low word of a keyboard layout handle.
+     * {@code IME_CMODE_NATIVE}: bit {@code 0} of the conversion status.
      */
-    private static final long LANGUAGE_IDENTIFIER_MASK = 0xFFFF;
+    private static final int NATIVE_CONVERSION = 1;
+    /**
+     * The thread ID that selects the calling thread ({@code GetKeyboardLayout}).
+     */
+    private static final int CURRENT_THREAD = 0;
+    /**
+     * The language ID in the low word of a keyboard layout handle.
+     */
+    private static final long LANGUAGE_ID_MASK = 0xFFFF;
     /**
      * The longest locale name {@code LCIDToLocaleName} writes, in UTF-16 characters with the terminating zero
      * ({@code LOCALE_NAME_MAX_LENGTH}).
      */
     private static final int LOCALE_NAME_MAXIMUM_LENGTH = 85;
     private static final int NO_FLAGS = 0;
-    /**
-     * The thread identifier that selects the calling thread ({@code GetKeyboardLayout}).
-     */
-    private static final int CURRENT_THREAD = 0;
 
     private static final @NotNull String INPUT_METHOD_LIBRARY = "imm32.dll";
     private static final @NotNull String USER_INTERFACE_LIBRARY = "user32.dll";
@@ -75,8 +79,8 @@ public final class WindowsTextInputMethod implements TextInputMethod {
 
                 return function == null ? null : Linker.nativeLinker().downcallHandle(
                         function,
-                        FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
-                                              ValueLayout.JAVA_INT)
+                        FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                                              ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT)
                 );
             } catch (IllegalArgumentException | IllegalCallerException exception) {
                 return null;
@@ -88,12 +92,12 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     }
 
     /**
-     * Returns the locale of a Windows language identifier ({@code LCIDToLocaleName}).
+     * Returns the locale of a Windows language ID ({@code LCIDToLocaleName}).
      *
-     * @param languageIdentifier the language identifier, for example {@code 0x0412} for Korean
-     * @return the locale, or {@code null} if Windows names no locale by the identifier or the function is unavailable
+     * @param languageId the language ID, for example {@code 0x0412} for Korean
+     * @return the locale, or {@code null} if Windows names no locale by the ID or the function is unavailable
      */
-    static @Nullable Locale findLocale(int languageIdentifier) {
+    static @Nullable Locale findLocale(int languageId) {
         MethodHandle localeName = LocaleNameFunction.HANDLE;
 
         if (localeName == null) {
@@ -102,7 +106,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
 
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment name = arena.allocate(ValueLayout.JAVA_CHAR, LOCALE_NAME_MAXIMUM_LENGTH);
-            int length = (int) localeName.invokeExact(languageIdentifier, name, LOCALE_NAME_MAXIMUM_LENGTH, NO_FLAGS);
+            int length = (int) localeName.invokeExact(languageId, name, LOCALE_NAME_MAXIMUM_LENGTH, NO_FLAGS);
 
             if (length <= 1) {
                 return null;
@@ -119,6 +123,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
             return null;
         }
     }
+
 
     private final @NotNull MethodHandle associateContext;
     private final @NotNull MethodHandle getConversionStatus;
@@ -168,7 +173,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
                                                            FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
                                                                                  ValueLayout.JAVA_LONG));
 
-        this.window = MemorySegment.ofAddress(GLFWNativeWin32.glfwGetWin32Window(window.getHandle()));
+        this.window  = MemorySegment.ofAddress(GLFWNativeWin32.glfwGetWin32Window(window.getHandle()));
         // The window's own context is taken away and kept.
         this.context = (MemorySegment) this.associateContext.invokeExact(this.window, MemorySegment.NULL);
 
@@ -250,7 +255,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
 
             long layout = ((MemorySegment) this.getKeyboardLayout.invokeExact(CURRENT_THREAD)).address();
 
-            return findLocale((int) (layout & LANGUAGE_IDENTIFIER_MASK));
+            return findLocale((int) (layout & LANGUAGE_ID_MASK));
         } catch (Throwable exception) {
             return null;
         }
@@ -285,8 +290,8 @@ public final class WindowsTextInputMethod implements TextInputMethod {
         }
 
         try {
-            return (long) this.callWindowProcedure.invokeExact(this.previousProcedure, windowHandle, message, messageWordParameter,
-                                                               messageLongParameter);
+            return (long) this.callWindowProcedure.invokeExact(this.previousProcedure,
+                                                               windowHandle, message, messageWordParameter, messageLongParameter);
         } catch (Throwable exception) {
             return 0;
         }

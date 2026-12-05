@@ -24,6 +24,7 @@ final class ForceOverview {
 
     private final @NotNull SelectionPanel panel;
     private final @NotNull SelectionGrid grid;
+
     private final @NotNull List<@NotNull Unit> firstUnits;
     private final @NotNull List<@NotNull Unit> selected;
 
@@ -36,8 +37,9 @@ final class ForceOverview {
      * @param grid  the panel's grid, which lays the overview's cells out
      */
     ForceOverview(@NotNull SelectionPanel panel, @NotNull SelectionGrid grid) {
-        this.panel      = panel;
-        this.grid       = grid;
+        this.panel = panel;
+        this.grid  = grid;
+
         this.firstUnits = new ArrayList<>();
         this.selected   = new ArrayList<>();
 

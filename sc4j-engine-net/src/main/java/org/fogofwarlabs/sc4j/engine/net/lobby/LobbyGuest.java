@@ -58,6 +58,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     private @Nullable MapReference reportedMap;
     private @NotNull LobbyMapState reportedMapState;
     private @Nullable Set<A> reportedReach;
+
     private boolean closed;
 
     /**
@@ -100,7 +101,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         this.reportedMap      = null;
         this.reportedMapState = LobbyMapState.UNKNOWN;
         this.reportedReach    = null;
-        this.closed           = false;
+
+        this.closed = false;
     }
 
     private @NotNull MapExchange<A> openMapExchange(@NotNull NetworkClock clock, @NotNull LobbyMaps maps) {

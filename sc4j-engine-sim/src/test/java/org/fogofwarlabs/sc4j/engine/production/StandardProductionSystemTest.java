@@ -50,14 +50,17 @@ final class StandardProductionSystemTest {
     private static final int UNIT_LIMIT = 16;
     private static final int ORDER_LIMIT = 16;
     private static final int FRAME_LIMIT = 400;
+
     private static final @NotNull TargetFilter GROUND_TARGETS = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
 
     private static final int SOLDIER_COST = 50;
     private static final int SOLDIER_TIME = 10;
     private static final int SOLDIER_SUPPLY = 2;
     private static final int HALL_SUPPLY = 10;
+
     private static final int SMALL_QUEUE_CAPACITY = 3;
     private static final int LARGE_QUEUE_CAPACITY = 8;
+
     private static final int HALF_REFUND_PERCENT = 50;
     private static final int PERCENT = 100;
     private static final int GOLD_IN_SOLDIERS = 10;
@@ -80,20 +83,20 @@ final class StandardProductionSystemTest {
     private final @NotNull List<@NotNull String> slotEvents;
 
     StandardProductionSystemTest() {
-        this.ore        = new ResourceKind(ContentId.of("test", "ore"));
-        this.humans     = new Faction(ContentId.of("test", "humans"));
-        this.supply     = new CapacityKind(ContentId.of("test", "supply"));
-        this.guard      = new OrderType(ContentId.of("test", "guard"));
-        this.attack     = new OrderType(ContentId.of("test", "attack"));
-        this.move       = new OrderType(ContentId.of("test", "move"));
-        this.walker     = new MotionProfile(ContentId.of("test", "walker"));
-        this.rifle      = new WeaponType(ContentId.of("test", "rifle"));
-        this.hall       = new UnitType(ContentId.of("test", "hall"));
-        this.barracks   = new UnitType(ContentId.of("test", "barracks"));
-        this.academy    = new UnitType(ContentId.of("test", "academy"));
-        this.soldier    = new UnitType(ContentId.of("test", "soldier"));
-        this.knight     = new UnitType(ContentId.of("test", "knight"));
-        this.peasant    = new UnitType(ContentId.of("test", "peasant"));
+        this.ore      = new ResourceKind(ContentId.of("test", "ore"));
+        this.humans   = new Faction(ContentId.of("test", "humans"));
+        this.supply   = new CapacityKind(ContentId.of("test", "supply"));
+        this.guard    = new OrderType(ContentId.of("test", "guard"));
+        this.attack   = new OrderType(ContentId.of("test", "attack"));
+        this.move     = new OrderType(ContentId.of("test", "move"));
+        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.rifle    = new WeaponType(ContentId.of("test", "rifle"));
+        this.hall     = new UnitType(ContentId.of("test", "hall"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
+        this.academy  = new UnitType(ContentId.of("test", "academy"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.knight   = new UnitType(ContentId.of("test", "knight"));
+        this.peasant  = new UnitType(ContentId.of("test", "peasant"));
 
         this.slotEvents = new ArrayList<>();
     }
@@ -187,7 +190,8 @@ final class StandardProductionSystemTest {
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, production.checkTraining(producer, this.soldier));
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, production.enqueueUnit(producer, this.soldier));
         Assertions.assertEquals(SMALL_QUEUE_CAPACITY, production.getQueueLength(producer));
-        Assertions.assertEquals((GOLD_IN_SOLDIERS - SMALL_QUEUE_CAPACITY) * SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
+        Assertions.assertEquals((GOLD_IN_SOLDIERS - SMALL_QUEUE_CAPACITY) * SOLDIER_COST,
+                                game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
     }
 
     @Test
@@ -221,13 +225,15 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
         Assertions.assertTrue(production.cancel(producer, 1));
         Assertions.assertEquals(SOLDIER_COST * HALF_REFUND_PERCENT / PERCENT, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
-        Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans), "a waiting entry holds no supply");
+        Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans),
+                                "a waiting entry holds no supply");
         Assertions.assertEquals(List.of(this.soldier, this.soldier),
                                 List.of(production.getQueuedType(producer, 0), production.getQueuedType(producer, 1)));
         Assertions.assertTrue(production.isQueueStarted(producer), "the started front entry goes on");
 
         Assertions.assertTrue(production.cancel(producer, 0));
-        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans), "the started entry gives its supply back");
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans),
+                                "the started entry gives its supply back");
         Assertions.assertEquals(SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertFalse(production.isQueueStarted(producer));
         Assertions.assertEquals(1, production.getQueueLength(producer));
@@ -244,7 +250,8 @@ final class StandardProductionSystemTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, (fitting + 1) * SOLDIER_COST);
 
         for (int slot = 0; slot < fitting; slot++) {
-            Assertions.assertSame(ActionVerdict.ALLOWED, production.checkWaiting(producer, this.soldier), "an entry that holds its supply never waits");
+            Assertions.assertSame(ActionVerdict.ALLOWED, production.checkWaiting(producer, this.soldier),
+                                  "an entry that holds its supply never waits");
             Assertions.assertTrue(production.enqueueUnit(producer, this.soldier).isAllowed());
         }
 
@@ -460,6 +467,7 @@ final class StandardProductionSystemTest {
 
     private @NotNull Unit findUnit(@NotNull Game game, @NotNull UnitType type) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getType() == type) {
                 return unit;
@@ -504,7 +512,8 @@ final class StandardProductionSystemTest {
 
         builder.getContent().register(this.ore);
         builder.getContent().register(this.humans);
-        builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
+        builder.getContent().register(this.supply,
+                                      new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
         builder.getContent().register(this.guard);
         builder.getContent().register(this.attack);
         builder.getContent().register(this.move);
@@ -574,6 +583,7 @@ final class StandardProductionSystemTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }

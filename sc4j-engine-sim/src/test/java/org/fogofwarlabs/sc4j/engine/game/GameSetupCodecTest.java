@@ -15,10 +15,11 @@ import java.util.List;
  * it, and a setup the codec cannot write is refused.
  */
 final class GameSetupCodecTest {
-    private static final int PLAYER_COUNT = 8;
     private static final @NotNull GameOption<Integer> START_RESOURCES = GameOption.of("startResources", Integer.class, 50);
     private static final @NotNull GameOption<String> SCENARIO = GameOption.required("scenario", String.class);
     private static final @NotNull GameOption<Double> SPEED = GameOption.of("speed", Double.class, 1.0);
+
+    private static final int PLAYER_COUNT = 8;
     private static final long SEED = 0x1234_5678_9ABCL;
     private static final int UNITS = 300;
     private static final int ORDERS = 40;

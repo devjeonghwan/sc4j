@@ -25,10 +25,12 @@ final class TransferUpload<A> {
      * The least congestion window, in chunks.
      */
     static final int MINIMUM_WINDOW = 4;
+
     /**
      * The number of later chunks acknowledged after which a missing chunk counts as lost.
      */
     private static final int LOSS_THRESHOLD = 3;
+
     /**
      * The retransmission timeout before the first round trip was measured, in milliseconds.
      */
@@ -41,6 +43,7 @@ final class TransferUpload<A> {
      * The largest retransmission timeout, in milliseconds.
      */
     private static final long MAXIMUM_TIMEOUT_MILLIS = 5000L;
+
     /**
      * The divisor that halves the window on a loss.
      */
@@ -125,6 +128,7 @@ final class TransferUpload<A> {
     boolean isComplete() {
         return this.acknowledged == this.chunkCount;
     }
+
 
     /**
      * Records that the peer repeated its request.
@@ -252,7 +256,7 @@ final class TransferUpload<A> {
             int slot = slot(index);
 
             if (this.lost[slot]) {
-                this.lost[slot] = false;
+                this.lost[slot]   = false;
                 this.lostCount--;
                 this.resent[slot] = true;
                 this.sendChunk(service, index, nowMillis);

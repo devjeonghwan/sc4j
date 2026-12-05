@@ -38,9 +38,11 @@ public final class AdvertisedRoomBody {
     private static final int COUNT_LENGTH = 1;
     private static final int FLAGS_LENGTH = 1;
     private static final int MOD_DATA_LENGTH_LENGTH = 1;
+
     private static final int PRIVATE_FLAG = 1;
     private static final int STARTED_FLAG = 2;
     private static final int KNOWN_FLAGS = PRIVATE_FLAG | STARTED_FLAG;
+
     private static final byte @NotNull [] NO_MOD_DATA = new byte[0];
 
     /**
@@ -90,7 +92,7 @@ public final class AdvertisedRoomBody {
     private final byte @NotNull [] modData;
 
     /**
-     * Creates an {@link AdvertisedRoomBody} instance without mod data.
+     * Creates an {@link AdvertisedRoomBody} instance of a public room whose game has not started, without mod data.
      *
      * @param fingerprint the fingerprint of what the room runs
      * @param roomName    the room name, not empty
@@ -142,7 +144,7 @@ public final class AdvertisedRoomBody {
         if (roomName.isEmpty() || WireWriter.getTextLength(roomName) > MAXIMUM_NAME_LENGTH ||
             WireWriter.getTextLength(mapName) > MAXIMUM_NAME_LENGTH) {
             throw Exceptions.newIllegalArgumentException("The room name {0} or the map name {1} is empty or longer than {2} UTF-8 bytes.",
-                                                            roomName, mapName, MAXIMUM_NAME_LENGTH);
+                                                         roomName, mapName, MAXIMUM_NAME_LENGTH);
         }
 
         if (capacity < 1 || capacity > MAXIMUM_CAPACITY || players < 0 || players > capacity) {
@@ -265,7 +267,7 @@ public final class AdvertisedRoomBody {
     }
 
     /**
-     * @return the room name, the map and the players, for logs
+     * @return the room name, the map name, the players and the capacity, for logs
      */
     @Override
     public @NotNull String toString() {

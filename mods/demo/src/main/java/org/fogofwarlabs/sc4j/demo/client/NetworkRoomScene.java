@@ -96,7 +96,8 @@ public final class NetworkRoomScene extends DemoMenuScene {
      * @param settings where the network games run
      * @param lobby    this machine's room
      */
-    public NetworkRoomScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu, @NotNull DemoNetworkSettings settings, @NotNull DemoLobby<?> lobby) {
+    public NetworkRoomScene(@NotNull DemoClient demo, @NotNull MainMenuScene menu,
+                            @NotNull DemoNetworkSettings settings, @NotNull DemoLobby<?> lobby) {
         super(demo, DIALOG);
 
         this.menu     = menu;
@@ -138,9 +139,11 @@ public final class NetworkRoomScene extends DemoMenuScene {
         factionBox.setEntries(factions);
         factionBox.setSelection(ComboBox.NO_SELECTION);
         controller.get(TURN_RATE_ID, Label.class).setText(TURN_RATE_PREFIX + this.lobby.getTurnRate());
+
         controller.bind(READY_ID).onActivated(button -> this.toggleReady());
         controller.bind(START_ID).onActivated(button -> this.start());
         controller.bind(LEAVE_ID).onActivated(button -> this.leave(""));
+
         this.showRoom();
     }
 

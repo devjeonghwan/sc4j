@@ -836,6 +836,7 @@ final class PeerChannel implements ParticipantChannel {
     private void finish() {
         this.phase = Phase.CLOSED;
         this.relay = null;
+
         this.client.getRequests().cancel(this.handshake);
         this.client.getChannels().onChannelClosed(this);
     }

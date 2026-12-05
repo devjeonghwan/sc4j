@@ -12,12 +12,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds one group order while its units take their orders ({@link PlayerActions#issueGroupOrder}): the request, the order type the group was
- * asked for before a resolver chose each unit's order, the group's target, whether the orders are queued, the units of the group and the state
- * the game keeps for the group. The resolver ({@link OrderResolver}) and the order system
- * ({@link OrderSystem#issue(GroupOrder, Unit, OrderType)}) get it with each unit, so a game gives each unit its order in the group's form, such
- * as a destination in the group's formation, an order of the unit's attached unit, a producer's rally point or a mark on each commanded unit,
- * from the group order alone.
+ * Holds one group order while its units take their orders ({@link PlayerActions#issueGroupOrder}): the request, the order type the group was asked
+ * for before a resolver chose each unit's order, the group's target, whether the orders are queued, the units of the group and the state the game
+ * keeps for the group. The resolver ({@link OrderResolver}) and the order system ({@link OrderSystem#issue(GroupOrder, Unit, OrderType)}) get it with
+ * each unit, so a game gives each unit its order in the group's form, such as a destination in the group's formation, an order of the unit's attached
+ * unit, a producer's rally point or a mark on each commanded unit, from the group order alone.
  * <p>
  * The state is the object the caller passed to the group order, or none: the game reads it as its own type ({@link #findState}) and keeps in it
  * what belongs to one group, such as the formation it computes for the first unit and uses for the others.

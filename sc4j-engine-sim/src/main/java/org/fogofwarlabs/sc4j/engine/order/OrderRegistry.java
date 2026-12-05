@@ -13,9 +13,9 @@ import java.util.List;
  * Holds the {@link OrderBehavior} of every order type of one order system: one slot per type of a frozen order type registry, the index the
  * registry gives a type being its slot.
  * <p>
- * An order system creates its registry when the game is created, over the order types of the content (or a registry of the mod's own),
- * registers the behaviors before the first tick and then {@link #freeze freezes} it. Registering again before the freeze
- * replaces the behavior of the type. A lookup is an array read and allocates nothing.
+ * An order system creates its registry when the game is created, over the order types of the content (or a registry of the mod's own), registers the
+ * behaviors before the first tick and then {@link #freeze freezes} it. Registering again before the freeze replaces the behavior of the type. A
+ * lookup is an array read and allocates nothing.
  * <p>
  * The index form {@link #find(int)} is the fast path of a dispatcher whose unit stores its current order as the slot of the order type (the
  * content index), as a mod's own order byte does; every other caller names the type.

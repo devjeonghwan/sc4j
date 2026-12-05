@@ -29,16 +29,20 @@ import java.util.List;
 final class SelectionBoxTest {
     private static final int SCREEN_WIDTH = 800;
     private static final int SCREEN_HEIGHT = 600;
+
     private static final float SCOUT_X = 400;
     private static final float SCOUT_Y = 144;
     private static final float GROUND_X = 700;
     private static final float GROUND_Y = 500;
     private static final float KEEP_X = 208;
     private static final float KEEP_Y = 208;
+
     private static final int CAPACITY = 12;
     private static final int TICKS = 4;
+
     private static final int ISOMETRIC_TILE_WIDTH = 64;
     private static final int ISOMETRIC_TILE_HEIGHT = 32;
+
     private static final float BOX_HALF_SIZE = 20;
     private static final float KEEP_BOX_HALF_SIZE = 40;
     private static final float SCOUT_BOX_HALF_SIZE = 30;
@@ -84,12 +88,17 @@ final class SelectionBoxTest {
         capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, x, y));
     }
 
-    private static void drag(@NotNull SelectionBox box, @NotNull PointerCapture capture, float startX, float startY, float endX, float endY,
+    private static void drag(@NotNull SelectionBox box, @NotNull PointerCapture capture,
+                             float startX, float startY,
+                             float endX, float endY,
                              int modifiers) {
         box.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, modifiers, startX, startY, false));
         capture.handleInput(InputEvent.createPointerMoved(endX, endY));
+
         Assertions.assertTrue(box.isDragging());
+
         capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, modifiers, endX, endY));
+
         Assertions.assertFalse(box.isDragging());
     }
 

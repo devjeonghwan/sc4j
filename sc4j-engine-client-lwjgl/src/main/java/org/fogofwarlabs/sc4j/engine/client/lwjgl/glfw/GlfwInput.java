@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
-import org.fogofwarlabs.sc4j.engine.client.host.*;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.WindowInput;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
@@ -24,6 +25,7 @@ import java.util.function.LongSupplier;
 @ApiStatus.Internal
 public final class GlfwInput implements WindowInput {
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+
     private static final @NotNull GlfwKeyCodes KEY_CODES = GlfwKeyCodes.getInstance();
 
     private final @NotNull GlfwHostWindow window;
@@ -40,6 +42,7 @@ public final class GlfwInput implements WindowInput {
     private int windowHeight;
     private int framebufferWidth;
     private int framebufferHeight;
+
     private float pointerX;
     private float pointerY;
 
@@ -65,10 +68,8 @@ public final class GlfwInput implements WindowInput {
      * @param doublePresses the detector that pairs button presses
      * @param clock         the clock of the button presses, in milliseconds
      */
-    public GlfwInput(@NotNull GlfwHostWindow window,
-                     @NotNull InputListener listener,
-                     @NotNull DoublePressDetector doublePresses,
-                     @NotNull LongSupplier clock) {
+    public GlfwInput(@NotNull GlfwHostWindow window, @NotNull InputListener listener,
+                     @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock) {
         this.window        = window;
         this.listener      = listener;
         this.doublePresses = doublePresses;
@@ -83,8 +84,9 @@ public final class GlfwInput implements WindowInput {
         this.windowHeight      = 0;
         this.framebufferWidth  = 0;
         this.framebufferHeight = 0;
-        this.pointerX          = 0;
-        this.pointerY          = 0;
+
+        this.pointerX = 0;
+        this.pointerY = 0;
 
         this.install();
     }

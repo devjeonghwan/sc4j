@@ -8,8 +8,7 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Requires the acting unit to be of one of the listed unit types: the producers of a unit, the researchers of an
- * upgrade.
+ * Requires the acting unit to be of one of the listed unit types: the producers of a unit, the researchers of an upgrade.
  */
 public final class ActorTypeCondition implements RequirementCondition {
     private final @NotNull UnitType @NotNull [] actorTypes;

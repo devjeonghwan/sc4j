@@ -139,6 +139,89 @@ final class StandardAnimationSystemTest {
         }
     }
 
+    private static @NotNull Run run(@NotNull PackAssets pack) throws IOException {
+        RecordingWeaponEffects effects = new RecordingWeaponEffects();
+        Game game = createGame(pack, effects);
+        Simulation simulation = new Simulation(game);
+        VisualState visuals = game.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
+        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
+        int[] frames = new int[TICK_COUNT];
+        int[] positions = new int[TICK_COUNT];
+        long[] hashes = new long[TICK_COUNT];
+
+        Assertions.assertNotNull(visuals);
+        Assertions.assertNotNull(unit);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            simulation.tick();
+
+            frames[tick]    = visuals.getFrame(unit);
+            positions[tick] = visuals.getPosition(unit);
+            hashes[tick]    = game.computeStateHash();
+        }
+
+        Assertions.assertSame(AnimationKind.IDLE, visuals.getAnimationKind(unit));
+
+        return new Run(frames, positions, hashes, game.getRandom().saveState(), List.copyOf(effects.calls));
+    }
+
+    /**
+     * Returns the state of the engine default generator of the runs' seed after a number of draws.
+     */
+    private static @NotNull RandomState drawRandom(int draws) {
+        PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
+
+        random.setActive(true);
+
+        for (int draw = 0; draw < draws; draw++) {
+            random.next();
+        }
+
+        return random.saveState();
+    }
+
+    /**
+     * Creates the game of one run: the pack's content with its animations, the standard animation system with the unit binding and the recording
+     * weapon effects as its tick phase, and one complete soldier, which the phase gives its visual and the idle animation on the first tick. Every
+     * game reads the pack's content again into its own content.
+     */
+    private static @NotNull Game createGame(@NotNull PackAssets pack, @NotNull RecordingWeaponEffects effects) throws IOException {
+        AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, effects).build();
+        GameDefinition.Builder builder = new GameDefinition.Builder()
+                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
+                                                                                               .setServices(services)
+                                                                                               .setCallStackCapacity(CALL_STACK_CAPACITY)
+                                                                                               .build())
+                .addTickPhase(AnimationSystem.KEY);
+
+        PackContentReader.read(pack, builder.getContent()).register(builder.getContent());
+
+        GameDefinition definition = builder.build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                       .setSeed(SEED)
+                                                                                       .build();
+        Game game = Game.create(definition, setup);
+        UnitType soldierType = game.getContent().getDefinition().getTypes(UnitType.KIND).get(ContentId.of("test", "soldier"));
+        Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(0), soldierType, 0, 0);
+
+        Assertions.assertNotNull(unit);
+
+        game.getUnitLifecycle().complete(unit);
+
+        return game;
+    }
+
+    private static void writePack(@NotNull Path packFolder) throws IOException {
+        BufferedImage picture = new BufferedImage(FRAME_SIZE * FRAME_COLUMNS, FRAME_SIZE, BufferedImage.TYPE_INT_ARGB);
+
+        Files.createDirectories(packFolder.resolve("units"));
+        Files.writeString(packFolder.resolve("pack.json"), PACK_MANIFEST, StandardCharsets.UTF_8);
+        Files.writeString(packFolder.resolve("content.json"), PACK_CONTENT, StandardCharsets.UTF_8);
+        Files.writeString(packFolder.resolve("units/soldier.json"), SOLDIER_DEFINITION, StandardCharsets.UTF_8);
+        ImageIO.write(picture, "png", packFolder.resolve("units/soldier.png").toFile());
+    }
+
     @Test
     void standard_pack_animation_runs_with_fixed_frames_waits_and_hash(@TempDir Path packFolder) throws IOException {
         writePack(packFolder);
@@ -240,88 +323,5 @@ final class StandardAnimationSystemTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setCallStackCapacity(0));
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setInstructionLimit(0));
         Assertions.assertDoesNotThrow(() -> builder.addBinding(new ProjectileVisualBinding()));
-    }
-
-    private static @NotNull Run run(@NotNull PackAssets pack) throws IOException {
-        RecordingWeaponEffects effects = new RecordingWeaponEffects();
-        Game game = createGame(pack, effects);
-        Simulation simulation = new Simulation(game);
-        VisualState visuals = game.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
-        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
-        int[] frames = new int[TICK_COUNT];
-        int[] positions = new int[TICK_COUNT];
-        long[] hashes = new long[TICK_COUNT];
-
-        Assertions.assertNotNull(visuals);
-        Assertions.assertNotNull(unit);
-
-        for (int tick = 0; tick < TICK_COUNT; tick++) {
-            simulation.tick();
-
-            frames[tick]    = visuals.getFrame(unit);
-            positions[tick] = visuals.getPosition(unit);
-            hashes[tick]    = game.computeStateHash();
-        }
-
-        Assertions.assertSame(AnimationKind.IDLE, visuals.getAnimationKind(unit));
-
-        return new Run(frames, positions, hashes, game.getRandom().saveState(), List.copyOf(effects.calls));
-    }
-
-    /**
-     * Returns the state of the engine default generator of the runs' seed after a number of draws.
-     */
-    private static @NotNull RandomState drawRandom(int draws) {
-        PcgRandom random = new PcgRandom(SEED, PcgRandom.DEFAULT_STREAM);
-
-        random.setActive(true);
-
-        for (int draw = 0; draw < draws; draw++) {
-            random.next();
-        }
-
-        return random.saveState();
-    }
-
-    /**
-     * Creates the game of one run: the pack's content with its animations, the standard animation system with the unit binding and the recording
-     * weapon effects as its tick phase, and one complete soldier, which the phase gives its visual and the idle animation on the first tick. Every
-     * game reads the pack's content again into its own content.
-     */
-    private static @NotNull Game createGame(@NotNull PackAssets pack, @NotNull RecordingWeaponEffects effects) throws IOException {
-        AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, effects).build();
-        GameDefinition.Builder builder = new GameDefinition.Builder()
-                .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                .useSystem(AnimationSystem.KEY, context -> new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding())
-                                                                                               .setServices(services)
-                                                                                               .setCallStackCapacity(CALL_STACK_CAPACITY)
-                                                                                               .build())
-                .addTickPhase(AnimationSystem.KEY);
-
-        PackContentReader.read(pack, builder.getContent()).register(builder.getContent());
-
-        GameDefinition definition = builder.build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .setSeed(SEED)
-                                                                                       .build();
-        Game game = Game.create(definition, setup);
-        UnitType soldierType = game.getContent().getDefinition().getTypes(UnitType.KIND).get(ContentId.of("test", "soldier"));
-        Unit unit = game.getUnitLifecycle().spawn(game.getPlayer(0), soldierType, 0, 0);
-
-        Assertions.assertNotNull(unit);
-
-        game.getUnitLifecycle().complete(unit);
-
-        return game;
-    }
-
-    private static void writePack(@NotNull Path packFolder) throws IOException {
-        BufferedImage picture = new BufferedImage(FRAME_SIZE * FRAME_COLUMNS, FRAME_SIZE, BufferedImage.TYPE_INT_ARGB);
-
-        Files.createDirectories(packFolder.resolve("units"));
-        Files.writeString(packFolder.resolve("pack.json"), PACK_MANIFEST, StandardCharsets.UTF_8);
-        Files.writeString(packFolder.resolve("content.json"), PACK_CONTENT, StandardCharsets.UTF_8);
-        Files.writeString(packFolder.resolve("units/soldier.json"), SOLDIER_DEFINITION, StandardCharsets.UTF_8);
-        ImageIO.write(picture, "png", packFolder.resolve("units/soldier.png").toFile());
     }
 }

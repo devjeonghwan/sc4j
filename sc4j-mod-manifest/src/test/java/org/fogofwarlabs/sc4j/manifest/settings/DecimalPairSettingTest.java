@@ -23,8 +23,8 @@ import java.util.Map;
  */
 final class DecimalPairSettingTest {
     private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Scale"));
-    private static final @NotNull DecimalPairSetting SCALE = new DecimalPairSetting("scale", LABEL, null, false, new DecimalPair(1, 1), null, 'x',
-                                                                                    new DecimalPair(0.5, 0.25), new DecimalPair(4, 2));
+    private static final @NotNull DecimalPairSetting SCALE = new DecimalPairSetting("scale", LABEL, null, false, new DecimalPair(1, 1), null,
+                                                                                    'x', new DecimalPair(0.5, 0.25), new DecimalPair(4, 2));
     private static final @NotNull DecimalPairSetting FOCUS = new DecimalPairSetting("focus", LABEL, null, false, null, null, ',', null, null);
 
     @Test
@@ -92,10 +92,10 @@ final class DecimalPairSettingTest {
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new DecimalPairSetting("scale", LABEL, null, false, null, null, 'x', new DecimalPair(Double.NaN, 1), null));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new DecimalPairSetting("scale", LABEL, null, false, null, null, 'x', null,
-                                                             new DecimalPair(1, Double.POSITIVE_INFINITY)));
+                                () -> new DecimalPairSetting("scale", LABEL, null, false, null, null,
+                                                             'x', null, new DecimalPair(1, Double.POSITIVE_INFINITY)));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new DecimalPairSetting("scale", LABEL, null, false, null, null, 'x', new DecimalPair(1, 2.5),
-                                                             new DecimalPair(2, 2)));
+                                () -> new DecimalPairSetting("scale", LABEL, null, false, null, null,
+                                                             'x', new DecimalPair(1, 2.5), new DecimalPair(2, 2)));
     }
 }

@@ -44,8 +44,8 @@ public final class TaskArguments {
 
                 values.put(argument, arguments.get(++index));
             } else {
-                throw ModException.create("The task {0} has no option {1}; its options are {2} and {3}.", task, argument, new TreeSet<>(valueOptions),
-                                          new TreeSet<>(flags));
+                throw ModException.create("The task {0} has no option {1}; its options are {2} and {3}.", task, argument,
+                                          new TreeSet<>(valueOptions), new TreeSet<>(flags));
             }
         }
 
@@ -119,8 +119,8 @@ public final class TaskArguments {
         long value = this.readLong(option, defaultValue);
 
         if (value < minimum || value > maximum) {
-            throw ModException.create("The option {0} of the task {1} needs a number from {2} to {3}, not {4}.", option, this.task, minimum, maximum,
-                                      value);
+            throw ModException.create("The option {0} of the task {1} needs a number from {2} to {3}, not {4}.", option, this.task,
+                                      minimum, maximum, value);
         }
 
         return (int) value;

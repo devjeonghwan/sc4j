@@ -209,7 +209,7 @@ public final class AuthenticatedDatagramLink<A> implements DatagramLink<A> {
     }
 
     /**
-     * Closes the wrapped link.
+     * Closes the link by closing the wrapped link; it receives and sends nothing afterwards.
      *
      * @throws IOException if the link cannot be closed
      */

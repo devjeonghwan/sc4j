@@ -43,12 +43,12 @@ public final class ReleaseCodecUtils {
     }
 
     /**
-     * Decodes the answer of a look for the latest release.
+     * Decodes the answer of a look for the latest release. A look that could not read it fails with {@link ReleaseProblem#UNAVAILABLE}, a payload
+     * that is not a version with {@link ReleaseProblem#INVALID_RESPONSE}.
      *
      * @param payload the answer payload
      * @return the version of the latest release
-     * @throws ReleaseException if the look could not read the latest release ({@link ReleaseProblem#UNAVAILABLE}) or the payload is not a
-     *                          version ({@link ReleaseProblem#INVALID_RESPONSE})
+     * @throws ReleaseException if the look could not read the latest release or the payload is not a version
      */
     public static @NotNull SemanticVersion decodeLatestVersion(byte @NotNull [] payload) throws ReleaseException {
         String text = new String(payload, StandardCharsets.UTF_8);
@@ -64,6 +64,7 @@ public final class ReleaseCodecUtils {
                                        exception);
         }
     }
+
 
     private ReleaseCodecUtils() {
     }

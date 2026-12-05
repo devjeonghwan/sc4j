@@ -47,7 +47,6 @@ final class JsonMapLoaderTest {
                                                         "terrain": {"legend": {".": {"passable": ["sc4j:ground"], "buildable": true}, "#": {}},
                                                                     "rows": [".#", ".."]}%s}
                                                        """;
-
     private static final @NotNull String ISOMETRIC_MAP = """
                                                          {"format": "sc4j-map", "version": 1, "name": "atoll", "tileset": "sea",
                                                           "grid": {"shape": "isometric", "cellWidth": 64, "cellHeight": 32, "columns": 3, "rows": 2,
@@ -174,8 +173,8 @@ final class JsonMapLoaderTest {
 
     @Test
     void read_should_apply_content_settings_through_the_schema() throws IOException {
-        String settings = ", \"content\": {\"units\": {\"test:scout\": {\"hitPoints\": 55, \"movementLayer\": \"sc4j:air\"}}},"
-                          + " \"playerContent\": [{\"slot\": 1, \"units\": {\"test:scout\": {\"available\": false}}}]";
+        String settings = ", \"content\": {\"units\": {\"test:scout\": {\"hitPoints\": 55, \"movementLayer\": \"sc4j:air\"}}}," +
+                          " \"playerContent\": [{\"slot\": 1, \"units\": {\"test:scout\": {\"available\": false}}}]";
         MapModel map = this.read(settings);
         GameContent content = GameContent.create(this.content.build(), 2);
 

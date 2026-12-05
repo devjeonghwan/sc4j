@@ -15,9 +15,11 @@ import java.util.List;
  */
 final class InMemoryLockstepNetworkTest {
     private static final int LATENCY_TURNS = 2;
+
     private static final long OVERDUE_MILLIS = 100L;
     private static final long DROP_MILLIS = 1000L;
     private static final long ROUND_MILLIS = 20L;
+
     private static final int STEPS_BEFORE_DISCONNECT = 6;
     private static final int ROUND_LIMIT = 1000;
     private static final int NOT_REPORTED = -1;

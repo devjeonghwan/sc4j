@@ -28,7 +28,6 @@ final class EngineSaveFormatTest {
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {
         Simulation simulation = new Simulation(game);
-
         long[] hashes = new long[count];
 
         for (int tick = 0; tick < count; tick++) {

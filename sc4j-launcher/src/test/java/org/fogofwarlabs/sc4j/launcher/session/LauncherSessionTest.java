@@ -38,7 +38,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 final class LauncherSessionTest {
     private static final long TEST_SECONDS = 180L;
     private static final @NotNull String GAME_MOD_ID = "test-game";
-    private static final @NotNull ParticipantIdentity GAME = ParticipantIdentity.of(ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, GAME_MOD_ID, "1.0.0"));
+    private static final @NotNull ParticipantIdentity GAME = ParticipantIdentity.of(
+            ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, GAME_MOD_ID, "1.0.0")
+    );
     private static final @NotNull String AWAY_TEXT = "Back at 9";
     private static final @NotNull String ALICE_INSTALL = "alice";
     private static final @NotNull String LADDER = "Ladder";

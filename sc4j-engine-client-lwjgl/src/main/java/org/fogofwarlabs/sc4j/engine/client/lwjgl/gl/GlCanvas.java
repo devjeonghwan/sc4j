@@ -31,6 +31,7 @@ final class GlCanvas implements DeviceCanvas {
      * The renderer name of the shader failure messages.
      */
     private static final @NotNull String SHADER_PROGRAM_NAME = "Interface";
+
     /**
      * The bytes of an RGBA texel and the offsets of its channels.
      */
@@ -38,31 +39,37 @@ final class GlCanvas implements DeviceCanvas {
     private static final int RGBA_GREEN = 1;
     private static final int RGBA_BLUE = 2;
     private static final int RGBA_ALPHA = 3;
+
     /**
      * The value of a full color channel, as a byte and as the float a channel is divided by.
      */
     private static final byte FULL_CHANNEL = (byte) 0xFF;
     private static final float CHANNEL_MAXIMUM = 255.0f;
+
     /**
      * The bit shifts of the channels of a packed {@code 0xRRGGBBAA} color.
      */
     private static final int RGBA_RED_SHIFT = 24;
     private static final int RGBA_GREEN_SHIFT = 16;
     private static final int RGBA_BLUE_SHIFT = 8;
+
     /**
      * The mask of one channel of a packed {@code 0xRRGGBBAA} color.
      */
     private static final int CHANNEL_MASK = 0xFF;
+
     /**
      * The bit shifts of the channels of a packed {@code 0xAARRGGBB} color.
      */
     private static final int ARGB_ALPHA_SHIFT = 24;
     private static final int ARGB_RED_SHIFT = 16;
     private static final int ARGB_GREEN_SHIFT = 8;
+
     /**
      * The divisor of half a line thickness.
      */
     private static final int HALF_DIVISOR = 2;
+
     /**
      * The vertex layout: position, texture coordinates and color.
      */
@@ -75,16 +82,19 @@ final class GlCanvas implements DeviceCanvas {
     private static final int COORDINATES_OFFSET = POSITION_COMPONENTS;
     private static final int COLOR_OFFSET = COORDINATES_OFFSET + COORDINATES_COMPONENTS;
     private static final int VERTEX_FLOATS = COLOR_OFFSET + COLOR_COMPONENTS;
+
     /**
      * The floats of a quad's two triangles, and the quads the vertex buffer holds.
      */
     private static final int QUAD_FLOATS = GraphicsDevice.QUAD_VERTICES * VERTEX_FLOATS;
     private static final int MAXIMUM_QUADS = 4096;
+
     /**
      * The texture units of the sampled image and of the team colour mask.
      */
     private static final int IMAGE_UNIT = 0;
     private static final int MASK_UNIT = 1;
+
     /**
      * The uniform names of the shaders: the drawing coordinates' size, the sampled image, the distance-field texel size and drop shadow, and
      * the team colour mask with its colour.
@@ -95,6 +105,7 @@ final class GlCanvas implements DeviceCanvas {
     private static final @NotNull String SHADOW_DATA_UNIFORM = "shadowData";
     private static final @NotNull String MASK_TEXTURE_UNIFORM = "maskTexture";
     private static final @NotNull String TEAM_COLOR_UNIFORM = "teamColor";
+
     private static final @NotNull String VERTEX_SHADER = """
                                                          #version 330 core
                                                          layout(location = 0) in vec2 position;
@@ -138,7 +149,6 @@ final class GlCanvas implements DeviceCanvas {
                                                                     resultColor = vec4(min(image.rgb + teamColor * weight, 1.0), image.a) * vertexColor;
                                                                 }
                                                                 """;
-
     /**
      * The distance-field glyph shader, including coverage smoothing and an optional drop shadow; the edge is {@link Canvas#DISTANCE_FIELD_EDGE}.
      */
@@ -221,7 +231,8 @@ final class GlCanvas implements DeviceCanvas {
      */
     GlCanvas(@NotNull GlGraphicsDevice device) {
         this.device = device;
-        // The vertex memory comes first: a failing step closes the renderer, which releases what the steps before it created and the memory.
+
+        // The vertex memory comes first: a failing step releases the canvas, which frees what the steps before it created and the memory.
         this.vertices = MemoryUtil.memAllocFloat(MAXIMUM_QUADS * QUAD_FLOATS);
 
         try {
@@ -330,6 +341,13 @@ final class GlCanvas implements DeviceCanvas {
         return true;
     }
 
+    /**
+     * @return the target the canvas draws into, or {@code null} when it does not draw
+     */
+    @Nullable GlRenderTarget getDrawingTarget() {
+        return this.drawing ? this.drawingTarget : null;
+    }
+
 
     /**
      * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
@@ -385,13 +403,14 @@ final class GlCanvas implements DeviceCanvas {
      */
     @Override
     public void begin(@NotNull UiSurface surface) {
-        this.begin(this.device.getWindowTarget(), surface.getFramebufferWidth(), surface.getFramebufferHeight(), surface.getWidth(),
-                   surface.getHeight());
+        this.begin(this.device.getWindowTarget(), surface.getFramebufferWidth(), surface.getFramebufferHeight(),
+                   surface.getWidth(), surface.getHeight());
     }
 
     /**
      * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
-     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target. Only color target {@code 0} is drawn.
+     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
+     * the window afterwards). Only color target {@code 0} is drawn.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -409,9 +428,13 @@ final class GlCanvas implements DeviceCanvas {
 
     /**
      * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
-     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it.
+     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it. A renderer that lets other
+     * code draw into a part of its target (for example drawing over a world view) keeps that drawing inside the part this way, whatever clips
+     * the other code sets and lifts.
      * <p>
-     * The clip is the scissor of the drawing, set when it begins.
+     * A canvas owns the clip of its drawing: a pass or another canvas drawing cannot run at the same time on a device, so no clip of a caller
+     * is in effect when the drawing begins; the clip rectangle of this method takes its place. The clip is the scissor of the drawing, set when
+     * it begins.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -423,8 +446,7 @@ final class GlCanvas implements DeviceCanvas {
      * @throws IllegalArgumentException if the target is not an OpenGL target or has no color target {@code 0}
      */
     @Override
-    public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight,
-                      int clipX, int clipY, int clipWidth, int clipHeight) {
+    public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight, int clipX, int clipY, int clipWidth, int clipHeight) {
         this.begin(target, coordinateWidth, coordinateHeight);
 
         this.drawingClipped    = true;
@@ -527,13 +549,6 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * @return the target the canvas draws into, or {@code null} when it does not draw
-     */
-    @Nullable GlRenderTarget getDrawingTarget() {
-        return this.drawing ? this.drawingTarget : null;
-    }
-
-    /**
      * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
      * {@link BlendMode#ALPHA_COVERAGE}.
      *
@@ -542,6 +557,7 @@ final class GlCanvas implements DeviceCanvas {
     @Override
     public void setBlendMode(@NotNull BlendMode mode) {
         this.flush();
+
         GlRenderPass.applyBlendMode(mode);
     }
 
@@ -587,7 +603,8 @@ final class GlCanvas implements DeviceCanvas {
      * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
      * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
      * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
-     * colour.
+     * colour. The texture holds the picture with its team coloured parts black, so that one texture and one mask draw the picture in every team
+     * colour without a texture per colour.
      * <p>
      * The quads of one texture, mask and team colour are batched and drawn by the mask shader ({@link #MASK_FRAGMENT_SHADER}).
      *
@@ -633,7 +650,11 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Draws part of a one-byte signed distance field page as a glyph through the distance-field shader ({@link #SDF_FRAGMENT_SHADER}).
+     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}, for example of a
+     * {@link org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas}) as a glyph: the field's edge at {@value Canvas#DISTANCE_FIELD_EDGE} of
+     * {@code 255} is the outline, smoothed over the texels around it, filled with the color, with an optional drop shadow.
+     * <p>
+     * The quads of one page and drop shadow are batched and drawn by the distance-field shader ({@link #SDF_FRAGMENT_SHADER}).
      *
      * @param page         the page texture, of the canvas's device
      * @param x            the left coordinate
@@ -703,12 +724,12 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Draws a straight line as a quad of the given thickness.
+     * Draws a straight line of the given thickness, as a quad.
      *
-     * @param sourceX      the start column
-     * @param sourceY      the start row
-     * @param destinationX the end column
-     * @param destinationY the end row
+     * @param sourceX      the start x
+     * @param sourceY      the start y
+     * @param destinationX the end x
+     * @param destinationY the end y
      * @param thickness    the line thickness
      * @param color        the packed colour
      */
@@ -743,8 +764,9 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Fills a convex quadrilateral, for example the screen outline of a diamond cell or of a footprint: an axis-aligned rectangle as
-     * {@link #fillRectangle}, other outlines as two triangles.
+     * Fills a convex quadrilateral, for example the screen outline of a diamond cell or of a footprint.
+     * <p>
+     * An axis-aligned rectangle fills as {@link #fillRectangle}; other outlines fill as two triangles.
      *
      * @param corners the x and y of the four corners in order around the outline, {@value QuadrilateralUtils#CORNER_VALUES} values
      * @param color   the packed colour
@@ -839,6 +861,7 @@ final class GlCanvas implements DeviceCanvas {
         this.drawing        = false;
         this.drawingTarget  = null;
         this.drawingClipped = false;
+
         this.device.endCanvas(this);
     }
 
@@ -879,8 +902,10 @@ final class GlCanvas implements DeviceCanvas {
             glUniform2f(this.maskFramebufferUniform, this.framebufferWidth, this.framebufferHeight);
             glUniform1i(this.maskImageUniform, IMAGE_UNIT);
             glUniform1i(this.maskMaskUniform, MASK_UNIT);
-            glUniform3f(this.maskTeamColorUniform, (teamColor >>> ARGB_RED_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM,
-                        (teamColor >>> ARGB_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM, (teamColor & CHANNEL_MASK) / CHANNEL_MAXIMUM);
+            glUniform3f(this.maskTeamColorUniform,
+                        (teamColor >>> ARGB_RED_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM,
+                        (teamColor >>> ARGB_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM,
+                        (teamColor & CHANNEL_MASK) / CHANNEL_MAXIMUM);
             glDrawArrays(GL_TRIANGLES, 0, this.vertices.remaining() / VERTEX_FLOATS);
             glUseProgram(this.program);
         } else {
@@ -906,6 +931,7 @@ final class GlCanvas implements DeviceCanvas {
 
         this.closed  = true;
         this.drawing = false;
+
         this.device.endCanvas(this);
 
         GlTexture white = this.whiteTexture;

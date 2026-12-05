@@ -5,9 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the nominal duration of one tick of a game, in milliseconds: the time a tick takes at normal game speed. A client paces its
- * ticks by it (a game speed is a multiple of it), shows game time with it and sizes its network delays by it; the simulation itself never
- * reads it.
+ * Holds the nominal duration of one tick of a game, in milliseconds: the time a tick takes at normal game speed. A client paces its ticks by it (a
+ * game speed is a multiple of it), shows game time with it and sizes its network delays by it; the simulation itself never reads it.
  */
 public final class TickRate {
     /**

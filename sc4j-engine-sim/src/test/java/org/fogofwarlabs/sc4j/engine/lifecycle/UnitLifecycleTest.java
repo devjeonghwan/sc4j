@@ -38,6 +38,7 @@ final class UnitLifecycleTest {
     private static final int POSITION_X = 40;
     private static final int POSITION_Y = 60;
     private static final int DYING_TIME = 3;
+
     private static final @NotNull SystemKey<Recorder> FIRST = SystemKey.of("first-recorder", Recorder.class);
     private static final @NotNull SystemKey<Recorder> SECOND = SystemKey.of("second-recorder", Recorder.class);
 
@@ -91,7 +92,6 @@ final class UnitLifecycleTest {
     private static int getCount(@NotNull Game game, @NotNull IntProperty property, @NotNull Player player, @NotNull UnitType type) {
         return game.getContent().getPlayerTable(UnitType.KIND).get(property, player, type);
     }
-
 
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType tower;

@@ -19,14 +19,16 @@ final class ViewJumpsTest {
     private static final int HALF_VIEW_HEIGHT = 191;
     private static final int TARGET = 1000;
     private static final int MAXIMUM = 4000;
+
     private static final int SLOT_COUNT = 3;
+    private static final int SLOT = 1;
     private static final int SNAP = 8;
     private static final int SNAP_MASK = ~7;
+
     /**
      * An alert position whose x lies within half a view of the map's left edge.
      */
     private static final int ALERT_X = 100;
-    private static final int SLOT = 1;
     private static final int GAME_ALERT_X = 64;
     private static final int GAME_ALERT_Y = 96;
 

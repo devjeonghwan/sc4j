@@ -212,6 +212,8 @@ public final class TerrainLayer {
     }
 
     /**
+     * Reads the value of a cell.
+     *
      * @param cell the cell index
      * @return the value of the cell
      */

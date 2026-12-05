@@ -13,6 +13,7 @@ public final class GameTimeUtils {
     private static final long MILLISECONDS_PER_SECOND = 1000;
     private static final long SECONDS_PER_MINUTE = 60;
     private static final long SECONDS_PER_HOUR = 3600;
+
     private static final char SEPARATOR = ':';
     private static final int MAXIMUM_PARTS = 3;
 
@@ -27,8 +28,8 @@ public final class GameTimeUtils {
         long seconds = tickRate.toMilliseconds(Math.max(0, ticks)) / MILLISECONDS_PER_SECOND;
 
         if (seconds >= SECONDS_PER_HOUR) {
-            return String.format(Locale.ROOT, "%d:%02d:%02d", seconds / SECONDS_PER_HOUR, seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE,
-                                 seconds % SECONDS_PER_MINUTE);
+            return String.format(Locale.ROOT, "%d:%02d:%02d",
+                                 seconds / SECONDS_PER_HOUR, seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE);
         }
 
         return String.format(Locale.ROOT, "%d:%02d", seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE);

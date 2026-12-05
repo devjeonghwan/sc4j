@@ -17,9 +17,9 @@ final class LatticeUtils {
      * The number of neighbours of every cell.
      */
     static final int NEIGHBOUR_COUNT = 8;
-
     private static final int @NotNull [] NEIGHBOUR_COLUMNS = {0, 1, 1, 1, 0, -1, -1, -1};
     private static final int @NotNull [] NEIGHBOUR_ROWS = {-1, -1, 0, 1, 1, 1, 0, -1};
+
     /**
      * The number of cells of a ring per step of its distance.
      */

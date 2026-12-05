@@ -258,10 +258,11 @@ final class LauncherUpdateDialogTest {
 
     private static @NotNull LauncherRelease findUpdate(@NotNull LauncherUpdater updater) throws IOException {
         ReleaseRepository repository = ReleaseRepository.parse(REPOSITORY);
-        LauncherRelease release;
 
         Assertions.assertNotNull(repository);
-        release = updater.findUpdate(repository, SemanticVersion.parseTag(RUNNING_VERSION));
+
+        LauncherRelease release = updater.findUpdate(repository, SemanticVersion.parseTag(RUNNING_VERSION));
+
         Assertions.assertNotNull(release);
 
         return release;

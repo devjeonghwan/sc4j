@@ -8,14 +8,14 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides what each player sees: sight of units over the map, explored and visible areas, cloaking and detection. Combat,
- * orders, computer players and the client ask it whether a player sees a point or a unit.
+ * Decides what each player sees: sight of units over the map, explored and visible areas, cloaking and detection. Combat, orders, computer players
+ * and the client ask it whether a player sees a point or a unit.
  * <p>
  * Positions and ranges are world units.
  * <p>
- * Determinism contract: sight is updated at the points of the tick the mod's phases call {@link #updateSight} (for
- * example after a unit moved, or every n-th tick for the whole map); the queries read the state of the last update,
- * change nothing, draw no random value and allocate nothing. Players are visited in ascending slot order.
+ * Determinism contract: sight is updated at the points of the tick the mod's phases call {@link #updateSight} (for example after a unit moved, or
+ * every n-th tick for the whole map); the queries read the state of the last update, change nothing, draw no random value and allocate nothing.
+ * Players are visited in ascending slot order.
  * <p>
  * The system is a tick phase the mod lists where sight is updated; a game without visibility system gets {@link OmniscientVisibility}, under
  * which every player sees everything.

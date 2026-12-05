@@ -118,8 +118,7 @@ final class SelectionPanelTest {
         return Assertions.fail("The skirmish has a unit type " + SPEARMAN);
     }
 
-    private static @NotNull SelectionPanel createPanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull Font font,
-                                                       float width) {
+    private static @NotNull SelectionPanel createPanel(@NotNull GameView view, @NotNull OrderedSelection selection, @NotNull Font font, float width) {
         SelectionPanel panel = new SelectionPanel(view, selection, font, type -> type.getId().getName(), TEXTS);
 
         panel.setBounds(PANEL_LEFT, PANEL_TOP, width, PANEL_HEIGHT);
@@ -317,6 +316,7 @@ final class SelectionPanelTest {
             Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y);
 
             Assertions.assertNotNull(worker);
+
             game.getSystem(OrderSystem.KEY).assignOrder(worker, content.getMove(), OrderTarget.ofPoint(worker.getPositionX(), worker.getPositionY()));
             group.add(worker);
         }
@@ -385,8 +385,8 @@ final class SelectionPanelTest {
         Assertions.assertTrue(nameLine >= 0, "the overview names the player's unit types: " + font.lines);
         Assertions.assertEquals(Integer.toString(keepers), font.lines.get(nameLine + 1), "the type's number follows its name");
 
-        layerOf(panel).handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, font.positions.get(nameLine)[0] + 1,
-                                                         font.positions.get(nameLine)[1] + 1, false));
+        layerOf(panel).handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0,
+                                                                  font.positions.get(nameLine)[0] + 1, font.positions.get(nameLine)[1] + 1, false));
 
         Assertions.assertEquals(keepers, selection.getUnits().size(), "a press on the type selects the player's units of it");
         Assertions.assertTrue(selection.getUnits().stream().allMatch(unit -> unit.getType() == content.getKeeper()));
@@ -430,6 +430,7 @@ final class SelectionPanelTest {
             Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y);
 
             Assertions.assertNotNull(worker);
+
             group.add(worker);
         }
 
@@ -501,6 +502,7 @@ final class SelectionPanelTest {
             Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), UNIT_X + index, UNIT_Y);
 
             Assertions.assertNotNull(worker);
+
             group.add(worker);
         }
 

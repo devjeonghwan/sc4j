@@ -87,8 +87,9 @@ final class MinimapTest {
         Assertions.assertEquals(view.getMapHeight() / 2f, minimap.toWorldY(MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2),
                                 DELTA);
 
-        host(minimap, Theme.EMPTY).handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0,
-                                                           MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2, false));
+        host(minimap, Theme.EMPTY).handleInput(
+                InputEvent.createButtonPressed(PointerButton.LEFT, 0, MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2, false)
+        );
 
         Assertions.assertEquals(view.getMapWidth() / 2f, camera.toWorldX(SCREEN_SIZE / 2f, SCREEN_SIZE / 2f), DELTA);
         Assertions.assertEquals(view.getMapHeight() / 2f, camera.toWorldY(SCREEN_SIZE / 2f, SCREEN_SIZE / 2f), DELTA);

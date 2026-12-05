@@ -71,6 +71,7 @@ final class DemoMenuSceneTest {
 
             scenario.runFrame();
             DemoDialogAssert.assertShownWhole(scenario.getClient(), options.requireLayer(), "the options");
+
             options.close();
             scenario.runFrame();
 

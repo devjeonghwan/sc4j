@@ -38,6 +38,7 @@ import java.util.Objects;
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
     private static final int SCOUT_SLOT = 3;
+
     private static final int TICK_COUNT = 200;
     private static final long ROUND_MILLIS = 5L;
     private static final int ROUND_LIMIT = 50_000;
@@ -46,8 +47,13 @@ final class NetworkGameTest {
      * Holds the maps of one machine in memory.
      */
     private static final class MemoryMaps implements LobbyMaps {
-        private final @NotNull List<@NotNull MapReference> references = new ArrayList<>();
-        private final @NotNull List<byte @NotNull []> contents = new ArrayList<>();
+        private final @NotNull List<@NotNull MapReference> references;
+        private final @NotNull List<byte @NotNull []> contents;
+
+        private MemoryMaps() {
+            this.references = new ArrayList<>();
+            this.contents   = new ArrayList<>();
+        }
 
         @Override
         public boolean hasMap(@NotNull MapReference map) {
@@ -113,8 +119,10 @@ final class NetworkGameTest {
 
     @Test
     void two_machines_find_join_start_and_play_the_same_game_through_their_network_games() throws IOException {
-        SessionIdentity identity = SessionIdentity.of("0.1", "duel", SemanticVersion.parse("1.0.0"), new byte[DIGEST_LENGTH], new byte[DIGEST_LENGTH]);
-        GameSetupCodec codec = new GameSetupCodec(List.of(this.scenario.getScenario().getWardens(), this.scenario.getScenario().getRaiders()), List.of());
+        SessionIdentity identity = SessionIdentity.of("0.1", "duel", SemanticVersion.parse("1.0.0"),
+                                                      new byte[DIGEST_LENGTH], new byte[DIGEST_LENGTH]);
+        GameSetupCodec codec = new GameSetupCodec(List.of(this.scenario.getScenario().getWardens(), this.scenario.getScenario().getRaiders()),
+                                                  List.of());
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
         ManualNetworkClock clock = new ManualNetworkClock();
         MemoryMaps hostMaps = new MemoryMaps();
@@ -127,7 +135,8 @@ final class NetworkGameTest {
 
         RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, 0, SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
                                           SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
-        LobbyHost<InetSocketAddress> hostLobby = new LobbyHost<>(hostNetwork, clock, identity, codec, hostMaps, new ScenarioRules(), room, "host", "");
+        LobbyHost<InetSocketAddress> hostLobby = new LobbyHost<>(hostNetwork, clock, identity, codec, hostMaps, new ScenarioRules(),
+                                                                 room, "host", "");
         PublishedRoom published = hostLobby.publish(new LanRoomDirectory(hostNetwork, clock, identity, List.of()), "Duel");
 
         try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(hostLobby, clock, new ScenarioGames());
@@ -144,9 +153,9 @@ final class NetworkGameTest {
             Assertions.assertEquals("host", search.getRooms().getFirst().getDescription().getHostName());
 
             RoomJoin<InetSocketAddress> join = directory.join(search.getRooms().getFirst(), "");
+            LobbyGuest<InetSocketAddress> guestLobby = new LobbyGuest<>(guestNetwork, join, clock, identity, codec, new MemoryMaps(), "guest");
 
-            try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new LobbyGuest<>(guestNetwork, join, clock, identity, codec, new MemoryMaps(),
-                                                                                           "guest"), clock, new ScenarioGames())) {
+            try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(guestLobby, clock, new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
                     RoomMember local = guest.getLobby().getLocalMember();
 

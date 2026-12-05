@@ -50,11 +50,13 @@ public final class TypeRegistry<T extends ContentType> {
         return registry;
     }
 
+
     private final @NotNull String kindName;
 
     private final @NotNull List<@NotNull T> types;
     private final @NotNull TypeIndexTable indices;
     private final @NotNull Map<@NotNull ContentId, @NotNull T> typesById;
+
     private boolean frozen;
 
     /**
@@ -68,7 +70,8 @@ public final class TypeRegistry<T extends ContentType> {
         this.types     = new ArrayList<>();
         this.indices   = new TypeIndexTable();
         this.typesById = new LinkedHashMap<>();
-        this.frozen    = false;
+
+        this.frozen = false;
     }
 
     /**

@@ -13,6 +13,7 @@ public final class LayoutUtils {
     private static final @NotNull String FIELD_STYLE_CLASS = "field";
     private static final @NotNull String FIELD_LABEL_STYLE_CLASS = "field-label";
     private static final @NotNull String FORM_STYLE_CLASS = "form";
+
     private static final double FULL_PERCENT = 100;
 
     /**

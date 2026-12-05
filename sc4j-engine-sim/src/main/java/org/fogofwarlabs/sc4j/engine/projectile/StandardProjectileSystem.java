@@ -212,7 +212,8 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
 
         this.game        = game;
         this.projectiles = allocator;
-        this.motion      = new MotionState(pool, game.getContent().getDefinition().getTypes(MotionProfile.KIND), this.motionModel.getDirectionResolution());
+        this.motion      = new MotionState(pool, game.getContent().getDefinition().getTypes(MotionProfile.KIND),
+                                           this.motionModel.getDirectionResolution());
         this.properties  = new TableMotionProfileSource(game.getContent().getTable(MotionProfile.KIND));
         this.combat      = game.getSystem(CombatSystem.KEY);
         this.movement    = game.getSystem(MovementSystem.KEY);

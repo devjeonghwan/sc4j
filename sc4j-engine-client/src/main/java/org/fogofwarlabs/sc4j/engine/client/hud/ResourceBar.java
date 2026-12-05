@@ -35,6 +35,7 @@ public final class ResourceBar extends Widget implements ResourceDisplay {
      * The skin of the resource bar: what it draws for the shown player's resources and capacities.
      */
     public static final @NotNull StyleKey<WidgetSkin<ResourceBar>> SKIN = StyleKey.of("hud-resource-bar-skin", ResourceBar::drawPlain);
+
     private static final float PADDING = 6;
     private static final float ENTRY_GAP = 16;
     private static final float ICON_INSET = 2;

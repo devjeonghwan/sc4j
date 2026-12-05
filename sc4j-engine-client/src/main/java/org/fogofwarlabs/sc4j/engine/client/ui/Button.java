@@ -24,20 +24,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public class Button extends TextWidget {
     /**
-     * Hears the activations of one button.
-     */
-    @FunctionalInterface
-    public interface Listener {
-        /**
-         * Called when the button is activated.
-         *
-         * @param button    the button
-         * @param modifiers the modifier mask of the input that activated it, {@code 0} for none
-         */
-        void onActivated(@NotNull Button button, int modifiers);
-    }
-
-    /**
      * The boxes of dialog buttons in their states, or none for the fill and frame colours.
      */
     public static final @NotNull StyleKey<ButtonStyle> STYLE = StyleKey.of("button", null);
@@ -53,6 +39,20 @@ public class Button extends TextWidget {
      * The look of buttons.
      */
     public static final @NotNull StyleKey<WidgetSkin<Button>> SKIN = StyleKey.of("button-skin", Button::drawPlain);
+
+    /**
+     * Hears the activations of one button.
+     */
+    @FunctionalInterface
+    public interface Listener {
+        /**
+         * Called when the button is activated.
+         *
+         * @param button    the button
+         * @param modifiers the modifier mask of the input that activated it, {@code 0} for none
+         */
+        void onActivated(@NotNull Button button, int modifiers);
+    }
 
     private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull Button button, float x, float y) {
         ButtonStyle style = theme.find(button.styleKey);
@@ -110,6 +110,7 @@ public class Button extends TextWidget {
     private boolean selected;
     private boolean latched;
     private boolean available;
+
     private @Nullable Icon icon;
     private int iconTeamColor;
 
@@ -125,9 +126,10 @@ public class Button extends TextWidget {
         this.listener       = null;
         this.pressActivated = false;
 
-        this.selected      = false;
-        this.latched       = false;
-        this.available     = true;
+        this.selected  = false;
+        this.latched   = false;
+        this.available = true;
+
         this.icon          = null;
         this.iconTeamColor = PictureRenderer.NO_TEAM_COLOR;
     }

@@ -23,8 +23,9 @@ import org.junit.jupiter.api.Test;
 final class DeclarativeRequirementSystemTest {
     private static final int PLAYER = 0;
     private static final int UNIT_LIMIT = 4;
+
     /**
-     * Garrison a unit in a building: an action a mod declares, whose built-in condition needs an acting unit.
+     * The garrison of a unit in a building: an action a mod declares, whose built-in condition needs an acting unit.
      */
     private static final @NotNull RequirementAction<UnitType> GARRISON = new RequirementAction<>("test.garrison", UnitType.KIND,
                                                                                                  DeclarativeRequirementSystemTest::requireActor);
@@ -58,16 +59,18 @@ final class DeclarativeRequirementSystemTest {
     private final @NotNull UpgradeType armor;
     private final @NotNull TechType charge;
     private final @NotNull OrderType patrol;
+
     private final @NotNull GameDefinition.Builder definition;
 
     DeclarativeRequirementSystemTest() {
-        this.worker     = new UnitType(ContentId.of("test", "worker"));
-        this.barracks   = new UnitType(ContentId.of("test", "barracks"));
-        this.soldier    = new UnitType(ContentId.of("test", "soldier"));
-        this.knight     = new UnitType(ContentId.of("test", "knight"));
-        this.armor      = new UpgradeType(ContentId.of("test", "armor"));
-        this.charge     = new TechType(ContentId.of("test", "charge"));
-        this.patrol     = new OrderType(ContentId.of("test", "patrol"));
+        this.worker   = new UnitType(ContentId.of("test", "worker"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.knight   = new UnitType(ContentId.of("test", "knight"));
+        this.armor    = new UpgradeType(ContentId.of("test", "armor"));
+        this.charge   = new TechType(ContentId.of("test", "charge"));
+        this.patrol   = new OrderType(ContentId.of("test", "patrol"));
+
         this.definition = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT);
 
         this.definition.getContent().register(this.worker);
@@ -176,7 +179,8 @@ final class DeclarativeRequirementSystemTest {
 
         Assertions.assertEquals(StandardRequirementResult.WRONG_ACTOR, system.check(GARRISON, this.barracks, player, null));
         Assertions.assertSame(this.worker,
-                              Assertions.assertInstanceOf(MissingUnitResult.class, system.check(GARRISON, this.barracks, player, soldier)).getUnitType());
+                              Assertions.assertInstanceOf(MissingUnitResult.class,
+                                                          system.check(GARRISON, this.barracks, player, soldier)).getUnitType());
         Assertions.assertEquals(StandardRequirementResult.WRONG_ACTOR, system.check(GARRISON, this.knight, player, soldier));
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(GARRISON, this.knight, player, createUnit(game, this.knight)));
         Assertions.assertEquals(StandardRequirementResult.MET, system.check(GARRISON, this.soldier, player, soldier));

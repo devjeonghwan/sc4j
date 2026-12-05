@@ -39,8 +39,9 @@ final class StandardResearchSystemTest {
         TechType tech = this.scenario.getShieldWall();
         UpgradeType upgrade = this.scenario.getPlating();
 
-        game.getSystem(EconomySystem.KEY).setAmount(player, this.scenario.getOre(), ResearchScenario.TECH_COST + ResearchScenario.UPGRADE_BASE_COST +
-                                                                                    ResearchScenario.UPGRADE_BASE_COST + ResearchScenario.UPGRADE_COST_FACTOR);
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.scenario.getOre(),
+                                                    ResearchScenario.TECH_COST + ResearchScenario.UPGRADE_BASE_COST +
+                                                    ResearchScenario.UPGRADE_BASE_COST + ResearchScenario.UPGRADE_COST_FACTOR);
 
         Assertions.assertSame(ActionVerdict.ALLOWED, research.startResearch(producer, tech));
         Assertions.assertSame(ActionVerdict.BUSY, research.startUpgrade(producer, upgrade));
@@ -84,11 +85,13 @@ final class StandardResearchSystemTest {
 
         Assertions.assertTrue(research.cancelResearch(producer));
         Assertions.assertFalse(research.isResearching(producer));
-        Assertions.assertEquals(ResearchScenario.TECH_COST * HALF_REFUND_PERCENT / PERCENT, game.getSystem(EconomySystem.KEY).getAmount(player, this.scenario.getOre()));
+        Assertions.assertEquals(ResearchScenario.TECH_COST * HALF_REFUND_PERCENT / PERCENT,
+                                game.getSystem(EconomySystem.KEY).getAmount(player, this.scenario.getOre()));
 
         this.scenario.runTicks(game, ResearchScenario.TECH_TIME);
 
-        Assertions.assertFalse(game.getContent().getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, player, this.scenario.getShieldWall()));
+        Assertions.assertFalse(game.getContent().getPlayerTable(TechType.KIND)
+                                   .get(PlayerProperties.TECH_RESEARCHED, player, this.scenario.getShieldWall()));
     }
 
     @Test
@@ -107,7 +110,8 @@ final class StandardResearchSystemTest {
         game.getUnitLifecycle().remove(producer, RemovalCause.DEATH);
         this.scenario.runTicks(game, ResearchScenario.TECH_TIME);
 
-        Assertions.assertFalse(game.getContent().getPlayerTable(TechType.KIND).get(PlayerProperties.TECH_RESEARCHED, player, this.scenario.getShieldWall()));
+        Assertions.assertFalse(game.getContent().getPlayerTable(TechType.KIND)
+                                   .get(PlayerProperties.TECH_RESEARCHED, player, this.scenario.getShieldWall()));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.scenario.getOre()), "the spent cost is lost");
     }
 }

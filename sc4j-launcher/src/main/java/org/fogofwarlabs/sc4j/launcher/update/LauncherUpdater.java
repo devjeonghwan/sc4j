@@ -160,8 +160,7 @@ public final class LauncherUpdater {
      * @param repository the update repository
      * @param running    the running launcher's version, or {@code null} when it is not a semantic version
      * @return the newer release, or {@code null} when the running launcher is up to date
-     * @throws ReleaseException if the release cannot be read, its tag is not a version, it lacks the package of this platform
-     *                          ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
+     * @throws ReleaseException if the release cannot be read, its tag is not a version, it lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
      */
     public @Nullable LauncherRelease findUpdate(@NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
         return this.findUpdate(this.readLatestRelease(repository, running));
@@ -172,8 +171,7 @@ public final class LauncherUpdater {
      *
      * @param check the check of the latest release ({@link #readLatestRelease})
      * @return the newer release, or {@code null} when the running launcher is up to date
-     * @throws ReleaseException if the release lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's
-     *                          checksum file
+     * @throws ReleaseException if the release lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
      */
     public @Nullable LauncherRelease findUpdate(@NotNull ReleaseCheck check) throws ReleaseException {
         Release release = check.getRelease();

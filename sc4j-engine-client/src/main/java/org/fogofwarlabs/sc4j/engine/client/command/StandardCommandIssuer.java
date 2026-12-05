@@ -119,11 +119,11 @@ public final class StandardCommandIssuer implements CommandIssuer {
      * @param targeting      the targeting mode, shared with the interface that shows it
      */
     private StandardCommandIssuer(@NotNull Supplier<@Nullable Player> playerSupplier,
-                                 @Nullable CommandSink sink,
-                                 @NotNull Selection selection,
-                                 @NotNull KeyBindingTable<CommandAction> bindings,
-                                 @NotNull TargetPicker picker,
-                                 @NotNull TargetingMode targeting) {
+                                  @Nullable CommandSink sink,
+                                  @NotNull Selection selection,
+                                  @NotNull KeyBindingTable<CommandAction> bindings,
+                                  @NotNull TargetPicker picker,
+                                  @NotNull TargetingMode targeting) {
         this.playerSupplier = playerSupplier;
         this.sink           = sink;
         this.selection      = selection;
@@ -235,8 +235,7 @@ public final class StandardCommandIssuer implements CommandIssuer {
      *
      * @param action the action
      * @param queued whether the commands queue after the units' current orders
-     * @return {@code true} if the action ran, waits for its target or was refused, {@code false} if the selection is empty or the issuer has
-     *         no player
+     * @return {@code true} if the action ran, waits for its target or was refused, {@code false} if the selection is empty or the issuer has no player
      */
     @Override
     public boolean run(@NotNull CommandAction action, boolean queued) {
@@ -332,15 +331,17 @@ public final class StandardCommandIssuer implements CommandIssuer {
     /**
      * Checks whether an action is refused now and hands its refused verdict to the refusal listener.
      *
+     * @param action the action
      * @return {@code true} if the action is refused, {@code false} otherwise
      */
     private boolean refuse(@NotNull CommandAction action) {
         ActionVerdict refusal = action.findRefusal(this);
-        Consumer<ActionVerdict> listener = this.refusalListener;
 
         if (refusal == null) {
             return false;
         }
+
+        Consumer<ActionVerdict> listener = this.refusalListener;
 
         if (listener != null) {
             listener.accept(refusal);

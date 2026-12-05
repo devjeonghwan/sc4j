@@ -25,8 +25,8 @@ public final class PortMapping {
      * @param internalPort    the local UDP port the router forwards to
      * @param leaseSeconds    the granted lease in seconds, {@code 0} for a mapping that lasts until it is deleted
      */
-    public PortMapping(@NotNull MappingProtocol protocol, @NotNull InetAddress gateway, @NotNull InetSocketAddress externalAddress, int internalPort,
-                       int leaseSeconds) {
+    public PortMapping(@NotNull MappingProtocol protocol, @NotNull InetAddress gateway,
+                       @NotNull InetSocketAddress externalAddress, int internalPort, int leaseSeconds) {
         this.protocol        = protocol;
         this.gateway         = gateway;
         this.externalAddress = externalAddress;

@@ -30,9 +30,8 @@ import java.util.function.LongSupplier;
 /**
  * Runs machines of a tick-stamped engine network game on the skirmish map of {@link LockstepGameScenario}: every machine has its own game and
  * {@link RollbackSession} over a {@link TickInputTransport}, every participant plays the scout's player, and the person at each machine orders
- * the scout at the machine's order ticks. A machine may leave at a tick, change its scout outside the commands at a tick, and record its
- * replay; it keeps the confirmed state hash after every tick (the rules' hash interval is {@code 1}) and the departures its session
- * reported.
+ * the scout at the machine's order ticks. A machine may leave at a tick, change its scout outside the commands at a tick, and record its replay; it
+ * keeps the confirmed state hash after every tick (the rules' hash interval is {@code 1}) and the departures its session reported.
  */
 public final class RollbackGameScenario {
     /**
@@ -60,9 +59,10 @@ public final class RollbackGameScenario {
     public static final int CHECKPOINT_INTERVAL = 50;
 
     private static final @NotNull String REPLAY_ENGINE_VERSION = "0.1";
-    private static final int REPLAY_DIGEST_LENGTH = 32;
     private static final @NotNull String REPLAY_MOD_ID = "rollback-scenario";
     private static final @NotNull String REPLAY_MOD_VERSION = "1.0.0";
+    private static final int REPLAY_DIGEST_LENGTH = 32;
+
     private static final int ROUND_LIMIT_PER_FRAME = 400;
     private static final int NO_TICK = -1;
 
@@ -131,17 +131,19 @@ public final class RollbackGameScenario {
         private int silentTick;
         private boolean left;
 
-        private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer, @NotNull SessionRules rules,
-                        @NotNull DelayPolicy policy, int @NotNull [] orderTicks) {
+        private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer,
+                        @NotNull SessionRules rules, @NotNull DelayPolicy policy,
+                        int @NotNull [] orderTicks) {
             List<LockstepPeer> peers = transport.getPeers();
             SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), RollbackGameScenario.this.lockstep.getScoutPlayer(game)),
                                                     peer);
             List<String> reported = new ArrayList<>();
 
             this.game       = game;
-            this.session    = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(), roster, rules,
-                                                  game.getDefinition().getTickRate(), policy, InputPrediction.NO_COMMANDS, null,
-                                                  (departure, tick) -> reported.add(tick + " " + departure));
+            this.session    = new RollbackSession(game, transport, RollbackGameScenario.this.lockstep.getCommands(),
+                                                  roster, rules, game.getDefinition().getTickRate(),
+                                                  policy, InputPrediction.NO_COMMANDS,
+                                                  null, (departure, tick) -> reported.add(tick + " " + departure));
             this.orderTicks = orderTicks.clone();
 
             this.ordered         = new boolean[orderTicks.length];
@@ -207,7 +209,7 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * Makes the machine leave the session before it stamps a tick: its last input is the one of that tick less one plus its delay.
+         * Sets the tick before whose stamp the machine leaves the session: its last input is the one of that tick less one plus its delay.
          *
          * @param tick   the tick it does not stamp any more
          * @param reason the departure reason
@@ -218,7 +220,14 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * Makes the machine fall silent before it stamps a tick: it neither runs nor answers any more, as if its connection broke.
+         * @return {@code true} if the machine fell silent, {@code false} otherwise
+         */
+        public boolean isSilent() {
+            return this.silentTick != NO_TICK && this.session.getStampTick() >= this.silentTick;
+        }
+
+        /**
+         * Sets the tick before whose stamp the machine falls silent: it neither runs nor answers any more, as if its connection broke.
          *
          * @param tick the tick it does not stamp any more
          */
@@ -227,14 +236,7 @@ public final class RollbackGameScenario {
         }
 
         /**
-         * @return {@code true} if the machine fell silent, {@code false} otherwise
-         */
-        public boolean isSilent() {
-            return this.silentTick != NO_TICK && this.session.getStampTick() >= this.silentTick;
-        }
-
-        /**
-         * Makes the machine change its scout outside the commands once its game reached a tick.
+         * Sets the tick of its game at which the machine changes its scout outside the commands.
          *
          * @param tick the tick
          */
@@ -309,11 +311,11 @@ public final class RollbackGameScenario {
     }
 
     /**
-     * Creates a delay policy that always chooses one delay and mode.
+     * Creates a {@link DelayPolicy} instance that always chooses one delay and mode.
      *
      * @param delay the input delay
      * @param mode  the mode
-     * @return the created policy
+     * @return the created {@link DelayPolicy} instance
      */
     public static @NotNull DelayPolicy createFixedPolicy(int delay, @NotNull InputMode mode) {
         DelayChoice choice = new DelayChoice(delay, mode);
@@ -340,8 +342,8 @@ public final class RollbackGameScenario {
      */
     public RollbackGameScenario() {
         this.lockstep     = new LockstepGameScenario();
-        this.replayFormat = new EngineReplayFormat(SessionIdentity.of(REPLAY_ENGINE_VERSION, REPLAY_MOD_ID, SemanticVersion.parse(REPLAY_MOD_VERSION), new byte[REPLAY_DIGEST_LENGTH],
-                                                                      new byte[REPLAY_DIGEST_LENGTH]),
+        this.replayFormat = new EngineReplayFormat(SessionIdentity.of(REPLAY_ENGINE_VERSION, REPLAY_MOD_ID, SemanticVersion.parse(REPLAY_MOD_VERSION),
+                                                                      new byte[REPLAY_DIGEST_LENGTH], new byte[REPLAY_DIGEST_LENGTH]),
                                                    this.lockstep.getCommands(),
                                                    new GameSetupCodec(List.of(this.lockstep.getScenario().getWardens(),
                                                                               this.lockstep.getScenario().getRaiders()), List.of()));
@@ -356,12 +358,12 @@ public final class RollbackGameScenario {
 
 
     /**
-     * Creates a replay recorder of a machine's game, which records the first ticks with a state hash checkpoint every
+     * Creates a {@link ReplayRecorder} instance of a machine's game, which records the first ticks with a state hash checkpoint every
      * {@value #CHECKPOINT_INTERVAL} ticks, so that the replays of machines that ran different numbers of ticks compare.
      *
      * @param machine   the machine
      * @param tickLimit the ticks recorded
-     * @return the created recorder, set on the machine's simulation behind the limit
+     * @return the created {@link ReplayRecorder} instance, set on the machine's simulation behind the limit
      */
     public @NotNull ReplayRecorder record(@NotNull Machine machine, int tickLimit) {
         ReplayRecorder recorder = this.replayFormat.createRecorder(machine.getGame(), CHECKPOINT_INTERVAL);
@@ -382,7 +384,7 @@ public final class RollbackGameScenario {
     }
 
     /**
-     * Creates a machine with a new game of the scenario's seed.
+     * Creates a {@link Machine} instance with a new game of the scenario's seed.
      *
      * @param peer       the machine's participant
      * @param transport  the machine's transport, whose participants all play the scout's player
@@ -392,8 +394,9 @@ public final class RollbackGameScenario {
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
-    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport, @NotNull SessionRules rules,
-                                          @NotNull DelayPolicy policy, int @NotNull ... orderTicks) throws IOException {
+    public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+                                          @NotNull SessionRules rules, @NotNull DelayPolicy policy,
+                                          int @NotNull ... orderTicks) throws IOException {
         Game game = this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
 
         return new Machine(game, transport, peer, rules, policy, orderTicks);

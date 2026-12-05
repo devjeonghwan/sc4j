@@ -64,35 +64,42 @@ import java.util.Map;
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
     private static final int BLUE = 0x0000FFFF;
+
     private static final long FRAME_TIME = 16;
     private static final int LOGICAL_WIDTH = 800;
     private static final int LOGICAL_HEIGHT = 480;
     private static final int SQUARE_LEFT = 100;
     private static final int SQUARE_SIZE = 50;
+
     private static final float POINTER_X = 120;
     private static final float POINTER_Y = 80;
     private static final float TOLERANCE = 0.01f;
+
     private static final int GAME_FRAME_LIMIT = 120;
     private static final int MENU_FRAME_LIMIT = 30;
     private static final int DOUBLE_PRESS_INTERVAL = 300;
     private static final long INPUT_TIME = 1234;
     private static final int LOADING_STEPS = 2;
+
     private static final int MUSIC_VOLUME = 30;
     private static final int SOUND_VOLUME = 60;
     private static final int FULL_VOLUME = 100;
     private static final int CHANGED_VOICE_VOLUME = 30;
     private static final float PERCENT = 100f;
     private static final float HALF_FADE = 0.5f;
-    private static final int TEXT_LIMIT = 16;
-    private static final float TEXT_INPUT_SIZE = 40;
+
     private static final int OPTION_VOLUME_DEFAULT = 70;
     private static final int CHANGED_OPTION_VOLUME = 40;
     private static final @NotNull SettingKey<Integer> OPTION_VOLUME = SettingKey.of("musicVolume", Integer.class);
     private static final @NotNull SettingKey<Boolean> OPTION_ENABLED = SettingKey.of("music", Boolean.class);
+
+    private static final int TEXT_LIMIT = 16;
+    private static final float TEXT_INPUT_SIZE = 40;
     /**
      * A composed Hangul syllable.
      */
     private static final @NotNull String COMPOSED = "\uD55C";
+
     private static final @NotNull HeadlessPlatform PLATFORM = new HeadlessPlatform();
 
     /**
@@ -101,12 +108,14 @@ final class SceneClientTest {
     private static final class SquareScene implements ClientScene {
         private final int minimumWidth;
         private final int minimumHeight;
+
         private final @NotNull List<float @NotNull []> pointers;
 
         private SquareScene(int minimumWidth, int minimumHeight) {
             this.minimumWidth  = minimumWidth;
             this.minimumHeight = minimumHeight;
-            this.pointers      = new ArrayList<>();
+
+            this.pointers = new ArrayList<>();
         }
 
         @Override
@@ -430,7 +439,8 @@ final class SceneClientTest {
         HeadlessCursorSurface cursor = new HeadlessCursorSurface();
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
-             ClientDisplay display = ClientDisplay.createOffscreen(PLATFORM, host.getRun().getContext().getSettings(), framebufferWidth, framebufferHeight);
+             ClientDisplay display = ClientDisplay.createOffscreen(PLATFORM, host.getRun().getContext().getSettings(),
+                                                                   framebufferWidth, framebufferHeight);
              SceneClient client = new SceneClient(PLATFORM, host.getRun(), LaunchRequest.CLIENT, display, canvas,
                                                   new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
@@ -467,7 +477,8 @@ final class SceneClientTest {
         int windowHeight = Math.round(framebufferHeight / scale);
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
-             ClientDisplay display = ClientDisplay.createOffscreen(PLATFORM, host.getRun().getContext().getSettings(), framebufferWidth, framebufferHeight);
+             ClientDisplay display = ClientDisplay.createOffscreen(PLATFORM, host.getRun().getContext().getSettings(),
+                                                                   framebufferWidth, framebufferHeight);
              SceneClient client = new SceneClient(PLATFORM, host.getRun(), LaunchRequest.CLIENT, display, canvas,
                                                   new AudioMixer(new SilentAudioDevice(() -> 0)), cursor)) {
             client.setDisplayScale(DisplayScale.of(scale, 1));
@@ -531,7 +542,7 @@ final class SceneClientTest {
 
     @Test
     void scene_client_fades_the_master_gain_and_binds_buses_to_the_mods_own_volume_settings(@TempDir @NotNull Path storage) throws ModException,
-                                                                                                                                 IOException {
+                                                                                                                                   IOException {
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0));
 
@@ -573,8 +584,8 @@ final class SceneClientTest {
 
     @Test
     void a_scene_renders_its_own_passes_before_the_canvas_and_presents_frames_during_a_load(@TempDir @NotNull Path storage) throws ManifestException,
-                                                                                                                                  ModException,
-                                                                                                                                  IOException {
+                                                                                                                                   ModException,
+                                                                                                                                   IOException {
         List<String> events = new ArrayList<>();
         RenderedScene scene = new RenderedScene(events);
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
@@ -648,8 +659,8 @@ final class SceneClientTest {
 
     @Test
     void a_scene_skips_the_drawing_and_the_present_of_a_frame_but_not_of_the_last_frame(@TempDir @NotNull Path storage) throws ManifestException,
-                                                                                                                             ModException,
-                                                                                                                             IOException {
+                                                                                                                               ModException,
+                                                                                                                               IOException {
         List<String> events = new ArrayList<>();
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -671,9 +682,9 @@ final class SceneClientTest {
 
     @Test
     void the_engine_saves_the_changed_settings_after_a_frame_and_at_the_end_of_the_run(@TempDir @NotNull Path storage) throws ManifestException,
-                                                                                                                             ModException,
-                                                                                                                             IOException,
-                                                                                                                             SettingValuesException {
+                                                                                                                              ModException,
+                                                                                                                              IOException,
+                                                                                                                              SettingValuesException {
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         SettingValuesFile file;
 
@@ -705,8 +716,8 @@ final class SceneClientTest {
 
     @Test
     void the_client_hands_the_composition_and_dropped_files_to_what_takes_them(@TempDir @NotNull Path storage) throws ManifestException,
-                                                                                                                     ModException,
-                                                                                                                     IOException {
+                                                                                                                      ModException,
+                                                                                                                      IOException {
         List<String> events = new ArrayList<>();
         TypingScene scene = new TypingScene(events);
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);

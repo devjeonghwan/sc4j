@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,14 +24,15 @@ import java.util.List;
  * entity. The values are columns of the pool that the owning system declares ({@link #declareColumns}): the movement system for the units, the
  * projectile system for the projectiles. The pool resets them when a slot is allocated and hashes and snapshots them with the pool.
  * <p>
- * Speeds, accelerations, exact positions and velocity components are fixed-point values with {@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS} fraction bits;
- * map positions are world units; directions are steps of the resolution of the motion model ({@link #getDirectionResolution()}). Reads and writes are
- * array accesses that allocate nothing.
+ * Speeds, accelerations, exact positions and velocity components are fixed-point values with {@link FixedPointUtils#FRACTION_BITS} fraction
+ * bits; map positions are world units; directions are steps of the resolution of the motion model ({@link #getDirectionResolution()}). Reads
+ * and writes are array accesses that allocate nothing.
  */
 public final class MotionState {
     private static final @NotNull ColumnKey<IntColumn> MOTION_PROFILE = ColumnKey.ofInt("motion.motion-profile", TypeRegistry.NO_INDEX,
-                                                                                       ColumnReset.ON_ALLOCATE);
-    private static final @NotNull ColumnKey<ByteColumn> MOVEMENT_CONTROL = ColumnKey.ofByte("motion.movement-control", (byte) 0, ColumnReset.ON_ALLOCATE);
+                                                                                        ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<ByteColumn> MOVEMENT_CONTROL = ColumnKey.ofByte("motion.movement-control", (byte) 0,
+                                                                                            ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> MOVEMENT_FLAGS = ColumnKey.ofInt("motion.movement-flags", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> HEADING = ColumnKey.ofInt("motion.heading", 0, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> TARGET_HEADING = ColumnKey.ofInt("motion.target-heading", 0, ColumnReset.ON_ALLOCATE);
@@ -58,9 +60,12 @@ public final class MotionState {
      * The motion columns in declaration order.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
-            MOTION_PROFILE, MOVEMENT_CONTROL, MOVEMENT_FLAGS, HEADING, TARGET_HEADING, MOVEMENT_DIRECTION, DESIRED_MOVEMENT_DIRECTION, TOP_SPEED,
-            CURRENT_SPEED, NEXT_SPEED, ACCELERATION, TURN_RATE, VELOCITY_X, VELOCITY_Y, FIXED_POSITION_X, FIXED_POSITION_Y, MOVEMENT_DESTINATION_X,
-            MOVEMENT_DESTINATION_Y, MOVEMENT_WAYPOINT_X, MOVEMENT_WAYPOINT_Y, DIRECTION_TARGET_X, DIRECTION_TARGET_Y, IMMOVABLE
+            MOTION_PROFILE, MOVEMENT_CONTROL, MOVEMENT_FLAGS,
+            HEADING, TARGET_HEADING, MOVEMENT_DIRECTION, DESIRED_MOVEMENT_DIRECTION,
+            TOP_SPEED, CURRENT_SPEED, NEXT_SPEED, ACCELERATION, TURN_RATE,
+            VELOCITY_X, VELOCITY_Y, FIXED_POSITION_X, FIXED_POSITION_Y,
+            MOVEMENT_DESTINATION_X, MOVEMENT_DESTINATION_Y, MOVEMENT_WAYPOINT_X, MOVEMENT_WAYPOINT_Y, DIRECTION_TARGET_X, DIRECTION_TARGET_Y,
+            IMMOVABLE
     );
     /**
      * The movement controls by their position, which the movement control column stores.
@@ -140,8 +145,9 @@ public final class MotionState {
         this.nextSpeed    = pool.getColumn(NEXT_SPEED);
         this.acceleration = pool.getColumn(ACCELERATION);
 
-        this.velocityX      = pool.getColumn(VELOCITY_X);
-        this.velocityY      = pool.getColumn(VELOCITY_Y);
+        this.velocityX = pool.getColumn(VELOCITY_X);
+        this.velocityY = pool.getColumn(VELOCITY_Y);
+
         this.fixedPositionX = pool.getColumn(FIXED_POSITION_X);
         this.fixedPositionY = pool.getColumn(FIXED_POSITION_Y);
 
@@ -346,7 +352,7 @@ public final class MotionState {
     }
 
     /**
-     * Returns the speed the entity accelerates up to of an entity.
+     * Returns the speed an entity accelerates up to.
      *
      * @param entity the entity of the pool
      * @return the speed the entity accelerates up to, fixed-point
@@ -356,7 +362,7 @@ public final class MotionState {
     }
 
     /**
-     * Sets the speed the entity accelerates up to of an entity.
+     * Sets the speed an entity accelerates up to.
      *
      * @param entity the entity of the pool
      * @param value  the speed the entity accelerates up to, fixed-point
@@ -386,7 +392,7 @@ public final class MotionState {
     }
 
     /**
-     * Returns the speed the next motion step accelerates from of an entity.
+     * Returns the speed the next motion step of an entity accelerates from.
      *
      * @param entity the entity of the pool
      * @return the speed the next motion step accelerates from, fixed-point
@@ -396,7 +402,7 @@ public final class MotionState {
     }
 
     /**
-     * Sets the speed the next motion step accelerates from of an entity.
+     * Sets the speed the next motion step of an entity accelerates from.
      *
      * @param entity the entity of the pool
      * @param value  the speed the next motion step accelerates from, fixed-point
@@ -566,7 +572,7 @@ public final class MotionState {
     }
 
     /**
-     * Returns the horizontal map position of the waypoint the entity heads to of an entity.
+     * Returns the horizontal map position of the waypoint an entity heads to.
      *
      * @param entity the entity of the pool
      * @return the horizontal map position of the waypoint the entity heads to
@@ -576,7 +582,7 @@ public final class MotionState {
     }
 
     /**
-     * Sets the horizontal map position of the waypoint the entity heads to of an entity.
+     * Sets the horizontal map position of the waypoint an entity heads to.
      *
      * @param entity the entity of the pool
      * @param value  the horizontal map position of the waypoint the entity heads to
@@ -586,7 +592,7 @@ public final class MotionState {
     }
 
     /**
-     * Returns the vertical map position of the waypoint the entity heads to of an entity.
+     * Returns the vertical map position of the waypoint an entity heads to.
      *
      * @param entity the entity of the pool
      * @return the vertical map position of the waypoint the entity heads to
@@ -596,7 +602,7 @@ public final class MotionState {
     }
 
     /**
-     * Sets the vertical map position of the waypoint the entity heads to of an entity.
+     * Sets the vertical map position of the waypoint an entity heads to.
      *
      * @param entity the entity of the pool
      * @param value  the vertical map position of the waypoint the entity heads to
@@ -606,7 +612,7 @@ public final class MotionState {
     }
 
     /**
-     * Returns the horizontal map position the entity faces while it stands on its waypoint of an entity.
+     * Returns the horizontal map position an entity faces while it stands on its waypoint.
      *
      * @param entity the entity of the pool
      * @return the horizontal map position the entity faces while it stands on its waypoint
@@ -616,7 +622,7 @@ public final class MotionState {
     }
 
     /**
-     * Sets the horizontal map position the entity faces while it stands on its waypoint of an entity.
+     * Sets the horizontal map position an entity faces while it stands on its waypoint.
      *
      * @param entity the entity of the pool
      * @param value  the horizontal map position the entity faces while it stands on its waypoint
@@ -626,7 +632,7 @@ public final class MotionState {
     }
 
     /**
-     * Returns the vertical map position the entity faces while it stands on its waypoint of an entity.
+     * Returns the vertical map position an entity faces while it stands on its waypoint.
      *
      * @param entity the entity of the pool
      * @return the vertical map position the entity faces while it stands on its waypoint
@@ -636,7 +642,7 @@ public final class MotionState {
     }
 
     /**
-     * Sets the vertical map position the entity faces while it stands on its waypoint of an entity.
+     * Sets the vertical map position an entity faces while it stands on its waypoint.
      *
      * @param entity the entity of the pool
      * @param value  the vertical map position the entity faces while it stands on its waypoint
@@ -646,7 +652,7 @@ public final class MotionState {
     }
 
     /**
-     * Checks whether pushing moves an entity.
+     * Checks whether pushing leaves an entity in place.
      *
      * @param entity the entity of the pool
      * @return {@code true} if pushing does not move the entity until it moves again by itself, {@code false} otherwise
@@ -656,7 +662,7 @@ public final class MotionState {
     }
 
     /**
-     * Sets whether pushing moves an entity.
+     * Sets whether pushing leaves an entity in place.
      *
      * @param entity    the entity of the pool
      * @param immovable whether pushing does not move the entity until it moves again by itself

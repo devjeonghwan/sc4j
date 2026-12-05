@@ -130,6 +130,7 @@ final class TranslationPanel {
 
             this.root = LayoutUtils.createColumn(Spacing.XS, LabelUtils.createLabel(preset.getDisplayName(), "list-title"), size,
                                                  TranslationPanel.this.createLicenseRow(preset), this.state, this.progress, buttons);
+
             this.refresh();
         }
 
@@ -189,8 +190,10 @@ final class TranslationPanel {
     private final @NotNull ComboBox<PresetOption> choice;
     private final @NotNull ComboBox<DeviceOption> deviceChoice;
     private final @NotNull List<@NotNull PresetRow> rows;
+
     private @NotNull List<@NotNull TranslationPreset> listedPresets;
     private boolean listing;
+
     private final @NotNull VBox root;
     private final @NotNull Timeline refresh;
 
@@ -211,10 +214,11 @@ final class TranslationPanel {
         this.translation = translation;
         this.actions     = actions;
 
-        this.off           = new PresetOption(null, texts.get("translation.none"));
-        this.choice        = new FittedComboBox<>(ControlWidth.M);
-        this.deviceChoice  = new FittedComboBox<>(ControlWidth.M);
-        this.rows          = new ArrayList<>();
+        this.off          = new PresetOption(null, texts.get("translation.none"));
+        this.choice       = new FittedComboBox<>(ControlWidth.M);
+        this.deviceChoice = new FittedComboBox<>(ControlWidth.M);
+        this.rows         = new ArrayList<>();
+
         this.listedPresets = List.of();
         this.listing       = false;
 
@@ -238,8 +242,7 @@ final class TranslationPanel {
 
         body = PanelUtils.createPanelBody(LabelUtils.createParagraph(texts.get("translation.help"), "text-caption"),
                                           LayoutUtils.createForm(LayoutUtils.createField(texts.get("translation.model"), this.choice),
-                                                                 LayoutUtils.createField(texts.get("translation.device"),
-                                                                                         this.deviceChoice)));
+                                                                 LayoutUtils.createField(texts.get("translation.device"), this.deviceChoice)));
 
         for (PresetRow row : this.rows) {
             body.getChildren().addAll(new Separator(), row.root);
@@ -351,6 +354,7 @@ final class TranslationPanel {
         facts.addEntry(this.texts.get("translation.model"), preset.getDisplayName());
         facts.addEntry(this.texts.get("translation.license"), this.createLicenseRow(preset));
         facts.addEntry(this.texts.get("update.size"), this.texts.formatSize(getTotalSize(preset)));
+
         dialog.addContent(facts, LabelUtils.createParagraph(this.texts.get("translation.download.text"), "text-caption"));
         dialog.setButtons(cancel, start);
         cancel.setOnAction(event -> this.shell.closeDialog(dialog));

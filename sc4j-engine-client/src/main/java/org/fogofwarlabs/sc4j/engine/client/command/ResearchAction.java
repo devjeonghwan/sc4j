@@ -47,8 +47,8 @@ public final class ResearchAction implements CommandAction {
      * @param player      the player whose next level the action researches and costs
      * @return the created {@link ResearchAction} instance
      */
-    public static @NotNull ResearchAction ofUpgrade(@NotNull Game game, @NotNull ResearchUpgradeCommandType commandType, @NotNull UpgradeType upgrade,
-                                                    @NotNull Player player) {
+    public static @NotNull ResearchAction ofUpgrade(@NotNull Game game, @NotNull ResearchUpgradeCommandType commandType,
+                                                    @NotNull UpgradeType upgrade, @NotNull Player player) {
         return new ResearchAction(game, upgrade, commandType, null, null, commandType, upgrade, player);
     }
 
@@ -131,21 +131,22 @@ public final class ResearchAction implements CommandAction {
      * Submits one research command for the first selected unit of the local player that may research it now.
      *
      * @param issuer the issuer: the local player, the selection and the command sink
-     * @param target     the target the player pointed at, or {@code null} for an action without a target
-     * @param queued     whether the commands queue after the units' current orders (Shift held)
+     * @param target the target the player pointed at, or {@code null} for an action without a target
+     * @param queued whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if the action ran, {@code false} if no selected unit may research it
      */
     @Override
     public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
         Unit producer = ActorCheckUtils.findActor(issuer, this.check);
-        ResearchTechCommandType techCommand = this.techCommandType;
-        TechType researchedTech = this.tech;
-        ResearchUpgradeCommandType upgradeCommand = this.upgradeCommandType;
-        UpgradeType researchedUpgrade = this.upgrade;
 
         if (producer == null) {
             return false;
         }
+
+        ResearchTechCommandType techCommand = this.techCommandType;
+        TechType researchedTech = this.tech;
+        ResearchUpgradeCommandType upgradeCommand = this.upgradeCommandType;
+        UpgradeType researchedUpgrade = this.upgrade;
 
         if (techCommand != null && researchedTech != null) {
             issuer.submit(techCommand, techCommand.create(this.game, producer, researchedTech));

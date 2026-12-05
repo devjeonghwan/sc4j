@@ -71,8 +71,8 @@ public final class Picture {
             throw Exceptions.newIllegalArgumentException("The team mask must be an alpha layer with {0} pixels.", width * height);
         }
 
-        if (borderLeft < 0 || borderTop < 0 || borderRight < 0 || borderBottom < 0 || borderLeft + borderRight > width ||
-            borderTop + borderBottom > height) {
+        if (borderLeft < 0 || borderTop < 0 || borderRight < 0 || borderBottom < 0 ||
+            borderLeft + borderRight > width || borderTop + borderBottom > height) {
             throw Exceptions.newIllegalArgumentException("The borders {0}, {1}, {2}, {3} do not fit the {4}x{5} picture.",
                                                          borderLeft, borderTop, borderRight, borderBottom, width, height);
         }

@@ -28,15 +28,14 @@ import java.util.*;
 /**
  * Lists the mod jars of an install ({@code <install>/mods/*.jar}) with their status, the way the launcher shows them.
  * <p>
- * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod
- * is loaded and no mod code runs, so a broken jar cannot harm the launcher. A jar whose manifest is broken or invalid,
- * whose images are missing, whose engine version this release does not support, whose id another jar also declares, or that
- * requires a mod ({@link ModManifest#getRequirements()}) that is not installed, installed in more than one jar or installed in a version
- * that does not satisfy the requirement ({@link RequirementIssue}) is an {@link ModStatus#ERROR}. A readable mod whose saved settings
- * ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are unreadable, or whose settings the
- * launcher's form shows ({@link ModManifest#getLauncherSettings()}) are missing or fail their checks, is a {@link ModStatus#WARNING}; the
- * settings are checked for the launcher's display language, as the form shows them ({@link SettingsSchema#withLocale}). Every other mod is
- * {@link ModStatus#READY}.
+ * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod is loaded and no mod code
+ * runs, so a broken jar cannot harm the launcher. A jar whose manifest is broken or invalid, whose images are missing, whose engine version this
+ * release does not support, whose id another jar also declares, or that requires a mod ({@link ModManifest#getRequirements()}) that is not installed,
+ * installed in more than one jar or installed in a version that does not satisfy the requirement ({@link RequirementIssue}) is an
+ * {@link ModStatus#ERROR}. A readable mod whose saved settings ({@code userdata/mods/<modId>/settings.json} and the shared
+ * {@code userdata/shared-settings.json}) are unreadable, or whose settings the launcher's form shows ({@link ModManifest#getLauncherSettings()}) are
+ * missing or fail their checks, is a {@link ModStatus#WARNING}; the settings are checked for the launcher's display language, as the form shows them
+ * ({@link SettingsSchema#withLocale}). Every other mod is {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
  * ({@link SettingValueStore#resolve}).

@@ -22,6 +22,7 @@ final class RoomFilterTest {
     private static final long GOOD_MILLISECONDS = 40;
     private static final long FAIR_MILLISECONDS = 150;
     private static final long POOR_MILLISECONDS = 320;
+
     private static final int TWO_PLAYERS = 2;
     private static final int FOUR_PLAYERS = 4;
     private static final int EIGHT_PLAYERS = 8;
@@ -55,7 +56,8 @@ final class RoomFilterTest {
 
         Arrays.fill(bytes, (byte) key);
 
-        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomDescription(name, "Ashen Ford", 1, capacity), refusal, latency);
+        return new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(bytes), 1L), 1, new RoomDescription(name, "Ashen Ford", 1, capacity),
+                               refusal, latency);
     }
 
     private static @NotNull List<String> select(@NotNull RoomFilter filter) {
@@ -105,7 +107,8 @@ final class RoomFilterTest {
         filter.setQuery("rowan");
 
         Assertions.assertEquals(List.of(), select(filter));
-        Assertions.assertEquals(List.of("Duel"), filter.select(ROOMS, SMALL_ROOMS).stream().map(room -> room.getDescription().getRoomName()).toList());
+        Assertions.assertEquals(List.of("Duel"),
+                                filter.select(ROOMS, SMALL_ROOMS).stream().map(room -> room.getDescription().getRoomName()).toList());
     }
 
     @Test

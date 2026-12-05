@@ -196,6 +196,7 @@ public final class ChatScreen {
     public void showWhispers(@NotNull FriendCode code, @NotNull String playerName) {
         this.shownChannel      = null;
         this.shownConversation = this.conversations.create(code, playerName);
+
         this.update();
         this.input.requestFocus();
     }
@@ -211,6 +212,7 @@ public final class ChatScreen {
             if (!this.updating && current != null) {
                 this.shownChannel      = current.getName();
                 this.shownConversation = null;
+
                 this.update();
             }
         });
@@ -221,6 +223,7 @@ public final class ChatScreen {
             if (!this.updating && current != null) {
                 this.shownChannel      = null;
                 this.shownConversation = current;
+
                 this.update();
             }
         });
@@ -516,7 +519,7 @@ public final class ChatScreen {
         ListView<ChannelView> known = ListViewUtils.createSunkenListView(ListItemSize.REGULAR);
         TextField name = new TextField();
         Button cancel = ButtonUtils.createButton(this.texts.get("session.cancel"), ButtonRole.SECONDARY);
-        Button joinButton = ButtonUtils.createButton(this.texts.get("chat.join"), ButtonRole.PRIMARY);
+        Button join = ButtonUtils.createButton(this.texts.get("chat.join"), ButtonRole.PRIMARY);
         boolean full = this.session.getChannels().size() >= CommunitySession.MAXIMUM_CHANNELS;
 
         known.getItems().setAll(this.session.getKnownChannels());
@@ -529,18 +532,17 @@ public final class ChatScreen {
         });
 
         if (full) {
-            joinButton.setDisable(true);
-            dialog.addContent(new Notice(Tone.WARNING,
-                                         this.texts.format("chat.join.full", CommunitySession.MAXIMUM_CHANNELS)));
+            join.setDisable(true);
+            dialog.addContent(new Notice(Tone.WARNING, this.texts.format("chat.join.full", CommunitySession.MAXIMUM_CHANNELS)));
         } else {
-            joinButton.disableProperty().bind(name.textProperty().isEmpty());
+            join.disableProperty().bind(name.textProperty().isEmpty());
         }
 
         dialog.addGrowingContent(known);
         dialog.addContent(LayoutUtils.createField(this.texts.get("chat.join.name"), name));
-        dialog.setButtons(cancel, joinButton);
+        dialog.setButtons(cancel, join);
         cancel.setOnAction(event -> this.shell.closeDialog(dialog));
-        joinButton.setOnAction(event -> {
+        join.setOnAction(event -> {
             String typed = name.getText().strip();
 
             if (!typed.isEmpty()) {
@@ -550,7 +552,7 @@ public final class ChatScreen {
                 this.session.joinChannel(typed);
             }
         });
-        name.setOnAction(event -> joinButton.fire());
+        name.setOnAction(event -> join.fire());
 
         this.shell.showDialog(dialog);
         name.requestFocus();
@@ -671,6 +673,7 @@ public final class ChatScreen {
 
         grid.addEntry(this.texts.get("chat.status.state"), status);
         grid.addEntry(this.texts.get("chat.status.code"), code.getGroupedText());
+
         dialog.addContent(grid);
         dialog.setButtons(close, null);
         close.setOnAction(action -> this.shell.closeDialog(dialog));

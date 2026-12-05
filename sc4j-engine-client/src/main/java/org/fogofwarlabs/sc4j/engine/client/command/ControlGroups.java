@@ -112,6 +112,9 @@ public final class ControlGroups {
 
     /**
      * Adds the units a group does not hold yet, after its units.
+     *
+     * @param units the units of the group
+     * @param added the units to add
      */
     private void addMissing(@NotNull List<Unit> units, @NotNull Collection<? extends Unit> added) {
         for (Unit unit : added) {

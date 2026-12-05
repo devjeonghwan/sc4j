@@ -24,6 +24,7 @@ final class LocalPoolTest {
     private static final @NotNull ColumnKey<IntColumn> LEVEL = ColumnKey.ofInt("level", 1, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<EntityRefColumn<ColumnMarker>> MARKED = EntityRefColumn.key("marked", MARKER_KIND, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> OWNER = EntityRefColumn.key("owner", Unit.KIND, ColumnReset.ON_ALLOCATE);
+
     private static final int MARKER_CAPACITY = 4;
     private static final int RAISED_LEVEL = 7;
 

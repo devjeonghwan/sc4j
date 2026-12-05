@@ -228,7 +228,6 @@ public final class ReplayPlayer implements SimulationDriver {
         }
     }
 
-
     private final @NotNull PauseMode pauseMode;
     private final ReplayStart.@Nullable Factory starts;
     private final int startTick;
@@ -246,6 +245,7 @@ public final class ReplayPlayer implements SimulationDriver {
     private final @NotNull BooleanSupplier tickRunner;
     private final @NotNull BooleanSupplier pausedTickRunner;
     private final @NotNull List<@NotNull Listener> listeners;
+
     private @NotNull TickInputs running;
     private @NotNull BooleanSupplier tickGate;
     private boolean paused;
@@ -294,8 +294,8 @@ public final class ReplayPlayer implements SimulationDriver {
      * @throws IllegalArgumentException if the end tick is known and lies before the game's tick, or the interval is negative
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
      */
-    public ReplayPlayer(@NotNull Simulation simulation, @NotNull TickInputs inputs, @NotNull ReplayEnd end, @NotNull PauseMode pauseMode,
-                        int snapshotInterval) {
+    public ReplayPlayer(@NotNull Simulation simulation, @NotNull TickInputs inputs, @NotNull ReplayEnd end,
+                        @NotNull PauseMode pauseMode, int snapshotInterval) {
         this(new ReplayStart(simulation, inputs, end), null, pauseMode, snapshotInterval);
     }
 
@@ -348,9 +348,10 @@ public final class ReplayPlayer implements SimulationDriver {
         this.tickRunner       = this::runUpdateTick;
         this.pausedTickRunner = this::runUpdatePausedTick;
         this.listeners        = new ArrayList<>();
-        this.running          = start.getInputs();
-        this.tickGate         = OPEN_GATE;
-        this.paused           = false;
+
+        this.running  = start.getInputs();
+        this.tickGate = OPEN_GATE;
+        this.paused   = false;
 
         this.seekBackMode  = SeekBackMode.REPEAT_HELD_TICKS;
         this.seekBudget    = DEFAULT_SEEK_BUDGET;
@@ -430,7 +431,7 @@ public final class ReplayPlayer implements SimulationDriver {
     }
 
     /**
-     * Pauses or resumes the playback: while paused, {@link #update} runs no tick or ticks held paused, as the {@link PauseMode} says.
+     * Sets whether the playback is paused: while paused, {@link #update} runs no tick or ticks held paused, as the {@link PauseMode} says.
      *
      * @param paused whether the playback pauses
      */

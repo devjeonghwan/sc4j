@@ -73,8 +73,8 @@ final class WhisperLog implements CommunityListener {
             this.names.put(sender, whisper.getTaggedOtherName());
         }
 
-        this.add(new WhisperEntry(sender, whisper.getTaggedOtherName(), whisper.getText(), whisper.getTimestampMillis(), null,
-                                  WhisperState.RECEIVED));
+        this.add(new WhisperEntry(sender, whisper.getTaggedOtherName(), whisper.getText(), whisper.getTimestampMillis(),
+                                  null, WhisperState.RECEIVED));
     }
 
     /**

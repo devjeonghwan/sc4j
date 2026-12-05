@@ -13,14 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the ordered phases of one game's ticks. The order and the number of phases are fixed when the game is created;
- * the phases of each tick kind (advancing, paused, setup) and their schedules are resolved into their own arrays then, so a tick runs a
- * plain array and skips a phase whose period is not due ({@link PhaseSchedule#isDue}).
+ * Holds the ordered phases of one game's ticks. The order and the number of phases are fixed when the game is created; the phases of each tick kind
+ * (advancing, paused, setup) and their schedules are resolved into their own arrays then, so a tick runs a plain array and skips a phase whose period
+ * is not due ({@link PhaseSchedule#isDue}).
  */
 public final class TickPhaseList {
     /**
-     * Builds {@link TickPhaseList} instances: the phase order a mod registers, with phases that are objects and phases
-     * that are game systems.
+     * Builds {@link TickPhaseList} instances: the phase order a mod registers, with phases that are objects and phases that are game systems.
      */
     public static final class Builder {
         /**
@@ -97,19 +96,6 @@ public final class TickPhaseList {
         }
 
         /**
-         * Returns a system as its own phase.
-         *
-         * @throws IllegalStateException if the system is no tick phase
-         */
-        private static @NotNull TickPhase requirePhase(@NotNull GameSystem system) {
-            if (!(system instanceof TickPhase phase)) {
-                throw Exceptions.newIllegalStateException("The system {0} is listed as a tick phase but is none.", system);
-            }
-
-            return phase;
-        }
-
-        /**
          * Appends a phase of a game system; each game runs the phase its own instance of the system selects.
          *
          * @param <S>      the system type
@@ -122,6 +108,19 @@ public final class TickPhaseList {
             this.systemPhases.add(new SystemPhase<>(key, selector));
 
             return this;
+        }
+
+        /**
+         * Returns a system as its own phase.
+         *
+         * @throws IllegalStateException if the system is no tick phase
+         */
+        private static @NotNull TickPhase requirePhase(@NotNull GameSystem system) {
+            if (!(system instanceof TickPhase phase)) {
+                throw Exceptions.newIllegalStateException("The system {0} is listed as a tick phase but is none.", system);
+            }
+
+            return phase;
         }
 
         /**

@@ -23,7 +23,7 @@ public final class MoveRegionAction implements TriggerAction {
      * Creates a {@link MoveRegionAction} instance.
      *
      * @param region the region the action moves, one the game moves ({@link TriggerRegions#isMovable})
-     * @param units  names the unit the region is centred on
+     * @param units  the filter that names the unit the region is centred on
      */
     public MoveRegionAction(@NotNull WorldRegion region, @NotNull TriggerUnitFilter units) {
         this.region = region;
@@ -38,7 +38,7 @@ public final class MoveRegionAction implements TriggerAction {
     }
 
     /**
-     * @return names the unit the region is centred on
+     * @return the filter that names the unit the region is centred on
      */
     public @NotNull TriggerUnitFilter getUnits() {
         return this.units;

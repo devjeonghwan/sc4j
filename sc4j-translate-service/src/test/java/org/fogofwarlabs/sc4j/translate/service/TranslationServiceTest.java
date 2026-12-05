@@ -230,7 +230,8 @@ final class TranslationServiceTest {
             CompletableFuture<Translation> gamma = service.translate(new TranslationRequest.Builder("gamma text", Locale.KOREAN)
                                                                              .setPriority(TranslationPriority.BACKGROUND)
                                                                              .build());
-            CompletableFuture<Translation> beta = service.translate(new TranslationRequest.Builder("beta text. Second one.", Locale.JAPANESE).build());
+            CompletableFuture<Translation> beta = service.translate(new TranslationRequest.Builder("beta text. Second one.", Locale.JAPANESE)
+                                                                            .build());
 
             blocker.countDown();
             CompletableFuture.allOf(first, alpha, gamma, beta).get(WAIT_SECONDS, TimeUnit.SECONDS);

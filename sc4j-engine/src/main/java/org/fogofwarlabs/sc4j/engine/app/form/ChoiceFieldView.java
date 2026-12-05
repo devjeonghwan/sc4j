@@ -49,8 +49,9 @@ public final class ChoiceFieldView implements FieldView {
      * @return the created {@link ChoiceFieldView} instance, showing the field's current value
      * @throws IllegalArgumentException if a value does not have the setting's Java type, or the values and the names differ in number
      */
-    public static @NotNull ChoiceFieldView ofValues(@NotNull FormField field, @NotNull ComboBox box, @NotNull List<?> values,
-                                                    @NotNull List<@NotNull String> names, @NotNull Runnable onChange) {
+    public static @NotNull ChoiceFieldView ofValues(@NotNull FormField field, @NotNull ComboBox box,
+                                                    @NotNull List<?> values, @NotNull List<@NotNull String> names,
+                                                    @NotNull Runnable onChange) {
         List<Object> jsonValues = new ArrayList<>(values.size());
 
         for (Object value : values) {

@@ -21,6 +21,13 @@ final class TerrainGridTest {
 
     private static final @NotNull MovementLayer NAVAL = new MovementLayer(ContentId.of("test", "naval"));
 
+    private static @NotNull TerrainGrid createTerrain() {
+        SquareGridTopology tiles = new SquareGridTopology(TILE_SIZE, WIDTH, HEIGHT);
+
+        return new TerrainGrid(tiles, tiles.subdivide(WALK_DIVISIONS));
+    }
+
+
     @Test
     void passability_is_kept_per_movement_layer() {
         TerrainGrid terrain = createTerrain();
@@ -62,11 +69,5 @@ final class TerrainGridTest {
         SquareGridTopology tiles = new SquareGridTopology(TILE_SIZE, WIDTH, HEIGHT);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new TerrainGrid(tiles, new SquareGridTopology(TILE_SIZE, WIDTH, HEIGHT + 1)));
-    }
-
-    private static @NotNull TerrainGrid createTerrain() {
-        SquareGridTopology tiles = new SquareGridTopology(TILE_SIZE, WIDTH, HEIGHT);
-
-        return new TerrainGrid(tiles, tiles.subdivide(WALK_DIVISIONS));
     }
 }

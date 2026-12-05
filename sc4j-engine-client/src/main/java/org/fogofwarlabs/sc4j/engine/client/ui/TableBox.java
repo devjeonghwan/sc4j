@@ -14,9 +14,9 @@ import java.util.List;
  * Lists rows of columns to select one from, as the community screens list players, channels and rooms: an optional header row, then one
  * {@link TableRow} per row of a fixed height, each column clipped to its share of the width, and latency bars at the right when the table
  * shows latencies (five bars: good lights five green ones, fair three yellow ones, poor one red one, unknown none). The rows are a
- * {@link ListModel}: a press selects the row under it, the navigation keys move the selection as a list does
- * ({@link org.fogofwarlabs.sc4j.engine.client.ui.ListBox}) and the wheel scrolls; the selection stays visible when it moves. A screen
- * builds it in code or puts it in the place of a built widget of its layer ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#replaceWidget}).
+ * {@link ListModel}: a press selects the row under it, the navigation keys move the selection as a list does ({@link ListBox}) and the wheel
+ * scrolls; the selection stays visible when it moves. A screen builds it in code or puts it in the place of a built widget of its layer
+ * ({@link UiLayer#replaceWidget}).
  */
 public final class TableBox extends Widget {
     /**
@@ -25,17 +25,21 @@ public final class TableBox extends Widget {
     public static final int NO_SELECTION = ListModel.NO_SELECTION;
 
     private static final float TEXT_INSET = 3;
+
     private static final int BAR_COUNT = 5;
     private static final float BAR_WIDTH = 3;
     private static final float BAR_GAP = 1;
     private static final float BARS_MARGIN = 4;
     private static final float BAR_LOWEST_SHARE = 0.3f;
     private static final float BAR_HIGHEST_SHARE = 0.75f;
+
     private static final float HALF = 2;
     private static final int BOTH_SIDES = 2;
+
     private static final int GOOD_BARS = 5;
     private static final int FAIR_BARS = 3;
     private static final int POOR_BARS = 1;
+
     private static final int GOOD_COLOR = 0x48C848FF;
     private static final int FAIR_COLOR = 0xE8C040FF;
     private static final int POOR_COLOR = 0xE04848FF;
@@ -96,7 +100,7 @@ public final class TableBox extends Widget {
     }
 
     /**
-     * Selects a row and scrolls it into view.
+     * Sets the selected row and scrolls it into view.
      *
      * @param selection the row index, or {@link #NO_SELECTION}; an index that is not a row's clears the selection
      */
@@ -147,16 +151,6 @@ public final class TableBox extends Widget {
     }
 
     /**
-     * Activates the widget: a table reports no activation, so Enter reaches the layer's default widget.
-     *
-     * @return {@code false} always
-     */
-    @Override
-    public boolean activate() {
-        return false;
-    }
-
-    /**
      * Called when the press of the widget is released, on the widget or elsewhere: the press selected already, so a release on the table reports
      * the change.
      *
@@ -168,6 +162,16 @@ public final class TableBox extends Widget {
     @Override
     protected boolean onReleased(float x, float y, boolean inside) {
         return this.rows.getSelection() != NO_SELECTION;
+    }
+
+    /**
+     * Activates the widget: a table reports no activation, so Enter reaches the layer's default widget.
+     *
+     * @return {@code false} always
+     */
+    @Override
+    public boolean activate() {
+        return false;
     }
 
     /**

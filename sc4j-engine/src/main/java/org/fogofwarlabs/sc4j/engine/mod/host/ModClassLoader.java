@@ -29,8 +29,7 @@ import java.util.List;
  * replace them. A resource comes from the mod jar first, then from the required mods, then from the parent, so a mod can overlay a required
  * mod's resources.
  * <p>
- * The class loader isolates mods from the engine's own types; it is not a security boundary. Mods are code the user
- * installed.
+ * The class loader isolates mods from the engine's own types; it is not a security boundary. Mods are code the user installed.
  */
 final class ModClassLoader extends URLClassLoader {
     /**
@@ -56,7 +55,9 @@ final class ModClassLoader extends URLClassLoader {
         List<String> packages = new ArrayList<>(PLATFORM_PACKAGES);
 
         packages.addAll(readModApiPackages());
+
         PROTECTED_PACKAGES = List.copyOf(packages);
+
         registerAsParallelCapable();
     }
 

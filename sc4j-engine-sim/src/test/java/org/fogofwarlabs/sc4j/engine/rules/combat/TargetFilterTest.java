@@ -33,6 +33,7 @@ final class TargetFilterTest {
     private final @NotNull UnitType tank;
     private final @NotNull UnitType jet;
     private final @NotNull UnitType wall;
+
     private final @NotNull ContentDefinition definition;
     private final @NotNull TypeTable<UnitType> units;
 

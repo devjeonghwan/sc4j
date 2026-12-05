@@ -59,6 +59,7 @@ final class PoolCapacityListenerTest {
     private static final int GROWN_CAPACITY = 12;
     private static final int REQUESTED_CAPACITY = 20;
     private static final int LARGEST_CAPACITY = 64;
+
     private static final int MAP_TILES = 16;
     private static final int TILE_SIZE = SkirmishScenario.TILE_SIZE;
     private static final int ROW_Y = 4 * TILE_SIZE;
@@ -69,6 +70,7 @@ final class PoolCapacityListenerTest {
     private static final int CLUSTER_Y = 12 * TILE_SIZE;
     private static final int ADDED_DUMMIES = 6;
     private static final int CLUSTER_REACH = 2 * TILE_SIZE;
+
     private static final int HIT_POINTS = 100;
     private static final int DAMAGE = 40;
     private static final int SPLASH_RADIUS = 30;
@@ -162,6 +164,7 @@ final class PoolCapacityListenerTest {
 
         cluster.add(this.spawn(game, 1, this.dummy, CLUSTER_X, CLUSTER_Y).getIndex());
         cluster.add(this.spawn(game, 1, this.dummy, CLUSTER_X + 1, CLUSTER_Y).getIndex());
+
         simulation.tick();
 
         long smallHash = game.computeStateHash();
@@ -178,6 +181,7 @@ final class PoolCapacityListenerTest {
 
         game.getSystem(VisibilitySystem.KEY).setCloaked(units.get(towerIndex), true);
         simulation.tick();
+
         this.assertSystemsHoldGrownSlots(game, walker.getIndex(), towerIndex, cluster);
 
         long grownHash = game.computeStateHash();

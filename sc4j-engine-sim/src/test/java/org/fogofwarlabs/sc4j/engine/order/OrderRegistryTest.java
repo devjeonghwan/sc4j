@@ -16,15 +16,15 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-
 /**
  * Tests that an {@link OrderRegistry} holds one behavior per order type of its list and that a unit type keeps an idle order per controller kind.
  */
 final class OrderRegistryTest {
     private static final int PLAYER_COUNT = 1;
 
-    private static final @NotNull OrderBehavior<OrderContext> WALK = (context, unit) -> unit.setPosition(unit.getPositionX() + 1,
-                                                                                                               unit.getPositionY());
+    private static final @NotNull OrderBehavior<OrderContext> WALK = (context, unit) -> {
+        unit.setPosition(unit.getPositionX() + 1, unit.getPositionY());
+    };
     private static final @NotNull OrderBehavior<OrderContext> HOLD = (context, unit) -> {
     };
 
@@ -39,7 +39,6 @@ final class OrderRegistryTest {
 
         return registry;
     }
-
 
     private final @NotNull OrderType move;
     private final @NotNull OrderType stop;

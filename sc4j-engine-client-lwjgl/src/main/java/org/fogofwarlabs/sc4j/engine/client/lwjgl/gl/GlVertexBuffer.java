@@ -22,6 +22,7 @@ final class GlVertexBuffer implements VertexBuffer {
     private final int buffer;
 
     private int capacity;
+
     private boolean closed;
 
     /**
@@ -39,7 +40,8 @@ final class GlVertexBuffer implements VertexBuffer {
         this.buffer      = glGenBuffers();
 
         this.capacity = 0;
-        this.closed   = false;
+
+        this.closed = false;
 
         int stride = layout.getStride() * Float.BYTES;
 
@@ -73,7 +75,8 @@ final class GlVertexBuffer implements VertexBuffer {
 
 
     /**
-     * Gives the buffer new storage for a number of vertices with undefined contents.
+     * Gives the buffer new storage for a number of vertices with undefined contents, for example to start a new round of a ring of batches
+     * without waiting for draws that still read the old storage.
      *
      * @param vertexCount the number of vertices
      * @throws IllegalArgumentException if the count is negative
@@ -167,6 +170,7 @@ final class GlVertexBuffer implements VertexBuffer {
         }
 
         this.closed = true;
+
         glDeleteBuffers(this.buffer);
         glDeleteVertexArrays(this.vertexArray);
     }

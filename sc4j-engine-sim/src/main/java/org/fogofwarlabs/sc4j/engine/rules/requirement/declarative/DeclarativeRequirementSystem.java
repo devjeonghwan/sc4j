@@ -49,7 +49,8 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
     }
 
     /**
-     * Resolves the game content and the declared requirements by type index.
+     * Resolves what this system uses from the game: the game content and the declared requirements by type index. Called once, after every
+     * system exists.
      *
      * @param game the game
      * @throws IllegalArgumentException if a requirement names a type that is not registered
@@ -85,8 +86,8 @@ public final class DeclarativeRequirementSystem implements RequirementSystem {
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public <T extends ContentType> @NotNull RequirementResult check(@NotNull RequirementAction<T> action, @NotNull T type, @NotNull Player player,
-                                                                    @Nullable Unit actor) {
+    public <T extends ContentType> @NotNull RequirementResult check(@NotNull RequirementAction<T> action, @NotNull T type,
+                                                                    @NotNull Player player, @Nullable Unit actor) {
         ContentDefinition content = this.definition;
         RequirementContext checkContext = this.context;
 

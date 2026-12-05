@@ -25,6 +25,7 @@ public final class StartDataKey<T> {
         return new StartDataKey<>(name, type);
     }
 
+
     private final @NotNull String name;
     private final @NotNull Class<T> type;
 

@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +34,7 @@ public final class FogLayer implements WorldLayer {
 
     private final @NotNull Canvas canvas;
     private final @NotNull GameView view;
+
     private final int unexploredColor;
     private final int fogColor;
 
@@ -60,8 +60,9 @@ public final class FogLayer implements WorldLayer {
      * @param fogColor        the colour of explored tiles out of sight, packed {@code 0xRRGGBBAA}
      */
     public FogLayer(@NotNull Canvas canvas, @NotNull GameView view, int unexploredColor, int fogColor) {
-        this.canvas          = canvas;
-        this.view            = view;
+        this.canvas = canvas;
+        this.view   = view;
+
         this.unexploredColor = unexploredColor;
         this.fogColor        = fogColor;
 

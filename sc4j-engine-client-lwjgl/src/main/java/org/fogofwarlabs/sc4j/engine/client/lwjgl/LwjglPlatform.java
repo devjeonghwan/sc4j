@@ -115,8 +115,9 @@ public final class LwjglPlatform implements ClientPlatform {
     public LwjglPlatform(@NotNull VideoDecoder videoDecoder, int contextMajorVersion, int contextMinorVersion) {
         if (contextMinorVersion < 0 || contextMajorVersion < DEFAULT_CONTEXT_MAJOR_VERSION ||
             contextMajorVersion == DEFAULT_CONTEXT_MAJOR_VERSION && contextMinorVersion < DEFAULT_CONTEXT_MINOR_VERSION) {
-            throw Exceptions.newIllegalArgumentException("The OpenGL context version {0}.{1} is below {2}.{3}.", contextMajorVersion,
-                                                         contextMinorVersion, DEFAULT_CONTEXT_MAJOR_VERSION, DEFAULT_CONTEXT_MINOR_VERSION);
+            throw Exceptions.newIllegalArgumentException("The OpenGL context version {0}.{1} is below {2}.{3}.",
+                                                         contextMajorVersion, contextMinorVersion,
+                                                         DEFAULT_CONTEXT_MAJOR_VERSION, DEFAULT_CONTEXT_MINOR_VERSION);
         }
 
         this.videoDecoder        = videoDecoder;

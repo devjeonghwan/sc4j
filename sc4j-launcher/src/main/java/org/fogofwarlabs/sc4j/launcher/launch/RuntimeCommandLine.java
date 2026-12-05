@@ -108,6 +108,7 @@ public final class RuntimeCommandLine {
                         .setTranslationDevice(translationPreset != null && translationDevice != TranslationDevice.AUTOMATIC
                                               ? translationDevice.name().toLowerCase(Locale.ROOT)
                                               : null);
+
         arguments.addAll(runtimeArguments.build().toArguments());
 
         Map<String, String> environment = launcherLink == null ? Map.of()

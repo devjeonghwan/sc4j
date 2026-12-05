@@ -80,8 +80,7 @@ final class StandardCombatView implements CombatView {
     }
 
     /**
-     * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
-     * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}).
+     * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order ({@link DamageLayer}).
      *
      * @return the number of damage layers
      */

@@ -42,6 +42,7 @@ public final class CommunityScenario {
     private final @NotNull SimulatedNetwork network;
     private final @NotNull ClientConfiguration clientConfiguration;
     private final @NotNull ParticipantIdentity identity;
+
     private final @NotNull List<@NotNull SimulatedPeer> peers;
     private final @NotNull List<@NotNull SimulatedClient> clients;
 
@@ -60,8 +61,9 @@ public final class CommunityScenario {
         this.network             = new SimulatedNetwork(seed, REGIONS, lossRate);
         this.clientConfiguration = new ClientConfiguration.Builder().setStampDifficulty(STAMP_DIFFICULTY).build();
         this.identity            = ClientScenario.createParticipant(MOD_VERSION);
-        this.peers               = new ArrayList<>();
-        this.clients             = new ArrayList<>();
+
+        this.peers   = new ArrayList<>();
+        this.clients = new ArrayList<>();
 
         List<InetSocketAddress> seeds = new ArrayList<>();
 

@@ -48,8 +48,8 @@ final class UnixInstallationRecordsTest {
 
         UnixInstallationRecords records = UnixInstallationRecords.ofLinux(home, null, home.resolve("custom-prefix"));
 
-        Assertions.assertEquals(List.of(custom, defaultPrefix, defaultPrefix64, steamFirst, steamSecond, flatpakSteam, lutris, bottles,
-                                        flatpakBottles),
+        Assertions.assertEquals(List.of(custom, defaultPrefix, defaultPrefix64, steamFirst, steamSecond, flatpakSteam,
+                                        lutris, bottles, flatpakBottles),
                                 records.getProgramDirectories());
         Assertions.assertEquals(List.of(), records.findUninstallLocations("Example Game"));
     }

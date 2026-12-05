@@ -162,8 +162,6 @@ public final class ModalDialog {
      * @param height the height
      */
     public ModalDialog(@NotNull String title, @NotNull Width width, @NotNull Height height) {
-        VBox panel;
-
         this.body         = PanelUtils.createPanelBody();
         this.message      = LabelUtils.createParagraph("", "field-message");
         this.progressText = LabelUtils.createLabel("", "text-caption");
@@ -178,7 +176,8 @@ public final class ModalDialog {
         setShown(this.progressRow, false);
         this.footer.setAlignment(Pos.CENTER_RIGHT);
 
-        panel = PanelUtils.createPanelWithFooter(title, this.body, this.footer);
+        VBox panel = PanelUtils.createPanelWithFooter(title, this.body, this.footer);
+
         panel.setPrefWidth(width.getWidth());
         panel.setMaxWidth(width.getWidth());
         panel.setMaxHeight(height == Height.TALL ? Double.MAX_VALUE : Region.USE_PREF_SIZE);

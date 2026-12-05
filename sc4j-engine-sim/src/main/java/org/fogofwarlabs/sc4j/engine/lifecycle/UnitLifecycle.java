@@ -21,13 +21,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Carries out the life of the units of a game: spawning ({@link #spawn}), construction ({@link #beginConstruction}), completion
- * ({@link #complete}) and the return of a complete unit to construction ({@link #restartConstruction}), removal ({@link #remove}) with an optional
- * dying time, owner changes ({@link #transfer}) and type changes ({@link #setType}). It is the only way a unit enters or leaves the game or changes
- * owner, type or lifecycle state ({@link Unit#setOwner},
- * {@link Unit#setType}, {@link Unit#setLifecycleState} and {@link Unit#setReleaseTime} are internal), so every system that keeps per-unit state
- * stays consistent. The game creates one and keeps it ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not
- * replaceable.
+ * Carries out the life of the units of a game: spawning ({@link #spawn}), construction ({@link #beginConstruction}), completion ({@link #complete})
+ * and the return of a complete unit to construction ({@link #restartConstruction}), removal ({@link #remove}) with an optional dying time, owner
+ * changes ({@link #transfer}) and type changes ({@link #setType}). It is the only way a unit enters or leaves the game or changes owner, type or
+ * lifecycle state ({@link Unit#setOwner}, {@link Unit#setType}, {@link Unit#setLifecycleState} and {@link Unit#setReleaseTime} are internal), so
+ * every system that keeps per-unit state stays consistent. The game creates one and keeps it
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitLifecycle()}); it is not replaceable.
  * <p>
  * A unit that dies may stay a while to play its death: the {@link UnitProperties#DYING_TIME} of its type, or the dying time of the removal. It
  * leaves the game at once (every listener hears {@link UnitLifecycleListener#onRemoved}) and becomes {@link UnitLifecycleState#DYING} with its
@@ -71,8 +70,8 @@ public final class UnitLifecycle {
     /**
      * Creates a {@link UnitLifecycle} instance for a game. The game creates its unit lifecycle when it is created.
      *
-     * @param units     the allocator of the unit pool of the game
-     * @param content   the content of the game, whose player table of the unit types holds the unit counts
+     * @param units         the allocator of the unit pool of the game
+     * @param content       the content of the game, whose player table of the unit types holds the unit counts
      * @param clock         the clock of the game, whose game time the release times count in
      * @param countingUnits whether the lifecycle keeps the unit counts of the players, as the first listener
      * @param listeners     the systems of the game that implement {@link UnitLifecycleListener}, in system registration order
@@ -98,8 +97,7 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Spawns a unit of a type for a player exactly at a position ({@link #spawn(Player, UnitType, int, int, UnitPlacement)} without
-     * placement).
+     * Spawns a unit of a type for a player exactly at a position ({@link #spawn(Player, UnitType, int, int, UnitPlacement)} without placement).
      *
      * @param owner the owner
      * @param type  the unit type, registered in the game's content
@@ -193,8 +191,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Begins the construction of a spawned unit: it becomes {@link UnitLifecycleState#UNDER_CONSTRUCTION} until it is completed
-     * ({@link #complete}). No listener is called.
+     * Begins the construction of a spawned unit: it becomes {@link UnitLifecycleState#UNDER_CONSTRUCTION} until it is completed ({@link #complete}).
+     * No listener is called.
      *
      * @param unit the spawned unit
      * @throws IllegalStateException if the unit is not {@link UnitLifecycleState#SPAWNED}
@@ -304,9 +302,8 @@ public final class UnitLifecycle {
     }
 
     /**
-     * Ends the dying of a unit before its release time, for example when its death animation ended: it becomes
-     * {@link UnitLifecycleState#REMOVED} without owner and its slot is freed ({@link EntityAllocator#release}). No listener is called; they heard the
-     * removal when the unit died.
+     * Ends the dying of a unit before its release time, for example when its death animation ended: it becomes {@link UnitLifecycleState#REMOVED}
+     * without owner and its slot is freed ({@link EntityAllocator#release}). No listener is called; they heard the removal when the unit died.
      *
      * @param unit the dying unit
      * @throws IllegalStateException if the unit is not {@link UnitLifecycleState#DYING}

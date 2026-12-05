@@ -55,7 +55,8 @@ final class ReleaseCheckTest {
             ReleaseException exception;
 
             server.addRelease(REPOSITORY, "latest", Map.of());
-            exception = Assertions.assertThrows(ReleaseException.class, () -> ReleaseCheck.read(client, requireRepository(), SemanticVersion.parseTag(RUNNING)));
+            exception = Assertions.assertThrows(ReleaseException.class,
+                                                () -> ReleaseCheck.read(client, requireRepository(), SemanticVersion.parseTag(RUNNING)));
 
             Assertions.assertEquals(ReleaseProblem.INVALID_RESPONSE, exception.getProblem());
         }
@@ -66,7 +67,8 @@ final class ReleaseCheckTest {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             ReleaseClient client = new ReleaseClient(server.getApi());
             SemanticVersion running = SemanticVersion.parseTag(RUNNING);
-            ReleaseException exception = Assertions.assertThrows(ReleaseException.class, () -> ReleaseCheck.read(client, requireRepository(), running));
+            ReleaseException exception = Assertions.assertThrows(ReleaseException.class,
+                                                                 () -> ReleaseCheck.read(client, requireRepository(), running));
 
             Assertions.assertEquals(ReleaseProblem.NOT_FOUND, exception.getProblem());
         }

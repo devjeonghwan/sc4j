@@ -28,6 +28,7 @@ public class ComboBox extends TextWidget {
     public static final @NotNull StyleKey<WidgetSkin<ComboBox>> SKIN = StyleKey.of("combo-box-skin", new PlainSkin());
 
     private static final float TEXT_INSET = 3;
+
     /**
      * The half width of the drop-down arrow as a share of the box's height, the room the arrow takes in arrow half widths, and its line
      * thickness.
@@ -64,13 +65,16 @@ public class ComboBox extends TextWidget {
             int color = box.getTextColor(theme);
 
             FieldSkinUtils.drawBackground(canvas, theme, x, y, width, height);
+
             canvas.setClip((int) (x + inset), (int) y, (int) textWidth, (int) height);
             box.drawText(canvas, theme, text, x + inset, y, textWidth, height, color);
             canvas.setClip(0, 0, -1, -1);
+
             canvas.drawLine(arrowCenterX - arrowSize, arrowCenterY - arrowSize / HALF, arrowCenterX, arrowCenterY + arrowSize / HALF,
                             ARROW_THICKNESS, color);
             canvas.drawLine(arrowCenterX, arrowCenterY + arrowSize / HALF, arrowCenterX + arrowSize, arrowCenterY - arrowSize / HALF,
                             ARROW_THICKNESS, color);
+
             FieldSkinUtils.drawOutline(canvas, theme, x, y, width, height, box.isFocused());
         }
 
@@ -156,7 +160,7 @@ public class ComboBox extends TextWidget {
     }
 
     /**
-     * Selects an entry.
+     * Sets the selected entry.
      *
      * @param selection the entry index, or {@link #NO_SELECTION}; an index that is not an entry's clears the selection
      */

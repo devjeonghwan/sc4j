@@ -28,10 +28,10 @@ public interface PlatformExtras {
     }
 
     /**
-     * Finds the operating system's millisecond tick counter, for a client whose timing follows the host's own tick count.
+     * Finds the operating system's millisecond tick counter, for a client whose timing follows the host's own tick count. Without one a client
+     * may count on a {@link org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock} instead.
      *
-     * @return the tick clock, or {@code null} if the platform reads no tick count; a client may count on a
-     *         {@link org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock} instead
+     * @return the tick clock, or {@code null} if the platform reads no tick count
      */
     default @Nullable HostTickClock findTickClock() {
         return null;

@@ -54,9 +54,11 @@ final class LocalInputStamper {
     private final @NotNull DelayContext context;
 
     private final byte @NotNull [] emptyInput;
+
     private @Nullable CommandTurn @NotNull [] sentInputs;
     private int released;
     private int sent;
+
     private int stampedTick;
     private @NotNull DelayChoice choice;
 
@@ -82,10 +84,12 @@ final class LocalInputStamper {
         this.policy    = policy;
         this.context   = context;
 
-        this.emptyInput  = new CommandTurnWriter(null).takeTurn();
-        this.sentInputs  = new CommandTurn[INITIAL_CAPACITY];
-        this.released    = 0;
-        this.sent        = 0;
+        this.emptyInput = new CommandTurnWriter(null).takeTurn();
+
+        this.sentInputs = new CommandTurn[INITIAL_CAPACITY];
+        this.released   = 0;
+        this.sent       = 0;
+
         this.stampedTick = -1;
         this.choice      = context.getCurrent();
     }

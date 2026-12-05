@@ -3,10 +3,9 @@ package org.fogofwarlabs.sc4j.engine.client.ui.model;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the value of a scroll bar or a slider between a minimum and a maximum and the press that holds one of its parts
- * ({@link ScrollPart}): the step parts move the value by one, the track before and after the thumb by a page, and a drag of the thumb
- * maps the pointer onto the value. A control draws the bar in its own look and gives the model its lengths in whole pixels; the model
- * holds no look.
+ * Holds the value of a scroll bar or a slider between a minimum and a maximum and the press that holds one of its parts ({@link ScrollPart}): the
+ * step parts move the value by one, the track before and after the thumb by a page, and a drag of the thumb maps the pointer onto the value. A
+ * control draws the bar in its own look and gives the model its lengths in whole pixels; the model holds no look.
  * <p>
  * A press steps at once. While the part stays held, {@link #repeat} (one tick of the owner's timer) steps again: a step part after
  * {@value #STEP_REPEAT_TICKS} tick, the track after {@value #PAGE_REPEAT_TICKS} ticks, and only while the pointer is over the held part

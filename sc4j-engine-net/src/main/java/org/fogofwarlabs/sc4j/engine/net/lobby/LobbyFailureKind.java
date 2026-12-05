@@ -38,7 +38,6 @@ public enum LobbyFailureKind implements TranslatedText {
      */
     static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.net.lobby.lobby",
                                                                 LobbyFailureKind.class.getClassLoader());
-
     private static final @NotNull String KEY_PREFIX = "net.lobby_failure.";
 
     private final @NotNull String translationKey;
@@ -48,8 +47,7 @@ public enum LobbyFailureKind implements TranslatedText {
     }
 
     /**
-     * @return the key of the kind's text in the lobby catalog, {@code net.lobby_failure.} and the lowercase name; the text of
-     *         {@link #MEMBER_UNREACHABLE} takes the member's name as its {@code {0}}
+     * @return the key of the kind's text in the lobby catalog, {@code net.lobby_failure.} and the lowercase name; the text of {@link #MEMBER_UNREACHABLE} takes the member's name as its {@code {0}}
      */
     @Override
     public @NotNull String getTranslationKey() {

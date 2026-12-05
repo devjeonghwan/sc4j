@@ -187,8 +187,8 @@ public final class PlayerActions {
      * @param queued    whether the order would be appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the order would be given, else why not
      */
-    public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
-                                             @NotNull OrderTarget target, boolean queued) {
+    public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit,
+                                             @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         return unit.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
                                                       : this.orders.checkOrder(request.getPreview(), unit, orderType, target, queued);
     }
@@ -286,11 +286,10 @@ public final class PlayerActions {
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if the unit's
-     *         order queue is full, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if the unit's order queue is full, else why not
      */
-    public @NotNull ActionVerdict issueOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
-                                             @NotNull OrderTarget target, boolean queued) {
+    public @NotNull ActionVerdict issueOrder(@NotNull ActionRequest request, @NotNull Unit unit,
+                                             @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         return unit.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.orders.issue(request, unit, orderType, target, queued);
     }
 
@@ -304,8 +303,7 @@ public final class PlayerActions {
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after each unit's orders instead of replacing them
      * @param verdicts  receives the order and the verdict of each unit, cleared first
-     * @return {@link ActionVerdict#ALLOWED} if a unit took the order (or would take it, for a preview), else the verdict of the first unit, or
-     *         {@link ActionVerdict#UNSUPPORTED} for an empty group
+     * @return {@link ActionVerdict#ALLOWED} if a unit took the order (or would take it, for a preview), else the verdict of the first unit, or {@link ActionVerdict#UNSUPPORTED} for an empty group
      */
     public @NotNull ActionVerdict issueGroupOrder(@NotNull ActionRequest request, @NotNull List<? extends Unit> units,
                                                   @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued,
@@ -324,8 +322,7 @@ public final class PlayerActions {
      * @param queued    whether the order is appended after each unit's orders instead of replacing them
      * @param resolver  chooses the order each unit takes for the request
      * @param verdicts  receives the order and the verdict of each unit, cleared first
-     * @return {@link ActionVerdict#ALLOWED} if a unit took the order (or would take it, for a preview), else the verdict of the first unit, or
-     *         {@link ActionVerdict#UNSUPPORTED} for an empty group
+     * @return {@link ActionVerdict#ALLOWED} if a unit took the order (or would take it, for a preview), else the verdict of the first unit, or {@link ActionVerdict#UNSUPPORTED} for an empty group
      */
     public @NotNull ActionVerdict issueGroupOrder(@NotNull ActionRequest request, @NotNull List<? extends Unit> units,
                                                   @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued,
@@ -348,11 +345,9 @@ public final class PlayerActions {
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after each unit's orders instead of replacing them
      * @param resolver  chooses the order each unit takes for the request
-     * @param state     the state the game keeps for the group, which the resolver and the order system read from the group order
-     *                  ({@link GroupOrder#findState}), or {@code null} for none
+     * @param state     the state the game keeps for the group, which the resolver and the order system read from the group order ({@link GroupOrder#findState}), or {@code null} for none
      * @param verdicts  receives the order and the verdict of each unit, cleared first
-     * @return {@link ActionVerdict#ALLOWED} if a unit took the order (or would take it, for a preview), else the verdict of the first unit, or
-     *         {@link ActionVerdict#UNSUPPORTED} for an empty group
+     * @return {@link ActionVerdict#ALLOWED} if a unit took the order (or would take it, for a preview), else the verdict of the first unit, or {@link ActionVerdict#UNSUPPORTED} for an empty group
      */
     public @NotNull ActionVerdict issueGroupOrder(@NotNull ActionRequest request, @NotNull List<? extends Unit> units,
                                                   @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued,
@@ -393,11 +388,10 @@ public final class PlayerActions {
      * @param unit      the unit
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
-     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#UNSUPPORTED} for a request
-     *         a command carries, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#UNSUPPORTED} for a request a command carries, else why not
      */
-    public @NotNull ActionVerdict assignOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
-                                              @NotNull OrderTarget target) {
+    public @NotNull ActionVerdict assignOrder(@NotNull ActionRequest request, @NotNull Unit unit,
+                                              @NotNull OrderType orderType, @NotNull OrderTarget target) {
         return this.assignOrder(request, unit, orderType, target, false);
     }
 
@@ -413,11 +407,10 @@ public final class PlayerActions {
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
-     *         order is left, {@link ActionVerdict#UNSUPPORTED} for a request a command carries, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued order is left, {@link ActionVerdict#UNSUPPORTED} for a request a command carries, else why not
      */
-    public @NotNull ActionVerdict assignOrder(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType,
-                                              @NotNull OrderTarget target, boolean queued) {
+    public @NotNull ActionVerdict assignOrder(@NotNull ActionRequest request, @NotNull Unit unit,
+                                              @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         if (request.findCommand() != null) {
             return ActionVerdict.UNSUPPORTED;
         }
@@ -581,8 +574,7 @@ public final class PlayerActions {
      * before keeps its outcome.
      *
      * @param request the request of the action; a preview checks only whether the player is playing
-     * @return {@link ActionVerdict#ALLOWED} if the defeat was decided (or would be, for a preview), {@link ActionVerdict#INVALID_TARGET} if the
-     *         player was decided before
+     * @return {@link ActionVerdict#ALLOWED} if the defeat was decided (or would be, for a preview), {@link ActionVerdict#INVALID_TARGET} if the player was decided before
      */
     public @NotNull ActionVerdict surrender(@NotNull ActionRequest request) {
         Player player = request.getPlayer();

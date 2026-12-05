@@ -171,8 +171,8 @@ final class CombatWeapons implements WeaponFire {
         int typeIndex = this.tables.getTypeIndex(unit);
         int targetTypeIndex = this.tables.getTypeIndex(targetUnit);
 
-        if (typeIndex == TypeRegistry.NO_INDEX || targetTypeIndex == TypeRegistry.NO_INDEX || mountIndex < 0 ||
-            mountIndex >= this.tables.getMountCount(typeIndex)) {
+        if (typeIndex == TypeRegistry.NO_INDEX || targetTypeIndex == TypeRegistry.NO_INDEX ||
+            mountIndex < 0 || mountIndex >= this.tables.getMountCount(typeIndex)) {
             return false;
         }
 
@@ -180,8 +180,8 @@ final class CombatWeapons implements WeaponFire {
         TargetRelation relation = this.targeting.getRelation(unit, targetUnit);
 
         if (relation == null || !this.tables.isMountTarget(typeIndex, mountIndex, targetTypeIndex, relation) ||
-            !this.targeting.canAttack(unit, targetUnit) ||
-            !this.targeting.isInRange(unit, targetUnit, weapon) || this.getRemainingCooldown(unit, mountIndex) != 0) {
+            !this.targeting.canAttack(unit, targetUnit) || !this.targeting.isInRange(unit, targetUnit, weapon) ||
+            this.getRemainingCooldown(unit, mountIndex) != 0) {
             return false;
         }
 
@@ -259,8 +259,8 @@ final class CombatWeapons implements WeaponFire {
      * Collects the units other than the target that a splash around a point reaches, through the spatial index in its order: the units whose
      * bounds lie within the outer radius of the point and that the weapon's filter and the splash targets select.
      */
-    private @NotNull UnitList collectSplashUnits(int weaponIndex, @Nullable Unit attackerUnit, @Nullable Unit targetUnit, int x, int y,
-                                                 int outerRadius) {
+    private @NotNull UnitList collectSplashUnits(int weaponIndex, @Nullable Unit attackerUnit, @Nullable Unit targetUnit,
+                                                 int x, int y, int outerRadius) {
         this.splashWeaponIndex   = weaponIndex;
         this.splashAttacker      = attackerUnit;
         this.splashTarget        = targetUnit;
@@ -269,8 +269,8 @@ final class CombatWeapons implements WeaponFire {
         this.splashRadiusSquared = (long) outerRadius * outerRadius;
 
         try {
-            this.spatialIndex.findInRectangle(x - outerRadius, y - outerRadius, x + outerRadius, y + outerRadius, this.splashFilter,
-                                              this.splashUnits);
+            this.spatialIndex.findInRectangle(x - outerRadius, y - outerRadius, x + outerRadius, y + outerRadius,
+                                              this.splashFilter, this.splashUnits);
         } finally {
             this.splashAttacker = null;
             this.splashTarget   = null;

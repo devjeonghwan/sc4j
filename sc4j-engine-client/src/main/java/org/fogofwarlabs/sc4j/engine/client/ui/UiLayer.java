@@ -93,7 +93,7 @@ public class UiLayer extends Container {
     private @NotNull MoveRouting moveRouting;
 
     private final @NotNull LayerController controller;
-    private final @NotNull KeyRouter keys;
+    private final @NotNull KeyRouter keyRouter;
 
     private @NotNull Theme theme;
 
@@ -119,7 +119,7 @@ public class UiLayer extends Container {
         this.moveRouting          = MoveRouting.PRESS_HOLDER;
 
         this.controller = new LayerController(this);
-        this.keys       = new KeyRouter(this);
+        this.keyRouter  = new KeyRouter(this);
 
         this.theme = theme;
 
@@ -261,7 +261,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Moves the layer.
+     * Sets the position of the layer on the surface.
      *
      * @param left the left edge on the surface
      * @param top  the top edge on the surface
@@ -318,21 +318,22 @@ public class UiLayer extends Container {
      * @return the focused widget, or {@code null}
      */
     public final @Nullable Widget getFocused() {
-        return this.keys.getFocused();
+        return this.keyRouter.getFocused();
     }
 
     /**
-     * Moves the focus.
+     * Sets the focused widget.
      *
      * @param widget the widget that takes the focus, or {@code null} to clear it; a widget that does not take the focus clears it too
      */
     public final void setFocused(@Nullable Widget widget) {
-        this.keys.setFocused(widget);
+        this.keyRouter.setFocused(widget);
     }
 
     /**
-     * @return the modifier mask ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyModifier#getMask()} bits) of the input event the layer
-     *         handles, for a widget that acts on modifiers; {@code 0} outside input handling
+     * Returns the modifier mask of the input event the layer handles, for a widget that acts on modifiers.
+     *
+     * @return the modifier mask ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyModifier#getMask()} bits), {@code 0} outside input handling
      */
     public final int getModifiers() {
         return this.modifiers;
@@ -418,8 +419,7 @@ public class UiLayer extends Container {
      * @param widget      a widget of this layer
      * @param replacement the new widget: in no container, without children, a container if the replaced widget has children
      * @return the replacement, now a widget of this layer
-     * @throws IllegalArgumentException if the widget is not one of this layer's, or the replacement is in a container, has children, or cannot
-     *                                  take the replaced widget's children
+     * @throws IllegalArgumentException if the widget is not one of this layer's, or the replacement is in a container, has children, or cannot take the replaced widget's children
      */
     public final <T extends Widget> @NotNull T replaceWidget(@NotNull Widget widget, @NotNull T replacement) {
         Container parent = widget.getParent();
@@ -437,7 +437,7 @@ public class UiLayer extends Container {
 
         boolean wasHovered = this.hovered == widget;
         boolean wasPressed = this.pressed == widget;
-        boolean wasFocused = this.keys.getFocused() == widget;
+        boolean wasFocused = this.keyRouter.getFocused() == widget;
 
         this.dropState(widget);
 
@@ -494,7 +494,7 @@ public class UiLayer extends Container {
             this.cancelPress();
         }
 
-        Widget currentFocused = this.keys.getFocused();
+        Widget currentFocused = this.keyRouter.getFocused();
 
         if (currentFocused != null && isWithin(currentFocused, widget)) {
             this.setFocused(null);
@@ -693,7 +693,7 @@ public class UiLayer extends Container {
      * @return {@code true} if the layer used the key, {@code false} otherwise
      */
     public boolean handleKey(@NotNull UiKey key) {
-        return this.keys.handleKey(key);
+        return this.keyRouter.handleKey(key);
     }
 
     /**
@@ -703,7 +703,7 @@ public class UiLayer extends Container {
      * @return {@code true} if the layer takes text, {@code false} otherwise
      */
     public boolean isTakingText() {
-        return this.keys.isTakingText();
+        return this.keyRouter.isTakingText();
     }
 
     /**
@@ -712,7 +712,7 @@ public class UiLayer extends Container {
      * @return {@code true} if a widget took the focus, {@code false} if none takes it
      */
     public final boolean focusNext() {
-        return this.keys.focusNext();
+        return this.keyRouter.focusNext();
     }
 
     /**
@@ -723,7 +723,7 @@ public class UiLayer extends Container {
      * @return {@code true} if the layer used the character, {@code false} otherwise
      */
     public boolean handleCharacter(int codePoint) {
-        return this.keys.handleCharacter(codePoint);
+        return this.keyRouter.handleCharacter(codePoint);
     }
 
     /**
@@ -733,7 +733,7 @@ public class UiLayer extends Container {
      * @return {@code true} if the layer used the event, {@code false} otherwise
      */
     public boolean handleComposition(@NotNull InputEvent event) {
-        return this.keys.handleComposition(event);
+        return this.keyRouter.handleComposition(event);
     }
 
     /**
@@ -744,7 +744,7 @@ public class UiLayer extends Container {
      */
     public boolean handleWheel(int steps) {
         Widget currentHovered = this.hovered;
-        Widget currentFocused = this.keys.getFocused();
+        Widget currentFocused = this.keyRouter.getFocused();
 
         if (currentHovered != null && currentHovered.handleWheel(steps)) {
             return true;

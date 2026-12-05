@@ -42,10 +42,10 @@ public final class SessionRules {
                                                                                   DEFAULT_MAXIMUM_ROLLBACK_TICKS, DEFAULT_HASH_INTERVAL);
 
     /**
-     * Returns the rules of a turn-based game.
+     * Creates a {@link SessionRules} instance of a turn-based game.
      *
      * @param schedule the turn timing
-     * @return the rules
+     * @return the created {@link SessionRules} instance
      */
     public static @NotNull SessionRules turnBased(@NotNull TurnSchedule schedule) {
         return new SessionRules(SessionKind.TURN_BASED, schedule, schedule.getLatencyTurns() * schedule.getTicksPerTurn(),
@@ -53,20 +53,22 @@ public final class SessionRules {
     }
 
     /**
-     * Returns the rules of a tick-stamped game.
+     * Creates a {@link SessionRules} instance of a tick-stamped game.
      *
      * @param maximumDelay         the longest input delay a machine may choose, in ticks, {@code 0} or more
      * @param allowedModes         the input modes a machine may use, at least one; copied
      * @param maximumRollbackTicks the most ticks a machine runs ahead of its confirmed ticks, at least {@code 1}
      * @param hashInterval         the ticks between two state hashes of the desync check, at least {@code 1}
-     * @return the rules
+     * @return the created {@link SessionRules} instance
      * @throws IllegalArgumentException if a value is out of its range or no mode is allowed
      */
     public static @NotNull SessionRules tickStamped(int maximumDelay, @NotNull Set<@NotNull InputMode> allowedModes, int maximumRollbackTicks,
                                                     int hashInterval) {
         if (maximumDelay < 0 || allowedModes.isEmpty() || maximumRollbackTicks < 1 || hashInterval < 1) {
-            throw Exceptions.newIllegalArgumentException("Invalid session rules: delay up to {0}, modes {1}, {2} ticks ahead, a hash every {3} ticks.",
-                                                         maximumDelay, allowedModes, maximumRollbackTicks, hashInterval);
+            throw Exceptions.newIllegalArgumentException(
+                    "Invalid session rules: delay up to {0}, modes {1}, {2} ticks ahead, a hash every {3} ticks.",
+                    maximumDelay, allowedModes, maximumRollbackTicks, hashInterval
+            );
         }
 
         return new SessionRules(SessionKind.TICK_STAMPED, null, maximumDelay, EnumSet.copyOf(allowedModes), maximumRollbackTicks, hashInterval);
@@ -155,7 +157,7 @@ public final class SessionRules {
      */
     @Override
     public @NotNull String toString() {
-        return "SessionRules[" + this.kind + ", delay up to " + this.maximumDelay + ", modes " + this.allowedModes + ", " + this.maximumRollbackTicks +
-               " ticks ahead, " + this.hashSchedule + "]";
+        return "SessionRules[" + this.kind + ", delay up to " + this.maximumDelay + ", modes " + this.allowedModes + ", " +
+               this.maximumRollbackTicks + " ticks ahead, " + this.hashSchedule + "]";
     }
 }

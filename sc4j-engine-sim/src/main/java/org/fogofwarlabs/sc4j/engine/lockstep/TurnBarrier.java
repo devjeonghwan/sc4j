@@ -40,6 +40,7 @@ public final class TurnBarrier {
     private final @NotNull List<@NotNull LockstepPeer> awaited;
     private final @NotNull List<@NotNull PeerDeparture> departures;
     private int received;
+
     private boolean localDropped;
     private @Nullable PeerDeparture localDeparture;
 
@@ -55,8 +56,8 @@ public final class TurnBarrier {
      * @param messenger    the carrier of the drop reports and relays
      * @throws IllegalArgumentException if the peers break these rules
      */
-    public TurnBarrier(@NotNull List<@NotNull LockstepPeer> peers, @NotNull LockstepPeer localPeer, @NotNull WaitingPeers waiting, long resendMillis,
-                       @NotNull DropMessenger messenger) {
+    public TurnBarrier(@NotNull List<@NotNull LockstepPeer> peers, @NotNull LockstepPeer localPeer,
+                       @NotNull WaitingPeers waiting, long resendMillis, @NotNull DropMessenger messenger) {
         BarrierPeer[] created = new BarrierPeer[peers.size()];
         int local = -1;
 
@@ -86,10 +87,11 @@ public final class TurnBarrier {
         this.waiting    = waiting;
         this.agreement  = new DropAgreement(created, local, resendMillis, messenger);
 
-        this.turns          = new ArrayList<>(created.length);
-        this.awaited        = new ArrayList<>(created.length);
-        this.departures     = new ArrayList<>();
-        this.received       = 0;
+        this.turns      = new ArrayList<>(created.length);
+        this.awaited    = new ArrayList<>(created.length);
+        this.departures = new ArrayList<>();
+        this.received   = 0;
+
         this.localDropped   = false;
         this.localDeparture = null;
     }
@@ -314,8 +316,8 @@ public final class TurnBarrier {
         BarrierPeer from = this.members[sender];
         BarrierPeer target = this.members[dropped];
 
-        if (sender == this.localIndex || target == from || from.dropped || report.getHeldTurns() < 0 || report.getDropCount() < 0 ||
-            report.getLastTurns() < DropReport.NOT_AGREED) {
+        if (sender == this.localIndex || target == from || from.dropped ||
+            report.getHeldTurns() < 0 || report.getDropCount() < 0 || report.getLastTurns() < DropReport.NOT_AGREED) {
             return;
         }
 
@@ -334,7 +336,8 @@ public final class TurnBarrier {
         PeerDeparture departure = target.departure;
 
         // A departure notice that reached any remaining participant wins over a drop.
-        if (report.getKind() == DepartureKind.LEFT && departure != null && departure.getKind() == DepartureKind.DROPPED && !target.departureReported) {
+        if (report.getKind() == DepartureKind.LEFT &&
+            departure != null && departure.getKind() == DepartureKind.DROPPED && !target.departureReported) {
             target.departure = new PeerDeparture(target.peer, DepartureKind.LEFT, report.getReason());
         }
 

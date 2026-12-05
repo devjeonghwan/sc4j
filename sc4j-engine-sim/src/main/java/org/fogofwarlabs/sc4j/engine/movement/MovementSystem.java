@@ -33,8 +33,7 @@ public interface MovementSystem extends GameSystem {
     @NotNull SystemKey<MovementSystem> KEY = SystemKey.of("movement", MovementSystem.class);
 
     /**
-     * @return the motion state of the units, with the direction resolution of this system, or {@code null} for a system that keeps its own
-     *         motion model and gives no engine motion state
+     * @return the motion state of the units, with this system's direction resolution, or {@code null} if the system keeps its own motion model
      */
     @Nullable MotionState getMotionState();
 

@@ -185,8 +185,7 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * @return the region that hosts the replay controls or the queue display, drawn in the theme's {@link HudStyles#QUEUE_PANEL} box while the
-     *         layout gives it room
+     * @return the region that hosts the replay controls or the queue display, in the theme's {@link HudStyles#QUEUE_PANEL} box while it has room
      */
     public final @NotNull Panel getQueueRegion() {
         return this.queueRegion;
@@ -468,7 +467,9 @@ public class HudLayer extends UiLayer {
     }
 
     /**
-     * Disposes resources: cancels the press a part holds ({@link #cancelPress}), then closes every part the HUD holds.
+     * Disposes resources.
+     * <p>
+     * Cancels the press a part holds ({@link #cancelPress}), then closes every part the HUD holds.
      */
     public void close() {
         IgnoreException.execute(

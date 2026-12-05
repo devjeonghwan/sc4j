@@ -150,9 +150,11 @@ public final class DecimalSetting extends SettingDefinition<Double> {
         if (!Double.isFinite(number)) {
             problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is not a finite number.", number);
         } else if (this.minimum != null && number < this.minimum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is below the minimum {1}.", number, this.minimum);
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+                                     "{0} is below the minimum {1}.", number, this.minimum);
         } else if (this.maximum != null && number > this.maximum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is above the maximum {1}.", number, this.maximum);
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+                                     "{0} is above the maximum {1}.", number, this.maximum);
         }
     }
 }

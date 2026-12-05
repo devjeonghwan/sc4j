@@ -41,10 +41,13 @@ import java.util.List;
  */
 final class PoolLayoutTest {
     private static final @NotNull SystemKey<NativeUnits> NATIVE_UNITS = SystemKey.of("native-units", NativeUnits.class);
+
     private static final int NO_LINK = -1;
     private static final @NotNull ColumnKey<IntColumn> NEXT_FREE = ColumnKey.ofInt("native-next-free", NO_LINK, ColumnReset.KEEP);
+
     private static final int UNIT_CAPACITY = 4;
     private static final int GROWN_CAPACITY = 2 * UNIT_CAPACITY;
+
     private static final int STEERED_SLOT = 3;
     private static final int DYING_TICKS = 5;
     private static final int CHAIN_LENGTH = 2;
@@ -381,8 +384,8 @@ final class PoolLayoutTest {
         lifecycle.transfer(unit, game.getPlayer(0));
 
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(0), this.soldier));
-        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, game.getPlayer(0),
-                                                                                        this.soldier));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND)
+                                       .get(PlayerProperties.COMPLETED_UNIT_COUNT, game.getPlayer(0), this.soldier));
     }
 
     @Test

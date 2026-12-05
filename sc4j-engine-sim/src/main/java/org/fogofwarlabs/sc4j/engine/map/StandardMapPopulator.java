@@ -32,8 +32,8 @@ public final class StandardMapPopulator implements MapPopulator {
     /**
      * Spawns a complete unit at the free position the placement finds near a point.
      */
-    private static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y,
-                                            @NotNull UnitPlacement placement) {
+    private static @Nullable Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type,
+                                            int x, int y, @NotNull UnitPlacement placement) {
         UnitLifecycle lifecycle = game.getUnitLifecycle();
         Unit unit = lifecycle.spawn(owner, type, x, y, placement);
 

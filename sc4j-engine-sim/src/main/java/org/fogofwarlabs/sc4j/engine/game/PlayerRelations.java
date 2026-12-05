@@ -30,6 +30,7 @@ public final class PlayerRelations implements StateHashContributor, SnapshotCont
      * The relations by ordinal.
      */
     private static final @NotNull PlayerRelation @NotNull [] RELATIONS = PlayerRelation.values();
+
     /**
      * The value of a pair in the vision array whose first player shares its vision with the second.
      */

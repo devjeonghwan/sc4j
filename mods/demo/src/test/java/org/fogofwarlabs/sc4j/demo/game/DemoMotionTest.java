@@ -36,10 +36,12 @@ final class DemoMotionTest {
     private static final int GROUP_SIZE = 24;
     private static final int GROUP_X = 1600;
     private static final int GROUP_Y = 1250;
+
     private static final int GATHER_X = 1450;
     private static final int GATHER_Y = 1150;
     private static final int SETTLE_TICKS = 500;
     private static final int STILL_TICKS = 200;
+
     private static final int SHORT_TARGET_X = 1700;
     private static final int SHORT_TARGET_Y = 1450;
     private static final int LONG_TARGET_X = 300;
@@ -49,6 +51,7 @@ final class DemoMotionTest {
     private static final int MAXIMUM_SEARCHES_PER_UNIT = 2;
     private static final int MAXIMUM_COST_RATIO = 4;
     private static final int WARM_UP_RUNS = 2;
+
     private static final int BASE_BUILDING_TICKS = 12000;
     private static final int SCATTERED_GROUP_SIZE = 40;
     private static final int SCATTER_LEFT = 150;
@@ -58,6 +61,7 @@ final class DemoMotionTest {
     private static final int SCATTER_STEP_Y = 104729;
     private static final int ATTACK_MOVE_TICKS = 300;
     private static final long MAXIMUM_ATTACK_MOVE_CELLS = 300000;
+
     private static final int FIGHT_X = 1000;
     private static final int FIGHT_Y = 900;
     private static final int ENEMY_OFFSET = 40;
@@ -133,12 +137,14 @@ final class DemoMotionTest {
             }
 
             Assertions.assertNotNull(enemyStart);
+
             List<Unit> units = new ArrayList<>();
 
             runTicks(game, BASE_BUILDING_TICKS);
 
             for (int index = 0; index < SCATTERED_GROUP_SIZE; index++) {
-                Unit unit = spawnUnit(game, game.getPlayer(0), content.requireUnitType(index % 3 == 2 ? "longeye" : "pikeward"), SCATTER_LEFT + index * SCATTER_STEP_X % SCATTER_SIZE, SCATTER_TOP + index * SCATTER_STEP_Y % SCATTER_SIZE);
+                Unit unit = spawnUnit(game, game.getPlayer(0), content.requireUnitType(index % 3 == 2 ? "longeye" : "pikeward"),
+                                      SCATTER_LEFT + index * SCATTER_STEP_X % SCATTER_SIZE, SCATTER_TOP + index * SCATTER_STEP_Y % SCATTER_SIZE);
 
                 Assertions.assertNotNull(unit);
                 units.add(unit);
@@ -176,14 +182,17 @@ final class DemoMotionTest {
 
             simulation.tick();
 
-            for (int tick = 0; tick < FIGHT_TICKS && game.getSystem(CombatSystem.KEY).getHitPoints(enemy) > 0 && game.getSystem(CombatSystem.KEY).getHitPoints(front) > 0; tick++) {
-                boolean fighting = game.getSystem(OrderSystem.KEY).getOrderType(front) == attack && game.getSystem(MovementSystem.KEY).isAtDestination(front);
+            for (int tick = 0; tick < FIGHT_TICKS && game.getSystem(CombatSystem.KEY).getHitPoints(enemy) > 0 &&
+                               game.getSystem(CombatSystem.KEY).getHitPoints(front) > 0; tick++) {
+                boolean fighting = game.getSystem(OrderSystem.KEY).getOrderType(front) == attack &&
+                                   game.getSystem(MovementSystem.KEY).isAtDestination(front);
                 int frontX = front.getPositionX();
                 int frontY = front.getPositionY();
 
                 simulation.tick();
 
-                if (fighting && game.getSystem(OrderSystem.KEY).getOrderType(front) == attack && game.getSystem(MovementSystem.KEY).isAtDestination(front)) {
+                if (fighting && game.getSystem(OrderSystem.KEY).getOrderType(front) == attack &&
+                    game.getSystem(MovementSystem.KEY).isAtDestination(front)) {
                     fightingTicks++;
 
                     Assertions.assertEquals(frontX, front.getPositionX(), "x of the fighting unit in tick " + tick);

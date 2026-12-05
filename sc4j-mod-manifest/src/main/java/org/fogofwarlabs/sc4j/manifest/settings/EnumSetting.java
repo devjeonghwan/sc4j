@@ -156,8 +156,8 @@ public final class EnumSetting<E extends Enum<E>> extends SettingDefinition<E> {
     @Override
     public void check(@NotNull E value, @NotNull ValidationResult.Builder problems) {
         if (!this.options.contains(value)) {
-            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(), "{0} is not one of {1}.", getOptionName(value),
-                                     this.optionNames);
+            problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(),
+                                     "{0} is not one of {1}.", getOptionName(value), this.optionNames);
         }
     }
 }

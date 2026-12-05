@@ -35,7 +35,7 @@ public final class MenuLayerUtils {
     private static final int ROW_GAP = 8;
 
     /**
-     * Builds a dialog layer.
+     * Creates a {@link UiLayer} instance of a dialog.
      *
      * @param name    the layer's name
      * @param theme   the theme of the widgets

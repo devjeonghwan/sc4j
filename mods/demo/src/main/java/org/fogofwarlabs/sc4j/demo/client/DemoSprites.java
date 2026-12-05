@@ -60,7 +60,8 @@ public final class DemoSprites {
         for (VisualType type : definition.getTypes(VisualType.KIND).getTypes()) {
             for (ProjectileImpact art : IMPACTS) {
                 if (art.visualId.equals(type.getId().getName())) {
-                    impacts.put(type, new ImpactSprite(DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.impactId)), IMPACT_STEP_TICKS));
+                    impacts.put(type, new ImpactSprite(DetailUtils.loadSpriteSheets(content.getPack(), ResourceKey.of(art.impactId)),
+                                                       IMPACT_STEP_TICKS));
                 }
             }
         }

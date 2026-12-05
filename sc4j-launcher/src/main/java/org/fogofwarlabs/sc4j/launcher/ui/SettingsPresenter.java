@@ -87,12 +87,12 @@ final class SettingsPresenter {
             /**
              * Called when the user changes the node list; the launcher saves it.
              *
-             * @param changed the new node list
+             * @param nodes the new node list
              * @return the reason the list could not be saved, or {@code null} when it was saved
              */
             @Override
-            public @Nullable String onNodesChanged(@NotNull List<@NotNull ConfiguredNode> changed) {
-                String problem = SettingsPresenter.this.controller.saveNodes(changed);
+            public @Nullable String onNodesChanged(@NotNull List<@NotNull ConfiguredNode> nodes) {
+                String problem = SettingsPresenter.this.controller.saveNodes(nodes);
 
                 if (problem == null) {
                     SettingsPresenter.this.window.updateStatus();
@@ -105,13 +105,12 @@ final class SettingsPresenter {
              * Called when the user pings the listed nodes; the launcher pings them away from the user interface thread and delivers
              * the results on it.
              *
-             * @param pinged  the nodes to ping
+             * @param nodes   the nodes to ping
              * @param results receives one result per node, in the order of the nodes, on the user interface thread
              */
             @Override
-            public void onPingNodes(@NotNull List<@NotNull ConfiguredNode> pinged,
-                                    @NotNull Consumer<@NotNull List<@NotNull NodePingResult>> results) {
-                SettingsPresenter.this.controller.pingNodes(pinged, results);
+            public void onPingNodes(@NotNull List<@NotNull ConfiguredNode> nodes, @NotNull Consumer<@NotNull List<@NotNull NodePingResult>> results) {
+                SettingsPresenter.this.controller.pingNodes(nodes, results);
             }
 
             /**

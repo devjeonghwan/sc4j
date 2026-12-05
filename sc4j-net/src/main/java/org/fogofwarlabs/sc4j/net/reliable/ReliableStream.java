@@ -414,7 +414,7 @@ public final class ReliableStream<A> {
             // The link is closed: the remote end's stream fails after its timeout.
         }
 
-        this.closed = true;
+        this.closed    = true;
         this.clear();
         this.arrived.clear();
         this.available = 0;

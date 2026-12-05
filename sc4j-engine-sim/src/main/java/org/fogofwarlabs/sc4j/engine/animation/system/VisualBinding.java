@@ -40,8 +40,7 @@ public interface VisualBinding<E extends Entity> {
     /**
      * Says what happens to the visual columns of a slot of the kind when it is allocated again.
      *
-     * @return {@link ColumnReset#ON_ALLOCATE} to give a new or reused slot no visual and no animation, {@link ColumnReset#KEEP} to keep what the
-     *         previous use of the slot left until the game initializes the slot
+     * @return {@link ColumnReset#ON_ALLOCATE} to give a new or reused slot no visual and no animation, {@link ColumnReset#KEEP} to keep what the previous use of the slot left until the game initializes the slot
      * @implSpec Returns {@link ColumnReset#ON_ALLOCATE}.
      */
     default @NotNull ColumnReset getColumnReset() {
@@ -51,8 +50,7 @@ public interface VisualBinding<E extends Entity> {
     /**
      * Says whether a change of an entity's visual type keeps the frame and the running animation.
      *
-     * @return {@code true} to keep them ({@link VisualState#setVisualTypeKeepingAnimation}), {@code false} to start the new visual type at frame
-     *         {@code 0} without animation ({@link VisualState#setVisualType})
+     * @return {@code true} to keep them ({@link VisualState#setVisualTypeKeepingAnimation}), {@code false} to start the new visual type at frame {@code 0} without animation ({@link VisualState#setVisualType})
      * @implSpec Returns {@code false}.
      */
     default boolean isAnimationKeptOnVisualChange() {

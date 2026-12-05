@@ -67,6 +67,7 @@ public final class StandardLook implements ClientLook {
         List<FontGlyph> glyphs = new ArrayList<>(characters.size());
 
         probeGraphics.dispose();
+
         graphics.setFont(font);
         graphics.setColor(new Color(TEXT_COLOR, true));
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -123,8 +124,8 @@ public final class StandardLook implements ClientLook {
         return new ArrayList<>(characters);
     }
 
-    private static @NotNull FontGlyph createGlyph(int @NotNull [] colors, int sheetWidth, int codePoint, int cellX, int cellY, int cellWidth,
-                                                  int cellHeight, int advance) {
+    private static @NotNull FontGlyph createGlyph(int @NotNull [] colors, int sheetWidth, int codePoint, int cellX, int cellY,
+                                                  int cellWidth, int cellHeight, int advance) {
         int left = cellWidth;
         int top = cellHeight;
         int right = -1;

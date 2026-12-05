@@ -18,13 +18,16 @@ import java.util.List;
 final class WalkClearanceTest {
     private static final int MAP_TILES = 12;
     private static final int CELL_SIZE = SkirmishScenario.WALK_CELL_SIZE;
+
     private static final int SCATTERED_COUNT = 9;
     private static final int COLUMN_STRIDE = 17;
     private static final int COLUMN_START = 3;
     private static final int ROW_STRIDE = 29;
     private static final int ROW_START = 7;
+
     private static final int WALL_COLUMN = 20;
     private static final int GAP_ROW = 30;
+
     private static final int WEST_COLUMN = 2;
     private static final int EAST_COLUMN = 45;
     private static final int PROBE_ROW = 2;
@@ -76,8 +79,9 @@ final class WalkClearanceTest {
         List<int[]> structures = new ArrayList<>();
         int[] plug = {WALL_COLUMN * CELL_SIZE, GAP_ROW * CELL_SIZE, WALL_COLUMN * CELL_SIZE + CELL_SIZE - 1, GAP_ROW * CELL_SIZE + CELL_SIZE - 1};
 
-        terrain.addListener((key, firstColumn, firstRow, lastColumn, lastRow) -> clearance.readTerrain(terrain, key, firstColumn, firstRow,
-                                                                                                         lastColumn, lastRow));
+        terrain.addListener((key, firstColumn, firstRow, lastColumn, lastRow) -> {
+            clearance.readTerrain(terrain, key, firstColumn, firstRow, lastColumn, lastRow);
+        });
 
         setScattered(terrain, 0, false);
         assertEqualsRecompute(clearance, terrain, structures);

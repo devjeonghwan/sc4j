@@ -45,21 +45,46 @@ final class CommandCardTest {
      * Measures nothing and draws nothing.
      */
     private static final class EmptyFont implements Font {
+        /**
+         * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
+         */
         @Override
         public int getLineHeight() {
             return LINE_HEIGHT;
         }
 
+        /**
+         * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
+         */
         @Override
         public @NotNull TextStyle getDefaultStyle() {
             return TextStyle.DEFAULT;
         }
 
+
+        /**
+         * Measures how far the pen moves over a line in a style.
+         *
+         * @param text  the line, without line breaks
+         * @param style the style: its colour codes do not advance, its kerning and scale apply
+         * @return the advance of the line in canvas units
+         */
         @Override
         public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
             return 0;
         }
 
+        /**
+         * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
+         *
+         * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
+         * @param text   the line, without line breaks
+         * @param x      the left edge of the pen in canvas units
+         * @param y      the line top in canvas units
+         * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
+         * @param style  the style of the line
+         * @return the pen position after the line
+         */
         @Override
         public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
             return x;
@@ -78,11 +103,24 @@ final class CommandCardTest {
             this.queued = false;
         }
 
+        /**
+         * @return {@code true} if the action needs a target the player points at, {@code false} if it runs at once
+         */
         @Override
         public boolean isTargeted() {
             return false;
         }
 
+        /**
+         * Submits the action's commands. A targeted action is still the waiting action of the issuer's
+         * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; it may refuse the target (for example a place a
+         * building cannot stand on), and then it keeps waiting for another.
+         *
+         * @param issuer the issuer: the local player, the selection and the command sink
+         * @param target the target the player pointed at, or {@code null} for an action without a target
+         * @param queued whether the commands queue after the units' current orders (Shift held)
+         * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target
+         */
         @Override
         public boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued) {
             this.runs++;
@@ -113,15 +151,16 @@ final class CommandCardTest {
 
         Unit unit = view.getUnits().stream().filter(candidate -> candidate.getOwner() == player).findFirst().orElseThrow();
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
-                                                                      new EmptyFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), new EmptyFont())) {
             CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
 
             screen.getSelection().select(unit);
-            screen.setCommands(List.of(CommandButton.builder("Placed", placed).setHotkey(Hotkey.ofCharacter('q', 0)).setCell(2, 0).build(),
-                                       CommandButton.builder("Flowing", flowing).setHotkey(Hotkey.of(Key.W)).build(),
-                                       CommandButton.builder("Disabled", disabled).setHotkey(Hotkey.of(Key.E)).setCell(1, 2).setEnabled(false)
-                                                    .build()), null);
+            screen.setCommands(List.of(
+                    CommandButton.builder("Placed", placed).setHotkey(Hotkey.ofCharacter('q', 0)).setCell(2, 0).build(),
+                    CommandButton.builder("Flowing", flowing).setHotkey(Hotkey.of(Key.W)).build(),
+                    CommandButton.builder("Disabled", disabled).setHotkey(Hotkey.of(Key.E)).setCell(1, 2).setEnabled(false).build()
+            ), null);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             List<Widget> widgets = card.getChildren();

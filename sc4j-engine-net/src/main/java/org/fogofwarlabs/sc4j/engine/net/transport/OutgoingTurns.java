@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -22,12 +23,14 @@ final class OutgoingTurns {
     static final class Slot {
         private byte @NotNull [] bytes;
         private int length;
+
         private final long @NotNull [] sentTimes;
         private final boolean @NotNull [] resent;
 
         private Slot(int participantCount) {
-            this.bytes     = new byte[0];
-            this.length    = 0;
+            this.bytes  = new byte[0];
+            this.length = 0;
+
             this.sentTimes = new long[participantCount];
             this.resent    = new boolean[participantCount];
         }
@@ -63,6 +66,7 @@ final class OutgoingTurns {
 
             System.arraycopy(turn, 0, this.bytes, 0, length);
             this.length = length;
+
             Arrays.fill(this.sentTimes, NEVER);
             Arrays.fill(this.resent, false);
         }
@@ -106,6 +110,10 @@ final class OutgoingTurns {
         return this.acknowledged[participant];
     }
 
+    void setAcknowledged(int participant, int turns) {
+        this.acknowledged[participant] = turns;
+    }
+
     /**
      * @param sequence the sequence number of a held turn, from {@link #getFirst()} to below {@link #getSent()}
      * @return the slot of the turn
@@ -135,10 +143,6 @@ final class OutgoingTurns {
         return slot;
     }
 
-    void setAcknowledged(int participant, int turns) {
-        this.acknowledged[participant] = turns;
-    }
-
     /**
      * Forgets the turns every remaining participant acknowledged.
      *
@@ -162,7 +166,7 @@ final class OutgoingTurns {
         return this.fillEmpty(new Slot[capacity]);
     }
 
-    private @NotNull Slot @NotNull [] fillEmpty(@NotNull Slot @NotNull [] slots) {
+    private @NotNull Slot @NotNull [] fillEmpty(@Nullable Slot @NotNull [] slots) {
         for (int index = 0; index < slots.length; index++) {
             if (slots[index] == null) {
                 slots[index] = new Slot(this.participantCount);

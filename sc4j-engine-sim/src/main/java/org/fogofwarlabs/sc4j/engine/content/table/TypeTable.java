@@ -39,12 +39,12 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
             TypeDefinition<T> definition = content.getDefinition(kind, index);
 
             for (TypeProperty<?> property : this.getStoredProperties()) {
-                this.copyValue(property, index, definition);
+                this.copyInitialValue(property, index, definition);
             }
         }
     }
 
-    private <V> void copyValue(@NotNull TypeProperty<V> property, int index, @NotNull TypeDefinition<T> definition) {
+    private <V> void copyInitialValue(@NotNull TypeProperty<V> property, int index, @NotNull TypeDefinition<T> definition) {
         this.initialize(property, index, definition.get(property));
     }
 
@@ -313,5 +313,4 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
 
         return value != null ? value : property.getDefaultValue();
     }
-
 }

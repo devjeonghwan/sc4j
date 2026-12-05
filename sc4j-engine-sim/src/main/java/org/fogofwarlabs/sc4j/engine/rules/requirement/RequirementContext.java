@@ -110,8 +110,8 @@ public final class RequirementContext {
      * @param actor     the acting unit, or {@code null} without one
      * @return this instance for chaining
      */
-    public @NotNull RequirementContext set(@NotNull RequirementAction<?> action, @NotNull ContentType type, int typeIndex, @NotNull Player player,
-                                           @Nullable Unit actor) {
+    public @NotNull RequirementContext set(@NotNull RequirementAction<?> action, @NotNull ContentType type, int typeIndex,
+                                           @NotNull Player player, @Nullable Unit actor) {
         this.action    = action;
         this.type      = type;
         this.typeIndex = typeIndex;

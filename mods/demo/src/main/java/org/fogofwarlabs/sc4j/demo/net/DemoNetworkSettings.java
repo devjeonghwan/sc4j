@@ -25,6 +25,7 @@ public final class DemoNetworkSettings {
      * The address every socket of the demo's network games binds to and every machine reaches the others at.
      */
     public static final @NotNull String LOOPBACK = "127.0.0.1";
+
     /**
      * The ticks of one second at speed 1, as the turn rates count them.
      */
@@ -41,10 +42,12 @@ public final class DemoNetworkSettings {
      * The turns a local command travels before it runs.
      */
     public static final int LATENCY_TURNS = 2;
+
     /**
      * The members a room takes: the two players.
      */
     public static final int ROOM_CAPACITY = 2;
+
     /**
      * The port that means any free port.
      */
@@ -76,6 +79,7 @@ public final class DemoNetworkSettings {
 
 
     private final int hostPort;
+
     private final long linkLatencyMillis;
     private final long linkJitterMillis;
     private final int linkLossPercent;
@@ -90,7 +94,8 @@ public final class DemoNetworkSettings {
     }
 
     private DemoNetworkSettings(int hostPort, long linkLatencyMillis, long linkJitterMillis, int linkLossPercent) {
-        this.hostPort          = hostPort;
+        this.hostPort = hostPort;
+
         this.linkLatencyMillis = linkLatencyMillis;
         this.linkJitterMillis  = linkJitterMillis;
         this.linkLossPercent   = linkLossPercent;

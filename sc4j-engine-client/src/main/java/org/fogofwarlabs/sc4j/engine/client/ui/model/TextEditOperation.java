@@ -35,8 +35,7 @@ public enum TextEditOperation {
     REDO;
 
     /**
-     * Returns the edit operation of a key, the one key mapping every text input uses: Ctrl+A, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Z and
-     * Ctrl+Shift+Z.
+     * Returns the edit operation of a key, the one key mapping every text input uses: Ctrl+A, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Z and Ctrl+Shift+Z.
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)

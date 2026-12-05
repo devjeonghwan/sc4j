@@ -93,7 +93,7 @@ public class ListBox extends Widget {
     }
 
     /**
-     * Selects an entry and scrolls it into view.
+     * Sets the selected entry and scrolls it into view.
      *
      * @param selection the entry index, or {@link #NO_SELECTION}; an index that is not an entry's clears the selection
      */
@@ -150,16 +150,6 @@ public class ListBox extends Widget {
     }
 
     /**
-     * Activates the widget: a list reports no activation, so Enter reaches the layer's default widget.
-     *
-     * @return {@code false} always
-     */
-    @Override
-    public boolean activate() {
-        return false;
-    }
-
-    /**
      * Called when the press of the widget is released, on the widget or elsewhere: the press selected already, so a release on the list reports
      * the change.
      *
@@ -171,6 +161,16 @@ public class ListBox extends Widget {
     @Override
     protected boolean onReleased(float x, float y, boolean inside) {
         return this.model.getSelection() != NO_SELECTION;
+    }
+
+    /**
+     * Activates the widget: a list reports no activation, so Enter reaches the layer's default widget.
+     *
+     * @return {@code false} always
+     */
+    @Override
+    public boolean activate() {
+        return false;
     }
 
     /**

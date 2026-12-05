@@ -326,6 +326,7 @@ final class ChatLog {
                 row.setMinWidth(0);
                 HBox.setHgrow(row, Priority.ALWAYS);
                 markedRow.setAlignment(Pos.TOP_LEFT);
+
                 row = markedRow;
             }
 

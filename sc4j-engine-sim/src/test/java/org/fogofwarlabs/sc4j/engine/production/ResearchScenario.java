@@ -36,6 +36,7 @@ final class ResearchScenario {
      * The ticks a tech takes.
      */
     static final int TECH_TIME = 20;
+
     /**
      * The ore the first upgrade level costs.
      */
@@ -91,7 +92,6 @@ final class ResearchScenario {
         return this.plating;
     }
 
-
     /**
      * Creates a game of two players whose tech and upgrade are available, with the research system of a refund share.
      *
@@ -106,12 +106,14 @@ final class ResearchScenario {
                 .addTickPhase(ResearchSystem.KEY);
 
         builder.getContent().register(this.ore);
-        builder.getContent().register(this.academy, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
-                                                                                               .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                                               .build());
-        builder.getContent().register(this.shieldWall, new TypeDefinition.Builder<>(TechType.KIND).set(TechProperties.COST, ResourceCost.of(this.ore, TECH_COST))
-                                                                                                  .set(TechProperties.RESEARCH_TIME, TECH_TIME)
-                                                                                                  .build());
+        builder.getContent().register(this.academy,
+                                      new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
+                                                                                 .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                                 .build());
+        builder.getContent().register(this.shieldWall,
+                                      new TypeDefinition.Builder<>(TechType.KIND).set(TechProperties.COST, ResourceCost.of(this.ore, TECH_COST))
+                                                                                 .set(TechProperties.RESEARCH_TIME, TECH_TIME)
+                                                                                 .build());
         builder.getContent().register(this.plating, new TypeDefinition.Builder<>(UpgradeType.KIND)
                 .set(UpgradeProperties.COST, new LevelCost.Builder().set(this.ore, LevelCurve.linear(UPGRADE_BASE_COST, UPGRADE_COST_FACTOR)).build())
                 .set(UpgradeProperties.TIME, LevelCurve.linear(UPGRADE_TIME, UPGRADE_TIME))

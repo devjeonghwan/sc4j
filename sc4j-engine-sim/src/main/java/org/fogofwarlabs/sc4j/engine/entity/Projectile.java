@@ -16,7 +16,7 @@ public class Projectile extends PositionedEntity {
     /**
      * Creates a {@link Projectile} instance for one pool slot at {@code (0, 0)}.
      *
-     * @param index the slot index, {@code 1} up to the pool capacity
+     * @param index the entity index in its pool, from the pool's index base up to the base plus the capacity minus one, or {@code 0} for a scratch entity
      */
     public Projectile(int index) {
         super(index);

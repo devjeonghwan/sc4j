@@ -44,6 +44,10 @@ final class GamePlaybackTest {
     private static final class TotalSystem implements GameSystem, StateHashContributor {
         private int total;
 
+        private TotalSystem() {
+            this.total = 0;
+        }
+
         @Override
         public void attach(@NotNull Game game) {
         }
@@ -211,6 +215,7 @@ final class GamePlaybackTest {
         Assertions.assertEquals(FORWARD_TICK, recorder.progress.size());
 
         recorder.progress.clear();
+
         player.seek(BACK_TICK);
 
         Game restartedGame = player.getSimulation().getGame();

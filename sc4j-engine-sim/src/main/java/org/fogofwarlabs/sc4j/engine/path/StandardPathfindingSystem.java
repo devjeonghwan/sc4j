@@ -40,8 +40,8 @@ import java.util.List;
  * builder.useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem());
  *}
  * <p>
- * The search works on the walk grid of the terrain through its {@link org.fogofwarlabs.sc4j.engine.map.grid.GridTopology} (cells, centres,
- * neighbours), so it serves any grid layout, square or isometric, and any client projection. Every movement layer with pathing
+ * The search works on the walk grid of the terrain through its {@link GridTopology} (cells, centres, neighbours), so it serves any grid layout,
+ * square or isometric, and any client projection. Every movement layer with pathing
  * ({@link UnitLayerRules#hasPathing}) has its own clearance over the walk cells, and a unit paths over the clearance of its type's layer: how many
  * neighbour steps each cell lies from the nearest blocked cell. A cell is blocked by terrain the layer does not pass ({@link GameTerrain#isPassable};
  * ground units over land, naval units over water) and, while they stand, by the bounds of the obstacles: placed units whose type is a structure on a
@@ -58,8 +58,8 @@ import java.util.List;
  * whose nearest free cell lies in another component of the free cells is not reachable: the unit has no path.
  * <p>
  * A group sent to one destination searches once: a unit whose search would run in the tick of an earlier search to the same destination, on
- * the same layer, from the same component and for the same size, takes that search's path instead: straight to the path's first waypoint when it can walk there,
- * otherwise after a search to that waypoint, so a group order costs one long search instead of one per unit.
+ * the same layer, from the same component and for the same size, takes that search's path instead: straight to the path's first waypoint when
+ * it can walk there, otherwise after a search to that waypoint, so a group order costs one long search instead of one per unit.
  * <p>
  * A unit keeps its path while the destination stays and it can still walk straight to its current waypoint; it moves on to the next waypoint
  * within half a cell of the current one, or within {@value #LOOKAHEAD_CELLS} cells of it when it can walk straight to the next one. A
@@ -236,8 +236,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
      */
     @Override
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
-        for (ColumnKey<?> key : List.of(HAS_PATH, PATH_FLAGS, PATH_DESTINATION_X, PATH_DESTINATION_Y, WAYPOINT_COUNT, WAYPOINT_INDEX, WAYPOINTS_X,
-                                        WAYPOINTS_Y)) {
+        for (ColumnKey<?> key : List.of(HAS_PATH, PATH_FLAGS, PATH_DESTINATION_X, PATH_DESTINATION_Y, WAYPOINT_COUNT, WAYPOINT_INDEX,
+                                        WAYPOINTS_X, WAYPOINTS_Y)) {
             registrar.addColumn(Unit.KIND, key);
         }
     }
@@ -393,7 +393,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
             int flags = this.pathFlags.get(slot);
             boolean arrived = index == last &&
                               IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(),
-                                                                this.getWaypointX(slot, index), this.getWaypointY(slot, index), this.arrivalDistance);
+                                                                this.waypointX.get(slot, index), this.waypointY.get(slot, index),
+                                                                this.arrivalDistance);
 
             if (arrived && (flags & SHORT_END) != 0) {
                 this.hasPath.set(slot, false);
@@ -405,7 +406,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
 
             if (!(arrived && (flags & TRUNCATED) != 0)) {
                 if (openLeg || attachedClearance.isSegmentClear(unit.getPositionX(), unit.getPositionY(),
-                                                                this.getWaypointX(slot, index), this.getWaypointY(slot, index), 1, false)) {
+                                                                this.waypointX.get(slot, index), this.waypointY.get(slot, index), 1, false)) {
                     return true;
                 }
 
@@ -473,7 +474,7 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
             return false;
         }
 
-        waypoint.set(this.getWaypointX(slot, this.waypointIndexes.get(slot)), this.getWaypointY(slot, this.waypointIndexes.get(slot)));
+        waypoint.set(this.waypointX.get(slot, this.waypointIndexes.get(slot)), this.waypointY.get(slot, this.waypointIndexes.get(slot)));
 
         return true;
     }
@@ -667,8 +668,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         }
 
         int last = this.waypointCounts.get(slot) - 1;
-        int legX = this.waypointIndexes.get(slot) < last ? this.getWaypointX(slot, last - 1) : unit.getPositionX();
-        int legY = this.waypointIndexes.get(slot) < last ? this.getWaypointY(slot, last - 1) : unit.getPositionY();
+        int legX = this.waypointIndexes.get(slot) < last ? this.waypointX.get(slot, last - 1) : unit.getPositionX();
+        int legY = this.waypointIndexes.get(slot) < last ? this.waypointY.get(slot, last - 1) : unit.getPositionY();
 
         if (attachedClearance.getClearance(attachedClearance.findCell(targetX, targetY)) == 0 ||
             !attachedClearance.isSegmentClear(legX, legY, targetX, targetY, 1, false)) {
@@ -692,13 +693,13 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         int last = this.waypointCounts.get(slot) - 1;
 
         while (index < last) {
-            int currentX = this.getWaypointX(slot, index);
-            int currentY = this.getWaypointY(slot, index);
+            int currentX = this.waypointX.get(slot, index);
+            int currentY = this.waypointY.get(slot, index);
 
             if (!IntegerMathUtils.isWithinDistance(positionX, positionY, currentX, currentY, this.arrivalDistance) &&
                 !(IntegerMathUtils.isWithinDistance(positionX, positionY, currentX, currentY, this.lookaheadDistance) &&
                   attachedClearance.isSegmentClear(positionX, positionY,
-                                                   this.getWaypointX(slot, index + 1), this.getWaypointY(slot, index + 1), 1, false))) {
+                                                   this.waypointX.get(slot, index + 1), this.waypointY.get(slot, index + 1), 1, false))) {
                 break;
             }
 
@@ -811,13 +812,5 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
         UnitType type = unit.getType();
 
         return type != null && requireAttached(this.bounds).isPlaced(unit) && requireAttached(this.layerRules).isObstacle(type);
-    }
-
-    private int getWaypointX(int slot, int index) {
-        return this.waypointX.get(slot, index);
-    }
-
-    private int getWaypointY(int slot, int index) {
-        return this.waypointY.get(slot, index);
     }
 }

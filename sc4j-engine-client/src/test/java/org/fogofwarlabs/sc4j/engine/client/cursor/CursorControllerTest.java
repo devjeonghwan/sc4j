@@ -147,6 +147,7 @@ final class CursorControllerTest {
 
         cursors.setCursor(CursorContext.NORMAL, arrow);
         cursors.setCursor(CursorContext.HOVER_ENEMY, attack);
+
         controller.show(CursorContext.NORMAL, null);
         controller.setCursors(cursors);
         controller.show(CursorContext.NORMAL, null);
@@ -178,8 +179,8 @@ final class CursorControllerTest {
         cursors.setOrderCursor(skirmish.getScenario().getMove(), moveCursor);
         controller.setCursors(cursors);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
-                                                                      new EmptyFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), new EmptyFont())) {
             Assertions.assertEquals(CursorContext.NORMAL, screen.getCursorResolver().findContext(), "no pointer yet");
 
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

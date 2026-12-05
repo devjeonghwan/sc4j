@@ -29,6 +29,7 @@ final class StandardEconomySystemTest {
     private static final @NotNull UnitType FARM = new UnitType(ContentId.of("test", "farm"));
     private static final @NotNull UnitType FOOTMAN = new UnitType(ContentId.of("test", "footman"));
     private static final @NotNull UnitType GRUNT = new UnitType(ContentId.of("test", "grunt"));
+
     private static final int FARM_SUPPLY = 8;
     private static final int FARM_HOUSING = 2;
     private static final int SOLDIER_SUPPLY = 2;
@@ -79,7 +80,8 @@ final class StandardEconomySystemTest {
 
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> economy.getAmount(new Player(2), ORE));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> economy.getAmount(first, new ResourceKind(ContentId.of("test", "stone"))));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> economy.getCapacityUsed(first, SUPPLY, new Faction(ContentId.of("test", "none"))));
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
+                                () -> economy.getCapacityUsed(first, SUPPLY, new Faction(ContentId.of("test", "none"))));
         Assertions.assertThrows(IndexOutOfBoundsException.class,
                                 () -> economy.getCapacityUsed(first, new CapacityKind(ContentId.of("test", "mana")), null));
     }

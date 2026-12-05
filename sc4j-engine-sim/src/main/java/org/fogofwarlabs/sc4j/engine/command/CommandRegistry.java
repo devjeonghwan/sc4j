@@ -30,8 +30,7 @@ public final class CommandRegistry<T extends CommandType<?>> {
      * @param input  the payload of the command
      * @throws IOException if the payload is not a command of the type
      */
-    public static <C> void readAndExecute(@NotNull CommandType<C> type, @NotNull Game game, @NotNull Player player,
-                                          @NotNull CommandInput input) throws IOException {
+    public static <C> void readAndExecute(@NotNull CommandType<C> type, @NotNull Game game, @NotNull Player player, @NotNull CommandInput input) throws IOException {
         type.execute(game, player, type.read(input));
     }
 
@@ -135,7 +134,8 @@ public final class CommandRegistry<T extends CommandType<?>> {
         }
 
         if (id < 0 || id >= this.types.getSlotCount()) {
-            throw Exceptions.newIllegalArgumentException("The command id {0} lies outside the {1} ids of the registry.", id, this.types.getSlotCount());
+            throw Exceptions.newIllegalArgumentException("The command id {0} lies outside the {1} ids of the registry.",
+                                                         id, this.types.getSlotCount());
         }
 
         if (this.types.find(id) != null) {

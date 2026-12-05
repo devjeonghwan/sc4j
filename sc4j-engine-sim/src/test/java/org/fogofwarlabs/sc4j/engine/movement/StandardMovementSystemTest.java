@@ -37,6 +37,7 @@ final class StandardMovementSystemTest {
     private static final int UNIT_SIZE = 2 * HALF_SIZE + 1;
     private static final int SEARCH_DISTANCE = 64;
     private static final int FRAME_LIMIT = 200;
+
     private static final int TILE_SIZE = 32;
     private static final int WALK_CELL_SIZE = 8;
     private static final int MAP_TILES = 8;
@@ -48,6 +49,7 @@ final class StandardMovementSystemTest {
     private static final int ACCELERATION = 64;
     private static final int STOPPING_DISTANCE = 2048;
     private static final int TURN_RATE = 40;
+
     private static final int DIRECTION_RIGHT = SkirmishScenario.MOTION_MODEL.getDirectionResolution().getStepCount() / 4;
     private static final int DIRECTION_LEFT = SkirmishScenario.MOTION_MODEL.getDirectionResolution().getStepCount() * 3 / 4;
 
@@ -213,8 +215,8 @@ final class StandardMovementSystemTest {
 
             lowestY = Math.max(lowestY, unit.getPositionY());
 
-            Assertions.assertTrue(terrain.isPassable(MovementLayer.GROUND, unit.getPositionX() / WALK_CELL_SIZE,
-                                                     unit.getPositionY() / WALK_CELL_SIZE));
+            Assertions.assertTrue(terrain.isPassable(MovementLayer.GROUND,
+                                                     unit.getPositionX() / WALK_CELL_SIZE, unit.getPositionY() / WALK_CELL_SIZE));
         }
 
         Assertions.assertEquals(destinationX, unit.getPositionX());
@@ -337,11 +339,12 @@ final class StandardMovementSystemTest {
             builder.setMaps(setup -> map);
         }
 
-        builder.getContent().register(WALKER, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
-                                                                                              .set(MotionProperties.ACCELERATION, ACCELERATION)
-                                                                                              .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
-                                                                                              .set(MotionProperties.TURN_RATE, TURN_RATE)
-                                                                                              .build());
+        builder.getContent().register(WALKER,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
+                                                                                      .set(MotionProperties.ACCELERATION, ACCELERATION)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
+                                                                                      .set(MotionProperties.TURN_RATE, TURN_RATE)
+                                                                                      .build());
         builder.getContent().register(SOLDIER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOTION_PROFILE, WALKER).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))

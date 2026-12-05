@@ -93,7 +93,8 @@ public enum CommunityText implements TranslatedText {
      */
     NO_GAMES,
     /**
-     * The notice of a join whose channel to the host found no path ({@code ChannelFailure.PAIR_CANNOT_CONNECT}).
+     * The notice of a join whose channel to the host found no path
+     * ({@link org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure#PAIR_CANNOT_CONNECT}).
      */
     CANNOT_CONNECT,
 
@@ -225,7 +226,6 @@ public enum CommunityText implements TranslatedText {
      * The notice of a player no longer blocked.
      */
     UNBLOCKED,
-
 
     /**
      * The title of {@code /help}.

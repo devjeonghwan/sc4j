@@ -180,8 +180,8 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
         Class<T> valueType = this.key.getValueType();
 
         if (!valueType.isInstance(value)) {
-            throw Exceptions.newIllegalArgumentException("A value of the {0} setting {1} must be a {2}: {3}", this.getType().getName(), this.getName(),
-                                                         valueType.getSimpleName(), value);
+            throw Exceptions.newIllegalArgumentException("A value of the {0} setting {1} must be a {2}: {3}",
+                                                         this.getType().getName(), this.getName(), valueType.getSimpleName(), value);
         }
 
         return valueType.cast(value);

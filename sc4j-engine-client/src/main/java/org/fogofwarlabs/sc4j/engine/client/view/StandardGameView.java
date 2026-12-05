@@ -37,7 +37,7 @@ import java.util.List;
  * Shows an engine {@link Game} to the client: the engine default {@link GameView}. It reads the game only through the interfaces of its systems:
  * units and dying units from the unit pool, areas from the {@link SpatialIndex}, visibility from the {@link VisibilitySystem}, resources and
  * capacities from the {@link EconomySystem}, the placement rules from the {@link ConstructionSystem}, relations from the game, the terrain from
- * its map ({@link Game#getMap()}) and the unit bounds from the game ({@link Game#getUnitBounds()}). The unit views give the engine facets
+ * the game ({@link Game#getTerrain()}) and the unit bounds from the game ({@link Game#getUnitBounds()}). The unit views give the engine facets
  * ({@link UnitFacets}) and the facets the {@link Builder} adds. A player's view comes from the setup's slot of the same index; a player without
  * setup slot has no faction, its own index as team and colour index, and is neutral.
  * <p>
@@ -47,8 +47,9 @@ public final class StandardGameView implements GameView {
     /**
      * The team colours of a view whose builder sets none, by colour index, packed {@code 0xRRGGBB}.
      */
-    public static final @NotNull List<@NotNull Integer> DEFAULT_TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0x48B048, 0xD8C83C, 0x8C50D8, 0x3CC8D8,
-                                                                               0xD8883C, 0xC8C8C8);
+    public static final @NotNull List<@NotNull Integer> DEFAULT_TEAM_COLORS = List.of(
+            0x3C78D8, 0xD8503C, 0x48B048, 0xD8C83C, 0x8C50D8, 0x3CC8D8, 0xD8883C, 0xC8C8C8
+    );
 
     /**
      * Builds {@link StandardGameView} instances.
@@ -180,8 +181,8 @@ public final class StandardGameView implements GameView {
             if (slot != null) {
                 int color = teamColors[Math.floorMod(slot.getColorIndex(), teamColors.length)];
 
-                views[player.getIndex()] = new PlayerView(player, slot.getFaction(), slot.getTeam(), slot.getControllerKind(), slot.getColorIndex(),
-                                                          color);
+                views[player.getIndex()] = new PlayerView(player, slot.getFaction(), slot.getTeam(), slot.getControllerKind(),
+                                                          slot.getColorIndex(), color);
             }
         }
 
@@ -301,8 +302,10 @@ public final class StandardGameView implements GameView {
     }
 
     /**
-     * @return the terrain of the game, which changes while the game runs: the layers that draw it hear its changes
-     *         ({@link GameTerrain#addListener}); its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()})
+     * Returns the terrain of the game, which changes while the game runs: the layers that draw it hear its changes ({@link GameTerrain#addListener}).
+     * Its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()}).
+     *
+     * @return the terrain of the game
      */
     @Override
     public @NotNull GameTerrain getTerrain() {

@@ -19,6 +19,7 @@ final class HookRegistryTest {
     private static final @NotNull HookPoint<Listener> EVENT = HookPoint.of("test.event", Listener.class, HookComposition.EVERY_IN_ORDER);
     private static final @NotNull HookPoint<Rule> RULE = HookPoint.of("test.rule", Rule.class, HookComposition.CHAINED);
     private static final @NotNull HookPoint<Rule> SINGLE_RULE = HookPoint.of("test.single-rule", Rule.class, HookComposition.AT_MOST_ONE);
+
     private static final @NotNull SystemKey<DoublingSystem> DOUBLING = SystemKey.of("test.doubling", DoublingSystem.class);
     private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("test.plain", GameSystem.class);
 

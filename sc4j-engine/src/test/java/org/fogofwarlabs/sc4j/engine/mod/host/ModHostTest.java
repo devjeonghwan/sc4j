@@ -60,6 +60,7 @@ final class ModHostTest {
                                                             {"format": 1, "id": "layered", "name": {"en": "Layered"}, "version": "1.0.0", "engine": "0.1",
                                                              "entry": "%s", "requires": [{"id": "base", "version": "1.2.0"}]}
                                                             """;
+
     private static final @NotNull LocalizedText LABEL = LocalizedText.of(Map.of("en", "Option"));
     private static final @NotNull IntegerSetting FRAMES = new IntegerSetting("frames", LABEL, null, false, null, null, 1, null);
     private static final @NotNull BooleanSetting HIDDEN = new BooleanSetting("hidden", LABEL, null, false, false, null);
@@ -79,7 +80,9 @@ final class ModHostTest {
 
         @Override
         public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-            this.events.add("load " + context.getLocale() + " " + context.getArguments() + " " + Files.isDirectory(context.getFiles().getStorageDirectory()));
+            this.events.add("load " + context.getLocale() + " " + context.getArguments() + " " +
+                            Files.isDirectory(context.getFiles().getStorageDirectory()));
+
             registration.registerHeadlessTask(new HeadlessTask() {
                 @Override
                 public @NotNull String getName() {
@@ -98,6 +101,10 @@ final class ModHostTest {
         public void close() {
             this.events.add("close");
         }
+    }
+
+    private static @NotNull ModManifest parseManifest(@NotNull String manifest) throws ManifestException {
+        return ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
@@ -144,9 +151,9 @@ final class ModHostTest {
 
     @Test
     void open_should_resolve_locale_default_settings_and_launch_options_for_the_runs_player_locale(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                                                         ModException,
-                                                                                                                                         IOException,
-                                                                                                                                         SettingValuesException {
+                                                                                                                                            ModException,
+                                                                                                                                            IOException,
+                                                                                                                                            SettingValuesException {
         SettingKey<String> locale = SettingKey.of("locale", String.class);
         ModHostOptions korean = TestModHost.createOptions(directory).setLocale(Locale.KOREA).build();
         ModHostOptions english = TestModHost.createOptions(directory).build();
@@ -196,9 +203,9 @@ final class ModHostTest {
 
     @Test
     void read_launch_options_should_type_the_client_arguments_of_a_mod_that_declares_launch_options(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                                                         ModException,
-                                                                                                                                         IOException,
-                                                                                                                                         SettingValuesException {
+                                                                                                                                             ModException,
+                                                                                                                                             IOException,
+                                                                                                                                             SettingValuesException {
         Mod declaring = new Mod() {
             @Override
             public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
@@ -266,7 +273,8 @@ final class ModHostTest {
 
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve("base.jar"),
-                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.2.3", ExampleMod.class.getName()), ExampleMod.class, BaseLibrary.class));
+                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.2.3", ExampleMod.class.getName()),
+                                                      ExampleMod.class, BaseLibrary.class));
         TestJarUtils.write(layeredJar, TestJarUtils.createEntries(LAYERED_MANIFEST.formatted(LayeredMod.class.getName()), LayeredMod.class));
 
         try (ModHost host = ModHost.open(JarModSource.read(layeredJar), TestModHost.createOptions(directory).build())) {
@@ -276,7 +284,8 @@ final class ModHostTest {
         }
 
         TestJarUtils.write(install.getModsDirectory().resolve("base.jar"),
-                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.1.0", ExampleMod.class.getName()), ExampleMod.class, BaseLibrary.class));
+                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.1.0", ExampleMod.class.getName()),
+                                                      ExampleMod.class, BaseLibrary.class));
 
         ModException outdated = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),
                                                                                                 TestModHost.createOptions(directory).build()));
@@ -289,9 +298,5 @@ final class ModHostTest {
                                                                                                TestModHost.createOptions(directory).build()));
 
         Assertions.assertTrue(missing.getMessage().contains("which is not installed"), missing.getMessage());
-    }
-
-    private static @NotNull ModManifest parseManifest(@NotNull String manifest) throws ManifestException {
-        return ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8));
     }
 }

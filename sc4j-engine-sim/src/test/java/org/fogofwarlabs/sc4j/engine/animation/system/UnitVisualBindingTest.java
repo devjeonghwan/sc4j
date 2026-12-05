@@ -26,6 +26,20 @@ final class UnitVisualBindingTest {
     private static final int TICK_LIMIT = 600;
     private static final int MOVE_DISTANCE = 96;
 
+    private static @NotNull Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
+        Unit unit = SkirmishScenario.spawnUnit(game, owner, type, x, y);
+
+        Assertions.assertNotNull(unit);
+
+        return unit;
+    }
+
+    private static void assertAnimation(@NotNull VisualState state, @NotNull Unit unit, @NotNull AnimationKind kind, int frame) {
+        Assertions.assertSame(kind, state.getAnimationKind(unit), () -> "animation of unit " + unit.getIndex());
+        Assertions.assertEquals(frame, state.getFrame(unit), () -> "frame of unit " + unit.getIndex());
+        Assertions.assertTrue(state.isRunning(unit));
+    }
+
     private final @NotNull SkirmishScenario scenario;
 
     UnitVisualBindingTest() {
@@ -86,19 +100,5 @@ final class UnitVisualBindingTest {
                 .build();
 
         return Game.create(builder.build(), setup);
-    }
-
-    private static @NotNull Unit spawnUnit(@NotNull Game game, @NotNull Player owner, @NotNull UnitType type, int x, int y) {
-        Unit unit = SkirmishScenario.spawnUnit(game, owner, type, x, y);
-
-        Assertions.assertNotNull(unit);
-
-        return unit;
-    }
-
-    private static void assertAnimation(@NotNull VisualState state, @NotNull Unit unit, @NotNull AnimationKind kind, int frame) {
-        Assertions.assertSame(kind, state.getAnimationKind(unit), () -> "animation of unit " + unit.getIndex());
-        Assertions.assertEquals(frame, state.getFrame(unit), () -> "frame of unit " + unit.getIndex());
-        Assertions.assertTrue(state.isRunning(unit));
     }
 }

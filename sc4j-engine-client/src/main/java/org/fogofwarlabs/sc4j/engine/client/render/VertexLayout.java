@@ -21,12 +21,12 @@ public final class VertexLayout {
     public static final int MAXIMUM_COMPONENTS = 4;
 
     /**
-     * Creates a {@link VertexLayout} instance.
+     * Creates a {@link VertexLayout} instance. A layout has {@code 1} to {@link #MAXIMUM_ATTRIBUTES} attributes of {@code 1} to
+     * {@link #MAXIMUM_COMPONENTS} components each.
      *
      * @param componentCounts the components of each attribute, by shader input location
      * @return the created {@link VertexLayout} instance
-     * @throws IllegalArgumentException if there is no attribute, more than {@link #MAXIMUM_ATTRIBUTES}, or a component count outside {@code 1}
-     *                                  to {@link #MAXIMUM_COMPONENTS}
+     * @throws IllegalArgumentException if the attribute count or a component count is outside its range
      */
     public static @NotNull VertexLayout of(int @NotNull ... componentCounts) {
         if (componentCounts.length == 0 || componentCounts.length > MAXIMUM_ATTRIBUTES) {

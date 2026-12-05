@@ -62,6 +62,7 @@ public final class HashSchedule {
         return this.interval != NO_INTERVAL && tick > 0 && tick % this.interval == 0;
     }
 
+
     /**
      * @return the text of the schedule, for logs
      */

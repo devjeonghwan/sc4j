@@ -30,7 +30,8 @@ public final class PlayerView {
      * @param colorIndex     the index of the player colour
      * @param color          the team colour, packed {@code 0xRRGGBB}
      */
-    public PlayerView(@NotNull Player player, @Nullable Faction faction, int team, @NotNull ControllerKind controllerKind, int colorIndex, int color) {
+    public PlayerView(@NotNull Player player, @Nullable Faction faction, int team, @NotNull ControllerKind controllerKind,
+                      int colorIndex, int color) {
         this.player         = player;
         this.faction        = faction;
         this.team           = team;
@@ -84,7 +85,7 @@ public final class PlayerView {
 
 
     /**
-     * @return the player and its faction, for diagnostics
+     * @return the player with its faction, team and controller kind, for diagnostics
      */
     @Override
     public @NotNull String toString() {

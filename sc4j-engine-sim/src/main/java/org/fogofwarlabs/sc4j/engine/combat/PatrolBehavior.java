@@ -98,6 +98,7 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
 
         this.originX.set(index, context.getOrders().getOrderTargetX(unit));
         this.originY.set(index, context.getOrders().getOrderTargetY(unit));
+
         context.getOrders().setOrderTarget(unit, returnX, returnY);
         context.getGame().getSystem(MovementSystem.KEY).setDestination(unit, returnX, returnY);
     }

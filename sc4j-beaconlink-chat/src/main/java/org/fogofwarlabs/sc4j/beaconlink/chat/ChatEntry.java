@@ -10,12 +10,31 @@ import org.jetbrains.annotations.Nullable;
  * the player it names with that player's tagged name, and for a whisper whether the local player sent it.
  */
 public final class ChatEntry {
+    /**
+     * Creates a {@link ChatEntry} instance of a whisper, which belongs to no channel.
+     *
+     * @param prefix    the whisper's prefix, for example {@code "<From: Name#abcd12> "}
+     * @param text      the text
+     * @param other     the other player of the whisper
+     * @param otherName the other player's tagged name ({@code Name#abcd12})
+     * @param sent      whether the local player sent the whisper
+     * @return the created {@link ChatEntry} instance
+     */
+    public static @NotNull ChatEntry createWhisper(@NotNull String prefix, @NotNull String text,
+                                                   @NotNull LinkPlayer other, @NotNull String otherName,
+                                                   boolean sent) {
+        return new ChatEntry(ChatEntryKind.WHISPER, prefix, text, null, other, otherName, sent);
+    }
+
+
     private final @NotNull ChatEntryKind kind;
     private final @NotNull String prefix;
     private final @NotNull String text;
+
     private final @Nullable ChatChannel channel;
     private final @Nullable LinkPlayer player;
     private final @Nullable String playerName;
+
     private final boolean sent;
 
     /**
@@ -39,35 +58,23 @@ public final class ChatEntry {
      * @param player     the player the entry names: the author of a line, a player who came into or left the channel, or the other player of a whisper; {@code null} for none
      * @param playerName the player's tagged name ({@code Name#abcd12}), or {@code null} without a player
      */
-    public ChatEntry(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text, @Nullable ChatChannel channel,
-                     @Nullable LinkPlayer player, @Nullable String playerName) {
+    public ChatEntry(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text,
+                     @Nullable ChatChannel channel, @Nullable LinkPlayer player, @Nullable String playerName) {
         this(kind, prefix, text, channel, player, playerName, false);
     }
 
-    private ChatEntry(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text, @Nullable ChatChannel channel,
-                      @Nullable LinkPlayer player, @Nullable String playerName, boolean sent) {
-        this.kind       = kind;
-        this.prefix     = prefix;
-        this.text       = text;
+    private ChatEntry(@NotNull ChatEntryKind kind, @NotNull String prefix, @NotNull String text,
+                      @Nullable ChatChannel channel, @Nullable LinkPlayer player, @Nullable String playerName,
+                      boolean sent) {
+        this.kind   = kind;
+        this.prefix = prefix;
+        this.text   = text;
+
         this.channel    = channel;
         this.player     = player;
         this.playerName = playerName;
-        this.sent       = sent;
-    }
 
-    /**
-     * Creates a {@link ChatEntry} instance of a whisper, which belongs to no channel.
-     *
-     * @param prefix    the whisper's prefix, for example {@code "<From: Name#abcd12> "}
-     * @param text      the text
-     * @param other     the other player of the whisper
-     * @param otherName the other player's tagged name ({@code Name#abcd12})
-     * @param sent      whether the local player sent the whisper
-     * @return the created entry
-     */
-    public static @NotNull ChatEntry createWhisper(@NotNull String prefix, @NotNull String text, @NotNull LinkPlayer other, @NotNull String otherName,
-                                                   boolean sent) {
-        return new ChatEntry(ChatEntryKind.WHISPER, prefix, text, null, other, otherName, sent);
+        this.sent = sent;
     }
 
     /**

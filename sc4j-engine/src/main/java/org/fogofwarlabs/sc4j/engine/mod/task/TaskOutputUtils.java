@@ -101,8 +101,7 @@ public final class TaskOutputUtils {
             return;
         }
 
-        Files.writeString(file, TICKS_PREFIX + game.getClock().getTick() + LINE_END + describeOutcome(game) + LINE_END,
-                          StandardCharsets.UTF_8);
+        Files.writeString(file, TICKS_PREFIX + game.getClock().getTick() + LINE_END + describeOutcome(game) + LINE_END, StandardCharsets.UTF_8);
     }
 
     /**

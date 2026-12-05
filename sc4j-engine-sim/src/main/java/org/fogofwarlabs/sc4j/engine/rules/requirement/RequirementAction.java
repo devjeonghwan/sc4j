@@ -29,6 +29,7 @@ public final class RequirementAction<T extends ContentType> {
      * checks their names.
      */
     private static final @NotNull Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+");
+
     /**
      * Build, train or morph a unit type: the unit type must be available to the player ({@link PlayerProperties#UNIT_AVAILABLE}).
      */

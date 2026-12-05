@@ -12,15 +12,17 @@ import java.util.Locale;
 
 /**
  * Tests the parts of the LWJGL platform without a window: the pointer speed and tick clock extras, the given video decoder and the OpenGL
- * context version, with the Windows services where the tests run on Windows. The pointer speed is only read, never set.
+ * context version, with the Windows services where the tests run on Windows and the pointer speed only read, never set.
  */
 final class LwjglPlatformTest {
     /**
      * The longest time between two clock readings of the test, in milliseconds.
      */
     private static final int CLOCK_TOLERANCE_MILLISECONDS = 10_000;
+
     private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
     private static final @NotNull String WINDOWS_PREFIX = "windows";
+
     private static final int LATER_MAJOR_VERSION = 4;
     private static final int LATER_MINOR_VERSION = 6;
     private static final int EARLIER_MINOR_VERSION = 2;

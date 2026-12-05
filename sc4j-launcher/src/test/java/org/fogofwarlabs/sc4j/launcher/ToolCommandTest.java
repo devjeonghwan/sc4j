@@ -169,6 +169,7 @@ final class ToolCommandTest {
 
             return TOOL_STATUS;
         }));
+
         List<String> arguments = started.getFirst().getArguments();
         int toolIndex = arguments.indexOf("--tool");
 

@@ -101,7 +101,11 @@ final class ReplayPanelTest {
             this.calls  = new ArrayList<>();
         }
 
-
+        /**
+         * Seeks the playback to a tick at once ({@link ReplayPlayer#seek}) and fails the test on a failed seek.
+         *
+         * @param tick the tick, within the replay
+         */
         @Override
         public void seek(int tick) {
             try {
@@ -113,11 +117,17 @@ final class ReplayPanelTest {
             this.calls.add("seek");
         }
 
+        /**
+         * @return the shown name of the player the viewer follows
+         */
         @Override
         public @NotNull String getViewedPlayerName() {
             return "Dawnhold";
         }
 
+        /**
+         * Follows the next player.
+         */
         @Override
         public void viewNextPlayer() {
             this.calls.add("next player");

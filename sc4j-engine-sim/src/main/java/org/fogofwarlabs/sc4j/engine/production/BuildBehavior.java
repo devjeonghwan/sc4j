@@ -34,6 +34,7 @@ import org.jetbrains.annotations.NotNull;
 public final class BuildBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull ConstructionSystem construction;
     private final @NotNull ConstructionSteps steps;
+
     private final int reach;
     private final boolean builderStays;
 
@@ -48,6 +49,7 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
     public BuildBehavior(@NotNull ConstructionSystem construction, int reach, boolean builderStays) {
         this.construction = construction;
         this.steps        = construction.requireSteps();
+
         this.reach        = reach;
         this.builderStays = builderStays;
     }
@@ -81,6 +83,7 @@ public final class BuildBehavior implements OrderBehavior<OrderContext> {
 
         int siteX = context.getOrders().getOrderTargetX(unit);
         int siteY = context.getOrders().getOrderTargetY(unit);
+
         MovementSystem movement = game.getSystem(MovementSystem.KEY);
         MotionState motion = movement.requireMotionState();
 

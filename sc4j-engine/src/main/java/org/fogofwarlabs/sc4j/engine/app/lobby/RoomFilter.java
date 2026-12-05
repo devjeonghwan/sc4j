@@ -64,6 +64,7 @@ public final class RoomFilter {
         return text.toLowerCase(Locale.ROOT).contains(query);
     }
 
+
     private @NotNull String query;
     private @Nullable LatencyClass worstLatency;
     private int maximumCapacity;

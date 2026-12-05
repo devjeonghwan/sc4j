@@ -50,6 +50,20 @@ final class HostModRegistrationTest {
         }
     }
 
+    private static @NotNull HeadlessTask createTask(@NotNull String name) {
+        return new HeadlessTask() {
+            @Override
+            public @NotNull String getName() {
+                return name;
+            }
+
+            @Override
+            public void run(@NotNull ModRun run, @NotNull LaunchRequest request) {
+                Assertions.fail("the registration runs nothing");
+            }
+        };
+    }
+
     @Test
     void register_resource_provider_should_accept_one_provider_while_open() {
         HostModRegistration registration = createRegistration();
@@ -111,20 +125,6 @@ final class HostModRegistrationTest {
         Assertions.assertThrows(IllegalStateException.class, () -> closed.registerGames(definition -> Assertions.fail("no games")));
     }
 
-    private static @NotNull HeadlessTask createTask(@NotNull String name) {
-        return new HeadlessTask() {
-            @Override
-            public @NotNull String getName() {
-                return name;
-            }
-
-            @Override
-            public void run(@NotNull ModRun run, @NotNull LaunchRequest request) {
-                Assertions.fail("the registration runs nothing");
-            }
-        };
-    }
-
     @Test
     void register_tool_should_accept_the_tools_of_the_manifest_once_while_open() {
         HostModRegistration registration = createRegistration();
@@ -147,7 +147,8 @@ final class HostModRegistrationTest {
     @Test
     void get_content_should_register_into_the_game_definition_while_open() {
         HostModRegistration registration = createRegistration();
-        UnitType worker = registration.getContent().register(new UnitType(ContentId.of("test", "worker")), new TypeDefinition.Builder<>(UnitType.KIND).build());
+        UnitType worker = registration.getContent().register(new UnitType(ContentId.of("test", "worker")),
+                                                             new TypeDefinition.Builder<>(UnitType.KIND).build());
 
         Assertions.assertSame(worker, registration.buildGameDefinition().getContentDefinition().getTypes(UnitType.KIND).get(0));
         Assertions.assertThrows(IllegalStateException.class, registration::getContent);

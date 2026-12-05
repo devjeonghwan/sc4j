@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
  */
 final class StandardOrderValidatorTest {
     private static final int MAP_TILES = 20;
+
     private static final int UNIT_X = 200;
     private static final int UNIT_Y = 200;
     private static final int TARGET_X = 400;

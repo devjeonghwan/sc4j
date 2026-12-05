@@ -22,8 +22,8 @@ import java.util.*;
  * chunks that fill a datagram of the link. The requesting side acknowledges the chunks it holds; the sending side keeps a congestion window of
  * chunks in flight with a retransmission timeout from the measured round trip and sends at most the {@link DatagramRate} of each peer in
  * datagrams a second, so the transfer takes the bandwidth the path has without crowding out the other traffic on it. A request resumes after
- * the bytes its sink already holds, and the whole payload's digest is checked before the download is complete ({@link TransferDownload}). Either side can cancel; a side that
- * hears nothing of a transfer for {@value #IDLE_MILLIS} ms ends it.
+ * the bytes its sink already holds, and the whole payload's digest is checked before the download is complete ({@link TransferDownload}).
+ * Either side can cancel; a side that hears nothing of a transfer for {@value #IDLE_MILLIS} ms ends it.
  * <p>
  * Memory stays bounded: the sending side reads every chunk from its source when it sends it, and the requesting side keeps at most
  * {@value #MAXIMUM_WINDOW} chunks ahead of the first missing one. A service serves at most {@value #MAXIMUM_UPLOADS} uploads at once and
@@ -45,6 +45,7 @@ public final class TransferService<A> implements Closeable {
      * The most uploads a service serves at once.
      */
     public static final int MAXIMUM_UPLOADS = 16;
+
     /**
      * The datagrams a second a service sends to a peer reached directly unless its {@link DatagramRate} gives another rate.
      */
@@ -54,6 +55,7 @@ public final class TransferService<A> implements Closeable {
      * on for a pair, so the pair's other traffic keeps its share.
      */
     public static final int RELAYED_DATAGRAM_RATE = 1024;
+
     /**
      * The time without a datagram of a transfer from its peer after which the transfer ends, in milliseconds.
      */
@@ -70,6 +72,7 @@ public final class TransferService<A> implements Closeable {
      * The time a complete download keeps answering repeated chunks with its last acknowledgement, in milliseconds.
      */
     private static final long LINGER_MILLIS = 5000L;
+
     /**
      * The datagrams a peer's budget holds at most, as milliseconds of the peer's rate: one frame of a 60 Hz loop, so that what one update sends
      * at {@link #DEFAULT_DATAGRAM_RATE} fits a UDP receive buffer of the Linux default size (208 KiB) beside the peer's other datagrams until
@@ -83,6 +86,19 @@ public final class TransferService<A> implements Closeable {
     private static final long MILLIS_PER_SECOND = 1000L;
 
     private static final @NotNull Logger LOGGER = Logger.of(TransferService.class);
+
+    /**
+     * Holds the datagrams the service may send to one peer: a token bucket refilled at the peer's rate.
+     */
+    private static final class PeerBudget {
+        private long tokens;
+        private long lastMillis;
+
+        private PeerBudget(long nowMillis) {
+            this.tokens     = 0;
+            this.lastMillis = nowMillis;
+        }
+    }
 
     /**
      * Creates a {@link TransferService} instance on the transfer port of a network ({@link GameNetwork#TRANSFER_PORT}), with
@@ -100,19 +116,6 @@ public final class TransferService<A> implements Closeable {
 
         return new TransferService<>(network.openPort(GameNetwork.TRANSFER_PORT), clock,
                                      peer -> reachability.isRelayed(peer) ? RELAYED_DATAGRAM_RATE : DEFAULT_DATAGRAM_RATE);
-    }
-
-    /**
-     * Holds the datagrams the service may send to one peer: a token bucket refilled at the peer's rate.
-     */
-    private static final class PeerBudget {
-        private long tokens;
-        private long lastMillis;
-
-        private PeerBudget(long nowMillis) {
-            this.tokens     = 0;
-            this.lastMillis = nowMillis;
-        }
     }
 
 
@@ -206,6 +209,10 @@ public final class TransferService<A> implements Closeable {
         return this.uploads.size();
     }
 
+    @NotNull ByteBuffer getSendBuffer() {
+        return this.sendBuffer;
+    }
+
 
     /**
      * Offers a payload under a key: its digest is computed from the source now, and every peer that requests the key gets it until the offer
@@ -272,51 +279,6 @@ public final class TransferService<A> implements Closeable {
 
         this.updateDownloads(nowMillis);
         this.updateUploads(nowMillis);
-    }
-
-    /**
-     * Ends every transfer, tells the peers and closes the link. Calling it again does nothing.
-     */
-    @Override
-    public void close() {
-        if (this.closed) {
-            return;
-        }
-
-        long nowMillis = this.clock.getMillis();
-
-        try {
-            for (TransferDownload<A> download : this.downloads) {
-                if (download.takeCancel() || !download.isDone()) {
-                    this.sendHeader(TransferWire.CANCEL, download.getRequest(), download.getPeer());
-                }
-
-                download.fail(TransferFailure.CLOSED, nowMillis);
-            }
-
-            for (TransferUpload<A> upload : this.uploads) {
-                if (!upload.isComplete()) {
-                    this.sendHeader(TransferWire.CANCEL, upload.getRequest(), upload.getPeer());
-                }
-            }
-        } catch (IOException exception) {
-            LOGGER.debug("TRANSFER: the cancels on close were not sent: {0}", exception.getMessage());
-        }
-
-        this.closed = true;
-        this.downloads.clear();
-        this.uploads.clear();
-        this.offers.clear();
-
-        try {
-            this.link.close();
-        } catch (IOException exception) {
-            LOGGER.debug("TRANSFER: the link did not close: {0}", exception.getMessage());
-        }
-    }
-
-    @NotNull ByteBuffer getSendBuffer() {
-        return this.sendBuffer;
     }
 
     /**
@@ -571,5 +533,46 @@ public final class TransferService<A> implements Closeable {
         }
 
         return null;
+    }
+
+    /**
+     * Ends every transfer, tells the peers and closes the link. Calling it again does nothing.
+     */
+    @Override
+    public void close() {
+        if (this.closed) {
+            return;
+        }
+
+        long nowMillis = this.clock.getMillis();
+
+        try {
+            for (TransferDownload<A> download : this.downloads) {
+                if (download.takeCancel() || !download.isDone()) {
+                    this.sendHeader(TransferWire.CANCEL, download.getRequest(), download.getPeer());
+                }
+
+                download.fail(TransferFailure.CLOSED, nowMillis);
+            }
+
+            for (TransferUpload<A> upload : this.uploads) {
+                if (!upload.isComplete()) {
+                    this.sendHeader(TransferWire.CANCEL, upload.getRequest(), upload.getPeer());
+                }
+            }
+        } catch (IOException exception) {
+            LOGGER.debug("TRANSFER: the cancels on close were not sent: {0}", exception.getMessage());
+        }
+
+        this.closed = true;
+        this.downloads.clear();
+        this.uploads.clear();
+        this.offers.clear();
+
+        try {
+            this.link.close();
+        } catch (IOException exception) {
+            LOGGER.debug("TRANSFER: the link did not close: {0}", exception.getMessage());
+        }
     }
 }

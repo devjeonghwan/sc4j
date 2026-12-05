@@ -26,8 +26,7 @@ final class DemoDialogAssert {
         Assertions.assertTrue(surface.getWidth() >= UiSurface.MINIMUM_WIDTH && surface.getHeight() >= UiSurface.MINIMUM_HEIGHT,
                               "the logical area " + surface + " is at least the engine minimum");
         Assertions.assertTrue(dialog.getX() >= 0 && dialog.getY() >= 0 && right <= surface.getWidth() && bottom <= surface.getHeight(),
-                              () -> name + " at " + dialog.getX() + "," + dialog.getY() + " to " + right + "," + bottom + " lies inside " +
-                                    surface);
+                              () -> name + " at " + dialog.getX() + "," + dialog.getY() + " to " + right + "," + bottom + " lies inside " + surface);
     }
 
     private DemoDialogAssert() {

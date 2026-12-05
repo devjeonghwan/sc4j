@@ -59,6 +59,7 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         return value;
     }
 
+
     private @Nullable TypeRegistry<ResourceKind> resourceKinds;
     private @Nullable TypeRegistry<CapacityKind> capacityKinds;
     private @Nullable TypeRegistry<Faction> factions;
@@ -251,6 +252,19 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
+     * Changes the capacity of every kind a number of units of a type provide to a player ({@code UnitProperties.CAPACITY_PROVIDED}), in the
+     * capacity of the type's faction for a kind that counts per faction.
+     *
+     * @param player the player
+     * @param type   the unit type
+     * @param count  the number of units, negative when they are lost
+     */
+    @Override
+    public void addCapacityProvided(@NotNull Player player, @NotNull UnitType type, int count) {
+        this.addUnitCapacity(this.provided, requireAttached(this.capacitiesProvided), player, type, count);
+    }
+
+    /**
      * Changes the capacity of a kind the units of a player provide.
      *
      * @param player  the player
@@ -265,6 +279,19 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
         if (slot != NO_SLOT) {
             this.provided[slot] += change;
         }
+    }
+
+    /**
+     * Changes the capacity of every kind a number of units of a type use for a player ({@code UnitProperties.CAPACITY_USED}), in the capacity
+     * of the type's faction for a kind that counts per faction.
+     *
+     * @param player the player
+     * @param type   the unit type
+     * @param count  the number of units, negative when they are lost
+     */
+    @Override
+    public void addCapacityUsed(@NotNull Player player, @NotNull UnitType type, int count) {
+        this.addUnitCapacity(this.used, requireAttached(this.capacitiesUsed), player, type, count);
     }
 
     /**
@@ -285,36 +312,11 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Changes the capacity of every kind a number of units of a type provide to a player.
-     *
-     * @param player the player
-     * @param type   the unit type
-     * @param count  the number of units, negative when they are lost
-     */
-    @Override
-    public void addCapacityProvided(@NotNull Player player, @NotNull UnitType type, int count) {
-        this.addUnitCapacity(this.provided, requireAttached(this.capacitiesProvided), player, type, count);
-    }
-
-    /**
-     * Changes the capacity of every kind a number of units of a type use for a player.
-     *
-     * @param player the player
-     * @param type   the unit type
-     * @param count  the number of units, negative when they are lost
-     */
-    @Override
-    public void addCapacityUsed(@NotNull Player player, @NotNull UnitType type, int count) {
-        this.addUnitCapacity(this.used, requireAttached(this.capacitiesUsed), player, type, count);
-    }
-
-    /**
      * Checks whether a player has the free capacity of every kind one more unit of a type uses.
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false}
-     *         otherwise
+     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false} otherwise
      */
     @Override
     public boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type) {
@@ -491,12 +493,13 @@ public final class StandardEconomySystem implements EconomySystem, UnitLifecycle
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
+     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      * <p>
      * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous type to the new one; no type uses
      * and provides none.
      *
-     * @param unit         the unit with its new type, or with no type
+     * @param unit         the unit with its new type
      * @param previousType the type the unit had before, or {@code null} if it had none
      * @throws IllegalStateException if the system is not attached
      */

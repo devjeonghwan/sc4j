@@ -43,7 +43,8 @@ final class PictureRendererTest {
 
         icon.setRGB(0, 0, RED);
         ImageIO.write(icon, "png", folder.resolve("icon.png").toFile());
-        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\", \"pictures\": {\"icons/red\": \"icon.png\"}}", StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\", \"pictures\": {\"icons/red\": \"icon.png\"}}",
+                          StandardCharsets.UTF_8);
 
         return PackAssets.open(folder);
     }

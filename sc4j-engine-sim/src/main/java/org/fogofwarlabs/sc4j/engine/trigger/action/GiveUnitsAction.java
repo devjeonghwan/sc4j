@@ -82,6 +82,7 @@ public final class GiveUnitsAction implements TriggerAction {
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
         WorldRegion area = this.units.findCurrentRegion(context);
+
         int given = 0;
         Unit unit = pool.getFirstUsed();
 

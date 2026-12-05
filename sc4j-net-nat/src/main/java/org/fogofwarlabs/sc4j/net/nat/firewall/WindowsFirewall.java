@@ -30,9 +30,6 @@ final class WindowsFirewall implements InboundFirewall {
     private static final @NotNull String SYSTEM_ROOT_VARIABLE = "SystemRoot";
     private static final @NotNull String POWERSHELL_PATH = "System32\\WindowsPowerShell\\v1.0\\powershell.exe";
     private static final @NotNull String POWERSHELL_NAME = "powershell.exe";
-    private static final @NotNull String CURRENT_LINE = "current";
-    private static final @NotNull String PROFILE_LINE = "profile";
-    private static final @NotNull String RULE_LINE = "rule";
 
     private static final long CHECK_TIMEOUT_MILLIS = 30_000L;
     /**
@@ -44,12 +41,16 @@ final class WindowsFirewall implements InboundFirewall {
      * The exit code of an allow request the user declined.
      */
     private static final int EXIT_DECLINED = 1223;
+
+    private static final @NotNull String CURRENT_LINE = "current";
+    private static final @NotNull String PROFILE_LINE = "profile";
+    private static final @NotNull String RULE_LINE = "rule";
+    private static final int PROFILE_FIELDS = 4;
+    private static final int RULE_FIELDS = 4;
     private static final int ACTION_ALLOW = 1;
     private static final int ENABLED = 1;
     private static final int PROTOCOL_UDP = 17;
     private static final int PROTOCOL_ANY = 256;
-    private static final int PROFILE_FIELDS = 4;
-    private static final int RULE_FIELDS = 4;
 
     /**
      * Holds an active network profile as the check read it.
@@ -108,6 +109,7 @@ final class WindowsFirewall implements InboundFirewall {
     /**
      * Reads the check's output into a state.
      *
+     * @param output the check's output
      * @return the state, or {@link FirewallState#UNKNOWN} if the output is incomplete or malformed
      */
     private static @NotNull FirewallState readCheck(@NotNull String output) {
@@ -183,6 +185,7 @@ final class WindowsFirewall implements InboundFirewall {
 
     private final @NotNull CommandRunner runner;
     private final @NotNull String powerShell;
+
     private final @NotNull Map<@NotNull Path, @NotNull KeptCheck> keptChecks;
 
     /**
@@ -193,6 +196,7 @@ final class WindowsFirewall implements InboundFirewall {
     WindowsFirewall(@NotNull CommandRunner runner) {
         this.runner     = runner;
         this.powerShell = findPowerShell();
+
         this.keptChecks = new ConcurrentHashMap<>();
     }
 

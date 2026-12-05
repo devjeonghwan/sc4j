@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
-import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.Label;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -91,14 +91,13 @@ public final class OutcomeScene extends DemoMenuScene {
     @Override
     protected void onOpened() {
         LayerController controller = this.getController();
-        String title = this.outcome == PlayerOutcome.VICTORY ? "Victory"
-                     : this.outcome == PlayerOutcome.DRAW ? "Draw"
-                     : "Defeat";
+        String title = this.outcome == PlayerOutcome.VICTORY ? "Victory" : this.outcome == PlayerOutcome.DRAW ? "Draw" : "Defeat";
 
         controller.get(TITLE_ID, Label.class).setText(title);
         controller.get(GAME_ID, Label.class).setText(this.game);
         controller.get(LENGTH_ID, Label.class).setText("Game time " + GameTimeUtils.format(this.gameTime, DemoRules.TICK_RATE));
         controller.get(REPLAY_ID, Label.class).setText(this.replay.isEmpty() ? "No replay stored." : "Replay: " + this.replay);
+
         controller.bind(CONTINUE_ID).onActivated(button -> this.menu.show());
     }
 

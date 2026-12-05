@@ -40,6 +40,60 @@ import java.util.function.Function;
  */
 public final class GameFileListScene implements ClientScene {
     /**
+     * The id of the title label.
+     */
+    public static final int TITLE_ID = 1;
+    /**
+     * The id of the table.
+     */
+    public static final int LIST_ID = 2;
+    /**
+     * The id of the line with the number of entries.
+     */
+    public static final int STATUS_ID = 3;
+    /**
+     * The id of the open button.
+     */
+    public static final int OPEN_ID = 4;
+    /**
+     * The id of the back button.
+     */
+    public static final int BACK_ID = 5;
+
+    /**
+     * The headers of the table's columns: map, players, length, date, file.
+     */
+    public static final @NotNull List<@NotNull AppText> HEADERS = List.of(AppText.FILES_MAP, AppText.FILES_PLAYERS, AppText.FILES_LENGTH,
+                                                                           AppText.FILES_DATE, AppText.FILES_FILE);
+
+    private static final int WIDTH = 880;
+    private static final int HEIGHT = 440;
+    private static final int MARGIN = 16;
+    private static final int LINE_HEIGHT = 24;
+    private static final int BUTTON_WIDTH = 140;
+    private static final int BUTTON_HEIGHT = 32;
+    private static final int HALF = 2;
+    /**
+     * The margins left and right of the inner width.
+     */
+    private static final int HORIZONTAL_MARGIN_COUNT = 2;
+    /**
+     * The buttons of the bottom row, each with a margin to its right.
+     */
+    private static final int BUTTON_COUNT = 2;
+
+    /**
+     * The share of the table's width of each column: map, players, length, date, file.
+     */
+    private static final float @NotNull [] COLUMN_SHARES = {0.16f, 0.30f, 0.10f, 0.23f, 0.21f};
+    private static final @NotNull DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT);
+    /**
+     * The number of playing slots the players column shows as {@code A vs B}.
+     */
+    private static final int TWO_PLAYERS = 2;
+    private static final int TEXT_COLOR = 0xFFFFFFFF;
+
+    /**
      * Receives the choice made in a {@link GameFileListScene}.
      */
     public interface Listener {
@@ -84,58 +138,6 @@ public final class GameFileListScene implements ClientScene {
          */
         @NotNull List<@NotNull GameFileEntry> list(@NotNull SceneClient client) throws IOException;
     }
-
-    /**
-     * The id of the title label.
-     */
-    public static final int TITLE_ID = 1;
-    /**
-     * The id of the table.
-     */
-    public static final int LIST_ID = 2;
-    /**
-     * The id of the line with the number of entries.
-     */
-    public static final int STATUS_ID = 3;
-    /**
-     * The id of the open button.
-     */
-    public static final int OPEN_ID = 4;
-    /**
-     * The id of the back button.
-     */
-    public static final int BACK_ID = 5;
-    /**
-     * The headers of the table's columns: map, players, length, date, file.
-     */
-    public static final @NotNull List<@NotNull AppText> HEADERS = List.of(AppText.FILES_MAP, AppText.FILES_PLAYERS, AppText.FILES_LENGTH,
-                                                                           AppText.FILES_DATE, AppText.FILES_FILE);
-
-    private static final int WIDTH = 880;
-    private static final int HEIGHT = 440;
-    private static final int MARGIN = 16;
-    private static final int LINE_HEIGHT = 24;
-    private static final int BUTTON_WIDTH = 140;
-    private static final int BUTTON_HEIGHT = 32;
-    private static final int HALF = 2;
-    /**
-     * The margins left and right of the inner width.
-     */
-    private static final int HORIZONTAL_MARGIN_COUNT = 2;
-    /**
-     * The buttons of the bottom row, each with a margin to its right.
-     */
-    private static final int BUTTON_COUNT = 2;
-    /**
-     * The share of the table's width of each column: map, players, length, date, file.
-     */
-    private static final float @NotNull [] COLUMN_SHARES = {0.16f, 0.30f, 0.10f, 0.23f, 0.21f};
-    private static final @NotNull DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT);
-    /**
-     * The number of playing slots the players column shows as {@code A vs B}.
-     */
-    private static final int TWO_PLAYERS = 2;
-    private static final int TEXT_COLOR = 0xFFFFFFFF;
 
     /**
      * Creates a {@link GameFileListScene} instance of the replays in the mod's replay folder ({@link ModFiles#getReplaysDirectory()}), read
@@ -221,6 +223,7 @@ public final class GameFileListScene implements ClientScene {
     private final @NotNull UiLayer layer;
     private final @NotNull TableBox table;
     private final @NotNull List<@NotNull GameFileEntry> entries;
+
     private @Nullable Backdrop backdrop;
     private @NotNull Function<@NotNull PlayerSlot, @NotNull String> playerNames;
 
@@ -243,6 +246,7 @@ public final class GameFileListScene implements ClientScene {
         int innerWidth = WIDTH - MARGIN * HORIZONTAL_MARGIN_COUNT;
         int openLeft = WIDTH - MARGIN * BUTTON_COUNT - BUTTON_WIDTH * BUTTON_COUNT;
         int backLeft = WIDTH - MARGIN - BUTTON_WIDTH;
+
         List<String> headers = new ArrayList<>(HEADERS.size());
         Panel panel = new Panel();
         Label shownTitle = new Label(title);
@@ -258,9 +262,10 @@ public final class GameFileListScene implements ClientScene {
         this.tickRate = tickRate;
         this.listener = listener;
 
-        this.layer       = new UiLayer(title, theme, false);
-        this.table       = new TableBox(rowHeight, COLUMN_SHARES, headers, false);
-        this.entries     = new ArrayList<>();
+        this.layer   = new UiLayer(title, theme, false);
+        this.table   = new TableBox(rowHeight, COLUMN_SHARES, headers, false);
+        this.entries = new ArrayList<>();
+
         this.backdrop    = null;
         this.playerNames = slot -> texts.format(AppText.PLAYER, slot.getSlotIndex() + 1);
 
@@ -340,6 +345,7 @@ public final class GameFileListScene implements ClientScene {
         return selection >= 0 && selection < this.entries.size() ? this.entries.get(selection) : null;
     }
 
+
     /**
      * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
      * <p>
@@ -417,7 +423,8 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
-     * Handles an input event the scene's stack hands to it: the dialog takes it.
+     * Handles an input event the scene's switcher hands to it while it is the current scene and no layer over it took the event: the dialog
+     * takes it.
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
@@ -437,18 +444,18 @@ public final class GameFileListScene implements ClientScene {
         return this.layer.isTakingText();
     }
 
-    /**
-     * Closes the scene: releases what it holds. The dialog holds nothing to release.
-     */
-    @Override
-    public void close() {
-    }
-
     private void openSelected() {
         GameFileEntry entry = this.getSelectedEntry();
 
         if (entry != null) {
             this.listener.onChosen(entry);
         }
+    }
+
+    /**
+     * Closes the scene: releases what it holds. The dialog holds nothing to release.
+     */
+    @Override
+    public void close() {
     }
 }

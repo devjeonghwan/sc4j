@@ -68,7 +68,8 @@ public final class VisualColumns {
         this.callStack     = ColumnKey.ofInts("visual.call-stack", callStackCapacity, 0, reset);
         this.running       = ColumnKey.ofBoolean("visual.running", false, reset);
 
-        this.keys = List.of(this.visualType, this.frame, this.animationSet, this.animationKind, this.program, this.position, this.waitTimer,
+        this.keys = List.of(this.visualType, this.frame,
+                            this.animationSet, this.animationKind, this.program, this.position, this.waitTimer,
                             this.callDepth, this.running, this.callStack);
     }
 

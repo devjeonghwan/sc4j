@@ -42,7 +42,7 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return the node's address as configured ({@code host:port})
+         * @return the node's address as listed, {@code host:port} with an IPv6 host in brackets
          */
         @Override
         public @NotNull String getAddress() {
@@ -50,7 +50,7 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return the session's state at the node
+         * @return how the session stands with the node
          */
         @Override
         public @NotNull LinkNodeState getState() {
@@ -58,7 +58,7 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return the session's address as the node observed it, or {@code null} while the node did not register the session
+         * @return the source address the node last observed for the session, or {@code null} if it never answered
          */
         @Override
         public @Nullable InetSocketAddress getObservedAddress() {
@@ -77,7 +77,7 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return {@code true} once the search finished, {@code false} while it runs
+         * @return {@code true} if every source of rooms answered or failed, or the answer time passed, {@code false} otherwise
          */
         @Override
         public boolean isComplete() {
@@ -85,7 +85,9 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return the rooms of this game found so far
+         * Returns the rooms of this machine's session identity found so far. The list is complete when {@link #isComplete()} is {@code true}.
+         *
+         * @return the rooms, in the order the network lists them
          */
         @Override
         public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getRooms() {
@@ -93,7 +95,10 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return the rooms of other games found so far
+         * Returns the rooms of another version or content of the run's mod found so far, each with the refusal its host gives this machine
+         * ({@link FoundRoom#getJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
+         *
+         * @return the rooms, in the order the network lists them
          */
         @Override
         public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getOtherRooms() {
@@ -101,7 +106,7 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return why the search failed, or {@code null}
+         * @return why no node could be searched, or {@code null} while the search runs or if at least one node answered
          */
         @Override
         public @Nullable LinkFailure getFailure() {
@@ -116,17 +121,23 @@ public final class RecordingBeaconLink implements BeaconLink {
         private final @NotNull CommunitySession community;
         private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
         private final @Nullable InetSocketAddress observedAddress;
+
         private final @NotNull LinkParticipant participant;
 
-        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms, @Nullable InetSocketAddress observedAddress) {
+        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
+                        @Nullable InetSocketAddress observedAddress) {
             this.community       = community;
             this.rooms           = rooms;
             this.observedAddress = observedAddress;
-            this.participant     = LinkParticipant.of(createPlayer(), SESSION_CONNECTION);
+
+            this.participant = LinkParticipant.of(createPlayer(), SESSION_CONNECTION);
         }
 
         /**
-         * @return the participant of this session: the account's player and the session's connection number
+         * Returns the participant of this session, which every node, room and channel of the session names. Other sessions of the account are
+         * other participants.
+         *
+         * @return the account's player with the session's connection number
          */
         @Override
         public @NotNull LinkParticipant getParticipant() {
@@ -164,6 +175,7 @@ public final class RecordingBeaconLink implements BeaconLink {
         public @Nullable LinkFailure getFailure() {
             return RecordingBeaconLink.this.failure;
         }
+
 
         /**
          * Receives the waiting datagrams and carries out the due work. The recorded session has none.

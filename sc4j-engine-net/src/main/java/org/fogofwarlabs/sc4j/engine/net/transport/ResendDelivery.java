@@ -56,6 +56,8 @@ public final class ResendDelivery extends TurnDelivery {
     }
 
     /**
+     * Called when a participant acknowledged more of the local turns, before the transport forgets the turns every participant holds.
+     * <p>
      * Takes a round trip sample from an acknowledgement of exactly one more turn that was sent only once: a turn that waited behind a missing
      * one, or one sent again, gives no sample.
      *

@@ -462,8 +462,9 @@ public final class SimulatedNetwork {
      * @param nodes         the addresses of the client's nodes, its node list
      * @return the added client
      */
-    public @NotNull SimulatedClient addClient(@NotNull ClientConfiguration configuration, @Nullable NatType nat, @NotNull ParticipantIdentity identity,
-                                              @NotNull String displayName, @NotNull List<@NotNull InetSocketAddress> nodes) {
+    public @NotNull SimulatedClient addClient(@NotNull ClientConfiguration configuration, @Nullable NatType nat,
+                                              @NotNull ParticipantIdentity identity, @NotNull String displayName,
+                                              @NotNull List<@NotNull InetSocketAddress> nodes) {
         IdentityKeyPair keyPair = this.createKeyPair();
         PlayerStamp stamp = PlayerStamp.solve(keyPair.getPublicKey(), displayName, configuration.getStampDifficulty());
         SplittableRandom clientRandom = this.random.split();

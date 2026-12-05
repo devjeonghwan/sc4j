@@ -12,8 +12,7 @@ import java.util.List;
  * with the engine kinds ({@link AnimationKind#getEngineKinds()}), followed by the given kinds; element {@code n} of the given programs and
  * sets has index {@code n}. A visual type names its set by content id; the content definition that holds the library resolves it.
  * <p>
- * The library checks when it is created that every set refers only to its kinds and programs. It is immutable; the games of a session share
- * it.
+ * The library checks when it is created that every set refers only to its kinds and programs. It is immutable; the games of a session share it.
  */
 public final class AnimationLibrary {
     /**

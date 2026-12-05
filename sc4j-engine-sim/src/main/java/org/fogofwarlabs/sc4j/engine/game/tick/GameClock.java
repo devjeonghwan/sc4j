@@ -15,11 +15,10 @@ import java.io.IOException;
  * <p>
  * Two counters:
  * <ul>
- *     <li>{@link #getTick()} counts every tick, paused ticks included. Between ticks it is the number of the next tick,
- *     {@code 0} before the first; during a tick it is the number of the running tick. Sessions, timelines, replays and
- *     the state hash of a tick use it.</li>
- *     <li>{@link #getGameTime()} counts the ticks that advanced the game. Between ticks it is the number of advanced
- *     ticks; during an advancing tick it includes the running one, {@code 1} for the first. Game rules read it.</li>
+ *     <li>{@link #getTick()} counts every tick, paused ticks included. Between ticks it is the number of the next tick, {@code 0} before the first;
+ *     during a tick it is the number of the running tick. Sessions, timelines, replays and the state hash of a tick use it.</li>
+ *     <li>{@link #getGameTime()} counts the ticks that advanced the game. Between ticks it is the number of advanced ticks; during an advancing tick
+ *     it includes the running one, {@code 1} for the first. Game rules read it.</li>
  * </ul>
  * Both counters and the paused flag are part of the state hash and the state snapshot.
  * <p>
@@ -47,8 +46,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * @return the tick number, paused ticks included: between ticks the number of the next tick, during a tick the number of the
-     *         running tick
+     * @return the tick number, paused ticks included: between ticks the number of the next tick, during a tick the number of the running tick
      */
     public int getTick() {
         return this.tick;
@@ -69,8 +67,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * Sets whether the next ticks advance the game. A command or a phase that runs while paused sets it; it takes effect
-     * at the next tick.
+     * Sets whether the next ticks advance the game. A command or a phase that runs while paused sets it; it takes effect at the next tick.
      *
      * @param paused whether the next ticks do not advance the game
      */
@@ -86,8 +83,7 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * @return {@code true} if the next or running tick does not advance the game: the game is paused or a driver holds the tick,
-     *         {@code false} otherwise
+     * @return {@code true} if the next or running tick does not advance the game: the game is paused or a driver holds the tick, {@code false} otherwise
      */
     public boolean isTickPaused() {
         return this.paused || this.held;

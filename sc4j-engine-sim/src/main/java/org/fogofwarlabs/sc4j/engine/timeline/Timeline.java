@@ -66,6 +66,7 @@ public final class Timeline {
      * The snapshot byte limit of a timeline whose owner sets none: the timeline thins no snapshot.
      */
     public static final long NO_SNAPSHOT_BYTE_LIMIT = Long.MAX_VALUE;
+
     /**
      * The value of a tick that names none, above every tick.
      */
@@ -212,6 +213,7 @@ public final class Timeline {
         }
 
         this.snapshotByteLimit = bytes;
+
         this.thinSnapshots();
     }
 
@@ -272,6 +274,21 @@ public final class Timeline {
     }
 
     /**
+     * @return the restores of the game to an earlier tick so far, by a re-simulation or a rewind
+     */
+    public int getRestoreCount() {
+        return this.restoreCount;
+    }
+
+    /**
+     * @return the ticks run again after restores so far
+     */
+    public int getResimulatedTicks() {
+        return this.resimulatedTicks;
+    }
+
+
+    /**
      * Tests whether the timeline holds a snapshot of the game before a tick.
      *
      * @param tick the tick
@@ -313,20 +330,6 @@ public final class Timeline {
         return this.requireSnapshot(index).getStateHash();
     }
 
-    /**
-     * @return the restores of the game to an earlier tick so far, by a re-simulation or a rewind
-     */
-    public int getRestoreCount() {
-        return this.restoreCount;
-    }
-
-    /**
-     * @return the ticks run again after restores so far
-     */
-    public int getResimulatedTicks() {
-        return this.resimulatedTicks;
-    }
-
 
     /**
      * Runs the next new tick at the present with its inputs: the timeline keeps them for the runs again of the tick.
@@ -342,6 +345,7 @@ public final class Timeline {
 
         this.ensureInputCapacity(this.present + 1 - this.getOldestTick());
         this.inputs[this.present & (this.inputs.length - 1)] = inputs;
+
         this.runTick();
     }
 
@@ -412,8 +416,8 @@ public final class Timeline {
      */
     public void rewind(int tick) {
         if (tick < this.getOldestTick() || tick > this.present) {
-            throw Exceptions.newIllegalArgumentException("The timeline reaches ticks {0} to {1}, not tick {2}.", this.getOldestTick(),
-                                                         this.present, tick);
+            throw Exceptions.newIllegalArgumentException("The timeline reaches ticks {0} to {1}, not tick {2}.",
+                                                         this.getOldestTick(), this.present, tick);
         }
 
         int target = Math.min(tick, this.dirty);
@@ -441,6 +445,7 @@ public final class Timeline {
         }
 
         this.confirmed = ticks;
+
         this.releaseSnapshots();
         this.simulation.confirm(Math.min(this.confirmed, this.getOldestTick()));
     }
@@ -477,8 +482,7 @@ public final class Timeline {
         TickInputs tickInputs = this.inputs[tick & (this.inputs.length - 1)];
 
         if (game.getClock().getTick() != tick) {
-            throw Exceptions.newIllegalStateException("The game is at tick {0}, outside its timeline at tick {1}.",
-                                                      game.getClock().getTick(), tick);
+            throw Exceptions.newIllegalStateException("The game is at tick {0}, outside its timeline at tick {1}.", game.getClock().getTick(), tick);
         }
 
         if (tickInputs == null) {

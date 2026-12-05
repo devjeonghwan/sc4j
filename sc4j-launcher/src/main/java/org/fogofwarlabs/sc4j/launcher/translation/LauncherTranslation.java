@@ -253,6 +253,7 @@ public final class LauncherTranslation implements Translator, Closeable {
         }
 
         this.service = wanted == null ? null : new TranslationService(wanted, new TranslationModelOptions(this.device), this.files);
+
         LOGGER.info("TRANSLATION: {0}", wanted == null ? "none" : wanted.getId() + ", device " + this.device);
 
         if (current == null) {

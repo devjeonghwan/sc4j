@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
@@ -85,10 +86,10 @@ public interface NetworkGameFactory<A> {
 
     /**
      * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
-     * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#createRecording}).
+     * ({@link GameFileFormat#createRecording}). The start holds the members of the room in peer number order with their names and players, and
+     * the session's rules ({@link NetworkGameStart#createRecordingStart}).
      *
-     * @param start the start of this machine's game, created from the start's setup, before its first tick: the members of the room in peer
-     *              number order with their names and players, and the session's rules ({@link NetworkGameStart#createRecordingStart})
+     * @param start the start of this machine's game, created from the start's setup, before its first tick
      * @return the created recorder, or {@code null} (the default) to record nothing
      */
     default @Nullable TickRecorder createRecorder(@NotNull RecordingStart start) {

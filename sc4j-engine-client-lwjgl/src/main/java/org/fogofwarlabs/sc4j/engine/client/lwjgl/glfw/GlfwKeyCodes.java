@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
-import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
@@ -38,12 +37,14 @@ public final class GlfwKeyCodes {
      * The engine buttons in GLFW button order, {@link GLFW#GLFW_MOUSE_BUTTON_1} first.
      */
     private static final @NotNull PointerButton @NotNull [] BUTTONS = PointerButton.values();
+
     private static final @NotNull GlfwKeyCodes INSTANCE = new GlfwKeyCodes();
 
     static {
         Arrays.fill(KEYS, Key.UNKNOWN);
 
         CODES[Key.UNKNOWN.ordinal()] = GLFW.GLFW_KEY_UNKNOWN;
+
         put(Key.SPACE, GLFW.GLFW_KEY_SPACE);
         put(Key.APOSTROPHE, GLFW.GLFW_KEY_APOSTROPHE);
         put(Key.COMMA, GLFW.GLFW_KEY_COMMA);
@@ -292,13 +293,13 @@ public final class GlfwKeyCodes {
     }
 
     /**
-     * Creates an {@link InputEvent} instance of a GLFW key event with the character the key types on the keyboard layout.
+     * Creates an {@link InputEvent} instance of a GLFW key event with the character the key types on the keyboard layout: the key's name when
+     * it is one printable character, else the key's character on a US layout ({@link Key#getDefaultCharacter}).
      *
      * @param key       the GLFW key code
      * @param action    the GLFW action: {@link GLFW#GLFW_PRESS}, {@link GLFW#GLFW_REPEAT} or {@link GLFW#GLFW_RELEASE}
      * @param modifiers the GLFW modifier bits
-     * @param keyName   the name GLFW gives the key on the keyboard layout ({@link GLFW#glfwGetKeyName}), its typed character, or {@code null}
-     *                  for a key without one: the key types its character on a US layout then ({@link Key#getDefaultCharacter})
+     * @param keyName   the name GLFW gives the key on the keyboard layout ({@link GLFW#glfwGetKeyName}), or {@code null} for a key without one
      * @return the created {@link InputEvent} instance
      */
     public @NotNull InputEvent createKeyEvent(int key, int action, int modifiers, @Nullable String keyName) {

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.camera;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.jetbrains.annotations.NotNull;
 
@@ -21,9 +22,8 @@ import org.jetbrains.annotations.NotNull;
  * The camera keeps its view in its {@link ViewTransform} ({@link #getTransform}), the one state the world layers draw through and the
  * pointer maps back through.
  * <p>
- * The camera is the engine's {@link CameraControl}: a {@link CameraScroll} scrolls it by keys and at the screen edges, a
- * {@link org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll} and {@link ViewJumps} move it. The client's slash
- * commands ({@link CameraCommands}) change the zoom and its limits.
+ * The camera is the engine's {@link CameraControl}: a {@link CameraScroll} scrolls it by keys and at the screen edges, a {@link CameraTargetScroll}
+ * and {@link ViewJumps} move it. The client's slash commands ({@link CameraCommands}) change the zoom and its limits.
  */
 public final class Camera implements CameraControl {
     /**
@@ -86,6 +86,7 @@ public final class Camera implements CameraControl {
     private static float findFreeLength(int length, float start, float end) {
         return Math.max(length - start - end, 1);
     }
+
 
     private final @NotNull WorldProjection projection;
     private final int mapWidth;
@@ -295,8 +296,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the smallest x of the position: the shown area starts at the left bound, or is placed over a narrower map's bounds by the map
-     *         alignment ({@link #getMapAlignment})
+     * @return the smallest x of the position: the shown area starts at the left bound, or is placed over a narrower map's bounds by the map alignment ({@link #getMapAlignment})
      */
     @Override
     public float getMinimumX() {
@@ -316,8 +316,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the smallest y of the position: the shown area starts at the top bound, or is placed over a lower map's bounds by the map
-     *         alignment ({@link #getMapAlignment})
+     * @return the smallest y of the position: the shown area starts at the top bound, or is placed over a lower map's bounds by the map alignment ({@link #getMapAlignment})
      */
     @Override
     public float getMinimumY() {
@@ -437,6 +436,7 @@ public final class Camera implements CameraControl {
 
         this.minimumZoom = minimumZoom;
         this.maximumZoom = maximumZoom;
+
         this.setZoom(this.transform.getZoom());
     }
 
@@ -456,6 +456,7 @@ public final class Camera implements CameraControl {
         ViewTransform view = this.transform;
 
         this.mapAlignment = mapAlignment;
+
         this.place(view.getWidth(), view.getHeight(), view.getCameraX(), view.getCameraY(), view.getZoom());
     }
 
@@ -523,6 +524,12 @@ public final class Camera implements CameraControl {
      * Sets the transform to a screen area, a position and a zoom, then keeps the shown area (the free part of the screen area) inside the map's
      * bounds and its centre over the map, or at the map alignment's place on an axis on which the map is shorter. The shown area is clamped on
      * the projected plane; the camera position is its corner less the covered part at the left and top.
+     *
+     * @param screenWidth  the width of the screen area in pixels
+     * @param screenHeight the height of the screen area in pixels
+     * @param x            the projected x shown at the left edge
+     * @param y            the projected y shown at the top edge
+     * @param zoom         the screen pixels per projected pixel
      */
     private void place(int screenWidth, int screenHeight, float x, float y, float zoom) {
         ViewTransform view = this.transform;
@@ -530,10 +537,12 @@ public final class Camera implements CameraControl {
         float offsetY = this.insetTop / zoom;
         float shownWidth = findFreeLength(screenWidth, this.insetLeft, this.insetRight) / zoom;
         float shownHeight = findFreeLength(screenHeight, this.insetTop, this.insetBottom) / zoom;
+
         float minimumX = findMinimumPosition(shownWidth, this.boundsLeft, this.boundsRight, this.mapAlignment);
         float maximumX = findMaximumPosition(shownWidth, this.boundsLeft, this.boundsRight, this.mapAlignment);
         float minimumY = findMinimumPosition(shownHeight, this.boundsTop, this.boundsBottom, this.mapAlignment);
         float maximumY = findMaximumPosition(shownHeight, this.boundsTop, this.boundsBottom, this.mapAlignment);
+
         float shownX = Math.clamp(x + offsetX, minimumX, maximumX);
         float shownY = Math.clamp(y + offsetY, minimumY, maximumY);
         float centerX = shownX + shownWidth / 2;

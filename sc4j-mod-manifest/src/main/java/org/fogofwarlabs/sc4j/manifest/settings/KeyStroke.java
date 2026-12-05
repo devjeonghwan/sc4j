@@ -34,6 +34,7 @@ public final class KeyStroke {
      * The mask bit of either Super (Windows, Command) key.
      */
     public static final int SUPER = 1 << 3;
+
     /**
      * The character of a named key: none.
      */
@@ -41,6 +42,7 @@ public final class KeyStroke {
 
     private static final int ALL_MODIFIERS = SHIFT | CONTROL | ALT | SUPER;
     private static final @NotNull List<@NotNull String> MODIFIER_NAMES = List.of("shift", "control", "alt", "super");
+
     private static final @NotNull Pattern KEY_NAME_PATTERN = Pattern.compile("[A-Z][A-Z0-9_]*");
     private static final @NotNull String SEPARATOR = "+";
     private static final @NotNull String SEPARATOR_PATTERN = Pattern.quote(SEPARATOR);
@@ -83,8 +85,7 @@ public final class KeyStroke {
     }
 
     /**
-     * Parses the text form of a key stroke: modifier names in any order and case, then the key name or the quoted character, joined by
-     * {@code +}.
+     * Parses the text form of a key stroke: modifier names in any order and case, then the key name or the quoted character, joined by {@code +}.
      *
      * @param text the text, such as {@code control+alt+DELETE} or {@code shift+'q'}
      * @return the key stroke, or {@code null} if the text is not a key stroke
@@ -198,10 +199,11 @@ public final class KeyStroke {
 
 
     /**
-     * Compares this key stroke with another object.
+     * Indicates whether some other object is "equal to" this one.
      *
-     * @param other the object
-     * @return {@code true} if the other object is a key stroke of the same key or character and modifiers, {@code false} otherwise
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two key strokes are equal when their key or character and their modifiers are equal.
      */
     @Override
     public boolean equals(@Nullable Object other) {
@@ -210,7 +212,10 @@ public final class KeyStroke {
     }
 
     /**
-     * @return the hash code of the key or character and modifiers
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Combines the key or character and the modifiers, consistent with {@link #equals(Object)}.
      */
     @Override
     public int hashCode() {
@@ -218,7 +223,9 @@ public final class KeyStroke {
     }
 
     /**
-     * @return the text form: the modifier names in mask order, then the key name or the quoted character, joined by {@code +}
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the text form: the modifier names in mask order, then the key name or the quoted character, joined by {@code +}.
      */
     @Override
     public @NotNull String toString() {

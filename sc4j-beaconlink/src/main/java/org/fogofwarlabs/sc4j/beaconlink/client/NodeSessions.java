@@ -31,6 +31,7 @@ import java.util.List;
  */
 final class NodeSessions {
     private static final @NotNull Logger LOGGER = Logger.of(NodeSessions.class);
+
     /**
      * The most nodes of one session: the listed nodes first, then the learned ones.
      */
@@ -170,9 +171,9 @@ final class NodeSessions {
     }
 
     /**
-     * Returns why no node registers the session: {@link LinkFailure#TOO_MANY_CONNECTIONS} when one of them refused it because it holds the
-     * most connections of the account, {@link LinkFailure#ALL_NODES_REFUSED} when every node refused it, otherwise
-     * {@link LinkFailure#NO_NODE_ANSWERED}.
+     * Returns why no node registers the session: {@link LinkFailure#NO_NODES_CONFIGURED} when the session has no node,
+     * {@link LinkFailure#TOO_MANY_CONNECTIONS} when one of them refused it because it holds the most connections of the account,
+     * {@link LinkFailure#ALL_NODES_REFUSED} when every node refused it, otherwise {@link LinkFailure#NO_NODE_ANSWERED}.
      *
      * @return the failure, or {@code null} while a node is registered or still being contacted for the first time
      */
@@ -253,10 +254,9 @@ final class NodeSessions {
     }
 
     /**
-     * Learns nodes that one of the session's listed nodes reported into the shared learned peers, up to
-     * {@value #MAXIMUM_LEARNED_PER_LIST} of one list, as never answered; they are contacted from the next session on. The nodes a learned node
-     * reports, nodes the session contacts already, and nodes at another kind of address than the reporting node's (public, or local network
-     * and loopback), are not taken.
+     * Learns nodes that one of the session's listed nodes reported into the shared learned peers, up to {@value #MAXIMUM_LEARNED_PER_LIST} of
+     * one list, as never answered; they are contacted from the next session on. The nodes a learned node reports, nodes the session contacts
+     * already, and nodes at another kind of address than the reporting node's (public, or local network and loopback), are not taken.
      *
      * @param reporter  the node that reported them
      * @param endpoints the reported nodes with their keys

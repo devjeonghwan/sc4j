@@ -58,12 +58,8 @@ public final class CameraScroll {
             return new int[]{1, -1};
         }
 
-        int directionY = down.test(Key.DOWN) || down.test(Key.KEYPAD_2) ? 1
-                                                                        : down.test(Key.UP) || down.test(Key.KEYPAD_8) ? -1
-                                                                                                                       : 0;
-        int directionX = down.test(Key.RIGHT) || down.test(Key.KEYPAD_6) ? 1
-                                                                         : down.test(Key.LEFT) || down.test(Key.KEYPAD_4) ? -1
-                                                                                                                          : 0;
+        int directionY = down.test(Key.DOWN) || down.test(Key.KEYPAD_2) ? 1 : down.test(Key.UP) || down.test(Key.KEYPAD_8) ? -1 : 0;
+        int directionX = down.test(Key.RIGHT) || down.test(Key.KEYPAD_6) ? 1 : down.test(Key.LEFT) || down.test(Key.KEYPAD_4) ? -1 : 0;
 
         return new int[]{directionX, directionY};
     }
@@ -82,6 +78,7 @@ public final class CameraScroll {
     public static float move(float position, int direction, float distance, float minimum, float maximum) {
         return Math.clamp(direction == 0 ? position : position + direction * distance, minimum, Math.max(minimum, maximum));
     }
+
 
     private final int edgeWidth;
 
@@ -241,8 +238,7 @@ public final class CameraScroll {
         this.step = moving ? Math.min(this.step + 1, this.rate.getStepCount() - 1) : 0;
 
         float zoom = camera.getZoom();
-        float distance = keys ? this.rate.getKeyDistance(this.step, milliseconds, zoom)
-                              : this.rate.getEdgeDistance(this.step, milliseconds, zoom);
+        float distance = keys ? this.rate.getKeyDistance(this.step, milliseconds, zoom) : this.rate.getEdgeDistance(this.step, milliseconds, zoom);
 
         camera.moveTo(move(camera.getX(), directionX, distance, camera.getMinimumX(), camera.getMaximumX()),
                       move(camera.getY(), directionY, distance, camera.getMinimumY(), camera.getMaximumY()));

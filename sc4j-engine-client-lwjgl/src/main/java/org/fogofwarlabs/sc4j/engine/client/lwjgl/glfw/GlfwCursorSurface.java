@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
-import org.fogofwarlabs.sc4j.engine.client.host.*;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.jetbrains.annotations.ApiStatus;
@@ -28,6 +28,7 @@ import java.util.Map;
 @ApiStatus.Internal
 public final class GlfwCursorSurface implements CursorSurface {
     private static final @NotNull Logger LOGGER = Logger.of(GlfwCursorSurface.class);
+
     private static final int RGBA_BYTES = 4;
     private static final int ALPHA_SHIFT = 24;
     private static final int RED_SHIFT = 16;
@@ -82,7 +83,8 @@ public final class GlfwCursorSurface implements CursorSurface {
 
             image.set(width * scale, height * scale, bytes);
 
-            return GLFW.glfwCreateCursor(image, Math.clamp(picture.getAnchorX() * scale, 0, width * scale - 1),
+            return GLFW.glfwCreateCursor(image,
+                                         Math.clamp(picture.getAnchorX() * scale, 0, width * scale - 1),
                                          Math.clamp(picture.getAnchorY() * scale, 0, height * scale - 1));
         } finally {
             MemoryUtil.memFree(bytes);

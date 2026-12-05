@@ -7,10 +7,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
  * <p>
  * The engine has one fixed-point format, {@link #FRACTION_BITS} fraction bits: exact positions, speeds, accelerations, hit points and damage
  * use it. The operations take the format as an argument, so that a computation with more precision (such as a sine table) uses them too; they
- * do not check the format,
- * because they run on the hot path. Conversions to integers round toward negative infinity (arithmetic shift);
- * products are computed in {@code long} and then truncated to {@code int} with {@code 32}-bit overflow; quotients round
- * toward zero.
+ * do not check the format, because they run on the hot path. Conversions to integers round toward negative infinity (arithmetic shift);
+ * products are computed in {@code long} and then truncated to {@code int} with {@code 32}-bit overflow; quotients round toward zero.
  */
 public final class FixedPointUtils {
     /**

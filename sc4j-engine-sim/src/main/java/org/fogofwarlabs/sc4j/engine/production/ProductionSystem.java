@@ -110,8 +110,9 @@ public interface ProductionSystem extends GameSystem {
     boolean isWaitingForCapacity(@NotNull Unit producer);
 
     /**
-     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}); the
-     * default has none.
+     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}).
+     * <p>
+     * The default returns {@link ProductionWaits#NONE}, which holds no waits.
      *
      * @return the waits that started in the latest tick, which the caller drops once it took them
      */

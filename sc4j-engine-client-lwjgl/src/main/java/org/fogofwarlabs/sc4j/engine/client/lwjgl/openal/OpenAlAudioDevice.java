@@ -34,7 +34,6 @@ public final class OpenAlAudioDevice implements AudioDevice {
      * The number of interleaved channels of a loopback render.
      */
     private static final int LOOPBACK_CHANNELS = 2;
-
     /**
      * The loopback rate of a device with system output.
      */

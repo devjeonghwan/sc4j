@@ -63,6 +63,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
      * The gap in world units within which a worker gathers and delivers in the standard ruleset.
      */
     public static final int DEFAULT_REACH = 6;
+
     /**
      * The unit column holding the resource kind index of a container plus one, {@code 0} for a unit without resources.
      */
@@ -94,6 +95,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
      * The column value of no kind.
      */
     private static final int NONE = 0;
+
     /**
      * The shortest gathering trip in ticks.
      */
@@ -111,6 +113,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         return value;
     }
 
+
     private final int reach;
 
     private @Nullable UnitBounds bounds;
@@ -118,6 +121,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     private @Nullable EntityPool<Unit> units;
     private @Nullable TypeTable<UnitType> unitTypes;
     private @Nullable TypeRegistry<ResourceKind> resourceKinds;
+
     private @Nullable IntColumn gatherAmounts;
     private @Nullable IntColumn gatherTimes;
     private @Nullable IntColumn workerGatherAmounts;
@@ -126,6 +130,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     private int tagWordCount;
     private int resourceWordCount;
     private int depotTagIndex;
+
     private @Nullable IntColumn resourceKindColumn;
     private @Nullable IntColumn resourceAmounts;
     private @Nullable IntColumn carriedKinds;
@@ -136,8 +141,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Creates a {@link StandardHarvestSystem} instance; it serves nothing until it is attached.
      *
-     * @param reach the largest gap in world units between a worker's bounds and a container's or drop-off's bounds at which it gathers or
-     *              delivers, at least {@code 0}
+     * @param reach the largest gap in world units between a worker's bounds and a container's or drop-off's bounds at which it gathers or delivers, at least {@code 0}
      * @throws IllegalArgumentException if the reach is negative
      */
     public StandardHarvestSystem(int reach) {
@@ -147,19 +151,21 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
 
         this.reach = reach;
 
-        this.bounds               = null;
-        this.game                 = null;
-        this.units                = null;
-        this.unitTypes            = null;
-        this.resourceKinds        = null;
-        this.gatherAmounts        = null;
-        this.gatherTimes          = null;
-        this.workerGatherAmounts  = null;
-        this.tags                 = null;
-        this.acceptedResources    = null;
-        this.tagWordCount         = 0;
-        this.resourceWordCount    = 0;
-        this.depotTagIndex        = TypeRegistry.NO_INDEX;
+        this.bounds        = null;
+        this.game          = null;
+        this.units         = null;
+        this.unitTypes     = null;
+        this.resourceKinds = null;
+
+        this.gatherAmounts       = null;
+        this.gatherTimes         = null;
+        this.workerGatherAmounts = null;
+        this.tags                = null;
+        this.acceptedResources   = null;
+        this.tagWordCount        = 0;
+        this.resourceWordCount   = 0;
+        this.depotTagIndex       = TypeRegistry.NO_INDEX;
+
         this.resourceKindColumn   = null;
         this.resourceAmounts      = null;
         this.carriedKinds         = null;
@@ -187,8 +193,8 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit bounds of the game, the unit pool with this system's columns, the unit type table, the resource kinds of the content and the table columns of the harvest
-     * rates, tags and accepted resources.
+     * Binds the unit bounds of the game, the unit pool with this system's columns, the unit type table, the resource kinds of the content and
+     * the table columns of the harvest rates, tags and accepted resources.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #declareColumns})
@@ -199,19 +205,21 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
         TypeTable<UnitType> unitTable = game.getContent().getTable(UnitType.KIND);
         TypeTable<ResourceKind> kindTable = game.getContent().getTable(ResourceKind.KIND);
 
-        this.bounds               = game.getUnitBounds();
-        this.game                 = game;
-        this.units                = pool;
-        this.unitTypes            = unitTable;
-        this.resourceKinds        = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
-        this.gatherAmounts        = kindTable.getColumn(ResourceKindProperties.GATHER_AMOUNT);
-        this.gatherTimes          = kindTable.getColumn(ResourceKindProperties.GATHER_TIME);
-        this.workerGatherAmounts  = unitTable.getColumn(UnitProperties.GATHER_AMOUNTS);
-        this.tags                 = unitTable.getColumn(UnitProperties.TAGS);
-        this.acceptedResources    = unitTable.getColumn(UnitProperties.ACCEPTED_RESOURCES);
-        this.tagWordCount         = UnitProperties.TAGS.getWidth(game.getContent().getDefinition());
-        this.resourceWordCount    = UnitProperties.ACCEPTED_RESOURCES.getWidth(game.getContent().getDefinition());
-        this.depotTagIndex        = game.getContent().getDefinition().getTypes(UnitTag.KIND).indexOf(UnitTag.RESOURCE_DEPOT);
+        this.bounds        = game.getUnitBounds();
+        this.game          = game;
+        this.units         = pool;
+        this.unitTypes     = unitTable;
+        this.resourceKinds = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
+
+        this.gatherAmounts       = kindTable.getColumn(ResourceKindProperties.GATHER_AMOUNT);
+        this.gatherTimes         = kindTable.getColumn(ResourceKindProperties.GATHER_TIME);
+        this.workerGatherAmounts = unitTable.getColumn(UnitProperties.GATHER_AMOUNTS);
+        this.tags                = unitTable.getColumn(UnitProperties.TAGS);
+        this.acceptedResources   = unitTable.getColumn(UnitProperties.ACCEPTED_RESOURCES);
+        this.tagWordCount        = UnitProperties.TAGS.getWidth(game.getContent().getDefinition());
+        this.resourceWordCount   = UnitProperties.ACCEPTED_RESOURCES.getWidth(game.getContent().getDefinition());
+        this.depotTagIndex       = game.getContent().getDefinition().getTypes(UnitTag.KIND).indexOf(UnitTag.RESOURCE_DEPOT);
+
         this.resourceKindColumn   = pool.getColumn(RESOURCE_KIND);
         this.resourceAmounts      = pool.getColumn(RESOURCE_AMOUNT);
         this.carriedKinds         = pool.getColumn(CARRIED_KIND);
@@ -503,8 +511,8 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
                 continue;
             }
 
-            long distance = IntegerMathUtils.getSquaredDistance(candidate.getPositionX(), candidate.getPositionY(), worker.getPositionX(),
-                                                                worker.getPositionY());
+            long distance = IntegerMathUtils.getSquaredDistance(candidate.getPositionX(), candidate.getPositionY(),
+                                                                worker.getPositionX(), worker.getPositionY());
 
             if (distance < nearestDistance) {
                 nearest         = candidate;

@@ -80,8 +80,9 @@ public final class TestModHost {
      * @throws IOException            if the settings files cannot be read or the storage folder cannot be created
      * @throws SettingValuesException if the saved settings are missing or invalid
      */
-    public static @NotNull ModHost open(@NotNull ModManifest manifest, @NotNull Mod mod, @NotNull Path folder,
-                                        @NotNull String @NotNull ... arguments) throws ModException, IOException, SettingValuesException {
+    public static @NotNull ModHost open(@NotNull ModManifest manifest, @NotNull Mod mod, @NotNull Path folder, @NotNull String @NotNull ... arguments) throws ModException,
+                                                                                                                                                              IOException,
+                                                                                                                                                              SettingValuesException {
         return ModHost.open(InstanceModSource.of(manifest, mod), createOptions(folder).setArguments(List.of(arguments)).build());
     }
 

@@ -57,7 +57,9 @@ public final class ResourceType<T> {
     }
 
     /**
-     * @return the name of the type
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the name of the type.
      */
     @Override
     public @NotNull String toString() {

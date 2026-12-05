@@ -263,20 +263,20 @@ public final class AccountMenu {
         Button friends = ButtonUtils.createMenuButton(this.texts.get("session.menu.friends"));
         Button status = ButtonUtils.createMenuButton(this.texts.get("session.menu.status"));
         Button signOut = ButtonUtils.createMenuButton(this.texts.get("session.menu.sign.out"));
-        Button logOutButton = ButtonUtils.createMenuButton(this.texts.get("session.menu.log.out"));
+        Button logOut = ButtonUtils.createMenuButton(this.texts.get("session.menu.log.out"));
         VBox opened;
 
         if (self.getState() == SessionState.CONNECTED && self.getDeviceCount() > 1) {
             heading.addCaption(this.texts.format("session.devices", self.getDeviceCount()));
         }
 
-        opened = PanelUtils.createMenuPanel(heading.createNode(), new Separator(), friends, status, signOut, new Separator(), logOutButton);
+        opened = PanelUtils.createMenuPanel(heading.createNode(), new Separator(), friends, status, signOut, new Separator(), logOut);
 
         friends.setOnAction(event -> this.showDialog(new FriendsPanel()));
         status.setOnAction(event -> this.openStatus());
         signOut.setOnAction(event -> this.openSignOut());
         signOut.setDisable(self.getState() != SessionState.CONNECTED);
-        logOutButton.setOnAction(event -> {
+        logOut.setOnAction(event -> {
             this.closeMenu();
             this.actions.onLogOut();
         });

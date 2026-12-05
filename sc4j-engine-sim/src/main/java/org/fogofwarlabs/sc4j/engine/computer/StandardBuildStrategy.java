@@ -25,8 +25,9 @@ import org.jetbrains.annotations.Nullable;
  * being built; then production building types are built in content order, one of each, until the target number of production buildings is reached
  * ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base it does nothing.
  * <p>
- * A building is ordered from the player's worker of the lowest slot that is not building and may build it ({@code PlayerActions.checkConstruction}),
- * at the first free site of rings of growing size around the base ({@link #findBuildSite}).
+ * A building is ordered from the player's worker of the lowest slot that is not building and may build it
+ * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#checkConstruction}), at the first free site of rings of growing size around the base
+ * ({@link #findBuildSite}).
  */
 public final class StandardBuildStrategy implements BuildStrategy {
     /**
@@ -93,7 +94,8 @@ public final class StandardBuildStrategy implements BuildStrategy {
         int stepX = map != null ? lattice.getCellWidth() : rules.getSiteStep(type);
         int stepY = map != null ? lattice.getCellHeight() : rules.getSiteStep(type);
         ComputerSettings settings = context.getSettings();
-        Unit container = context.getHarvest().findResourceContainer(null, base.getPositionX(), base.getPositionY(), settings.getResourceSearchRange());
+        Unit container = context.getHarvest().findResourceContainer(null, base.getPositionX(), base.getPositionY(),
+                                                                    settings.getResourceSearchRange());
 
         for (int ring = FIRST_BUILD_RING; ring <= settings.getBuildRadius(); ring++) {
             for (int cell = 0; cell < lattice.getRingCellCount(ring); cell++) {
@@ -120,8 +122,8 @@ public final class StandardBuildStrategy implements BuildStrategy {
         }
 
         if (container != null && IntegerMathUtils.getSquaredDistance(x, y, container.getPositionX(), container.getPositionY()) <=
-                                 IntegerMathUtils.getSquaredDistance(base.getPositionX(), base.getPositionY(), container.getPositionX(),
-                                                                     container.getPositionY())) {
+                                 IntegerMathUtils.getSquaredDistance(base.getPositionX(), base.getPositionY(),
+                                                                     container.getPositionX(), container.getPositionY())) {
             return false;
         }
 
@@ -184,7 +186,8 @@ public final class StandardBuildStrategy implements BuildStrategy {
             int free = context.getEconomy().getCapacityProvided(player, kind, context.getFaction()) -
                        context.getEconomy().getCapacityUsed(player, kind, context.getFaction());
 
-            if (context.getUnitTypes().get(UnitProperties.CAPACITY_PROVIDED, provider, kind) > 0 && free < context.getSettings().getCapacityMargin()) {
+            if (context.getUnitTypes().get(UnitProperties.CAPACITY_PROVIDED, provider, kind) > 0 &&
+                free < context.getSettings().getCapacityMargin()) {
                 this.build(context, provider, base);
 
                 return;
@@ -222,7 +225,8 @@ public final class StandardBuildStrategy implements BuildStrategy {
         MutablePoint buildSite = this.site;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() != player || unit.getType() != context.getWorkerType() || context.getConstruction().getConstructionType(unit) != null ||
+            if (unit.getOwner() != player || unit.getType() != context.getWorkerType() ||
+                context.getConstruction().getConstructionType(unit) != null ||
                 !context.getActions().checkConstruction(context.getRequest(), unit, type).isAllowed()) {
                 continue;
             }

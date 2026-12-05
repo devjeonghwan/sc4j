@@ -15,7 +15,7 @@ public final class IntegerSetting extends SettingDefinition<Integer> {
     private final @Nullable Integer maximum;
 
     /**
-     * Creates a {@link IntegerSetting} instance.
+     * Creates an {@link IntegerSetting} instance.
      *
      * @param key          the key of the value in the settings value file
      * @param label        the label of the form field
@@ -107,9 +107,11 @@ public final class IntegerSetting extends SettingDefinition<Integer> {
         int number = value;
 
         if (this.minimum != null && number < this.minimum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is below the minimum {1}.", number, this.minimum);
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+                                     "{0} is below the minimum {1}.", number, this.minimum);
         } else if (this.maximum != null && number > this.maximum) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} is above the maximum {1}.", number, this.maximum);
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+                                     "{0} is above the maximum {1}.", number, this.maximum);
         }
     }
 }

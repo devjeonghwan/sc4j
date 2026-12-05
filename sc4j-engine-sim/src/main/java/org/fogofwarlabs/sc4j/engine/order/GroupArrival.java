@@ -25,11 +25,10 @@ import org.jetbrains.annotations.Nullable;
  * behaviors.register(move, new MoveBehavior(16, arrival));
  *}
  * <p>
- * A unit within the group distance of the point has arrived when its bounds touch (overlap or share an edge with) the bounds of a unit that
- * already stands there: a unit of its owner that is nearer to the point and stands still at its destination
- * ({@link org.fogofwarlabs.sc4j.engine.movement.MovementSystem#isAtDestination}), or a structure ({@link UnitTag#STRUCTURE}, of any owner) whose
- * bounds hold the point. So the units that come later stop at the edge of the group,
- * and a unit sent onto a structure stops at it.
+ * A unit within the group distance of the point has arrived when its bounds touch (overlap or share an edge with) the bounds of a unit that already
+ * stands there: a unit of its owner that is nearer to the point and stands still at its destination ({@link MovementSystem#isAtDestination}), or a
+ * structure ({@link UnitTag#STRUCTURE}, of any owner) whose bounds hold the point. So the units that come later stop at the edge of the group, and a
+ * unit sent onto a structure stops at it.
  * <p>
  * Determinism contract: the test reads the game state only, draws no random value and allocates nothing; the touching units are searched in
  * spatial index order.
@@ -100,8 +99,9 @@ public final class GroupArrival {
         this.unitDistanceSquared = IntegerMathUtils.getSquaredDistance(unit.getPositionX(), unit.getPositionY(), targetX, targetY);
 
         try {
-            game.getSystem(SpatialIndex.KEY).findInRectangle(bounds.getLeft(unit) - 1, bounds.getTop(unit) - 1, bounds.getRight(unit) + 1,
-                                                             bounds.getBottom(unit) + 1, this.standingFilter, this.touching);
+            game.getSystem(SpatialIndex.KEY).findInRectangle(bounds.getLeft(unit) - 1, bounds.getTop(unit) - 1,
+                                                             bounds.getRight(unit) + 1, bounds.getBottom(unit) + 1,
+                                                             this.standingFilter, this.touching);
         } finally {
             this.searchedGame = null;
             this.searchedUnit = null;

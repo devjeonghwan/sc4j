@@ -25,9 +25,11 @@ final class CameraScrollTest {
     private static final int START = 100;
     private static final int CENTER_X = 320;
     private static final int CENTER_Y = 240;
+
     private static final int UP_LEFT = 7;
     private static final int RIGHT = 2;
     private static final int DOWN_RIGHT = 3;
+
     private static final int MAP_SIZE = 2000;
     private static final int SCREEN_WIDTH = 800;
     private static final int SCREEN_HEIGHT = 600;
@@ -36,6 +38,7 @@ final class CameraScrollTest {
     private static final long MILLISECONDS = 100;
     private static final float DISTANCE = 100;
     private static final float DELTA = 0.001f;
+
     private static final int SPEED_COUNT = 7;
     private static final int STEP_COUNT = 7;
     private static final int SMALL_SPEED_COUNT = 3;
@@ -44,8 +47,8 @@ final class CameraScrollTest {
 
     private static final @NotNull ScrollStepTable STEPS = new LinearScrollStepTable(SPEED_COUNT, STEP_COUNT);
 
-    private static void update(@NotNull CameraScroll scroll, @NotNull CameraControl camera, int keyX, int keyY, int pointerX, int pointerY,
-                               boolean pointerInside) {
+    private static void update(@NotNull CameraScroll scroll, @NotNull CameraControl camera, int keyX, int keyY,
+                               int pointerX, int pointerY, boolean pointerInside) {
         scroll.update(camera, keyX, keyY, pointerX, pointerY, pointerInside, WIDTH, HEIGHT, MILLISECONDS);
     }
 

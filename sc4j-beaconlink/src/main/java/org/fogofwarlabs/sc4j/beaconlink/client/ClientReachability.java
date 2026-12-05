@@ -107,7 +107,10 @@ final class ClientReachability {
     }
 
     /**
-     * @return what the firewall does with connections that other computers start to this process's executable; {@link FirewallState#CHECKING} while the rules are read or an allow request runs; may be called from any thread
+     * Returns what the firewall does with connections that other computers start to this process's executable: {@link FirewallState#CHECKING}
+     * while the rules are read or an allow request runs. May be called from any thread.
+     *
+     * @return the firewall state of the process's executable
      */
     @NotNull FirewallState getFirewallState() {
         return this.firewallState.get();

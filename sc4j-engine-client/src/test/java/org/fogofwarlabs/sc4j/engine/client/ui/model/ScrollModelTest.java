@@ -79,6 +79,7 @@ final class ScrollModelTest {
 
         model.setRange(0, 20);
         model.setPage(5);
+
         model.press(ScrollPart.STEP_FORWARD);
 
         Assertions.assertEquals(1, model.getValue(), "the press steps at once");

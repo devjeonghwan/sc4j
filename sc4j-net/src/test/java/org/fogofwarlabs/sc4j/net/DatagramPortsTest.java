@@ -55,7 +55,8 @@ final class DatagramPortsTest {
             Assertions.assertEquals("second lobby", receive(leftLobby));
             Assertions.assertEquals("", receive(leftLobby), "the unopened port's datagram is dropped");
 
-            Assertions.assertEquals(UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH - DatagramPorts.PORT_LENGTH, leftGame.getMaximumDatagramLength());
+            Assertions.assertEquals(UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH - DatagramPorts.PORT_LENGTH,
+                                    leftGame.getMaximumDatagramLength());
             Assertions.assertThrows(IOException.class, () -> rightGame.send(ByteBuffer.allocate(rightGame.getMaximumDatagramLength() + 1), left));
             Assertions.assertThrows(IllegalStateException.class, () -> leftPorts.open(GAME_PORT), "a port opens once");
             Assertions.assertThrows(IllegalArgumentException.class, () -> leftPorts.open(DatagramPorts.MAXIMUM_PORT + 1));

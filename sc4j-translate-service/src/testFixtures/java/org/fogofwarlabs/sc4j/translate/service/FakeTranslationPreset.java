@@ -15,9 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A preset whose model marks texts as translated ({@code [ko>en] text}) and whose identifier answers from a table, else English, recording
- * what they do.
- * Its codes are the two-letter languages of {@link #LANGUAGES}; a token is a word, plus the language and end tokens. Each call of the model
- * translates one batch.
+ * what they do. Its codes are the two-letter languages of {@link #LANGUAGES}; a token is a word, plus the language and end tokens. Each call
+ * of the model translates one batch.
  */
 public final class FakeTranslationPreset implements TranslationPreset {
     /**
@@ -34,6 +33,7 @@ public final class FakeTranslationPreset implements TranslationPreset {
     private final @NotNull List<@NotNull PresetFile> files;
     private final int maximumInputTokens;
     private final @NotNull Map<@NotNull String, @NotNull IdentifiedLanguage> identified;
+
     private final @NotNull List<@NotNull TranslationInput> translatedInputs;
     private final @NotNull List<@NotNull String> translatedTexts;
     private final @NotNull List<@NotNull List<@NotNull String>> batches;
@@ -41,6 +41,7 @@ public final class FakeTranslationPreset implements TranslationPreset {
     private final @NotNull AtomicInteger modelLoads;
     private final @NotNull AtomicInteger modelCloses;
     private volatile @Nullable TranslationModelOptions modelOptions;
+
     private volatile boolean failing;
     private volatile @Nullable CountDownLatch blocker;
 
@@ -85,15 +86,17 @@ public final class FakeTranslationPreset implements TranslationPreset {
         this.files              = files;
         this.maximumInputTokens = maximumInputTokens;
         this.identified         = new ConcurrentHashMap<>();
-        this.translatedInputs   = new CopyOnWriteArrayList<>();
-        this.translatedTexts    = new CopyOnWriteArrayList<>();
-        this.batches            = new CopyOnWriteArrayList<>();
-        this.identifiedTexts    = new CopyOnWriteArrayList<>();
-        this.modelLoads         = new AtomicInteger();
-        this.modelCloses        = new AtomicInteger();
-        this.modelOptions       = null;
-        this.failing            = false;
-        this.blocker            = null;
+
+        this.translatedInputs = new CopyOnWriteArrayList<>();
+        this.translatedTexts  = new CopyOnWriteArrayList<>();
+        this.batches          = new CopyOnWriteArrayList<>();
+        this.identifiedTexts  = new CopyOnWriteArrayList<>();
+        this.modelLoads       = new AtomicInteger();
+        this.modelCloses      = new AtomicInteger();
+        this.modelOptions     = null;
+
+        this.failing = false;
+        this.blocker = null;
     }
 
     /**
@@ -173,46 +176,84 @@ public final class FakeTranslationPreset implements TranslationPreset {
         return this.modelCloses.get();
     }
 
+    /**
+     * @return the id of the preset, also the name of its folder, such as {@code nllb-200-distilled-600m}
+     */
     @Override
     public @NotNull String getId() {
         return this.id;
     }
 
+    /**
+     * @return the name shown to the user
+     */
     @Override
     public @NotNull String getDisplayName() {
         return "Fake";
     }
 
+    /**
+     * @return the name of the license of the model files, shown before the download
+     */
     @Override
     public @NotNull String getLicenseName() {
         return "None";
     }
 
+    /**
+     * @return the address of the license text
+     */
     @Override
     public @NotNull URI getLicenseAddress() {
         return URI.create("https://example.com/license");
     }
 
+    /**
+     * @return the files of the preset; unmodifiable
+     */
     @Override
     public @NotNull List<@NotNull PresetFile> getFiles() {
         return this.files;
     }
 
+    /**
+     * @return the languages the preset translates between, one locale per preset language; unmodifiable
+     */
     @Override
     public @NotNull List<@NotNull Locale> getSupportedLanguages() {
         return LANGUAGES.stream().sorted().map(Locale::of).toList();
     }
 
+    /**
+     * Finds the preset's code of a language.
+     *
+     * @param language the language; its script and country choose between the preset's variants of the language
+     * @return the preset's code, such as {@code kor_Hang}, or {@code null} when the preset does not support the language
+     */
     @Override
     public @Nullable String findCode(@NotNull Locale language) {
         return LANGUAGES.contains(language.getLanguage()) ? language.getLanguage() : null;
     }
 
+    /**
+     * Finds the language of one of the preset's codes, such as a code its {@link LanguageIdentifier} gives.
+     *
+     * @param code the preset's code
+     * @return the language, one of {@link #getSupportedLanguages()}, or {@code null} when the code is not one of the preset's
+     */
     @Override
     public @Nullable Locale findLanguage(@NotNull String code) {
         return LANGUAGES.contains(code) ? Locale.of(code) : null;
     }
 
+    /**
+     * Loads the translation model from the installed files.
+     *
+     * @param folder  the folder holding the preset's files
+     * @param options the options of the model, such as its device; the preset applies those its model supports
+     * @return the loaded translation model, which the caller closes
+     * @throws ModelException if a file is missing or cannot be loaded
+     */
     @Override
     public @NotNull TranslationModel createTranslationModel(@NotNull Path folder, @NotNull TranslationModelOptions options) throws ModelException {
         if (this.failing) {
@@ -223,11 +264,20 @@ public final class FakeTranslationPreset implements TranslationPreset {
         this.modelLoads.incrementAndGet();
 
         return new TranslationModel() {
+            /**
+             * @return the largest number of tokens one input may have, as {@link #countTokens} counts them
+             */
             @Override
             public int getMaximumInputTokens() {
                 return FakeTranslationPreset.this.maximumInputTokens;
             }
 
+            /**
+             * Counts the tokens of a text as {@link #translate} feeds it to the model.
+             *
+             * @param text the text
+             * @return the number of tokens
+             */
             @Override
             public int countTokens(@NotNull String text) {
                 String stripped = text.strip();
@@ -235,6 +285,14 @@ public final class FakeTranslationPreset implements TranslationPreset {
                 return (stripped.isEmpty() ? 0 : stripped.split("\\s+").length) + LANGUAGE_AND_END_TOKENS;
             }
 
+            /**
+             * Translates a batch of texts that fit {@link #getMaximumInputTokens()}; longer input is cut there.
+             *
+             * @param inputs the texts with their languages and contexts
+             * @return the translated texts, in the order of the inputs
+             * @throws ModelException           if the inference fails
+             * @throws IllegalArgumentException if the preset does not support a language
+             */
             @Override
             public @NotNull List<@NotNull String> translate(@NotNull List<@NotNull TranslationInput> inputs) throws ModelException {
                 CountDownLatch latch = FakeTranslationPreset.this.blocker;
@@ -264,6 +322,9 @@ public final class FakeTranslationPreset implements TranslationPreset {
                 return translations;
             }
 
+            /**
+             * Releases the native resources.
+             */
             @Override
             public void close() {
                 FakeTranslationPreset.this.modelCloses.incrementAndGet();
@@ -271,6 +332,13 @@ public final class FakeTranslationPreset implements TranslationPreset {
         };
     }
 
+    /**
+     * Loads the language identifier from the installed files.
+     *
+     * @param folder the folder holding the preset's files
+     * @return the loaded language identifier, which the caller closes, or {@code null} when the preset has none
+     * @throws ModelException if a file is missing or cannot be loaded
+     */
     @Override
     public @Nullable LanguageIdentifier createLanguageIdentifier(@NotNull Path folder) throws ModelException {
         if (this.failing) {
@@ -278,6 +346,12 @@ public final class FakeTranslationPreset implements TranslationPreset {
         }
 
         return new LanguageIdentifier() {
+            /**
+             * Identifies the most probable language of a text.
+             *
+             * @param text the text, on one line
+             * @return the most probable language, or {@code null} when the text gives the model nothing to read
+             */
             @Override
             public @Nullable IdentifiedLanguage identify(@NotNull String text) {
                 FakeTranslationPreset.this.identifiedTexts.add(text);
@@ -285,6 +359,9 @@ public final class FakeTranslationPreset implements TranslationPreset {
                 return FakeTranslationPreset.this.identified.getOrDefault(text, new IdentifiedLanguage(DEFAULT_CODE, 1.0f));
             }
 
+            /**
+             * Releases the model file.
+             */
             @Override
             public void close() {
             }

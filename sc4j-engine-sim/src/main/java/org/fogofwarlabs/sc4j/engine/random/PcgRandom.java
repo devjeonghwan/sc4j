@@ -57,6 +57,7 @@ public final class PcgRandom implements DeterministicRandom {
     private static final int SAVED_INCREMENT_LOW = 2;
     private static final int SAVED_INCREMENT_HIGH = 3;
     private static final int SAVED_LENGTH = 4;
+
     /**
      * The mask of the unsigned {@code 32}-bit value of an {@code int}.
      */

@@ -35,24 +35,28 @@ import java.util.SplittableRandom;
  * Tests the engine's room lobby over the Beacon.Link overlay on 127.0.0.1 behind emulated NATs: the host publishes its room in the
  * Beacon.Link room directory, which accepts the joiners into the overlay, three members whose symmetric pair has no direct path hold channels
  * to each other through the host, a joiner without the map receives it over the transfer port, the host starts only once the members are
- * ready and connected, every member's start names the same session and
- * participants, and the lockstep transports of the start carry the same turns in the same order at every member, also when two members are
- * connections of one account; a join the host refuses ends with its reason, a join of a pair that cannot connect ends with the failure, and the
- * host's room admission keeps its member cap: a joiner past it finds its channel closed.
+ * ready and connected, every member's start names the same session and participants, and the lockstep transports of the start carry the same
+ * turns in the same order at every member, also when two members are connections of one account; a join the host refuses ends with its reason,
+ * a join of a pair that cannot connect ends with the failure, and the host's room admission keeps its member cap: a joiner past it finds its
+ * channel closed.
  */
 final class OverlayLobbyTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
     private static final @NotNull SessionIdentity NEWER_IDENTITY = ClientScenario.createIdentity("1.0.1");
+
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 30_000L;
     private static final long GAME_MILLIS = 60_000L;
+
     private static final int MAP_LENGTH = 50_000;
     private static final int TURN_COUNT = 40;
     private static final int TURN_LENGTH = 1500;
     private static final int TURNS_IN_TRANSIT = 2;
+
     private static final int ROOM_CAPACITY = 3;
     private static final int FIRST_SLOT = 0;
     private static final int SECOND_SLOT = 1;
+
     private static final long SEED = 20261108L;
     private static final int FRAMES_PER_TURN = 2;
     private static final int LATENCY_TURNS = 2;
@@ -98,14 +102,16 @@ final class OverlayLobbyTest {
     private static final class Machine {
         private final @NotNull DatagramLockstepTransport<LinkParticipant> transport;
         private final int peerNumber;
+
         private final @NotNull List<@NotNull String> received;
         private int sent;
 
         private Machine(@NotNull DatagramLockstepTransport<LinkParticipant> transport, int peerNumber) {
             this.transport  = transport;
             this.peerNumber = peerNumber;
-            this.received   = new ArrayList<>();
-            this.sent       = 0;
+
+            this.received = new ArrayList<>();
+            this.sent     = 0;
         }
 
         private void step() {
@@ -149,9 +155,11 @@ final class OverlayLobbyTest {
 
     private final @NotNull ClientScenario scenario;
     private final @NotNull NetworkClock clock;
+
     private final @NotNull GameSetupCodec codec;
     private final @NotNull MemoryMaps hostMaps;
     private final @NotNull MapReference map;
+
     private final @NotNull List<@NotNull GameLobby<LinkParticipant>> lobbies;
     private final @NotNull List<@NotNull LinkRoomJoin> joins;
 
@@ -162,11 +170,14 @@ final class OverlayLobbyTest {
 
         this.scenario = new ClientScenario();
         this.clock    = this.scenario.getClock()::getEpochMillis;
-        this.codec    = new GameSetupCodec(List.of(new Faction(ContentId.of("test", "north")), new Faction(ContentId.of("test", "south"))), List.of());
+
+        this.codec    = new GameSetupCodec(List.of(new Faction(ContentId.of("test", "north")), new Faction(ContentId.of("test", "south"))),
+                                           List.of());
         this.hostMaps = new MemoryMaps();
         this.map      = MapReference.create("Ford", mapContents);
-        this.lobbies  = new ArrayList<>();
-        this.joins    = new ArrayList<>();
+
+        this.lobbies = new ArrayList<>();
+        this.joins   = new ArrayList<>();
 
         this.hostMaps.addMap(this.map, mapContents);
     }
@@ -195,9 +206,11 @@ final class OverlayLobbyTest {
 
     private @NotNull LobbyHost<LinkParticipant> host(@NotNull BeaconLinkClient host, @NotNull LinkAdmission admission) throws IOException {
         LinkNetwork network = new LinkNetwork(host);
-        RoomState room = RoomState.create(this.map, List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT)),
-                                          ROOM_CAPACITY, GameOptions.DEFAULTS, SessionRules.turnBased(new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS)));
-        LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, this.clock, IDENTITY, this.codec, this.hostMaps, new StandardRoomRules(), room, "host", "");
+        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT));
+        RoomState room = RoomState.create(this.map, slots, ROOM_CAPACITY,
+                                          GameOptions.DEFAULTS, SessionRules.turnBased(new TurnSchedule(FRAMES_PER_TURN, LATENCY_TURNS)));
+        LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, this.clock, IDENTITY, this.codec, this.hostMaps, new StandardRoomRules(), room,
+                                                           "host", "");
         HostedRoom published = (HostedRoom) lobby.publish(new LinkRoomDirectory(network, admission), "Evening game");
 
         this.lobbies.add(lobby);
@@ -218,8 +231,8 @@ final class OverlayLobbyTest {
         FoundRoom<LinkParticipant> found = search.getRooms().getFirst();
         LinkNetwork network = new LinkNetwork(joiner);
         LinkRoomJoin join = new LinkRoomDirectory(network).join(found, "");
-        LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, this.clock, name.equals("newer") ? NEWER_IDENTITY : IDENTITY, this.codec,
-                                                             new MemoryMaps(), name);
+        LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, this.clock,
+                                                             name.equals("newer") ? NEWER_IDENTITY : IDENTITY, this.codec, new MemoryMaps(), name);
 
         this.lobbies.add(lobby);
         this.joins.add(join);

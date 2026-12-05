@@ -81,8 +81,7 @@ public final class DemoPopup extends UiLayer {
      * @return the open prompt
      * @throws IOException if the dialog cannot be read
      */
-    public static @NotNull DemoPopup openPrompt(@NotNull DemoClient demo, @NotNull String title, @NotNull String text,
-                                                boolean input) throws IOException {
+    public static @NotNull DemoPopup openPrompt(@NotNull DemoClient demo, @NotNull String title, @NotNull String text, boolean input) throws IOException {
         DemoPopup popup = open(demo, input ? PROMPT : QUESTION);
         LayerController controller = popup.getController();
 

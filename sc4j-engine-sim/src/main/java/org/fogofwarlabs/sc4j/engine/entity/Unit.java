@@ -21,10 +21,10 @@ import java.io.IOException;
  * ({@link #isInGame()}) is neither {@link UnitLifecycleState#DYING} nor {@link UnitLifecycleState#REMOVED}.
  * <p>
  * The owner, the type and the lifecycle state change only through the unit lifecycle of the game
- * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle}), so the systems that count units by owner and type stay consistent; the
- * setters are internal. Everything a system keeps per unit (motion, orders,
- * hit points, spatial index nodes, production, harvest) is in the columns the system declares for {@link #KIND}. A mod whose units need fields
- * of their own extends this class and sets its factory for {@link #KIND} in the game definition.
+ * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle}), so the systems that count units by owner and type stay consistent; the setters are
+ * internal. Everything a system keeps per unit (motion, orders, hit points, spatial index nodes, production, harvest) is in the columns the system
+ * declares for {@link #KIND}. A mod whose units need fields of their own extends this class and sets its factory for {@link #KIND} in the
+ * game definition.
  */
 public class Unit extends PositionedEntity {
     /**
@@ -40,6 +40,7 @@ public class Unit extends PositionedEntity {
     private @Nullable Player owner;
     private @Nullable UnitType type;
     private int typeIndex;
+
     private @NotNull UnitLifecycleState lifecycleState;
     private int releaseTime;
 
@@ -47,14 +48,15 @@ public class Unit extends PositionedEntity {
      * Creates a {@link Unit} instance for one pool slot, without owner and type at {@code (0, 0)}, not in the game
      * ({@link UnitLifecycleState#REMOVED}), with release time {@code 0}.
      *
-     * @param index the slot index, {@code 1} up to the pool capacity
+     * @param index the entity index in its pool, from the pool's index base up to the base plus the capacity minus one, or {@code 0} for a scratch entity
      */
     public Unit(int index) {
         super(index);
 
-        this.owner          = null;
-        this.type           = null;
-        this.typeIndex      = TypeRegistry.NO_INDEX;
+        this.owner     = null;
+        this.type      = null;
+        this.typeIndex = TypeRegistry.NO_INDEX;
+
         this.lifecycleState = UnitLifecycleState.REMOVED;
         this.releaseTime    = 0;
     }
@@ -84,8 +86,7 @@ public class Unit extends PositionedEntity {
     }
 
     /**
-     * @return the index of the unit type in the unit type registry of the game's content, the row of the type in the unit type tables;
-     *         {@link TypeRegistry#NO_INDEX} without a type
+     * @return the index of the unit type in the unit type registry of the game's content, the row of the type in the unit type tables; {@link TypeRegistry#NO_INDEX} without a type
      */
     public final int getTypeIndex() {
         return this.typeIndex;

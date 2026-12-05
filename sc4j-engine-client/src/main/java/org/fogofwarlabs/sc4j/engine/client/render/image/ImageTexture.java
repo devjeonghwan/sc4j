@@ -22,6 +22,7 @@ final class ImageTexture implements Texture {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int OPAQUE_ALPHA = 0xFF000000;
     private static final int TRANSPARENT = 0;
+
     private static final int RGBA_RED_SHIFT = 24;
     private static final int RGBA_GREEN_SHIFT = 16;
     private static final int RGBA_BLUE_SHIFT = 8;
@@ -30,9 +31,11 @@ final class ImageTexture implements Texture {
     private static final int ARGB_GREEN_SHIFT = 8;
     private static final int CHANNEL_MASK = 0xFF;
     private static final int HALF_DIVISOR = 2;
+
     private static final int GREEN_OFFSET = 1;
     private static final int BLUE_OFFSET = 2;
     private static final int ALPHA_OFFSET = 3;
+
     private static final long TINT_MASK = 0xFFFFFFFFL;
 
     /**
@@ -330,8 +333,10 @@ final class ImageTexture implements Texture {
             int red = texels.get(offset) & CHANNEL_MASK;
 
             pixels[index] = switch (this.format) {
-                case RGBA8 -> (texels.get(offset + ALPHA_OFFSET) & CHANNEL_MASK) << ARGB_ALPHA_SHIFT | red << ARGB_RED_SHIFT |
-                              (texels.get(offset + GREEN_OFFSET) & CHANNEL_MASK) << ARGB_GREEN_SHIFT | texels.get(offset + BLUE_OFFSET) & CHANNEL_MASK;
+                case RGBA8 -> (texels.get(offset + ALPHA_OFFSET) & CHANNEL_MASK) << ARGB_ALPHA_SHIFT |
+                              red << ARGB_RED_SHIFT |
+                              (texels.get(offset + GREEN_OFFSET) & CHANNEL_MASK) << ARGB_GREEN_SHIFT |
+                              texels.get(offset + BLUE_OFFSET) & CHANNEL_MASK;
                 case RG8 -> OPAQUE_ALPHA | red << ARGB_RED_SHIFT | (texels.get(offset + GREEN_OFFSET) & CHANNEL_MASK) << ARGB_GREEN_SHIFT;
                 default -> OPAQUE_ALPHA | red << ARGB_RED_SHIFT | red << ARGB_GREEN_SHIFT | red;
             };

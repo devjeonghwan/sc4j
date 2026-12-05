@@ -37,13 +37,15 @@ final class WindowsInstallationRecords implements InstallationRecords {
     private static final @NotNull String QUERY_ARGUMENT = "query";
     private static final @NotNull String VALUE_ARGUMENT = "/v";
     private static final @NotNull String INSTALL_LOCATION_VALUE = "InstallLocation";
+    private static final long QUERY_SECONDS = 10L;
+
     private static final @NotNull String STRING_TYPE = "REG_SZ";
     private static final @NotNull String NATIVE_ENCODING_PROPERTY = "native.encoding";
     private static final @NotNull String LINE_SEPARATOR_PATTERN = "\\R";
     private static final @NotNull String QUOTE = "\"";
+
     private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
     private static final @NotNull String WINDOWS_NAME_PREFIX = "windows";
-    private static final long QUERY_SECONDS = 10L;
 
     /**
      * @return {@code true} if the program runs on Windows, {@code false} otherwise
@@ -95,7 +97,8 @@ final class WindowsInstallationRecords implements InstallationRecords {
                 return null;
             }
 
-            Charset charset = Charset.forName(System.getProperty(NATIVE_ENCODING_PROPERTY, Charset.defaultCharset().name()), Charset.defaultCharset());
+            Charset charset = Charset.forName(System.getProperty(NATIVE_ENCODING_PROPERTY, Charset.defaultCharset().name()),
+                                              Charset.defaultCharset());
 
             for (String line : new String(contents, charset).split(LINE_SEPARATOR_PATTERN)) {
                 String stripped = line.strip();

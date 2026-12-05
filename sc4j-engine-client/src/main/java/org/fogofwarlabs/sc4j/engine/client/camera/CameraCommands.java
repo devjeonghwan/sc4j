@@ -15,10 +15,13 @@ import java.util.Locale;
  */
 public final class CameraCommands {
     private static final float PERCENT = 100;
+
     private static final @NotNull String RESET = "reset";
     private static final @NotNull String LIMITS = "limits";
+
     private static final int POSITION_ARGUMENT_COUNT = 2;
     private static final int LIMITS_ARGUMENT_COUNT = 2;
+
     private static final @NotNull String FIXED_SPEED = "The game sets the scroll speed.";
 
     private static @NotNull String describeCamera(@NotNull Camera camera) {
@@ -151,6 +154,7 @@ public final class CameraCommands {
         }
     }
 
+
     private final @NotNull Camera camera;
     private final @NotNull CameraScroll scroll;
 
@@ -196,10 +200,8 @@ public final class CameraCommands {
         registry.register(ConsoleCommand.of("/edgescroll", "[on|off|<speed>]", "scroll the camera with the pointer at a screen edge")
                                         .describe("Turns edge scrolling on or off, or sets its speed in screen pixels per second.")
                                         .whenEmpty("show whether edge scrolling is on and its speed", arguments -> describeEdgeScroll(scroll))
-                                        .subcommand(ConsoleCommand.ON, "", "turn edge scrolling on",
-                                                    arguments -> setEdgeScrolling(scroll, true))
-                                        .subcommand(ConsoleCommand.OFF, "", "turn edge scrolling off",
-                                                    arguments -> setEdgeScrolling(scroll, false))
+                                        .subcommand(ConsoleCommand.ON, "", "turn edge scrolling on", arguments -> setEdgeScrolling(scroll, true))
+                                        .subcommand(ConsoleCommand.OFF, "", "turn edge scrolling off", arguments -> setEdgeScrolling(scroll, false))
                                         .otherwise("<speed>", "set the speed in screen pixels per second",
                                                    arguments -> setEdgeSpeed(scroll, arguments))
                                         .availability("in a game.")
@@ -207,10 +209,8 @@ public final class CameraCommands {
         registry.register(ConsoleCommand.of("/keyscroll", "[on|off|<speed>]", "scroll the camera with the scroll keys")
                                         .describe("Turns scrolling with the scroll keys on or off, or sets its speed in screen pixels per second.")
                                         .whenEmpty("show whether key scrolling is on and its speed", arguments -> describeKeyScroll(scroll))
-                                        .subcommand(ConsoleCommand.ON, "", "turn key scrolling on",
-                                                    arguments -> setKeyScrolling(scroll, true))
-                                        .subcommand(ConsoleCommand.OFF, "", "turn key scrolling off",
-                                                    arguments -> setKeyScrolling(scroll, false))
+                                        .subcommand(ConsoleCommand.ON, "", "turn key scrolling on", arguments -> setKeyScrolling(scroll, true))
+                                        .subcommand(ConsoleCommand.OFF, "", "turn key scrolling off", arguments -> setKeyScrolling(scroll, false))
                                         .otherwise("<speed>", "set the speed in screen pixels per second",
                                                    arguments -> setKeySpeed(scroll, arguments))
                                         .availability("in a game.")

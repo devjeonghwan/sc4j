@@ -124,6 +124,7 @@ public final class LauncherShell {
         fog.setMouseTransparent(true);
         this.root.getStyleClass().add("app-backdrop");
         this.screenArea.getStyleClass().add(CONTENT_MARGIN_STYLE_CLASS);
+
         // A screen fills the area between the app bar and the status bar and scrolls when it needs more height than the window gives it.
         this.screenScroll.setFitToWidth(true);
         this.screenScroll.setFitToHeight(true);
@@ -132,6 +133,7 @@ public final class LauncherShell {
         frame.setTop(this.appBar);
         frame.setCenter(this.contentArea);
         frame.setBottom(this.createStatusBar(texts, install, imageScale));
+
         this.setLoggedIn(false);
     }
 
@@ -305,7 +307,6 @@ public final class LauncherShell {
         Region gap = new Region();
         ToggleGroup group = new ToggleGroup();
         Button aboutButton = ButtonUtils.createSmallButton(texts.get("app.about"), ButtonRole.SECONDARY);
-        HBox bar;
 
         brand.getStyleClass().add("app-brand");
         brand.setAlignment(Pos.CENTER_LEFT);
@@ -320,6 +321,7 @@ public final class LauncherShell {
             button.setToggleGroup(group);
             // A toggle button would deselect itself on a second click; navigation keeps the current screen selected instead.
             button.setOnAction(event -> navigate.accept(section));
+
             this.navigation.getChildren().add(button);
             this.navigationButtons.put(section, button);
         }
@@ -329,10 +331,12 @@ public final class LauncherShell {
         this.accountButton.setMinWidth(Region.USE_PREF_SIZE);
         this.accountButton.setOnAction(event -> accountMenu.run());
 
-        bar = new HBox(new SquareImageView(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, IconSize.M.getSize(), imageScale), IconSize.M.getSize()),
-                       brand, gap, this.navigation,
-                       LayoutUtils.createGrowingSpacer(), LabelUtils.createLabel(texts.format("app.engine", EngineVersion.CURRENT), "text-caption"),
-                       aboutButton, this.accountButton);
+        HBox bar = new HBox(new SquareImageView(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, IconSize.M.getSize(), imageScale), IconSize.M.getSize()),
+                            brand, gap, this.navigation,
+                            LayoutUtils.createGrowingSpacer(),
+                            LabelUtils.createLabel(texts.format("app.engine", EngineVersion.CURRENT), "text-caption"),
+                            aboutButton, this.accountButton);
+
         bar.getStyleClass().add("app-bar");
 
         return bar;

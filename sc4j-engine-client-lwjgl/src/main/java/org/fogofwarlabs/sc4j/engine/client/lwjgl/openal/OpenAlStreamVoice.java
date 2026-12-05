@@ -42,14 +42,22 @@ final class OpenAlStreamVoice implements StreamVoice {
      * The queued buffers in queue order; OpenAL processes and unqueues them in that order.
      */
     private final @NotNull Deque<OpenAlBuffer> queue;
+
     private float pan;
 
+    /**
+     * Creates an {@link OpenAlStreamVoice} instance.
+     *
+     * @param device the device
+     * @param name   the OpenAL source name
+     */
     private OpenAlStreamVoice(@NotNull OpenAlAudioDevice device, int name) {
         this.device = device;
         this.name   = name;
 
         this.queue = new ArrayDeque<>();
-        this.pan   = CENTRE;
+
+        this.pan = CENTRE;
     }
 
     /**
@@ -148,6 +156,7 @@ final class OpenAlStreamVoice implements StreamVoice {
         this.device.makeCurrent();
         alSourceStop(this.name);
         this.device.checkError();
+
         this.releaseProcessed();
     }
 

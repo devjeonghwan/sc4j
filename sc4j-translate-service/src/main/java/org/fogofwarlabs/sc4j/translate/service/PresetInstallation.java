@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.translate.service;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
 import org.jetbrains.annotations.NotNull;
@@ -69,7 +70,7 @@ public final class PresetInstallation {
      * Creates a {@link PresetInstallation} instance.
      *
      * @param preset the preset
-     * @param folder the folder of the preset's files, such as {@link org.fogofwarlabs.sc4j.install.TranslationFiles#getPresetDirectory}
+     * @param folder the folder of the preset's files, such as {@link TranslationFiles#getPresetDirectory}
      */
     public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder) {
         this.preset = preset;

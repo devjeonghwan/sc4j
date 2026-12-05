@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
  */
 final class LabelUtilsTest {
     private static final double WIDTH = 80;
-    private static final String SHORT_TEXT = "SC4J";
-    private static final String LONG_TEXT = "A name far too long for the narrow column it sits in";
+    private static final @NotNull String SHORT_TEXT = "SC4J";
+    private static final @NotNull String LONG_TEXT = "A name far too long for the narrow column it sits in";
 
     @BeforeAll
     static void startToolkit() {
@@ -30,6 +30,7 @@ final class LabelUtilsTest {
         box.setPrefWidth(WIDTH);
         box.setMaxWidth(WIDTH);
         label.setMinWidth(0);
+
         new Scene(box);
         box.applyCss();
         box.resize(WIDTH, box.prefHeight(WIDTH));

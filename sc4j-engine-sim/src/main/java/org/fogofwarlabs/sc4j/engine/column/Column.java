@@ -45,8 +45,8 @@ public abstract class Column {
     public abstract int getLength();
 
     /**
-     * Returns the number of writes to this column: every set and every reset counts one, whether or not it changes the
-     * value. The count only grows, so a reader that remembers it can tell that the column was not written since.
+     * Returns the number of writes to this column: every set and every reset counts one, whether or not it changes the value. The count only grows,
+     * so a reader that remembers it can tell that the column was not written since.
      *
      * @return the write count
      */

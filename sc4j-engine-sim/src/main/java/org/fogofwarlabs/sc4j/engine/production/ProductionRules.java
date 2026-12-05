@@ -50,6 +50,12 @@ public final class ProductionRules {
      */
     private static final int PERCENT = 100;
 
+    private static void addAmount(ResourceCost.@NotNull Builder cost, @NotNull ResourceKind kind, int amount) {
+        if (amount != 0) {
+            cost.add(kind, amount);
+        }
+    }
+
     private final @NotNull RequirementSystem requirements;
     private final @NotNull EconomySystem economy;
 
@@ -64,6 +70,7 @@ public final class ProductionRules {
     private final @NotNull List<@NotNull TypeAmounts<CapacityKind>> capacityCosts;
     private final @NotNull ResourceCost @NotNull [] techCosts;
     private final @NotNull ResourceCost @NotNull [] @NotNull [] upgradeCosts;
+
     private final @NotNull ValueColumn<LevelCost> upgradeCostColumn;
     private long upgradeCostWriteCount;
 
@@ -151,12 +158,6 @@ public final class ProductionRules {
 
         for (int index = 0; index < this.missingCapacities.length; index++) {
             this.missingCapacities[index] = ActionVerdict.ofMissingCapacity(capacityKinds.get(index));
-        }
-    }
-
-    private static void addAmount(ResourceCost.@NotNull Builder cost, @NotNull ResourceKind kind, int amount) {
-        if (amount != 0) {
-            cost.add(kind, amount);
         }
     }
 

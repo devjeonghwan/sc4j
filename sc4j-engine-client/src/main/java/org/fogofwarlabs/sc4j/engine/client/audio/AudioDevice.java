@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 
@@ -11,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  * A device and its objects are used from one thread, the client thread. Operations report device failures as {@link IllegalStateException}s;
  * releasing never throws.
  * <p>
- * The client platform opens it ({@link org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform#openAudio}).
+ * The client platform opens it ({@link ClientPlatform#openAudio}).
  */
 public interface AudioDevice extends AutoCloseable {
     /**

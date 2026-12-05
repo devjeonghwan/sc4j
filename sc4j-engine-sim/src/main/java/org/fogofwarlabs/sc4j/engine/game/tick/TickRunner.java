@@ -105,8 +105,7 @@ public final class TickRunner {
     }
 
     /**
-     * Runs one setup tick for the game's simulation: the setup phases inside an active random range, without commands, tick number or
-     * game time.
+     * Runs one setup tick for the game's simulation: the setup phases inside an active random range, without commands, tick number or game time.
      *
      * @throws IllegalStateException if an earlier tick failed
      */

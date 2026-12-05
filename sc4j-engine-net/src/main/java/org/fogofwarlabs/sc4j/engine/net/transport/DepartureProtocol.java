@@ -19,8 +19,9 @@ final class DepartureProtocol {
     DepartureProtocol(int participantCount) {
         this.acknowledged = new boolean[participantCount];
         this.sentTimes    = new long[participantCount];
-        this.left         = false;
-        this.reason       = PeerDeparture.NO_REASON;
+
+        this.left   = false;
+        this.reason = PeerDeparture.NO_REASON;
 
         Arrays.fill(this.sentTimes, OutgoingTurns.NEVER);
     }
@@ -48,8 +49,12 @@ final class DepartureProtocol {
     }
 
     /**
-     * Tests whether the departure notice is due to a participant: the local participant left, the participant did not acknowledge it and the
-     * resend interval passed since it last went out.
+     * Returns whether the departure notice is due to a participant.
+     *
+     * @param participant  the index of a participant
+     * @param now          the time of the transport's clock
+     * @param resendMillis the resend interval
+     * @return {@code true} if the local participant left, the participant did not acknowledge the notice and the resend interval passed since it last went out, {@code false} otherwise
      */
     boolean isDue(int participant, long now, long resendMillis) {
         long sentTime = this.sentTimes[participant];

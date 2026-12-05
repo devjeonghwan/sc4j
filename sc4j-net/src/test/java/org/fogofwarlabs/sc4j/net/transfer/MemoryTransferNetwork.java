@@ -48,6 +48,7 @@ final class MemoryTransferNetwork {
             return this.maximumDatagramLength;
         }
 
+
         @Override
         public void send(@NotNull ByteBuffer datagram, @NotNull String target) {
             byte[] bytes = new byte[datagram.remaining()];
@@ -78,9 +79,9 @@ final class MemoryTransferNetwork {
     }
 
 
-
     private final @NotNull ManualNetworkClock clock;
     private final @NotNull Random random;
+
     private final @NotNull Map<String, List<Flight>> flights;
     private final @NotNull Map<String, List<Flight>> arrived;
     private final @NotNull Map<String, Integer> sent;
@@ -92,8 +93,9 @@ final class MemoryTransferNetwork {
     private boolean blocked;
 
     MemoryTransferNetwork(long seed) {
-        this.clock   = new ManualNetworkClock();
-        this.random  = new Random(seed);
+        this.clock  = new ManualNetworkClock();
+        this.random = new Random(seed);
+
         this.flights = new HashMap<>();
         this.arrived = new HashMap<>();
         this.sent    = new HashMap<>();
@@ -129,6 +131,7 @@ final class MemoryTransferNetwork {
     void setBlocked(boolean blocked) {
         this.blocked = blocked;
     }
+
 
     /**
      * Opens the transfer service of a peer, with datagrams of at most a length.

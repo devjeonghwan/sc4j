@@ -47,9 +47,11 @@ public final class InstallLayout {
      * The user data folder.
      */
     public static final @NotNull String USER_DATA_FOLDER = "userdata";
+
     private static final @NotNull String LIBRARY_FOLDER = "lib";
     private static final @NotNull String BINARY_FOLDER = "bin";
     private static final @NotNull String JAR_EXTENSION = ".jar";
+
     private static final @NotNull String SHARED_SETTINGS_FILE = "shared-settings.json";
     private static final @NotNull String TRANSLATION_FOLDER = "translation";
 
@@ -185,6 +187,7 @@ public final class InstallLayout {
     public @NotNull Path getSharedSettingsFile() {
         return this.userData.resolve(SHARED_SETTINGS_FILE);
     }
+
 
     /**
      * Returns the files of a mod.

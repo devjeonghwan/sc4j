@@ -60,13 +60,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds engine-only skirmish games with the engine's standard ruleset ({@link StandardRuleset}) and the small content of two factions, the
- * wardens and the raiders, with the standard order types ({@link StandardOrders}): each
- * has a worker, a town hall that is the drop-off and provides supply, a supply building, a production building, a melee and a ranged fighting
- * unit; both gather gold from neutral gold mines. The requirement graph: the production building needs a completed town hall, a building needs
- * a worker as its builder, a worker needs the town hall and a fighting unit the production building of its faction as its producer. A scout
- * without faction or weapon serves the commands of a person. The workers, buildings and fighting units show the figure visual, whose animation
- * set has an animation of each engine animation kind that shows its own frame; the scout and the gold mine have no visual.
+ * Builds engine-only skirmish games with the engine's standard ruleset ({@link StandardRuleset}) and the small content of two factions, the wardens
+ * and the raiders, with the standard order types ({@link StandardOrders}): each has a worker, a town hall that is the drop-off and provides supply, a
+ * supply building, a production building, a melee and a ranged fighting unit; both gather gold from neutral gold mines. The requirement graph: the
+ * production building needs a completed town hall, a building needs a worker as its builder, a worker needs the town hall and a fighting unit the
+ * production building of its faction as its producer. A scout without faction or weapon serves the commands of a person. The workers, buildings and
+ * fighting units show the figure visual, whose animation set has an animation of each engine animation kind that shows its own frame; the scout and
+ * the gold mine have no visual.
  */
 public final class SkirmishScenario {
     /**
@@ -81,6 +81,7 @@ public final class SkirmishScenario {
      * The number of walk cells along each side of a tile.
      */
     public static final int WALK_DIVISIONS = TILE_SIZE / WALK_CELL_SIZE;
+
     /**
      * The gold a player starts with.
      */
@@ -98,6 +99,7 @@ public final class SkirmishScenario {
      * The number of ticks from one decision of a computer player to the next.
      */
     public static final int DECISION_INTERVAL = 8;
+
     /**
      * The frame the figure visual shows in its {@link AnimationKind#IDLE} animation.
      */
@@ -118,22 +120,27 @@ public final class SkirmishScenario {
     private static final int UNIT_LIMIT = 400;
     private static final int ORDER_LIMIT = 800;
     private static final int PROJECTILE_LIMIT = 200;
-    private static final int MAXIMUM_FLIGHT_TIME = 120;
+
     private static final int DIRECTION_COUNT = 256;
     private static final int BRAKING_CHECK_DISTANCE = 32;
     private static final int BRAKING_MARGIN_PERCENT = 150;
+
+    private static final int MINIMUM_DAMAGE = FixedPointUtils.ONE / 2;
+    private static final int MAXIMUM_FLIGHT_TIME = 120;
+    private static final int FULL_PERCENT = 100;
+    private static final int CONSTRUCTION_REFUND_PERCENT = 75;
+    private static final int CONSTRUCTION_START_PERCENT = 10;
+
     private static final int INNER_SPLASH_PERCENT = 100;
     private static final int MIDDLE_SPLASH_PERCENT = 50;
     private static final int OUTER_SPLASH_PERCENT = 25;
     private static final int INNER_SPLASH_RADIUS = 6;
     private static final int MIDDLE_SPLASH_RADIUS = 12;
     private static final int OUTER_SPLASH_RADIUS = 18;
-    private static final int MINIMUM_DAMAGE = FixedPointUtils.ONE / 2;
-    private static final int CONSTRUCTION_REFUND_PERCENT = 75;
-    private static final int CONSTRUCTION_START_PERCENT = 10;
-    private static final int FULL_PERCENT = 100;
+
     private static final int GATHER_AMOUNT = 8;
     private static final int GATHER_TIME = 24;
+
     private static final int FIGURE_WAIT = 4;
     private static final int FIGURE_BLOCK_LENGTH = 3;
 
@@ -232,16 +239,21 @@ public final class SkirmishScenario {
 
     private final @NotNull ResourceKind gold;
     private final @NotNull CapacityKind supply;
+
     private final @NotNull Faction wardens;
     private final @NotNull Faction raiders;
+
     private final @NotNull MotionProfile walker;
     private final @NotNull MotionProfile runner;
     private final @NotNull MotionProfile arrow;
+
     private final @NotNull WeaponType spear;
     private final @NotNull WeaponType bow;
     private final @NotNull WeaponType club;
     private final @NotNull WeaponType sling;
+
     private final @NotNull StandardOrders orders;
+
     private final @NotNull UnitType goldMine;
     private final @NotNull UnitType keeper;
     private final @NotNull UnitType keep;
@@ -265,32 +277,37 @@ public final class SkirmishScenario {
      * Creates a {@link SkirmishScenario} instance with its content types.
      */
     public SkirmishScenario() {
-        this.gold            = new ResourceKind(ContentId.of("test", "gold"));
-        this.supply          = new CapacityKind(ContentId.of("test", "supply"));
-        this.wardens         = new Faction(ContentId.of("test", "wardens"));
-        this.raiders         = new Faction(ContentId.of("test", "raiders"));
-        this.walker          = new MotionProfile(ContentId.of("test", "walker"));
-        this.runner          = new MotionProfile(ContentId.of("test", "runner"));
-        this.arrow           = new MotionProfile(ContentId.of("test", "arrow"));
-        this.spear           = new WeaponType(ContentId.of("test", "spear"));
-        this.bow             = new WeaponType(ContentId.of("test", "bow"));
-        this.club            = new WeaponType(ContentId.of("test", "club"));
-        this.sling           = new WeaponType(ContentId.of("test", "sling"));
-        this.orders          = StandardOrders.create("test");
-        this.goldMine        = new UnitType(ContentId.of("test", "gold-mine"));
-        this.keeper          = new UnitType(ContentId.of("test", "keeper"));
-        this.keep            = new UnitType(ContentId.of("test", "keep"));
-        this.granary         = new UnitType(ContentId.of("test", "granary"));
-        this.barracks        = new UnitType(ContentId.of("test", "barracks"));
-        this.spearman        = new UnitType(ContentId.of("test", "spearman"));
-        this.archer          = new UnitType(ContentId.of("test", "archer"));
-        this.thrall          = new UnitType(ContentId.of("test", "thrall"));
-        this.lodge           = new UnitType(ContentId.of("test", "lodge"));
-        this.pen             = new UnitType(ContentId.of("test", "pen"));
-        this.warcamp         = new UnitType(ContentId.of("test", "warcamp"));
-        this.brute           = new UnitType(ContentId.of("test", "brute"));
-        this.slinger         = new UnitType(ContentId.of("test", "slinger"));
-        this.scout           = new UnitType(ContentId.of("test", "scout"));
+        this.gold   = new ResourceKind(ContentId.of("test", "gold"));
+        this.supply = new CapacityKind(ContentId.of("test", "supply"));
+
+        this.wardens = new Faction(ContentId.of("test", "wardens"));
+        this.raiders = new Faction(ContentId.of("test", "raiders"));
+
+        this.walker = new MotionProfile(ContentId.of("test", "walker"));
+        this.runner = new MotionProfile(ContentId.of("test", "runner"));
+        this.arrow  = new MotionProfile(ContentId.of("test", "arrow"));
+
+        this.spear = new WeaponType(ContentId.of("test", "spear"));
+        this.bow   = new WeaponType(ContentId.of("test", "bow"));
+        this.club  = new WeaponType(ContentId.of("test", "club"));
+        this.sling = new WeaponType(ContentId.of("test", "sling"));
+
+        this.orders = StandardOrders.create("test");
+
+        this.goldMine = new UnitType(ContentId.of("test", "gold-mine"));
+        this.keeper   = new UnitType(ContentId.of("test", "keeper"));
+        this.keep     = new UnitType(ContentId.of("test", "keep"));
+        this.granary  = new UnitType(ContentId.of("test", "granary"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
+        this.spearman = new UnitType(ContentId.of("test", "spearman"));
+        this.archer   = new UnitType(ContentId.of("test", "archer"));
+        this.thrall   = new UnitType(ContentId.of("test", "thrall"));
+        this.lodge    = new UnitType(ContentId.of("test", "lodge"));
+        this.pen      = new UnitType(ContentId.of("test", "pen"));
+        this.warcamp  = new UnitType(ContentId.of("test", "warcamp"));
+        this.brute    = new UnitType(ContentId.of("test", "brute"));
+        this.slinger  = new UnitType(ContentId.of("test", "slinger"));
+        this.scout    = new UnitType(ContentId.of("test", "scout"));
 
         this.figureProgram = createFigureProgram();
         this.figureSet     = createFigureSet(this.figureProgram);
@@ -313,10 +330,10 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates a content registry with the content of the scenario registered: the schema and the types a map names, for reading a map before
-     * the game definition is built.
+     * Creates a {@link ContentRegistry} instance with the content of the scenario registered: the schema and the types a map names, for reading a
+     * map before the game definition is built.
      *
-     * @return the created content registry, open
+     * @return the created {@link ContentRegistry} instance, open
      */
     public @NotNull ContentRegistry createSchema() {
         ContentRegistry registry = new ContentRegistry();
@@ -459,36 +476,13 @@ public final class SkirmishScenario {
         return this.figureSet;
     }
 
-    /**
-     * Creates the game definition builder of a skirmish on a map: the content and the standard ruleset with the scenario's numbers, every player
-     * starting with {@value #START_GOLD} gold; every game of it is played on the map, which the engine default populator puts into the game. The
-     * standard trigger system runs the triggers of the map's engine map format data, none for a map without it.
-     *
-     * @param map the map of the games
-     * @return the builder, ready to build
-     */
-    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map) {
-        return this.createDefinition(map, this.createSettings().build());
-    }
 
     /**
-     * Creates the game definition builder of a skirmish on a map with the given triggers instead of the map's, as
-     * {@link #createDefinition(MapModel)} does.
-     *
-     * @param map      the map of the games
-     * @param triggers the triggers of the standard trigger system
-     * @return the builder, ready to build
-     */
-    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull List<@NotNull Trigger> triggers) {
-        return this.createDefinition(map, this.createSettings().addTriggers(triggers).setMapTriggers(mapModel -> List.of()).build());
-    }
-
-    /**
-     * Creates the settings of the standard ruleset with the scenario's numbers: its order types, pools, motion model, requirements and computer
-     * decision interval, and the start gold. A test changes them before it builds its definition
+     * Creates a {@link StandardRulesetSettings.Builder} instance with the scenario's numbers: its order types, pools, motion model, requirements and
+     * computer decision interval, and the start gold. A test changes them before it builds its definition
      * ({@link #createDefinition(MapModel, StandardRulesetSettings)}).
      *
-     * @return the created settings builder
+     * @return the created {@link StandardRulesetSettings.Builder} instance
      */
     public StandardRulesetSettings.@NotNull Builder createSettings() {
         return new StandardRulesetSettings.Builder(this.orders).setPoolCapacities(UNIT_LIMIT, ORDER_LIMIT, PROJECTILE_LIMIT)
@@ -499,13 +493,37 @@ public final class SkirmishScenario {
     }
 
     /**
-     * Creates the game definition builder of a skirmish on a map with the standard ruleset of given settings, the scenario's numbers of the
-     * combat, projectile, production and construction systems (minimum damage, flight time, queue capacity, refunds and construction start) and
+     * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map: the content and the standard ruleset with the scenario's numbers,
+     * every player starting with {@value #START_GOLD} gold; every game of it is played on the map, which the engine default populator puts into the
+     * game. The standard trigger system runs the triggers of the map's engine map format data, none for a map without it.
+     *
+     * @param map the map of the games
+     * @return the created {@link GameDefinition.Builder} instance, ready to build
+     */
+    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map) {
+        return this.createDefinition(map, this.createSettings().build());
+    }
+
+    /**
+     * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map with the given triggers instead of the map's, as
+     * {@link #createDefinition(MapModel)} does.
+     *
+     * @param map      the map of the games
+     * @param triggers the triggers of the standard trigger system
+     * @return the created {@link GameDefinition.Builder} instance, ready to build
+     */
+    public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull List<@NotNull Trigger> triggers) {
+        return this.createDefinition(map, this.createSettings().addTriggers(triggers).setMapTriggers(mapModel -> List.of()).build());
+    }
+
+    /**
+     * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map with the standard ruleset of given settings, the scenario's numbers of
+     * the combat, projectile, production and construction systems (minimum damage, flight time, queue capacity, refunds and construction start) and
      * the scenario's content.
      *
      * @param map      the map of the games
      * @param settings the settings of the standard ruleset
-     * @return the builder, ready to build
+     * @return the created {@link GameDefinition.Builder} instance, ready to build
      */
     public @NotNull GameDefinition.Builder createDefinition(@NotNull MapModel map, @NotNull StandardRulesetSettings settings) {
         GameDefinition.Builder builder = new GameDefinition.Builder().setMaps(setup -> map);
@@ -573,6 +591,7 @@ public final class SkirmishScenario {
                                                                                      .set(MotionProperties.STOPPING_DISTANCE, 0)
                                                                                      .set(MotionProperties.TURN_RATE, 127)
                                                                                      .build());
+
         content.register(this.spear, this.createWeapon(7, 22, 20).build());
         content.register(this.bow, this.createWeapon(5, 28, 96).set(WeaponProperties.PROJECTILE, this.arrow).build());
         content.register(this.club, this.createWeapon(9, 26, 20).build());
@@ -584,6 +603,7 @@ public final class SkirmishScenario {
                                                                          .addRing(OUTER_SPLASH_RADIUS, OUTER_SPLASH_PERCENT)
                                                                          .build())
                                                                  .build());
+
         content.register(this.wardens, new TypeDefinition.Builder<>(Faction.KIND).set(FactionProperties.WORKER, this.keeper)
                                                                                  .set(FactionProperties.TOWN_HALL, this.keep)
                                                                                  .set(FactionProperties.CAPACITY_PROVIDER, this.granary)
@@ -602,14 +622,15 @@ public final class SkirmishScenario {
                                                                                  .add(FactionProperties.START_UNITS, this.thrall)
                                                                                  .add(FactionProperties.START_UNITS, this.thrall)
                                                                                  .build());
+
         content.register(this.goldMine, this.createBox(TILE_SIZE - 1).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
                                                                      .add(UnitProperties.TAGS, UnitTag.RESOURCE_CONTAINER)
                                                                      .set(UnitProperties.FOOTPRINT, Footprint.of(2, 2))
                                                                      .build());
-        this.registerFaction(content, this.wardens, this.keeper, this.keep, this.granary, this.barracks, this.spearman, this.archer, this.walker,
-                             this.spear, this.bow);
-        this.registerFaction(content, this.raiders, this.thrall, this.lodge, this.pen, this.warcamp, this.brute, this.slinger, this.runner, this.club,
-                             this.sling);
+        this.registerFaction(content, this.wardens, this.keeper, this.keep, this.granary, this.barracks, this.spearman, this.archer,
+                             this.walker, this.spear, this.bow);
+        this.registerFaction(content, this.raiders, this.thrall, this.lodge, this.pen, this.warcamp, this.brute, this.slinger,
+                             this.runner, this.club, this.sling);
         content.register(this.scout, this.createBox(5).set(UnitProperties.MOTION_PROFILE, this.runner)
                                                       .set(UnitProperties.HIT_POINTS, 30)
                                                       .set(UnitProperties.SIGHT_RANGE, 9 * TILE_SIZE)
@@ -617,8 +638,9 @@ public final class SkirmishScenario {
                                                       .build());
     }
 
-    private void registerFaction(@NotNull ContentRegistry content, @NotNull Faction faction, @NotNull UnitType worker, @NotNull UnitType hall,
-                                 @NotNull UnitType supply, @NotNull UnitType producer, @NotNull UnitType melee, @NotNull UnitType ranged,
+    private void registerFaction(@NotNull ContentRegistry content, @NotNull Faction faction,
+                                 @NotNull UnitType worker, @NotNull UnitType hall, @NotNull UnitType supply, @NotNull UnitType producer,
+                                 @NotNull UnitType melee, @NotNull UnitType ranged,
                                  @NotNull MotionProfile motionProfile, @NotNull WeaponType meleeWeapon, @NotNull WeaponType rangedWeapon) {
         content.register(worker, this.createUnit(faction, motionProfile, 6, 40, 50, 60).add(UnitProperties.TAGS, UnitTag.WORKER)
                                                                                        .set(UnitProperties.IDLE_ORDER, this.orders.getIdle())
@@ -631,11 +653,13 @@ public final class SkirmishScenario {
         content.register(supply, this.createBuilding(faction, 2, 200, 100, 240).set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, 8))
                                                                                .build());
         content.register(producer, this.createBuilding(faction, 2, 400, 150, 360).set(UnitProperties.TRAINS, List.of(melee, ranged)).build());
-        content.register(melee, this.createFighter(faction, motionProfile, 70, 50, 150).set(UnitProperties.WEAPONS, List.of(WeaponMount.of(meleeWeapon)))
-                                                                                       .set(UnitProperties.ARMOR, 1)
-                                                                                       .build());
-        content.register(ranged, this.createFighter(faction, motionProfile, 45, 60, 180).set(UnitProperties.WEAPONS, List.of(WeaponMount.of(rangedWeapon)))
-                                                                                        .build());
+        content.register(melee, this.createFighter(faction, motionProfile, 70, 50, 150)
+                                    .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(meleeWeapon)))
+                                    .set(UnitProperties.ARMOR, 1)
+                                    .build());
+        content.register(ranged, this.createFighter(faction, motionProfile, 45, 60, 180)
+                                     .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(rangedWeapon)))
+                                     .build());
     }
 
     private @NotNull TypeDefinition.Builder<UnitType> createBox(int extent) {
@@ -654,9 +678,10 @@ public final class SkirmishScenario {
                    .set(UnitProperties.VISUAL, this.figure);
     }
 
-    private @NotNull TypeDefinition.Builder<UnitType> createFighter(@NotNull Faction faction, @NotNull MotionProfile motionProfile, int hitPoints,
-                                                                    int cost, int buildTime) {
-        return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime).set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 2))
+    private @NotNull TypeDefinition.Builder<UnitType> createFighter(@NotNull Faction faction, @NotNull MotionProfile motionProfile,
+                                                                    int hitPoints, int cost, int buildTime) {
+        return this.createUnit(faction, motionProfile, 7, hitPoints, cost, buildTime)
+                   .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(this.supply, 2))
                    .set(UnitProperties.TARGET_ACQUISITION_RANGE, 160)
                    .set(UnitProperties.IDLE_ORDER, this.orders.getGuard());
     }
@@ -674,10 +699,11 @@ public final class SkirmishScenario {
     }
 
     private @NotNull TypeDefinition.Builder<WeaponType> createWeapon(int damage, int cooldown, int range) {
-        return new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, damage)
-                                                            .set(WeaponProperties.DAMAGE_FACTOR, 1)
-                                                            .set(WeaponProperties.COOLDOWN, cooldown)
-                                                            .set(WeaponProperties.MAXIMUM_RANGE, range)
-                                                            .set(WeaponProperties.TARGETS, new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build());
+        return new TypeDefinition.Builder<>(WeaponType.KIND)
+                .set(WeaponProperties.DAMAGE, damage)
+                .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                .set(WeaponProperties.COOLDOWN, cooldown)
+                .set(WeaponProperties.MAXIMUM_RANGE, range)
+                .set(WeaponProperties.TARGETS, new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build());
     }
 }

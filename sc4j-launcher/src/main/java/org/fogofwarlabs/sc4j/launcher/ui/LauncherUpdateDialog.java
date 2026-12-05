@@ -47,6 +47,7 @@ public final class LauncherUpdateDialog {
 
     private final @NotNull ModalDialog dialog;
     private final @NotNull Label note;
+
     private @NotNull AtomicBoolean cancelled;
     private @Nullable Thread work;
 
@@ -85,8 +86,9 @@ public final class LauncherUpdateDialog {
         this.skip    = skip;
         this.close   = close;
 
-        this.dialog    = new ModalDialog(texts.get("update.title"), ModalDialog.Width.WIDE);
-        this.note      = LabelUtils.createParagraph(texts.get("update.note"), "text-caption");
+        this.dialog = new ModalDialog(texts.get("update.title"), ModalDialog.Width.WIDE);
+        this.note   = LabelUtils.createParagraph(texts.get("update.note"), "text-caption");
+
         this.cancelled = new AtomicBoolean(false);
         this.work      = null;
 
@@ -148,9 +150,9 @@ public final class LauncherUpdateDialog {
         this.cancelled = downloadCancelled;
         this.dialog.setButtons(cancel, null);
         cancel.setOnAction(event -> this.cancel());
-        this.work = this.dialog.runWork(share -> this.describeProgress(share, size), downloadCancelled,
-                                        progress -> this.updater.download(this.release, progress),
-                                        packageFile -> this.unpack(downloadCancelled, packageFile), this::describe, this::showRetry);
+        this.work      = this.dialog.runWork(share -> this.describeProgress(share, size), downloadCancelled,
+                                             progress -> this.updater.download(this.release, progress),
+                                             packageFile -> this.unpack(downloadCancelled, packageFile), this::describe, this::showRetry);
         cancel.requestFocus();
     }
 

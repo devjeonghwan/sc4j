@@ -351,8 +351,8 @@ final class EntityPoolTest {
 
         energy.set(unit.getIndex(), 7);
         history.set(unit.getIndex(), 9);
-
         unit.setPosition(30, 40);
+
         pool.free(unit);
 
         Assertions.assertSame(unit, pool.allocate());
@@ -451,7 +451,8 @@ final class EntityPoolTest {
 
     @Test
     void allocate_should_grow_a_growable_pool_by_its_step_up_to_its_largest_capacity() {
-        EntityPool<Unit> pool = new EntityPool<>(2, 1, false, Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.ofStep(2, 5),
+        EntityPool<Unit> pool = new EntityPool<>(2, 1, false,
+                                                 Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.ofStep(2, 5),
                                                  List.of(RESET_COLUMN, KEPT_COLUMN));
 
         Assertions.assertEquals(List.of(1, 2, 3), readIndices(pool, 3));
@@ -467,7 +468,8 @@ final class EntityPoolTest {
 
     @Test
     void a_zero_based_pool_names_its_first_entity_zero() {
-        EntityPool<Unit> pool = new EntityPool<>(2, 0, false, Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED,
+        EntityPool<Unit> pool = new EntityPool<>(2, 0, false,
+                                                 Unit::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED,
                                                  List.of(RESET_COLUMN, KEPT_COLUMN));
         Unit first = pool.allocate();
 
@@ -567,6 +569,7 @@ final class EntityPoolTest {
 
         energy.set(first.getIndex(), 7);
         history.set(first.getIndex(), 9);
+
         policy.requireFreeSlots().addFirst(first.getIndex());
 
         Assertions.assertSame(first, pool.allocate());
@@ -664,6 +667,7 @@ final class EntityPoolTest {
         history.set(scratch.getIndex(), WRITTEN_HISTORY);
         mark.set(scratch.getIndex(), WRITTEN_MARK);
         history.set(slot.getIndex(), WRITTEN_HISTORY);
+
         pool.releaseScratch(scratch);
 
         Assertions.assertEquals(50, energy.get(scratch.getIndex()));
@@ -702,6 +706,7 @@ final class EntityPoolTest {
         ColumnMarker scratch = pool.acquireScratch();
 
         pool.getColumn(KEPT_COLUMN).set(scratch.getIndex(), WRITTEN_HISTORY);
+
         pool.clear();
 
         Assertions.assertFalse(pool.isScratchHeld());
@@ -717,7 +722,8 @@ final class EntityPoolTest {
 
             return new ColumnMarker(index);
         };
-        EntityPool<ColumnMarker> pool = new EntityPool<>(2, 1, true, factory, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.ofStep(2, 4),
+        EntityPool<ColumnMarker> pool = new EntityPool<>(2, 1, true,
+                                                         factory, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.ofStep(2, 4),
                                                          MARKER_COLUMNS);
         ColumnMarker scratch = pool.acquireScratch();
 
@@ -739,7 +745,8 @@ final class EntityPoolTest {
         Assertions.assertFalse(plain.hasScratchSlot());
         Assertions.assertThrows(IllegalStateException.class, plain::acquireScratch);
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new EntityPool<>(1, 0, true, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED,
+                                () -> new EntityPool<>(1, 0, true,
+                                                       ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, PoolGrowth.FIXED,
                                                        MARKER_COLUMNS));
     }
 
@@ -766,6 +773,7 @@ final class EntityPoolTest {
             E entity = pool.allocate();
 
             Assertions.assertNotNull(entity);
+
             indices.add(entity.getIndex());
         }
 

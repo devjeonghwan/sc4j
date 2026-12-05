@@ -27,7 +27,7 @@ public final class RoomState {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Creates a room without members.
+     * Creates a {@link RoomState} instance without members.
      *
      * @param map      the room's map
      * @param slots    the player slots in ascending index order, none held by a member; copied
@@ -114,8 +114,7 @@ public final class RoomState {
      * @param capacity the members the room takes at most, the host included, {@code 1} to {@value RoomDescription#MAXIMUM_MEMBERS}
      * @param options  the game options
      * @param rules    the rules of the game's session
-     * @throws IllegalArgumentException if the slots are not in ascending index order, a slot is held by no member of the room or a member holds
-     *                                  two slots, two members are one participant, or the members are more than the capacity
+     * @throws IllegalArgumentException if the slots are not in ascending index order, a slot is held by no member of the room or a member holds two slots, two members are one participant, or the members are more than the capacity
      */
     public RoomState(@NotNull MapReference map, @NotNull List<@NotNull RoomSlot> slots, @NotNull List<@NotNull RoomMember> members, int capacity,
                      @NotNull GameOptions options, @NotNull SessionRules rules) {
@@ -427,13 +426,13 @@ public final class RoomState {
      * Compares two rooms.
      *
      * @param other the other object
-     * @return {@code true} if the other object is a {@link RoomState} with the same map, slots, members, capacity, options and rules, {@code false}
-     *         otherwise
+     * @return {@code true} if the other object is a {@link RoomState} with the same map, slots, members, capacity, options and rules, {@code false} otherwise
      */
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof RoomState room && this.map.isSameMap(room.map) && this.slots.equals(room.slots) &&
-               this.members.equals(room.members) && this.capacity == room.capacity && isSameOptions(this.options, room.options) && isSameRules(this.rules, room.rules);
+               this.members.equals(room.members) && this.capacity == room.capacity &&
+               isSameOptions(this.options, room.options) && isSameRules(this.rules, room.rules);
     }
 
     /**

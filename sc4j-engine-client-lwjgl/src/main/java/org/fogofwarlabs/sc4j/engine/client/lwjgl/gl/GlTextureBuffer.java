@@ -20,6 +20,7 @@ final class GlTextureBuffer implements TextureBuffer {
     private final int texture;
 
     private int texelCount;
+
     private boolean closed;
 
     /**
@@ -35,7 +36,8 @@ final class GlTextureBuffer implements TextureBuffer {
         this.texture = glGenTextures();
 
         this.texelCount = 0;
-        this.closed     = false;
+
+        this.closed = false;
 
         glBindBuffer(GL_TEXTURE_BUFFER, this.buffer);
         glBufferData(GL_TEXTURE_BUFFER, 0L, GL_STREAM_DRAW);
@@ -106,6 +108,7 @@ final class GlTextureBuffer implements TextureBuffer {
         }
 
         this.closed = true;
+
         glDeleteTextures(this.texture);
         glDeleteBuffers(this.buffer);
     }

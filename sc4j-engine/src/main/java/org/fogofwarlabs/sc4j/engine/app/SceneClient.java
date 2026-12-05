@@ -71,13 +71,13 @@ import java.util.function.LongSupplier;
  * {@link InputEvent.Type#FILES_DROPPED} event at the pointer, routed like a press.
  * <p>
  * Scenes work in logical units only: each frame makes the interface surface ({@link UiSurface}) of the framebuffer at the client's display scale
- * ({@link #setDisplayScale}), fitted to the logical area the current scene and the open layers need and the engine minimum ({@link
- * ClientScene#getMinimumWidth}, {@link UiLayerStack#getMinimumWidth}, {@link UiSurface#fitTo}), begins the canvas on it, and the pointer positions of
- * the input events are converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the pointer pictures at
- * the whole number nearest the scale.
+ * ({@link #setDisplayScale}), fitted to the logical area the current scene and the open layers need and the engine minimum
+ * ({@link ClientScene#getMinimumWidth}, {@link UiLayerStack#getMinimumWidth}, {@link UiSurface#fitTo}), begins the canvas on it, and the pointer
+ * positions of the input events are converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the
+ * pointer pictures at the whole number nearest the scale.
  * <p>
  * The {@link ClientShell} runs it on a window of a client platform; an offscreen run (a test, a screenshot) drives the same frames on an
- * {@link org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas} of the {@link HeadlessPlatform}.
+ * {@link ImageCanvas} of the {@link HeadlessPlatform}.
  */
 public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
@@ -394,6 +394,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.audioFade = audioFade;
+
         this.applyMasterGain();
     }
 
@@ -476,8 +477,7 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Sets the user's interface scale for the next frames, drawn at the window's content scale times the new user scale. The client sets it from
-     * the interface scale of the run's engine settings, so an options screen changes that setting
-     * ({@link EngineSettings#UI_SCALE}) instead.
+     * the interface scale of the run's engine settings, so an options screen changes that setting ({@link EngineSettings#UI_SCALE}) instead.
      *
      * @param userScale the user's interface scale, {@code 1} for the operating system's scale
      * @throws IllegalArgumentException if the scale is not positive and finite
@@ -677,6 +677,7 @@ public final class SceneClient implements AutoCloseable {
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
         this.time         = time;
         this.frameSkipped = false;
+
         this.cursor.setScale(this.displayScale.getWholeScale());
         this.scenes.applyPendingScene(time);
 

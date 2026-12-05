@@ -19,14 +19,13 @@ import java.util.regex.PatternSyntaxException;
  * a mod declares in its manifest ({@code settings}), the engine's settings ({@link EngineSettings}) and the in-game options a mod registers.
  * Schemas merge ({@link #merge}) as long as no key and no shared name repeats.
  * <p>
- * Each entry has the common fields {@code key}, {@code type}, {@code label}, {@code description}, {@code required},
- * {@code default} and {@code message}, and the fields of its type: {@code check.contains}, {@code check.containsAny},
- * {@code detect.uninstallEntries}, {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options} and
+ * Each entry has the common fields {@code key}, {@code type}, {@code label}, {@code description}, {@code required}, {@code default} and
+ * {@code message}, and the fields of its type: {@code check.contains}, {@code check.containsAny}, {@code detect.uninstallEntries},
+ * {@code detect.programFolders} and {@code shared} ({@code directory}), {@code extensions} ({@code file}), {@code options} and
  * {@code localeDefault} ({@code choice}), {@code min} and {@code max} ({@code integer}) and {@code pattern} ({@code string}). A manifest declares
  * only the types of {@link SettingType#isManifestType}; a schema built in code ({@link #of}) may also hold enumerations, decimal numbers, key
- * bindings, lists, pairs of integers and pairs of decimal numbers.
- * No two settings of one mod have the same {@code shared} name, and no setting of the manifest has the key of an engine setting
- * ({@link EngineSettings}).
+ * bindings, lists, pairs of integers and pairs of decimal numbers. No two settings of one mod have the same {@code shared} name, and no setting
+ * of the manifest has the key of an engine setting ({@link EngineSettings}).
  */
 public final class SettingsSchema {
     /**
@@ -225,12 +224,12 @@ public final class SettingsSchema {
      * Reads the type fields of a {@code directory} setting ({@code check.contains}, {@code check.containsAny}, {@code detect} and
      * {@code shared}) and creates the setting. Every problem is reported.
      *
-     * @param entry        the setting's JSON object
-     * @param key          the setting key
-     * @param label        the label
-     * @param description  the description, or {@code null}
-     * @param required     whether a value must exist before the mod runs
-     * @param message      the message of a failed check, or {@code null}
+     * @param entry       the setting's JSON object
+     * @param key         the setting key
+     * @param label       the label
+     * @param description the description, or {@code null}
+     * @param required    whether a value must exist before the mod runs
+     * @param message     the message of a failed check, or {@code null}
      * @return the created setting without a default, or {@code null} when a type field is invalid
      */
     private static @Nullable DirectorySetting readDirectorySetting(@NotNull JsonFieldReader entry, @NotNull String key, @NotNull LocalizedText label,
@@ -504,8 +503,8 @@ public final class SettingsSchema {
     }
 
     /**
-     * Validates saved values: every required setting has a value or a default, and every value has its type and passes
-     * its checks. Saved values without a setting are ignored.
+     * Validates saved values: every required setting has a value or a default, and every value has its type and passes its checks. Saved values
+     * without a setting are ignored.
      *
      * @param savedValues the parsed values by key, as the settings value file holds them
      * @return the problems, keyed by setting

@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
 /**
- * Decodes a sound file into PCM samples: the decoder of the client platform
- * ({@link org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform#getSoundDecoder}). One decoder serves every sound of a client: its own
- * files, map sounds and menu sounds.
+ * Decodes a sound file into PCM samples: the decoder of the client platform ({@link ClientPlatform#getSoundDecoder}). One decoder serves every
+ * sound of a client: its own files, map sounds and menu sounds.
  */
 @FunctionalInterface
 public interface SoundDecoder {

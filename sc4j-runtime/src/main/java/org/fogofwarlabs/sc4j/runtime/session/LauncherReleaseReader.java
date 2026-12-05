@@ -50,11 +50,11 @@ final class LauncherReleaseReader implements ReleaseReader {
     }
 
     /**
-     * Reads the version of the latest release from the launcher's answer, or with the fallback reader when the launcher fails the request.
+     * Reads the version of the latest release from the launcher's answer, or with the fallback reader when the launcher fails the request; it
+     * may block, as a status calls it on a thread of its own.
      *
-     * @return the version of the latest release
-     * @throws ReleaseException if the launcher's look could not read the latest release, the launcher did not answer in time, the wait was
-     *                          interrupted or the fallback reader failed
+     * @return the version of the latest release, such as {@code 0.1.4}
+     * @throws ReleaseException if the launcher's look or the fallback reader cannot read the release, or the wait for the answer times out or is interrupted
      */
     @Override
     public @NotNull SemanticVersion readLatestVersion() throws ReleaseException {

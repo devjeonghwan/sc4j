@@ -108,7 +108,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
      * @param height   the height in texels
      * @param format   the texel format
      * @param sampling the sampling
-     * @return the created texture, closed by the caller
+     * @return the created {@link ImageTexture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device does not take the format
      */
     @Override
@@ -134,8 +134,8 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
      * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
      */
     @Override
-    public @NotNull TextureArray createTextureArray(int width, int height, int layerCount, @NotNull TextureFormat format,
-                                                    @NotNull TextureSampling sampling) {
+    public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
+                                                    @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
         this.requireTextureSize(width, height);
 
         if (layerCount <= 0 || !this.capabilities.isSupported(format)) {

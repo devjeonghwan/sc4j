@@ -124,34 +124,6 @@ public final class UnlimitedEconomy implements EconomySystem {
     }
 
     /**
-     * Changes the capacity of a kind the units of a player provide.
-     * <p>
-     * The unlimited economy ignores it.
-     *
-     * @param player  the player
-     * @param kind    the capacity kind
-     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
-     * @param change  the change, negative when a provider is lost
-     */
-    @Override
-    public void addCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
-    }
-
-    /**
-     * Changes the capacity of a kind the units of a player use.
-     * <p>
-     * The unlimited economy ignores it.
-     *
-     * @param player  the player
-     * @param kind    the capacity kind
-     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
-     * @param change  the change, negative when a unit is lost
-     */
-    @Override
-    public void addCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
-    }
-
-    /**
      * Changes the capacity of every kind a number of units of a type provide to a player ({@code UnitProperties.CAPACITY_PROVIDED}), in the
      * capacity of the type's faction for a kind that counts per faction.
      * <p>
@@ -166,6 +138,20 @@ public final class UnlimitedEconomy implements EconomySystem {
     }
 
     /**
+     * Changes the capacity of a kind the units of a player provide.
+     * <p>
+     * The unlimited economy ignores it.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param change  the change, negative when a provider is lost
+     */
+    @Override
+    public void addCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
+    }
+
+    /**
      * Changes the capacity of every kind a number of units of a type use for a player ({@code UnitProperties.CAPACITY_USED}), in the capacity
      * of the type's faction for a kind that counts per faction.
      * <p>
@@ -177,6 +163,20 @@ public final class UnlimitedEconomy implements EconomySystem {
      */
     @Override
     public void addCapacityUsed(@NotNull Player player, @NotNull UnitType type, int count) {
+    }
+
+    /**
+     * Changes the capacity of a kind the units of a player use.
+     * <p>
+     * The unlimited economy ignores it.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param change  the change, negative when a unit is lost
+     */
+    @Override
+    public void addCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int change) {
     }
 
     /**

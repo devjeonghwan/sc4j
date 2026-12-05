@@ -20,8 +20,8 @@ import java.util.*;
  * after {@code --} belongs to the mod, its task or its tool; for a run of the client of a mod that declares launch options they are those
  * options, {@code --<key> <value>} each or an alias the mod declares in place of {@code --<key>}, a yes-or-no option as a flag, which a
  * program that starts the client writes with {@link Builder#addModArguments}. Only {@code --seed} may be given more than once. A node address,
- * a game to join and a translation device are kept as written; the runtime reads them. {@code --task} runs a headless task of the mod instead of its client;
- * {@code --tool} runs a tool of the mod and takes no task, replay or game to join.
+ * a game to join and a translation device are kept as written; the runtime reads them. {@code --task} runs a headless task of the mod instead
+ * of its client; {@code --tool} runs a tool of the mod and takes no task, replay or game to join.
  */
 public final class RuntimeArguments {
     /**
@@ -79,6 +79,11 @@ public final class RuntimeArguments {
      * Builds {@link RuntimeArguments} instances.
      */
     public static final class Builder {
+        private static @Nullable Path normalize(@Nullable Path path) {
+            return path == null ? null : path.toAbsolutePath().normalize();
+        }
+
+
         private boolean help;
         private @Nullable Path mod;
 
@@ -380,8 +385,7 @@ public final class RuntimeArguments {
          * Builds a {@link RuntimeArguments} instance from the builder's values.
          *
          * @return the built {@link RuntimeArguments} instance
-         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, or a tool is given with a task, a replay or a game
-         *                                  to join
+         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, or a tool comes with a task, a replay or a game to join
          */
         public @NotNull RuntimeArguments build() {
             if (this.mod == null && !this.help) {
@@ -389,26 +393,21 @@ public final class RuntimeArguments {
             }
 
             if (this.tool != null && (this.task != null || this.replay != null || this.join != null)) {
-                throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1}, {2} or {3}.", TOOL_OPTION, TASK_OPTION,
-                                                             REPLAY_OPTION, JOIN_OPTION);
+                throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1}, {2} or {3}.",
+                                                             TOOL_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION);
             }
 
             return new RuntimeArguments(this);
         }
-
-        private static @Nullable Path normalize(@Nullable Path path) {
-            return path == null ? null : path.toAbsolutePath().normalize();
-        }
     }
 
     /**
-     * Parses the runtime's process arguments. Every option but {@code --seed} may be given once, and {@code --mod} is required unless
-     * {@code --help} is given.
+     * Parses the runtime's process arguments. Every option but {@code --seed} may be given once, {@code --mod} is required unless
+     * {@code --help} is given, and {@code --tool} takes no task, replay or game to join.
      *
      * @param arguments the process arguments
      * @return the created {@link RuntimeArguments} instance
-     * @throws IllegalArgumentException if an option is unknown, repeated or lacks its value, a path or the language is invalid, {@code --mod} is
-     *                                  missing, or {@code --tool} is given with a task, a replay or a game to join
+     * @throws IllegalArgumentException if an option is unknown or lacks its value, a path or the language is invalid, or a rule above is broken
      */
     public static @NotNull RuntimeArguments parse(@NotNull String @NotNull [] arguments) {
         Set<String> seen = new HashSet<>();
@@ -430,9 +429,10 @@ public final class RuntimeArguments {
             switch (argument) {
                 case NO_PORT_MAPPING_OPTION -> builder.setPortMapping(false);
                 case HELP_OPTION, SHORT_HELP_OPTION -> builder.setHelp(true);
-                case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION, ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
-                     LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, LANGUAGE_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION,
-                     TOOL_OPTION -> {
+                case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION,
+                     ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
+                     LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, LANGUAGE_OPTION,
+                     TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, TOOL_OPTION -> {
                     if (index + 1 >= arguments.length) {
                         throw Exceptions.newIllegalArgumentException("The option {0} needs a value.", argument);
                     }
@@ -673,14 +673,14 @@ public final class RuntimeArguments {
     }
 
     /**
-     * @return the replay to play ({@code --replay}), or {@code null}
+     * @return the replay to play ({@code --replay}), or {@code null} for none
      */
     public @Nullable Path getReplay() {
         return this.replay;
     }
 
     /**
-     * @return the game to join as written ({@code --join}), or {@code null}
+     * @return the game to join as written ({@code --join}), or {@code null} for none
      */
     public @Nullable String getJoin() {
         return this.join;
@@ -720,6 +720,7 @@ public final class RuntimeArguments {
         addOption(arguments, STORAGE_OPTION, this.storage);
         addOption(arguments, LOG_OPTION, this.log);
         addOption(arguments, LANGUAGE_OPTION, this.language == null ? null : this.language.toLanguageTag());
+
         addOption(arguments, ACCOUNT_OPTION, this.account);
         addOption(arguments, SEEDS_OPTION, this.seedsFile);
 
@@ -736,6 +737,7 @@ public final class RuntimeArguments {
         addOption(arguments, LAUNCHER_LINK_OPTION, this.launcherLink);
         addOption(arguments, TRANSLATION_PRESET_OPTION, this.translationPreset);
         addOption(arguments, TRANSLATION_DEVICE_OPTION, this.translationDevice);
+
         addOption(arguments, TASK_OPTION, this.task);
         addOption(arguments, REPLAY_OPTION, this.replay);
         addOption(arguments, JOIN_OPTION, this.join);

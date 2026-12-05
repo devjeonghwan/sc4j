@@ -41,6 +41,7 @@ import java.util.stream.Stream;
  *     {@value #JITTER_MILLIS} ms of jitter, half of it as latency, and some loss; their per-tick hashes of the confirmed ticks, outcomes and
  *     replay files must be equal, and a JVM that plays the host's replay back must reach the same hashes and outcome.</li>
  * </ul>
+ * <p>
  * Each JVM gets its own install folder under the work folder with the demo jar in {@code mods/}. The check starts every JVM itself with a
  * known command line, records its process id in the report, and stops only those processes when one fails or runs too long; the node
  * stops with the check. Arguments: the class path of the runtime, the demo jar, the work folder, the seed and the map name.
@@ -49,21 +50,26 @@ public final class DeterminismCheck {
     private static final @NotNull String RUNTIME_MAIN = "org.fogofwarlabs.sc4j.runtime.RuntimeMain";
     private static final @NotNull String MOD_FILE = "demo.jar";
     private static final @NotNull String MODS_FOLDER = "mods";
+
     private static final @NotNull String SIMULATE_TASK = "simulate";
     private static final @NotNull String PLAY_REPLAY_TASK = "play-replay";
     private static final @NotNull String NETWORK_GAME_TASK = "network-game";
+
     private static final @NotNull String TICK_HASHES_FILE = "tick-hashes.txt";
     private static final @NotNull String OUTCOME_FILE = "outcome.txt";
     private static final @NotNull String PORT_FILE = "lobby-port.txt";
     private static final @NotNull String NETWORK_REPLAY_FILE = "last-network-game.sc4r";
     private static final @NotNull String REPORT_FILE = "determinism-report.txt";
+
     private static final @NotNull String LOOPBACK = "127.0.0.1";
+    private static final int ANY_PORT = 0;
+
     private static final long RUN_TIMEOUT_SECONDS = 300L;
     private static final long PORT_TIMEOUT_SECONDS = 60L;
     private static final long PORT_POLL_MILLIS = 50L;
     private static final long NODE_POLL_MILLIS = 20L;
     private static final long NODE_STOP_MILLIS = 5000L;
-    private static final int ANY_PORT = 0;
+
     private static final int ARGUMENT_COUNT = 5;
     /**
      * The argument positions of the runtime class path, the demo jar, the work folder, the seed and the map name.
@@ -74,6 +80,7 @@ public final class DeterminismCheck {
     private static final int SEED_INDEX = 3;
     private static final int MAP_INDEX = 4;
     private static final int FAILURE_EXIT = 1;
+
     /**
      * The jitter of the rollback run's game link in milliseconds.
      */
@@ -192,12 +199,15 @@ public final class DeterminismCheck {
         Run first = this.start("local-a", SIMULATE_TASK, List.of(), List.of("--seed", this.seed, "--map", this.map));
         Run second = this.start("local-b", SIMULATE_TASK, List.of(), List.of("--seed", this.seed, "--map", this.map));
         boolean localPassed = this.await(first) & this.await(second) && this.compare("local", first, second, null);
-        Run host = this.start("network-host", NETWORK_GAME_TASK, List.of(), List.of("--host", this.workFolder.resolve("network-host").resolve(PORT_FILE).toString(),
-                                                                 "--seed", this.seed, "--map", this.map));
+
+        Run host = this.start("network-host", NETWORK_GAME_TASK, List.of(),
+                              List.of("--host", this.workFolder.resolve("network-host").resolve(PORT_FILE).toString(),
+                                      "--seed", this.seed, "--map", this.map));
         String port = this.readPort(host);
         Run joiner = this.start("network-joiner", NETWORK_GAME_TASK, List.of("--join", LOOPBACK + ':' + port), List.of());
         boolean networkPassed = this.await(host) & this.await(joiner) && this.compare("network", host, joiner, NETWORK_REPLAY_FILE) &&
                                 localPassed && this.compareChanged(first, host);
+
         boolean replayPassed = networkPassed && this.compareReplay(host);
         boolean linkPassed = networkPassed && this.compareBeaconLink(host);
         boolean rollbackPassed = this.compareRollback();
@@ -212,8 +222,8 @@ public final class DeterminismCheck {
     /**
      * Starts a runtime JVM with a headless task of the demo in its own install folder; its output goes to {@code output.txt} there.
      */
-    private @NotNull Run start(@NotNull String name, @NotNull String task, @NotNull List<@NotNull String> runtimeOptions,
-                               @NotNull List<@NotNull String> demoArguments) throws IOException {
+    private @NotNull Run start(@NotNull String name, @NotNull String task,
+                               @NotNull List<@NotNull String> runtimeOptions, @NotNull List<@NotNull String> demoArguments) throws IOException {
         Path install = this.workFolder.resolve(name);
         Path mod = install.resolve(MODS_FOLDER).resolve(MOD_FILE);
         List<String> command = new ArrayList<>(List.of(findJava().toString(), "-cp", this.runtimeClassPath, RUNTIME_MAIN,
@@ -221,6 +231,7 @@ public final class DeterminismCheck {
 
         Files.createDirectories(mod.getParent());
         Files.copy(this.modJar, mod, StandardCopyOption.REPLACE_EXISTING);
+
         command.addAll(runtimeOptions);
         command.add("--");
         command.addAll(demoArguments);
@@ -338,8 +349,9 @@ public final class DeterminismCheck {
      */
     private boolean compareRollback() throws IOException, InterruptedException {
         String jitter = Integer.toString(JITTER_MILLIS);
-        Run host = this.start("rollback-host", NETWORK_GAME_TASK, List.of(), List.of("--host", this.workFolder.resolve("rollback-host").resolve(PORT_FILE).toString(),
-                                                                  "--rollback", "--jitter", jitter, "--seed", this.seed, "--map", this.map));
+        Run host = this.start("rollback-host", NETWORK_GAME_TASK, List.of(),
+                              List.of("--host", this.workFolder.resolve("rollback-host").resolve(PORT_FILE).toString(),
+                                      "--rollback", "--jitter", jitter, "--seed", this.seed, "--map", this.map));
         String port = this.readPort(host);
         Run joiner = this.start("rollback-joiner", NETWORK_GAME_TASK, List.of("--join", LOOPBACK + ':' + port), List.of("--jitter", jitter));
 

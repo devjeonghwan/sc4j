@@ -20,9 +20,8 @@ import java.util.List;
  * allocator. The operations and their order are those of the pool's lifecycle ({@link EntityPool}).
  * <p>
  * None of the operations reads or writes the free-list links of the slot it allocates, frees, retires or releases; the policy does in its calls
- * ({@link SlotPolicy}, link contract). Only {@link #clear()} unlinks every index of the free list and {@link #restoreFree} links one. A pool
- * outside a game declares the link columns its policy reads and writes with the column keys of the constructor
- * ({@link SlotPolicy#onColumnsCreated}).
+ * ({@link SlotPolicy}, link contract). Only {@link #clear()} unlinks every index of the free list and {@link #restoreFree} links one. A pool outside
+ * a game declares the link columns its policy reads and writes with the column keys of the constructor ({@link SlotPolicy#onColumnsCreated}).
  * <p>
  * The allocator also writes and reads the pool's part of a state snapshot, since a restore replaces the allocation state.
  *
@@ -41,7 +40,8 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      * @param columns  the column keys in declaration order
      * @throws IllegalArgumentException if the capacity is out of range, a column is listed twice or the factory creates an entity with another index
      */
-    public EntityAllocator(int capacity, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy,
+    public EntityAllocator(int capacity,
+                           @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy,
                            @NotNull List<@NotNull ColumnKey<?>> columns) {
         this(capacity, 1, false, factory, policy, PoolGrowth.FIXED, columns);
     }
@@ -55,11 +55,11 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      * @param policy    decides the order of the free slots and the generation rule
      * @param growth    decides how the pool grows, {@link PoolGrowth#FIXED} for a pool that never grows
      * @param columns   the column keys in declaration order
-     * @throws IllegalArgumentException if the capacity or the index base is out of range, a column is listed twice or the factory creates an entity
-     *                                  with another index
+     * @throws IllegalArgumentException if the capacity or the index base is out of range, a column is listed twice or the factory creates an entity with another index
      */
-    public EntityAllocator(int capacity, int indexBase, @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy,
-                           @NotNull PoolGrowth growth, @NotNull List<@NotNull ColumnKey<?>> columns) {
+    public EntityAllocator(int capacity, int indexBase,
+                           @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull PoolGrowth growth,
+                           @NotNull List<@NotNull ColumnKey<?>> columns) {
         this(capacity, indexBase, false, factory, policy, growth, columns);
     }
 
@@ -73,8 +73,7 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      * @param policy      decides the order of the free slots and the generation rule
      * @param growth      decides how the pool grows, {@link PoolGrowth#FIXED} for a pool that never grows
      * @param columns     the column keys in declaration order
-     * @throws IllegalArgumentException if the capacity or the index base is out of range, a zero-based pool has a scratch slot, a column is listed
-     *                                  twice or the factory creates an entity with another index
+     * @throws IllegalArgumentException if the capacity or the index base is out of range, a zero-based pool has a scratch slot, a column is listed twice or the factory creates an entity with another index
      */
     public EntityAllocator(int capacity, int indexBase, boolean scratchSlot,
                            @NotNull EntityFactory<? extends E> factory, @NotNull SlotPolicy policy, @NotNull PoolGrowth growth,
@@ -131,18 +130,16 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
      *
      * @param entity the entity of the first free slot
      * @throws IllegalArgumentException if the entity does not belong to the pool
-     * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot, or is retired, or
-     *                                  is allocated and the policy refuses it
+     * @throws IllegalStateException    if the policy advances generations on free, or the entity is not the first free slot, or is retired, or is allocated and the policy refuses it
      */
     public void advanceGeneration(@NotNull E entity) {
         this.pool.advanceGeneration(entity);
     }
 
     /**
-     * Commits the allocation of the first free slot after the allocating system initialized it: the policy unlinks it
-     * from the free list, the slot is marked allocated and linked after the last used slot, and its
-     * {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset. A slot that is already allocated stays where it
-     * is among the used slots, as {@link AllocatedSlotRule#REUSE} says.
+     * Commits the allocation of the first free slot after the allocating system initialized it: the policy unlinks it from the free list, the slot is
+     * marked allocated and linked after the last used slot, and its {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are
+     * reset. A slot that is already allocated stays where it is among the used slots, as {@link AllocatedSlotRule#REUSE} says.
      *
      * @param entity the entity of the first free slot
      * @throws IllegalArgumentException if the entity does not belong to the pool
@@ -209,8 +206,8 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
     }
 
     /**
-     * Marks a slot allocated as it is, for example when a saved game is restored: the slot is linked after the last used
-     * slot; the free list, the generation and the columns are not changed.
+     * Marks a slot allocated as it is, for example when a saved game is restored: the slot is linked after the last used slot; the free list, the
+     * generation and the columns are not changed.
      *
      * @param index the entity index, the index base up to the base plus the capacity minus one
      * @throws IllegalStateException if the slot is already allocated

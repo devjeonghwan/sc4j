@@ -33,7 +33,8 @@ public enum ModReleaseState {
      * @param shipped         whether the install ships the jar, so that a launcher update updates it
      * @return the state of the jar
      */
-    public static @NotNull ModReleaseState decide(@NotNull SemanticVersion version, @Nullable String recordedRelease, boolean newerKnown, boolean shipped) {
+    public static @NotNull ModReleaseState decide(@NotNull SemanticVersion version, @Nullable String recordedRelease,
+                                                  boolean newerKnown, boolean shipped) {
         if (shipped) {
             return LATEST;
         }

@@ -23,7 +23,7 @@ final class ListViewUtilsTest {
     private static final double LIST_WIDTH = 240;
     private static final double LIST_HEIGHT = 160;
     private static final int LINE_COUNT = 24;
-    private static final String LINE = "a chat line long enough to wrap onto a second line in a narrow list";
+    private static final @NotNull String LINE = "a chat line long enough to wrap onto a second line in a narrow list";
     private static final double TOLERANCE = 1;
 
     @BeforeAll
@@ -70,6 +70,7 @@ final class ListViewUtilsTest {
                     ListViewUtils.setCellGraphic(this, text);
                 }
             });
+
             stage.setScene(new Scene(new StackPane(created), LIST_WIDTH, LIST_HEIGHT));
             stage.show();
 

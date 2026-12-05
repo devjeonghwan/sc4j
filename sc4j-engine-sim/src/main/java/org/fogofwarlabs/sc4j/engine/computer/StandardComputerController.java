@@ -42,8 +42,8 @@ public final class StandardComputerController implements ComputerController, Sta
      * @return the created {@link ComputerControllerFactory} instance
      */
     public static @NotNull ComputerControllerFactory createFactory(@NotNull ComputerSettings settings) {
-        return createFactory(settings, context -> new StandardEconomyStrategy(), context -> new StandardBuildStrategy(), StandardResearchStrategy::new,
-                             context -> new StandardArmyStrategy(context.getSettings()));
+        return createFactory(settings, context -> new StandardEconomyStrategy(), context -> new StandardBuildStrategy(),
+                             StandardResearchStrategy::new, context -> new StandardArmyStrategy(context.getSettings()));
     }
 
     /**
@@ -64,8 +64,8 @@ public final class StandardComputerController implements ComputerController, Sta
         return (game, player) -> {
             ComputerContext context = new ComputerContext(game, player, settings);
 
-            return new StandardComputerController(context, economy.create(context), build.create(context), research.create(context),
-                                                  army.create(context));
+            return new StandardComputerController(context, economy.create(context), build.create(context),
+                                                  research.create(context), army.create(context));
         };
     }
 
@@ -191,7 +191,7 @@ public final class StandardComputerController implements ComputerController, Sta
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early
+     * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

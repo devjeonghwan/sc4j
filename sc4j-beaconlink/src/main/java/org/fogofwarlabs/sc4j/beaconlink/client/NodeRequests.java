@@ -22,6 +22,7 @@ import java.util.random.RandomGenerator;
  */
 final class NodeRequests {
     private static final long REQUEST_NUMBER_MASK = 0xffffffffL;
+
     /**
      * The most remembered nonces of node replies, in all and of one node.
      */

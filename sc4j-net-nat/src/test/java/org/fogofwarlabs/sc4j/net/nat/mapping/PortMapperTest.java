@@ -31,12 +31,14 @@ final class PortMapperTest {
     private static final @NotNull InetAddress OTHER_PUBLIC = InetAddress.ofLiteral("198.51.100.9");
     private static final @NotNull InetAddress OTHER_PRIVATE = InetAddress.ofLiteral("10.0.0.1");
     private static final @NotNull String CLIENT = "127.0.0.1";
+
     private static final int LEASE_SECONDS = 3_600;
     private static final int SHORT_LEASE_SECONDS = 2;
     private static final int PORT_OFFSET = 1_000;
     private static final int RESERVED_PORT = 40_000;
     private static final int DYNAMIC_PORT_MINIMUM = 49_152;
     private static final int NOT_AUTHORIZED = 2;
+
     private static final long WAIT_MILLIS = 15_000L;
     private static final long CHECK_MILLIS = 10L;
     private static final long QUIET_MILLIS = 1_500L;
@@ -366,8 +368,8 @@ final class PortMapperTest {
              UpnpDeviceScenario device = UpnpDeviceScenario.open(EXTERNAL, UpnpDeviceScenario.VERSION_1_SERVICE)) {
             device.addConflictPort(DYNAMIC_PORT_MINIMUM);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().setSearchAddress(device.getSearchAddress())
-                                                                                   .build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
                 int port = awaitMapping(mapper).getExternalAddress().getPort();
 
                 Assertions.assertNotEquals(DYNAMIC_PORT_MINIMUM, port);
@@ -384,8 +386,8 @@ final class PortMapperTest {
             device.addConflictPort(DYNAMIC_PORT_MINIMUM);
             device.setReservedPort(RESERVED_PORT);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().setSearchAddress(device.getSearchAddress())
-                                                                                   .build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
                 Assertions.assertEquals(RESERVED_PORT, awaitMapping(mapper).getExternalAddress().getPort());
                 Assertions.assertEquals(1, device.getCalls("AddAnyPortMapping").size());
             }
@@ -400,8 +402,8 @@ final class PortMapperTest {
              UpnpDeviceScenario device = UpnpDeviceScenario.open(EXTERNAL, UpnpDeviceScenario.VERSION_1_SERVICE)) {
             device.setPermanentOnly(true);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().setSearchAddress(device.getSearchAddress())
-                                                                                   .build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
                 Assertions.assertTrue(awaitMapping(mapper).isPermanent());
                 Thread.sleep(QUIET_MILLIS);
                 Assertions.assertEquals(2, device.getCalls("AddPortMapping").size(), "a permanent mapping is not renewed");
@@ -427,8 +429,8 @@ final class PortMapperTest {
             device.addEntry(freePort + 1, freePort + 1, CLIENT, "Other program");
             device.addEntry(freePort + 2, freePort + 2, "192.168.1.20", PortMappingConfiguration.DEFAULT_DESCRIPTION);
 
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().setSearchAddress(device.getSearchAddress())
-                                                                                   .build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
                 awaitMapping(mapper);
 
                 Assertions.assertEquals(List.of(held.getLocalPort(), freePort + 1, freePort + 2, DYNAMIC_PORT_MINIMUM), device.getExternalPorts(),
@@ -441,8 +443,8 @@ final class PortMapperTest {
     void pcp_is_preferred_when_upnp_answers_too() throws IOException, InterruptedException {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL);
              UpnpDeviceScenario device = UpnpDeviceScenario.open(EXTERNAL, UpnpDeviceScenario.VERSION_1_SERVICE)) {
-            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM, gateway.createConfiguration().setSearchAddress(device.getSearchAddress())
-                                                                                   .build())) {
+            try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build())) {
                 Assertions.assertEquals(MappingProtocol.PCP, awaitMapping(mapper).getProtocol());
             }
 

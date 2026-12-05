@@ -146,6 +146,7 @@ final class GameScreenTest {
      * The distance of a selection box's corners from the scout.
      */
     private static final float BOX_MARGIN = 30;
+
     private static final float GAME_PANEL_HEIGHT = 100;
     private static final float GAME_BUTTON_SIZE = 40;
     private static final int GAME_CARD_COLUMNS = 5;
@@ -162,6 +163,7 @@ final class GameScreenTest {
      * How far a game's pointer moves left between two layouts of a building's footprint.
      */
     private static final float POINTER_SHIFT = 200;
+
     /**
      * The answer of a forwarding view for a method it forwards.
      */
@@ -170,6 +172,7 @@ final class GameScreenTest {
      * The number of arguments of the placement rules' cell check with a builder.
      */
     private static final int CHECK_CELL_ARGUMENTS = 7;
+
     private static final @NotNull TextColorHook NO_COLOR_CODES = new TextColorHook() {
         @Override
         public boolean isColorCode(int codePoint) {
@@ -371,7 +374,7 @@ final class GameScreenTest {
         @Override
         public void update(long milliseconds, float pointerX, float pointerY, boolean dragging) {
             this.milliseconds += milliseconds;
-            this.dragging      = dragging;
+            this.dragging = dragging;
         }
 
         @Override
@@ -531,13 +534,15 @@ final class GameScreenTest {
      */
     private static final class GameNotices implements ScreenNotices {
         private @Nullable HudListener listener;
+
         private int events;
         private int updates;
 
         private GameNotices() {
             this.listener = null;
-            this.events   = 0;
-            this.updates  = 0;
+
+            this.events  = 0;
+            this.updates = 0;
         }
 
         @Override
@@ -995,6 +1000,7 @@ final class GameScreenTest {
 
             Assertions.assertEquals(WIDTH, screen.getCamera().getScreenWidth());
             Assertions.assertEquals(HEIGHT, screen.getCamera().getScreenHeight());
+
             StandardCameraDriver driver = Assertions.assertInstanceOf(StandardCameraDriver.class, screen.getCameraDriver());
             Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay());
 

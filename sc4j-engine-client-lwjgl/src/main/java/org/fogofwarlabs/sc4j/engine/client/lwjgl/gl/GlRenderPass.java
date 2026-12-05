@@ -41,35 +41,6 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Begins drawing into a target with the starting state of a pass.
-     *
-     * @param target the target
-     */
-    void begin(@NotNull GlRenderTarget target) {
-        this.target  = target;
-        this.program = null;
-
-        for (int unit = 0; unit < this.textures.length; unit++) {
-            this.textures[unit] = null;
-        }
-
-        target.bind();
-        glViewport(0, 0, target.getWidth(), target.getHeight());
-        glDisable(GL_SCISSOR_TEST);
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_CULL_FACE);
-        glDisable(GL_BLEND);
-        glColorMask(true, true, true, true);
-    }
-
-    /**
-     * @return {@code true} if the pass draws into a target, {@code false} after its end
-     */
-    boolean isActive() {
-        return this.target != null;
-    }
-
-    /**
      * @return the target the pass draws into
      */
     @Override
@@ -78,7 +49,14 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Sets the rectangle of the target that the drawing coordinates map onto.
+     * @return {@code true} if the pass draws into a target, {@code false} otherwise
+     */
+    boolean isActive() {
+        return this.target != null;
+    }
+
+    /**
+     * Sets the rectangle of the target that the drawing coordinates ({@code -1} to {@code 1}) map onto.
      *
      * @param x      the left pixel
      * @param y      the top pixel
@@ -112,6 +90,7 @@ final class GlRenderPass implements RenderPass {
     @Override
     public void clearScissor() {
         this.requireTarget();
+
         glDisable(GL_SCISSOR_TEST);
     }
 
@@ -123,6 +102,7 @@ final class GlRenderPass implements RenderPass {
     @Override
     public void setBlendMode(@NotNull BlendMode mode) {
         this.requireTarget();
+
         applyBlendMode(mode);
     }
 
@@ -154,8 +134,9 @@ final class GlRenderPass implements RenderPass {
     public void setColorMask(int colorTarget, int mask) {
         this.requireTarget();
         requireColorTarget(colorTarget);
-        glColorMaski(colorTarget, (mask & ColorMask.RED) != 0, (mask & ColorMask.GREEN) != 0, (mask & ColorMask.BLUE) != 0,
-                     (mask & ColorMask.ALPHA) != 0);
+
+        glColorMaski(colorTarget,
+                     (mask & ColorMask.RED) != 0, (mask & ColorMask.GREEN) != 0, (mask & ColorMask.BLUE) != 0, (mask & ColorMask.ALPHA) != 0);
     }
 
     /**
@@ -176,7 +157,7 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Binds sampled data to a texture unit for the following draws.
+     * Binds sampled data to a texture unit for the following draws; the program reads it through a sampler uniform holding the unit.
      *
      * @param unit    the texture unit, from {@code 0} below {@link GraphicsDevice#MAXIMUM_TEXTURE_UNITS}
      * @param texture the texture, texture array or texture buffer of this device, or {@code null} to unbind the unit
@@ -223,7 +204,7 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Draws vertices as triangles with the program and textures set.
+     * Draws vertices as triangles, three per triangle, with the program and textures set.
      *
      * @param vertices    the vertex buffer of this device
      * @param firstVertex the first vertex drawn
@@ -277,7 +258,8 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Copies a rectangle of a color target into a texture, keeping the target's row order.
+     * Copies a rectangle of a color target into a texture, for example to sample what was drawn so far in a later draw of the same pass. The
+     * copy keeps the target's row order.
      *
      * @param colorTarget  the color target read, {@code 0} for the window
      * @param sourceX      the left pixel of the target
@@ -300,21 +282,44 @@ final class GlRenderPass implements RenderPass {
             throw Exceptions.newIllegalArgumentException("The texture is no copy destination of the OpenGL device: {0}", destination);
         }
 
-        if (sourceX < 0 || sourceY < 0 || sourceX + width > current.getWidth() || sourceY + height > current.getHeight() || destinationX < 0 ||
-            destinationY < 0 || destinationX + width > texture.getWidth() || destinationY + height > texture.getHeight()) {
+        if (sourceX < 0 || sourceY < 0 || sourceX + width > current.getWidth() || sourceY + height > current.getHeight() ||
+            destinationX < 0 || destinationY < 0 || destinationX + width > texture.getWidth() || destinationY + height > texture.getHeight()) {
             throw Exceptions.newIndexOutOfBoundsException("The copy of {0} by {1} is outside its target or texture.", width, height);
         }
 
         current.selectReadBuffer(colorTarget);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, texture.getName());
-        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, destinationX, texture.getHeight() - destinationY - height, sourceX,
-                            current.getHeight() - sourceY - height, width, height);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, destinationX, texture.getHeight() - destinationY - height,
+                            sourceX, current.getHeight() - sourceY - height, width, height);
     }
 
 
     /**
-     * Ends the pass: unbinds its program and vertex array, lifts the scissor and writes every channel again.
+     * Begins drawing into a target with the starting state of a pass.
+     *
+     * @param target the target
+     */
+    void begin(@NotNull GlRenderTarget target) {
+        this.target  = target;
+        this.program = null;
+
+        for (int unit = 0; unit < this.textures.length; unit++) {
+            this.textures[unit] = null;
+        }
+
+        target.bind();
+        glViewport(0, 0, target.getWidth(), target.getHeight());
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_BLEND);
+        glColorMask(true, true, true, true);
+    }
+
+    /**
+     * Ends the pass: unbinds its program and vertex array, lifts the scissor and writes every channel again; the device's state is left for the
+     * next pass or canvas drawing.
      */
     @Override
     public void end() {

@@ -78,13 +78,14 @@ public final class LauncherSession implements LauncherSessionView {
             seeds = KnownNodes.readSeeds(beaconLinkFiles.getNodesFile(), beaconLinkFiles.getSeedsFile());
         } catch (IOException exception) {
             LOGGER.warning("BEACON.LINK: the launcher session of {0} starts without seeds: {1}", account.getTaggedName(), exception.getMessage());
+
             seeds = List.of();
         }
 
         ClientSetup setup = ClientSetup.of(account, seeds, beaconLinkFiles.getPeersFile());
-
-        RuntimeFirewall firewall = RuntimeFirewall.create(RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(),
-                                                                                            RuntimeCommandLine.isWindows()));
+        RuntimeFirewall firewall = RuntimeFirewall.create(
+                RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows())
+        );
 
         return start(account, ClientBeaconLink.createWithoutPeer(setup, createIdentity(launcherVersion)), firewall, publisher);
     }
@@ -202,7 +203,8 @@ public final class LauncherSession implements LauncherSessionView {
         this.status       = SelfStatus.ONLINE;
         this.awayText     = "";
 
-        this.lastSelf         = new SelfView(SessionState.CONNECTING, SelfStatus.ONLINE, "", 0, null, LinkConnectivity.UNKNOWN, FirewallState.CHECKING);
+        this.lastSelf          = new SelfView(SessionState.CONNECTING, SelfStatus.ONLINE, "", 0,
+                                              null, LinkConnectivity.UNKNOWN, FirewallState.CHECKING);
         this.lastFriends       = List.of();
         this.lastWhispers      = List.of();
         this.lastChannels      = List.of();
@@ -359,7 +361,7 @@ public final class LauncherSession implements LauncherSessionView {
      * Whispers to a player whose presence the session holds; the whisper shows in the whispers, with its outcome when it is known.
      *
      * @param player the player's friend code
-     * @param text   the text, at most {@value org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel#MAXIMUM_TEXT_LENGTH} UTF-8 bytes
+     * @param text   the text, at most {@value ChatChannel#MAXIMUM_TEXT_LENGTH} UTF-8 bytes
      */
     @Override
     public void whisper(@NotNull FriendCode player, @NotNull String text) {
@@ -467,6 +469,7 @@ public final class LauncherSession implements LauncherSessionView {
             use = AccountLock.acquire(this.account);
         } catch (IOException exception) {
             LOGGER.warning("BEACON.LINK: the launcher cannot use the account {0}: {1}", this.account.getTaggedName(), exception.getMessage());
+
             this.runWithoutConnection();
             this.link.close();
 
@@ -524,6 +527,7 @@ public final class LauncherSession implements LauncherSessionView {
 
             this.connection = opened;
             this.community  = openedCommunity;
+
             LOGGER.info("BEACON.LINK: launcher session of {0} opened", this.account.getTaggedName());
         } catch (IOException | RuntimeException exception) {
             LOGGER.exception(LogLevel.WARNING, exception, "BEACON.LINK: the launcher session of {0} could not start.", this.account.getTaggedName());
@@ -577,6 +581,7 @@ public final class LauncherSession implements LauncherSessionView {
 
             this.chat.suspend();
             opened.close();
+
             this.connection = null;
             this.community  = null;
         }

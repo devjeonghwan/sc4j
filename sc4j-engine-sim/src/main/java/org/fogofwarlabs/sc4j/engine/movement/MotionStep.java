@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.movement;
 
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -7,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
  * whether the step starts or stops its walking animation, and its movement flags before and after the step. The movement implementation
  * decides whether and how the step is committed.
  * <p>
- * Positions are world units; exact positions and the speed are fixed-point values ({@link org.fogofwarlabs.sc4j.engine.math.FixedPointUtils#FRACTION_BITS}).
+ * Positions are world units; exact positions and the speed are fixed-point values ({@link FixedPointUtils#FRACTION_BITS}).
  */
 public interface MotionStep {
     /**

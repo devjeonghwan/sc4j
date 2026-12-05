@@ -34,9 +34,9 @@ public final class HiddenWindowScenario {
     }
 
     /**
-     * Creates a GLFW host whose windows have the default OpenGL context version of the LWJGL platform.
+     * Creates a {@link GlfwClientHost} instance whose windows have the default OpenGL context version of the LWJGL platform.
      *
-     * @return the created host, closed by the caller
+     * @return the created {@link GlfwClientHost} instance, closed by the caller
      */
     public static @NotNull GlfwClientHost initializeHost() {
         return GlfwClientHost.initialize(LwjglPlatform.DEFAULT_CONTEXT_MAJOR_VERSION, LwjglPlatform.DEFAULT_CONTEXT_MINOR_VERSION);

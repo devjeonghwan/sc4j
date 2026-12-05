@@ -104,6 +104,7 @@ public final class RollbackSession implements NetworkSession {
     private final @NotNull InputHistory history;
     private final @NotNull LocalInputStamper stamper;
     private final @NotNull TimeSync timeSync;
+
     private final @NotNull SessionInputs inputs;
     private final @NotNull TickInputs recordedInputs;
     private final @NotNull LongSupplier recordedHash;
@@ -143,25 +144,26 @@ public final class RollbackSession implements NetworkSession {
         }
 
         if (!roster.getPeers().equals(transport.getPeers())) {
-            throw Exceptions.newIllegalArgumentException("The roster {0} does not match the transport's participants {1}.", roster,
-                                                         transport.getPeers());
+            throw Exceptions.newIllegalArgumentException("The roster {0} does not match the transport's participants {1}.",
+                                                         roster, transport.getPeers());
         }
 
         this.transport = transport;
         this.roster    = roster;
         this.rules     = rules;
 
-        this.outgoing       = new CommandTurnWriter(roster.getLocal().getPlayer());
-        this.timeline       = new Timeline(game);
-        this.departures     = new DepartureLog(roster, this.timeline.getSimulation(), departureListener);
-        this.hashes         = new HashExchange(roster, rules.getHashSchedule(),
-                                               (rules.getMaximumDelay() + depth) / rules.getHashInterval() + HASH_HISTORY_MARGIN, this.outgoing,
-                                               desyncListener);
-        this.history        = new InputHistory(roster, commands, prediction, depth + SLOT_MARGIN);
-        this.stamper        = new LocalInputStamper(transport, this.outgoing, commands, roster.getLocal(), rules, policy,
-                                                    new DelayContext(rules, tickRate, this.timeline.getCosts(),
-                                                                     LocalInputStamper.clamp(policy.chooseInitial(rules), rules)));
-        this.timeSync       = new TimeSync(roster, this.departures, transport.getPeerTiming());
+        this.outgoing   = new CommandTurnWriter(roster.getLocal().getPlayer());
+        this.timeline   = new Timeline(game);
+        this.departures = new DepartureLog(roster, this.timeline.getSimulation(), departureListener);
+        this.hashes     = new HashExchange(roster, rules.getHashSchedule(),
+                                           (rules.getMaximumDelay() + depth) / rules.getHashInterval() + HASH_HISTORY_MARGIN, this.outgoing,
+                                           desyncListener);
+        this.history    = new InputHistory(roster, commands, prediction, depth + SLOT_MARGIN);
+        this.stamper    = new LocalInputStamper(transport, this.outgoing, commands, roster.getLocal(), rules, policy,
+                                                new DelayContext(rules, tickRate, this.timeline.getCosts(),
+                                                                 LocalInputStamper.clamp(policy.chooseInitial(rules), rules)));
+        this.timeSync   = new TimeSync(roster, this.departures, transport.getPeerTiming());
+
         this.inputs         = new SessionInputs();
         this.recordedInputs = (recorded, tick, sink) -> this.requireRecordingSlot().submitTo(sink);
         this.recordedHash   = () -> this.requireRecordingSlot().getStateHash();
@@ -290,8 +292,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the tick at whose start the session stamps the local commands submitted now: they run at that tick plus the delay, or at the
-     *         first tick without a sent input if that is later
+     * @return the tick at whose start the session stamps the local commands submitted now: they run at that tick plus the delay, or at the first tick without a sent input if that is later
      */
     public int getStampTick() {
         return this.stamper.getStampTick();
@@ -311,8 +312,7 @@ public final class RollbackSession implements NetworkSession {
      * rollback mode within the rollback depth, with the missing inputs predicted.
      *
      * @return {@code true} if a new tick ran, {@code false} otherwise (re-simulation continues, the tick is held, or the session waits)
-     * @throws UncheckedIOException if a received input is not an input of the engine format with commands of the game, or a snapshot does not
-     *                               restore
+     * @throws UncheckedIOException if a received input is not an input of the engine format with commands of the game, or a snapshot does not restore
      */
     @Override
     public boolean runTick() {
@@ -331,8 +331,8 @@ public final class RollbackSession implements NetworkSession {
 
         int confirmed = this.history.getConfirmedTick();
 
-        if (confirmed > tick ||
-            this.stamper.getChoice().getMode() == InputMode.ROLLBACK && this.timeline.getPresentTick() - confirmed < this.rules.getMaximumRollbackTicks()) {
+        if (confirmed > tick || this.stamper.getChoice().getMode() == InputMode.ROLLBACK &&
+                                this.timeline.getPresentTick() - confirmed < this.rules.getMaximumRollbackTicks()) {
             this.history.requireSlot(tick, tick, this.finalized);
             this.timeline.advance(this.inputs);
             this.stamper.release(this.timeline.getPresentTick());
@@ -349,8 +349,7 @@ public final class RollbackSession implements NetworkSession {
      * that stops at a tick (the end of a game, a pause) calls it until the session {@link #isSettled()}.
      *
      * @return {@code true} if the game reached the present, {@code false} if the session left, or the re-simulation continues at the next call
-     * @throws UncheckedIOException if a received input is not an input of the engine format with commands of the game, or a snapshot does not
-     *                               restore
+     * @throws UncheckedIOException if a received input is not an input of the engine format with commands of the game, or a snapshot does not restore
      */
     @Override
     public boolean update() {

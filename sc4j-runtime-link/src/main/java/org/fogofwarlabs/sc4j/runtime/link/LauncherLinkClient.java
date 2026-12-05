@@ -37,13 +37,12 @@ public final class LauncherLinkClient implements Closeable {
     private static final @NotNull String READER_THREAD_NAME = "sc4j-runtime-link-reader";
 
     /**
-     * Connects to the server of an address and waits until it accepts the hello.
+     * Connects to the server of an address and waits until it accepts the hello, at most {@value #HELLO_TIMEOUT_MILLIS} ms.
      *
      * @param address the socket of the server and the token of the link
      * @param version the SC4J version of the client, which must equal the server's
      * @return the created {@link LauncherLinkClient} instance, connected
-     * @throws LauncherLinkException if the socket cannot be connected, the server refuses the hello or does not answer it in
-     *                               {@value #HELLO_TIMEOUT_MILLIS} ms, or the thread is interrupted while it waits
+     * @throws LauncherLinkException if the socket cannot be connected, the server refuses or does not answer the hello, or the wait is interrupted
      */
     public static @NotNull LauncherLinkClient connect(@NotNull LauncherLinkAddress address, @NotNull String version) throws LauncherLinkException {
         SocketChannel channel = null;
@@ -98,8 +97,10 @@ public final class LauncherLinkClient implements Closeable {
     private final @NotNull CompletableFuture<Void> accepted;
     private final @NotNull AtomicInteger lastCorrelation;
     private final @NotNull Map<@NotNull Integer, @NotNull CompletableFuture<byte @NotNull []>> pendingRequests;
+
     private final @NotNull Map<@NotNull String, @NotNull List<@NotNull Consumer<byte @NotNull []>>> eventListeners;
     private final @NotNull List<@NotNull Runnable> closeListeners;
+
     private final @NotNull AtomicBoolean closed;
 
     /**
@@ -115,9 +116,11 @@ public final class LauncherLinkClient implements Closeable {
         this.accepted        = new CompletableFuture<>();
         this.lastCorrelation = new AtomicInteger(LinkFrame.NO_CORRELATION);
         this.pendingRequests = new ConcurrentHashMap<>();
-        this.eventListeners  = new ConcurrentHashMap<>();
-        this.closeListeners  = new CopyOnWriteArrayList<>();
-        this.closed          = new AtomicBoolean(false);
+
+        this.eventListeners = new ConcurrentHashMap<>();
+        this.closeListeners = new CopyOnWriteArrayList<>();
+
+        this.closed = new AtomicBoolean(false);
     }
 
     /**
@@ -128,11 +131,12 @@ public final class LauncherLinkClient implements Closeable {
     }
 
     /**
-     * Sends a request to a service of the launcher.
+     * Sends a request to a service of the launcher. The future fails with a {@link LauncherLinkException} when the service answers with a
+     * failure, the request is longer than a frame may be, or the link closes before the answer.
      *
      * @param service the service name
      * @param payload the request payload
-     * @return the future of the response payload; it fails with a {@link LauncherLinkException} when the service answers with a failure, the request is longer than a frame may be, or the link closes before the answer
+     * @return the future of the response payload
      */
     public @NotNull CompletableFuture<byte @NotNull []> request(@NotNull String service, byte @NotNull [] payload) {
         CompletableFuture<byte[]> response = new CompletableFuture<>();

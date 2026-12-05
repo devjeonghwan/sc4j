@@ -35,13 +35,15 @@ final class ConstructBuildingCommandTypeTest {
     private final @NotNull OrderType build;
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType barracks;
+
     private final @NotNull ConstructBuildingCommandType construct;
 
     ConstructBuildingCommandTypeTest() {
-        this.walker    = new MotionProfile(ContentId.of("test", "walker"));
-        this.build     = new OrderType(ContentId.of("test", "build"));
-        this.soldier   = new UnitType(ContentId.of("test", "soldier"));
-        this.barracks  = new UnitType(ContentId.of("test", "barracks"));
+        this.walker   = new MotionProfile(ContentId.of("test", "walker"));
+        this.build    = new OrderType(ContentId.of("test", "build"));
+        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
+        this.barracks = new UnitType(ContentId.of("test", "barracks"));
+
         this.construct = new ConstructBuildingCommandType(CONSTRUCT_ID);
     }
 
@@ -81,8 +83,8 @@ final class ConstructBuildingCommandTypeTest {
         Assertions.assertSame(this.build, game.getSystem(OrderSystem.KEY).getOrderType(worker));
     }
 
-    private @NotNull Unit createUnit(@NotNull Game game, int player, @NotNull UnitType type) {
-        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(player), type, 20, 20);
+    private @NotNull Unit createUnit(@NotNull Game game, int playerIndex, @NotNull UnitType type) {
+        Unit unit = SkirmishScenario.spawnUnit(game, game.getPlayer(playerIndex), type, 20, 20);
 
         Assertions.assertNotNull(unit);
 

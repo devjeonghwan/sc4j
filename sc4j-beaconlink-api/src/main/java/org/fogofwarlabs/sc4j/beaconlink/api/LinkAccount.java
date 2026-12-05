@@ -8,8 +8,6 @@ import org.jetbrains.annotations.NotNull;
  * that name wherever it names the player.
  */
 public final class LinkAccount {
-    private static final char TAG_SEPARATOR = '#';
-
     private final @NotNull String id;
     private final @NotNull String name;
     private final @NotNull LinkPlayer player;
@@ -52,6 +50,6 @@ public final class LinkAccount {
      * @return the name and the player's tag, {@code Name#abcd12}
      */
     public @NotNull String getTaggedName() {
-        return this.name + TAG_SEPARATOR + this.player.getTag();
+        return this.name + LinkPlayer.TAG_SEPARATOR + this.player.getTag();
     }
 }

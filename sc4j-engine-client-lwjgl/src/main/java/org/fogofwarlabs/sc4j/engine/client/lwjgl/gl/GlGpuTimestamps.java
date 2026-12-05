@@ -43,6 +43,7 @@ final class GlGpuTimestamps implements GpuTimestamps {
     @Override
     public void write(int index) {
         this.requireOpen();
+
         glQueryCounter(this.queries[index], GL_TIMESTAMP);
     }
 

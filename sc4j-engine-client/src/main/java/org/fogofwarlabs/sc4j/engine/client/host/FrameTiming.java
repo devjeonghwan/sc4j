@@ -33,7 +33,7 @@ import java.util.List;
  * not held back until the next frame's first flush.
  * <p>
  * The client hands the opened timing to what adds to its current frame: sound output ({@link #addSound(long)}) and the simulation
- * ({@link #addSimulationTick()}); no timing is held process-wide.
+ * ({@link #addSimulationTick()}).
  */
 public final class FrameTiming implements AutoCloseable {
     /**

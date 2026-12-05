@@ -169,7 +169,7 @@ public final class WaitingDialog extends UiLayer {
 
     /**
      * Draws the widget itself: the dialog box, the title with the countdown and the overdue participants' names; the drop button draws over it.
-     * Nothing while the dialog does not wait.
+     * Draws nothing while the dialog does not wait.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme

@@ -19,9 +19,9 @@ public final class ReplayStart {
     @FunctionalInterface
     public interface Factory {
         /**
-         * Creates the start of the playback over a new game.
+         * Creates a {@link ReplayStart} instance of the playback over a new game.
          *
-         * @return the created start
+         * @return the created {@link ReplayStart} instance
          * @throws IOException if the replay's start does not fit the new game
          */
         @NotNull ReplayStart create() throws IOException;

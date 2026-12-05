@@ -25,9 +25,11 @@ import java.util.function.LongSupplier;
  */
 final class LockstepSessionTest {
     private static final int FRAME_COUNT = 1500;
+
     private static final int PATROL_TICK = 40;
     private static final int MOVE_TICK = 600;
     private static final int THIRD_ORDER_TICK = 900;
+
     private static final int LEAVE_TICK = 700;
     private static final int LEAVE_REASON = 7;
     // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
@@ -58,7 +60,6 @@ final class LockstepSessionTest {
             this.lines.add(tick + " " + player + " " + command);
         }
     }
-
 
     private final @NotNull LockstepGameScenario scenario;
 
@@ -98,8 +99,8 @@ final class LockstepSessionTest {
         LockstepPeer first = new LockstepPeer(0);
         LockstepPeer second = new LockstepPeer(1);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
-        LockstepGameScenario.Machine machine = this.scenario.createMachine(first, network.getTransport(first), LockstepGameScenario.SEED,
-                                                                           PATROL_TICK);
+        LockstepGameScenario.Machine machine = this.scenario.createMachine(first, network.getTransport(first),
+                                                                           LockstepGameScenario.SEED, PATROL_TICK);
         int typeId = this.findFirstCommandId();
         // One command of a known type whose payload is empty: flags, command count 1, type id and payload length 0, little-endian.
         byte[] malformed = {0, 1, 0, (byte) typeId, (byte) (typeId >>> Byte.SIZE), 0, 0};

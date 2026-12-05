@@ -89,6 +89,7 @@ public final class StandardClient implements AutoCloseable {
      */
     public void setMenu(@NotNull StandardMenuScene menu) {
         this.menu = menu;
+
         this.client.getScenes().setRetainedScene(menu);
     }
 
@@ -131,7 +132,7 @@ public final class StandardClient implements AutoCloseable {
      * Creates the recording of a game's replay in the run's first replay format.
      *
      * @param start the start of the game, before its first tick
-     * @return the recording, or {@code null} if the run has no replay format or its first one records no games
+     * @return the created {@link GameRecording} instance, or {@code null} if the run has no replay format or its first one records no games
      */
     public @Nullable GameRecording createRecording(@NotNull RecordingStart start) {
         GameFileFormat<?> format = this.client.getRun().findRecordingFormat();

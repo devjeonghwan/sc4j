@@ -77,6 +77,7 @@ final class SilentAudioDeviceTest {
             voice.stop();
 
             Assertions.assertEquals(0, voice.getPendingClipCount());
+
             voice.release();
         }
     }

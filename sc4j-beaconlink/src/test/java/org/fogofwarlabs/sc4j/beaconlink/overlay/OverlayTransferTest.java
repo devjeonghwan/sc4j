@@ -26,22 +26,25 @@ import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Transfers payloads between Beacon.Link participants on 127.0.0.1 (a {@link TransferService} on a {@link LinkNetwork}) while every client runs its network once a
- * frame in real time: a large payload arrives byte for byte on a direct channel while the participants' other datagrams on another port keep
- * arriving within a frame or two, and a payload arrives through a relay at the relayed rate.
+ * Tests payload transfers between Beacon.Link participants on 127.0.0.1 (a {@link TransferService} on a {@link LinkNetwork}) while every
+ * client runs its network once a frame in real time: a large payload arrives byte for byte on a direct channel while the participants' other
+ * datagrams on another port keep arriving within a frame or two, and a payload arrives through a relay at the relayed rate.
  */
 final class OverlayTransferTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final @NotNull TransferKey KEY = TransferKey.of("map");
+
     private static final long CHANNEL_STEP_MILLIS = 100L;
     private static final long CONNECT_MILLIS = 20_000L;
     private static final long FRAME_MILLIS = 16L;
     private static final long TRANSFER_LIMIT_MILLIS = 120_000L;
-    private static final int LOBBY_PORT = 9;
+
     private static final int LARGE_PAYLOAD = 36_000_000;
     private static final int RELAYED_PAYLOAD = 2_000_000;
     private static final long LARGE_PAYLOAD_SEED = 1L;
     private static final long RELAYED_PAYLOAD_SEED = 2L;
+
+    private static final int LOBBY_PORT = 9;
     /**
      * The datagrams the two sides send on the other port each frame, one each.
      */
@@ -135,6 +138,7 @@ final class OverlayTransferTest {
         byte[] contents = new byte[LARGE_PAYLOAD];
 
         new Random(LARGE_PAYLOAD_SEED).nextBytes(contents);
+
         this.connect(holder, requester);
 
         Path source = Files.write(folder.resolve("source"), contents);
@@ -198,6 +202,7 @@ final class OverlayTransferTest {
         byte[] contents = new byte[RELAYED_PAYLOAD];
 
         new Random(RELAYED_PAYLOAD_SEED).nextBytes(contents);
+
         this.connect(holder, relay);
         this.connect(requester, relay);
         this.connect(holder, requester);

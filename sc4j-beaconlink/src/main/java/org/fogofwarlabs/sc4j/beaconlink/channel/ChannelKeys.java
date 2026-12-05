@@ -91,7 +91,8 @@ public final class ChannelKeys {
             return initiator ? new ChannelKeys(initiatorToResponder, responderToInitiator)
                              : new ChannelKeys(responderToInitiator, initiatorToResponder);
         } catch (GeneralSecurityException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The JDK cannot derive the channel keys with {0} and {1}.", DigestUtils.SHA_256, MAC);
+            throw Exceptions.newIllegalStateException(exception, "The JDK cannot derive the channel keys with {0} and {1}.",
+                                                      DigestUtils.SHA_256, MAC);
         }
     }
 

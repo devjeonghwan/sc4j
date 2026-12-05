@@ -33,17 +33,16 @@ import java.util.List;
 /**
  * Tests the engine default trigger system in an engine-only game: annihilation defeats a player without units and makes the last player win,
  * elimination counts buildings only, timers, waits and messages run in order, repeating triggers run again, units are created, given away and removed
- * in an area, a region the game moves selects and creates units at its new place in that game only, is hashed and snapshotted and a restore
- * tells its listeners, the mod's own conditions and actions run with their own fields, a
- * game supplies its own timers, also timers in game seconds that the elapsed-time condition reads, records the game changes take effect on the next
- * run, the engine actions run on the execution state a game keeps in its own memory, waits count in the wait unit of the game, a wait of a player
- * blocks the wait actions of the player's other triggers while the standard running triggers wait each on their own, and a trigger whose wait is
- * blocked at its first action resumes there without testing its conditions again.
+ * in an area, a region the game moves selects and creates units at its new place in that game only, is hashed and snapshotted and a restore tells its
+ * listeners, the mod's own conditions and actions run with their own fields, a game supplies its own timers, also timers in game seconds that the
+ * elapsed-time condition reads, records the game changes take effect on the next run, the engine actions run on the execution state a game keeps in
+ * its own memory, waits count in the wait unit of the game, a wait of a player blocks the wait actions of the player's other triggers while the
+ * standard running triggers wait each on their own, and a trigger whose wait is blocked at its first action resumes there without testing its
+ * conditions again.
  */
 final class StandardTriggerSystemTest {
     private static final int UNIT_LIMIT = 16;
     private static final int HOLDING_AMOUNT = 2;
-    private static final int MOUNT_COUNT = 1;
     private static final int TICKS_PER_SECOND = 4;
 
     private static final int FLAGS_FIELD = 0;
@@ -260,7 +259,8 @@ final class StandardTriggerSystemTest {
         private final int offset;
         private final @NotNull TriggerWait wait;
 
-        private MemoryRunningTrigger(@NotNull Trigger trigger, @NotNull Player player, int @NotNull [] memory, int offset, @NotNull TriggerWait wait) {
+        private MemoryRunningTrigger(@NotNull Trigger trigger, @NotNull Player player,
+                                     int @NotNull [] memory, int offset, @NotNull TriggerWait wait) {
             this.trigger = trigger;
             this.player  = player;
 
@@ -636,7 +636,7 @@ final class StandardTriggerSystemTest {
 
         records.condition = ConstantCondition.ALWAYS;
         this.runTicks(game, 1);
-        records.action = new DisplayTextAction(PlayerSelector.CURRENT, "changed");
+        records.action    = new DisplayTextAction(PlayerSelector.CURRENT, "changed");
         this.runTicks(game, 1);
 
         Assertions.assertEquals(List.of("message 0 fired", "message 0 changed"), this.events);

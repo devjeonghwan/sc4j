@@ -23,6 +23,7 @@ public final class PlayerProperties {
      * The number of completed units of a type the player has.
      */
     public static final @NotNull IntProperty COMPLETED_UNIT_COUNT = new IntProperty("completedCount");
+
     /**
      * The level of an upgrade the player has.
      */
@@ -31,6 +32,7 @@ public final class PlayerProperties {
      * The highest level of an upgrade the player may research.
      */
     public static final @NotNull IntProperty MAXIMUM_UPGRADE_LEVEL = new IntProperty("maximumLevel");
+
     /**
      * Whether the player has researched a tech.
      */

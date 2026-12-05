@@ -68,6 +68,7 @@ public final class SoundClip {
         return this.samples[index];
     }
 
+
     /**
      * Copies a run of the interleaved samples.
      *

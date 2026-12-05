@@ -17,8 +17,10 @@ import java.util.List;
 final class WindowsFirewallTest {
     private static final @NotNull Path PROGRAM = Path.of("C:\\Games\\SC4J's place\\SC4J.exe");
     private static final @NotNull Path OTHER_PROGRAM = Path.of("C:\\Games\\SC4J\\java\\bin\\java.exe");
+
     private static final @NotNull String ACTIVE_PROFILES = "profile 2 1 0\nprofile 4 1 0\n";
     private static final @NotNull String COMPLETE = "current 6\n";
+
     private static final @NotNull String ENCODED_COMMAND = "-EncodedCommand";
     private static final int DECLINED = 1223;
 
@@ -126,7 +128,8 @@ final class WindowsFirewallTest {
 
     @Test
     void request_allow_should_report_a_declined_request_and_read_the_rules_again() {
-        RecordingRunner runner = new RecordingRunner(new CommandResult(0, ACTIVE_PROFILES + COMPLETE), new CommandResult(DECLINED, ""),
+        RecordingRunner runner = new RecordingRunner(new CommandResult(0, ACTIVE_PROFILES + COMPLETE),
+                                                     new CommandResult(DECLINED, ""),
                                                      new CommandResult(0, ACTIVE_PROFILES + "rule 1 6 17\n" + COMPLETE));
         WindowsFirewall firewall = new WindowsFirewall(runner);
 

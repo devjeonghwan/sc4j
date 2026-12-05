@@ -47,12 +47,11 @@ import java.util.List;
  * demo's dark backdrop beyond the map's edge ({@link DemoSkin#getBackdrop}), the engine HUD in the skin of the local player's faction (the followed
  * player's faction in a replay) with the demo's cursors and the engine production queue panel in the console's queue region, the texts of the current
  * orders in the selection panel ({@link #createOrderTexts}), a building that waits for its site drawn as the ghost of its sprite, the engine camera
- * driver scrolling at the speed of the options, and over the world the HUD's message display with the console's latest messages and a status
- * line. A message shows for
- * {@value #MESSAGE_SHOWN_MILLISECONDS} milliseconds and fades out over {@value #MESSAGE_FADE_MILLISECONDS}. A pressed HUD button plays the click
- * sound, units the player selects their selection sound, a refused action and a producer that starts waiting for supply the refusal sound and its
- * message. Enter opens the console's typed line; a line starting with {@code /} runs one of the screen's slash commands ({@code /help} lists them),
- * any other line shows as a message. The camera starts on the town hall of the shown player.
+ * driver scrolling at the speed of the options, and over the world the HUD's message display with the console's latest messages and a status line. A
+ * message shows for {@value #MESSAGE_SHOWN_MILLISECONDS} milliseconds and fades out over {@value #MESSAGE_FADE_MILLISECONDS}. A pressed HUD button
+ * plays the click sound, units the player selects their selection sound, a refused action and a producer that starts waiting for supply the refusal
+ * sound and its message. Enter opens the console's typed line; a line starting with {@code /} runs one of the screen's slash commands ({@code /help}
+ * lists them), any other line shows as a message. The camera starts on the town hall of the shown player.
  */
 public final class DemoGameScreen implements AutoCloseable {
     /**

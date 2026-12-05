@@ -68,11 +68,11 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
      * @param lossPercent   the share of datagrams lost, {@code 0} to {@code 100}
      * @throws IllegalArgumentException if a value is out of its range
      */
-    public DelayedDatagramLink(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, long seed, long latencyMillis, long jitterMillis,
-                               int lossPercent) {
+    public DelayedDatagramLink(@NotNull DatagramLink<A> link, @NotNull NetworkClock clock, long seed,
+                               long latencyMillis, long jitterMillis, int lossPercent) {
         if (latencyMillis < 0L || jitterMillis < 0L || lossPercent < 0 || lossPercent > PERCENT) {
-            throw Exceptions.newIllegalArgumentException("Invalid link: {0} ms latency, {1} ms jitter, {2}% loss.", latencyMillis, jitterMillis,
-                                                         lossPercent);
+            throw Exceptions.newIllegalArgumentException("Invalid link: {0} ms latency, {1} ms jitter, {2}% loss.",
+                                                         latencyMillis, jitterMillis, lossPercent);
         }
 
         this.link          = link;

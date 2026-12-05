@@ -18,9 +18,8 @@ import java.io.IOException;
  * Shows one dialog of the demo's pack as a screen: the dialog is built from the pack each time the scene opens, drawn centred over a screen picture
  * of the demo's skin (by default the menu background), and takes the input; the pointer shows the arrow cursor and the menu music plays. A subclass
  * fills the dialog's controls and binds their handlers in the dialog's controller when it opens, and may draw over the screen, for example the
- * factions' emblems. The
- * scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a smaller window at a lower
- * scale instead of cutting the dialog.
+ * factions' emblems. The scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a
+ * smaller window at a lower scale instead of cutting the dialog.
  */
 public abstract class DemoMenuScene implements ClientScene {
     /**

@@ -42,6 +42,7 @@ import java.util.Locale;
  */
 final class GameFileListSceneTest {
     private static final @NotNull AppTexts TEXTS = new AppTexts(Locale.ENGLISH);
+
     private static final @NotNull String MAGIC = "TESTREP ";
     /**
      * The client time of one tick of the test replays: one second, so that a file of 14 bytes runs {@code 0:14}.
@@ -51,6 +52,7 @@ final class GameFileListSceneTest {
      * The tick rate of the described entry.
      */
     private static final @NotNull TickRate DESCRIBED_TICK_RATE = TickRate.ofMilliseconds(50);
+
     private static final long OLDER_TIME = 1_700_000_000_000L;
     private static final long NEWER_TIME = 1_700_000_600_000L;
     private static final @NotNull DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT);
@@ -134,8 +136,7 @@ final class GameFileListSceneTest {
             Files.writeString(folder.resolve("c-damaged.sc4r"), MAGIC + " ", StandardCharsets.UTF_8);
             Files.writeString(folder.resolve("notes.txt"), "not a replay", StandardCharsets.UTF_8);
 
-            GameFileListScene scene = GameFileListScene.createReplayList(Theme.builder().set(Widget.FONT, font).build(), TEXTS, TICK_RATE,
-                                                                         listener);
+            GameFileListScene scene = GameFileListScene.createReplayList(Theme.builder().set(Widget.FONT, font).build(), TEXTS, TICK_RATE, listener);
 
             client.start(started -> scene);
             client.runFrame(0, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
@@ -165,7 +166,6 @@ final class GameFileListSceneTest {
         GameFileEntry entry = new GameFileEntry(Path.of("game-7.sc4r"), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
 
         Assertions.assertEquals(List.of("Ford", "First vs Second", "4:43", formatDate(OLDER_TIME), "game-7.sc4r"),
-                                GameFileListScene.describe(entry, DESCRIBED_TICK_RATE, slot -> slot.getSlotIndex() == 0 ? "First" : "Second",
-                                                           TEXTS));
+                                GameFileListScene.describe(entry, DESCRIBED_TICK_RATE, slot -> slot.getSlotIndex() == 0 ? "First" : "Second", TEXTS));
     }
 }

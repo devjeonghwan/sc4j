@@ -18,8 +18,7 @@ public interface ScrollRate {
     int getStepCount();
 
     /**
-     * @return {@code true} if the rate moves a fixed step per update, which runs once per interface tick, {@code false} if it moves by the time of
-     *         the update, which runs every frame
+     * @return {@code true} if the rate moves a fixed step per update, which runs once per interface tick, {@code false} if it moves by the time of the update, which runs every frame
      */
     boolean isStepped();
 

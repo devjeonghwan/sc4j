@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Requires the player to own a number of completed units of a unit type, as the player table of the unit types counts them
- * ({@code PlayerProperties.COMPLETED_UNIT_COUNT}). A failed test returns the condition's own {@link MissingUnitResult}, which names the unit type.
+ * ({@link PlayerProperties#COMPLETED_UNIT_COUNT}). A failed test returns the condition's own {@link MissingUnitResult}, which names the unit type.
  */
 public final class CompletedUnitCondition implements RequirementCondition {
     private final @NotNull UnitType unitType;
@@ -53,7 +53,8 @@ public final class CompletedUnitCondition implements RequirementCondition {
      */
     @Override
     public @NotNull RequirementResult test(@NotNull RequirementContext context) {
-        int completed = context.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, context.getPlayer(), this.unitType);
+        int completed = context.getContent().getPlayerTable(UnitType.KIND)
+                                            .get(PlayerProperties.COMPLETED_UNIT_COUNT, context.getPlayer(), this.unitType);
 
         return completed >= this.count ? StandardRequirementResult.MET : this.missing;
     }

@@ -24,8 +24,10 @@ import java.util.Locale;
  */
 final class UnixInstallationRecords implements InstallationRecords {
     private static final @NotNull List<@NotNull String> WINDOWS_PROGRAM_FOLDERS = List.of("drive_c/Program Files (x86)", "drive_c/Program Files");
+
     private static final @NotNull String SYSTEM_APPLICATION_FOLDER = "/Applications";
     private static final @NotNull String HOME_APPLICATION_FOLDER = "Applications";
+
     private static final @NotNull String DEFAULT_WINE_PREFIX = ".wine";
     private static final @NotNull String DEFAULT_DATA_FOLDER = ".local/share";
     private static final @NotNull String STEAM_LINK = ".steam/steam";
@@ -37,6 +39,7 @@ final class UnixInstallationRecords implements InstallationRecords {
     private static final @NotNull String BOTTLES_FOLDER = "bottles/bottles";
     private static final @NotNull String FLATPAK_BOTTLES_FOLDER = ".var/app/com.usebottles.bottles/data/bottles/bottles";
     private static final @NotNull String CROSSOVER_BOTTLES_FOLDER = "Library/Application Support/CrossOver/Bottles";
+
     private static final @NotNull String WINE_PREFIX_VARIABLE = "WINEPREFIX";
     private static final @NotNull String DATA_HOME_VARIABLE = "XDG_DATA_HOME";
     private static final @NotNull String HOME_PROPERTY = "user.home";
@@ -89,7 +92,8 @@ final class UnixInstallationRecords implements InstallationRecords {
     static @NotNull UnixInstallationRecords ofLinux(@NotNull Path home, @Nullable Path dataHome, @Nullable Path winePrefix) {
         Path data = dataHome != null ? dataHome : home.resolve(DEFAULT_DATA_FOLDER);
 
-        return new UnixInstallationRecords(List.of(), createWinePrefixes(home, winePrefix),
+        return new UnixInstallationRecords(List.of(),
+                                           createWinePrefixes(home, winePrefix),
                                            List.of(new PrefixFolder(home.resolve(STEAM_LINK).resolve(STEAM_PREFIX_FOLDER), STEAM_PREFIX),
                                                    new PrefixFolder(data.resolve(STEAM_FOLDER).resolve(STEAM_PREFIX_FOLDER), STEAM_PREFIX),
                                                    new PrefixFolder(home.resolve(FLATPAK_STEAM_FOLDER).resolve(STEAM_PREFIX_FOLDER), STEAM_PREFIX),
@@ -160,8 +164,8 @@ final class UnixInstallationRecords implements InstallationRecords {
     private final @NotNull List<@NotNull Path> winePrefixes;
     private final @NotNull List<@NotNull PrefixFolder> prefixFolders;
 
-    private UnixInstallationRecords(@NotNull List<@NotNull Path> applicationDirectories, @NotNull List<@NotNull Path> winePrefixes,
-                                    @NotNull List<@NotNull PrefixFolder> prefixFolders) {
+    private UnixInstallationRecords(@NotNull List<@NotNull Path> applicationDirectories,
+                                    @NotNull List<@NotNull Path> winePrefixes, @NotNull List<@NotNull PrefixFolder> prefixFolders) {
         this.applicationDirectories = List.copyOf(applicationDirectories);
         this.winePrefixes           = List.copyOf(winePrefixes);
         this.prefixFolders          = List.copyOf(prefixFolders);

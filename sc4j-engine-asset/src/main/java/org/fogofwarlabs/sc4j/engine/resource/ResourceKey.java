@@ -76,10 +76,11 @@ public final class ResourceKey {
 
 
     /**
-     * Checks whether another object is a key with the same name.
+     * Indicates whether some other object is "equal to" this one.
      *
-     * @param other the other object
-     * @return {@code true} if the other object is a key with the same name, {@code false} otherwise
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two keys are equal when their names are equal, case-sensitively.
      */
     @Override
     public boolean equals(@Nullable Object other) {
@@ -87,7 +88,10 @@ public final class ResourceKey {
     }
 
     /**
-     * @return the hash code of the name
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Returns the hash code of the name, consistent with {@link #equals(Object)}.
      */
     @Override
     public int hashCode() {
@@ -95,7 +99,9 @@ public final class ResourceKey {
     }
 
     /**
-     * @return the key name
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the key name.
      */
     @Override
     public @NotNull String toString() {

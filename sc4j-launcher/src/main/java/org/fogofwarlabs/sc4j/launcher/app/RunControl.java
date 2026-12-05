@@ -78,12 +78,13 @@ public final class RunControl {
         /**
          * Called once when the runtime process has ended, after its last output line.
          *
-         * @param status the process exit status
+         * @param status the process exit status ({@link org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode#fromStatus(int)})
          */
         @Override
         public void onExit(int status) {
             this.status = status;
             this.ended  = true;
+
             this.schedule();
         }
 
@@ -111,6 +112,13 @@ public final class RunControl {
 
 
     /**
+     * @return the Java program the runs start the runtime with
+     */
+    static @NotNull Path getRuntimeProgram() {
+        return RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows());
+    }
+
+    /**
      * Names a mod's jar and version for the confirmations of the runs ({@link #confirmVersion}).
      *
      * @param entry the mod
@@ -120,13 +128,6 @@ public final class RunControl {
         ModManifest manifest = entry.getManifest();
 
         return entry.getJarName() + CONFIRMED_VERSION_SEPARATOR + (manifest == null ? "" : manifest.getVersion().toString());
-    }
-
-    /**
-     * @return the Java program the runs start the runtime with
-     */
-    static @NotNull Path getRuntimeProgram() {
-        return RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows());
     }
 
 
@@ -241,6 +242,7 @@ public final class RunControl {
         try {
             form.save(new SettingValueStore(manifest.getRunSettings(), new SettingValuesFile(commandLine.getSettingsFile()),
                                             new SettingValuesFile(install.getSharedSettingsFile())));
+
             settingsText = Files.readString(commandLine.getSettingsFile(), StandardCharsets.UTF_8);
         } catch (IOException | SettingValuesException exception) {
             failure = texts.format("run.settings.failed", commandLine.getSettingsFile(), exception.getMessage());
@@ -258,6 +260,7 @@ public final class RunControl {
                                             settingsText, Instant.now());
 
         this.run = started;
+
         this.controller.getMods().setSelectedJar(entry.getJarName());
         this.controller.changeSettings(this.controller.getSettings().withLastMod(entry.getJarName()));
 
@@ -281,6 +284,7 @@ public final class RunControl {
             started.failStart(failure, Instant.now());
         } else {
             this.running = true;
+
             this.controller.getListener().onRunningChanged();
         }
 
@@ -312,6 +316,7 @@ public final class RunControl {
 
         target.finish(status, Instant.now());
         this.running = false;
+
         listener.onRunningChanged();
         listener.onRunFinished(target);
     }

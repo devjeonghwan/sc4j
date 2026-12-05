@@ -70,7 +70,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one
+     * @return the number of values, the highest entity index of the pool plus one
      */
     @Override
     public int getLength() {

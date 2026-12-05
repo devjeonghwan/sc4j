@@ -53,6 +53,18 @@ final class ModClassLoaderTest {
             Translator.class
     );
 
+    private static @NotNull String toEntryName(@NotNull String className) {
+        return className.replace('.', '/') + ".class";
+    }
+
+    private static @NotNull ModClassLoader createLoader(@NotNull Path directory, @NotNull Map<String, byte[]> entries) throws IOException {
+        Path jar = directory.resolve("example.jar");
+
+        TestJarUtils.write(jar, entries);
+
+        return new ModClassLoader("example", jar.toUri().toURL(), ModClassLoaderTest.class.getClassLoader());
+    }
+
     @Test
     void protected_packages_should_be_the_platform_and_the_mod_api_packages() {
         Assertions.assertEquals(MOD_API_PACKAGES, ModClassLoader.readModApiPackages());
@@ -113,17 +125,5 @@ final class ModClassLoaderTest {
             Assertions.assertSame(Assertions.class, parentOnly);
             Assertions.assertNotNull(loader.getResource(TestJarUtils.MANIFEST_ENTRY));
         }
-    }
-
-    private static @NotNull String toEntryName(@NotNull String className) {
-        return className.replace('.', '/') + ".class";
-    }
-
-    private static @NotNull ModClassLoader createLoader(@NotNull Path directory, @NotNull Map<String, byte[]> entries) throws IOException {
-        Path jar = directory.resolve("example.jar");
-
-        TestJarUtils.write(jar, entries);
-
-        return new ModClassLoader("example", jar.toUri().toURL(), ModClassLoaderTest.class.getClassLoader());
     }
 }

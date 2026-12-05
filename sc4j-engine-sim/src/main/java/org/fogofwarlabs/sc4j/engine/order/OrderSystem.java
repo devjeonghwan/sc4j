@@ -35,9 +35,8 @@ import org.jetbrains.annotations.Nullable;
  * The order state of a unit is kept by the order system, in unit columns it declares: the current order type ({@link #getOrderType}), its
  * target point and target unit, its operand ({@link #findOrderOperand}), and the queue of the orders that follow it
  * ({@link #getQueuedOrderCount}). The system keeps of a target what the order type's target kind takes; positions are world units. The engine
- * default is
- * {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}, under which no unit takes an order. The system is the tick phase
- * the mod lists where the units' orders run.
+ * default is {@link StandardOrderSystem}; a game without order system gets {@link NoOrders}, under which no unit takes an order. The system is the
+ * tick phase the mod lists where the units' orders run.
  * <p>
  * Determinism contract: the unit phase calls {@link #update} once per unit and running tick, in pool order; issuing, assigning and queuing change
  * only the named unit's queue, in call order, draw no random value and take queue nodes from the implementation's pool without allocating. The
@@ -153,8 +152,7 @@ public interface OrderSystem extends GameSystem {
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
-     *         order is left, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
      */
     @NotNull ActionVerdict issue(@NotNull ActionRequest request, @NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
                                  boolean queued);
@@ -172,8 +170,7 @@ public interface OrderSystem extends GameSystem {
      * @param group     the group order that runs
      * @param unit      the unit of the group
      * @param orderType the order type chosen for the unit
-     * @return {@link ActionVerdict#ALLOWED} if the unit took the order (or would take it, for a preview), {@link ActionVerdict#QUEUE_FULL} if no
-     *         queued order is left, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order (or would take it, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
      */
     default @NotNull ActionVerdict issue(@NotNull GroupOrder group, @NotNull Unit unit, @NotNull OrderType orderType) {
         return this.issue(group.getRequest(), unit, orderType, group.getTarget(), group.isQueued());
@@ -191,8 +188,7 @@ public interface OrderSystem extends GameSystem {
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order would be appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else
-     *         why not
+     * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
      */
     default @NotNull ActionVerdict checkAssignment(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         return ActionVerdict.ALLOWED;

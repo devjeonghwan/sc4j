@@ -58,7 +58,9 @@ final class DetailUtilsTest {
         writeImage(folder, name + ".png", FRAME_WIDTH * multiple * COLUMNS, FRAME_HEIGHT * multiple);
         Files.writeString(folder.resolve(name + ".json"), """
                                                           {"image": "%s.png", "frameWidth": %d, "frameHeight": %d, "columns": %d, "rows": 1, "anchor": {"x": %d, "y": %d}}
-                                                          """.formatted(name, FRAME_WIDTH * multiple, FRAME_HEIGHT * multiple, COLUMNS, anchorX, multiple), StandardCharsets.UTF_8);
+                                                          """.formatted(name, FRAME_WIDTH * multiple, FRAME_HEIGHT * multiple, COLUMNS,
+                                                                        anchorX, multiple),
+                          StandardCharsets.UTF_8);
     }
 
     private static @NotNull PackAssets openPack(@NotNull Path folder) throws IOException {

@@ -99,8 +99,8 @@ public final class AnimationSet extends ContentType {
     private final @NotNull AnimationProgram @NotNull [] programs;
     private final int @NotNull [] startPositions;
 
-    private AnimationSet(@NotNull ContentId id, @NotNull AnimationKind @NotNull [] kinds, @NotNull AnimationProgram @NotNull [] programs,
-                         int @NotNull [] startPositions) {
+    private AnimationSet(@NotNull ContentId id,
+                         @NotNull AnimationKind @NotNull [] kinds, @NotNull AnimationProgram @NotNull [] programs, int @NotNull [] startPositions) {
         super(id);
 
         this.kinds          = kinds;

@@ -58,16 +58,14 @@ public final class FormField {
     /**
      * Returns the value the setting gets from the field: the converted current value, or the setting's default when the field is empty.
      *
-     * @return the value of the setting's Java type, or {@code null} when the field is empty and there is no default, or the value has the wrong
-     *         type
+     * @return the value of the setting's Java type, or {@code null} when the field is empty and there is no default, or the value has the wrong type
      */
     public @Nullable Object resolveValue() {
         return this.definition.resolve(this.value);
     }
 
     /**
-     * @return {@code true} if the field holds its setting's default value, {@code false} if it holds another value or none, or the setting has
-     *         no default
+     * @return {@code true} if the setting has a default value and the field holds it, {@code false} otherwise
      */
     public boolean isDefault() {
         Object defaultValue = this.definition.getDefaultValue();
@@ -123,10 +121,10 @@ public final class FormField {
 
     /**
      * Sets the value a control entered and validates it. Blank text means no value; the text of an {@code integer} setting becomes a whole
-     * number and the text of a {@code decimal} setting a decimal number when it is one (otherwise the text fails the type check).
+     * number and the text of a {@code decimal} setting a decimal number when it is one (otherwise the text fails the type check). An input that
+     * is no text, a {@link Boolean}, a {@link Long}, a {@link Double}, a list or a map, is kept as it is.
      *
-     * @param input the entered text, a {@link Boolean}, a {@link Long}, a {@link Double}, a list or a map in the settings value file's form, or
-     *              {@code null} for no value
+     * @param input the entered text or a value in the settings value file's form, or {@code null} for no value
      * @return {@code true} if the new value is valid, {@code false} otherwise
      */
     public boolean setInput(@Nullable Object input) {

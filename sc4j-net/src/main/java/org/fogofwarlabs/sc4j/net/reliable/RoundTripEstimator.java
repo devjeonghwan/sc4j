@@ -54,10 +54,10 @@ public final class RoundTripEstimator {
      * @throws IllegalArgumentException if a timeout breaks these rules
      */
     public RoundTripEstimator(long initialTimeoutMillis, long minimumTimeoutMillis, long maximumTimeoutMillis) {
-        if (minimumTimeoutMillis < 1L || maximumTimeoutMillis < minimumTimeoutMillis || initialTimeoutMillis < minimumTimeoutMillis ||
-            initialTimeoutMillis > maximumTimeoutMillis) {
-            throw Exceptions.newIllegalArgumentException("Invalid retransmission timeouts: initial {0} ms, {1} ms to {2} ms.", initialTimeoutMillis,
-                                                         minimumTimeoutMillis, maximumTimeoutMillis);
+        if (minimumTimeoutMillis < 1L || maximumTimeoutMillis < minimumTimeoutMillis ||
+            initialTimeoutMillis < minimumTimeoutMillis || initialTimeoutMillis > maximumTimeoutMillis) {
+            throw Exceptions.newIllegalArgumentException("Invalid retransmission timeouts: initial {0} ms, {1} ms to {2} ms.",
+                                                         initialTimeoutMillis, minimumTimeoutMillis, maximumTimeoutMillis);
         }
 
         this.minimumTimeoutMillis = minimumTimeoutMillis;
@@ -133,7 +133,7 @@ public final class RoundTripEstimator {
     }
 
     /**
-     * Returns the timeout to the measured one after progress.
+     * Resets the timeout to the measured one after progress.
      */
     public void resetBackOff() {
         this.timeoutMillis = this.measuredTimeoutMillis;

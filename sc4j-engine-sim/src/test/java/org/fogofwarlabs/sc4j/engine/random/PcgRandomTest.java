@@ -45,6 +45,7 @@ final class PcgRandomTest {
             int value = random.nextRange(10, 13);
 
             Assertions.assertTrue(value >= 10 && value <= 13, () -> "out of range: " + value);
+
             seen[value - 10] = true;
         }
 

@@ -78,6 +78,8 @@ final class StandardRallyPointView implements RallyPointView {
     /**
      * Reads the rally point into the point: the point of the rally points, for a target unit its position while the owner sees it, else the
      * position the view last saw it at.
+     *
+     * @return {@code true} if the producer has a rally point its owner may see, {@code false} otherwise
      */
     private boolean readPoint() {
         if (!this.rallyPoints.getRallyPoint(this.unit, this.point)) {

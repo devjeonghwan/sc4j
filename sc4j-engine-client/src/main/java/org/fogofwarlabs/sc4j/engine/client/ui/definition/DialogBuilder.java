@@ -21,11 +21,9 @@ import java.io.IOException;
  * widget ({@link TextWidget}) the text and alignment when the definition has them and the hotkey, default and cancel flags, the other common
  * properties ({@link ControlProperties#COMMON}: hidden, disabled) and the children, in a container. A factory that takes the text or the
  * children itself ({@link WidgetFactory#appliesText}, {@link WidgetFactory#buildsChildren}) creates any widget for a control that carries both;
- * a factory that sets the shown and enabled state itself ({@link WidgetFactory#appliesState}) keeps it from the hidden and disabled
- * properties.
- * Factories read the context of the builder
- * (for example the client or the game whose dialogs it builds, {@link #requireContext}) and its pictures; lists take their row height from
- * their theme.
+ * a factory that sets the shown and enabled state itself ({@link WidgetFactory#appliesState}) keeps it from the hidden and disabled properties.
+ * Factories read the context of the builder (for example the client or the game whose dialogs it builds, {@link #requireContext}) and its pictures;
+ * lists take their row height from their theme.
  */
 public final class DialogBuilder {
     /**
@@ -180,8 +178,7 @@ public final class DialogBuilder {
      * @param definition the control definition
      * @return the built widget
      * @throws IOException              if a picture of the control or a child cannot be read
-     * @throws IllegalArgumentException if a control with children is not built as a container, or a control with a text, hotkey, default or
-     *                                  cancel flag not as a text widget, by a factory that leaves them to the builder
+     * @throws IllegalArgumentException if a control with children is not built as a container, or a control with a text, hotkey, default or cancel flag not as a text widget, by a factory that leaves them to the builder
      * @throws IllegalStateException    if the kind of the control or a child has no widget factory
      */
     public @NotNull Widget buildWidget(@NotNull ControlDefinition definition) throws IOException {

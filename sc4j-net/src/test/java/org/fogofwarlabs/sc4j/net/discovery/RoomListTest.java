@@ -23,11 +23,13 @@ final class RoomListTest {
     private static final int DIGEST_LENGTH = 32;
     private static final @NotNull String ENGINE_VERSION = "0.1";
     private static final @NotNull String MOD_ID = "duel";
+
     private static final int CAPACITY = 4;
+    private static final @NotNull String HOST = "host";
+
     private static final long ROUND_MILLIS = 10L;
     private static final int ROUND_LIMIT = 10_000;
     private static final long SEARCH_INTERVAL_MILLIS = 1_000L;
-    private static final @NotNull String HOST = "host";
 
     /**
      * Counts its searches and completes the last one on demand with one room.
@@ -121,6 +123,23 @@ final class RoomListTest {
         return SessionIdentity.of(ENGINE_VERSION, MOD_ID, SemanticVersion.parse(version), digest, digest);
     }
 
+    private static void pollUntilUpdated(@NotNull RoomList<InetSocketAddress> list, @NotNull List<@NotNull LanRoomDirectory> directories,
+                                         @NotNull ManualNetworkClock clock) throws IOException {
+        for (int round = 0; round < ROUND_LIMIT; round++) {
+            for (LanRoomDirectory directory : directories) {
+                directory.poll();
+            }
+
+            clock.advance(ROUND_MILLIS);
+
+            if (list.update()) {
+                return;
+            }
+        }
+
+        Assertions.fail("the search did not complete");
+    }
+
     @Test
     void update_should_list_the_joinable_rooms_first_and_follow_a_withdrawn_room() throws IOException {
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
@@ -132,8 +151,8 @@ final class RoomListTest {
              LanNetwork clientNetwork = new LanNetwork(memory.open());
              LanRoomDirectory host = new LanRoomDirectory(hostNetwork, clock, identity, List.of());
              LanRoomDirectory other = new LanRoomDirectory(otherNetwork, clock, createIdentity("1.1.0"), List.of());
-             LanRoomDirectory client = new LanRoomDirectory(clientNetwork, clock, identity, List.of(otherNetwork.getLocalAddress(),
-                                                                                                    hostNetwork.getLocalAddress()))) {
+             LanRoomDirectory client = new LanRoomDirectory(clientNetwork, clock, identity,
+                                                            List.of(otherNetwork.getLocalAddress(), hostNetwork.getLocalAddress()))) {
             List<LanRoomDirectory> directories = List.of(host, other, client);
 
             other.publish(new RoomDescription("Newer duel", "Ashen Ford", 1, CAPACITY), "");
@@ -194,22 +213,5 @@ final class RoomListTest {
     @Test
     void constructor_should_refuse_a_negative_search_interval() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> new RoomList<>(new ManualDirectory(), new ManualNetworkClock(), -1L));
-    }
-
-    private static void pollUntilUpdated(@NotNull RoomList<InetSocketAddress> list, @NotNull List<@NotNull LanRoomDirectory> directories,
-                                         @NotNull ManualNetworkClock clock) throws IOException {
-        for (int round = 0; round < ROUND_LIMIT; round++) {
-            for (LanRoomDirectory directory : directories) {
-                directory.poll();
-            }
-
-            clock.advance(ROUND_MILLIS);
-
-            if (list.update()) {
-                return;
-            }
-        }
-
-        Assertions.fail("the search did not complete");
     }
 }

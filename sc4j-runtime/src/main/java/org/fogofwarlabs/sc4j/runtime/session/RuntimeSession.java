@@ -133,6 +133,7 @@ public final class RuntimeSession {
     /**
      * Parses the command line; prints the usage for {@code --help} and after an error.
      *
+     * @param arguments the process arguments
      * @return the command line, or {@code null} after an error
      */
     private static @Nullable RuntimeArguments parseCommandLine(@NotNull String @NotNull [] arguments) {
@@ -160,8 +161,8 @@ public final class RuntimeSession {
         try {
             folder = NativeLibraryUtils.configure(System.getProperties(), install.getRuntimeDirectory());
         } catch (IOException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The native libraries cannot be set up: {0}",
-                                        exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                        "The native libraries cannot be set up: {0}", exception.getMessage());
         }
 
         LOGGER.info("NATIVE LIBRARIES: {0}", folder != null ? folder : "from the class path");
@@ -181,11 +182,11 @@ public final class RuntimeSession {
         } catch (ModException exception) {
             throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
         } catch (IOException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The settings files or the storage folder cannot be used: {0}",
-                                        exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                        "The settings files or the storage folder cannot be used: {0}", exception.getMessage());
         } catch (SettingValuesException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The saved settings of {0} are missing or invalid.",
-                                        source.getManifest().getId());
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
+                                        "The saved settings of {0} are missing or invalid.", source.getManifest().getId());
         }
     }
 
@@ -206,20 +207,20 @@ public final class RuntimeSession {
         try {
             request = ReplayRequest.find(replay, replayFormats);
         } catch (IOException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The replay cannot be read: {0} ({1})", replay,
-                                        exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                        "The replay cannot be read: {0} ({1})", replay, exception.getMessage());
         }
 
         if (request == null) {
             List<String> names = new ArrayList<>(replayFormats.size());
 
-            for (GameFileFormat<?> known : replayFormats) {
-                names.add(known.getName());
+            for (GameFileFormat<?> format : replayFormats) {
+                names.add(format.getName());
             }
 
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
-                                        "The file {0} is no replay of the mod {1}, whose replay formats are {2}.", replay,
-                                        host.getManifest().getId(), names);
+                                        "The file {0} is no replay of the mod {1}, whose replay formats are {2}.",
+                                        replay, host.getManifest().getId(), names);
         }
 
         LOGGER.info("REPLAY: {0} ({1})", replay, request.getFormat().getName());
@@ -253,8 +254,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * @return the link to the launcher that started the run, or {@code null} while the session has no link: before it connects, when the
-     *         command line names none or when it cannot be connected
+     * @return the link to the launcher that started the run, or {@code null} before it connects, when the command line names none or when it cannot be connected
      */
     public @Nullable LauncherLinkClient getLauncherLink() {
         return this.launcherLink;
@@ -277,6 +277,7 @@ public final class RuntimeSession {
 
         try {
             this.runSequence();
+
             exitCode = RuntimeExitCode.SUCCESS;
         } catch (SessionFailure failure) {
             Throwable cause = failure.getCause();
@@ -290,6 +291,7 @@ public final class RuntimeSession {
             exitCode = failure.getExitCode();
         } catch (RuntimeException | Error throwable) {
             LOGGER.exception(LogLevel.ERROR, throwable, "RUNTIME FAILURE: unexpected error");
+
             exitCode = RuntimeExitCode.RUN_FAILURE;
         }
 
@@ -340,8 +342,9 @@ public final class RuntimeSession {
                                                .setArguments(toolId == null ? this.commandLine.getModArguments() : List.of())
                                                .setTranslator(this.openTranslator(install))
                                                .setParentClassLoader(this.modParent)
-                                               .setBeaconLinkFactory(beaconLinkSetup == null ? null
-                                                                                             : identity -> this.createBeaconLink(beaconLinkSetup, identity))
+                                               .setBeaconLinkFactory(beaconLinkSetup == null
+                                                                     ? null
+                                                                     : identity -> this.createBeaconLink(beaconLinkSetup, identity))
                                                .setReleaseStatus(toolId == null ? this.createReleaseStatus() : null)
                                                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder()))
                                                .build();
@@ -360,7 +363,8 @@ public final class RuntimeSession {
         try {
             this.toolStatus = host.runTool(toolId, this.commandLine.getModArguments());
         } catch (ModException exception) {
-            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "The tool {0} failed: {1}", toolId, exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(),
+                                        "The tool {0} failed: {1}", toolId, exception.getMessage());
         } catch (RuntimeException | Error exception) {
             throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The tool {0} failed: {1}", toolId, exception.toString());
         }
@@ -443,13 +447,14 @@ public final class RuntimeSession {
             RollingLogFile opened = RollingLogFile.open(directory);
 
             this.logFile = opened;
+
             this.shutdownSteps.push(opened::close);
             Logging.addSink(opened);
             this.shutdownSteps.push(() -> Logging.removeSink(opened));
         } catch (IOException exception) {
             if (explicit) {
-                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The log folder cannot be opened: {0} ({1})", directory,
-                                            exception.getMessage());
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                            "The log folder cannot be opened: {0} ({1})", directory, exception.getMessage());
             }
 
             LOGGER.warning("LOG FILE DISABLED: {0} ({1})", directory, exception.getMessage());
@@ -486,6 +491,7 @@ public final class RuntimeSession {
         }
 
         this.launcherLink = client;
+
         this.shutdownSteps.push(client::close);
         LOGGER.info("LAUNCHER LINK: {0}", socket);
     }
@@ -513,6 +519,7 @@ public final class RuntimeSession {
      *
      * @param install the install, whose translation files hold the presets
      * @return the translator of the run
+     * @throws SessionFailure if the command line names an unknown device
      */
     private @NotNull Translator openTranslator(@NotNull InstallLayout install) throws SessionFailure {
         String presetId = this.commandLine.getTranslationPreset();
@@ -576,6 +583,7 @@ public final class RuntimeSession {
      * deleted meanwhile; other runs of the account are welcome.
      *
      * @return the account in use, or {@code null} for a run without an account (a guest)
+     * @throws SessionFailure if the account folder cannot be read or the account cannot be used
      */
     private @Nullable Account useAccount() throws SessionFailure {
         Path folder = this.commandLine.getAccount();
@@ -591,8 +599,8 @@ public final class RuntimeSession {
             account = AccountStore.read(folder);
             use     = AccountLock.acquire(account);
         } catch (IOException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The account folder {0} cannot be used: {1}", folder,
-                                        exception.getMessage());
+            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                        "The account folder {0} cannot be used: {1}", folder, exception.getMessage());
         }
 
         this.shutdownSteps.push(use::close);
@@ -606,6 +614,7 @@ public final class RuntimeSession {
      *
      * @param account the account in use, or {@code null} for a guest
      * @return the setup of the run's Beacon.Link, or {@code null} if the command line names no seed source, so that the run offers no Beacon.Link
+     * @throws SessionFailure if the seed list does not exist or cannot be read, or a seed is invalid
      */
     private @Nullable ClientSetup readBeaconLinkSetup(@Nullable Account account) throws SessionFailure {
         if (!this.commandLine.hasSeedSource()) {
@@ -623,7 +632,8 @@ public final class RuntimeSession {
             try {
                 seeds.addAll(KnownNodes.readSeeds(seedsFile, null));
             } catch (IOException exception) {
-                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception, "The seed list cannot be used: {0}", exception.getMessage());
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                            "The seed list cannot be used: {0}", exception.getMessage());
             }
         }
 

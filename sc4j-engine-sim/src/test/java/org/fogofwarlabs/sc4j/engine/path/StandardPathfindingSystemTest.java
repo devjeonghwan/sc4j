@@ -34,14 +34,18 @@ final class StandardPathfindingSystemTest {
     private static final int TILE_SIZE = 32;
     private static final int WALK_CELL_SIZE = 8;
     private static final int MAP_TILES = 16;
+
     private static final int UNIT_LIMIT = 4;
     private static final int UNIT_EXTENT = 6;
     private static final int TOWER_EXTENT = 23;
+
     private static final int WALL_COLUMN = 8;
     private static final int WALL_END_ROW = 12;
+
     private static final int LEG_LIMIT = StandardPathfindingSystem.WAYPOINT_CAPACITY + 1;
     private static final int SAMPLE_DISTANCE = 2;
     private static final int MAXIMUM_DETOUR_CELLS = 1200;
+
     private static final int FIRST_LAKE_COLUMN = 1;
     private static final int SECOND_LAKE_COLUMN = 9;
     private static final int LAKE_WIDTH = 6;
@@ -174,8 +178,8 @@ final class StandardPathfindingSystemTest {
             Assertions.assertTrue(paths.updatePath(unit, targetX, targetY));
             Assertions.assertTrue(paths.getWaypoint(unit, waypoint));
 
-            Unit structure = this.createUnit(game, this.tower, (unit.getPositionX() + waypoint.getX()) / 2,
-                                             (unit.getPositionY() + waypoint.getY()) / 2);
+            Unit structure = this.createUnit(game, this.tower,
+                                             (unit.getPositionX() + waypoint.getX()) / 2, (unit.getPositionY() + waypoint.getY()) / 2);
 
             simulation.tick();
 
@@ -357,15 +361,18 @@ final class StandardPathfindingSystemTest {
                 .setMaps(setup -> map)
                 .useSystem(PathfindingSystem.KEY, context -> new StandardPathfindingSystem());
 
-        builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
-                                                                                               .build());
+        builder.getContent().register(this.soldier,
+                                      new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                 .build());
         builder.getContent().register(this.naval);
-        builder.getContent().register(this.boat, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOVEMENT_LAYER, this.naval)
-                                                                                            .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
-                                                                                            .build());
-        builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                                             .set(UnitProperties.COLLISION, CollisionShape.box(TOWER_EXTENT))
-                                                                                             .build());
+        builder.getContent().register(this.boat,
+                                      new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.MOVEMENT_LAYER, this.naval)
+                                                                                 .set(UnitProperties.COLLISION, CollisionShape.box(UNIT_EXTENT))
+                                                                                 .build());
+        builder.getContent().register(this.tower,
+                                      new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                                 .set(UnitProperties.COLLISION, CollisionShape.box(TOWER_EXTENT))
+                                                                                 .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .build();

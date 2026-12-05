@@ -8,8 +8,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
  */
 public interface PlaybackInputs extends TickInputs {
     /**
-     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without
-     *         checkpoints
+     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without checkpoints
      */
     int getMismatchCount();
 }

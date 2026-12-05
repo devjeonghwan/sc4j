@@ -142,8 +142,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * session, the screen with the playback commands, and plays the game music.
      *
      * @param context the client's shared services
-     * @throws IOException if the replay or the map's tileset cannot be read, the run has no replay format that plays it, the demo has no map of
-     *                     the replay or its start does not restore
+     * @throws IOException if the replay or the map's tileset cannot be read, the run has no replay format that plays it, the demo has no map of the replay or its start does not restore
      */
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
@@ -173,6 +172,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
         this.viewedPlayer = 0;
         this.showViewedPlayer();
+
         shown.getScreen().setThemes(this.demo.getSkin().createHudThemes(REPLAY_PANEL_WIDTH));
         shown.getScreen().getHud().setReplayControls(new ReplayPanel(playing, this, this.demo.getFont(), shown.getScreen().getTexts()));
         this.registerCommands(shown);
@@ -236,8 +236,10 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     /**
-     * Seeks the playback to a tick over the next updates ({@link ReplayPlayer#requestSeek}), as the replay panel's bar asks; a failed seek is
-     * reported in the console.
+     * Seeks the playback to a tick, at once ({@link ReplayPlayer#seek}) or over the next updates ({@link ReplayPlayer#requestSeek}), and
+     * reports a failed seek.
+     * <p>
+     * Seeks over the next updates, as the replay panel's bar asks; a failed seek is reported in the console.
      *
      * @param tick the tick, within the replay
      */

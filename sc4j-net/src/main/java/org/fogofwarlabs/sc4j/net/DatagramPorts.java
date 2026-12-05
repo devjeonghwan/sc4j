@@ -89,6 +89,7 @@ public final class DatagramPorts<A> implements Closeable {
         @Override
         public void send(@NotNull ByteBuffer datagram, @NotNull A target) throws IOException {
             this.requireOpen();
+
             DatagramPorts.this.send(this.number, datagram, target);
         }
 
@@ -118,6 +119,26 @@ public final class DatagramPorts<A> implements Closeable {
             return DatagramPorts.this.receiveFor(this, buffer);
         }
 
+        private void queue(@NotNull A sender, @NotNull ByteBuffer datagram) {
+            if (this.arrivals.size() >= MAXIMUM_QUEUED_DATAGRAMS) {
+                return;
+            }
+
+            Arrival<A> arrival = DatagramPorts.this.obtainArrival();
+            int length = datagram.remaining();
+
+            datagram.get(arrival.bytes, 0, length);
+            arrival.sender = sender;
+            arrival.length = length;
+            this.arrivals.addLast(arrival);
+        }
+
+        private void requireOpen() throws IOException {
+            if (this.closed || DatagramPorts.this.closed) {
+                throw Exceptions.newIOException("The port {0} is closed.", this.number);
+            }
+        }
+
         /**
          * Closes the port: it receives and sends nothing afterwards, and the port number may be opened again.
          */
@@ -137,26 +158,6 @@ public final class DatagramPorts<A> implements Closeable {
 
             if (DatagramPorts.this.ports.get(this.number) == this) {
                 DatagramPorts.this.ports.set(this.number, null);
-            }
-        }
-
-        private void queue(@NotNull A sender, @NotNull ByteBuffer datagram) {
-            if (this.arrivals.size() >= MAXIMUM_QUEUED_DATAGRAMS) {
-                return;
-            }
-
-            Arrival<A> arrival = DatagramPorts.this.obtainArrival();
-            int length = datagram.remaining();
-
-            datagram.get(arrival.bytes, 0, length);
-            arrival.sender = sender;
-            arrival.length = length;
-            this.arrivals.addLast(arrival);
-        }
-
-        private void requireOpen() throws IOException {
-            if (this.closed || DatagramPorts.this.closed) {
-                throw Exceptions.newIOException("The port {0} is closed.", this.number);
             }
         }
     }
@@ -233,8 +234,8 @@ public final class DatagramPorts<A> implements Closeable {
 
     private void send(int port, @NotNull ByteBuffer datagram, @NotNull A target) throws IOException {
         if (datagram.remaining() > this.getMaximumDatagramLength()) {
-            throw Exceptions.newIOException("A datagram of the port {0} has at most {1} bytes, not {2}.", port, this.getMaximumDatagramLength(),
-                                            datagram.remaining());
+            throw Exceptions.newIOException("A datagram of the port {0} has at most {1} bytes, not {2}.",
+                                            port, this.getMaximumDatagramLength(), datagram.remaining());
         }
 
         ByteBuffer buffer = this.sendBuffer.clear();

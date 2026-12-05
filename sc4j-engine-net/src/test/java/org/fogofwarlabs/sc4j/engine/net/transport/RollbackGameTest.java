@@ -35,30 +35,37 @@ final class RollbackGameTest {
     private static final int SESSION_ID = 0x2026_1201;
     private static final int FRAME_COUNT = 400;
     private static final int @NotNull [] ORDER_TICKS = {40, 150, 260, 90, 200, 310, 60, 170, 280, 120};
+
     private static final long ROUND_MILLIS = 10L;
     private static final long LATENCY_MILLIS = 30L;
     private static final long JITTER_MILLIS = 25L;
     private static final int LOSS_PERCENT = 10;
     private static final long LINK_SEED = 0x0F_2026_1201L;
+
     private static final long RESEND_MILLIS = 40L;
     private static final long OVERDUE_MILLIS = 300L;
     private static final long DROP_MILLIS = 1500L;
+
     private static final int ROLLBACK_DELAY = 1;
     private static final int DELAY = 5;
     private static final int SHORT_DELAY = 2;
+
     private static final int MANY_PEERS = 10;
     private static final int THREE_PEERS = 3;
     private static final int FOUR_PEERS = 4;
+
     private static final int LEAVE_TICK = 220;
     private static final int LEAVE_REASON = 7;
     private static final int SILENT_TICK = 180;
 
     private final @NotNull RollbackGameScenario scenario;
+
     private final @NotNull ManualNetworkClock clock;
     private final @NotNull List<@NotNull DatagramLink<InetSocketAddress>> endpoints;
 
     RollbackGameTest() {
-        this.scenario  = new RollbackGameScenario();
+        this.scenario = new RollbackGameScenario();
+
         this.clock     = new ManualNetworkClock();
         this.endpoints = new ArrayList<>();
     }
@@ -82,16 +89,18 @@ final class RollbackGameTest {
         List<RollbackGameScenario.Machine> machines = this.assertReference(new int[]{ROLLBACK_DELAY, ROLLBACK_DELAY},
                                                                            new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK});
 
-        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() + machines.get(1).getSession().getStatistics().getRollbackCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() +
+                              machines.get(1).getSession().getStatistics().getRollbackCount() > 0);
     }
 
     @Test
     void four_machines_with_mixed_modes_and_delays_reach_the_reference_run_over_a_lossy_link() throws IOException {
-        List<RollbackGameScenario.Machine> machines = this.assertReference(new int[]{ROLLBACK_DELAY, DELAY, 0, SHORT_DELAY},
-                                                                           new InputMode[]{InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK,
-                                                                                           InputMode.DELAY});
+        int[] delays = {ROLLBACK_DELAY, DELAY, 0, SHORT_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK, InputMode.DELAY};
+        List<RollbackGameScenario.Machine> machines = this.assertReference(delays, modes);
 
-        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() + machines.get(2).getSession().getStatistics().getRollbackCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getStatistics().getRollbackCount() +
+                              machines.get(2).getSession().getStatistics().getRollbackCount() > 0);
         Assertions.assertEquals(0, machines.get(1).getSession().getStatistics().getRollbackCount());
     }
 
@@ -116,8 +125,9 @@ final class RollbackGameTest {
     @Test
     void a_machine_that_leaves_a_rollback_game_is_reported_at_the_same_tick_by_every_other_one() throws IOException {
         List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(THREE_PEERS);
-        List<RollbackGameScenario.Machine> machines = this.createMachines(transports, new int[]{ROLLBACK_DELAY, DELAY, ROLLBACK_DELAY},
-                                                                          new InputMode[]{InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK});
+        int[] delays = {ROLLBACK_DELAY, DELAY, ROLLBACK_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.ROLLBACK, InputMode.ROLLBACK};
+        List<RollbackGameScenario.Machine> machines = this.createMachines(transports, delays, modes);
 
         machines.get(1).setLeave(LEAVE_TICK, LEAVE_REASON);
         this.run(machines, transports);
@@ -125,15 +135,17 @@ final class RollbackGameTest {
         // The leaver's last input is the one of the tick before the leave plus its delay; the departure takes effect at the tick after it.
         Assertions.assertEquals(List.of((LEAVE_TICK + DELAY) + " Peer 1 LEFT (" + LEAVE_REASON + ")"), machines.get(0).getDepartures());
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
-        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
+        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT),
+                                machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
     @Test
     void a_silent_machine_is_dropped_at_the_same_tick_by_every_other_one_which_play_on_alike() throws IOException {
         List<DatagramLockstepTransport<InetSocketAddress>> transports = this.createTransports(THREE_PEERS);
-        List<RollbackGameScenario.Machine> machines = this.createMachines(transports, new int[]{ROLLBACK_DELAY, SHORT_DELAY, ROLLBACK_DELAY},
-                                                                          new InputMode[]{InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK});
+        int[] delays = {ROLLBACK_DELAY, SHORT_DELAY, ROLLBACK_DELAY};
+        InputMode[] modes = {InputMode.ROLLBACK, InputMode.DELAY, InputMode.ROLLBACK};
+        List<RollbackGameScenario.Machine> machines = this.createMachines(transports, delays, modes);
 
         machines.get(1).setSilence(SILENT_TICK);
         this.run(machines, transports);
@@ -143,7 +155,8 @@ final class RollbackGameTest {
         Assertions.assertEquals(1, departures.size());
         Assertions.assertTrue(departures.getFirst().endsWith(" Peer 1 DROPPED (0)"), departures.getFirst());
         Assertions.assertEquals(departures, machines.get(2).getDepartures());
-        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT), machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
+        Assertions.assertEquals(machines.get(0).getConfirmedHashes().subList(0, FRAME_COUNT),
+                                machines.get(2).getConfirmedHashes().subList(0, FRAME_COUNT));
         Assertions.assertEquals(0, machines.get(2).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
@@ -196,7 +209,8 @@ final class RollbackGameTest {
         return machines;
     }
 
-    private void run(@NotNull List<RollbackGameScenario.@NotNull Machine> machines, @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) {
+    private void run(@NotNull List<RollbackGameScenario.@NotNull Machine> machines,
+                     @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) {
         RollbackGameScenario.run(machines, FRAME_COUNT, (round, machine) -> true, () -> {
             this.clock.advance(ROUND_MILLIS);
 
@@ -228,8 +242,8 @@ final class RollbackGameTest {
 
         for (int index = 0; index < count; index++) {
             DatagramEndpoint endpoint = network.open();
-            DatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + index, LATENCY_MILLIS, JITTER_MILLIS,
-                                                                             LOSS_PERCENT);
+            DatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoint, this.clock, LINK_SEED + index,
+                                                                             LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT);
 
             opened.add(link);
             this.endpoints.add(link);
@@ -237,7 +251,8 @@ final class RollbackGameTest {
         }
 
         for (int index = 0; index < count; index++) {
-            transports.add(new DatagramLockstepTransport<>(opened.get(index), PeerReachability.direct(), this.clock, timeouts, new RedundantDelivery(),
+            transports.add(new DatagramLockstepTransport<>(opened.get(index), PeerReachability.direct(),
+                                                           this.clock, timeouts, new RedundantDelivery(),
                                                            SESSION_ID, addresses, peers.get(index)));
         }
 
@@ -245,8 +260,7 @@ final class RollbackGameTest {
     }
 
     private @NotNull List<RollbackGameScenario.@NotNull Machine> createMachines(@NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports,
-                                                                                int @NotNull [] delays,
-                                                                                @NotNull InputMode @NotNull [] modes) throws IOException {
+                                                                                int @NotNull [] delays, @NotNull InputMode @NotNull [] modes) throws IOException {
         List<RollbackGameScenario.Machine> machines = new ArrayList<>(transports.size());
 
         for (int index = 0; index < transports.size(); index++) {

@@ -101,6 +101,7 @@ final class VisualSpritesTest {
         SpriteSheet smokeSheet = provider.add("fx-smoke", SMOKE_FRAMES);
 
         provider.add("guard", GUARD_FRAMES);
+
         registry.setAnimations(new AnimationLibrary(List.of(), List.of(knightProgram, guardProgram), List.of(knightSet, guardSet)));
         registry.register(knight, new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.FACINGS, KNIGHT_FACINGS)
                                                                                .set(VisualProperties.ANIMATION_SET, knightSet)

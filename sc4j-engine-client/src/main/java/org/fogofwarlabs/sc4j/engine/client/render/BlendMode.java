@@ -119,8 +119,9 @@ public final class BlendMode {
      */
     @Override
     public boolean equals(@Nullable Object other) {
-        return other instanceof BlendMode mode && this.enabled == mode.enabled && this.sourceColor == mode.sourceColor &&
-               this.destinationColor == mode.destinationColor && this.sourceAlpha == mode.sourceAlpha && this.destinationAlpha == mode.destinationAlpha;
+        return other instanceof BlendMode mode && this.enabled == mode.enabled &&
+               this.sourceColor == mode.sourceColor && this.destinationColor == mode.destinationColor &&
+               this.sourceAlpha == mode.sourceAlpha && this.destinationAlpha == mode.destinationAlpha;
     }
 
     /**

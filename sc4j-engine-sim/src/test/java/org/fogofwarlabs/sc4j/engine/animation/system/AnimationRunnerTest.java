@@ -194,6 +194,48 @@ final class AnimationRunnerTest {
         }
     }
 
+    private static @NotNull AnimationScenario createScenario(@NotNull List<@NotNull AnimationInstruction> instructions) {
+        return new AnimationScenario(AnimationScenario.createProgram(instructions), NO_SERVICES, CALL_STACK_CAPACITY);
+    }
+
+    private static @NotNull AnimationRunner createRunner(@NotNull AnimationServices services, int instructionLimit) {
+        return new AnimationRunner(services, new PcgRandom(AnimationScenario.SEED, PcgRandom.DEFAULT_STREAM), instructionLimit);
+    }
+
+    private static void start(@NotNull AnimationRunner runner, @NotNull AnimationScenario scenario, @NotNull Unit unit) {
+        Assertions.assertTrue(runner.start(scenario.getState(), unit, scenario.getSet(), AnimationKind.IDLE));
+    }
+
+    /**
+     * Checks the call stack of a context with the capacity {@link #LARGE_CALL_STACK_CAPACITY} and leaves the position {@code 6} on it.
+     */
+    private static void inspectCallStack(@NotNull AnimationContext context) {
+        CallStack stack = context.getCallStack();
+
+        Assertions.assertEquals(LARGE_CALL_STACK_CAPACITY, stack.getCapacity());
+        Assertions.assertEquals(0, stack.getDepth());
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> stack.get(0));
+        Assertions.assertThrows(IllegalStateException.class, stack::pop);
+
+        stack.push(5);
+        stack.push(7);
+
+        Assertions.assertEquals(2, stack.getDepth());
+        Assertions.assertEquals(5, stack.get(0));
+        Assertions.assertEquals(7, stack.get(1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> stack.get(2));
+        Assertions.assertThrows(IllegalStateException.class, () -> stack.push(9));
+        Assertions.assertEquals(7, stack.pop());
+        Assertions.assertEquals(1, stack.getDepth());
+
+        stack.push(8);
+        stack.clear();
+
+        Assertions.assertEquals(0, stack.getDepth());
+
+        stack.push(6);
+    }
+
     @Test
     void update_should_resume_in_the_update_wait_ticks_later() {
         AnimationScenario scenario = createScenario(List.of(new ShowFrame(1), new Wait(3), new ShowFrame(2), End.INSTANCE));
@@ -368,7 +410,8 @@ final class AnimationRunnerTest {
 
     @Test
     void update_should_go_on_at_the_successor_table_positions() {
-        AnimationProgram program = new AnimationProgram(ContentId.of("test", "native"), List.of(new ShowFrame(1), new ShowFrame(9), new Wait(1), End.INSTANCE),
+        AnimationProgram program = new AnimationProgram(ContentId.of("test", "native"),
+                                                        List.of(new ShowFrame(1), new ShowFrame(9), new Wait(1), End.INSTANCE),
                                                         List.of(), new int[]{2, 3, 3, 4});
         AnimationScenario scenario = new AnimationScenario(program, NO_SERVICES, CALL_STACK_CAPACITY);
         VisualState state = scenario.getState();
@@ -482,47 +525,5 @@ final class AnimationRunnerTest {
         Assertions.assertFalse(runner.start(scenario.getState(), unit, scenario.getSet(), AnimationKind.WALK));
         Assertions.assertTrue(scenario.getState().isRunning(unit));
         Assertions.assertSame(AnimationKind.IDLE, scenario.getState().getAnimationKind(unit));
-    }
-
-    private static @NotNull AnimationScenario createScenario(@NotNull List<@NotNull AnimationInstruction> instructions) {
-        return new AnimationScenario(AnimationScenario.createProgram(instructions), NO_SERVICES, CALL_STACK_CAPACITY);
-    }
-
-    private static @NotNull AnimationRunner createRunner(@NotNull AnimationServices services, int instructionLimit) {
-        return new AnimationRunner(services, new PcgRandom(AnimationScenario.SEED, PcgRandom.DEFAULT_STREAM), instructionLimit);
-    }
-
-    private static void start(@NotNull AnimationRunner runner, @NotNull AnimationScenario scenario, @NotNull Unit unit) {
-        Assertions.assertTrue(runner.start(scenario.getState(), unit, scenario.getSet(), AnimationKind.IDLE));
-    }
-
-    /**
-     * Checks the call stack of a context with the capacity {@link #LARGE_CALL_STACK_CAPACITY} and leaves the position {@code 6} on it.
-     */
-    private static void inspectCallStack(@NotNull AnimationContext context) {
-        CallStack stack = context.getCallStack();
-
-        Assertions.assertEquals(LARGE_CALL_STACK_CAPACITY, stack.getCapacity());
-        Assertions.assertEquals(0, stack.getDepth());
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> stack.get(0));
-        Assertions.assertThrows(IllegalStateException.class, stack::pop);
-
-        stack.push(5);
-        stack.push(7);
-
-        Assertions.assertEquals(2, stack.getDepth());
-        Assertions.assertEquals(5, stack.get(0));
-        Assertions.assertEquals(7, stack.get(1));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> stack.get(2));
-        Assertions.assertThrows(IllegalStateException.class, () -> stack.push(9));
-        Assertions.assertEquals(7, stack.pop());
-        Assertions.assertEquals(1, stack.getDepth());
-
-        stack.push(8);
-        stack.clear();
-
-        Assertions.assertEquals(0, stack.getDepth());
-
-        stack.push(6);
     }
 }

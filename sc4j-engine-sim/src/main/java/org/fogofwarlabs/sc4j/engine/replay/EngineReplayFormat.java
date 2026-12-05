@@ -40,11 +40,10 @@ import java.util.function.LongSupplier;
  * {@code SC4R} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
  * ({@link GameSetupCodec#write}), the end tick (four bytes), a byte {@value #START_SNAPSHOT} and the start snapshot
  * ({@link StateSnapshot#write}) for a recording from a later tick or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order, each
- * a kind byte and the ticks since the previous record (four bytes; the first counts from the start tick): a command
- * ({@value #COMMAND_RECORD}) adds the player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the
- * payload; a checkpoint
- * ({@value #CHECKPOINT_RECORD}) adds the state hash of its tick (eight bytes), between ticks before the tick's commands. The end
- * record ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are the CRC-32 of everything before them.
+ * a kind byte and the ticks since the previous record (four bytes; the first counts from the start tick): a command ({@value #COMMAND_RECORD})
+ * adds the player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint
+ * ({@value #CHECKPOINT_RECORD}) adds the state hash of its tick (eight bytes), between ticks before the tick's commands. The end record
+ * ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are the CRC-32 of everything before them.
  */
 public final class EngineReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -127,8 +126,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
          * Called once per recorded tick, before the tick's commands.
          *
          * @param tick     the tick
-         * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands
-         *                 ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()})
+         * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeTickHash()})
          */
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {
@@ -248,8 +246,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none
      * @return the created {@link ReplayRecorder} instance
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a
-     *                                  pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public @NotNull ReplayRecorder createRecorder(@NotNull Game game, int checkpointInterval) {
         StateSnapshot start = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game);
@@ -271,8 +268,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @param checkpointInterval the ticks between two state hash checkpoints, {@code 0} for none; a format without checkpoints ignores it
      * @return the created recording
      * @throws IllegalArgumentException if the interval is negative
-     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a
-     *                                  pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException    if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     @Override
     public @NotNull GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {
@@ -323,8 +319,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @param contents the file contents
      * @return the created {@link EngineReplay} instance
      * @throws SessionIdentityException if the replay was recorded by another session identity
-     * @throws IOException          if the contents are no engine replay, have another format version, are truncated or damaged, or name an
-     *                                  unknown command
+     * @throws IOException              if the contents are no engine replay, have another format version, are truncated or damaged, or name an unknown command
      */
     public @NotNull EngineReplay read(byte @NotNull [] contents) throws IOException {
         DataInputStream input = FRAME.openBody(contents, this.identity);
@@ -355,7 +350,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @param contents the file contents
      * @return the created {@link GameFileSummary} instance, whose tick is the replay's end tick
      * @throws SessionIdentityException if the replay was recorded by another session identity
-     * @throws IOException          if the contents are no engine replay, have another format version, or are truncated or damaged
+     * @throws IOException              if the contents are no engine replay, have another format version, or are truncated or damaged
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
@@ -412,8 +407,8 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         output.writeByte(END_RECORD);
     }
 
-    private void readRecords(@NotNull DataInputStream input, int startTick, int endTick, @NotNull List<@NotNull RecordedCommand> recordedCommands,
-                             @NotNull List<@NotNull StateCheckpoint> checkpoints) throws IOException {
+    private void readRecords(@NotNull DataInputStream input, int startTick, int endTick,
+                             @NotNull List<@NotNull RecordedCommand> recordedCommands, @NotNull List<@NotNull StateCheckpoint> checkpoints) throws IOException {
         CommandInput payloadInput = new CommandInput();
         int tick = startTick;
 
@@ -427,8 +422,8 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
             int tickDelta = input.readInt();
 
             if (tickDelta < 0 || tickDelta >= endTick - tick) {
-                throw Exceptions.newIOException("A record of the engine replay lies {0} ticks after tick {1}, past its end tick {2}.", tickDelta,
-                                                tick, endTick);
+                throw Exceptions.newIOException("A record of the engine replay lies {0} ticks after tick {1}, past its end tick {2}.",
+                                                tickDelta, tick, endTick);
             }
 
             tick += tickDelta;
@@ -444,15 +439,14 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
                     input.readFully(payload);
 
                     if (type == null) {
-                        throw Exceptions.newIOException("The engine replay names the command id {0} at tick {1}, which has no type.", typeId,
-                                                        tick);
+                        throw Exceptions.newIOException("The engine replay names the command id {0} at tick {1}, which has no type.", typeId, tick);
                     }
 
                     try {
                         CommandRegistry.readCommand(type, payloadInput.reset(payload, 0, payload.length));
                     } catch (IOException exception) {
-                        throw Exceptions.newIOException(exception, "The engine replay's command at tick {0} is refused: {1}", tick,
-                                                        exception.getMessage());
+                        throw Exceptions.newIOException(exception, "The engine replay's command at tick {0} is refused: {1}",
+                                                        tick, exception.getMessage());
                     }
 
                     recordedCommands.add(new RecordedCommand(tick, playerIndex, type, payload));

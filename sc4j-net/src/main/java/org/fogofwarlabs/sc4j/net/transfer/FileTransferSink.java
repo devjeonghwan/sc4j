@@ -41,6 +41,7 @@ public final class FileTransferSink implements TransferSink, Closeable {
         return this.channel.size();
     }
 
+
     /**
      * Reads file bytes into a buffer: as many as the buffer has room for, from its position to its limit.
      *

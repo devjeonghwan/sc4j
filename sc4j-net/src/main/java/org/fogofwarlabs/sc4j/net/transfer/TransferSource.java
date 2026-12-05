@@ -15,6 +15,7 @@ public interface TransferSource {
      */
     long getSize();
 
+
     /**
      * Reads payload bytes into a buffer: as many as the buffer has room for, from its position to its limit.
      *

@@ -19,9 +19,11 @@ final class GlfwInputTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the GLFW check.";
     private static final @NotNull String TITLE = "engine input test";
+
     private static final int WIDTH = 64;
     private static final int HEIGHT = 48;
     private static final int SCALE = 2;
+
     private static final double WINDOW_X = 10.5;
     private static final double WINDOW_Y = 4.25;
     private static final double WHEEL_OFFSET = -1;

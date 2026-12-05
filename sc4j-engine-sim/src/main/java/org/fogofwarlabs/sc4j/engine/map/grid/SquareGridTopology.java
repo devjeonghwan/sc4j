@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class SquareGridTopology implements GridTopology {
     private static final int CENTER_DIVISOR = 2;
+
     private static final int CORNER_COUNT = 4;
     private static final int TOP_RIGHT_CORNER = 1;
     private static final int BOTTOM_RIGHT_CORNER = 2;

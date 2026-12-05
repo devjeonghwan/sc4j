@@ -87,8 +87,7 @@ public interface UnitView {
     boolean isMoving();
 
     /**
-     * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its
-     *         footprint)
+     * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its footprint)
      */
     @Nullable VisualType getVisualType();
 

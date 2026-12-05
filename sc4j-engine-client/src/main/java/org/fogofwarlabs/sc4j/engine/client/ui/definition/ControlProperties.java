@@ -16,13 +16,11 @@ import java.util.List;
  */
 public final class ControlProperties {
     /**
-     * The hotkey of a text widget, one letter or digit of the localized dialog
-     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget#setHotkey}).
+     * The hotkey of a text widget, one letter or digit of the localized dialog ({@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget#setHotkey}).
      */
     public static final @NotNull ControlProperty<Key> HOTKEY = ControlProperty.ofHotkey("hotkey");
     /**
-     * Whether Enter activates the widget when no focused widget takes it
-     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget#setDefault}).
+     * Whether Enter activates the widget when no focused widget takes it ({@link org.fogofwarlabs.sc4j.engine.client.ui.TextWidget#setDefault}).
      */
     public static final @NotNull ControlProperty<Boolean> DEFAULT = ControlProperty.ofBoolean("default");
     /**

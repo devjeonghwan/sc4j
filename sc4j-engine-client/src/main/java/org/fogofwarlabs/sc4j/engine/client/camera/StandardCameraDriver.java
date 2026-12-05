@@ -205,6 +205,11 @@ public final class StandardCameraDriver implements CameraDriver {
 
     /**
      * Scrolls the camera for one update of the scroll by the held keys and the pointer's edge.
+     *
+     * @param milliseconds the time of the update, for a continuous rate
+     * @param pointerX     the logical column of the pointer, negative without pointer
+     * @param pointerY     the logical row of the pointer
+     * @param dragging     whether a drag runs, which pauses the edge scroll
      */
     private void updateScroll(long milliseconds, float pointerX, float pointerY, boolean dragging) {
         int horizontalKeys = 0;
@@ -231,6 +236,8 @@ public final class StandardCameraDriver implements CameraDriver {
 
     /**
      * Releases the direction a key holds, if any.
+     *
+     * @param keyIndex the ordinal of the key
      */
     private void release(int keyIndex) {
         ScrollDirection held = this.keyDirections[keyIndex];

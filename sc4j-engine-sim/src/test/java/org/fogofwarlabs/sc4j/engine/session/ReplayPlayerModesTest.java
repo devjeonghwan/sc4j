@@ -65,6 +65,7 @@ final class ReplayPlayerModesTest {
     private static class CounterSystem implements GameSystem, StateHashContributor {
         int commands;
         int heldCommands;
+
         int runningPhases;
         int pausedPhases;
         int setupPhases;
@@ -273,8 +274,9 @@ final class ReplayPlayerModesTest {
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_PAUSED))
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_SETUP))
                 .build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
 
         return Game.create(definition, setup);
     }
@@ -692,8 +694,7 @@ final class ReplayPlayerModesTest {
     void update_should_stop_the_paused_ticks_when_the_playback_resumes_between_ticks() {
         Game game = createGame(false);
         GameTimeInputs inputs = new GameTimeInputs();
-        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
-                                               SNAPSHOT_INTERVAL);
+        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
         int tickMilliseconds = game.getDefinition().getTickRate().getMilliseconds();
         int[] asked = {0};
 
@@ -808,8 +809,7 @@ final class ReplayPlayerModesTest {
     void paused_ticks_after_a_seek_back_go_on_from_there_and_play_again_held() throws IOException {
         Game game = createGame(true);
         GameTimeInputs inputs = new GameTimeInputs();
-        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS,
-                                               SNAPSHOT_INTERVAL);
+        ReplayPlayer player = new ReplayPlayer(new Simulation(game), inputs, inputs::isEnded, ReplayPlayer.PauseMode.PAUSED_TICKS, SNAPSHOT_INTERVAL);
         CounterSystem counter = game.getSystem(KEY);
         Timeline timeline = player.findTimeline();
 

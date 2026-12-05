@@ -34,11 +34,14 @@ import java.util.List;
 final class SkirmishTest {
     private static final long SEED = 0x5C4A_2026_1104L;
     private static final int FRAME_LIMIT = 60000;
+
     private static final int COMMAND_ID = 0;
     private static final int SCOUT_SLOT = 3;
+
     private static final int PATROL_TICK = 40;
     private static final int MOVE_TICK = 3000;
     private static final int RETURN_TICK = 6000;
+
     private static final int PATROL_X = 600;
     private static final int PATROL_Y = 140;
     private static final int AWAY_X = 200;
@@ -47,6 +50,7 @@ final class SkirmishTest {
     private static final int BACK_Y = 120;
     private static final int RETURN_PATROL_X = 120;
     private static final int RETURN_PATROL_Y = 420;
+
     private static final int NANOSECONDS_PER_MILLISECOND = 1_000_000;
 
     /**
@@ -191,6 +195,7 @@ final class SkirmishTest {
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == owner) {
                 return unit;

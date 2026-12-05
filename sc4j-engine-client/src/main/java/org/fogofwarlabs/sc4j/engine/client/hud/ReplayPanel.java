@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
@@ -8,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Container;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
@@ -100,6 +100,7 @@ public final class ReplayPanel extends Container implements ReplayControls {
     private final @NotNull Font font;
     private final @NotNull HudTexts texts;
     private final @NotNull TickRate tickRate;
+
     private final @NotNull StringBuilder text;
     private final @NotNull List<@NotNull Button> buttons;
 
@@ -122,8 +123,9 @@ public final class ReplayPanel extends Container implements ReplayControls {
         this.font     = font;
         this.texts    = texts;
         this.tickRate = player.getSimulation().getGame().getDefinition().getTickRate();
-        this.text     = new StringBuilder();
-        this.buttons  = new ArrayList<>(BUTTON_COUNT);
+
+        this.text    = new StringBuilder();
+        this.buttons = new ArrayList<>(BUTTON_COUNT);
 
         this.shownSpeed = 0;
         this.speedText  = "";
@@ -200,8 +202,7 @@ public final class ReplayPanel extends Container implements ReplayControls {
      *
      * @param x the x relative to the layer
      * @param y the y relative to the layer
-     * @return the tick the bar shows there, not before the playback's tick when it plays forward only, or {@code -1} if the position is not on
-     *         the bar
+     * @return the tick the bar shows there, not before the playback's tick when it plays forward only, or {@code -1} if the position is off the bar
      */
     public int findTickAt(float x, float y) {
         float left = this.getLeft() + PADDING;
@@ -276,8 +277,7 @@ public final class ReplayPanel extends Container implements ReplayControls {
 
         canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
         this.text.setLength(0);
-        this.text.append(GameTimeUtils.format(tick, this.tickRate)).append(TIME_SEPARATOR)
-                 .append(GameTimeUtils.format(endTick, this.tickRate));
+        this.text.append(GameTimeUtils.format(tick, this.tickRate)).append(TIME_SEPARATOR).append(GameTimeUtils.format(endTick, this.tickRate));
         this.font.draw(canvas, this.text, left, top, theme.getColor(HudStyles.TEXT_COLOR));
 
         String status;
@@ -327,11 +327,11 @@ public final class ReplayPanel extends Container implements ReplayControls {
         float buttonWidth = this.getButtonWidth();
         String slower = this.texts.get(HudText.REPLAY_SLOWER);
         String faster = this.texts.get(HudText.REPLAY_FASTER);
-        boolean wide = this.font.measure(slower) + 2 * BUTTON_MARGIN <= buttonWidth;
+        boolean slowerWide = this.font.measure(slower) + 2 * BUTTON_MARGIN <= buttonWidth;
         boolean fasterWide = this.font.measure(faster) + 2 * BUTTON_MARGIN <= buttonWidth;
 
         shown.get(PAUSE_BUTTON).setText(this.texts.get(this.player.isPaused() ? HudText.REPLAY_PLAY : HudText.REPLAY_PAUSE));
-        shown.get(SLOWER_BUTTON).setText(wide ? slower : SLOWER_SHORT_LABEL);
+        shown.get(SLOWER_BUTTON).setText(slowerWide ? slower : SLOWER_SHORT_LABEL);
         shown.get(FASTER_BUTTON).setText(fasterWide ? faster : FASTER_SHORT_LABEL);
         shown.get(PLAYER_BUTTON).setText(this.viewer.getViewedPlayerName());
     }

@@ -71,6 +71,7 @@ public final class ReplayGameScenario {
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == owner) {
                 return unit;
@@ -180,8 +181,7 @@ public final class ReplayGameScenario {
      * @param tickHashes receives the state hash after every tick
      * @return the recorded replay
      */
-    public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, @NotNull Game game, int endTick,
-                                        @NotNull List<@NotNull Long> tickHashes) {
+    public @NotNull EngineReplay record(@NotNull EngineReplayFormat format, @NotNull Game game, int endTick, @NotNull List<@NotNull Long> tickHashes) {
         Player person = game.getPlayer(SCOUT_SLOT);
         GameSession session = SessionFactory.createLocal(game, this.getCommands(), person);
         ReplayRecorder recorder = format.createRecorder(game, CHECKPOINT_INTERVAL);

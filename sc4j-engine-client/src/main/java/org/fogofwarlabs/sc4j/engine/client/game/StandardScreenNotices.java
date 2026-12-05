@@ -146,7 +146,8 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Called once for each producer whose front entry started to wait, when the journal plays the effect.
+     * Called once for each producer whose front entry started to wait, when the journal plays the effect at its play step, while the
+     * producer is still the unit that started to wait.
      * <p>
      * Keeps the first producer of the local player that started waiting since the last update; the others count as told.
      *
@@ -182,7 +183,7 @@ public final class StandardScreenNotices implements ScreenNotices {
         }
     }
 
-    private @NotNull String describe(@NotNull ActionVerdict refusal) {
-        return this.texts.format(HudText.MESSAGE, this.texts.describe(refusal, this.names));
+    private @NotNull String describe(@NotNull ActionVerdict verdict) {
+        return this.texts.format(HudText.MESSAGE, this.texts.describe(verdict, this.names));
     }
 }

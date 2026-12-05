@@ -23,6 +23,7 @@ final class GlTexture implements Texture {
     private final @NotNull TextureFormat format;
 
     private @NotNull TextureSampling sampling;
+
     private boolean closed;
 
     /**
@@ -42,7 +43,8 @@ final class GlTexture implements Texture {
         this.format = format;
 
         this.sampling = sampling;
-        this.closed   = false;
+
+        this.closed = false;
 
         device.flushCanvas();
         glActiveTexture(GL_TEXTURE0);
@@ -52,8 +54,8 @@ final class GlTexture implements Texture {
         if (format.isCompressed()) {
             glCompressedTexImage2D(GL_TEXTURE_2D, 0, GlFormatUtils.toInternalFormat(format), width, height, 0, format.getDataSize(width, height), 0L);
         } else {
-            glTexImage2D(GL_TEXTURE_2D, 0, GlFormatUtils.toInternalFormat(format), width, height, 0, GlFormatUtils.toPixelFormat(format),
-                         GlFormatUtils.toPixelType(format), (ByteBuffer) null);
+            glTexImage2D(GL_TEXTURE_2D, 0, GlFormatUtils.toInternalFormat(format), width, height, 0,
+                         GlFormatUtils.toPixelFormat(format), GlFormatUtils.toPixelType(format), (ByteBuffer) null);
         }
     }
 
@@ -97,7 +99,7 @@ final class GlTexture implements Texture {
     }
 
     /**
-     * Sets how the texture is sampled from now on.
+     * Sets how the texture is sampled from now on, for example a target that is drawn scaled in one frame and pixel-exact in the next.
      *
      * @param sampling the sampling
      * @throws IllegalStateException if the texture is closed
@@ -118,7 +120,7 @@ final class GlTexture implements Texture {
      * @param y      the top texel
      * @param width  the width in texels
      * @param height the height in texels
-     * @param texels the texels in the texture's format, from the buffer's position
+     * @param texels the texels in the texture's format ({@link TextureFormat#getDataSize}), from the buffer's position
      * @throws IllegalArgumentException  if the buffer holds fewer bytes than the rectangle needs
      * @throws IndexOutOfBoundsException if the rectangle is not inside the texture
      * @throws IllegalStateException     if the texture is closed
@@ -132,8 +134,8 @@ final class GlTexture implements Texture {
         int size = this.format.getDataSize(width, height);
 
         if (texels.remaining() < size) {
-            throw Exceptions.newIllegalArgumentException("{0} texels of {1} by {2} need {3} bytes, not {4}.", this.format, width, height, size,
-                                                         texels.remaining());
+            throw Exceptions.newIllegalArgumentException("{0} texels of {1} by {2} need {3} bytes, not {4}.", this.format, width, height,
+                                                         size, texels.remaining());
         }
 
         ByteBuffer data = this.device.stageBytes(texels, size);
@@ -144,14 +146,14 @@ final class GlTexture implements Texture {
         if (this.format.isCompressed()) {
             glCompressedTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height, GlFormatUtils.toInternalFormat(this.format), data);
         } else {
-            glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height, GlFormatUtils.toPixelFormat(this.format), GlFormatUtils.toPixelType(this.format),
-                            data);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height,
+                            GlFormatUtils.toPixelFormat(this.format), GlFormatUtils.toPixelType(this.format), data);
         }
     }
 
     /**
-     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture, uploaded as
-     * {@code GL_UNSIGNED_INT_8_8_8_8} without a byte conversion.
+     * Replaces rows of an {@link TextureFormat#RGBA8} texture from packed {@code 0xRRGGBBAA} ints of the whole texture, for an image of which
+     * only some rows changed. The rows upload as {@code GL_UNSIGNED_INT_8_8_8_8} without a byte conversion.
      *
      * @param top    the first row to replace
      * @param bottom the last row to replace; nothing is replaced when it is above the first
@@ -178,6 +180,7 @@ final class GlTexture implements Texture {
         IntBuffer buffer = this.device.getStagingPixels(this.width * rows);
 
         buffer.put(0, pixels, top * this.width, this.width * rows);
+
         this.bind();
         glPixelStorei(GL_UNPACK_ALIGNMENT, Integer.BYTES);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, top, this.width, rows, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8, buffer.slice(0, this.width * rows));
@@ -213,6 +216,7 @@ final class GlTexture implements Texture {
         }
 
         this.closed = true;
+
         this.device.flushCanvas();
         glDeleteTextures(this.name);
     }

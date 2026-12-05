@@ -10,8 +10,8 @@ import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.launcher.launch.ToolCommandLine;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,9 +45,11 @@ final class ToolCommand {
     private static final int MOD_ID_ARGUMENT = 0;
     private static final int TOOL_ID_ARGUMENT = 1;
     private static final int FIRST_TOOL_ARGUMENT = 2;
+
     private static final int SUCCESS_STATUS = 0;
     private static final int FAILURE_STATUS = 1;
     private static final int USAGE_STATUS = 2;
+
     private static final @NotNull String LIST_FORMAT = "%-20s %-20s %s";
     private static final @NotNull String DESCRIPTION_LANGUAGE = "en";
 

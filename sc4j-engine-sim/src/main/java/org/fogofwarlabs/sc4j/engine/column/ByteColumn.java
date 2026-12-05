@@ -13,6 +13,7 @@ import java.util.Arrays;
  */
 public final class ByteColumn extends Column {
     private final byte defaultValue;
+
     private byte @NotNull [] values;
 
     /**
@@ -26,7 +27,8 @@ public final class ByteColumn extends Column {
         super(key);
 
         this.defaultValue = defaultValue;
-        this.values       = new byte[length];
+
+        this.values = new byte[length];
 
         Arrays.fill(this.values, defaultValue);
     }

@@ -19,7 +19,7 @@ final class VorbisSoundDecoderTest {
      * The Ogg Vorbis stream cut out of a longer stereo {@code 44100} Hz stream: its pages keep the granule positions of the longer stream, it starts
      * with one long block followed by short blocks, has a run of long blocks after them and ends without an end-of-stream page.
      */
-    private static final String CUT_STREAM_RESOURCE = "/audio/cut-stream.ogg";
+    private static final @NotNull String CUT_STREAM_RESOURCE = "/audio/cut-stream.ogg";
     private static final int CUT_STREAM_CHANNELS = 2;
     private static final int CUT_STREAM_SAMPLE_RATE = 44100;
     private static final int CUT_STREAM_HEADER_PAGES_BYTES = 3927;

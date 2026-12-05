@@ -18,7 +18,7 @@ final class TurnFragments {
      * Collects the fragments of one turn until all of them arrived.
      */
     private static final class Reassembly {
-        private final byte @Nullable [] @NotNull [] fragments;
+        private final byte @NotNull [] @Nullable [] fragments;
         private int missing;
         private int length;
 

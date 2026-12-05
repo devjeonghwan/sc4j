@@ -23,8 +23,8 @@ public final class TurnSchedule {
      */
     public TurnSchedule(int ticksPerTurn, int latencyTurns) {
         if (ticksPerTurn < 1 || latencyTurns < 1) {
-            throw Exceptions.newIllegalArgumentException("Invalid turn schedule: {0} ticks per turn, {1} turns in transit.", ticksPerTurn,
-                                                         latencyTurns);
+            throw Exceptions.newIllegalArgumentException("Invalid turn schedule: {0} ticks per turn, {1} turns in transit.",
+                                                         ticksPerTurn, latencyTurns);
         }
 
         this.ticksPerTurn = ticksPerTurn;

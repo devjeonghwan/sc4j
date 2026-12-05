@@ -78,8 +78,7 @@ public final class SoundEffectListener implements TickListener {
      *
      * @param game the game
      * @return the sound effects, or {@code null} if the game has none
-     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
-     *                               system
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation system
      */
     private static @Nullable SoundEffects findSounds(@NotNull Game game) {
         SoundEffects registered = game.findSystem(SoundEffects.KEY);
@@ -147,8 +146,7 @@ public final class SoundEffectListener implements TickListener {
      * step.
      *
      * @param game the game in its state after the setup tick
-     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
-     *                               system
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation system
      */
     @Override
     public void onSetupTick(@NotNull Game game) {
@@ -162,8 +160,7 @@ public final class SoundEffectListener implements TickListener {
      *
      * @param game the game in its state after the tick
      * @param tick the tick, {@code 0} for the first
-     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
-     *                               system
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation system
      */
     @Override
     public void onTick(@NotNull Game game, int tick) {
@@ -171,14 +168,14 @@ public final class SoundEffectListener implements TickListener {
     }
 
     /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale.
+     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
+     * systems rebuilt their local state already.
      * <p>
      * Drops the sounds of the run the restore discarded.
      *
      * @param game the game in its restored state
      * @param tick the tick that runs next
-     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation
-     *                               system
+     * @throws IllegalStateException if the game registers different sound effects as its system and as the sound service of its animation system
      */
     @Override
     public void onRestore(@NotNull Game game, int tick) {

@@ -91,7 +91,8 @@ public final class RallyLayer implements WorldLayer {
             this.canvas.drawLine(viewport.toScreenX(projection.toProjectedX(unitView.getX(), unitView.getY())),
                                  viewport.toScreenY(projection.toProjectedY(unitView.getX(), unitView.getY())),
                                  viewport.toScreenX(projection.toProjectedX(rallyX, rallyY)),
-                                 viewport.toScreenY(projection.toProjectedY(rallyX, rallyY)), LINE_THICKNESS, this.rallyColor);
+                                 viewport.toScreenY(projection.toProjectedY(rallyX, rallyY)),
+                                 LINE_THICKNESS, this.rallyColor);
             viewport.outlineOnScreen(rallyX - MARKER_HALF_SIZE, rallyY - MARKER_HALF_SIZE, rallyX + MARKER_HALF_SIZE, rallyY + MARKER_HALF_SIZE,
                                      this.corners);
             this.canvas.fillQuadrilateral(this.corners, this.markerColor);

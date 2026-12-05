@@ -62,17 +62,17 @@ public final class ReleaseStatus {
     }
 
     /**
-     * Creates a {@link ReleaseStatus} instance whose state never changes, for a run that reads no release.
+     * Creates a {@link ReleaseStatus} instance whose state never changes, for a run that reads no release. The latest version is given exactly
+     * when the state knows it ({@link ReleaseState#isLatestKnown()}).
      *
      * @param runningVersion the running version, such as {@code 0.1.3}
      * @param state          the state
      * @param latestVersion  the latest release version, such as {@code 0.1.4}, or {@code null} if the state does not know it
      * @return the created {@link ReleaseStatus} instance
-     * @throws IllegalArgumentException if the state is {@link ReleaseState#CHECKING}, or the latest version is given in a state that does not know
-     *                                  it or missing in a state that does
+     * @throws IllegalArgumentException if the state is {@link ReleaseState#CHECKING} or the latest version does not go with the state
      */
-    public static @NotNull ReleaseStatus of(@NotNull SemanticVersion runningVersion, @NotNull ReleaseState state,
-                                            @Nullable SemanticVersion latestVersion) {
+    public static @NotNull ReleaseStatus of(@NotNull SemanticVersion runningVersion,
+                                            @NotNull ReleaseState state, @Nullable SemanticVersion latestVersion) {
         if (state == ReleaseState.CHECKING || state.isLatestKnown() != (latestVersion != null)) {
             throw Exceptions.newIllegalArgumentException("The release state {0} does not go with the latest version {1}.", state, latestVersion);
         }
@@ -96,8 +96,8 @@ public final class ReleaseStatus {
      * @param state          the first state
      * @param latestVersion  the first latest version, or {@code null}
      */
-    private ReleaseStatus(@NotNull SemanticVersion runningVersion, @Nullable ReleaseReader reader, @NotNull ReleaseState state,
-                          @Nullable SemanticVersion latestVersion) {
+    private ReleaseStatus(@NotNull SemanticVersion runningVersion, @Nullable ReleaseReader reader,
+                          @NotNull ReleaseState state, @Nullable SemanticVersion latestVersion) {
         this.runningVersion = runningVersion;
         this.reader         = reader;
 
@@ -137,21 +137,21 @@ public final class ReleaseStatus {
     }
 
     private void startCheck() {
-        ReleaseReader checked = this.reader;
+        ReleaseReader reader = this.reader;
 
-        if (checked == null || !this.started.compareAndSet(false, true)) {
+        if (reader == null || !this.started.compareAndSet(false, true)) {
             return;
         }
 
-        Thread thread = new Thread(() -> this.readLatestRelease(checked), CHECK_THREAD_NAME);
+        Thread thread = new Thread(() -> this.readLatestRelease(reader), CHECK_THREAD_NAME);
 
         thread.setDaemon(true);
         thread.start();
     }
 
-    private void readLatestRelease(@NotNull ReleaseReader checked) {
+    private void readLatestRelease(@NotNull ReleaseReader reader) {
         try {
-            SemanticVersion latest = checked.readLatestVersion();
+            SemanticVersion latest = reader.readLatestVersion();
             ReleaseState found = latest.isNewerThan(this.runningVersion) ? ReleaseState.UPDATE_AVAILABLE : ReleaseState.UP_TO_DATE;
 
             // The latest version is written before the state that makes it known.

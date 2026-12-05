@@ -17,10 +17,12 @@ import java.io.IOException;
 final class WorldPickerTest {
     private static final int SCREEN_WIDTH = 800;
     private static final int SCREEN_HEIGHT = 600;
+
     private static final int KEEP_X = 208;
     private static final int KEEP_Y = 208;
     private static final float GROUND_X = 700;
     private static final float GROUND_Y = 500;
+
     private static final int TICKS = 4;
 
     @Test

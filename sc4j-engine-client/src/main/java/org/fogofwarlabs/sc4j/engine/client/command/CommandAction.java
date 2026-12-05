@@ -61,8 +61,8 @@ public interface CommandAction {
      * issued; it may refuse the target (for example a place a building cannot stand on), and then it keeps waiting for another.
      *
      * @param issuer the issuer: the local player, the selection and the command sink
-     * @param target     the target the player pointed at, or {@code null} for an action without a target
-     * @param queued     whether the commands queue after the units' current orders (Shift held)
+     * @param target the target the player pointed at, or {@code null} for an action without a target
+     * @param queued whether the commands queue after the units' current orders (Shift held)
      * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target
      */
     boolean issue(@NotNull CommandIssuer issuer, @Nullable CommandTarget target, boolean queued);

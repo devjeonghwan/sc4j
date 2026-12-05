@@ -125,7 +125,7 @@ final class LauncherLinkServerTest {
     }
 
     @Test
-    void server_should_close_a_connection_that_sends_an_oversized_frame(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws IOException {
+    void server_closes_a_connection_that_sends_an_oversized_frame(@TempDir(factory = SocketTempDirFactory.class) @NotNull Path directory) throws IOException {
         try (LauncherLinkServer server = LauncherLinkServer.open(LauncherLinkAddress.create(directory.resolve(SOCKET_NAME)), VERSION);
              SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
             channel.connect(UnixDomainSocketAddress.of(server.getAddress().getSocket()));

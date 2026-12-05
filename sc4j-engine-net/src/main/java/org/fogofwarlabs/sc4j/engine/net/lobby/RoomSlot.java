@@ -24,7 +24,7 @@ public final class RoomSlot {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Creates an open slot without faction.
+     * Creates a {@link RoomSlot} instance of an open slot without faction.
      *
      * @param index      the slot index, the player index of the game
      * @param team       the team; slots of one team are allies

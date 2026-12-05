@@ -223,7 +223,8 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
+     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      * <p>
      * Removes the unit and inserts it with the bounds of its new type, the bounds of a unit without type for no type.
      *
@@ -289,8 +290,8 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
                 for (int slot = this.firstSlots[row * this.columnCount + column]; slot != NO_SLOT; slot = this.nextSlots[slot]) {
                     Unit unit = pool.get(slot + indexOffset);
 
-                    if (attachedBounds.getLeft(unit) > right || attachedBounds.getRight(unit) < left || attachedBounds.getTop(unit) > bottom ||
-                        attachedBounds.getBottom(unit) < top || !filter.accepts(unit)) {
+                    if (attachedBounds.getLeft(unit) > right || attachedBounds.getRight(unit) < left ||
+                        attachedBounds.getTop(unit) > bottom || attachedBounds.getBottom(unit) < top || !filter.accepts(unit)) {
                         continue;
                     }
 
@@ -396,7 +397,8 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
             }
 
             if (bucket < 0 || bucket >= this.firstSlots.length) {
-                throw Exceptions.newIOException("The state snapshot puts the unit {0} in the bucket {1} of {2}.", slot, bucket, this.firstSlots.length);
+                throw Exceptions.newIOException("The state snapshot puts the unit {0} in the bucket {1} of {2}.",
+                                                slot, bucket, this.firstSlots.length);
             }
 
             if (this.lastSlots[bucket] == NO_SLOT) {

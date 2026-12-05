@@ -561,6 +561,7 @@ public final class TextEditModel {
         }
 
         to.push(new Snapshot(this.text.toString(), this.caret));
+
         this.text.setLength(0);
         this.text.append(step.text);
 

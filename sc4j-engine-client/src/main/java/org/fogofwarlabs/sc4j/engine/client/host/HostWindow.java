@@ -60,8 +60,8 @@ public interface HostWindow extends AutoCloseable {
     void setWindowedSize(int width, int height);
 
     /**
-     * Sets how presented frames wait for the display when it differs from the applied mode. An adaptive request falls back to
-     * {@link VsyncMode#ON} when the platform cannot tear late frames.
+     * Sets how presented frames wait for the display when it differs from the applied mode. An adaptive request falls back to {@link VsyncMode#ON}
+     * when the platform cannot tear late frames.
      *
      * @param mode the vertical sync
      */
@@ -222,8 +222,8 @@ public interface HostWindow extends AutoCloseable {
     @NotNull WindowInput createInput(@NotNull InputListener listener, @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock);
 
     /**
-     * Returns the window's input method, created on the first call: the platform's where it has one, a {@link NoTextInputMethod}
-     * elsewhere or when the platform's cannot be bound. It is used on the thread that owns the window.
+     * Returns the window's input method, created on the first call: the platform's where it has one, a {@link NoTextInputMethod} elsewhere or when
+     * the platform's cannot be bound. It is used on the thread that owns the window.
      *
      * @return the input method; one instance per window
      */

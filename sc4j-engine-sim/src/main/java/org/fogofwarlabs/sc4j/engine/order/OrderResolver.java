@@ -26,8 +26,7 @@ public interface OrderResolver {
     /**
      * Chooses the order a unit of a group order takes.
      *
-     * @param group the group order that runs: its request, its requested order type ({@link GroupOrder#getOrderType()}), its target and the
-     *              state the game keeps for the group
+     * @param group the group order that runs: its request, its requested order type ({@link GroupOrder#getOrderType()}), its target and the state the game keeps for the group
      * @param unit  the unit
      * @return the order type the unit takes, or {@code null} if the unit takes no order for the request
      */

@@ -31,15 +31,14 @@ public final class VisualSprite {
      * @param sheets        the sprite sheet with its detail sheets
      * @param facings       the facing rows of the sheet's grid, {@code 1} for a sheet without facings
      * @param standingFrame the frame number an entity of the visual shows when it stands, such as the ghost of a building before it is placed
-     * @throws IllegalArgumentException if the facings are not positive or do not divide the sheet's frames, or the standing frame is outside the
-     *                                  grid's columns
+     * @throws IllegalArgumentException if the facings are not positive or do not divide the sheet's frames, or the standing frame is outside the grid's columns
      */
     public VisualSprite(@NotNull DetailSet<SpriteSheet> sheets, int facings, int standingFrame) {
         int frameCount = sheets.getResource().getFrameCount();
 
         if (facings < 1 || frameCount == 0 || frameCount % facings != 0 || standingFrame < 0 || standingFrame >= frameCount / facings) {
-            throw Exceptions.newIllegalArgumentException("A sheet of {0} frames has no grid of {1} rows with the column {2}.", frameCount, facings,
-                                                         standingFrame);
+            throw Exceptions.newIllegalArgumentException("A sheet of {0} frames has no grid of {1} rows with the column {2}.",
+                                                         frameCount, facings, standingFrame);
         }
 
         this.sheets      = sheets;

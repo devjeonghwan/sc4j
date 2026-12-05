@@ -1,7 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
-import org.jetbrains.annotations.NotNull;
-
 /**
  * Names an area of the world plane, in world units: where trigger conditions count units and trigger actions act, such as a location of a map.
  * The engine default is {@link RectangleRegion}; a game adds other shapes (a circle, a set of cells of the map's topology) by implementing it.

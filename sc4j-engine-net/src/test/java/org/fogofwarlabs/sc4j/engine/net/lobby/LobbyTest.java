@@ -48,18 +48,23 @@ final class LobbyTest {
     private static final int DIGEST_LENGTH = 32;
     private static final @NotNull String ENGINE_VERSION = "0.1";
     private static final @NotNull String MOD_ID = "duel";
+
     private static final int SCOUT_SLOT = 3;
     private static final int FIRST_SLOT = 0;
     private static final int SECOND_SLOT = 1;
+
     private static final int FRAME_COUNT = 600;
     private static final int PATROL_TICK = 40;
     private static final int NO_ORDER = -1;
+
     private static final long ROUND_MILLIS = 5L;
     private static final int ROUND_LIMIT = 20_000;
-    private static final int LARGE_MAP_LENGTH = 5 * 1024 * 1024;
-    private static final int STARTING_GOLD = 500;
-    private static final @NotNull String MAP_EXTENSION = ".map";
     private static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(20L, 200L, 1000L);
+
+    private static final int LARGE_MAP_LENGTH = 5 * 1024 * 1024;
+    private static final @NotNull String MAP_EXTENSION = ".map";
+
+    private static final int STARTING_GOLD = 500;
     private static final @NotNull GameOption<Integer> GOLD = GameOption.of("gold", Integer.class, 100);
 
     /**
@@ -76,21 +81,14 @@ final class LobbyTest {
     private static final class MemoryMaps implements LobbyMaps {
         private final @NotNull List<@NotNull MapReference> references;
         private final @NotNull List<byte @NotNull []> contents;
+
         private int receivedCount;
 
         private MemoryMaps() {
-            this.references    = new ArrayList<>();
-            this.contents      = new ArrayList<>();
+            this.references = new ArrayList<>();
+            this.contents   = new ArrayList<>();
+
             this.receivedCount = 0;
-        }
-
-        private @NotNull MapReference add(@NotNull String name, byte @NotNull [] mapContents) {
-            MapReference reference = MapReference.create(name, mapContents);
-
-            this.references.add(reference);
-            this.contents.add(mapContents);
-
-            return reference;
         }
 
         @Override
@@ -114,6 +112,15 @@ final class LobbyTest {
             this.references.add(map);
             this.contents.add(mapContents);
             this.receivedCount++;
+        }
+
+        private @NotNull MapReference add(@NotNull String name, byte @NotNull [] mapContents) {
+            MapReference reference = MapReference.create(name, mapContents);
+
+            this.references.add(reference);
+            this.contents.add(mapContents);
+
+            return reference;
         }
     }
 
@@ -230,6 +237,7 @@ final class LobbyTest {
     private final @NotNull GameSetupCodec codec;
     private final @NotNull MemoryMaps hostMaps;
     private final @NotNull MapReference twinRocks;
+
     private final @NotNull InMemoryDatagramNetwork memory;
     private final @NotNull ManualNetworkClock clock;
     private final @NotNull List<@NotNull GameNetwork<InetSocketAddress>> networks;
@@ -237,13 +245,15 @@ final class LobbyTest {
 
     LobbyTest() throws IOException {
         this.scenario  = new LockstepGameScenario();
-        this.codec     = new GameSetupCodec(List.of(this.scenario.getScenario().getWardens(), this.scenario.getScenario().getRaiders()), List.of(GOLD));
+        this.codec     = new GameSetupCodec(List.of(this.scenario.getScenario().getWardens(), this.scenario.getScenario().getRaiders()),
+                                            List.of(GOLD));
         this.hostMaps  = new MemoryMaps();
         this.twinRocks = this.scenario.createSetup(LockstepGameScenario.SEED).getMap();
-        this.memory    = new InMemoryDatagramNetwork();
-        this.clock     = new ManualNetworkClock();
-        this.networks  = new ArrayList<>();
-        this.lobbies   = new ArrayList<>();
+
+        this.memory   = new InMemoryDatagramNetwork();
+        this.clock    = new ManualNetworkClock();
+        this.networks = new ArrayList<>();
+        this.lobbies  = new ArrayList<>();
 
         this.hostMaps.add(this.twinRocks.getName(), MapTestResources.read(MapTestResources.TWIN_ROCKS));
     }
@@ -321,7 +331,7 @@ final class LobbyTest {
     }
 
     @Test
-    void a_guest_receives_a_large_missing_map_over_the_transfer_and_the_host_starts_once_every_member_is_ready() throws IOException {
+    void a_guest_receives_a_large_missing_map_by_transfer_and_the_host_starts_once_every_member_is_ready() throws IOException {
         SessionIdentity identity = createIdentity("1.0.0", 1);
         byte[] largeContents = new byte[LARGE_MAP_LENGTH];
 
@@ -397,7 +407,8 @@ final class LobbyTest {
 
         this.pollUntil(() -> first.getRoom() != null && first.getRoom().getMembers().size() == 2);
 
-        Assertions.assertEquals(SlotState.HUMAN, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(), "a guest takes the first open slot");
+        Assertions.assertEquals(SlotState.HUMAN, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(),
+                                "a guest takes the first open slot");
 
         first.request(RoomChange.observe());
         this.pollUntil(() -> Objects.requireNonNull(first.getRoom()).isObserver(Objects.requireNonNull(first.getLocalMember())));
@@ -422,16 +433,17 @@ final class LobbyTest {
 
         host.request(RoomChange.slotState(requireSlot(host, SECOND_SLOT), SlotState.OPEN));
         first.request(RoomChange.takeSlot(requireSlot(first, SECOND_SLOT)));
-        this.pollUntil(() -> Objects.requireNonNull(second.getRoom().findSlot(SECOND_SLOT)).getMember() == second.getRoom().getMembers().get(1).getPeer());
+        this.pollUntil(() -> Objects.requireNonNull(second.getRoom().findSlot(SECOND_SLOT)).getMember() ==
+                             second.getRoom().getMembers().get(1).getPeer());
 
         GameSetup setup = host.getRoom().createSetup(LockstepGameScenario.SEED);
 
         Assertions.assertEquals(STARTING_GOLD, setup.getOptions().get(GOLD), "the room's options go into the setup");
         Assertions.assertEquals(2, setup.getPlayers().size());
-        Assertions.assertFalse(host.request(RoomChange.color(requireSlot(host, FIRST_SLOT), SECOND_SLOT)),
-                               "two slots do not share a color");
-        Assertions.assertThrows(IllegalStateException.class, () -> new LobbyGuest<>(host.getNetwork(), RoomJoin.direct(host.getNetwork().getLocalAddress(), ""),
-                                                                                     this.clock, identity, this.codec, this.hostMaps, "again"),
+        Assertions.assertFalse(host.request(RoomChange.color(requireSlot(host, FIRST_SLOT), SECOND_SLOT)), "two slots do not share a color");
+        Assertions.assertThrows(IllegalStateException.class,
+                                () -> new LobbyGuest<>(host.getNetwork(), RoomJoin.direct(host.getNetwork().getLocalAddress(), ""),
+                                                       this.clock, identity, this.codec, this.hostMaps, "again"),
                                 "a network has one lobby");
     }
 
@@ -503,7 +515,8 @@ final class LobbyTest {
         this.pollUntil(() -> first.getLobbyState() == LobbyState.CLOSED && second.getRoom().getMembers().size() == 2);
 
         Assertions.assertEquals(LobbyFailureKind.KICKED, Objects.requireNonNull(first.getFailure()).getKind());
-        Assertions.assertEquals(SlotState.OPEN, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(), "the kicked guest's slot opens");
+        Assertions.assertEquals(SlotState.OPEN, Objects.requireNonNull(host.getRoom().findSlot(SECOND_SLOT)).getState(),
+                                "the kicked guest's slot opens");
         Assertions.assertFalse(host.kick(kicked));
     }
 
@@ -516,8 +529,8 @@ final class LobbyTest {
         this.pollUntil(() -> first.getLocalMember() != null);
 
         BlockingNetwork blocking = new BlockingNetwork(new LanNetwork(this.memory.open()));
-        LobbyGuest<InetSocketAddress> second = new LobbyGuest<>(blocking, RoomJoin.direct(host.getNetwork().getLocalAddress(), ""), this.clock, identity,
-                                                                this.codec, this.hostMaps, "blocked");
+        LobbyGuest<InetSocketAddress> second = new LobbyGuest<>(blocking, RoomJoin.direct(host.getNetwork().getLocalAddress(), ""),
+                                                                this.clock, identity, this.codec, this.hostMaps, "blocked");
 
         this.networks.add(blocking);
         this.lobbies.add(second);
@@ -604,8 +617,8 @@ final class LobbyTest {
     @Test
     void a_guest_whose_host_does_not_answer_closes_its_lobby_and_later_polls_do_nothing() throws IOException {
         InetSocketAddress unused = new LanNetwork(this.memory.open()).getLocalAddress();
-        LobbyGuest<InetSocketAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(unused, ""), this.clock, createIdentity("1.0.0", 1),
-                                                               this.codec, this.hostMaps, "guest");
+        LobbyGuest<InetSocketAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(unused, ""),
+                                                               this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
 
         this.lobbies.add(guest);
         guest.poll();
@@ -626,7 +639,8 @@ final class LobbyTest {
     }
 
     private @NotNull LockstepGameScenario.Machine createMachine(@NotNull NetworkGameStart<InetSocketAddress> start,
-                                                                @NotNull DatagramLockstepTransport<InetSocketAddress> transport, int orderTick) throws IOException {
+                                                                @NotNull DatagramLockstepTransport<InetSocketAddress> transport,
+                                                                int orderTick) throws IOException {
         Game game = this.scenario.createGame(start.getSetup());
 
         return this.scenario.createMachine(game, listener -> start.createSession(game, transport, this.scenario.getCommands(), null, listener),
@@ -662,8 +676,8 @@ final class LobbyTest {
                                                        @NotNull String password) throws IOException {
         RoomState room = RoomState.create(this.twinRocks, slots, capacity, GameOptions.DEFAULTS,
                                           SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
-        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(this.open(), this.clock, identity, this.codec, this.hostMaps, new ScenarioRules(), room, "host",
-                                                             password);
+        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(this.open(), this.clock, identity, this.codec, this.hostMaps, new ScenarioRules(),
+                                                             room, "host", password);
 
         this.lobbies.add(lobby);
 
@@ -672,8 +686,8 @@ final class LobbyTest {
 
     private @NotNull LobbyGuest<InetSocketAddress> join(@NotNull LobbyHost<InetSocketAddress> host, @NotNull SessionIdentity identity,
                                                         @NotNull LobbyMaps maps, @NotNull String password) throws IOException {
-        LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(this.open(), RoomJoin.direct(host.getNetwork().getLocalAddress(), password), this.clock,
-                                                               identity, this.codec, maps, "guest " + this.lobbies.size());
+        LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(this.open(), RoomJoin.direct(host.getNetwork().getLocalAddress(), password),
+                                                               this.clock, identity, this.codec, maps, "guest " + this.lobbies.size());
 
         this.lobbies.add(lobby);
 

@@ -20,11 +20,6 @@ import java.util.List;
  * @param <E> the Java type of the elements
  */
 public final class ListSetting<E> extends SettingDefinition<List<E>> {
-    private static @NotNull String getElementSubject(@NotNull String name, int index) {
-        return name + "[" + index + "]";
-    }
-
-
     private final @NotNull SettingDefinition<E> element;
     private final int minimumCount;
     private final int maximumCount;
@@ -154,8 +149,8 @@ public final class ListSetting<E> extends SettingDefinition<List<E>> {
         int count = value.size();
 
         if (count < this.minimumCount || count > this.maximumCount) {
-            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(), "{0} elements are not {1} to {2}.", count,
-                                     this.minimumCount, this.maximumCount);
+            problems.addCheckFailure(ProblemCode.VALUE_RANGE, this.getName(), this.getMessage(),
+                                     "{0} elements are not {1} to {2}.", count, this.minimumCount, this.maximumCount);
         }
 
         for (int index = 0; index < count; index++) {
@@ -165,7 +160,7 @@ public final class ListSetting<E> extends SettingDefinition<List<E>> {
             this.element.check(item, elementProblems);
 
             for (ValidationProblem problem : elementProblems.build().getProblems()) {
-                problems.add(new ValidationProblem(problem.getCode(), getElementSubject(this.getName(), index), problem.getText(), this.getMessage()));
+                problems.add(new ValidationProblem(problem.getCode(), this.getName() + "[" + index + "]", problem.getText(), this.getMessage()));
             }
         }
     }

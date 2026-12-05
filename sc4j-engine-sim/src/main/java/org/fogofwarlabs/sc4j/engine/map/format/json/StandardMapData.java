@@ -11,8 +11,8 @@ import java.util.List;
 /**
  * Holds the data of the engine map format beyond the engine map model, the map's extension under {@link #KEY}: the name of the tileset graphics,
  * the named locations and the triggers of the map, the victory rule's first. The tile codes of the terrain are the values of its tile layer
- * ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey#TILE}). The slot of the neutral player that
- * owns the resources is a neutral slot of the map model ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#getNeutralSlots()}).
+ * ({@link org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey#TILE}). The slot of the neutral player that owns the resources is a neutral slot of
+ * the map model ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#getNeutralSlots()}).
  */
 public final class StandardMapData {
     /**

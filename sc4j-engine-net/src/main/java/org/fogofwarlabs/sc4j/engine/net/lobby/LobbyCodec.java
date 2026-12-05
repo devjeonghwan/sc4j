@@ -35,8 +35,8 @@ final class LobbyCodec<A> {
      * The largest peer number, which the messages encode in two bytes.
      */
     static final int MAXIMUM_PEER_NUMBER = 0xFFFE;
-
     private static final int NO_MEMBER = 0xFFFF;
+
     private static final int MAXIMUM_RULE_VALUE = 0xFFFF;
     private static final int TURN_BASED_RULES = 0;
     private static final int TICK_STAMPED_RULES = 1;

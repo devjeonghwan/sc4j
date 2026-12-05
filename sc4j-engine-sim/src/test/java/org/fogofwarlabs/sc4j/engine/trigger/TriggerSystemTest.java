@@ -72,6 +72,11 @@ final class TriggerSystemTest {
         }
 
         @Override
+        public @NotNull PhaseSchedule getSchedule() {
+            return PhaseSchedule.RUNNING_AND_PAUSED;
+        }
+
+        @Override
         public void attach(@NotNull Game game) {
             this.context.game = game;
 
@@ -95,11 +100,6 @@ final class TriggerSystemTest {
             }
 
             this.context.currentPlayer = null;
-        }
-
-        @Override
-        public @NotNull PhaseSchedule getSchedule() {
-            return PhaseSchedule.RUNNING_AND_PAUSED;
         }
 
         private void runTrigger(@NotNull RunningTrigger running) {

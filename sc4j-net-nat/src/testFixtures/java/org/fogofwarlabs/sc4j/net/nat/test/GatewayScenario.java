@@ -20,6 +20,47 @@ import java.util.*;
  * as the search address.
  */
 public final class GatewayScenario implements Closeable {
+    private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
+    private static final @NotNull String THREAD_NAME = "gateway-scenario";
+    private static final long ANSWER_MILLIS = 400L;
+    private static final int RECEIVE_TIMEOUT_MILLIS = 50;
+    private static final int BUFFER_LENGTH = 1100;
+
+    private static final int PCP_VERSION = 2;
+    private static final int NAT_PMP_VERSION = 0;
+    private static final int OLD_PCP_VERSION = 1;
+    private static final int RESPONSE_BIT = 0x80;
+    private static final int OPCODE_MASK = 0x7f;
+    private static final int PCP_ANNOUNCE = 0;
+    private static final int PCP_MAP = 1;
+    private static final int NAT_PMP_EXTERNAL_ADDRESS = 0;
+    private static final int NAT_PMP_MAP_UDP = 1;
+    private static final int UNSUPPORTED_VERSION = 1;
+
+    private static final int PCP_HEADER_LENGTH = 24;
+    private static final int PCP_MAP_LENGTH = 36;
+    private static final int PCP_NONCE_LENGTH = 12;
+    private static final int PCP_INTERNAL_PORT_OFFSET = PCP_HEADER_LENGTH + 16;
+    private static final int PCP_SUGGESTED_PORT_OFFSET = PCP_HEADER_LENGTH + 18;
+    private static final int PCP_ADDRESS_LENGTH = 16;
+    private static final int PCP_IPV4_MARK_OFFSET = 10;
+    private static final int PCP_IPV4_OFFSET = 12;
+    private static final int PCP_RESERVED_LENGTH = 3;
+
+    private static final int NAT_PMP_UNSUPPORTED_LENGTH = 8;
+    private static final int NAT_PMP_EXTERNAL_ADDRESS_LENGTH = 12;
+    private static final int NAT_PMP_MAP_LENGTH = 12;
+    private static final int NAT_PMP_MAP_ANSWER_LENGTH = 16;
+    private static final int NAT_PMP_INTERNAL_PORT_OFFSET = 4;
+    private static final int NAT_PMP_SUGGESTED_PORT_OFFSET = 6;
+    private static final int NAT_PMP_LIFETIME_OFFSET = 8;
+
+    private static final int LIFETIME_OFFSET = 4;
+    private static final int SEARCH_FIRST_BYTE = 'M';
+    private static final int PORT_MASK = 0xffff;
+    private static final int BYTE_MASK = 0xff;
+    private static final int EPOCH_SECONDS = 1000;
+
     /**
      * Lists how the gateway answers PCP requests.
      */
@@ -60,43 +101,6 @@ public final class GatewayScenario implements Closeable {
         SILENT
     }
 
-    private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
-    private static final @NotNull String THREAD_NAME = "gateway-scenario";
-    private static final long ANSWER_MILLIS = 400L;
-    private static final int RECEIVE_TIMEOUT_MILLIS = 50;
-    private static final int BUFFER_LENGTH = 1100;
-    private static final int PCP_VERSION = 2;
-    private static final int NAT_PMP_VERSION = 0;
-    private static final int OLD_PCP_VERSION = 1;
-    private static final int RESPONSE_BIT = 0x80;
-    private static final int OPCODE_MASK = 0x7f;
-    private static final int PCP_ANNOUNCE = 0;
-    private static final int PCP_MAP = 1;
-    private static final int NAT_PMP_EXTERNAL_ADDRESS = 0;
-    private static final int NAT_PMP_MAP_UDP = 1;
-    private static final int UNSUPPORTED_VERSION = 1;
-    private static final int PCP_HEADER_LENGTH = 24;
-    private static final int PCP_MAP_LENGTH = 36;
-    private static final int PCP_NONCE_LENGTH = 12;
-    private static final int PCP_INTERNAL_PORT_OFFSET = PCP_HEADER_LENGTH + 16;
-    private static final int PCP_SUGGESTED_PORT_OFFSET = PCP_HEADER_LENGTH + 18;
-    private static final int PCP_ADDRESS_LENGTH = 16;
-    private static final int PCP_IPV4_MARK_OFFSET = 10;
-    private static final int PCP_IPV4_OFFSET = 12;
-    private static final int PCP_RESERVED_LENGTH = 3;
-    private static final int NAT_PMP_UNSUPPORTED_LENGTH = 8;
-    private static final int NAT_PMP_EXTERNAL_ADDRESS_LENGTH = 12;
-    private static final int NAT_PMP_MAP_LENGTH = 12;
-    private static final int NAT_PMP_MAP_ANSWER_LENGTH = 16;
-    private static final int NAT_PMP_INTERNAL_PORT_OFFSET = 4;
-    private static final int NAT_PMP_SUGGESTED_PORT_OFFSET = 6;
-    private static final int NAT_PMP_LIFETIME_OFFSET = 8;
-    private static final int LIFETIME_OFFSET = 4;
-    private static final int SEARCH_FIRST_BYTE = 'M';
-    private static final int PORT_MASK = 0xffff;
-    private static final int BYTE_MASK = 0xff;
-    private static final int EPOCH_SECONDS = 1000;
-
     /**
      * Opens a gateway on a free 127.0.0.1 port that answers both protocols with mappings at an external address.
      *
@@ -115,6 +119,7 @@ public final class GatewayScenario implements Closeable {
 
     private final @NotNull DatagramSocket socket;
     private final @NotNull Thread thread;
+
     private final @NotNull Map<@NotNull Integer, @NotNull Integer> externalPorts;
     private final @NotNull Map<@NotNull MappingProtocol, @NotNull List<@NotNull Integer>> lifetimes;
 
@@ -124,12 +129,14 @@ public final class GatewayScenario implements Closeable {
     private volatile int resultCode;
     private volatile int portOffset;
     private volatile int maximumLifetimeSeconds;
+
     private volatile int datagramCount;
     private volatile boolean closed;
 
     private GatewayScenario(@NotNull InetAddress externalAddress) throws IOException {
-        this.socket        = new DatagramSocket(new InetSocketAddress(LOOPBACK, 0));
-        this.thread        = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::run);
+        this.socket = new DatagramSocket(new InetSocketAddress(LOOPBACK, 0));
+        this.thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::run);
+
         this.externalPorts = new HashMap<>();
         this.lifetimes     = new EnumMap<>(MappingProtocol.class);
 
@@ -139,8 +146,9 @@ public final class GatewayScenario implements Closeable {
         this.resultCode             = 0;
         this.portOffset             = 0;
         this.maximumLifetimeSeconds = Integer.MAX_VALUE;
-        this.datagramCount          = 0;
-        this.closed                 = false;
+
+        this.datagramCount = 0;
+        this.closed        = false;
 
         this.socket.setSoTimeout(RECEIVE_TIMEOUT_MILLIS);
     }
@@ -327,6 +335,7 @@ public final class GatewayScenario implements Closeable {
         address[PCP_IPV4_MARK_OFFSET]     = (byte) BYTE_MASK;
         address[PCP_IPV4_MARK_OFFSET + 1] = (byte) BYTE_MASK;
         System.arraycopy(this.externalAddress.getAddress(), 0, address, PCP_IPV4_OFFSET, Integer.BYTES);
+
         answer.put(request.array(), PCP_HEADER_LENGTH, PCP_NONCE_LENGTH);
         answer.put(request.get(PCP_HEADER_LENGTH + PCP_NONCE_LENGTH)).put(new byte[PCP_RESERVED_LENGTH]);
         answer.putShort((short) internalPort).putShort((short) assignedPort).put(address);

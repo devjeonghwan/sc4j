@@ -28,9 +28,10 @@ final class RoomStoreTest {
     private static final @NotNull TopicKey TOPIC = TopicKey.of(TopicKind.MOD, "store-mod");
     private static final long CONNECTION = 7L;
     private static final long OTHER_CONNECTION = 8L;
+    private static final int CAPACITY = 2;
 
     private static @NotNull AdvertisedRoomBody createDescription() {
-        return new AdvertisedRoomBody(FINGERPRINT, "Room", "Map", 1, 2);
+        return new AdvertisedRoomBody(FINGERPRINT, "Room", "Map", 1, CAPACITY);
     }
 
     private static @NotNull RoomAdvertisement publish(@NotNull IdentityKeyPair host, long number, long sequence, long lifetimeMillis) {

@@ -20,6 +20,7 @@ final class FriendList {
 
     private final @NotNull CommunitySession community;
     private final @NotNull Locale locale;
+
     private final @NotNull ChatPlayers players;
     private final @NotNull ChatHistory history;
 
@@ -34,8 +35,9 @@ final class FriendList {
     FriendList(@NotNull CommunitySession community, @NotNull Locale locale, @NotNull ChatPlayers players, @NotNull ChatHistory history) {
         this.community = community;
         this.locale    = locale;
-        this.players   = players;
-        this.history   = history;
+
+        this.players = players;
+        this.history = history;
     }
 
     /**

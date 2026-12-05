@@ -45,6 +45,18 @@ final class StandardHarvestSystemTest {
     private static final int SEARCH_RANGE = 400;
     private static final int FRAME_LIMIT = 3000;
 
+    private static void updateOrders(@NotNull Game game) {
+        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
+
+        while (unit != null) {
+            Unit next = game.getPool(Unit.KIND).getNextUsed(unit);
+
+            game.getSystem(OrderSystem.KEY).update(unit);
+
+            unit = next;
+        }
+    }
+
     private final @NotNull ResourceKind gold;
     private final @NotNull ResourceKind wood;
     private final @NotNull MotionProfile walker;
@@ -223,17 +235,5 @@ final class StandardHarvestSystemTest {
 
         behaviors.register(this.gather, new GatherBehavior(harvest, this.returnResources, SEARCH_RANGE));
         behaviors.register(this.returnResources, new ReturnResourcesBehavior(harvest, this.gather));
-    }
-
-    private static void updateOrders(@NotNull Game game) {
-        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
-
-        while (unit != null) {
-            Unit next = game.getPool(Unit.KIND).getNextUsed(unit);
-
-            game.getSystem(OrderSystem.KEY).update(unit);
-
-            unit = next;
-        }
     }
 }

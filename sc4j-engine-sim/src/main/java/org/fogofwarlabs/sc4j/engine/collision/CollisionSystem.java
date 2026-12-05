@@ -11,15 +11,15 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Keeps units apart: which units block each other, where a unit can be put down near a position ({@link UnitPlacement}), and which units
- * others cannot push. It uses the spatial index for the nearby units. Resolving overlaps while units move is part of the
- * movement implementation's motion step, not an operation other systems call.
+ * Keeps units apart: which units block each other, where a unit can be put down near a position ({@link UnitPlacement}), and which units others
+ * cannot push. It uses the spatial index for the nearby units. Resolving overlaps while units move is part of the movement implementation's motion
+ * step, not an operation other systems call.
  * <p>
  * Positions are world units.
  * <p>
- * Determinism contract: the operations run at the point of the tick their caller runs, draw no random value and
- * allocate nothing; {@link #isBlocking} and {@link #findFreePosition} change no unit (a failed search may leave the
- * implementation's command error for the player's feedback). Candidate units are visited in spatial index order.
+ * Determinism contract: the operations run at the point of the tick their caller runs, draw no random value and allocate nothing; {@link #isBlocking}
+ * and {@link #findFreePosition} change no unit (a failed search may leave the implementation's command error for the player's feedback). Candidate
+ * units are visited in spatial index order.
  * <p>
  * The system is a tick phase the mod lists where overlaps are resolved; a game without collision system gets {@link NoCollision}, under which
  * no unit blocks another.
@@ -49,9 +49,9 @@ public interface CollisionSystem extends GameSystem, UnitPlacement {
     boolean isBlocking(@NotNull Unit unit, @NotNull Unit otherUnit);
 
     /**
-     * Finds a free position for a unit near a position, within the search area of the implementation: the requested
-     * position itself if the unit can stand there, else the nearest free one the search meets. The unit lifecycle asks it for a new unit
-     * ({@link UnitPlacement}), before the unit is in the spatial index.
+     * Finds a free position for a unit near a position, within the search area of the implementation: the requested position itself if the unit can
+     * stand there, else the nearest free one the search meets. The unit lifecycle asks it for a new unit ({@link UnitPlacement}), before the unit is
+     * in the spatial index.
      *
      * @param unit     the unit to put down
      * @param x        the x coordinate to search around

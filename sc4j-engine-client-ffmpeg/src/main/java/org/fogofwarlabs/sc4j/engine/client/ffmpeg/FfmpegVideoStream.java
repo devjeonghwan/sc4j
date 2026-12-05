@@ -29,7 +29,7 @@ import static org.bytedeco.ffmpeg.global.swscale.*;
 
 /**
  * The {@link VideoStream} of the {@link FfmpegVideoDecoder}: decodes in-memory WebM clips with FFmpeg. The libvpx decoders read the alpha
- * plane of VP8 and VP9 clips. Shared read and seek callbacks locate each stream through its opaque identifier.
+ * plane of VP8 and VP9 clips. Shared read and seek callbacks locate each stream through its opaque ID.
  */
 final class FfmpegVideoStream implements VideoStream {
     private static final int INPUT_BUFFER_SIZE = 4096;
@@ -41,6 +41,11 @@ final class FfmpegVideoStream implements VideoStream {
      * FFmpeg {@code AVFMT_FLAG_CUSTOM_IO}: the caller owns {@code pb}.
      */
     private static final int CUSTOM_INPUT_FLAG = 0x0080;
+    private static final int SEEK_FROM_BEGINNING = 0;
+    private static final int SEEK_FROM_CURRENT = 1;
+    private static final int SEEK_FROM_END = 2;
+    private static final long FIRST_STREAM_ID = 1L;
+
     /**
      * The {@code av_find_best_stream} stream number that lets FFmpeg select the stream.
      */
@@ -49,6 +54,7 @@ final class FfmpegVideoStream implements VideoStream {
      * The {@code av_find_best_stream} related stream number that relates the search to no stream.
      */
     private static final int NO_RELATED_STREAM = -1;
+
     /**
      * The row alignment of the RGBA image buffer in bytes: whole blocks of eight pixels. The scaler's fast YUV to RGB conversion converts a row
      * in blocks of eight pixels and skips the last partial block when the destination row has no room for a whole block, which would leave
@@ -63,23 +69,21 @@ final class FfmpegVideoStream implements VideoStream {
      * Extra RGBA rows reserved for the scaler's writes past the last visible row.
      */
     private static final int SCALER_PADDING_ROWS = 1;
+
     private static final long FALLBACK_FRAME_MILLISECONDS = 67;
     private static final double MILLISECONDS_PER_SECOND = 1000.0;
 
-    private static final int ERROR_TEXT_SIZE = 256;
     private static final int MAXIMUM_AUDIO_CHANNELS = 2;
     private static final float MINIMUM_FLOAT_SAMPLE = -1f;
     private static final float MAXIMUM_FLOAT_SAMPLE = 1f;
-    private static final int SEEK_FROM_BEGINNING = 0;
-    private static final int SEEK_FROM_CURRENT = 1;
-    private static final int SEEK_FROM_END = 2;
-    private static final long FIRST_STREAM_IDENTIFIER = 1L;
+
+    private static final int ERROR_TEXT_SIZE = 256;
 
     /**
-     * The open streams by the identifier their {@code opaque} pointer holds.
+     * The open streams by the ID their {@code opaque} pointer holds.
      */
     private static final @NotNull Map<Long, FfmpegVideoStream> STREAMS = new ConcurrentHashMap<>();
-    private static final @NotNull AtomicLong NEXT_STREAM_IDENTIFIER = new AtomicLong(FIRST_STREAM_IDENTIFIER);
+    private static final @NotNull AtomicLong NEXT_STREAM_ID = new AtomicLong(FIRST_STREAM_ID);
 
     /**
      * The shared read callback: copies the next bytes of the stream named by {@code opaque}.
@@ -88,7 +92,7 @@ final class FfmpegVideoStream implements VideoStream {
         /**
          * Reads bytes for the stream identified by the callback context.
          *
-         * @param opaque the retained stream identifier
+         * @param opaque the pointer to the stream ID
          * @param target the FFmpeg input buffer
          * @param size   the requested byte count
          * @return the copied count, or the EOF error
@@ -108,7 +112,7 @@ final class FfmpegVideoStream implements VideoStream {
         /**
          * Resolves a seek or size query for the stream identified by the callback context.
          *
-         * @param opaque the retained stream identifier
+         * @param opaque the pointer to the stream ID
          * @param offset the signed byte offset
          * @param whence the seek origin and flags
          * @return the resulting position or size, or {@code -1} for an invalid stream or seek
@@ -149,16 +153,18 @@ final class FfmpegVideoStream implements VideoStream {
     private @Nullable AVCodecContext audioCodec;
 
     private final byte @NotNull [] data;
-    private final long streamIdentifier;
+    private final long streamId;
     private final @NotNull LongPointer opaque;
     private int position;
 
     private final @NotNull Deque<AVPacket> videoPackets;
     private final @NotNull ByteArrayOutputStream audioSamples;
     private long audioMilliseconds;
+
     private long frameTime;
     private long lastFrameMilliseconds;
     private byte @Nullable [] pendingPixels;
+
     private boolean inputEnded;
     private boolean videoEnded;
     private boolean videoDrained;
@@ -188,23 +194,25 @@ final class FfmpegVideoStream implements VideoStream {
         this.buffer     = null;
         this.audioCodec = null;
 
-        this.data             = clip;
-        this.streamIdentifier = NEXT_STREAM_IDENTIFIER.getAndIncrement();
-        this.opaque           = new LongPointer(1);
-        this.position         = 0;
-        this.opaque.put(this.streamIdentifier);
+        this.data     = clip;
+        this.streamId = NEXT_STREAM_ID.getAndIncrement();
+        this.opaque   = new LongPointer(1);
+        this.position = 0;
 
-        STREAMS.put(this.streamIdentifier, this);
+        this.opaque.put(this.streamId);
+        STREAMS.put(this.streamId, this);
 
-        this.videoPackets          = new ArrayDeque<>();
-        this.audioSamples          = new ByteArrayOutputStream();
-        this.audioMilliseconds     = 0;
+        this.videoPackets      = new ArrayDeque<>();
+        this.audioSamples      = new ByteArrayOutputStream();
+        this.audioMilliseconds = 0;
+
         this.frameTime             = -1;
         this.lastFrameMilliseconds = -1;
         this.pendingPixels         = null;
-        this.inputEnded            = false;
-        this.videoEnded            = false;
-        this.videoDrained          = false;
+
+        this.inputEnded   = false;
+        this.videoEnded   = false;
+        this.videoDrained = false;
 
         this.frame     = av_frame_alloc();
         this.converted = av_frame_alloc();
@@ -244,13 +252,13 @@ final class FfmpegVideoStream implements VideoStream {
         }
 
         AVStream stream = opened.streams(this.streamIndex);
+        int codecId = stream.codecpar().codec_id();
         // The libvpx decoders read the alpha plane that WebM stores beside the color frames; the built-in ones drop it.
-        int codecIdentifier = stream.codecpar().codec_id();
-        AVCodec decoder = codecIdentifier == AV_CODEC_ID_VP8 ? avcodec_find_decoder_by_name("libvpx")
-                                                             : codecIdentifier == AV_CODEC_ID_VP9 ? avcodec_find_decoder_by_name("libvpx-vp9") : null;
+        AVCodec decoder = codecId == AV_CODEC_ID_VP8 ? avcodec_find_decoder_by_name("libvpx")
+                                                     : codecId == AV_CODEC_ID_VP9 ? avcodec_find_decoder_by_name("libvpx-vp9") : null;
 
         if (decoder == null || decoder.isNull()) {
-            decoder = avcodec_find_decoder(codecIdentifier);
+            decoder = avcodec_find_decoder(codecId);
         }
 
         if (decoder == null) {
@@ -268,6 +276,7 @@ final class FfmpegVideoStream implements VideoStream {
         }
 
         this.codec = decoderContext;
+
         avcodec_parameters_to_context(decoderContext, stream.codecpar());
 
         if (avcodec_open2(decoderContext, decoder, (PointerPointer<?>) null) < 0) {
@@ -284,6 +293,7 @@ final class FfmpegVideoStream implements VideoStream {
         int paddedSize = size + SCALER_PADDING_ROWS * rowStride;
 
         this.buffer = new BytePointer(av_malloc(paddedSize)).capacity(paddedSize);
+
         av_image_fill_arrays(this.converted.data(), this.converted.linesize(), this.buffer,
                              AV_PIX_FMT_RGBA, this.width, this.height, IMAGE_ALIGNMENT);
 
@@ -336,8 +346,7 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or
-     *         {@code -1} if the frame has none
+     * @return the presentation time of the frame last returned by {@link #readNextFrame} or {@link #readNextLoopedFrame} in milliseconds, or {@code -1} if the frame has none
      */
     @Override
     public long getLastFrameMilliseconds() {
@@ -367,7 +376,6 @@ final class FfmpegVideoStream implements VideoStream {
     public boolean isFinished() {
         return this.videoDrained && this.pendingPixels == null;
     }
-
 
     /**
      * Reads ahead until the audio is decoded up to a time and returns the PCM decoded since the last call.
@@ -539,7 +547,7 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * Appends received audio frames as little-endian signed {@code 16}-bit samples.
+     * Decodes the read packet and appends the received audio frames as little-endian signed {@code 16}-bit samples.
      *
      * @param decoder the audio decoder
      */
@@ -699,7 +707,6 @@ final class FfmpegVideoStream implements VideoStream {
         return opened;
     }
 
-
     /**
      * Closes the stream and releases its decoder resources. A stream is closed once.
      * <p>
@@ -755,7 +762,7 @@ final class FfmpegVideoStream implements VideoStream {
 
         this.input = null;
 
-        STREAMS.remove(this.streamIdentifier);
+        STREAMS.remove(this.streamId);
         this.opaque.close();
     }
 }

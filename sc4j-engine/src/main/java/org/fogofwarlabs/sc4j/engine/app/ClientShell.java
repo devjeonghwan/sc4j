@@ -55,16 +55,13 @@ public final class ClientShell implements HostApplication {
      * @throws IOException           if a scene cannot read a resource it opens or draws
      * @throws IllegalStateException if the window cannot be opened
      */
-    public static void run(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request,
-                           @NotNull ClientFactory factory) throws ModException, IOException {
+    public static void run(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ClientFactory factory) throws ModException, IOException {
         ModContext context = run.getContext();
         SettingValues settings = context.getSettings();
         String title = context.getManifest().getName().get(context.getLocale().toLanguageTag());
         int width = settings.get(EngineSettings.WINDOW_WIDTH);
         int height = settings.get(EngineSettings.WINDOW_HEIGHT);
-        WindowSettings windowSettings = WindowSettings.builder(title, width, height)
-                                                      .setScaledToMonitor(true)
-                                                      .build();
+        WindowSettings windowSettings = WindowSettings.builder(title, width, height).setScaledToMonitor(true).build();
 
         try (ClientHost host = platform.createHost()) {
             HostWindow window = host.createWindow(windowSettings);
@@ -131,8 +128,8 @@ public final class ClientShell implements HostApplication {
      * Runs one frame: input, simulation, drawing and presenting.
      * <p>
      * The window events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped
-     * the frame ({@link SceneClient#skipFrame}). While the window has
-     * no framebuffer (minimized) the frame waits for window events and draws nothing.
+     * the frame ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the frame waits for window events and draws
+     * nothing.
      *
      * @return what the frame did
      * @throws IOException if the frame cannot read or write a file it needs

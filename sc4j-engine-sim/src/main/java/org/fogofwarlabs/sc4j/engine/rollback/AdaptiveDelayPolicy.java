@@ -52,8 +52,10 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
 
 
     /**
-     * Chooses the delay and the mode for the local inputs from the first tick on: rollback mode with the rollback delay if the rules allow it,
-     * otherwise delay mode with the initial delay, within the rules' maximum delay.
+     * Chooses the delay and the mode for the local inputs from the first tick on, before anything is measured.
+     * <p>
+     * Chooses rollback mode with the rollback delay if the rules allow it, otherwise delay mode with the initial delay, within the rules' maximum
+     * delay.
      *
      * @param rules the session's rules
      * @return the choice
@@ -68,8 +70,9 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * Chooses the delay and the mode for the local inputs from the context's tick on: at every evaluation interval from the measured round
-     * trip time and costs, otherwise the current choice.
+     * Chooses the delay and the mode for the local inputs from the context's tick on.
+     * <p>
+     * Chooses at every evaluation interval from the measured round trip time and costs, otherwise keeps the current choice.
      *
      * @param context what the session measured, with the current choice
      * @return the choice, the current one to keep it
@@ -100,6 +103,13 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         return this.choose(current, Math.min(oneWayTicks + DELAY_MARGIN, maximumDelay), InputMode.DELAY);
     }
 
+    /**
+     * Returns the current choice if it has the delay and the mode, so that an unchanged choice allocates nothing.
+     */
+    private @NotNull DelayChoice choose(@NotNull DelayChoice current, int delay, @NotNull InputMode mode) {
+        return current.getDelay() == delay && current.getMode() == mode ? current : new DelayChoice(delay, mode);
+    }
+
     private boolean isAffordable(@NotNull TimelineCosts costs, long tickMillis, int predictedTicks) {
         long capture = costs.getCaptureNanos();
         long restore = costs.getRestoreNanos();
@@ -113,12 +123,5 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         long budget = TimeUnit.MILLISECONDS.toNanos(tickMillis) * BUDGET_PERCENT / PERCENT;
 
         return work <= budget;
-    }
-
-    /**
-     * Returns the current choice if it has the delay and the mode, so that an unchanged choice allocates nothing.
-     */
-    private @NotNull DelayChoice choose(@NotNull DelayChoice current, int delay, @NotNull InputMode mode) {
-        return current.getDelay() == delay && current.getMode() == mode ? current : new DelayChoice(delay, mode);
     }
 }

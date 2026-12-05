@@ -47,7 +47,6 @@ public final class OwnMotionProjectileScenario {
             return null;
         }
 
-
         @Override
         public void attach(@NotNull Game game) {
             this.projectiles = game.claimAllocator(Projectile.KIND);
@@ -81,7 +80,6 @@ public final class OwnMotionProjectileScenario {
         }
     }
 
-
     private final @NotNull OwnMotionProjectiles projectiles;
     private final @NotNull Game game;
 
@@ -105,7 +103,6 @@ public final class OwnMotionProjectileScenario {
     public @NotNull Game getGame() {
         return this.game;
     }
-
 
     /**
      * Places a projectile of the game's projectile system at a position.

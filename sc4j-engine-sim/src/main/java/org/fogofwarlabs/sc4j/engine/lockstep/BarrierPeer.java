@@ -100,6 +100,7 @@ final class BarrierPeer {
         return this.departureTurns == UNSETTLED ? NO_REPORT : this.departureTurns;
     }
 
+
     void depart(@NotNull PeerDeparture departure, int departureTurns) {
         this.departure      = departure;
         this.departureTurns = departureTurns;

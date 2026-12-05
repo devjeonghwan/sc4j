@@ -57,7 +57,7 @@ final class SessionIdentityValue implements SessionIdentity {
     }
 
     /**
-     * @return a copy of the digest of the mod's contents
+     * @return a copy of the digest of the mod's contents, {@value #SHORT_DIGEST_LENGTH} to {@value #MAXIMUM_DIGEST_LENGTH} bytes
      */
     @Override
     public byte @NotNull [] getContentDigest() {
@@ -65,7 +65,7 @@ final class SessionIdentityValue implements SessionIdentity {
     }
 
     /**
-     * @return a copy of the digest of the identity data the mod added
+     * @return a copy of the digest of the identity data the mod added, {@value #SHORT_DIGEST_LENGTH} to {@value #MAXIMUM_DIGEST_LENGTH} bytes
      */
     @Override
     public byte @NotNull [] getDataDigest() {

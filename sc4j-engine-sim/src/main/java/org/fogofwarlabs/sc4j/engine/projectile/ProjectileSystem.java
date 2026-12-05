@@ -46,8 +46,7 @@ public interface ProjectileSystem extends GameSystem {
     int getActiveCount();
 
     /**
-     * @return the motion state of the projectiles, with the direction resolution of this system, or {@code null} for a system that gives no
-     *         engine motion state: one that keeps its own motion model, or one that flies no projectiles
+     * @return the motion state of the projectiles, with the direction resolution of this system, or {@code null} for a system that gives no engine motion state: one that keeps its own motion model, or one that flies no projectiles
      */
     @Nullable MotionState getMotionState();
 

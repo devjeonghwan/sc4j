@@ -215,8 +215,9 @@ public final class OptionsScreen {
         nodesPanel = this.createNodesPanel(nodesLoadProblem);
         VBox.setVgrow(nodesPanel, Priority.ALWAYS);
 
-        launcherColumn   = LayoutUtils.createColumn(Spacing.L, this.createLauncherPanel(language, chatSoundMuted, highPerformanceGpu,
-                                                                                        highPerformanceGpuShown, updateView),
+        launcherColumn   = LayoutUtils.createColumn(Spacing.L,
+                                                    this.createLauncherPanel(language, chatSoundMuted, highPerformanceGpu,
+                                                                             highPerformanceGpuShown, updateView),
                                                     new TranslationPanel(shell, texts, translation, actions).getRoot());
         beaconLinkColumn = LayoutUtils.createColumn(Spacing.L, new BeaconLinkPanel(texts, nodeRunner, nodesPanel).getRoot(), nodesPanel);
         this.root        = LayoutUtils.createEqualColumns(Spacing.L, launcherColumn, beaconLinkColumn);
@@ -281,7 +282,8 @@ public final class OptionsScreen {
         gpu.setSelected(highPerformanceGpu);
         gpu.selectedProperty().addListener((observable, previous, current) -> this.actions.onHighPerformanceGpuChanged(current));
 
-        form = LayoutUtils.createForm(updateView.getVersionField(), LayoutUtils.createField(this.texts.get("settings.language"), choice),
+        form = LayoutUtils.createForm(updateView.getVersionField(),
+                                      LayoutUtils.createField(this.texts.get("settings.language"), choice),
                                       LayoutUtils.createField(this.texts.get("settings.sound"), mute));
 
         if (highPerformanceGpuShown) {
@@ -309,6 +311,7 @@ public final class OptionsScreen {
 
         this.ping.setDisable(this.editor.getNodes().isEmpty());
         this.ping.setOnAction(event -> this.pingNodes());
+
         panel = PanelUtils.createPanelWithFooter(this.texts.get("nodes.title"), body, PanelUtils.createPanelFooter(this.createEditor()),
                                                  this.nodeCount, this.moveUp, this.moveDown, this.ping);
         LayoutUtils.fillHeight(panel);

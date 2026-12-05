@@ -33,8 +33,7 @@ public final class UpgradeLevelModifier<S extends ContentType> implements StatMo
     /**
      * Applies this modifier to a value.
      *
-     * @param query the query: the game content, the player, the subject if it names one ({@link StatQuery#findSubject()}) and the unit the value
-     *              is for
+     * @param query the query: the game content, the player, the subject if any ({@link StatQuery#findSubject()}) and the unit the value is for
      * @param value the value before this modifier
      * @return the value after this modifier
      */

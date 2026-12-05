@@ -214,6 +214,8 @@ public final class UiLayerStack {
     }
 
     /**
+     * Checks whether a layer is open on this stack.
+     *
      * @param layer the layer
      * @return {@code true} if the layer is open on this stack, {@code false} otherwise
      */

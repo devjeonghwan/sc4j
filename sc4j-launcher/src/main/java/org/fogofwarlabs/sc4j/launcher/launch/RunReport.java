@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reports how a run of the runtime ended: the exit status, what it means and, for a failed run, the last lines of the
- * output. The launcher shows the report when the runtime ends with a status other than 0.
+ * Reports how a run of the runtime ended: the exit status, what it means and, for a failed run, the last lines of the output. The launcher shows the
+ * report when the runtime ends with a status other than 0.
  */
 public final class RunReport {
     /**
@@ -23,6 +23,7 @@ public final class RunReport {
     private static final @NotNull String FAILURE_HEADLINE_KEY = "report.headline.failure";
     private static final @NotNull String LINES_HEADING_KEY = "report.lines";
     private static final @NotNull String LINE_SEPARATOR = "\n";
+
     /**
      * The keys of the launcher texts that explain the runtime's exit codes.
      */
@@ -60,9 +61,9 @@ public final class RunReport {
      * @param lastLines the last output lines, oldest first
      */
     private RunReport(int status, @NotNull List<@NotNull String> lastLines) {
-        this.status     = status;
-        this.exitCode   = RuntimeExitCode.fromStatus(status);
-        this.lastLines  = List.copyOf(lastLines);
+        this.status    = status;
+        this.exitCode  = RuntimeExitCode.fromStatus(status);
+        this.lastLines = List.copyOf(lastLines);
     }
 
     /**

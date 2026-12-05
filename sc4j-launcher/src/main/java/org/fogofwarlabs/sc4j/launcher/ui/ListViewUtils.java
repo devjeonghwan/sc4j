@@ -17,6 +17,7 @@ public final class ListViewUtils {
     private static final @NotNull String COMPACT_LIST_STYLE_CLASS = "compact";
     private static final @NotNull String SUNKEN_LIST_STYLE_CLASS = "sunken";
     private static final @NotNull String LOG_LIST_STYLE_CLASS = "log-list";
+
     private static final @NotNull String VIRTUAL_FLOW_SELECTOR = ".virtual-flow";
     private static final @NotNull PseudoClass FIRST_ROW = PseudoClass.getPseudoClass("first-row");
 
@@ -121,8 +122,10 @@ public final class ListViewUtils {
      * @param graphic the graphic
      */
     public static void setCellGraphic(@NotNull ListCell<?> cell, @NotNull Region graphic) {
-        graphic.prefWidthProperty().bind(Bindings.createDoubleBinding(() -> cell.getWidth() - cell.getInsets().getLeft() - cell.getInsets().getRight(),
-                                                                      cell.widthProperty(), cell.insetsProperty()));
+        graphic.prefWidthProperty().bind(Bindings.createDoubleBinding(
+                () -> cell.getWidth() - cell.getInsets().getLeft() - cell.getInsets().getRight(),
+                cell.widthProperty(), cell.insetsProperty()
+        ));
         graphic.setMinWidth(0);
         cell.setText(null);
         cell.setGraphic(graphic);

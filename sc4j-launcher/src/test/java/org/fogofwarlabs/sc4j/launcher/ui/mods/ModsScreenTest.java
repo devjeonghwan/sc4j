@@ -142,7 +142,8 @@ final class ModsScreenTest {
         InstallLayout install = InstallLayout.of(directory);
 
         Files.createDirectories(install.getModsDirectory());
-        TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME), Map.of(TestJarUtils.MANIFEST_ENTRY, MANIFEST.getBytes(StandardCharsets.UTF_8)));
+        TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME),
+                           Map.of(TestJarUtils.MANIFEST_ENTRY, MANIFEST.getBytes(StandardCharsets.UTF_8)));
 
         ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry entry = catalog.findByJarName(JAR_NAME);

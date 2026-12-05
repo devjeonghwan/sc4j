@@ -95,8 +95,8 @@ final class TopicSwarmsSimulationTest {
         AdvertisedRoomBody description = new AdvertisedRoomBody(FINGERPRINT, "Room " + number, "Ashen Ford", 1, CAPACITY);
 
         return withdrawn ? RoomAdvertisement.signWithdrawal(host, HOST_CONNECTION, TOPIC, number, sequence, expiryMillis, description, List.of())
-                         : RoomAdvertisement.signPublication(host, HOST_CONNECTION, TOPIC, number, sequence, expiryMillis, description, List.of(),
-                                                             null);
+                         : RoomAdvertisement.signPublication(host, HOST_CONNECTION, TOPIC, number, sequence, expiryMillis, description,
+                                                             List.of(), null);
     }
 
     private static @NotNull RoomAdvertisement forge(@NotNull RoomAdvertisement genuine) {

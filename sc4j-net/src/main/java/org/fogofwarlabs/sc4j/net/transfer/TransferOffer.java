@@ -10,6 +10,7 @@ public final class TransferOffer {
     private final @NotNull TransferKey key;
     private final @NotNull TransferPayload payload;
     private final @NotNull TransferSource source;
+
     private boolean withdrawn;
 
     TransferOffer(@NotNull TransferKey key, @NotNull TransferPayload payload, @NotNull TransferSource source) {
@@ -47,6 +48,7 @@ public final class TransferOffer {
     public boolean isWithdrawn() {
         return this.withdrawn;
     }
+
 
     /**
      * Withdraws the offer: later requests are refused, and the service's next update cancels the uploads of the payload.

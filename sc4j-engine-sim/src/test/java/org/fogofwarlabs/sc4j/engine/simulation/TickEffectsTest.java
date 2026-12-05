@@ -17,6 +17,7 @@ import java.util.List;
 final class TickEffectsTest {
     private static final int FIRST_TICK = 10;
     private static final int SECOND_TICK = 11;
+
     private static final @NotNull String SOURCE = "unit";
     private static final @NotNull String READY = "ready";
     private static final @NotNull String ATTACKED = "attacked";

@@ -89,14 +89,14 @@ import java.util.function.BiConsumer;
  *}
  * <p>
  * The systems, in registration order (which is also the order the unit lifecycle listeners hear in), each with its own default numbers:
- * {@link StandardSpatialIndex},
- * {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem}, {@link StandardVisibilitySystem},
- * {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements, {@link StandardCombatSystem},
- * {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point), {@link StandardProductionSystem},
- * {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order), {@link StandardHarvestSystem},
- * {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the map's regions),
- * {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and projectile visuals,
- * the standard sound, movement and weapon effects). The harvest system is the collision system's {@link CollisionSystem#BLOCKING} hook.
+ * {@link StandardSpatialIndex}, {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem},
+ * {@link StandardVisibilitySystem}, {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements,
+ * {@link StandardCombatSystem}, {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point),
+ * {@link StandardProductionSystem}, {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order),
+ * {@link StandardHarvestSystem}, {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the
+ * map's regions), {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and
+ * projectile visuals, the standard sound, movement and weapon effects). The harvest system is the collision system's
+ * {@link CollisionSystem#BLOCKING} hook.
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
  * projectiles, visibility, triggers, animations.

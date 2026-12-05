@@ -32,6 +32,7 @@ public final class MapModel {
         private final @NotNull List<@NotNull Integer> neutralSlots;
         private final @NotNull List<@NotNull PreplacedUnit> preplacedUnits;
         private @NotNull ContentSettings contentSettings;
+
         private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
         private final @NotNull List<@NotNull Object> dataValues;
 
@@ -49,8 +50,9 @@ public final class MapModel {
             this.neutralSlots    = new ArrayList<>();
             this.preplacedUnits  = new ArrayList<>();
             this.contentSettings = ContentSettings.EMPTY;
-            this.dataKeys        = new ArrayList<>();
-            this.dataValues      = new ArrayList<>();
+
+            this.dataKeys   = new ArrayList<>();
+            this.dataValues = new ArrayList<>();
         }
 
         /**
@@ -147,6 +149,7 @@ public final class MapModel {
     private final @NotNull List<@NotNull Integer> neutralSlots;
     private final @NotNull List<@NotNull PreplacedUnit> preplacedUnits;
     private final @NotNull ContentSettings contentSettings;
+
     private final @NotNull List<@NotNull MapDataKey<?>> dataKeys;
     private final @NotNull List<@NotNull Object> dataValues;
 
@@ -158,8 +161,9 @@ public final class MapModel {
         this.neutralSlots    = List.copyOf(builder.neutralSlots);
         this.preplacedUnits  = List.copyOf(builder.preplacedUnits);
         this.contentSettings = builder.contentSettings;
-        this.dataKeys        = List.copyOf(builder.dataKeys);
-        this.dataValues      = List.copyOf(builder.dataValues);
+
+        this.dataKeys   = List.copyOf(builder.dataKeys);
+        this.dataValues = List.copyOf(builder.dataValues);
     }
 
     /**
@@ -191,8 +195,7 @@ public final class MapModel {
     }
 
     /**
-     * @return the neutral slots in map order, unmodifiable: the map player slots that belong to the map rather than to a player, which a game
-     *         setup gives neutral players
+     * @return the neutral slots in map order, unmodifiable: the map player slots that belong to the map rather than to a player, which a game setup gives neutral players
      */
     public @NotNull List<@NotNull Integer> getNeutralSlots() {
         return this.neutralSlots;

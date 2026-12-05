@@ -298,6 +298,7 @@ final class GlShaderProgram implements ShaderProgram {
      */
     void use() {
         this.requireOpen();
+
         glUseProgram(this.program);
 
         for (GlUniform uniform : this.uniforms) {
@@ -322,6 +323,7 @@ final class GlShaderProgram implements ShaderProgram {
         }
 
         this.closed = true;
+
         glDeleteProgram(this.program);
     }
 }

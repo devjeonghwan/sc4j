@@ -228,7 +228,7 @@ public final class SimulationPacer {
     }
 
     /**
-     * Pauses or resumes the pacer.
+     * Sets whether the pacer is paused.
      *
      * @param paused whether the pacer pauses
      */

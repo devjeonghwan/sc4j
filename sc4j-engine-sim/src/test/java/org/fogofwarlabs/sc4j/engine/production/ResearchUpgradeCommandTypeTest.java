@@ -19,11 +19,13 @@ final class ResearchUpgradeCommandTypeTest {
     private static final int UPGRADE_ID = 7;
 
     private final @NotNull ResearchScenario scenario;
+
     private final @NotNull ResearchUpgradeCommandType upgrade;
 
     ResearchUpgradeCommandTypeTest() {
         this.scenario = new ResearchScenario();
-        this.upgrade  = new ResearchUpgradeCommandType(UPGRADE_ID);
+
+        this.upgrade = new ResearchUpgradeCommandType(UPGRADE_ID);
     }
 
     @Test
@@ -51,6 +53,7 @@ final class ResearchUpgradeCommandTypeTest {
         Unit producer = this.scenario.createAcademy(game, game.getPlayer(0));
 
         game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.scenario.getOre(), ResearchScenario.UPGRADE_BASE_COST);
+
         this.upgrade.execute(game, game.getPlayer(1), this.upgrade.create(game, producer, this.scenario.getPlating()));
 
         Assertions.assertFalse(research.isResearching(producer));

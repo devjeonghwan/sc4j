@@ -12,9 +12,8 @@ import java.util.List;
 /**
  * Holds the loaded maps a mod offers, each under the {@link MapReference} of its file (name and digest) with the file contents, so that a game
  * setup finds its map: a game definition that serves many games takes the catalog as its {@link MapSource}, and a replay or a network game finds
- * the map its setup names, or learns that it is missing or different. A
- * network lobby sends the contents of a map ({@link #findContents}) to a member that misses it. Two maps may share a name if their digests
- * differ, for example a received version of a map next to the own one.
+ * the map its setup names, or learns that it is missing or different. A network lobby sends the contents of a map ({@link #findContents}) to a
+ * member that misses it. Two maps may share a name if their digests differ, for example a received version of a map next to the own one.
  * <p>
  * A loaded map is shared by every game of it, so nothing may change it after loading; the engine map model and the engine default systems
  * only read it.

@@ -81,6 +81,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      */
     public static final @NotNull ColumnKey<EntityRefColumn<Unit>> CONSTRUCTED_BUILDING = EntityRefColumn.key("production.constructed-building",
                                                                                                             Unit.KIND, ColumnReset.ON_ALLOCATE);
+
     /**
      * The smallest number of ticks a construction takes.
      */
@@ -105,8 +106,10 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         private @Nullable OrderType buildOrder;
         private final @NotNull List<@NotNull OrderType> otherBuildOrders;
         private boolean siteCheckedOnOrder;
+
         private int constructionRefundPercent;
         private int constructionStartPercent;
+
         private @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
 
         /**
@@ -115,12 +118,14 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
          * {@link StandardPlacementRules}.
          */
         public Builder() {
-            this.buildOrder                = null;
-            this.otherBuildOrders          = new ArrayList<>();
-            this.siteCheckedOnOrder        = false;
+            this.buildOrder         = null;
+            this.otherBuildOrders   = new ArrayList<>();
+            this.siteCheckedOnOrder = false;
+
             this.constructionRefundPercent = PERCENT;
             this.constructionStartPercent  = PERCENT;
-            this.placementRulesFactory     = StandardPlacementRules::new;
+
+            this.placementRulesFactory = StandardPlacementRules::new;
         }
 
         /**
@@ -138,9 +143,10 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
 
         /**
          * Adds an order a construction may ask for instead of the build order ({@link #setBuildOrder}), for workers that construct by more than
-         * one order: a construction that asks for it ({@link StandardConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int,
-         * OrderType)}) gives the worker this order, and the mod registers a {@link BuildBehavior} for it as for the build order. A construction that
-         * asks for an order neither set nor added is refused.
+         * one order: a construction that asks for it
+         * ({@link StandardConstructionSystem#orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}) gives the worker this order,
+         * and the mod registers a {@link BuildBehavior} for it as for the build order. A construction that asks for an order neither set nor added
+         * is refused.
          *
          * @param buildOrder the order type
          * @return this instance for chaining
@@ -226,8 +232,10 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     private final @Nullable OrderType buildOrder;
     private final @NotNull List<@NotNull OrderType> otherBuildOrders;
     private final boolean siteCheckedOnOrder;
+
     private final int constructionRefundPercent;
     private final int constructionStartPercent;
+
     private final @NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory;
 
     private final @NotNull MutableOrderTarget siteTarget;
@@ -246,12 +254,14 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     private @Nullable CombatSystem combat;
 
     private StandardConstructionSystem(@NotNull Builder builder) {
-        this.buildOrder                = builder.buildOrder;
-        this.otherBuildOrders          = List.copyOf(builder.otherBuildOrders);
-        this.siteCheckedOnOrder        = builder.siteCheckedOnOrder;
+        this.buildOrder         = builder.buildOrder;
+        this.otherBuildOrders   = List.copyOf(builder.otherBuildOrders);
+        this.siteCheckedOnOrder = builder.siteCheckedOnOrder;
+
         this.constructionRefundPercent = builder.constructionRefundPercent;
         this.constructionStartPercent  = builder.constructionStartPercent;
-        this.placementRulesFactory     = builder.placementRulesFactory;
+
+        this.placementRulesFactory = builder.placementRulesFactory;
 
         this.siteTarget = new MutableOrderTarget();
 
@@ -270,8 +280,10 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * @return the rules of where buildings may stand: the {@link StandardPlacementRules} over the terrain of the game's map, or the game's own
-     *         ({@link Builder#setPlacementRulesFactory})
+     * Returns the rules of where buildings may stand: the {@link StandardPlacementRules} over the terrain of the game's map, or the game's own
+     * ({@link Builder#setPlacementRulesFactory}).
+     *
+     * @return the rules of where buildings may stand
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -350,9 +362,13 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Tells whether an order to construct checks the site, as the settings say ({@link Builder#setSiteCheckedOnOrder}).
+     * Tells whether an order to construct checks the site ({@link #orderConstruction}). When it does, an order is refused whose site the check
+     * with the site refuses now ({@link #checkConstruction(Unit, UnitType, int, int)}); otherwise the order checks the worker and the type alone
+     * and the site is checked when the building is placed.
+     * <p>
+     * The settings say whether it does ({@link Builder#setSiteCheckedOnOrder}).
      *
-     * @return {@code true} if the order checks the site, {@code false} if the site is checked when the worker places the building
+     * @return {@code true} if an order checks the site, {@code false} otherwise
      */
     @Override
     public boolean isSiteCheckedOnOrder() {
@@ -499,6 +515,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
         int top = y - attachedRules.getFootprintHeight(type) / HALF;
         int right = left + attachedRules.getFootprintWidth(type) - 1;
         int bottom = top + attachedRules.getFootprintHeight(type) - 1;
+
         int distanceX = Math.max(0, Math.max(left - worker.getPositionX(), worker.getPositionX() - right));
         int distanceY = Math.max(0, Math.max(top - worker.getPositionY(), worker.getPositionY() - bottom));
 
@@ -517,7 +534,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * The worker is given the requested order if it is a build order of the settings ({@link Builder#setBuildOrder},
      * {@link Builder#addBuildOrder}), or without requested order the build order of the settings, on the site through the order system, which
      * checks it ({@link OrderSystem#issue(ActionRequest, Unit, OrderType, OrderTarget, boolean)}), and the type becomes its construction type; a
-     * requested order that is no build order of the settings, or no order at all, constructs nothing.
+     * requested order that is no build order of the settings, or no order at all, constructs nothing ({@link ActionVerdict#UNSUPPORTED}). An
+     * order the order system refuses gets the order system's verdict.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker    the worker
@@ -525,13 +543,12 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * @param x         the x coordinate of the site's center
      * @param y         the y coordinate of the site's center
      * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
-     * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not
-     *         ({@link ActionVerdict#UNSUPPORTED} without build order or for a requested order that is no build order of the settings, the verdict
-     *         of the order system for a refused order), and nothing changed
+     * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
+    public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request,
+                                                    @NotNull Unit worker, @NotNull UnitType type, int x, int y,
                                                     @Nullable OrderType orderType) {
         OrderType order = orderType != null ? orderType : this.buildOrder;
 
@@ -658,9 +675,8 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     }
 
     /**
-     * Called when a complete unit is under construction again
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
-     * longer counts as completed nor provides its capacity.
+     * Called when a complete unit is under construction again ({@link UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a
+     * building: it no longer counts as completed nor provides its capacity.
      * <p>
      * Gives the unit the build time of its type; its hit points stay and grow from there.
      *

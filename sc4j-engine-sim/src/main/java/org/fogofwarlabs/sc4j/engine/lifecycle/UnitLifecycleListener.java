@@ -33,9 +33,8 @@ public interface UnitLifecycleListener {
     }
 
     /**
-     * Called when a complete unit is under construction again
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
-     * longer counts as completed nor provides its capacity.
+     * Called when a complete unit is under construction again ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}),
+     * for example one that morphs into a building: it no longer counts as completed nor provides its capacity.
      *
      * @param unit the unit under construction again
      */

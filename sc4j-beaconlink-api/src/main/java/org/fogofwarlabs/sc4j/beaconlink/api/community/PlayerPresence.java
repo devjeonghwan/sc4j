@@ -118,7 +118,9 @@ public final class PlayerPresence {
     }
 
     /**
-     * @return {@code true} if the player runs this run's session identity (engine version, mod version and content), so that the two can play together, {@code false} otherwise
+     * Tests whether the player runs this run's session identity (engine version, mod version and content), so that the two can play together.
+     *
+     * @return {@code true} if the player runs this run's session identity, {@code false} otherwise
      */
     public boolean canPlayTogether() {
         return this.playableTogether;

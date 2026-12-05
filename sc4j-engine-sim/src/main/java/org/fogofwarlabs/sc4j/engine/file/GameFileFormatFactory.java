@@ -13,8 +13,7 @@ public interface GameFileFormatFactory {
     /**
      * Creates the format of a run.
      *
-     * @param context the identity of the running mod, which the engine formats record and require, the definition of its games and its
-     *                resources
+     * @param context the identity of the running mod, which the engine formats record and require, the definition of its games and its resources
      * @return the created format
      */
     @NotNull GameFileFormat<?> createFormat(@NotNull GameFileContext context);

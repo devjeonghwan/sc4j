@@ -76,6 +76,8 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
+         * Creates the link of the game's transport over the network's game port.
+         * <p>
          * Creates the game link with the latency, jitter and loss of the settings, if they add any.
          *
          * @param port  the network's game port
@@ -88,7 +90,7 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * @return the settings' transport timing
+         * @return the resend, overdue and drop times of the game's transport: the settings' transport timing
          */
         @Override
         public @NotNull TransportTimeouts getTimeouts() {
@@ -96,7 +98,8 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder.
+         * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
+         * ({@link GameFileFormat#createRecording}).
          * <p>
          * Creates the recording of the game in the replay format, which records the confirmed ticks.
          *
@@ -193,13 +196,12 @@ public final class DemoLobby<A> implements Closeable {
      * @param clock    the clock of the lobby and the game
      * @return the created {@link DemoLobby} instance
      * @throws IOException              if the map cannot be read
-     * @throws IllegalArgumentException if a name is longer than a room advertisement allows, the capacity is out of range or the turn rate is
-     *                                  not one of the demo's
+     * @throws IllegalArgumentException if a name is longer than a room advertisement allows, the capacity is out of range or the turn rate is not one of the demo's
      */
-    public static @NotNull DemoLobby<LinkParticipant> host(@NotNull BeaconLinkSession session, @NotNull ModIdentity identity, @NotNull DemoGames games,
-                                                           @NotNull String name, @NotNull String roomName, @NotNull MapReference map, int capacity,
-                                                           int turnRate, @NotNull String password, @NotNull GameFileFormat<?> format,
-                                                           @NotNull NetworkClock clock) throws IOException {
+    public static @NotNull DemoLobby<LinkParticipant> host(@NotNull BeaconLinkSession session, @NotNull ModIdentity identity,
+                                                           @NotNull DemoGames games, @NotNull String name, @NotNull String roomName,
+                                                           @NotNull MapReference map, int capacity, int turnRate, @NotNull String password,
+                                                           @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock) throws IOException {
         LinkNetwork network = new LinkNetwork(session);
         DemoRoomRules rules = new DemoRoomRules(games);
         LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, clock, identity, games.getContent().createSetupCodec(), games.getMaps(), rules,
@@ -268,8 +270,8 @@ public final class DemoLobby<A> implements Closeable {
                                                            @NotNull String password, @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock) {
         LinkNetwork network = new LinkNetwork(session);
         RoomJoin<LinkParticipant> join = new LinkRoomDirectory(network).join(room, password);
-        LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, clock, identity, games.getContent().createSetupCodec(), games.getMaps(),
-                                                             name);
+        LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, clock, identity,
+                                                             games.getContent().createSetupCodec(), games.getMaps(), name);
 
         return new DemoLobby<>(lobby, clock, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), null);
     }
@@ -319,8 +321,7 @@ public final class DemoLobby<A> implements Closeable {
     }
 
     /**
-     * @return the room's turn rate in turns per second, from its rules ({@link DemoNetworkSettings#DEFAULT_TURN_RATE} before a guest heard the
-     *         room)
+     * @return the room's turn rate in turns per second, from its rules ({@link DemoNetworkSettings#DEFAULT_TURN_RATE} before a guest heard the room)
      */
     public int getTurnRate() {
         RoomState room = this.getLobby().getRoom();

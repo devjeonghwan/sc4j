@@ -28,6 +28,7 @@ final class PackPictureUtils {
      * The file name ending of a picture definition.
      */
     private static final @NotNull String DEFINITION_ENDING = ".json";
+
     /**
      * The field of the borders object.
      */
@@ -64,7 +65,7 @@ final class PackPictureUtils {
         if (name.endsWith(PNG_ENDING)) {
             BufferedImage image = PackSpriteSheetUtils.readImage(source, path, path);
 
-            return new Picture(image.getWidth(), image.getHeight(), PixelLayer.ofRgba(readColors(image)));
+            return new Picture(image.getWidth(), image.getHeight(), PixelLayer.ofRgba(PackSpriteSheetUtils.readArgbPixels(image)));
         }
 
         if (!name.endsWith(DEFINITION_ENDING)) {
@@ -76,6 +77,7 @@ final class PackPictureUtils {
                                                              PackSource.resolveSibling(path, definition.getText(PackSpriteSheetUtils.IMAGE_FIELD)));
         String teamMaskName = definition.findText(PackSpriteSheetUtils.TEAM_MASK_FIELD);
         PixelLayer teamMask = teamMaskName != null ? readTeamMask(source, path, PackSource.resolveSibling(path, teamMaskName), image) : null;
+
         int anchorX = 0;
         int anchorY = 0;
         int borderLeft = 0;
@@ -100,24 +102,22 @@ final class PackPictureUtils {
         }
 
         try {
-            return new Picture(image.getWidth(), image.getHeight(), PixelLayer.ofRgba(readColors(image)), teamMask, anchorX, anchorY,
+            return new Picture(image.getWidth(), image.getHeight(),
+                               PixelLayer.ofRgba(PackSpriteSheetUtils.readArgbPixels(image)), teamMask,
+                               anchorX, anchorY,
                                borderLeft, borderTop, borderRight, borderBottom);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "{0}: invalid picture: {1}", definition.getLocation(BORDERS_FIELD), exception.getMessage());
         }
     }
 
-    private static int @NotNull [] readColors(@NotNull BufferedImage image) {
-        return PackSpriteSheetUtils.readArgbPixels(image);
-    }
-
-    private static @NotNull PixelLayer readTeamMask(@NotNull ResourceFiles source, @NotNull String definitionPath, @NotNull String path,
-                                                    @NotNull BufferedImage color) throws IOException {
+    private static @NotNull PixelLayer readTeamMask(@NotNull ResourceFiles source, @NotNull String definitionPath,
+                                                    @NotNull String path, @NotNull BufferedImage color) throws IOException {
         BufferedImage mask = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         if (mask.getWidth() != color.getWidth() || mask.getHeight() != color.getHeight()) {
-            throw Exceptions.newIOException("{0}: the team mask {1} is {2}x{3}, the picture {4}x{5}.", definitionPath, path, mask.getWidth(),
-                                            mask.getHeight(), color.getWidth(), color.getHeight());
+            throw Exceptions.newIOException("{0}: the team mask {1} is {2}x{3}, the picture {4}x{5}.",
+                                            definitionPath, path, mask.getWidth(), mask.getHeight(), color.getWidth(), color.getHeight());
         }
 
         byte[] values = new byte[mask.getWidth() * mask.getHeight()];

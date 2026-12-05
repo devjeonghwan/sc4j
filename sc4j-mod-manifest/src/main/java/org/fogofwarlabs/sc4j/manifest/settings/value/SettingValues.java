@@ -176,8 +176,7 @@ public final class SettingValues {
      * @param <T>   the Java type of the value
      * @param key   the key of the setting
      * @param value the value, or {@code null} to remove the value of a setting that is not required
-     * @throws IllegalArgumentException if the schema has no setting of the key, or the value fails the setting's checks or is {@code null} for a
-     *                                  required setting
+     * @throws IllegalArgumentException if the schema has no setting of the key, the value fails the checks or is {@code null} for a required setting
      */
     public <T> void set(@NotNull SettingKey<T> key, @Nullable T value) {
         SettingDefinition<T> definition = this.requireDefinition(key);
@@ -192,8 +191,8 @@ public final class SettingValues {
             definition.check(definition.cast(value), problems);
 
             if (!problems.isValid()) {
-                throw Exceptions.newIllegalArgumentException("Invalid value {0} of the setting {1}: {2}", value, key,
-                                                             problems.build().getProblems().getFirst().describe());
+                throw Exceptions.newIllegalArgumentException("Invalid value {0} of the setting {1}: {2}",
+                                                             value, key, problems.build().getProblems().getFirst().describe());
             }
         }
 

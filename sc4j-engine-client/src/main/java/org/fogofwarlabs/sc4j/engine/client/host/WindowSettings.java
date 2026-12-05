@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds how a {@link HostWindow} is created: its title, client area size, the smallest size the user may resize it to,
- * whether it has a frame and whether its size follows its monitor's scale. A window is always created hidden;
- * {@link HostWindow#show} shows it, so an offscreen client never calls it.
+ * Holds how a {@link HostWindow} is created: its title, client area size, the smallest size the user may resize it to, whether it has a frame
+ * and whether its size follows its monitor's scale. A window is always created hidden; {@link HostWindow#show} shows it, so an offscreen
+ * client never calls it.
  */
 public final class WindowSettings {
     /**

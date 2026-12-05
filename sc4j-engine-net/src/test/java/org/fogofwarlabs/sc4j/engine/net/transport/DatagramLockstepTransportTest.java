@@ -19,53 +19,60 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the engine's datagram lockstep transport on 127.0.0.1: engine peers playing the skirmish game over it reach the same state hash every tick as over
- * the in-memory network, also through a link that loses, duplicates and reorders datagrams; a peer that leaves is reported at the same game
- * tick by every other participant and reports its leave as its local departure; a silent peer is overdue, then dropped by every other
- * participant at the same tick; a peer dropped by one participant is dropped by all, learns it (its local departure), and its turns that
- * one participant missed are relayed; a second drop during the agreement of a
- * first one leaves the remaining participants with the same turns and departures; a peer whose departure notice reaches only one participant
- * is reported as left by every participant; a drop whose missing turns only a participant that left held is lowered, so the session plays
- * on; a long turn is reassembled from its datagrams; foreign datagrams are ignored.
+ * Tests the engine's datagram lockstep transport on 127.0.0.1: engine peers playing the skirmish game over it reach the same state hash every tick as
+ * over the in-memory network, also through a link that loses, duplicates and reorders datagrams; a peer that leaves is reported at the same game tick
+ * by every other participant and reports its leave as its local departure; a silent peer is overdue, then dropped by every other participant at the
+ * same tick; a peer dropped by one participant is dropped by all, learns it (its local departure), and its turns that one participant missed are
+ * relayed; a second drop during the agreement of a first one leaves the remaining participants with the same turns and departures; a peer whose
+ * departure notice reaches only one participant is reported as left by every participant; a drop whose missing turns only a participant that left
+ * held is lowered, so the session plays on; a long turn is reassembled from its datagrams; foreign datagrams are ignored.
  * <p>
  * Every round of the test clock first takes in the datagrams sent in the round before, so that the timeouts see the same delivery however fast
  * the system delivers.
  */
 final class DatagramLockstepTransportTest {
     private static final int SESSION_ID = 0x2026_1106;
+
     private static final int FRAME_COUNT = 1500;
     private static final int PATROL_TICK = 40;
     private static final int MOVE_TICK = 600;
     private static final int THIRD_ORDER_TICK = 900;
     private static final int LEAVE_TICK = 700;
     private static final int LEAVE_REASON = 7;
-    // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
+    /**
+     * The tick of a leave's departure: it comes with the leaver's last turns in transit, at the turn step that runs after them.
+     */
     private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
     private static final int STOP_TICK = 500;
+
     private static final long OVERDUE_MILLIS = 200L;
     private static final long DROP_MILLIS = 1000L;
     private static final long ROUND_MILLIS = 5L;
     private static final long RESEND_MILLIS = 20L;
+    private static final long REPORT_LOSS_MILLIS = 300L;
+
     private static final long LINK_SEED = 0x10551L;
     private static final int DROP_PERCENT = 20;
     private static final int DUPLICATE_PERCENT = 10;
     private static final int HOLD_PERCENT = 20;
+
     private static final int LONG_TURN_LENGTH = 5000;
     private static final int POLL_LIMIT = 1000;
     private static final int TURNS_IN_TRANSIT = 2;
     private static final int SHARED_STEPS = 20;
     private static final int AGREEMENT_ROUNDS = 2000;
-    private static final long REPORT_LOSS_MILLIS = 300L;
+    private static final int PLAYED_ON_STEPS = 4;
+    private static final int LEAVE_DELAY_ROUNDS = 20;
+
     private static final int MESSAGE_TYPE_OFFSET = 3;
     private static final int DROPPED_PEER_OFFSET = 11;
     private static final int TURN_OWNER_OFFSET = 11;
     private static final byte TURN_TYPE = 1;
     private static final byte DEPARTURE_TYPE = 3;
     private static final byte DROP_REPORT_TYPE = 5;
-    private static final int PLAYED_ON_STEPS = 4;
-    private static final int LEAVE_DELAY_ROUNDS = 20;
 
-    private static void assertLocalDeparture(@NotNull DatagramLockstepTransport<InetSocketAddress> transport, @NotNull DepartureKind kind, int reason) {
+    private static void assertLocalDeparture(@NotNull DatagramLockstepTransport<InetSocketAddress> transport,
+                                             @NotNull DepartureKind kind, int reason) {
         PeerDeparture departure = transport.getLocalDeparture();
 
         Assertions.assertNotNull(departure, "the local participant's departure");
@@ -76,12 +83,14 @@ final class DatagramLockstepTransportTest {
 
 
     private final @NotNull LockstepGameScenario scenario;
+
     private final @NotNull ManualNetworkClock clock;
     private final @NotNull SteppedUdpNetwork network;
     private final @NotNull List<@NotNull DatagramEndpoint> endpoints;
 
     DatagramLockstepTransportTest() {
-        this.scenario  = new LockstepGameScenario();
+        this.scenario = new LockstepGameScenario();
+
         this.clock     = new ManualNetworkClock();
         this.network   = new SteppedUdpNetwork();
         this.endpoints = new ArrayList<>();
@@ -374,7 +383,8 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(0, transports.get(1).getTurnsInTransit());
     }
 
-    private void run(@NotNull List<LockstepGameScenario.@NotNull Machine> machines, @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) {
+    private void run(@NotNull List<LockstepGameScenario.@NotNull Machine> machines,
+                     @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports) {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> this.advance(transports));
 
         // A participant that left answers until the others acknowledged its departure.
@@ -387,7 +397,8 @@ final class DatagramLockstepTransportTest {
      * Lets every transport send its next turn while fewer than {@value #TURNS_IN_TRANSIT} are in transit and take the next turns, recording
      * each receive (the turns' owners and bytes) and each departure in the order they came.
      */
-    private void exchangeTurns(@NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports, @NotNull List<@NotNull List<@NotNull String>> records) {
+    private void exchangeTurns(@NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> transports,
+                               @NotNull List<@NotNull List<@NotNull String>> records) {
         this.advance(transports);
 
         for (int index = 0; index < transports.size(); index++) {
@@ -471,8 +482,8 @@ final class DatagramLockstepTransportTest {
         return this.createTransports(peerCount, lossy, DROP_PERCENT, DUPLICATE_PERCENT, HOLD_PERCENT);
     }
 
-    private @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> createTransports(int peerCount, boolean lossy, int dropPercent, int duplicatePercent,
-                                                                          int holdPercent) throws IOException {
+    private @NotNull List<@NotNull DatagramLockstepTransport<InetSocketAddress>> createTransports(int peerCount, boolean lossy,
+                                                                                                  int dropPercent, int duplicatePercent, int holdPercent) throws IOException {
         List<PeerRoute<InetSocketAddress>> addresses = new ArrayList<>();
         List<DatagramEndpoint> opened = new ArrayList<>();
 
@@ -487,7 +498,8 @@ final class DatagramLockstepTransportTest {
         List<DatagramLockstepTransport<InetSocketAddress>> transports = new ArrayList<>();
 
         for (int number = 0; number < peerCount; number++) {
-            transports.add(new DatagramLockstepTransport<>(opened.get(number), PeerReachability.direct(), this.clock, timeouts, new ResendDelivery(),
+            transports.add(new DatagramLockstepTransport<>(opened.get(number), PeerReachability.direct(),
+                                                           this.clock, timeouts, new ResendDelivery(),
                                                            SESSION_ID, addresses, addresses.get(number).getPeer()));
         }
 

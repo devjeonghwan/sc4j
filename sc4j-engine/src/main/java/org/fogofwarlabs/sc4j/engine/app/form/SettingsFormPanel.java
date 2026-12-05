@@ -168,7 +168,9 @@ public final class SettingsFormPanel extends Panel {
     }
 
     /**
-     * Called after the widget joined a layer: binds the views' widgets in the layer's controller.
+     * Called after the widget joined a layer: it was added to a container of the layer with the tree it heads, or it heads or was moved into a
+     * widget that took the place of another ({@link UiLayer#replaceWidget}). Every widget of a tree that joins hears it, a parent before its
+     * children. The panel binds the views' widgets in the layer's controller here, so they hold again each time the panel is hosted again.
      *
      * @param layer the layer the widget joined
      */

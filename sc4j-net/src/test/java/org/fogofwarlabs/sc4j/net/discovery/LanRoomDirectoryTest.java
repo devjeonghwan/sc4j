@@ -25,15 +25,18 @@ final class LanRoomDirectoryTest {
     private static final int DIGEST_LENGTH = 32;
     private static final @NotNull String ENGINE_VERSION = "0.1";
     private static final @NotNull String MOD_ID = "duel";
+
     private static final int CAPACITY = 4;
-    private static final long ROUND_MILLIS = 10L;
     private static final byte @NotNull [] MOD_DATA = {12};
+
+    private static final long ROUND_MILLIS = 10L;
 
     private static @NotNull SessionIdentity createIdentity(@NotNull String version) {
         byte[] digest = new byte[DIGEST_LENGTH];
 
         return SessionIdentity.of(ENGINE_VERSION, MOD_ID, SemanticVersion.parse(version), digest, digest);
     }
+
 
     private final @NotNull InMemoryDatagramNetwork memory;
     private final @NotNull ManualNetworkClock clock;

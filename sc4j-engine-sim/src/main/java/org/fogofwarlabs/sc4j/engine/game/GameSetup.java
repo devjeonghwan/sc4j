@@ -35,8 +35,7 @@ public final class GameSetup {
         private @NotNull PoolCapacities poolCapacities;
 
         /**
-         * Creates a {@link Builder} instance without players, with seed {@code 0}, the default options and the pool capacities
-         * of the definition.
+         * Creates a {@link Builder} instance without players, with seed {@code 0}, the default options and the pool capacities of the definition.
          *
          * @param map the map
          */
@@ -135,7 +134,8 @@ public final class GameSetup {
             int slotCount = this.players.isEmpty() ? 0 : this.players.getLast().getSlotIndex() + 1;
 
             if (this.playerCount != PLAYER_COUNT_FROM_SLOTS && slotCount > this.playerCount) {
-                throw Exceptions.newIllegalArgumentException("The player slot {0} is not below the player count {1}.", slotCount - 1, this.playerCount);
+                throw Exceptions.newIllegalArgumentException("The player slot {0} is not below the player count {1}.",
+                                                             slotCount - 1, this.playerCount);
             }
 
             int resolvedPlayerCount = this.playerCount != PLAYER_COUNT_FROM_SLOTS ? this.playerCount : slotCount;
@@ -153,8 +153,8 @@ public final class GameSetup {
     private final @NotNull GameOptions options;
     private final @NotNull PoolCapacities poolCapacities;
 
-    private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players, int playerCount, long seed, @NotNull GameOptions options,
-                      @NotNull PoolCapacities poolCapacities) {
+    private GameSetup(@NotNull MapReference map, @NotNull List<@NotNull PlayerSlot> players, int playerCount, long seed,
+                      @NotNull GameOptions options, @NotNull PoolCapacities poolCapacities) {
         this.map         = map;
         this.players     = players;
         this.playerCount = playerCount;

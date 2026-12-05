@@ -264,8 +264,8 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
                 continue;
             }
 
-            long distance = IntegerMathUtils.getSquaredDistance(unit.getPositionX(), unit.getPositionY(), reference.getPositionX(),
-                                                                reference.getPositionY());
+            long distance = IntegerMathUtils.getSquaredDistance(unit.getPositionX(), unit.getPositionY(),
+                                                                reference.getPositionX(), reference.getPositionY());
 
             if (distance < nearestDistance) {
                 nearest         = unit;

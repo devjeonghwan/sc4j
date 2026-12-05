@@ -137,7 +137,7 @@ public final class IssueOrderCommandType implements CommandType<IssueOrderComman
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
     public @NotNull IssueOrderCommand read(@NotNull CommandInput input) throws IOException {

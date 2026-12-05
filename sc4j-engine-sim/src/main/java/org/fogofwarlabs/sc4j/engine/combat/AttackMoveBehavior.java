@@ -62,9 +62,9 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
 
     /**
      * Starts the order of a unit when it becomes the unit's current order: the engine
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after an
-     * {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#issue} or {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#finishOrder} made the
-     * order current, with the order's target already on the unit. An order system of a mod may run its own start rules instead.
+     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after an {@link OrderSystem#issue} or
+     * {@link OrderSystem#finishOrder} made the order current, with the order's target already on the unit. An order system of a mod may run its
+     * own start rules instead.
      * <p>
      * The target point becomes the unit's destination and the order engages no enemy yet.
      *
@@ -189,7 +189,8 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
         OrderSystem orders = context.getOrders();
         MotionState motion = movement.requireMotionState();
 
-        if (motion.getMovementDestinationX(unit) != orders.getOrderTargetX(unit) || motion.getMovementDestinationY(unit) != orders.getOrderTargetY(unit)) {
+        if (motion.getMovementDestinationX(unit) != orders.getOrderTargetX(unit) ||
+            motion.getMovementDestinationY(unit) != orders.getOrderTargetY(unit)) {
             this.resume(context, movement, unit);
         }
     }

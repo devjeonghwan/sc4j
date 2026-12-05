@@ -42,7 +42,7 @@ public class GameFileSummary {
      *
      * @param mapName     the name of the game's map
      * @param tick        the tick of the game at the end of the file
-     * @param playerCount the players of the game
+     * @param playerCount the number of players of the game
      */
     public GameFileSummary(@NotNull String mapName, int tick, int playerCount) {
         this.mapName     = mapName;
@@ -80,7 +80,7 @@ public class GameFileSummary {
     }
 
     /**
-     * @return the players of the game
+     * @return the number of players of the game
      */
     public int getPlayerCount() {
         return this.playerCount;

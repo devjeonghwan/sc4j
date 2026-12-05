@@ -71,9 +71,11 @@ import java.util.List;
  */
 final class DemoGameScreenTest {
     private static final long UPDATE_MILLISECONDS = (long) DemoRules.TICK_MILLISECONDS * SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE;
+
     private static final int GOLD = 1000;
     private static final int QUEUED_ENTRIES = 3;
     private static final int QUEUE_PROGRESS_TICKS = 20;
+
     /**
      * The smallest side of a queue slot in logical units, at which its unit icon still reads; the lowest console (at the engine minimum
      * height) leaves the five slots this much.
@@ -83,8 +85,10 @@ final class DemoGameScreenTest {
      * The padding of the selection panel's texts in logical units.
      */
     private static final float SELECTION_PADDING = 6;
+
     private static final @NotNull String NO_GOLD_MESSAGE = "Not enough Gold.";
     private static final @NotNull String NO_SUPPLY_MESSAGE = "Not enough Supply.";
+
     /**
      * The largest share of the world view that the void beside the map may take: the centre of the view stays over the map.
      */
@@ -97,19 +101,23 @@ final class DemoGameScreenTest {
      * The smallest side of a command button in logical units, at which its icon still reads.
      */
     private static final float SMALLEST_COMMAND_BUTTON = 24;
+
     private static final int OUTLINE_LENGTH = 8;
     private static final int COORDINATES_PER_CORNER = 2;
     private static final float ASPECT_TOLERANCE = 0.01f;
+
     /**
      * How far from the town hall the free building site and the rally point lie on each axis, in world units.
      */
     private static final int SITE_DISTANCE = 128;
+
     /**
      * How far from a worker the selection test looks for a gold mine, in world pixels, and how many updates it waits at most for the worker
      * to carry gold.
      */
     private static final int MINE_RANGE = 4096;
     private static final int GATHER_UPDATES = 2000;
+
     /**
      * The offset into a command button from its top left pixel.
      */
@@ -124,6 +132,7 @@ final class DemoGameScreenTest {
 
         setup.getController().get(GameSetupScene.FACTION_ID, ComboBox.class).setSelection(factionIndex);
         setup.getController().get(GameSetupScene.OPPONENT_FACTION_ID, ComboBox.class).setSelection(1 - factionIndex);
+
         scenario.press(Key.ENTER);
         scenario.runFrame();
         scenario.runFrame();
@@ -151,8 +160,7 @@ final class DemoGameScreenTest {
         return findUnits(game, view, owner, UnitTag.RESOURCE_DEPOT).getFirst();
     }
 
-    private static @NotNull List<@NotNull Unit> findUnits(@NotNull Game game, @NotNull GameView view, @NotNull Player owner,
-                                                          @NotNull UnitTag tag) {
+    private static @NotNull List<@NotNull Unit> findUnits(@NotNull Game game, @NotNull GameView view, @NotNull Player owner, @NotNull UnitTag tag) {
         List<Unit> found = new ArrayList<>();
 
         for (Unit unit : view.getUnits()) {
@@ -422,7 +430,8 @@ final class DemoGameScreenTest {
             Assertions.assertEquals(mapAspect, engineMinimap.getMapAreaWidth() / engineMinimap.getMapAreaHeight(), ASPECT_TOLERANCE,
                                     "the minimap shows the diamond at the map's aspect");
             Assertions.assertTrue(engineMinimap.getMapAreaWidth() >= engineMinimap.getWidth() - 1 ||
-                                  engineMinimap.getMapAreaHeight() >= engineMinimap.getHeight() - 1, "the map fills its well along one side");
+                                  engineMinimap.getMapAreaHeight() >= engineMinimap.getHeight() - 1,
+                                  "the map fills its well along one side");
             Assertions.assertTrue(minimap.getWidth() > minimap.getHeight(), "the well is wider than high for the isometric map");
             Assertions.assertNotNull(queue.findShownUnit(), "the queue panel shows the town hall's queue");
 
@@ -461,9 +470,9 @@ final class DemoGameScreenTest {
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
             CommandButton build = DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().stream()
-                                              .filter(button -> button.getAction() instanceof ConstructAction)
-                                              .findFirst()
-                                              .orElseThrow();
+                                               .filter(button -> button.getAction() instanceof ConstructAction)
+                                               .findFirst()
+                                               .orElseThrow();
             float[] point = findButtonPoint(DemoHudAssert.assertCommandCard(engineScreen.getHud()), build);
             Key hotkey = findKey(build.getHotkey());
 
@@ -519,10 +528,10 @@ final class DemoGameScreenTest {
 
     @ParameterizedTest
     @CsvSource({"1280, 720, 2.0, 1", "1920, 1080, 1.0, 1", "1920, 1080, 2.0, 0", "2560, 1440, 1.0, 0"})
-    void demo_game_screen_shows_a_queue_that_waits_for_supply_and_no_queue_region_without_a_queue(int width, int height, float scale,
-                                                                                                  int factionIndex, @TempDir @NotNull Path storage) throws IOException,
-                                                                                                                                                           ManifestException,
-                                                                                                                                                           ModException {
+    void demo_game_screen_shows_a_queue_that_waits_for_supply_and_no_queue_region_without_a_queue(int width, int height, float scale, int factionIndex,
+                                                                                                  @TempDir @NotNull Path storage) throws IOException,
+                                                                                                                                         ManifestException,
+                                                                                                                                         ModException {
         try (DemoClientScenario scenario = new DemoClientScenario(storage, width, height)) {
             CapacityKind supply = scenario.getMenu().getDemo().getContent().getSupply();
 
@@ -546,6 +555,7 @@ final class DemoGameScreenTest {
             Widget card = DemoHudAssert.assertCommandCard(engineScreen.getHud());
 
             Assertions.assertNotNull(workerType);
+
             DemoHudAssert.assertOrderedSelection(engineScreen).select(worker);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runFrame();
@@ -564,6 +574,7 @@ final class DemoGameScreenTest {
             Key train = findKey(DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().getFirst().getHotkey());
 
             Assertions.assertNotNull(train, "the town hall's first button trains a unit");
+
             scenario.press(train);
             scenario.runUpdate(UPDATE_MILLISECONDS);
             scenario.runUpdate(UPDATE_MILLISECONDS);
@@ -582,11 +593,13 @@ final class DemoGameScreenTest {
             float[] trainPoint = findButtonPoint(DemoHudAssert.assertCommandCard(engineScreen.getHud()), trainButton);
 
             Assertions.assertNull(trainButton.getAction().findRefusal(engineScreen.getIssuer()), "the train button stays enabled at the cap");
+
             ActionVerdict warning = trainButton.getAction().findWarning(engineScreen.getIssuer());
 
             Assertions.assertNotNull(warning, "the train button's tooltip warns that a further unit waits for supply too");
             Assertions.assertSame(ActionVerdict.Reason.MISSING_CAPACITY, warning.getReason());
             Assertions.assertSame(supply, warning.getCapacityKind());
+
             scenario.getClient().handleInput(InputEvent.createPointerMoved(trainPoint[0] * scale, trainPoint[1] * scale));
             scenario.runFrame();
         }
@@ -594,12 +607,11 @@ final class DemoGameScreenTest {
 
     @ParameterizedTest
     @CsvSource({"1280, 720, 1.0, 0", "1920, 1080, 2.0, 1"})
-    void demo_game_screen_shows_the_ghost_of_a_waiting_building_and_the_rally_point_of_a_producer(int width, int height, float scale,
-                                                                                                  int factionIndex, @TempDir @NotNull Path storage) throws IOException,
-                                                                                                                                                           ManifestException,
-                                                                                                                                                           ModException {
+    void demo_game_screen_shows_the_ghost_of_a_waiting_building_and_the_rally_point_of_a_producer(int width, int height, float scale, int factionIndex,
+                                                                                                  @TempDir @NotNull Path storage) throws IOException,
+                                                                                                                                         ManifestException,
+                                                                                                                                         ModException {
         try (DemoClientScenario scenario = new DemoClientScenario(storage, width, height)) {
-
             scenario.getClient().setDisplayScale(DisplayScale.of(scale, 1));
             startGame(scenario, factionIndex);
 
@@ -622,12 +634,13 @@ final class DemoGameScreenTest {
             scenario.runUpdate(UPDATE_MILLISECONDS);
 
             CommandButton build = DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons().stream()
-                                              .filter(button -> button.getAction() instanceof ConstructAction)
-                                              .findFirst()
-                                              .orElseThrow();
+                                               .filter(button -> button.getAction() instanceof ConstructAction)
+                                               .findFirst()
+                                               .orElseThrow();
             Key hotkey = findKey(build.getHotkey());
 
             Assertions.assertNotNull(hotkey, "the build button has a hotkey");
+
             scenario.press(hotkey);
 
             float[] blocked = toFramePixels(engineScreen, hallView.getX(), hallView.getY(), scale);
@@ -655,7 +668,8 @@ final class DemoGameScreenTest {
 
             List<CommandButton> hallButtons = DemoHudAssert.assertCommandCard(engineScreen.getHud()).getButtons();
 
-            Assertions.assertTrue(hallButtons.stream().anyMatch(button -> button.getAction() instanceof RallyAction), "the town hall's card has a rally button");
+            Assertions.assertTrue(hallButtons.stream().anyMatch(button -> button.getAction() instanceof RallyAction),
+                                  "the town hall's card has a rally button");
 
             // Right of the town hall on the screen, towards the gold mines.
             float[] rally = toFramePixels(engineScreen, hallView.getX() + SITE_DISTANCE, hallView.getY() - SITE_DISTANCE, scale);
@@ -689,6 +703,7 @@ final class DemoGameScreenTest {
             OrderType gather = gameScene.getDemo().getContent().getOrders().getGather();
 
             Assertions.assertNotNull(mine);
+
             game.getSystem(OrderSystem.KEY).assignOrder(worker, gather, OrderTarget.of(mine.getPositionX(), mine.getPositionY(), mine));
             DemoHudAssert.assertOrderedSelection(screen.getScreen()).select(worker);
 
@@ -743,6 +758,7 @@ final class DemoGameScreenTest {
             Unit victim = findUnits(game, view, computer, UnitTag.WORKER).getFirst();
 
             Assertions.assertNotNull(fighter);
+
             game.getSystem(CombatSystem.KEY).dealDamage(victim, game.getSystem(CombatSystem.KEY).getHitPoints(victim), fighter);
             DemoHudAssert.assertOrderedSelection(screen.getScreen()).select(fighter);
             scenario.runUpdate(UPDATE_MILLISECONDS);

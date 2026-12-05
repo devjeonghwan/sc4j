@@ -18,6 +18,44 @@ import java.nio.charset.StandardCharsets;
 final class AuthenticatedDatagramLinkTest {
     private static final int RECEIVE_OFFSET = 3;
 
+    /**
+     * Holds back the first datagram it is given instead of sending it, so that a test can send it changed.
+     */
+    private static final class CapturingLink implements DatagramLink<InetSocketAddress> {
+        private final @NotNull DatagramLink<InetSocketAddress> link;
+        private final @NotNull ByteBuffer copy;
+
+        private CapturingLink(@NotNull DatagramLink<InetSocketAddress> link, @NotNull ByteBuffer copy) {
+            this.link = link;
+            this.copy = copy;
+        }
+
+        @Override
+        public int getMaximumDatagramLength() {
+            return this.link.getMaximumDatagramLength();
+        }
+
+
+        @Override
+        public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+            if (this.copy.position() == 0) {
+                this.copy.put(datagram);
+            } else {
+                this.link.send(datagram, target);
+            }
+        }
+
+        @Override
+        public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+            return this.link.receive(buffer);
+        }
+
+        @Override
+        public void close() throws IOException {
+            this.link.close();
+        }
+    }
+
     private static void send(@NotNull DatagramLink<InetSocketAddress> link, @NotNull String text, @NotNull InetSocketAddress target) throws IOException {
         link.send(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)), target);
     }
@@ -92,42 +130,5 @@ final class AuthenticatedDatagramLinkTest {
 
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new AuthenticatedDatagramLink<>(network.open(), new byte[AuthenticatedDatagramLink.KEY_LENGTH - 1]));
-    }
-
-    /**
-     * Holds back the first datagram it is given instead of sending it, so that a test can send it changed.
-     */
-    private static final class CapturingLink implements DatagramLink<InetSocketAddress> {
-        private final @NotNull DatagramLink<InetSocketAddress> link;
-        private final @NotNull ByteBuffer copy;
-
-        private CapturingLink(@NotNull DatagramLink<InetSocketAddress> link, @NotNull ByteBuffer copy) {
-            this.link = link;
-            this.copy = copy;
-        }
-
-        @Override
-        public int getMaximumDatagramLength() {
-            return this.link.getMaximumDatagramLength();
-        }
-
-        @Override
-        public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
-            if (this.copy.position() == 0) {
-                this.copy.put(datagram);
-            } else {
-                this.link.send(datagram, target);
-            }
-        }
-
-        @Override
-        public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
-            return this.link.receive(buffer);
-        }
-
-        @Override
-        public void close() throws IOException {
-            this.link.close();
-        }
     }
 }

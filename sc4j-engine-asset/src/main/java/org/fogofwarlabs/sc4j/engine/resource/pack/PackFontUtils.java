@@ -109,8 +109,9 @@ final class PackFontUtils {
         }
 
         for (int cell = 0; cell < characters.length; cell++) {
-            glyphs.add(createGlyph(colors, image.getWidth(), characters[cell], cell % columns * cellWidth, cell / columns * cellHeight, cellWidth,
-                                   cellHeight, spacing, spaceAdvance));
+            glyphs.add(createGlyph(colors, image.getWidth(), characters[cell],
+                                   cell % columns * cellWidth, cell / columns * cellHeight, cellWidth, cellHeight,
+                                   spacing, spaceAdvance));
         }
 
         glyphs.sort(Comparator.comparingInt(FontGlyph::getCodePoint));
@@ -125,8 +126,9 @@ final class PackFontUtils {
         return new FontFace(lineHeight, image.getWidth(), PixelLayer.ofAlpha(coverage), glyphs);
     }
 
-    private static @NotNull FontGlyph createGlyph(int @NotNull [] colors, int imageWidth, int codePoint, int cellX, int cellY, int cellWidth,
-                                                  int cellHeight, int spacing, int spaceAdvance) {
+    private static @NotNull FontGlyph createGlyph(int @NotNull [] colors, int imageWidth, int codePoint,
+                                                  int cellX, int cellY, int cellWidth, int cellHeight,
+                                                  int spacing, int spaceAdvance) {
         int left = cellWidth;
         int top = cellHeight;
         int right = -1;

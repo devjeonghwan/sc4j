@@ -38,8 +38,10 @@ public final class TeamColorTextures implements AutoCloseable {
     private static final int RGB_MASK = 0xFFFFFF;
     private static final int OPAQUE_ALPHA = 0xFF000000;
     private static final int HALF = 2;
+
     private static final int PICTURE_FRAME = 0;
     private static final int PICTURE_FRAME_COUNT = 1;
+
     /**
      * The team colours a frame holds composed textures for before its tables grow.
      */
@@ -144,7 +146,8 @@ public final class TeamColorTextures implements AutoCloseable {
      * @param teamColor the team colour, packed {@code 0xRRGGBB}
      * @return the composed pixels, packed {@code 0xAARRGGBB}
      */
-    public static int @NotNull [] compose(@NotNull PixelLayer color, @Nullable PixelLayer mask, @Nullable PixelLayer shadow, int offset, int length,
+    public static int @NotNull [] compose(@NotNull PixelLayer color, @Nullable PixelLayer mask, @Nullable PixelLayer shadow,
+                                          int offset, int length,
                                           int teamColor) {
         int[] pixels = new int[length];
 
@@ -245,8 +248,9 @@ public final class TeamColorTextures implements AutoCloseable {
         FrameTextures frame = this.findFrame(sheet, sheet.getFrameCount(), frameIndex);
         SpriteFrame spriteFrame = sheet.getFrame(frameIndex);
 
-        return this.getComposedTexture(frame, sheet.getColor(), mask, sheet.getShadow(), spriteFrame.getPixelOffset(), spriteFrame.getWidth(),
-                                       spriteFrame.getHeight(), mask != null ? teamColor & RGB_MASK : NO_TEAM_COLOR);
+        return this.getComposedTexture(frame, sheet.getColor(), mask, sheet.getShadow(),
+                                       spriteFrame.getPixelOffset(), spriteFrame.getWidth(), spriteFrame.getHeight(),
+                                       mask != null ? teamColor & RGB_MASK : NO_TEAM_COLOR);
     }
 
     private @NotNull Texture getComposedTexture(@NotNull FrameTextures frame,
@@ -361,10 +365,11 @@ public final class TeamColorTextures implements AutoCloseable {
         FrameTextures frame = this.findFrame(sheet, sheet.getFrameCount(), frameIndex);
         SpriteFrame spriteFrame = sheet.getFrame(frameIndex);
         int offset = spriteFrame.getPixelOffset();
-        Texture texture = this.getComposedTexture(frame, sheet.getColor(), mask, sheet.getShadow(), offset, spriteFrame.getWidth(),
-                                                  spriteFrame.getHeight(), NO_TEAM_COLOR);
-        Texture maskTexture = this.getMaskTexture(frame, sheet.getColor(), mask, sheet.getShadow(), offset, spriteFrame.getWidth(),
-                                                  spriteFrame.getHeight());
+        Texture texture = this.getComposedTexture(frame, sheet.getColor(), mask, sheet.getShadow(),
+                                                  offset, spriteFrame.getWidth(), spriteFrame.getHeight(),
+                                                  NO_TEAM_COLOR);
+        Texture maskTexture = this.getMaskTexture(frame, sheet.getColor(), mask, sheet.getShadow(),
+                                                  offset, spriteFrame.getWidth(), spriteFrame.getHeight());
 
         this.canvas.drawTexture(texture, maskTexture, teamColor & RGB_MASK, x, y, width, height, 0, 0, 1, 1, color);
     }

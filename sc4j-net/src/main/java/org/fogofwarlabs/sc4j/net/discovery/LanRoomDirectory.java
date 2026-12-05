@@ -60,6 +60,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
     public static final @NotNull String LOOPBACK = "127.0.0.1";
 
     private static final @NotNull Logger LOGGER = Logger.of(LanRoomDirectory.class);
+
     private static final int HEADER_LENGTH = 4;
     private static final int QUERY_TYPE = 1;
     private static final int ROOM_TYPE = 2;
@@ -70,42 +71,6 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
      * The number of the one room a host of a local network publishes.
      */
     private static final long ROOM_NUMBER = 0L;
-
-    /**
-     * Finds the query targets of a local network: the loopback address and the broadcast address of every IPv4 interface that is up, at a port.
-     *
-     * @param port the port of the hosts' networks
-     * @return the targets, the loopback address first
-     */
-    public static @NotNull List<@NotNull InetSocketAddress> findBroadcastTargets(int port) {
-        Set<InetSocketAddress> targets = new LinkedHashSet<>();
-
-        targets.add(new InetSocketAddress(LOOPBACK, port));
-
-        try {
-            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-
-            while (interfaces != null && interfaces.hasMoreElements()) {
-                NetworkInterface networkInterface = interfaces.nextElement();
-
-                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
-                    continue;
-                }
-
-                for (InterfaceAddress address : networkInterface.getInterfaceAddresses()) {
-                    InetAddress broadcast = address.getBroadcast();
-
-                    if (broadcast instanceof Inet4Address) {
-                        targets.add(new InetSocketAddress(broadcast, port));
-                    }
-                }
-            }
-        } catch (SocketException exception) {
-            LOGGER.warning("ROOMS: the network interfaces cannot be listed: {0}", exception.getMessage());
-        }
-
-        return List.copyOf(targets);
-    }
 
     /**
      * Holds the room a directory publishes, which it answers the queries with.
@@ -137,7 +102,8 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
 
 
         /**
-         * Replaces the room's description, for example its member count; the privacy stays the room's.
+         * Replaces the room's description, for example its member count; the privacy stays the room's. The directory answers the queries with
+         * the new description from its next poll on.
          *
          * @param description the new description
          * @throws IllegalStateException if the room was withdrawn
@@ -223,6 +189,42 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         private static void remove(@NotNull List<@NotNull FoundRoom<InetSocketAddress>> rooms, @NotNull InetSocketAddress host) {
             rooms.removeIf(room -> room.getHost().equals(host));
         }
+    }
+
+    /**
+     * Finds the query targets of a local network: the loopback address and the broadcast address of every IPv4 interface that is up, at a port.
+     *
+     * @param port the port of the hosts' networks
+     * @return the targets, the loopback address first
+     */
+    public static @NotNull List<@NotNull InetSocketAddress> findBroadcastTargets(int port) {
+        Set<InetSocketAddress> targets = new LinkedHashSet<>();
+
+        targets.add(new InetSocketAddress(LOOPBACK, port));
+
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                NetworkInterface networkInterface = interfaces.nextElement();
+
+                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
+                    continue;
+                }
+
+                for (InterfaceAddress address : networkInterface.getInterfaceAddresses()) {
+                    InetAddress broadcast = address.getBroadcast();
+
+                    if (broadcast instanceof Inet4Address) {
+                        targets.add(new InetSocketAddress(broadcast, port));
+                    }
+                }
+            }
+        } catch (SocketException exception) {
+            LOGGER.warning("ROOMS: the network interfaces cannot be listed: {0}", exception.getMessage());
+        }
+
+        return List.copyOf(targets);
     }
 
 
@@ -370,7 +372,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
             if (nowMillis >= search.endMillis) {
                 search.complete = true;
             } else if (nowMillis >= search.queryMillis) {
-                search.queried    |= this.sendQueries();
+                search.queried |= this.sendQueries();
                 search.queryMillis = nowMillis + QUERY_INTERVAL_MILLIS;
             }
         }
@@ -475,12 +477,15 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
                 return null;
             }
 
-            RoomDescription description = new RoomDescription(roomName, hostName, mapName, memberCount, capacity, (flags & STARTED_FLAG) != 0,
-                                                               (flags & PRIVATE_FLAG) != 0, modData);
+            RoomDescription description = new RoomDescription(roomName, hostName, mapName,
+                                                              memberCount, capacity,
+                                                              (flags & STARTED_FLAG) != 0, (flags & PRIVATE_FLAG) != 0,
+                                                              modData);
             SessionIdentityMismatch mismatch = announced.findMismatch(this.identity);
 
-            return new FoundRoom<>(source, ROOM_NUMBER, description, announced, null, mismatch == null ? null : JoinRefusal.of(mismatch),
-                                   LatencyEstimate.UNKNOWN);
+            return new FoundRoom<>(source, ROOM_NUMBER, description,
+                                   announced, null,
+                                   mismatch == null ? null : JoinRefusal.of(mismatch), LatencyEstimate.UNKNOWN);
         } catch (IOException | IllegalArgumentException exception) {
             return null;
         }

@@ -19,6 +19,7 @@ public final class SocketAddressCodec implements AddressCodec<InetSocketAddress>
      * The shared instance.
      */
     public static final @NotNull SocketAddressCodec INSTANCE = new SocketAddressCodec();
+
     /**
      * The bytes of an IPv4 address.
      */

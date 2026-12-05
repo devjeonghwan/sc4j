@@ -32,8 +32,10 @@ final class SessionPartsTest {
     private static final int HASH_INTERVAL = 4;
     private static final int HASH_CAPACITY = 4;
     private static final long HASH = 0x0123_4567_89AB_CDEFL;
+
     private static final int TICKS_PER_TURN = 2;
     private static final int LATENCY_TURNS = 3;
+
     private static final int DEPARTURE_TICK = 9;
     private static final int LEAVE_REASON = 7;
 
@@ -49,8 +51,7 @@ final class SessionPartsTest {
         this.remote   = new LockstepPeer(2);
         this.observer = new LockstepPeer(5);
         this.player   = new Player(1);
-        this.roster   = SessionRoster.of(List.of(this.local, this.remote, this.observer), Arrays.asList(this.player, this.player, null),
-                                         this.local);
+        this.roster   = SessionRoster.of(List.of(this.local, this.remote, this.observer), Arrays.asList(this.player, this.player, null), this.local);
         this.commands = new CommandRegistry<>(1);
 
         this.commands.freeze();

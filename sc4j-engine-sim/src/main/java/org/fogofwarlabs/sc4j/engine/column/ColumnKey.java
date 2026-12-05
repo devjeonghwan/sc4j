@@ -159,8 +159,7 @@ public final class ColumnKey<C extends Column> {
     }
 
     /**
-     * @return {@code true} if the column holds this machine's own values, which a pool leaves out of its state hash and its state snapshot
-     *         ({@link #toLocal()}), {@code false} if the machines share them
+     * @return {@code true} if the column holds this machine's own values, which a pool leaves out of its state hash and its state snapshot ({@link #toLocal()}), {@code false} if the machines share them
      */
     public boolean isLocal() {
         return this.local;

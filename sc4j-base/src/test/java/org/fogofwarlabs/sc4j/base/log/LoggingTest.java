@@ -25,7 +25,11 @@ final class LoggingTest {
     private static final @NotNull String WARNING_LINE_PATTERN = "\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3} " +
                                                                 "WARN  \\[.+] LoggingTest - shown text and \\[1, 2]";
 
-    private final @NotNull List<@NotNull LogSink> attached = new ArrayList<>();
+    private final @NotNull List<@NotNull LogSink> attached;
+
+    LoggingTest() {
+        this.attached = new ArrayList<>();
+    }
 
     @Test
     void logging_drops_messages_below_threshold_and_formats_arguments(@TempDir @NotNull Path directory) throws IOException {

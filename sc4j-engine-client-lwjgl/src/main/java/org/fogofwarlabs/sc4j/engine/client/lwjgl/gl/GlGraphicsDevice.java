@@ -48,10 +48,12 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * The components of the largest viewport size query: width and height.
      */
     private static final int VIEWPORT_DIMENSIONS = 2;
+
     /**
      * The bytes of the staging memory before its first growth.
      */
     private static final int INITIAL_STAGING_BYTES = 1 << 16;
+
     /**
      * The GLSL core versions from the first one of OpenGL 3.3, each compiled by contexts of its OpenGL version and later.
      */
@@ -147,7 +149,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * @return the target of the window's default framebuffer
+     * @return the target of the window's default framebuffer, sized like the window's framebuffer
      */
     @Override
     public @NotNull GlRenderTarget getWindowTarget() {
@@ -187,7 +189,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * @param height   the height in texels
      * @param format   the texel format
      * @param sampling the sampling
-     * @return the created texture, closed by the caller
+     * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or above the device's limit, or the device does not take the format
      */
     @Override
@@ -209,8 +211,8 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
      */
     @Override
-    public @NotNull TextureArray createTextureArray(int width, int height, int layerCount, @NotNull TextureFormat format,
-                                                    @NotNull TextureSampling sampling) {
+    public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
+                                                    @NotNull TextureFormat format, @NotNull TextureSampling sampling) {
         this.requireTexture(width, height, format);
 
         if (layerCount <= 0) {
@@ -224,7 +226,8 @@ public final class GlGraphicsDevice implements GraphicsDevice {
         GraphicsCapabilities limits = this.getCapabilities();
 
         if (width <= 0 || height <= 0 || width > limits.getMaximumTextureSize() || height > limits.getMaximumTextureSize()) {
-            throw Exceptions.newIllegalArgumentException("A texture of {0} by {1} is outside 1 to {2}.", width, height, limits.getMaximumTextureSize());
+            throw Exceptions.newIllegalArgumentException("A texture of {0} by {1} is outside 1 to {2}.", width, height,
+                                                         limits.getMaximumTextureSize());
         }
 
         if (!limits.isSupported(format)) {

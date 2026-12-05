@@ -55,9 +55,11 @@ final class DemoRollbackTest {
     private static final int ORDER_TICK = 120;
     private static final int TICK_COUNT = 600;
     private static final int COMMAND_COUNT = 2;
+
     private static final long WAIT_SECONDS = 120L;
     private static final long LINK_MILLIS = 60_000L;
     private static final long LINK_STEP_MILLIS = 100L;
+
     private static final long LATENCY_MILLIS = 15L;
     private static final long JITTER_MILLIS = 30L;
     private static final int LOSS_PERCENT = 5;
@@ -159,8 +161,8 @@ final class DemoRollbackTest {
         Assertions.assertTrue(condition.getAsBoolean(), "the machines did not get there in time");
     }
 
-    private static void assertSameGame(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format, @NotNull Machine first,
-                                       @NotNull Machine second) throws IOException {
+    private static void assertSameGame(@NotNull DemoGameScenario scenario, @NotNull EngineReplayFormat format,
+                                       @NotNull Machine first, @NotNull Machine second) throws IOException {
         byte[] firstReplay = first.recording.write();
         EngineReplay replay = format.read(firstReplay);
         List<Long> playedBack = scenario.playBack(format.readPlayback(firstReplay)).getTickHashes();
@@ -203,12 +205,12 @@ final class DemoRollbackTest {
 
                     return local != null && local.getMapState() == LobbyMapState.PRESENT;
                 }, poll);
+
                 joiner.getLobby().request(RoomChange.ready(true));
                 host.getLobby().request(RoomChange.ready(true));
                 waitUntil(host::isReadyToStart, poll);
 
-                NetworkGameStart<InetSocketAddress> hostStart = host.start(ControllerKind.COMPUTER, SEED);
-
+                host.start(ControllerKind.COMPUTER, SEED);
                 waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
                 NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
@@ -251,8 +253,8 @@ final class DemoRollbackTest {
             BeaconLinkClient hostClient = openLinkClient(link, node, NatType.PORT_RESTRICTED, identity);
             BeaconLinkClient joinerClient = openLinkClient(link, node, NatType.ADDRESS_RESTRICTED, identity);
             DemoLobby<LinkParticipant> host = DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                             DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format,
-                                                             lobbyClock);
+                                                             DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "",
+                                                             format, lobbyClock);
             DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games, "joiner", "",
                                                                format, lobbyClock);
             ClientScenario.PollAction pollRooms = () -> {
@@ -267,13 +269,15 @@ final class DemoRollbackTest {
 
                 return local != null && local.getMapState() == LobbyMapState.PRESENT;
             }, LINK_MILLIS, LINK_STEP_MILLIS, "the joiner has the map");
+
             host.getLobby().request(RoomChange.ready(true));
             joiner.getLobby().request(RoomChange.ready(true));
             link.advanceUntil(host::isReadyToStart, LINK_MILLIS, LINK_STEP_MILLIS, "every member is ready and connected");
 
-            NetworkGameStart<LinkParticipant> hostStart = host.start(ControllerKind.COMPUTER, SEED);
+            host.start(ControllerKind.COMPUTER, SEED);
+            link.advanceUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED,
+                              LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches the joiner");
 
-            link.advanceUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, LINK_MILLIS, LINK_STEP_MILLIS, "the start reaches the joiner");
             link.removePollAction(pollRooms);
 
             NetworkGameStart<LinkParticipant> joinerStart = joiner.getLobby().getStart();
@@ -319,7 +323,8 @@ final class DemoRollbackTest {
      */
     private static @NotNull BeaconLinkClient openLinkClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
                                                             @NotNull ModIdentity identity) throws IOException {
-        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
+        BeaconLinkClient client = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
+                                                  link.openNat(type).openEndpoint());
 
         link.await(() -> client.getObservedAddress() != null, "the client registers");
 

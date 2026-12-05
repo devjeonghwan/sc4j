@@ -40,12 +40,11 @@ public final class FoundRoom<A> {
      * @param host        the host's address
      * @param number      the room number the host chose
      * @param description the room's description
-     * @param joinRefusal the refusal the host gives this machine (its session identity differs from the room's), or {@code null} if this
-     *                    machine can join
+     * @param joinRefusal the refusal the host gives this machine (its session identity differs from the room's), or {@code null} if this machine can join
      * @param latency     the estimated round trip time to the host
      */
-    public FoundRoom(@NotNull A host, long number, @NotNull RoomDescription description, @Nullable JoinRefusal joinRefusal,
-                     @NotNull LatencyEstimate latency) {
+    public FoundRoom(@NotNull A host, long number, @NotNull RoomDescription description,
+                     @Nullable JoinRefusal joinRefusal, @NotNull LatencyEstimate latency) {
         this(host, number, description, null, null, joinRefusal, latency);
     }
 
@@ -57,8 +56,7 @@ public final class FoundRoom<A> {
      * @param description the room's description
      * @param identity    the session identity the room runs, or {@code null} if the network does not name it
      * @param joinKey     the key a joiner proves the private room's password with, copied, or {@code null}
-     * @param joinRefusal the refusal the host gives this machine (its session identity differs from the room's), or {@code null} if this
-     *                    machine can join
+     * @param joinRefusal the refusal the host gives this machine (its session identity differs from the room's), or {@code null} if this machine can join
      * @param latency     the estimated round trip time to the host
      */
     public FoundRoom(@NotNull A host, long number, @NotNull RoomDescription description,
@@ -116,8 +114,7 @@ public final class FoundRoom<A> {
     }
 
     /**
-     * @return the refusal the room's host gives this machine, because the room runs another version or content of the mod, or {@code null} if
-     *         this machine can join the room
+     * @return the refusal the room's host gives this machine, because the room runs another version or content of the mod, or {@code null} if this machine can join the room
      */
     public @Nullable JoinRefusal getJoinRefusal() {
         return this.joinRefusal;
@@ -131,8 +128,7 @@ public final class FoundRoom<A> {
     }
 
     /**
-     * @return {@code true} if this machine can join the room: it runs this machine's session identity, has a free place and its game has not
-     *         started, {@code false} otherwise
+     * @return {@code true} if this machine can join the room: it runs this machine's session identity, has a free place and its game has not started, {@code false} otherwise
      */
     public boolean isJoinable() {
         return this.joinRefusal == null && this.description.isOpen();

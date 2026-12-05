@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Identifies one game system by the type the other systems use. The engine and the mods declare each key once, as a
- * constant; keys compare by identity.
+ * Identifies one game system by the type the other systems use. The engine and the mods declare each key once, as a constant; keys compare
+ * by identity.
  * <p>
  * Each key holds a lookup position unique in the JVM, given in creation order, by which the systems of a game find a system with one array
  * read; it never enters state, hash or snapshot.

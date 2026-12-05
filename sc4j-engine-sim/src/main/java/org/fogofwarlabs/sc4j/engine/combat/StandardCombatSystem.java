@@ -38,21 +38,20 @@ import org.jetbrains.annotations.Nullable;
  * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL).build());
  *}
  * <p>
- * Hit points are a unit column of this system in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS}), as are the points of
- * the damage layers; the table
- * values are whole points. A unit is an enemy of another when its owner treats the other's owner as an enemy ({@link PlayerRelations#isEnemy}); a
- * unit without owner is nobody's enemy. A unit can attack only a target its owner detects by the game's visibility system
- * ({@link VisibilitySystem#isDetected}). A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS}) whose weapon filter
- * ({@link WeaponProperties#TARGETS}) and mount filter both select the target's type, by its movement layer ({@link UnitProperties#MOVEMENT_LAYER})
- * and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean distance between the bounds of the
- * two units ({@link Game#getUnitBounds()}, {@code 0} when they touch),
- * from the weapon's minimum range up to its maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its own cooldown in
- * the unit column of the ready ticks; a mount fires when its ready tick says it is ready, and is ready again after the weapon's cooldown after
- * the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition range
- * after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, found through the game's spatial index ({@link #findTarget}). The modifiers are the
- * content's rule set ({@link ContentRules}). A fired weapon with a projectile launches it with the game's projectile system ({@link #fireWeapon}).
- * The system is the targeting ({@link Targeting}) and the weapon role ({@link WeaponFire}) of the game's combat, each a part of its own beside
- * the health of the units (hit points, damage layers, damage and death); it pursues attack targets itself.
+ * Hit points are a unit column of this system in the engine's fixed-point format ({@link FixedPointUtils#FRACTION_BITS}), as are the points of the
+ * damage layers; the table values are whole points. A unit is an enemy of another when its owner treats the other's owner as an enemy
+ * ({@link PlayerRelations#isEnemy}); a unit without owner is nobody's enemy. A unit can attack only a target its owner detects by the game's
+ * visibility system ({@link VisibilitySystem#isDetected}). A unit attacks a target with the first mount of its type ({@link UnitProperties#WEAPONS})
+ * whose weapon filter ({@link WeaponProperties#TARGETS}) and mount filter both select the target's type, by its movement layer
+ * ({@link UnitProperties#MOVEMENT_LAYER}) and tags ({@link UnitProperties#TAGS}); a unit without type is never a target. The range is the Euclidean
+ * distance between the bounds of the two units ({@link Game#getUnitBounds()}, {@code 0} when they touch), from the weapon's minimum range up to its
+ * maximum range after the {@link Stat#WEAPON_RANGE} modifiers. Each mount of a unit has its own cooldown in the unit column of the ready ticks;
+ * a mount fires when its ready tick says it is ready, and is ready again after the weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN}
+ * modifiers, at least one tick. A unit acquires the nearest unit it can attack within its target acquisition range after the
+ * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, found through the game's spatial index ({@link #findTarget}). The modifiers are the content's
+ * rule set ({@link ContentRules}). A fired weapon with a projectile launches it with the game's projectile system ({@link #fireWeapon}). The system
+ * is the targeting ({@link Targeting}) and the weapon role ({@link WeaponFire}) of the game's combat, each a part of its own beside the health of
+ * the units (hit points, damage layers, damage and death); it pursues attack targets itself.
  * <p>
  * A weapon hit ({@link #dealWeaponDamage}): the damage is the weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor.
  * The damage layers of the hit unit's type ({@link ContentRules#getDamageLayers}) take their parts first, in chain order, each by its own rules
@@ -223,8 +222,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * system and the spatial index, and the weapons to the ready tick column, the miss hooks, the projectile system and the spatial index.
      *
      * @param game the game
-     * @throws IllegalArgumentException if the unit pool lacks a column of this system ({@link #declareColumns}), or a mount or a filter names a type
-     *                                  that is not registered
+     * @throws IllegalArgumentException if the unit pool lacks a column of {@link #declareColumns} or a mount or a filter names an unregistered type
      * @throws IllegalStateException    if the game has no visibility system, spatial index or projectile system
      */
     @Override
@@ -348,8 +346,8 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      * <p>
-     * The standard rule needs another living enemy unit the owner detects ({@link VisibilitySystem#isDetected}) and a mount of the unit whose
-     * filters select the target.
+     * The standard rule needs another living unit of an owner the owner detects ({@link VisibilitySystem#isDetected}) and a mount of the unit whose
+     * filters select the target and its owner's relation (an enemy unless a filter lists the relations).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -406,7 +404,8 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range.
+     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
+     * arrived without reaching the target or another system took the unit over.
      * <p>
      * The standard pursuit stops a unit that has the target in range ({@link MovementSystem#stop}) and makes it immovable
      * ({@link CollisionSystem#makeImmovable}), so that units pressing in from behind go around it instead of pushing it while it fights; otherwise
@@ -415,8 +414,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
-     * @return {@code true} if the pursuit goes on, {@code false} if it ended: the unit arrived without reaching the target, or another system took
-     *         the unit over
+     * @return {@code true} if the pursuit goes on, {@code false} if it ended
      * @throws IllegalStateException if the system is not attached
      */
     @Override

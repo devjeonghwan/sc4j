@@ -125,10 +125,12 @@ public final class JsonTriggerTypes {
         builder.addCondition("unit-count", fields -> new UnitCountCondition(fields.getUnitFilter(), fields.getComparison("comparison"),
                                                                             fields.getInt("amount", 0)));
         builder.addCondition("opponents-defeated", fields -> new OpponentsDefeatedCondition(fields.getPlayer("player")));
-        builder.addCondition("timer", fields -> new TimerCondition(readTimer(fields), fields.getComparison("comparison"), fields.getInt("amount", 0)));
+        builder.addCondition("timer", fields -> new TimerCondition(readTimer(fields), fields.getComparison("comparison"),
+                                                                   fields.getInt("amount", 0)));
         builder.addCondition("resource-amount", fields -> new ResourceAmountCondition(fields.getPlayer("player"),
                                                                                       fields.requireType(ResourceKind.KIND, "resourceKind"),
-                                                                                      fields.getComparison("comparison"), fields.getInt("amount", 0)));
+                                                                                      fields.getComparison("comparison"),
+                                                                                      fields.getInt("amount", 0)));
 
         builder.addAction("victory", fields -> new OutcomeAction(fields.getPlayer("player"), PlayerOutcome.VICTORY));
         builder.addAction("defeat", fields -> new OutcomeAction(fields.getPlayer("player"), PlayerOutcome.DEFEAT));
@@ -139,7 +141,8 @@ public final class JsonTriggerTypes {
         builder.addAction("repeat-trigger", fields -> RepeatTriggerAction.INSTANCE);
         builder.addAction("create-units", fields -> new CreateUnitsAction(fields.getPlayer("player"), fields.requireType(UnitType.KIND, "unitType"),
                                                                           fields.requireRegion("location"), fields.getInt("amount", 1)));
-        builder.addAction("remove-units", fields -> new RemoveUnitsAction(fields.getUnitFilter(), fields.getInt("amount", RemoveUnitsAction.ALL_UNITS)));
+        builder.addAction("remove-units", fields -> new RemoveUnitsAction(fields.getUnitFilter(),
+                                                                          fields.getInt("amount", RemoveUnitsAction.ALL_UNITS)));
         builder.addAction("give-units", fields -> new GiveUnitsAction(fields.getUnitFilter(), fields.getPlayer("targetPlayer"),
                                                                       fields.getInt("amount", RemoveUnitsAction.ALL_UNITS)));
         builder.addAction("move-location", fields -> new MoveRegionAction(fields.requireRegion("destination"), fields.getUnitFilter()));

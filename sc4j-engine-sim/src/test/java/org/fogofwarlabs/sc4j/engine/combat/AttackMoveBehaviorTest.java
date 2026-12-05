@@ -114,6 +114,7 @@ final class AttackMoveBehaviorTest {
         Unit far = this.createUnit(game, 1, this.peasant, 100 + ACQUISITION_RANGE - 10, 100);
 
         orders.assignOrder(unit, this.holdPosition, OrderTarget.ofPoint(0, 0));
+
         this.runTicks(game, 100);
 
         Assertions.assertEquals(100, unit.getPositionX());

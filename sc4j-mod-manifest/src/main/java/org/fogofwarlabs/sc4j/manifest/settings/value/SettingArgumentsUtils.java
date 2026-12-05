@@ -40,12 +40,14 @@ public final class SettingArgumentsUtils {
     /**
      * Parses command line arguments into the values of a schema, in the form of a settings value file; {@link SettingValues#resolve} then checks
      * and types them. The options have no aliases.
+     * <p>
+     * The arguments are invalid when an argument is no option of the schema, an option without a flag has no value, an option that is no list
+     * repeats, or an option has no command line form.
      *
      * @param schema    the schema of the options
      * @param arguments the arguments, each option followed by its value
      * @return the parsed values by setting key, in the order the arguments give them
-     * @throws SettingValuesException if an argument is no option of the schema, an option without a flag has no value, an option that is no
-     *                                list repeats, or an option has no command line form
+     * @throws SettingValuesException if the arguments are invalid
      */
     public static @NotNull Map<@NotNull String, @NotNull Object> parse(@NotNull SettingsSchema schema, @NotNull List<@NotNull String> arguments) throws SettingValuesException {
         return parse(schema, Map.of(), arguments);
@@ -54,14 +56,16 @@ public final class SettingArgumentsUtils {
     /**
      * Parses command line arguments into the values of a schema, in the form of a settings value file, where an alias stands for its option;
      * {@link SettingValues#resolve} then checks and types them.
+     * <p>
+     * The arguments are invalid when an argument is no option or alias of the schema, an option without a flag has no value, an option that is
+     * no list repeats, or an option has no command line form.
      *
      * @param schema    the schema of the options
      * @param aliases   the setting keys of the options by alias, such as {@code help} by {@code -h}
      * @param arguments the arguments, each option or alias followed by its value
      * @return the parsed values by setting key, in the order the arguments give them
      * @throws IllegalArgumentException if an alias is invalid ({@link #checkAliases})
-     * @throws SettingValuesException   if an argument is no option or alias of the schema, an option without a flag has no value, an option that
-     *                                  is no list repeats, or an option has no command line form
+     * @throws SettingValuesException   if the arguments are invalid
      */
     public static @NotNull Map<@NotNull String, @NotNull Object> parse(@NotNull SettingsSchema schema,
                                                                        @NotNull Map<@NotNull String, @NotNull String> aliases,
@@ -82,8 +86,8 @@ public final class SettingArgumentsUtils {
             index++;
 
             if (definition == null) {
-                problems.add(ProblemCode.VALUES_SYNTAX, ARGUMENTS_SUBJECT, "{0} is not one of the options {1}.", argument,
-                             schema.getDefinitions().stream().map(SettingDefinition::getName).toList());
+                problems.add(ProblemCode.VALUES_SYNTAX, ARGUMENTS_SUBJECT, "{0} is not one of the options {1}.",
+                             argument, schema.getDefinitions().stream().map(SettingDefinition::getName).toList());
 
                 continue;
             }
@@ -177,8 +181,7 @@ public final class SettingArgumentsUtils {
      *
      * @param schema  the schema of the options
      * @param aliases the setting keys of the options by alias
-     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option of the schema, or stands for no option of the
-     *                                  schema with a command line form
+     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option or stands for no option with a command line form
      */
     public static void checkAliases(@NotNull SettingsSchema schema, @NotNull Map<@NotNull String, @NotNull String> aliases) {
         for (Map.Entry<String, String> entry : aliases.entrySet()) {
@@ -191,8 +194,8 @@ public final class SettingArgumentsUtils {
             }
 
             if (definition == null || definition.getType() == SettingType.KEY_BINDINGS) {
-                throw Exceptions.newIllegalArgumentException("The alias {0} stands for no option with a command line form: {1}", alias,
-                                                             entry.getValue());
+                throw Exceptions.newIllegalArgumentException("The alias {0} stands for no option with a command line form: {1}",
+                                                             alias, entry.getValue());
             }
         }
     }

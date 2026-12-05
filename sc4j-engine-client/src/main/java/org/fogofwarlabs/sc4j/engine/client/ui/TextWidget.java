@@ -39,6 +39,7 @@ public abstract class TextWidget extends Widget {
 
     private @NotNull String text;
     private @NotNull TextAlignment textAlignment;
+
     private @Nullable Key hotkey;
     private boolean defaultWidget;
     private boolean cancelWidget;
@@ -51,6 +52,7 @@ public abstract class TextWidget extends Widget {
     protected TextWidget(@NotNull String text) {
         this.text          = text;
         this.textAlignment = TextAlignment.LEFT;
+
         this.hotkey        = null;
         this.defaultWidget = false;
         this.cancelWidget  = false;
@@ -172,8 +174,8 @@ public abstract class TextWidget extends Widget {
      * @param height the height of the area
      * @param color  the packed text colour
      */
-    public final void drawText(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull String text, float x, float y, float width, float height,
-                               int color) {
+    public final void drawText(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull String text,
+                               float x, float y, float width, float height, int color) {
         Font font = theme.get(FONT);
         float textWidth = font.measure(text);
         float left = switch (this.textAlignment) {

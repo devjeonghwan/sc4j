@@ -24,22 +24,6 @@ final class ModLoaderTest {
                                                     {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "0.1", "entry": "%s"}
                                                     """;
 
-    @Test
-    void load_should_create_the_entry_from_the_mod_jar(@TempDir @NotNull Path directory) throws IOException, ManifestException, ModException {
-        try (LoadedMod loaded = load(directory, ExampleMod.class.getName())) {
-            Assertions.assertEquals(ExampleMod.class.getName(), loaded.getMod().getClass().getName());
-            Assertions.assertSame(loaded.getClassLoader(), loaded.getMod().getClass().getClassLoader());
-        }
-    }
-
-    @Test
-    void load_should_reject_entries_that_are_not_usable_mods(@TempDir @NotNull Path directory) {
-        assertRejected(directory, NotAMod.class.getName(), "does not implement");
-        assertRejected(directory, ArgumentMod.class.getName(), "no public constructor without arguments");
-        assertRejected(directory, "org.fogofwarlabs.sc4j.testmod.MissingMod", "cannot be loaded");
-        assertRejected(directory, ModLoader.class.getName(), "is not in the mod jar");
-    }
-
     private static void assertRejected(@NotNull Path directory, @NotNull String entry, @NotNull String reason) {
         ModException exception = Assertions.assertThrows(ModException.class, () -> load(directory, entry).close());
 
@@ -54,5 +38,21 @@ final class ModLoaderTest {
         ModArchive archive = ModManifestReader.read(jar);
 
         return new ModLoader(ModLoaderTest.class.getClassLoader()).load(archive);
+    }
+
+    @Test
+    void load_should_create_the_entry_from_the_mod_jar(@TempDir @NotNull Path directory) throws IOException, ManifestException, ModException {
+        try (LoadedMod loaded = load(directory, ExampleMod.class.getName())) {
+            Assertions.assertEquals(ExampleMod.class.getName(), loaded.getMod().getClass().getName());
+            Assertions.assertSame(loaded.getClassLoader(), loaded.getMod().getClass().getClassLoader());
+        }
+    }
+
+    @Test
+    void load_should_reject_entries_that_are_not_usable_mods(@TempDir @NotNull Path directory) {
+        assertRejected(directory, NotAMod.class.getName(), "does not implement");
+        assertRejected(directory, ArgumentMod.class.getName(), "no public constructor without arguments");
+        assertRejected(directory, "org.fogofwarlabs.sc4j.testmod.MissingMod", "cannot be loaded");
+        assertRejected(directory, ModLoader.class.getName(), "is not in the mod jar");
     }
 }

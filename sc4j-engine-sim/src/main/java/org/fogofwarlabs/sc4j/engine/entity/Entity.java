@@ -27,9 +27,11 @@ public abstract class Entity implements StateHashContributor, SnapshotContributo
     }
 
     /**
-     * @return the entity index in its pool, from the pool's index base up to the base plus the capacity minus one
-     *         ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#getIndexBase()}); {@code 0} names no slot of a one-based pool and is the
-     *         index of its scratch entity ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * Returns the entity index in its pool, from the pool's index base ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#getIndexBase()})
+     * up to the base plus the capacity minus one. {@code 0} names no slot of a one-based pool and is the index of its scratch entity
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()}).
+     *
+     * @return the entity index in its pool
      */
     public final int getIndex() {
         return this.index;

@@ -65,16 +65,32 @@ public final class TransferKey {
         return this.bytes.length;
     }
 
+    /**
+     * Indicates whether some other object is "equal to" this one.
+     *
+     * @param other the reference object with which to compare
+     * @return {@code true} if the other object is a key with the same bytes, {@code false} otherwise
+     */
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof TransferKey key && Arrays.equals(this.bytes, key.bytes);
     }
 
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value of the key's bytes
+     */
     @Override
     public int hashCode() {
         return Arrays.hashCode(this.bytes);
     }
 
+    /**
+     * Returns a string representation of the object.
+     *
+     * @return the key's bytes as lowercase hexadecimal digits
+     */
     @Override
     public @NotNull String toString() {
         return HexFormat.of().formatHex(this.bytes);

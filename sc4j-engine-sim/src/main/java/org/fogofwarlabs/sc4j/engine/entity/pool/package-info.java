@@ -14,6 +14,7 @@
  * reference column ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn}), which the pool hashes, its allocator snapshots and which reads
  * a reference to a freed entity as {@code null}. A part of the game with arrays of its own sized by a pool's capacity follows the pool's growth
  * through a capacity listener ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}). A temporary stand-in entity that is no game
- * state stays outside every pool ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool}).
+ * state is the scratch slot of a pool that has one ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()}) and otherwise
+ * stays outside every pool.
  */
 package org.fogofwarlabs.sc4j.engine.entity.pool;

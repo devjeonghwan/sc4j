@@ -120,8 +120,7 @@ public enum SettingType {
     }
 
     /**
-     * @return {@code true} if a manifest may declare a setting of the type and the launcher shows it, {@code false} if only a schema built in
-     *         code holds it
+     * @return {@code true} if a manifest may declare a setting of the type and the launcher shows it, {@code false} if only code may declare it
      */
     public boolean isManifestType() {
         return this.manifestType;

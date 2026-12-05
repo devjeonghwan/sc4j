@@ -13,9 +13,8 @@ import java.net.MalformedURLException;
 import java.util.List;
 
 /**
- * Creates a mod from its jar: a {@link ModClassLoader} for the jar, then an instance of the manifest's {@code entry} class
- * through its public constructor without arguments. Every failure becomes a {@link ModException} that names the jar and
- * the reason.
+ * Creates a mod from its jar: a {@link ModClassLoader} for the jar, then an instance of the manifest's {@code entry} class through its public
+ * constructor without arguments. Every failure becomes a {@link ModException} that names the jar and the reason.
  */
 final class ModLoader {
     private final @NotNull ClassLoader parent;

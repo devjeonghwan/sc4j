@@ -123,8 +123,10 @@ final class EngineReplayFormatTest {
         SessionIdentity newer = ReplayGameScenario.createIdentity("1.0.1", 1);
         SessionIdentity changed = ReplayGameScenario.createIdentity("1.0.0", 2);
 
-        SessionIdentityException version = Assertions.assertThrows(SessionIdentityException.class, () -> this.scenario.createFormat(newer).read(contents));
-        SessionIdentityException content = Assertions.assertThrows(SessionIdentityException.class, () -> this.scenario.createFormat(changed).read(contents));
+        SessionIdentityException version = Assertions.assertThrows(SessionIdentityException.class,
+                                                                   () -> this.scenario.createFormat(newer).read(contents));
+        SessionIdentityException content = Assertions.assertThrows(SessionIdentityException.class,
+                                                                   () -> this.scenario.createFormat(changed).read(contents));
 
         Assertions.assertEquals(SessionIdentityMismatch.MOD_VERSION, version.getMismatch());
         Assertions.assertEquals(this.format.getIdentity(), version.getRecordedIdentity());

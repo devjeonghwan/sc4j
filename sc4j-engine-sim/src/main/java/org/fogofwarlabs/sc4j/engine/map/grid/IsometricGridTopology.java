@@ -20,6 +20,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class IsometricGridTopology implements GridTopology {
     private static final int HALF_DIVISOR = 2;
+
     private static final int CORNER_COUNT = 4;
     private static final int TOP_CORNER = 0;
     private static final int RIGHT_CORNER = 1;
@@ -49,10 +50,12 @@ public final class IsometricGridTopology implements GridTopology {
      * @throws IllegalArgumentException if a value is not positive or a cell side is odd
      */
     public IsometricGridTopology(int cellWidth, int cellHeight, int columnCount, int rowCount) {
-        if (cellWidth <= 0 || cellHeight <= 0 || cellWidth % HALF_DIVISOR != 0 || cellHeight % HALF_DIVISOR != 0 || columnCount <= 0 ||
-            rowCount <= 0) {
-            throw Exceptions.newIllegalArgumentException("An isometric grid requires positive even cell sides and positive dimensions: {0}x{1}, {2} x {3}",
-                                                         cellWidth, cellHeight, columnCount, rowCount);
+        if (cellWidth <= 0 || cellHeight <= 0 || cellWidth % HALF_DIVISOR != 0 || cellHeight % HALF_DIVISOR != 0 ||
+            columnCount <= 0 || rowCount <= 0) {
+            throw Exceptions.newIllegalArgumentException(
+                    "An isometric grid requires positive even cell sides and positive dimensions: {0}x{1}, {2} x {3}",
+                    cellWidth, cellHeight, columnCount, rowCount
+            );
         }
 
         this.cellWidth   = cellWidth;
@@ -123,12 +126,12 @@ public final class IsometricGridTopology implements GridTopology {
      */
     public @NotNull IsometricGridTopology subdivide(int divisions) {
         if (divisions <= 0 || this.cellWidth % (HALF_DIVISOR * divisions) != 0 || this.cellHeight % (HALF_DIVISOR * divisions) != 0) {
-            throw Exceptions.newIllegalArgumentException("The cell of {0}x{1} cannot be divided into {2} even diamonds per edge.", this.cellWidth,
-                                                         this.cellHeight, divisions);
+            throw Exceptions.newIllegalArgumentException("The cell of {0}x{1} cannot be divided into {2} even diamonds per edge.",
+                                                         this.cellWidth, this.cellHeight, divisions);
         }
 
-        return new IsometricGridTopology(this.cellWidth / divisions, this.cellHeight / divisions, this.columnCount * divisions,
-                                         this.rowCount * divisions);
+        return new IsometricGridTopology(this.cellWidth / divisions, this.cellHeight / divisions,
+                                         this.columnCount * divisions, this.rowCount * divisions);
     }
 
     /**

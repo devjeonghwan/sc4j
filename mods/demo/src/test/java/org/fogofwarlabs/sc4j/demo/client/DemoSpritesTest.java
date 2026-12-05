@@ -44,16 +44,19 @@ import java.util.List;
 final class DemoSpritesTest {
     private static final int WIDTH = 960;
     private static final int HEIGHT = 540;
+    private static final int OPAQUE_BLACK = 0x000000FF;
+
     private static final long SEED = 7;
     private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x3C78D8, 0xD8503C, 0xC8C8C8);
-    private static final int OPAQUE_BLACK = 0x000000FF;
     private static final int FRAME_LIMIT = 40000;
+
     private static final int STAGES = 3;
     private static final float EARLY_PROGRESS = 0.05f;
     private static final int DONE_COLUMN = 3;
     private static final @NotNull Direction UP = new DirectionResolution(4).get(0);
     private static final double MINIMUM_STAGE_SHARE = 0.25;
     private static final double MAXIMUM_STAGE_SHARE = 0.42;
+
     private static final int IMPACT_TICKS = 30;
 
     private static @NotNull GameView createView(@NotNull DemoGameScenario scenario, @NotNull Game game) {
@@ -66,8 +69,8 @@ final class DemoSpritesTest {
             UnitType type = unitView.getType();
             ConstructionView construction = unitView.find(UnitFacets.CONSTRUCTION);
 
-            if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) && construction != null &&
-                construction.getProgress() < EARLY_PROGRESS) {
+            if (type != null && game.getContent().getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
+                construction != null && construction.getProgress() < EARLY_PROGRESS) {
                 return unitView;
             }
         }

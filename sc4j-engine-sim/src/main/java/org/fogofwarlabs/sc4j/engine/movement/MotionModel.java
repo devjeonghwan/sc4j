@@ -11,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
  * movement and projectile systems move their units and projectiles with the model the mod gives them, over the motion state of their pools
  * ({@link MotionState}); a mod with its own motion algorithm moves its objects over the same state and {@link MotionStep} instead.
  * <p>
- * Directions have the steps of {@link #getDirectionResolution()} per full turn, growing clockwise from up; the direction toward a point is the nearest
- * step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values of the engine's format
+ * Directions have the steps of {@link #getDirectionResolution()} per full turn, growing clockwise from up; the direction toward a point is the
+ * nearest step. Speeds, accelerations, exact positions and the components of a direction vector are fixed-point values of the engine's format
  * ({@link FixedPointUtils#FRACTION_BITS} fraction bits); positions are {@code int} world units, so an exact position reaches
  * {@code 2^(31 - FixedPointUtils.FRACTION_BITS)} world units on either side of {@code 0}. Distances are Euclidean, rounded toward zero.
  * <p>
@@ -292,13 +292,16 @@ public final class MotionModel {
      * @param object     the moving object
      * @param properties reads the motion profile values of the object
      */
-    public void update(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object, @NotNull MotionProfileSource properties) {
+    public void update(@NotNull MotionStep step, @NotNull MotionState motion, @NotNull PositionedEntity object,
+                       @NotNull MotionProfileSource properties) {
         MovementFlags originalFlags = motion.getMovementFlags(object);
 
         step.setPreMovementFlags(originalFlags);
+
         this.updateDirection(motion, object);
         this.updateSpeed(motion, object, properties);
         this.calculateValues(step, motion, object);
+
         motion.setMovementFlags(object, originalFlags);
     }
 
@@ -501,8 +504,8 @@ public final class MotionModel {
             return false;
         }
 
-        int distance = IntegerMathUtils.getDistance(object.getPositionX(), object.getPositionY(), motion.getMovementWaypointX(object),
-                                                    motion.getMovementWaypointY(object));
+        int distance = IntegerMathUtils.getDistance(object.getPositionX(), object.getPositionY(),
+                                                    motion.getMovementWaypointX(object), motion.getMovementWaypointY(object));
 
         if (distance >= this.brakingCheckDistance) {
             return false;

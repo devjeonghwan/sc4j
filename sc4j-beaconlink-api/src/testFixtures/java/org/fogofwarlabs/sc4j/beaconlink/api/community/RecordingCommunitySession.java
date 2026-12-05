@@ -24,17 +24,21 @@ public final class RecordingCommunitySession implements CommunitySession {
      */
     public final class Channel implements ChatChannel {
         private final @NotNull String name;
+
         private final @NotNull List<PlayerPresence> members;
         private final @NotNull List<ChatLine> lines;
         private final @NotNull List<String> said;
+
         private boolean joined;
 
         private Channel(@NotNull String name) {
-            this.name    = name;
+            this.name = name;
+
             this.members = new ArrayList<>();
             this.lines   = new ArrayList<>();
             this.said    = new ArrayList<>();
-            this.joined  = true;
+
+            this.joined = true;
         }
 
         /**
@@ -46,7 +50,7 @@ public final class RecordingCommunitySession implements CommunitySession {
         }
 
         /**
-         * @return {@code true} while the session takes part in the channel, {@code false} after {@link #leave()}
+         * @return {@code true} if the session takes part in the channel, {@code false} otherwise (after {@link #leave()})
          */
         @Override
         public boolean isJoined() {
@@ -74,11 +78,12 @@ public final class RecordingCommunitySession implements CommunitySession {
             return List.copyOf(this.lines);
         }
 
+
         /**
          * Says a line in the channel.
          *
          * @param text the text, at most {@value #MAXIMUM_TEXT_LENGTH} UTF-8 bytes
-         * @return {@code true} if the line is sent or queued, {@code false} if the queue of lines over the chat rate is full
+         * @return {@code true} if the line is sent or queued, {@code false} otherwise (the queue of lines over the chat rate is full)
          */
         @Override
         public boolean say(@NotNull String text) {
@@ -92,7 +97,7 @@ public final class RecordingCommunitySession implements CommunitySession {
          * Sends an emote in the channel ({@code /me}).
          *
          * @param text the text, at most {@value #MAXIMUM_TEXT_LENGTH} UTF-8 bytes
-         * @return {@code true} if the emote is sent or queued, {@code false} if the queue of lines over the chat rate is full
+         * @return {@code true} if the emote is sent or queued, {@code false} otherwise (the queue of lines over the chat rate is full)
          */
         @Override
         public boolean emote(@NotNull String text) {
@@ -109,8 +114,10 @@ public final class RecordingCommunitySession implements CommunitySession {
         @Override
         public void leave() {
             this.joined = false;
+
             RecordingCommunitySession.this.channels.remove(this);
         }
+
 
         /**
          * @return the texts this session said or emoted in the channel, in order
@@ -232,12 +239,15 @@ public final class RecordingCommunitySession implements CommunitySession {
      * @param awayText   the text the player shows while away
      * @return the created {@link PlayerPresence} instance
      */
-    public static @NotNull PlayerPresence createAwayPresence(int keyByte, @NotNull String name, @NotNull String modId, @NotNull String modVersion,
+    public static @NotNull PlayerPresence createAwayPresence(int keyByte,
+                                                             @NotNull String name,
+                                                             @NotNull String modId, @NotNull String modVersion,
                                                              @NotNull String awayText) {
         PlayerPresence presence = createPresence(keyByte, name, modId, modVersion, true, PlayerStatus.AWAY);
 
         return createPresence(presence.getPlayer(), name, modId, modVersion, true, PlayerStatus.AWAY, awayText, null, LatencyEstimate.UNKNOWN);
     }
+
 
     private final @NotNull PlayerPresence self;
     private @NotNull PlayerStatus status;
@@ -343,6 +353,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     public @NotNull List<@NotNull LinkPlayer> getIgnored() {
         return List.copyOf(this.ignored);
     }
+
 
     /**
      * Joins a channel, or returns the channel the session already takes part in under that name (names that differ in case or white space
@@ -489,6 +500,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     public void removeListener(@NotNull CommunityListener listener) {
         this.listeners.remove(listener);
     }
+
 
     /**
      * @return the whispers sent, in order

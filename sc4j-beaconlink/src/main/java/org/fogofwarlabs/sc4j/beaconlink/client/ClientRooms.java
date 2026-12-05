@@ -106,11 +106,11 @@ final class ClientRooms {
 
     /**
      * Compares another run's session identity, in its fingerprint form, with this run's: the refusal a host gives a joiner that differs, or this
-     * run's search a room that differs.
+     * run's search a room that differs. A fingerprint that is no session identity gives {@link JoinRefusal#PROTOCOL_VERSION}; otherwise, when
+     * this run is the launcher, the refusal is {@link JoinRefusal#MOD_ID}.
      *
      * @param other the other run's fingerprint
-     * @return the first differing part as a refusal ({@link JoinRefusal#PROTOCOL_VERSION} if the fingerprint is no session identity,
-     *         {@link JoinRefusal#MOD_ID} if this run is the launcher), or {@code null} if the identities are equal
+     * @return the first differing part as a refusal, or {@code null} if the identities are equal
      */
     @Nullable JoinRefusal findJoinRefusal(@NotNull ModFingerprint other) {
         SessionIdentity session = this.client.getIdentity().getSession();
@@ -130,7 +130,7 @@ final class ClientRooms {
     }
 
     /**
-     * Creates the description of a room of this session: the run's fingerprint with the room's settings.
+     * Creates an {@link AdvertisedRoomBody} instance of a room of this session: the run's fingerprint with the room's settings.
      *
      * @param settings the room's settings
      * @param joinKey  the private room's join key, or {@code null} for a public room

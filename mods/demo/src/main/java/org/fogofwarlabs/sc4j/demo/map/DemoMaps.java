@@ -19,11 +19,11 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * Holds the built-in maps of the demo, files of the engine map format in the demo's resources, in an engine {@link MapCatalog}: a game setup
- * names its map by {@link MapReference}, and the game definition takes them as its {@link MapSource}: every game is played on its setup's map. They are the maps of the demo's network
- * lobby ({@link LobbyMaps}) together with the map files of the demo's map folders, through the engine's {@link FolderLobbyMaps}: the host
- * sends a map's file to a member that misses it, and a member saves a received map in its map folders and keeps it next to the built-in ones.
- * A map file of the folders is loaded into the maps once a lobby names it.
+ * Holds the built-in maps of the demo, files of the engine map format in the demo's resources, in an engine {@link MapCatalog}: a game setup names
+ * its map by {@link MapReference}, and the game definition takes them as its {@link MapSource}: every game is played on its setup's map. They are the
+ * maps of the demo's network lobby ({@link LobbyMaps}) together with the map files of the demo's map folders, through the engine's
+ * {@link FolderLobbyMaps}: the host sends a map's file to a member that misses it, and a member saves a received map in its map folders and keeps it
+ * next to the built-in ones. A map file of the folders is loaded into the maps once a lobby names it.
  * <p>
  * Ashen Ford: 64 x 64 tiles, a base with three gold mines in the north-west and the south-east corner, a rocky ridge across the middle with a
  * ford in the west and one in the east, annihilation victory.

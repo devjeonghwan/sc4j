@@ -78,9 +78,6 @@ public final class NetworkScene extends DemoMenuScene {
     public static final int BEACON_LINK_TAB_ID = 31;
 
     private static final @NotNull Logger LOGGER = Logger.of(NetworkScene.class);
-    /**
-     * The demo's texts are English.
-     */
 
     private final @NotNull MainMenuScene menu;
     private final @NotNull DemoNetworkSettings settings;
@@ -139,7 +136,8 @@ public final class NetworkScene extends DemoMenuScene {
         controller.bind(HOST_ID).onActivated(button -> this.host());
         controller.bind(JOIN_ID).onActivated(button -> this.join());
         controller.bind(REFRESH_ID).onActivated(button -> this.refresh());
-        controller.bind(BEACON_LINK_TAB_ID).onActivated(button -> demo.getClient().getScenes().replace(new BeaconLinkScene(demo, this.menu, this.settings, "")));
+        controller.bind(BEACON_LINK_TAB_ID)
+                  .onActivated(button -> demo.getClient().getScenes().replace(new BeaconLinkScene(demo, this.menu, this.settings, "")));
         controller.bind(BACK_ID).onActivated(button -> this.menu.show());
 
         try {

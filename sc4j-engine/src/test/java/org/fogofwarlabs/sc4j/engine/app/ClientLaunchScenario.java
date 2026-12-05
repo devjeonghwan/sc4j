@@ -43,6 +43,7 @@ public final class ClientLaunchScenario {
      * The height of the offscreen frames.
      */
     public static final int HEIGHT = 600;
+
     /**
      * The default of the mod's voice volume setting in percent ({@link #openHostWithVoiceVolume}).
      */
@@ -57,6 +58,7 @@ public final class ClientLaunchScenario {
     private static final int LINE_HEIGHT = 6;
     private static final char FIRST_GLYPH = '!';
     private static final char LAST_GLYPH = '~';
+
     private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"scenes\", \"name\": {\"en\": \"Scenes\"}," +
                                                            " \"version\": \"1.0.0\", \"engine\": \"0.1\", \"entry\": \"org.example.ScenesMod\"";
     private static final @NotNull String MANIFEST = "{" + MANIFEST_FIELDS + "}";
@@ -96,7 +98,8 @@ public final class ClientLaunchScenario {
      * @throws ModException if the mod cannot be booted
      * @throws IOException  if the storage folder cannot be created
      */
-    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException, IOException {
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException,
+                                                                                                                                  IOException {
         return open(MANIFEST, folder, replayFormats);
     }
 
@@ -144,13 +147,15 @@ public final class ClientLaunchScenario {
         return new BitmapFont(canvas, new FontFace(LINE_HEIGHT, GLYPH_SIZE, PixelLayer.ofAlpha(alphas), glyphs), TextColorHook.NONE);
     }
 
-    private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException, IOException {
+    private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException,
+                                                                                                                                                         IOException {
         try {
             return TestModHost.open(ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8)), new ScenesMod(replayFormats), folder);
         } catch (ManifestException | SettingValuesException exception) {
             throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
         }
     }
+
 
     private ClientLaunchScenario() {
     }

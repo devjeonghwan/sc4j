@@ -45,8 +45,6 @@ import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.random.PcgRandom;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.fogofwarlabs.sc4j.engine.random.RandomFactory;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
@@ -55,6 +53,8 @@ import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
@@ -132,9 +132,9 @@ public final class GameDefinition {
             this.localPools   = new ArrayList<>();
             this.scratchSlots = new ArrayList<>();
 
-            this.maps          = null;
-            this.mapPopulator  = new StandardMapPopulator();
-            this.unitBounds    = game -> new TableUnitBounds(game.getContent());
+            this.maps            = null;
+            this.mapPopulator    = new StandardMapPopulator();
+            this.unitBounds      = game -> new TableUnitBounds(game.getContent());
             this.countingUnits   = true;
             this.terrainLayers   = new ArrayList<>();
             this.terrainStorages = new LinkedHashMap<>();
@@ -501,8 +501,8 @@ public final class GameDefinition {
         }
 
         /**
-         * Appends a phase of a registered system to the tick phases: the selector picks the phase of each game's
-         * instance of the system once, when the game is created.
+         * Appends a phase of a registered system to the tick phases: the selector picks the phase of each game's instance of the system once,
+         * when the game is created.
          *
          * @param <S>      the system type
          * @param key      the key of the system
@@ -604,10 +604,12 @@ public final class GameDefinition {
             }
 
             built = new GameDefinition(this.tickRate, this.randomFactory, this.poolCapacities.build(),
-                                       List.copyOf(this.kinds), List.copyOf(this.factories), List.copyOf(this.slotPolicies),
-                                       Collections.unmodifiableList(new ArrayList<>(this.layouts)), List.copyOf(frozenColumns),
+                                       List.copyOf(this.kinds), List.copyOf(this.factories),
+                                       List.copyOf(this.slotPolicies), Collections.unmodifiableList(new ArrayList<>(this.layouts)),
+                                       List.copyOf(frozenColumns),
                                        List.copyOf(this.localPools), List.copyOf(this.scratchSlots),
-                                       this.maps, this.mapPopulator, this.unitBounds, this.countingUnits, List.copyOf(this.terrainLayers),
+                                       this.maps, this.mapPopulator, this.unitBounds, this.countingUnits,
+                                       List.copyOf(this.terrainLayers),
                                        Map.copyOf(this.terrainStorages),
                                        new SystemRegistry(this.systems), new HookRegistry(this.hooks), new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.initializers), this.content.build());
@@ -699,9 +701,9 @@ public final class GameDefinition {
         this.localPools   = localPools;
         this.scratchSlots = scratchSlots;
 
-        this.maps          = maps;
-        this.mapPopulator  = mapPopulator;
-        this.unitBounds    = unitBounds;
+        this.maps            = maps;
+        this.mapPopulator    = mapPopulator;
+        this.unitBounds      = unitBounds;
         this.countingUnits   = countingUnits;
         this.terrainLayers   = terrainLayers;
         this.terrainStorages = terrainStorages;
@@ -735,8 +737,7 @@ public final class GameDefinition {
     }
 
     /**
-     * @return the pool capacities a game setup may set: the pool capacity of every entity kind in registration order, then the other pool
-     *         capacities the definition sets, in the order they were first set
+     * @return the pool capacities a game setup may set: those of the entity kinds in registration order, then the others the definition sets, in the order they were first set
      */
     public @NotNull List<@NotNull PoolCapacityKey> getPoolCapacityKeys() {
         List<PoolCapacityKey> keys = new ArrayList<>();
@@ -858,8 +859,7 @@ public final class GameDefinition {
     }
 
     /**
-     * @return {@code true} if the unit lifecycle of every game keeps the unit counts of the players, {@code false} if the game keeps them itself
-     *         ({@link Builder#setCountingUnits})
+     * @return {@code true} if the unit lifecycle of every game keeps the unit counts of the players ({@link Builder#setCountingUnits}), {@code false} if the game keeps them itself
      */
     public boolean isCountingUnits() {
         return this.countingUnits;

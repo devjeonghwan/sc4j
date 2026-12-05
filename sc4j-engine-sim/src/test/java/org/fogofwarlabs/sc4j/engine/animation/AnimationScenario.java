@@ -171,6 +171,7 @@ public final class AnimationScenario {
 
     /**
      * @return the visual state of the units
+     * @throws IllegalStateException if the animation system has no unit visuals
      */
     public @NotNull VisualState getState() {
         VisualState state = this.game.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
@@ -189,6 +190,7 @@ public final class AnimationScenario {
      * @param x the x coordinate of the position
      * @param y the y coordinate of the position
      * @return the unit
+     * @throws IllegalStateException if the unit pool is full
      */
     public @NotNull Unit spawnUnit(int x, int y) {
         Unit unit = this.game.getUnitLifecycle().spawn(this.game.getPlayer(0), this.unitType, x, y);

@@ -52,11 +52,11 @@ public final class ComputerSettings {
 
     /**
      * Builds {@link ComputerSettings} instances. The defaults: {@value #DEFAULT_WORKER_TARGET} workers, a capacity margin of
-     * {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET} production buildings, a first wave of {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up
-     * to {@value #DEFAULT_MAXIMUM_WAVE_SIZE}, a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of
-     * {@value #DEFAULT_BUILDING_SPACING} world units between buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} world units from resource
-     * containers, a resource search range of {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units, and a computer player that knows only what its
-     * player sees.
+     * {@value #DEFAULT_CAPACITY_MARGIN}, {@value #DEFAULT_PRODUCTION_BUILDING_TARGET} production buildings, a first wave of
+     * {@value #DEFAULT_FIRST_WAVE_SIZE} fighting units growing by {@value #DEFAULT_WAVE_GROWTH} per wave up to {@value #DEFAULT_MAXIMUM_WAVE_SIZE},
+     * a building search radius of {@value #DEFAULT_BUILD_RADIUS} tiles, a spacing of {@value #DEFAULT_BUILDING_SPACING} world units between
+     * buildings, a clearance of {@value #DEFAULT_RESOURCE_CLEARANCE} world units from resource containers, a resource search range of
+     * {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units, and a computer player that knows only what its player sees.
      */
     public static final class Builder {
         private final @NotNull OrderType gatherOrder;

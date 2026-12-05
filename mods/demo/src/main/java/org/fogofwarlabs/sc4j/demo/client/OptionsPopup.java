@@ -56,6 +56,7 @@ public final class OptionsPopup {
     private static final @NotNull String OFF = "Off";
     private static final @NotNull String PERCENT_SIGN = "%";
     private static final @NotNull String SPEED_PREFIX = "x";
+
     private static final @NotNull List<@NotNull SettingKey<?>> SHOWN_SETTINGS = List.of(
             EngineSettings.SOUND_VOLUME, EngineSettings.MUSIC_VOLUME, EngineSettings.UI_SCALE
     );

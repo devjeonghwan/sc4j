@@ -97,7 +97,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private static final int DATAGRAMS_PER_POLL = 256;
 
     /**
-     * Creates the mod fingerprint of a run: its participant identity in the identity's wire form.
+     * Creates a {@link ModFingerprint} instance of a run: its participant identity in the identity's wire form.
      *
      * @param identity the run's participant identity
      * @return the created {@link ModFingerprint} instance
@@ -300,7 +300,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return what the firewall does with connections that other computers start to this process's executable; {@link FirewallState#CHECKING} while the rules are read or an allow request runs; may be called from any thread
+     * Returns what the firewall does with connections that other computers start to this process's executable: {@link FirewallState#CHECKING}
+     * while the rules are read or an allow request runs. May be called from any thread.
+     *
+     * @return the firewall state of the process's executable
      */
     public @NotNull FirewallState getFirewallState() {
         return this.reachability.getFirewallState();
@@ -666,6 +669,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
         this.signedOut = true;
         LOGGER.info("BEACON.LINK: session {0} signed out from another device", this.participant);
+
         this.endSession();
         this.nodes.markSignedOut();
     }
@@ -890,6 +894,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         IgnoreException.execute(
                 this.endpoint::close
         );
+
         LOGGER.info("BEACON.LINK: session {0} closed", this.participant);
     }
 

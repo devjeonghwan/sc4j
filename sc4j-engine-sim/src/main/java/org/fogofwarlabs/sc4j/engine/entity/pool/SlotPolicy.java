@@ -4,16 +4,15 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides the order of the free slots of a pool and its generation rule: an allocation always takes the first free slot,
- * so the policy decides which slot that is by where it links and unlinks the slots, and it decides when and to which
- * value a slot's generation advances.
+ * Decides the order of the free slots of a pool and its generation rule: an allocation always takes the first free slot, so the policy decides which
+ * slot that is by where it links and unlinks the slots, and it decides when and to which value a slot's generation advances.
  * <p>
  * Determinism contract: a policy depends only on its arguments and the list; it draws no random value. A policy the definition shares between its
- * games keeps no state of its own; a policy a pool layout creates for one game ({@code engine.game.PoolLayout}) may keep the list it is given and
- * write its raw links, which the pool hashes and snapshots with the list. The pool calls {@link #onColumnsCreated} and then {@link #initialize}
- * once, when it is created, {@link #unlink} once per committed allocation, before the slot is marked allocated (a slot handed out again under
- * {@link AllocatedSlotRule#REUSE} is allocated already), {@link #release} once per freed slot, after the slot was unlinked from the used slots,
- * and {@link #append} once per growth of a growable pool ({@link PoolGrowth}). The slots are named by their position ({@link SlotList}).
+ * games keeps no state of its own; a policy a pool layout creates for one game ({@link org.fogofwarlabs.sc4j.engine.game.PoolLayout}) may keep the
+ * list it is given and write its raw links, which the pool hashes and snapshots with the list. The pool calls {@link #onColumnsCreated} and then
+ * {@link #initialize} once, when it is created, {@link #unlink} once per committed allocation, before the slot is marked allocated (a slot handed out
+ * again under {@link AllocatedSlotRule#REUSE} is allocated already), {@link #release} once per freed slot, after the slot was unlinked from the used
+ * slots, and {@link #append} once per growth of a growable pool ({@link PoolGrowth}). The slots are named by their position ({@link SlotList}).
  * <p>
  * Link fields of the entities that a game's own memory writes reach, such as the next and previous entity of a list in the game's own index form,
  * live in columns the game's systems declare for the kind: a per-game policy keeps those columns ({@link #onColumnsCreated}) and reads and writes
@@ -42,8 +41,7 @@ public interface SlotPolicy {
     }
 
     /**
-     * @return what the pool does when the first free slot is already allocated, a slot a game's memory write linked into the free list;
-     *         {@link AllocatedSlotRule#REFUSE} by default
+     * @return what the pool does when the first free slot is already allocated, a slot a game's memory write linked into the free list; {@link AllocatedSlotRule#REFUSE} by default
      */
     default @NotNull AllocatedSlotRule getAllocatedSlotRule() {
         return AllocatedSlotRule.REFUSE;
@@ -63,9 +61,8 @@ public interface SlotPolicy {
 
     /**
      * Called when the columns of a new pool are created with their defaults, before {@link #initialize}: a policy that a pool layout creates for one
-     * game may keep the columns, or the columns of the keys it reads ({@link org.fogofwarlabs.sc4j.engine.column.ColumnTable#get}), and read and
-     * write their values, indexed by entity index, in its later calls. The column objects stay the same when the pool grows. By default nothing
-     * happens.
+     * game may keep the columns, or the columns of the keys it reads ({@link ColumnTable#get}), and read and write their values, indexed by entity
+     * index, in its later calls. The column objects stay the same when the pool grows. By default nothing happens.
      *
      * @param columns the columns of the pool, the definition's columns of the kind and then the declared ones
      */

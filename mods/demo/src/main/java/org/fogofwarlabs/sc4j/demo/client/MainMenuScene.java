@@ -195,8 +195,7 @@ public final class MainMenuScene extends DemoMenuScene implements GameFileListSc
 
     private void showReplays() {
         DemoClient demo = this.getDemo();
-        GameFileListScene replays = GameFileListScene.createReplayList(demo.getTheme(), new AppTexts(demo.getLocale()), DemoRules.TICK_RATE,
-                                                                       this);
+        GameFileListScene replays = GameFileListScene.createReplayList(demo.getTheme(), new AppTexts(demo.getLocale()), DemoRules.TICK_RATE, this);
 
         replays.setBackdrop(surface -> demo.getSkin().drawScreen(surface, DemoSkin.MENU_BACKGROUND));
         replays.setPlayerNames(DemoClient::getSlotName);

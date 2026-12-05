@@ -24,11 +24,6 @@ import java.util.function.Supplier;
 public final class LinkTranslator implements Translator, AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(LinkTranslator.class);
 
-    private static @NotNull CompletableFuture<@NotNull Translation> answerUnavailable(@NotNull TranslationRequest request) {
-        return CompletableFuture.completedFuture(Translation.untranslated(request.getText(), null, TranslationStatus.UNAVAILABLE));
-    }
-
-
     private final @NotNull LauncherLinkClient link;
     private final @Nullable Supplier<@NotNull TranslationService> localFactory;
 
@@ -98,11 +93,12 @@ public final class LinkTranslator implements Translator, AutoCloseable {
 
         synchronized (this.lock) {
             if (this.closed || this.localFactory == null) {
-                return answerUnavailable(request);
+                return CompletableFuture.completedFuture(Translation.untranslated(request.getText(), null, TranslationStatus.UNAVAILABLE));
             }
 
             if (this.local == null) {
                 this.local = this.localFactory.get();
+
                 LOGGER.info("TRANSLATION: the launcher link is closed, translating here with {0}", this.local.getPreset().getId());
             }
 

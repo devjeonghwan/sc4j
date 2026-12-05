@@ -41,8 +41,10 @@ final class GameTest {
     private static final @NotNull ColumnKey<IntColumn> ENERGY = ColumnKey.ofInt("energy", 120, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> LIVES = ColumnKey.ofInt("lives", 0, ColumnReset.KEEP);
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
-    private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {new UnitType(ContentId.of("test", "first")), new UnitType(ContentId.of("test", "second")), new UnitType(ContentId.of("test", "third")),
-                                                                     new UnitType(ContentId.of("test", "fourth"))};
+    private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {
+            new UnitType(ContentId.of("test", "first")), new UnitType(ContentId.of("test", "second")),
+            new UnitType(ContentId.of("test", "third")), new UnitType(ContentId.of("test", "fourth"))
+    };
 
     /**
      * Spawns units at random places, moves every unit a random step per tick, drains its energy and removes it when
@@ -256,7 +258,6 @@ final class GameTest {
 
     private static long @NotNull [] runTicks(@NotNull Game game, int count) {
         Simulation simulation = new Simulation(game);
-
         long[] hashes = new long[count];
 
         for (int index = 0; index < count; index++) {

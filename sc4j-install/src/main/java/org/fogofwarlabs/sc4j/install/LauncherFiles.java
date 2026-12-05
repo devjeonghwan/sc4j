@@ -17,6 +17,7 @@ public final class LauncherFiles {
     private static final @NotNull String SETTINGS_FILE = "launcher.json";
     private static final @NotNull String MOD_SOURCES_FILE = "mod-sources.json";
     private static final @NotNull String RUN_FOLDER = "run";
+
     private static final @NotNull String CACHE_FOLDER = ".cache";
     private static final @NotNull String UPDATE_FOLDER = "update";
 

@@ -28,7 +28,8 @@ public final class LobbyFailure {
      * @param hostIdentity the session identity the refusing host runs, or {@code null} if it did not tell it
      * @param memberName   the name of the member that could not be reached, or {@code null}
      */
-    public LobbyFailure(@NotNull LobbyFailureKind kind, @Nullable JoinRefusal refusal, @Nullable SessionIdentity hostIdentity,
+    public LobbyFailure(@NotNull LobbyFailureKind kind,
+                        @Nullable JoinRefusal refusal, @Nullable SessionIdentity hostIdentity,
                         @Nullable String memberName) {
         this.kind         = kind;
         this.refusal      = refusal;

@@ -30,6 +30,7 @@ import java.util.Set;
 final class PackContentReaderTest {
     private static final @NotNull String RESOURCE_ROOT = "packs/valley";
     private static final @NotNull String CONTENT_MANIFEST = "{\"format\": 1, \"namespace\": \"test\", \"content\": \"content.json\"}";
+
     private static final @NotNull IntProperty FRAMES = new IntProperty("frames");
     private static final @NotNull ReferenceProperty<Portrait> PORTRAIT = new ReferenceProperty<>("portrait", Portrait.KIND);
     private static final int CAPTAIN_FRAMES = 12;
@@ -124,7 +125,8 @@ final class PackContentReaderTest {
         Assertions.assertEquals(100, sharpeningDefinition.get(UpgradeProperties.COST).getAmount(gold, 1));
         Assertions.assertEquals(150, sharpeningDefinition.get(UpgradeProperties.COST).getAmount(gold, 2));
         Assertions.assertEquals(720, sharpeningDefinition.get(UpgradeProperties.TIME).getValue(2));
-        Assertions.assertTrue(definition.getDefinition(content.require(OrderType.KIND, ContentId.of("test", "guard"))).get(OrderProperties.QUEUEABLE));
+        Assertions.assertTrue(definition.getDefinition(content.require(OrderType.KIND, ContentId.of("test", "guard")))
+                                        .get(OrderProperties.QUEUEABLE));
         Assertions.assertEquals(400, definition.getDefinition(content.require(TechType.KIND, ContentId.of("test", "stilts")))
                                                .get(TechProperties.RESEARCH_TIME));
         Assertions.assertEquals(1, definition.getTypes(SoundType.KIND).getCount());
@@ -141,8 +143,8 @@ final class PackContentReaderTest {
         registry.addProperty(Portrait.KIND, FRAMES);
         registry.addProperty(UnitType.KIND, PORTRAIT);
         Files.writeString(directory.resolve(PackManifest.FILE_NAME), CONTENT_MANIFEST);
-        Files.writeString(directory.resolve("content.json"), "{\"format\": 1, \"portraits\": {\"captain\": {\"frames\": 12}},"
-                                                             + " \"units\": {\"soldier\": {\"hitPoints\": 40, \"portrait\": \"captain\"}}}");
+        Files.writeString(directory.resolve("content.json"), "{\"format\": 1, \"portraits\": {\"captain\": {\"frames\": 12}}," +
+                                                             " \"units\": {\"soldier\": {\"hitPoints\": 40, \"portrait\": \"captain\"}}}");
 
         try (PackAssets pack = PackAssets.open(directory)) {
             content = PackContentReader.read(pack, registry);

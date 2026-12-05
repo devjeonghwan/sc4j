@@ -38,13 +38,15 @@ final class SetRallyPointCommandTypeTest {
     private final @NotNull MotionProfile walker;
     private final @NotNull OrderType move;
     private final @NotNull UnitType barracks;
+
     private final @NotNull SetRallyPointCommandType rally;
 
     SetRallyPointCommandTypeTest() {
         this.walker   = new MotionProfile(ContentId.of("test", "walker"));
         this.move     = new OrderType(ContentId.of("test", "move"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
-        this.rally    = new SetRallyPointCommandType(RALLY_ID);
+
+        this.rally = new SetRallyPointCommandType(RALLY_ID);
     }
 
     @Test

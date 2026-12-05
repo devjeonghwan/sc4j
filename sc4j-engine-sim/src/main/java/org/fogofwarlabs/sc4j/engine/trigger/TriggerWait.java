@@ -25,8 +25,7 @@ public interface TriggerWait {
     boolean isRunning();
 
     /**
-     * @return the time the wait still runs, in the wait unit: {@code 0} if it does not run or ran out, {@link #WITHOUT_EXPIRY} for a wait without
-     *         expiry
+     * @return the time the wait still runs, in the wait unit: {@code 0} if it does not run or ran out, {@link #WITHOUT_EXPIRY} for a wait without expiry
      */
     int getRemaining();
 

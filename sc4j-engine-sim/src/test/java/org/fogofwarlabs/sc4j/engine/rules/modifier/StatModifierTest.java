@@ -35,14 +35,17 @@ import java.util.List;
 final class StatModifierTest {
     private static final @NotNull Player OWNER = new Player(1);
     private static final @NotNull Player OTHER = new Player(0);
+
     private static final int BASE_ARMOR = 1;
     private static final int BASE_DAMAGE = 6;
     private static final int DAMAGE_BONUS = 2;
     private static final int SIGHT_BONUS = 64;
     private static final int DOUBLING = 2;
+
     private static final int MAXIMUM_LEVEL = 3;
     private static final int BLADES_LEVEL = 3;
     private static final int PLATING_LEVEL = 2;
+
     private static final int SPEED_BONUS = 5;
     private static final int HIT_POINT_BONUS = 10;
 
@@ -56,9 +59,10 @@ final class StatModifierTest {
     }
 
     private static @NotNull GameSetup createSetup() {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                            .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                                                                            .build();
+        return new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .build();
     }
 
 
@@ -68,28 +72,31 @@ final class StatModifierTest {
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType scout;
     private final @NotNull WeaponType sword;
+
     private final GameDefinition.@NotNull Builder definition;
     private final @NotNull ContentRegistry registry;
 
     StatModifierTest() {
-        this.plating  = new UpgradeType(ContentId.of("test", "plating"));
-        this.blades   = new UpgradeType(ContentId.of("test", "blades"));
-        this.optics   = new TechType(ContentId.of("test", "optics"));
-        this.soldier  = new UnitType(ContentId.of("test", "soldier"));
-        this.scout    = new UnitType(ContentId.of("test", "scout"));
-        this.sword    = new WeaponType(ContentId.of("test", "sword"));
+        this.plating = new UpgradeType(ContentId.of("test", "plating"));
+        this.blades  = new UpgradeType(ContentId.of("test", "blades"));
+        this.optics  = new TechType(ContentId.of("test", "optics"));
+        this.soldier = new UnitType(ContentId.of("test", "soldier"));
+        this.scout   = new UnitType(ContentId.of("test", "scout"));
+        this.sword   = new WeaponType(ContentId.of("test", "sword"));
+
         this.definition = new GameDefinition.Builder();
         this.registry   = this.definition.getContent();
 
-        this.registry.register(this.plating, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL)
-                                                                                           .build());
-        this.registry.register(this.blades, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL)
-                                                                                          .build());
+        this.registry.register(this.plating,
+                               new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL).build());
+        this.registry.register(this.blades,
+                               new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL).build());
         this.registry.register(this.optics);
-        this.registry.register(this.sword, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, BASE_DAMAGE)
-                                                                                        .build());
-        this.registry.register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.ARMOR, BASE_ARMOR)
-                                                                                        .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword))).build());
+        this.registry.register(this.sword, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, BASE_DAMAGE).build());
+        this.registry.register(this.soldier,
+                               new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.ARMOR, BASE_ARMOR)
+                                                                          .set(UnitProperties.WEAPONS, List.of(WeaponMount.of(this.sword)))
+                                                                          .build());
         this.registry.register(this.scout);
     }
 

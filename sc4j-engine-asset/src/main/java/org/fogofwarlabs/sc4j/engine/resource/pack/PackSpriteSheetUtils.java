@@ -112,6 +112,7 @@ final class PackSpriteSheetUtils {
         int[] colorPixels = readArgbPixels(color);
         int[] shadowPixels = shadow != null ? readArgbPixels(shadow) : null;
         int[] teamMaskPixels = teamMask != null && teamMask.getRaster().getNumBands() != 1 ? readArgbPixels(teamMask) : null;
+
         int frameCount = columns * rows;
         int framePixels = frameWidth * frameHeight;
         List<SpriteFrame> frames = new ArrayList<>(frameCount);
@@ -149,7 +150,8 @@ final class PackSpriteSheetUtils {
             }
         }
 
-        return new SpriteSheet(frameWidth, frameHeight, anchor.getInt(ANCHOR_X_FIELD), anchor.getInt(ANCHOR_Y_FIELD), frames,
+        return new SpriteSheet(frameWidth, frameHeight, anchor.getInt(ANCHOR_X_FIELD), anchor.getInt(ANCHOR_Y_FIELD),
+                               frames,
                                PixelLayer.ofRgba(colors), teamMaskValues != null ? PixelLayer.ofAlpha(teamMaskValues) : null,
                                shadowValues != null ? PixelLayer.ofAlpha(shadowValues) : null);
     }
@@ -204,19 +206,19 @@ final class PackSpriteSheetUtils {
         return ((DataBufferInt) argb.getRaster().getDataBuffer()).getData();
     }
 
-    private static @Nullable BufferedImage readOptionalPicture(@NotNull ResourceFiles source, @NotNull String definitionPath, @Nullable String picture,
-                                                               @NotNull BufferedImage color) throws IOException {
+    private static @Nullable BufferedImage readOptionalPicture(@NotNull ResourceFiles source, @NotNull String definitionPath,
+                                                               @Nullable String picture, @NotNull BufferedImage color) throws IOException {
         return picture != null ? readPicture(source, definitionPath, picture, color.getWidth(), color.getHeight()) : null;
     }
 
-    private static @NotNull BufferedImage readPicture(@NotNull ResourceFiles source, @NotNull String definitionPath, @NotNull String picture,
-                                                      int width, int height) throws IOException {
+    private static @NotNull BufferedImage readPicture(@NotNull ResourceFiles source, @NotNull String definitionPath,
+                                                      @NotNull String picture, int width, int height) throws IOException {
         String path = PackSource.resolveSibling(definitionPath, picture);
         BufferedImage image = readImage(source, definitionPath, path);
 
         if (image.getWidth() != width || image.getHeight() != height) {
-            throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, the frame grid needs {4}x{5}.", definitionPath, path, image.getWidth(),
-                                            image.getHeight(), width, height);
+            throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, the frame grid needs {4}x{5}.",
+                                            definitionPath, path, image.getWidth(), image.getHeight(), width, height);
         }
 
         return image;

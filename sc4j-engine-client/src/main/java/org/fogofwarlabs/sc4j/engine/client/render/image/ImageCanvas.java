@@ -37,6 +37,7 @@ public final class ImageCanvas implements DeviceCanvas {
     private static final int RGBA_GREEN_SHIFT = 16;
     private static final int RGBA_BLUE_SHIFT = 8;
     private static final int CHANNEL_MASK = 0xFF;
+
     private static final int COORDINATES_PER_CORNER = 2;
 
     private static @NotNull Color toColor(int color) {
@@ -130,13 +131,14 @@ public final class ImageCanvas implements DeviceCanvas {
     public void begin(@NotNull UiSurface surface) {
         BufferedImage image = this.device.getWindowImage();
 
-        this.begin(image, null, surface.getWidth(), surface.getHeight(), image.getWidth() / (float) surface.getWidth(),
-                   image.getHeight() / (float) surface.getHeight());
+        this.begin(image, null, surface.getWidth(), surface.getHeight(),
+                   image.getWidth() / (float) surface.getWidth(), image.getHeight() / (float) surface.getHeight());
     }
 
     /**
      * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
-     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target. Only color target {@code 0} is drawn.
+     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
+     * the window afterwards). Only color target {@code 0} is drawn.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -148,8 +150,8 @@ public final class ImageCanvas implements DeviceCanvas {
         if (target.isWindow()) {
             BufferedImage image = this.device.getWindowImage();
 
-            this.begin(image, null, coordinateWidth, coordinateHeight, image.getWidth() / (float) coordinateWidth,
-                       image.getHeight() / (float) coordinateHeight);
+            this.begin(image, null, coordinateWidth, coordinateHeight,
+                       image.getWidth() / (float) coordinateWidth, image.getHeight() / (float) coordinateHeight);
 
             return;
         }
@@ -160,13 +162,18 @@ public final class ImageCanvas implements DeviceCanvas {
 
         BufferedImage image = texture.getImage();
 
-        this.begin(image, texture, coordinateWidth, coordinateHeight, image.getWidth() / (float) coordinateWidth,
-                   image.getHeight() / (float) coordinateHeight);
+        this.begin(image, texture, coordinateWidth, coordinateHeight,
+                   image.getWidth() / (float) coordinateWidth, image.getHeight() / (float) coordinateHeight);
     }
 
     /**
      * Begins drawing into a render target as {@link #begin(RenderTarget, int, int)} does, limited to a clip rectangle for the whole drawing:
-     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it.
+     * nothing is drawn outside it, {@link #setClip} limits the drawing within it, and a lifted clip returns to it. A renderer that lets other
+     * code draw into a part of its target (for example drawing over a world view) keeps that drawing inside the part this way, whatever clips
+     * the other code sets and lifts.
+     * <p>
+     * A canvas owns the clip of its drawing: a pass or another canvas drawing cannot run at the same time on a device, so no clip of a caller
+     * is in effect when the drawing begins; the clip rectangle of this method takes its place.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
@@ -182,8 +189,8 @@ public final class ImageCanvas implements DeviceCanvas {
                       int clipX, int clipY, int clipWidth, int clipHeight) {
         this.begin(target, coordinateWidth, coordinateHeight);
 
-        Rectangle2D clip = new Rectangle2D.Float(clipX * this.scaleX, clipY * this.scaleY, Math.max(0, clipWidth) * this.scaleX,
-                                                 Math.max(0, clipHeight) * this.scaleY);
+        Rectangle2D clip = new Rectangle2D.Float(clipX * this.scaleX, clipY * this.scaleY,
+                                                 Math.max(0, clipWidth) * this.scaleX, Math.max(0, clipHeight) * this.scaleY);
 
         this.drawingClip = clip;
         this.requireGraphics().setClip(clip);
@@ -273,8 +280,10 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Sets how the following drawing combines with what is drawn below, until the drawing ends: {@link BlendMode#ALPHA_COVERAGE} and
-     * {@link BlendMode#ALPHA} draw over, {@link BlendMode#REPLACE} replaces.
+     * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
+     * {@link BlendMode#ALPHA_COVERAGE}.
+     * <p>
+     * {@link BlendMode#ALPHA_COVERAGE} and {@link BlendMode#ALPHA} draw over, {@link BlendMode#REPLACE} replaces.
      *
      * @param mode the blend mode
      * @throws UnsupportedOperationException if the canvas does not blend in that mode
@@ -354,7 +363,8 @@ public final class ImageCanvas implements DeviceCanvas {
      * Draws part of a texture with a team colour added through a mask, for example a unit sprite in its player's colour. The mask is
      * sampled at the texture coordinates of the texture; its red channel ({@code 0} to {@code 1}) weights the team colour. The drawn colour
      * channels are {@code min(texture.rgb + mask.r * team.rgb, 1)}, the drawn alpha is the texture's, and the result is multiplied with the
-     * colour.
+     * colour. The texture holds the picture with its team coloured parts black, so that one texture and one mask draw the picture in every team
+     * colour without a texture per colour.
      * <p>
      * The masked picture is composed on the CPU and kept with the texture per mask, team colour and colour.
      *
@@ -478,7 +488,9 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Fills a convex quadrilateral as a polygon.
+     * Fills a convex quadrilateral, for example the screen outline of a diamond cell or of a footprint.
+     * <p>
+     * The canvas fills every outline as one polygon.
      *
      * @param corners the x and y of the four corners in order around the outline, {@value QuadrilateralUtils#CORNER_VALUES} values
      * @param color   the packed colour

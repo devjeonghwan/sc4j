@@ -20,11 +20,13 @@ final class CancelResearchCommandTypeTest {
     private static final int FULL_REFUND_PERCENT = 100;
 
     private final @NotNull ResearchScenario scenario;
+
     private final @NotNull CancelResearchCommandType cancel;
 
     CancelResearchCommandTypeTest() {
         this.scenario = new ResearchScenario();
-        this.cancel   = new CancelResearchCommandType(CANCEL_ID);
+
+        this.cancel = new CancelResearchCommandType(CANCEL_ID);
     }
 
     @Test
@@ -53,6 +55,7 @@ final class CancelResearchCommandTypeTest {
 
         economy.setAmount(game.getPlayer(0), this.scenario.getOre(), ResearchScenario.TECH_COST);
         research.startResearch(producer, this.scenario.getShieldWall());
+
         this.cancel.execute(game, game.getPlayer(1), this.cancel.create(game, producer));
 
         Assertions.assertTrue(research.isResearching(producer));

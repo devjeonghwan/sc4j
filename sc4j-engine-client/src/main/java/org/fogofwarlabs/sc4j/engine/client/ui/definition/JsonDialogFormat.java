@@ -15,13 +15,12 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Reads the engine's JSON dialog files ({@value #FILE_SUFFIX}): the dialog's bounds ({@code x} and {@code y}, by default {@code 0},
- * {@code width}, {@code height}) and its {@code controls}. A control has a {@code kind} (the name of a kind of the registry, for example
- * {@code "list-box"}), its bounds relative to its parent, and optionally an {@code id} and a {@code name} (each unique in the dialog), a
- * {@code text}, its {@code align}ment ({@code "left"}, {@code "center"} or {@code "right"}, by default left), its {@code properties} (an object
- * of the properties its kind declares, by name, each value as its property's codec reads it, for example {@code {"default": true,
- * "hotkey": "o"}}) and its {@code children}. An unknown field, kind, property or alignment, or an id or name used twice, is an error naming
- * its place in the file.
+ * Reads the engine's JSON dialog files ({@value #FILE_SUFFIX}): the dialog's bounds ({@code x} and {@code y}, by default {@code 0}, {@code width},
+ * {@code height}) and its {@code controls}. A control has a {@code kind} (the name of a kind of the registry, for example {@code "list-box"}), its
+ * bounds relative to its parent, and optionally an {@code id} and a {@code name} (each unique in the dialog), a {@code text}, its {@code align}ment
+ * ({@code "left"}, {@code "center"} or {@code "right"}, by default left), its {@code properties} (an object of the properties its kind declares, by
+ * name, each value as its property's codec reads it, for example {@code {"default": true, "hotkey": "o"}}) and its {@code children}. An unknown
+ * field, kind, property or alignment, or an id or name used twice, is an error naming its place in the file.
  */
 public final class JsonDialogFormat implements DialogFormat {
     /**
@@ -142,8 +141,7 @@ public final class JsonDialogFormat implements DialogFormat {
         throw Exceptions.newIOException("{0}: unknown alignment {1}.", control.getLocation(ALIGN_FIELD), text);
     }
 
-    private static void readProperties(@NotNull JsonObjectReader control, @NotNull ControlKind kind,
-                                       @NotNull ControlDefinition.Builder builder) throws IOException {
+    private static void readProperties(@NotNull JsonObjectReader control, @NotNull ControlKind kind, @NotNull ControlDefinition.Builder builder) throws IOException {
         JsonObjectReader properties = control.findObject(PROPERTIES_FIELD);
 
         if (properties == null) {
@@ -156,8 +154,8 @@ public final class JsonDialogFormat implements DialogFormat {
             Object value = properties.get(propertyName);
 
             if (property == null) {
-                throw Exceptions.newIOException("{0}: the control kind {1} has no property {2}.", properties.getLocation(propertyName), kind,
-                                                propertyName);
+                throw Exceptions.newIOException("{0}: the control kind {1} has no property {2}.",
+                                                properties.getLocation(propertyName), kind, propertyName);
             }
 
             if (value != null) {
@@ -166,8 +164,8 @@ public final class JsonDialogFormat implements DialogFormat {
         }
     }
 
-    private static <T> void setProperty(@NotNull ControlDefinition.Builder builder, @NotNull ControlProperty<T> property, @NotNull Object value,
-                                        @NotNull String location) throws IOException {
+    private static <T> void setProperty(@NotNull ControlDefinition.Builder builder,
+                                        @NotNull ControlProperty<T> property, @NotNull Object value, @NotNull String location) throws IOException {
         builder.set(property, property.read(value, location));
     }
 
@@ -212,8 +210,7 @@ public final class JsonDialogFormat implements DialogFormat {
      * @param name  the dialog's id, its name for diagnostics
      * @param kinds the control kinds the file may name
      * @return the dialog definition
-     * @throws IOException if the contents are not JSON, a field, kind, property or alignment is unknown, a property value is invalid, or an id
-     *                     or name is used twice
+     * @throws IOException if the contents are not JSON, a field, kind, property or alignment is unknown, a property value is invalid, or an id or name is used twice
      */
     @Override
     public @NotNull DialogDefinition read(@NotNull RawFile file, @NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {
@@ -224,8 +221,8 @@ public final class JsonDialogFormat implements DialogFormat {
         List<ControlDefinition> controls = new ControlReader(kinds).readControls(definition, CONTROLS_FIELD);
 
         try {
-            return new DialogDefinition(name, definition.getInt(X_FIELD, 0), definition.getInt(Y_FIELD, 0), definition.getInt(WIDTH_FIELD),
-                                        definition.getInt(HEIGHT_FIELD), controls);
+            return new DialogDefinition(name, definition.getInt(X_FIELD, 0), definition.getInt(Y_FIELD, 0),
+                                        definition.getInt(WIDTH_FIELD), definition.getInt(HEIGHT_FIELD), controls);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "{0}: {1}", definition.getLocation(), exception.getMessage());
         }

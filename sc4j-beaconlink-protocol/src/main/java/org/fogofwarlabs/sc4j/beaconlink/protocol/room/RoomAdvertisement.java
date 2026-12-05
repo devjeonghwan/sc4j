@@ -26,11 +26,10 @@ import java.util.List;
  * registered elsewhere registers there too and reaches the host with its signals. A publication carries the host's settled network
  * coordinate when it has one, from which a searcher estimates its round trip time to the host.
  * <p>
- * On the wire: the flags (one byte, bit 0 withdrawn, the other bits zero), the {@link TopicKey} of the mod topic, the host key,
- * the host's connection number (eight bytes), the room number and the sequence (unsigned 32-bit), the expiry (epoch milliseconds, 64-bit),
- * the {@link AdvertisedRoomBody}, the host's home peers ({@link HomePeerListUtils}), the host's optional {@link NetworkCoordinate} (flag and
- * coordinate) and the Ed25519 signature of the host over a domain prefix and every byte before the signature. At most
- * {@value #MAXIMUM_ENCODED_LENGTH} bytes.
+ * On the wire: the flags (one byte, bit 0 withdrawn, the other bits zero), the {@link TopicKey} of the mod topic, the host key, the host's connection
+ * number (eight bytes), the room number and the sequence (unsigned 32-bit), the expiry (epoch milliseconds, 64-bit), the {@link AdvertisedRoomBody},
+ * the host's home peers ({@link HomePeerListUtils}), the host's optional {@link NetworkCoordinate} (flag and coordinate) and the Ed25519 signature of
+ * the host over a domain prefix and every byte before the signature. At most {@value #MAXIMUM_ENCODED_LENGTH} bytes.
  */
 public final class RoomAdvertisement extends TopicRecord {
     /**
@@ -135,8 +134,8 @@ public final class RoomAdvertisement extends TopicRecord {
                                      encodeUnsigned(withdrawn, topic, key, sequence, expiryMillis, description, homePeers, coordinate), signature);
     }
 
-    private static byte @NotNull [] encodeUnsigned(boolean withdrawn, @NotNull TopicKey topic, @NotNull RoomKey key, long sequence,
-                                                   long expiryMillis, @NotNull AdvertisedRoomBody description,
+    private static byte @NotNull [] encodeUnsigned(boolean withdrawn, @NotNull TopicKey topic, @NotNull RoomKey key,
+                                                   long sequence, long expiryMillis, @NotNull AdvertisedRoomBody description,
                                                    @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate) {
         WireWriter writer = new WireWriter(MAXIMUM_ENCODED_LENGTH);
 
@@ -165,8 +164,9 @@ public final class RoomAdvertisement extends TopicRecord {
     private final @Nullable NetworkCoordinate coordinate;
 
     private RoomAdvertisement(boolean withdrawn, @NotNull TopicKey topic, @NotNull RoomKey key, long sequence, long expiryMillis,
-                              @NotNull AdvertisedRoomBody description, @NotNull List<@NotNull NodeEndpoint> homePeers,
-                              @Nullable NetworkCoordinate coordinate, byte @NotNull [] unsigned, byte @NotNull [] signature) {
+                              @NotNull AdvertisedRoomBody description,
+                              @NotNull List<@NotNull NodeEndpoint> homePeers, @Nullable NetworkCoordinate coordinate,
+                              byte @NotNull [] unsigned, byte @NotNull [] signature) {
         super(unsigned, signature);
 
         this.withdrawn    = withdrawn;

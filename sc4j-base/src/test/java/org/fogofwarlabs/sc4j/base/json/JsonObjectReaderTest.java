@@ -21,6 +21,22 @@ final class JsonObjectReaderTest {
              "sounds": {"ready": "ready.wav"}, "weapon": {"range": 4}, "nothing": null}
             """;
 
+    private static @NotNull JsonObjectReader parse() throws IOException {
+        return JsonObjectReader.parse(CONTENTS.getBytes(StandardCharsets.UTF_8), LOCATION);
+    }
+
+    private static @NotNull ByteBuffer toBuffer(@NotNull String text) {
+        return ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)).asReadOnlyBuffer();
+    }
+
+    private static void assertFailure(@NotNull JsonFieldProblem problem, @NotNull String path, @NotNull Executable read) {
+        JsonFieldException exception = Assertions.assertThrows(JsonFieldException.class, read);
+
+        Assertions.assertEquals(problem, exception.getProblem(), exception.getMessage());
+        Assertions.assertEquals(path, exception.getPath(), exception.getMessage());
+        Assertions.assertTrue(exception.getMessage().startsWith(path + ": "), exception.getMessage());
+    }
+
     @Test
     void typed_reads_should_return_the_field_values_and_defaults() throws IOException {
         JsonObjectReader unit = parse();
@@ -50,7 +66,8 @@ final class JsonObjectReaderTest {
         assertFailure(JsonFieldProblem.MISSING, "units.json.nothing", () -> unit.getText("nothing"));
         assertFailure(JsonFieldProblem.TYPE, "units.json.name", () -> unit.getInt("name"));
         assertFailure(JsonFieldProblem.VALUE, "units.json.big", () -> unit.getInt("big"));
-        assertFailure(JsonFieldProblem.TYPE, "units.json.tags[1]", () -> JsonObjectReader.of(Map.of("tags", List.of("a", 1L)), LOCATION).getTextList("tags"));
+        assertFailure(JsonFieldProblem.TYPE, "units.json.tags[1]",
+                      () -> JsonObjectReader.of(Map.of("tags", List.of("a", 1L)), LOCATION).getTextList("tags"));
         assertFailure(JsonFieldProblem.TYPE, "units.json.weapon.range", () -> unit.getObject("weapon").getText("range"));
         assertFailure(JsonFieldProblem.TYPE, "units.json.flying", () -> unit.findArray("flying"));
     }
@@ -84,21 +101,5 @@ final class JsonObjectReaderTest {
         Assertions.assertTrue(invalid.getMessage().startsWith(LOCATION + ": invalid JSON: "), invalid.getMessage());
         Assertions.assertThrows(JsonFieldException.class, () -> JsonObjectReader.parse(toBuffer("[]"), LOCATION));
         Assertions.assertThrows(JsonFieldException.class, () -> JsonObjectReader.parseArray(toBuffer("{}"), LOCATION));
-    }
-
-    private static @NotNull JsonObjectReader parse() throws IOException {
-        return JsonObjectReader.parse(CONTENTS.getBytes(StandardCharsets.UTF_8), LOCATION);
-    }
-
-    private static @NotNull ByteBuffer toBuffer(@NotNull String text) {
-        return ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)).asReadOnlyBuffer();
-    }
-
-    private static void assertFailure(@NotNull JsonFieldProblem problem, @NotNull String path, @NotNull Executable read) {
-        JsonFieldException exception = Assertions.assertThrows(JsonFieldException.class, read);
-
-        Assertions.assertEquals(problem, exception.getProblem(), exception.getMessage());
-        Assertions.assertEquals(path, exception.getPath(), exception.getMessage());
-        Assertions.assertTrue(exception.getMessage().startsWith(path + ": "), exception.getMessage());
     }
 }

@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 public final class ConstructBuildingCommand {
     private final @NotNull EntityRef<Unit> worker;
     private final int buildingTypeIndex;
+
     private final int siteX;
     private final int siteY;
 
@@ -27,8 +28,9 @@ public final class ConstructBuildingCommand {
     public ConstructBuildingCommand(@NotNull EntityRef<Unit> worker, int buildingTypeIndex, int siteX, int siteY) {
         this.worker            = worker;
         this.buildingTypeIndex = buildingTypeIndex;
-        this.siteX             = siteX;
-        this.siteY             = siteY;
+
+        this.siteX = siteX;
+        this.siteY = siteY;
     }
 
     /**

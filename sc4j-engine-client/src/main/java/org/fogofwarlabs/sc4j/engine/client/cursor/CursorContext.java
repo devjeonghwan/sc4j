@@ -10,8 +10,6 @@ import org.jetbrains.annotations.Nullable;
  * vertical scroll, an invalid site to a site, every other engine context to {@link #NORMAL}.
  */
 public final class CursorContext {
-    private static final int CENTERED = 0;
-
     /**
      * Nothing in particular: the arrow.
      */
@@ -72,6 +70,8 @@ public final class CursorContext {
      * The pointer in the bottom-right corner scrolls the view down and right.
      */
     public static final @NotNull CursorContext SCROLL_DOWN_RIGHT = new CursorContext("scroll-down-right", SCROLL_DOWN);
+
+    private static final int CENTERED = 0;
 
     /**
      * Creates a {@link CursorContext} instance of a game: a new key, distinct from every other context, even one of the same name.

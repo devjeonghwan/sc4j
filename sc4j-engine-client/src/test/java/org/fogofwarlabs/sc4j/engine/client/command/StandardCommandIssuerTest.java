@@ -43,15 +43,18 @@ import java.util.function.Consumer;
  */
 final class StandardCommandIssuerTest {
     private static final int CAPACITY = 4;
+
     private static final int MAP_EDGE = 100;
     private static final float POINTER_X = 40;
     private static final float POINTER_Y = 30;
     private static final float HUD_Y = 150;
+
     private static final int SCOUT_X = 400;
     private static final int SCOUT_Y = 144;
     private static final int TARGET_X = 600;
     private static final int TARGET_Y = 400;
     private static final int TICKS = 4;
+
     private static final int COMMAND_ID = 0;
     private static final int LATENCY_TURNS = 2;
     private static final int REPLAY_END_TICK = 10;
@@ -308,8 +311,8 @@ final class StandardCommandIssuerTest {
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
         Player local = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
         SessionRoster roster = SessionRoster.of(List.of(peer), List.of(local), peer);
-        LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, roster, new TurnSchedule(1, LATENCY_TURNS), null,
-                                                       null);
+        LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, roster, new TurnSchedule(1, LATENCY_TURNS),
+                                                       null, null);
         GameSession session = SessionFactory.createNetwork(lockstep, commands, local);
         CommandSink sink = session.getCommandSink();
 

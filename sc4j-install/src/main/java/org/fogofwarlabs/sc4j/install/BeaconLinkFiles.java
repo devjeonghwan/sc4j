@@ -19,6 +19,7 @@ import java.nio.file.Path;
  */
 public final class BeaconLinkFiles {
     private static final @NotNull String SEEDS_FILE = "seeds.json";
+
     private static final @NotNull String FOLDER = "beaconlink";
     private static final @NotNull String NODES_FILE = "nodes.json";
     private static final @NotNull String PEERS_FILE = "peers.json";

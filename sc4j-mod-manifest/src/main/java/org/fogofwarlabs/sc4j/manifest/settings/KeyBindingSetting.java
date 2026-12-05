@@ -142,13 +142,13 @@ public final class KeyBindingSetting extends SettingDefinition<KeyBindings> {
             String other = boundActions.putIfAbsent(binding.getValue(), action);
 
             if (!this.actions.contains(action)) {
-                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(), "{0} is not one of the actions {1}.", action,
-                                         this.actions);
+                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(),
+                                         "{0} is not one of the actions {1}.", action, this.actions);
             }
 
             if (other != null && !this.sharingStrokes) {
-                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(), "{0} is bound to both {1} and {2}.",
-                                         binding.getValue(), other, action);
+                problems.addCheckFailure(ProblemCode.VALUE_OPTION, this.getName(), this.getMessage(),
+                                         "{0} is bound to both {1} and {2}.", binding.getValue(), other, action);
             }
         }
     }

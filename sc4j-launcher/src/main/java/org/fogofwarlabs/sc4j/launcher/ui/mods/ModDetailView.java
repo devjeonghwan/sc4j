@@ -141,14 +141,13 @@ public final class ModDetailView {
         VBox aboutPanel = this.createAboutPanel();
         VBox settingsPanel = this.createSettingsPanel(form, running);
         HBox lower = LayoutUtils.createRow(Spacing.L, aboutPanel, settingsPanel);
-        VBox detail;
 
         ColumnWidth.WIDE.applyTo(aboutPanel);
         HBox.setHgrow(settingsPanel, Priority.ALWAYS);
         lower.setAlignment(Pos.TOP_LEFT);
         VBox.setVgrow(lower, Priority.ALWAYS);
 
-        detail = LayoutUtils.createColumn(Spacing.L, this.createBanner());
+        VBox detail = LayoutUtils.createColumn(Spacing.L, this.createBanner());
 
         if (this.updateRelease != null) {
             detail.getChildren().add(this.createUpdateNotice(this.updateRelease));
@@ -225,8 +224,6 @@ public final class ModDetailView {
         MetaGrid meta = new MetaGrid();
         LocalizedText description = manifest.getDescription();
         String website = manifest.getWebsite();
-        VBox body;
-        VBox panel;
 
         meta.addEntry(this.texts.get("detail.id"), manifest.getId());
         meta.addEntry(this.texts.get("detail.version"), manifest.getVersion().toString());
@@ -246,7 +243,7 @@ public final class ModDetailView {
             meta.addEntry(this.texts.get("detail.website"), link);
         }
 
-        body = PanelUtils.createPanelBody();
+        VBox body = PanelUtils.createPanelBody();
 
         if (description != null) {
             body.getChildren().add(LabelUtils.createParagraph(this.texts.localize(description), "text-body"));
@@ -278,9 +275,10 @@ public final class ModDetailView {
             body.getChildren().addAll(LabelUtils.createLabel(this.texts.get("detail.screenshots"), "text-heading"), screenshots);
         }
 
-        panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.about"), body,
-                                                 PanelUtils.createPanelFooter(LayoutUtils.createGrowingSpacer(), this.createVersionButton(),
-                                                                              this.createRemoveButton()));
+        VBox panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.about"), body,
+                                                      PanelUtils.createPanelFooter(LayoutUtils.createGrowingSpacer(), this.createVersionButton(),
+                                                                                   this.createRemoveButton()));
+
         LayoutUtils.fillHeight(panel);
 
         return panel;
@@ -294,7 +292,6 @@ public final class ModDetailView {
         Button run = ButtonUtils.createButton(this.texts.get("detail.run"), ButtonRole.PRIMARY);
         Label blocker = LabelUtils.createLabel("");
         Region blockerIcon = new Region();
-        VBox panel;
 
         for (ModIssue issue : this.entry.getIssues()) {
             if (issue instanceof SettingsIssue settingsIssue && settingsIssue.getDefinition() == null) {
@@ -324,8 +321,9 @@ public final class ModDetailView {
                                                                  formView.invalidCountProperty()));
         blocker.visibleProperty().bind(formView.invalidCountProperty().greaterThan(0));
 
-        panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.settings"), body,
-                                                 PanelUtils.createPanelFooter(blocker, LayoutUtils.createGrowingSpacer(), reset, run));
+        VBox panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.settings"), body,
+                                                      PanelUtils.createPanelFooter(blocker, LayoutUtils.createGrowingSpacer(), reset, run));
+
         LayoutUtils.fillHeight(panel);
 
         return panel;
@@ -344,8 +342,6 @@ public final class ModDetailView {
         List<String> details = new ArrayList<>();
         Button copy = ButtonUtils.createButton(this.texts.get("detail.copy.problems"), ButtonRole.SECONDARY);
         Button run = ButtonUtils.createButton(this.texts.get("detail.run"), ButtonRole.PRIMARY);
-        VBox body;
-        VBox panel;
 
         if (manifest != null) {
             String identityLine = this.texts.format("detail.identity.line", manifest.getId(), manifest.getVersion(), manifest.getEngine());
@@ -368,16 +364,18 @@ public final class ModDetailView {
         copy.setOnAction(event -> this.actions.onCopy(String.join(LINE_SEPARATOR, details)));
         run.setDisable(true);
 
-        body = PanelUtils.createPanelBody(identity);
+        VBox body = PanelUtils.createPanelBody(identity);
 
         if (this.updateRelease != null) {
             body.getChildren().add(this.createUpdateNotice(this.updateRelease));
         }
 
         body.getChildren().add(report);
-        panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.title"), body,
-                                                 PanelUtils.createPanelFooter(copy, this.createRemoveButton(), LayoutUtils.createGrowingSpacer(),
-                                                                              this.createVersionButton(), run));
+
+        VBox panel = PanelUtils.createPanelWithFooter(this.texts.get("detail.title"), body,
+                                                      PanelUtils.createPanelFooter(copy, this.createRemoveButton(), LayoutUtils.createGrowingSpacer(),
+                                                                                   this.createVersionButton(), run));
+
         HBox.setHgrow(panel, Priority.ALWAYS);
         LayoutUtils.fillHeight(panel);
 

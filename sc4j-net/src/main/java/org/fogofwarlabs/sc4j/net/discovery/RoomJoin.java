@@ -12,16 +12,18 @@ import org.jetbrains.annotations.Nullable;
  */
 public interface RoomJoin<A> {
     /**
-     * Creates the join of a room at a host's address on a network that does not check joins itself, for example an address a person typed.
+     * Creates a {@link RoomJoin} instance of a room at a host's address on a network that does not check joins itself, for example an address a
+     * person typed.
      *
      * @param <A>      the type of the network's addresses
      * @param host     the host's address
      * @param password the password of a private room, empty for a public room
-     * @return the created join
+     * @return the created {@link RoomJoin} instance
      */
     static <A> @NotNull RoomJoin<A> direct(@NotNull A host, @NotNull String password) {
         return new DirectRoomJoin<>(host, password);
     }
+
 
     /**
      * @return the host's address on the network

@@ -42,6 +42,7 @@ final class GameContentTest {
     private static final int RAISED_SWORD_DAMAGE = 7;
     private static final int MAXIMUM_LEVEL = 3;
     private static final int UNIT_COUNT = 2;
+
     /**
      * The registration positions of the types, the indices the content gives them.
      */
@@ -80,6 +81,7 @@ final class GameContentTest {
 
         this.registry.addProperty(UnitType.KIND, GROUP);
         this.registry.addPlayerProperty(UnitType.KIND, DEATHS);
+
         this.registry.register(this.gold);
         this.registry.register(this.wood);
         this.registry.register(this.blades, new TypeDefinition.Builder<>(UpgradeType.KIND).set(UpgradeProperties.MAXIMUM_LEVEL, MAXIMUM_LEVEL)
@@ -91,9 +93,10 @@ final class GameContentTest {
                                                                                         .set(UnitProperties.COST, ResourceCost.of(this.gold, SOLDIER_GOLD))
                                                                                         .build());
         this.registry.register(this.fort, new TypeDefinition.Builder<>(UnitType.KIND).add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                                     .set(UnitProperties.COST, new ResourceCost.Builder().add(this.gold, FORT_GOLD)
-                                                                                                                                        .add(this.wood, FORT_WOOD)
-                                                                                                                                        .build())
+                                                                                     .set(UnitProperties.COST, new ResourceCost.Builder()
+                                                                                             .add(this.gold, FORT_GOLD)
+                                                                                             .add(this.wood, FORT_WOOD)
+                                                                                             .build())
                                                                                      .set(GROUP, GROUP_FLAGS)
                                                                                      .build());
     }
@@ -162,16 +165,23 @@ final class GameContentTest {
         long initial = hash(content);
 
         content.getTable(UnitType.KIND).set(UnitProperties.HIT_POINTS, this.soldier, RAISED_HIT_POINTS);
+
         Assertions.assertNotEquals(initial, hash(content));
+
         content.getTable(UnitType.KIND).set(UnitProperties.HIT_POINTS, this.soldier, SOLDIER_HIT_POINTS);
+
         Assertions.assertEquals(initial, hash(content));
 
         upgrades.set(PlayerProperties.UPGRADE_LEVEL, new Player(1), this.blades, 1);
+
         Assertions.assertNotEquals(initial, hash(content));
+
         upgrades.set(PlayerProperties.UPGRADE_LEVEL, new Player(1), this.blades, 0);
+
         Assertions.assertEquals(initial, hash(content));
 
         content.getTable(UnitType.KIND).getColumn(GROUP).set(SOLDIER_INDEX, 1);
+
         Assertions.assertNotEquals(initial, hash(content));
     }
 
@@ -185,18 +195,27 @@ final class GameContentTest {
         Assertions.assertEquals(initial, hash(content));
 
         group.set(FORT_INDEX, GROUP_FLAGS + 1);
+
         Assertions.assertNotEquals(initial, hash(content));
+
         group.set(FORT_INDEX, GROUP_FLAGS);
+
         Assertions.assertEquals(initial, hash(content));
 
         units.set(PlayerProperties.COMPLETED_UNIT_COUNT, new Player(0), this.fort, 1);
+
         Assertions.assertNotEquals(initial, hash(content));
+
         units.set(PlayerProperties.COMPLETED_UNIT_COUNT, new Player(0), this.fort, 0);
+
         Assertions.assertEquals(initial, hash(content));
 
         content.getTable(WeaponType.KIND).set(WeaponProperties.DAMAGE, this.sword, RAISED_SWORD_DAMAGE);
+
         Assertions.assertNotEquals(initial, hash(content));
+
         content.getTable(WeaponType.KIND).set(WeaponProperties.DAMAGE, this.sword, SWORD_DAMAGE);
+
         Assertions.assertEquals(initial, hash(content));
     }
 
@@ -210,16 +229,22 @@ final class GameContentTest {
         Assertions.assertEquals(PLAYER_COUNT * 2, deaths.getLength());
 
         units.set(PlayerProperties.UNIT_COUNT, new Player(1), this.fort, UNIT_COUNT);
+
         Assertions.assertEquals(UNIT_COUNT, units.getColumn(PlayerProperties.UNIT_COUNT).get(units.getTypeCount() + FORT_INDEX));
         Assertions.assertEquals(0, units.get(PlayerProperties.COMPLETED_UNIT_COUNT, new Player(1), this.fort));
         Assertions.assertNotEquals(initial, hash(content));
+
         units.set(PlayerProperties.UNIT_COUNT, new Player(1), this.fort, 0);
+
         Assertions.assertEquals(initial, hash(content));
 
         deaths.set(0, UNIT_COUNT);
+
         Assertions.assertEquals(UNIT_COUNT, units.get(DEATHS, new Player(0), this.soldier));
         Assertions.assertNotEquals(initial, hash(content));
+
         deaths.set(0, 0);
+
         Assertions.assertEquals(initial, hash(content));
     }
 

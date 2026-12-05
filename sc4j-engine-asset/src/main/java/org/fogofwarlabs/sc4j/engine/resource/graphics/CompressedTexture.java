@@ -97,6 +97,7 @@ public final class CompressedTexture {
         return this.levels.get(level).length;
     }
 
+
     /**
      * Copies the blocks of one level into a buffer, for example for a compressed GPU upload.
      *

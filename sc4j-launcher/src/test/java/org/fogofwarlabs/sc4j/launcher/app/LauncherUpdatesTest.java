@@ -36,15 +36,17 @@ final class LauncherUpdatesTest {
             LauncherUpdater updater = new LauncherUpdater(InstallLayout.of(directory), new ReleaseClient(server.getApi()), PackagePlatform.LINUX_X64);
             ReleaseRepository repository = ReleaseRepository.parse(UPDATE_REPOSITORY);
             SemanticVersion olderSkipped = SemanticVersion.parseTag("1.1.5");
-            LauncherRelease newer;
-            LauncherSettings skipped;
 
             Assertions.assertNotNull(repository);
             Assertions.assertNotNull(olderSkipped);
+
             server.addCheckedRelease(UPDATE_REPOSITORY, "v1.2.0", Map.of("SC4J-1.2.0-linux-x64.zip", new byte[]{1}));
-            newer = updater.findUpdate(repository, SemanticVersion.parseTag("1.1.0"));
+
+            LauncherRelease newer = updater.findUpdate(repository, SemanticVersion.parseTag("1.1.0"));
+
             Assertions.assertNotNull(newer);
-            skipped = LauncherSettings.DEFAULT.withSkippedVersion(newer.getVersion());
+
+            LauncherSettings skipped = LauncherSettings.DEFAULT.withSkippedVersion(newer.getVersion());
 
             Assertions.assertTrue(LauncherUpdates.isOffered(newer, LauncherSettings.DEFAULT, true, false, null), "newer");
             Assertions.assertFalse(LauncherUpdates.isOffered(updater.findUpdate(repository, SemanticVersion.parseTag("1.2.0")),

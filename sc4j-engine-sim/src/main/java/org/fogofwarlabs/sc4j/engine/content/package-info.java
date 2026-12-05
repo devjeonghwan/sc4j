@@ -6,7 +6,7 @@
  * {@code ModRegistration.getContent()} ({@code content.registry}), and every game copies the definitions into writable column tables
  * ({@code content.table}) that the simulation, map settings, triggers and saved games change. Value objects of the engine fields are in
  * {@code content.value}. Upgrades and techs act through stat modifiers and requirements are a replaceable system with a declarative engine
- * default; both are rules of the content ({@code engine.rules}), not tables. Indices
- * follow registration order, so they are the same on every machine; a mod that must match external numbers keeps its own mapping.
+ * default; both are rules of the content ({@code engine.rules}), not tables. Indices follow registration order, so they are the same on every
+ * machine; a mod that must match external numbers keeps its own mapping.
  */
 package org.fogofwarlabs.sc4j.engine.content;

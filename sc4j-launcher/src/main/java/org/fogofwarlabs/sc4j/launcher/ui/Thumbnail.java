@@ -28,10 +28,14 @@ public final class Thumbnail extends StackPane {
         if (image != null && !image.isError()) {
             ImageView view = new ImageView(image);
 
-            view.fitWidthProperty().bind(Bindings.createDoubleBinding(() -> Math.max(0, width - this.getInsets().getLeft() - this.getInsets().getRight()),
-                                                                      this.insetsProperty()));
-            view.fitHeightProperty().bind(Bindings.createDoubleBinding(() -> Math.max(0, height - this.getInsets().getTop() - this.getInsets().getBottom()),
-                                                                       this.insetsProperty()));
+            view.fitWidthProperty().bind(Bindings.createDoubleBinding(
+                    () -> Math.max(0, width - this.getInsets().getLeft() - this.getInsets().getRight()),
+                    this.insetsProperty()
+            ));
+            view.fitHeightProperty().bind(Bindings.createDoubleBinding(
+                    () -> Math.max(0, height - this.getInsets().getTop() - this.getInsets().getBottom()),
+                    this.insetsProperty()
+            ));
             view.setPreserveRatio(true);
             view.setSmooth(true);
             this.getChildren().add(view);

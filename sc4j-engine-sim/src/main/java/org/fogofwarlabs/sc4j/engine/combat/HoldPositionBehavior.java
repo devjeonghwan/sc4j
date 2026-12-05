@@ -14,9 +14,9 @@ import org.jetbrains.annotations.NotNull;
  *}
  * <p>
  * When the order starts, the unit stops. Each update keeps the engaged enemy in the order's target unit while the unit can attack it and has it
- * in range ({@link CombatSystem#canAttack}, {@link CombatSystem#isInRange}); otherwise it takes the acquired enemy
- * ({@link CombatSystem#findTarget}) if that one is in range, and fires at it when the weapon is ready
- * ({@link CombatSystem#fireWeapon}). The unit never moves for an enemy, and the order does not end by itself.
+ * in range ({@link CombatSystem#canAttack}, {@link CombatSystem#isInRange}); otherwise it takes the acquired enemy ({@link CombatSystem#findTarget})
+ * if that one is in range, and fires at it when the weapon is ready ({@link CombatSystem#fireWeapon}). The unit never moves for an enemy, and the
+ * order does not end by itself.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */

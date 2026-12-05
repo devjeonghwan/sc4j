@@ -124,8 +124,8 @@ final class UnitDetails {
             text.append(combat.getDamageLayerName(layer)).append(' ').append(layerPoints).append('/').append(maximumLayerPoints);
             font.draw(canvas, text, x, y, textColor);
             y += font.getLineHeight();
-            statusBar.draw(canvas, x, y, width, SelectionPanel.BAR_HEIGHT, layerPoints, maximumLayerPoints, statusBar.getDamageLayerColor(),
-                           statusBar.getEmptyColor());
+            statusBar.draw(canvas, x, y, width, SelectionPanel.BAR_HEIGHT, layerPoints, maximumLayerPoints,
+                           statusBar.getDamageLayerColor(), statusBar.getEmptyColor());
             y += SelectionPanel.BAR_HEIGHT + SelectionPanel.LINE_GAP;
         }
 

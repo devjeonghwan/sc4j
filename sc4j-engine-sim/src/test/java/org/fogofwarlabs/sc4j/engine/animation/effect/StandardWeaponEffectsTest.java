@@ -46,8 +46,9 @@ final class StandardWeaponEffectsTest {
 
     StandardWeaponEffectsTest() {
         this.scenario    = new SkirmishScenario();
-        this.fireProgram = new AnimationProgram(ContentId.of("test", "fire"), List.of(new FireWeapon(0), new Wait(1), End.INSTANCE, new FireWeapon(1),
-                                                                                       new Wait(1), End.INSTANCE), List.of());
+        this.fireProgram = new AnimationProgram(ContentId.of("test", "fire"),
+                                                List.of(new FireWeapon(0), new Wait(1), End.INSTANCE, new FireWeapon(1), new Wait(1), End.INSTANCE),
+                                                List.of());
         this.fireSet     = new AnimationSet.Builder(ContentId.of("test", "fire")).setAnimation(FIRE_FIRST_MOUNT, this.fireProgram, 0)
                                                                                  .setAnimation(FIRE_SECOND_MOUNT, this.fireProgram, 3)
                                                                                  .build();

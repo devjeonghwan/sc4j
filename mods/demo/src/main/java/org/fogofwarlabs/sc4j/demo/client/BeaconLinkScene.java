@@ -403,16 +403,18 @@ public final class BeaconLinkScene extends DemoMenuScene {
         controller.bind(FIRST_ACTION_ID).onActivated(button -> this.runFirstAction());
         controller.bind(SECOND_ACTION_ID).onActivated(button -> this.runSecondAction());
         controller.bind(SEND_ID).onActivated(button -> this.send());
-        controller.bind(NetworkScene.LOCAL_TAB_ID).onActivated(button -> demo.getClient().getScenes().replace(new NetworkScene(demo, this.menu, this.settings)));
+        controller.bind(NetworkScene.LOCAL_TAB_ID)
+                  .onActivated(button -> demo.getClient().getScenes().replace(new NetworkScene(demo, this.menu, this.settings)));
         controller.bind(BACK_ID).onActivated(button -> this.menu.show());
     }
 
     private void fillChoices() {
-        List<String> latencies = List.of(CommunityText.ANY.get(this.getDemo().getLocale()), CommunityText.LATENCY_GOOD.get(this.getDemo().getLocale()),
-                                         CommunityText.LATENCY_FAIR.get(this.getDemo().getLocale()));
+        Locale locale = this.getDemo().getLocale();
+        List<String> latencies = List.of(CommunityText.ANY.get(locale),
+                                         CommunityText.LATENCY_GOOD.get(locale), CommunityText.LATENCY_FAIR.get(locale));
         List<String> players = new ArrayList<>();
 
-        players.add(CommunityText.ANY.get(this.getDemo().getLocale()));
+        players.add(CommunityText.ANY.get(locale));
 
         for (int count : PLAYER_COUNTS) {
             players.add(Integer.toString(count));
@@ -420,8 +422,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         this.fillChoice(LATENCY_ID, latencies);
         this.fillChoice(PLAYERS_ID, players);
-        this.fillChoice(VERSIONS_ID, List.of(CommunityText.SHOW.get(this.getDemo().getLocale()), CommunityText.HIDE.get(this.getDemo().getLocale())));
-        this.fillChoice(PRESENCE_ID, List.of(CommunityText.STATUS_AVAILABLE.get(this.getDemo().getLocale()), CommunityText.STATUS_AWAY.get(this.getDemo().getLocale())));
+        this.fillChoice(VERSIONS_ID, List.of(CommunityText.SHOW.get(locale), CommunityText.HIDE.get(locale)));
+        this.fillChoice(PRESENCE_ID, List.of(CommunityText.STATUS_AVAILABLE.get(locale), CommunityText.STATUS_AWAY.get(locale)));
     }
 
     private void fillChoice(int id, @NotNull List<String> entries) {
@@ -490,7 +492,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
     }
 
     private void enterChat(@NotNull BeaconLinkSession current) {
-        ChannelChat opened = new ChannelChat(current.getCommunity(), this.getDemo().getLocale(), this.getDemo().getClient().getRun().getIdentity().getModId());
+        ChannelChat opened = new ChannelChat(current.getCommunity(), this.getDemo().getLocale(),
+                                             this.getDemo().getClient().getRun().getIdentity().getModId());
         ChatLogBox log = this.getController().get(CHAT_LOG_ID, ChatLogBox.class);
 
         this.chat = opened;
@@ -546,6 +549,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
             fillChoice(controls.get(CREATE_TURN_RATE_ID, ComboBox.class), turnRates,
                        DemoNetworkSettings.TURN_RATES.indexOf(DemoNetworkSettings.DEFAULT_TURN_RATE));
             fillChoice(controls.get(CREATE_PRIVACY_ID, ComboBox.class), PRIVACY_CHOICES, 0);
+
             controls.bind(CREATE_ID).onActivated(button -> this.create(created));
             controls.bind(CREATE_CANCEL_ID).onActivated(button -> created.close());
             this.popup = created;
@@ -819,7 +823,6 @@ public final class BeaconLinkScene extends DemoMenuScene {
         ChatChannel channel = current.getChannel();
         String heading = channel == null ? CommunityText.NO_CHANNEL.get(this.getDemo().getLocale())
                                          : String.format(Locale.ROOT, COUNT_FORMAT, channel.getName(), channel.getMembers().size());
-
         Label channelLabel = this.getController().get(CHANNEL_ID, Label.class);
 
         if (!heading.equals(channelLabel.getText())) {

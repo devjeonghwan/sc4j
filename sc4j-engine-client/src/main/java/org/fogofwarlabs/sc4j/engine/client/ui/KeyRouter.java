@@ -47,7 +47,7 @@ final class KeyRouter {
     }
 
     /**
-     * Moves the focus.
+     * Sets the focused widget.
      *
      * @param widget the widget that takes the focus, or {@code null} to clear it; a widget that does not take the focus clears it too
      */

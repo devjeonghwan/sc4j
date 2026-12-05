@@ -55,13 +55,13 @@ final class UnitProgressListener implements UnitLifecycleListener {
             return;
         }
 
-        this.progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, this.progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
+        this.progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type,
+                          this.progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) + 1);
     }
 
     /**
-     * Called when a complete unit is under construction again
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
-     * longer counts as completed nor provides its capacity.
+     * Called when a complete unit is under construction again ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}),
+     * for example one that morphs into a building: it no longer counts as completed nor provides its capacity.
      * <p>
      * Takes the unit out of its owner's completed unit count.
      *
@@ -76,7 +76,8 @@ final class UnitProgressListener implements UnitLifecycleListener {
             return;
         }
 
-        this.progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type, this.progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) - 1);
+        this.progress.set(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type,
+                          this.progress.get(PlayerProperties.COMPLETED_UNIT_COUNT, owner, type) - 1);
     }
 
     /**
@@ -108,11 +109,12 @@ final class UnitProgressListener implements UnitLifecycleListener {
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another.
+     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
+     * ({@link UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      * <p>
      * Moves the unit's counts from the previous type to the new one; a unit without type is counted under none.
      *
-     * @param unit         the unit with its new type, or with no type
+     * @param unit         the unit with its new type
      * @param previousType the type the unit had before, or {@code null} if it had none
      */
     @Override
@@ -122,8 +124,7 @@ final class UnitProgressListener implements UnitLifecycleListener {
     }
 
     /**
-     * Adds a unit to the unit count of an owner and type, and to the completed unit count if it is complete, or takes it away with a negative
-     * change.
+     * Adds a unit to the unit count of an owner and type, and to the completed unit count if it is complete, or takes it away with a negative change.
      */
     private void addCounts(@Nullable Player owner, @Nullable UnitType type, boolean completed, int change) {
         if (owner == null || type == null) {

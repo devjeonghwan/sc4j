@@ -15,9 +15,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Gives a {@link PackInstructionType} one instruction object of a pack animation: the value of its keyword, its other
- * fields, and the names the content file resolves (labels of the same program, and content ids such as sound and visual types). Every
- * failure is an {@link IOException} that names the instruction.
+ * Gives a {@link PackInstructionType} one instruction object of a pack animation: the value of its keyword, its other fields, and the names the
+ * content file resolves (labels of the same program, and content ids such as sound and visual types). Every failure is an {@link IOException} that
+ * names the instruction.
  */
 public final class PackInstructionReader {
     private final @NotNull JsonObjectReader instruction;

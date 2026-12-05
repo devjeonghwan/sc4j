@@ -88,6 +88,7 @@ public final class PixelLayer {
         return byteValues != null ? byteValues[offset] & BYTE_MASK : this.requireColors()[offset];
     }
 
+
     /**
      * Copies a run of pixel values, each as {@link #getValue} returns it.
      *

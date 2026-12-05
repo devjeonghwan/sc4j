@@ -19,6 +19,7 @@ final class RollingLogFileTest {
     private static final @NotNull String ROLLING_FILE_NAME = "test.log";
     private static final int ROLLING_FILE_COUNT = 3;
     private static final int ROLLING_SIZE_LIMIT = 100;
+
     private static final int LINE_COUNT = 20;
 
     @Test

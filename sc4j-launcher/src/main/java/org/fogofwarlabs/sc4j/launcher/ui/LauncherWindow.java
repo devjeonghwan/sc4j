@@ -17,8 +17,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountBackup;
+import org.fogofwarlabs.sc4j.launcher.app.InstalledMods;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
+import org.fogofwarlabs.sc4j.launcher.app.LauncherUpdates;
+import org.fogofwarlabs.sc4j.launcher.app.RunControl;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
@@ -81,6 +84,7 @@ import java.util.List;
  */
 public final class LauncherWindow {
     private static final @NotNull LauncherShell.Section FIRST_SECTION = LauncherShell.Section.CHAT;
+
     private static final double DEFAULT_WIDTH = 1280;
     private static final double DEFAULT_HEIGHT = 800;
     private static final double MINIMUM_WIDTH = 1100;
@@ -91,6 +95,7 @@ public final class LauncherWindow {
      */
     private static final double TITLE_BAR_HEIGHT = 32;
     private static final double HALF = 2;
+
     private static final @NotNull String BACKUP_FILE_PATTERN = "*" + AccountBackup.FILE_EXTENSION;
     private static final @NotNull String KEY_FILE_PATTERN = "*.key";
     private static final @NotNull String ALL_FILES_PATTERN = "*.*";
@@ -123,7 +128,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called after the mods folder was scanned again.
+         * Called after the mods folder was scanned again ({@link InstalledMods#getCatalog}).
          */
         @Override
         public void onCatalogChanged() {
@@ -131,7 +136,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when the newer releases of the installed mods changed.
+         * Called when the newer releases of the installed mods changed ({@link InstalledMods#getUpdateTags}).
          */
         @Override
         public void onModUpdatesChanged() {
@@ -139,7 +144,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when a look for a newer launcher version started or ended.
+         * Called when a look for a newer launcher version started or ended ({@link LauncherUpdates#isChecking}).
          */
         @Override
         public void onUpdateStatusChanged() {
@@ -157,7 +162,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when a game started or ended.
+         * Called when a game started or ended ({@link RunControl#isRunning}).
          */
         @Override
         public void onRunningChanged() {
@@ -705,11 +710,11 @@ public final class LauncherWindow {
             /**
              * Called when the user opens the run's log folder.
              *
-             * @param shown the run
+             * @param run the run
              */
             @Override
-            public void onOpenLogFolder(@NotNull RuntimeRun shown) {
-                LauncherWindow.this.services.getOpenFolder().accept(shown.getCommandLine().getLogDirectory());
+            public void onOpenLogFolder(@NotNull RuntimeRun run) {
+                LauncherWindow.this.services.getOpenFolder().accept(run.getCommandLine().getLogDirectory());
             }
 
             /**
@@ -725,20 +730,20 @@ public final class LauncherWindow {
             /**
              * Called when the user stops the running runtime.
              *
-             * @param shown the run
+             * @param run the run
              */
             @Override
-            public void onStop(@NotNull RuntimeRun shown) {
-                LauncherWindow.this.controller.getRuns().stop(shown);
+            public void onStop(@NotNull RuntimeRun run) {
+                LauncherWindow.this.controller.getRuns().stop(run);
             }
 
             /**
              * Called when the user wants to run the mod again; the launcher shows its settings.
              *
-             * @param shown the run
+             * @param run the run
              */
             @Override
-            public void onRunAgain(@NotNull RuntimeRun shown) {
+            public void onRunAgain(@NotNull RuntimeRun run) {
                 LauncherWindow.this.showSection(LauncherShell.Section.MODS);
             }
         });

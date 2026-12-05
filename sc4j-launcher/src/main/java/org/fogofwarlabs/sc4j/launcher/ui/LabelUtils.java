@@ -15,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 public final class LabelUtils {
     private static final @NotNull String BADGE_STYLE_CLASS = "badge";
     private static final @NotNull String BADGE_PREFIX = "badge-";
+
     private static final @NotNull Duration FULL_TEXT_DELAY = Duration.millis(400);
     private static final double CUT_TOLERANCE = 0.5;
 
@@ -76,6 +77,7 @@ public final class LabelUtils {
 
         tooltip.textProperty().bind(labeled.textProperty());
         tooltip.setShowDelay(FULL_TEXT_DELAY);
+
         labeled.widthProperty().addListener(update);
         labeled.textProperty().addListener(update);
         labeled.fontProperty().addListener(update);

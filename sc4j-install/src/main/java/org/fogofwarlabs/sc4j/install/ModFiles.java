@@ -182,6 +182,7 @@ public final class ModFiles {
         return new ModFiles(this.modId, this.settingsFile, this.logDirectory, storageDirectory.toAbsolutePath().normalize());
     }
 
+
     /**
      * Resolves a path inside the storage folder.
      *

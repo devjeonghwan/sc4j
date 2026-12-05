@@ -87,8 +87,7 @@ public final class StandardOrders {
     }
 
     /**
-     * @return the order types in the order of the standard names: idle, guard, move, stop, attack, attack-move, patrol, hold position, gather,
-     *         return resources, build
+     * @return the order types in the order of the standard names: idle, guard, move, stop, attack, attack-move, patrol, hold position, gather, return resources, build
      */
     public @NotNull List<@NotNull OrderType> getTypes() {
         return List.of(this.types);
@@ -181,8 +180,8 @@ public final class StandardOrders {
      */
     public void register(@NotNull ContentRegistry content) {
         for (int index = 0; index < this.types.length; index++) {
-            content.register(this.types[index], new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.TARGET_KIND, TARGET_KINDS.get(index))
-                                                                                            .build());
+            content.register(this.types[index],
+                             new TypeDefinition.Builder<>(OrderType.KIND).set(OrderProperties.TARGET_KIND, TARGET_KINDS.get(index)).build());
         }
     }
 }

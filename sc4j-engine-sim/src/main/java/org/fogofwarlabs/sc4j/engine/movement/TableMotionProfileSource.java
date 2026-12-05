@@ -61,8 +61,7 @@ public final class TableMotionProfileSource implements MotionProfileSource {
     /**
      * @param motion the motion state of the object
      * @param object the moving object
-     * @return the distance the object's motion profile needs to stop from its top speed, fixed-point with {@link FixedPointUtils#FRACTION_BITS}
-     *         fraction bits
+     * @return the distance the object's motion profile needs to stop from its top speed, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
      */
     @Override
     public int getStoppingDistance(@NotNull MotionState motion, @NotNull Entity object) {

@@ -31,6 +31,7 @@ import java.util.Map;
  */
 public final class SettingsFormView {
     private static final @NotNull Map<@NotNull SettingType, @NotNull FieldControlFactory> FACTORIES = new EnumMap<>(SettingType.class);
+
     private static final @NotNull String REQUIRED_MARK = " *";
 
     /**
@@ -71,6 +72,7 @@ public final class SettingsFormView {
     private final @NotNull SettingsForm form;
     private final @NotNull LauncherTexts texts;
     private final @NotNull Runnable onChange;
+
     private final @NotNull List<@NotNull FieldView> fieldViews;
     private final @NotNull ReadOnlyIntegerWrapper invalidCount;
     private final @NotNull VBox root;
@@ -83,9 +85,10 @@ public final class SettingsFormView {
      * @param onChange called after a field changed and after a reset to the defaults, with the form holding the new values
      */
     public SettingsFormView(@NotNull SettingsForm form, @NotNull LauncherTexts texts, @NotNull Runnable onChange) {
-        this.form         = form;
-        this.texts        = texts;
-        this.onChange     = onChange;
+        this.form     = form;
+        this.texts    = texts;
+        this.onChange = onChange;
+
         this.fieldViews   = new ArrayList<>();
         this.invalidCount = new ReadOnlyIntegerWrapper();
         this.root         = LayoutUtils.createForm();

@@ -21,6 +21,7 @@ public final class HudStyles {
     private static final int MINIMAP_BORDER_COLOR = 0x808080FF;
     private static final int TOOLTIP_COLOR = 0x000000D0;
     private static final float OUTLINE_THICKNESS = 1;
+
     private static final @NotNull BoxStyle BUTTON_BOX = new ColorBoxStyle(BUTTON_COLOR, OUTLINE_COLOR, OUTLINE_THICKNESS);
     private static final @NotNull BoxStyle OUTLINED_BOX = new ColorBoxStyle(TOOLTIP_COLOR, OUTLINE_COLOR, OUTLINE_THICKNESS);
 

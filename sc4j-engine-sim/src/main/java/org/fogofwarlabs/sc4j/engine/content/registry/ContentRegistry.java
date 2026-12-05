@@ -161,8 +161,7 @@ public final class ContentRegistry implements ContentSchema {
      *
      * @param kind     the kind
      * @param property the property
-     * @throws IllegalArgumentException if the kind is not registered, or the property, or another property of the same name, is already
-     *                                  registered for the kind
+     * @throws IllegalArgumentException if the kind is not registered, or the property, or another property of the same name, is already registered for the kind
      * @throws IllegalStateException    if the registration is closed
      */
     public void addProperty(@NotNull ContentKind<?> kind, @NotNull TypeProperty<?> property) {
@@ -182,8 +181,7 @@ public final class ContentRegistry implements ContentSchema {
      *
      * @param kind     the kind
      * @param property the per-player property
-     * @throws IllegalArgumentException if the kind is not registered, or the property, or another per-player property of the same name, is already
-     *                                  registered for the kind
+     * @throws IllegalArgumentException if the kind is not registered, or the property, or another per-player property of the same name, is already registered for the kind
      * @throws IllegalStateException    if the registration is closed
      */
     public void addPlayerProperty(@NotNull ContentKind<?> kind, @NotNull TypeProperty<?> property) {
@@ -198,8 +196,7 @@ public final class ContentRegistry implements ContentSchema {
      * @param kind          the kind
      * @param property      the per-player property
      * @param initialValues the property of the types whose definition values every player starts at
-     * @throws IllegalArgumentException if the kind is not registered, the initial values are not a property of the kind, or the property, or
-     *                                  another per-player property of the same name, is already registered for the kind
+     * @throws IllegalArgumentException if the kind is not registered, the initial values are not a property of the kind, or the property, or another per-player property of the same name, is already registered for the kind
      * @throws IllegalStateException    if the registration is closed
      */
     public <V> void addPlayerProperty(@NotNull ContentKind<?> kind, @NotNull TypeProperty<V> property, @NotNull TypeProperty<V> initialValues) {
@@ -228,8 +225,7 @@ public final class ContentRegistry implements ContentSchema {
      * @param <T>  the identity type
      * @param type the type
      * @return the registered type, for constant declarations
-     * @throws IllegalArgumentException if the kind of the type is not registered, or the type or another one of its content id is already
-     *                                  registered
+     * @throws IllegalArgumentException if the kind of the type is not registered, or the type or another one of its content id is already registered
      * @throws IllegalStateException    if the registration is closed
      */
     public <T extends ContentType> @NotNull T register(@NotNull T type) {
@@ -243,8 +239,7 @@ public final class ContentRegistry implements ContentSchema {
      * @param type       the type
      * @param definition the definition; every property it sets must be registered for the kind when the content is built
      * @return the registered type, for constant declarations
-     * @throws IllegalArgumentException if the kind of the type is not registered or is not the kind of the definition, or the type or another one
-     *                                  of its content id is already registered
+     * @throws IllegalArgumentException if the kind of the type is not registered or is not the kind of the definition, or the type or another one of its content id is already registered
      * @throws IllegalStateException    if the registration is closed
      */
     public <T extends ContentType> @NotNull T register(@NotNull T type, @NotNull TypeDefinition<T> definition) {
@@ -253,7 +248,8 @@ public final class ContentRegistry implements ContentSchema {
         ContentKind<T> kind = getKindOf(type);
 
         if (definition.getKind() != kind) {
-            throw Exceptions.newIllegalArgumentException("The definition of {0} belongs to the {1}, not to the {2}.", type, definition.getKind(), kind);
+            throw Exceptions.newIllegalArgumentException("The definition of {0} belongs to the {1}, not to the {2}.",
+                                                         type, definition.getKind(), kind);
         }
 
         KindEntry<T> entry = this.requireEntry(kind);
@@ -314,8 +310,7 @@ public final class ContentRegistry implements ContentSchema {
      * same instance.
      *
      * @return the built {@link ContentDefinition} instance
-     * @throws IllegalArgumentException if a definition sets a property that is not registered for its kind, or a damage layer names a unit type
-     *                                  that is not registered
+     * @throws IllegalArgumentException if a definition sets a property that is not registered for its kind, or a damage layer names a unit type that is not registered
      */
     public @NotNull ContentDefinition build() {
         ContentDefinition built = this.definition;

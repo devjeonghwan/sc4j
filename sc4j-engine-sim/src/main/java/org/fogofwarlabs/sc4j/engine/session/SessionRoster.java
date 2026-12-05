@@ -20,7 +20,7 @@ public final class SessionRoster {
     private static final int NO_INDEX = -1;
 
     /**
-     * Creates the roster of peers in execution order, each playing the player at the same position of a list.
+     * Creates a {@link SessionRoster} instance of peers in execution order, each playing the player at the same position of a list.
      *
      * @param peers     the peers in execution order
      * @param players   the player each peer plays, {@code null} for an observer, in the peers' order

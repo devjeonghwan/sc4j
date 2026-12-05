@@ -24,6 +24,7 @@ final class LocalColumnTest {
     private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", 0, ColumnReset.ON_ALLOCATE).toLocal();
     private static final @NotNull ColumnKey<EntityRefColumn<ColumnMarker>> LOCAL_MARKED = EntityRefColumn.key("marked", MARKER_KIND, ColumnReset.ON_ALLOCATE)
                                                                                                          .toLocal();
+
     private static final int MARKER_CAPACITY = 4;
     private static final int RAISED_LEVEL = 7;
     private static final int FIRST_MARK = 3;

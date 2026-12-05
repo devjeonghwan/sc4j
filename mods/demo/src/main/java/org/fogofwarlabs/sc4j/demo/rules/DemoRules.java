@@ -46,6 +46,7 @@ public final class DemoRules {
      * The tick rate of the demo's games.
      */
     public static final @NotNull TickRate TICK_RATE = TickRate.ofMilliseconds(TICK_MILLISECONDS);
+
     /**
      * The number of entries a producer's queue holds.
      */
@@ -54,6 +55,7 @@ public final class DemoRules {
      * The share in percent of its hit points a building starts its construction with.
      */
     public static final int CONSTRUCTION_START_PERCENT = 10;
+
     /**
      * The number of directions of a full turn of the units and projectiles.
      */
@@ -66,6 +68,7 @@ public final class DemoRules {
      * The share in percent of the distance covered while turning that the braking before a turn compares with the way left.
      */
     public static final int BRAKING_MARGIN_PERCENT = 150;
+
     /**
      * The gold every player starts with.
      */
@@ -87,6 +90,7 @@ public final class DemoRules {
      * The size of the projectile pool.
      */
     private static final int PROJECTILE_LIMIT = 200;
+
     /**
      * The gap in world units within which a worker gathers, delivers and builds.
      */
@@ -99,6 +103,7 @@ public final class DemoRules {
      * The distance in world units from the target point within which a unit that touches its standing group arrives.
      */
     private static final int GROUP_ARRIVAL_DISTANCE = 96;
+
     /**
      * The smallest damage of a hit, half a point.
      */

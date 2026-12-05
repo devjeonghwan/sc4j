@@ -94,7 +94,7 @@ public final class RollingLogFile implements LogSink, Closeable {
      *
      * @param level the message level
      * @param line  the formatted line without its terminator
-     * @throws IOException if the line cannot be written
+     * @throws IOException if the line cannot be written; {@link Logging} then detaches the sink
      * @implSpec Appends the line and flushes it, rolling the files first when the line would take the current file over its size limit.
      */
     @Override

@@ -80,6 +80,7 @@ public final class ViewJumps {
         }
     }
 
+
     private final @NotNull CameraControl camera;
     private final @NotNull AlertPosition alert;
     private final int snapMask;

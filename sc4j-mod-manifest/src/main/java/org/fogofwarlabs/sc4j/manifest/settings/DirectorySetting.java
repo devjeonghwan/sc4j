@@ -181,7 +181,7 @@ public final class DirectorySetting extends SettingDefinition<Path> {
      * Runs the type's declarative checks on a value.
      *
      * @param directory the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems  receives a problem for each failed check, with this setting's {@link #getMessage() message}
      */
     @Override
     public void check(@NotNull Path directory, @NotNull ValidationResult.Builder problems) {

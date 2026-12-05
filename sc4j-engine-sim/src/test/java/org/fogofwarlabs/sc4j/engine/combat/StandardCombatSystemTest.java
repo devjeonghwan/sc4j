@@ -50,6 +50,7 @@ final class StandardCombatSystemTest {
     private static final int UNIT_LIMIT = 8;
     private static final int ORDER_LIMIT = 8;
     private static final int FRAME_LIMIT = 400;
+
     private static final int POINT = 1 << FixedPointUtils.FRACTION_BITS;
     private static final int HALF_POINT = POINT / 2;
     private static final int MOUNT_COUNT = 2;
@@ -145,6 +146,7 @@ final class StandardCombatSystemTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
@@ -166,24 +168,26 @@ final class StandardCombatSystemTest {
     private final @NotNull UnitType guardian;
     private final @NotNull UnitType picker;
     private final @NotNull BarrierLayer barrier;
+
     private final @NotNull List<@NotNull Unit> removedUnits;
 
     StandardCombatSystemTest() {
-        this.humans       = new Faction(ContentId.of("test", "humans"));
-        this.supply       = new CapacityKind(ContentId.of("test", "supply"));
-        this.explosive    = new DamageKind(ContentId.of("test", "explosive"));
-        this.attack       = new OrderType(ContentId.of("test", "attack"));
-        this.guard        = new OrderType(ContentId.of("test", "guard"));
-        this.walker       = new MotionProfile(ContentId.of("test", "walker"));
-        this.rifle        = new WeaponType(ContentId.of("test", "rifle"));
-        this.needle       = new WeaponType(ContentId.of("test", "needle"));
-        this.rocket       = new WeaponType(ContentId.of("test", "rocket"));
-        this.soldier      = new UnitType(ContentId.of("test", "soldier"));
-        this.flyer        = new UnitType(ContentId.of("test", "flyer"));
-        this.launcher     = new UnitType(ContentId.of("test", "launcher"));
-        this.guardian     = new UnitType(ContentId.of("test", "guardian"));
-        this.picker       = new UnitType(ContentId.of("test", "picker"));
-        this.barrier      = new BarrierLayer(this.soldier);
+        this.humans    = new Faction(ContentId.of("test", "humans"));
+        this.supply    = new CapacityKind(ContentId.of("test", "supply"));
+        this.explosive = new DamageKind(ContentId.of("test", "explosive"));
+        this.attack    = new OrderType(ContentId.of("test", "attack"));
+        this.guard     = new OrderType(ContentId.of("test", "guard"));
+        this.walker    = new MotionProfile(ContentId.of("test", "walker"));
+        this.rifle     = new WeaponType(ContentId.of("test", "rifle"));
+        this.needle    = new WeaponType(ContentId.of("test", "needle"));
+        this.rocket    = new WeaponType(ContentId.of("test", "rocket"));
+        this.soldier   = new UnitType(ContentId.of("test", "soldier"));
+        this.flyer     = new UnitType(ContentId.of("test", "flyer"));
+        this.launcher  = new UnitType(ContentId.of("test", "launcher"));
+        this.guardian  = new UnitType(ContentId.of("test", "guardian"));
+        this.picker    = new UnitType(ContentId.of("test", "picker"));
+        this.barrier   = new BarrierLayer(this.soldier);
+
         this.removedUnits = new ArrayList<>();
     }
 
@@ -223,6 +227,7 @@ final class StandardCombatSystemTest {
         Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
 
         this.barrier.setPoints(game, target, 0);
+
         combat.dealWeaponDamage(this.rocket, attacker, target);
 
         Assertions.assertEquals(SOLDIER_HIT_POINTS * POINT - (RIFLE_DAMAGE - SOLDIER_ARMOR) * POINT / 2, combat.getHitPoints(target));
@@ -341,6 +346,7 @@ final class StandardCombatSystemTest {
         Assertions.assertNotNull(unit);
 
         lifecycle.complete(unit);
+
         game.getSystem(MovementSystem.KEY).getMotionState().setMotionProfile(unit, this.walker);
         game.getSystem(MovementSystem.KEY).recalculateSpeed(unit);
 
@@ -361,6 +367,7 @@ final class StandardCombatSystemTest {
                 .addTickPhase(MovementSystem.KEY);
 
         builder.addColumn(Unit.KIND, BARRIER_POINTS);
+
         builder.getContent().register(this.humans);
         builder.getContent().register(this.supply, new TypeDefinition.Builder<>(CapacityKind.KIND).set(CapacityKindProperties.PER_FACTION, true).build());
         builder.getContent().register(this.explosive);

@@ -106,6 +106,7 @@ final class SplashDamageTest {
         Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
 
         this.missing = true;
+
         combat.dealWeaponDamage(this.bomb, attacker, target);
 
         Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));

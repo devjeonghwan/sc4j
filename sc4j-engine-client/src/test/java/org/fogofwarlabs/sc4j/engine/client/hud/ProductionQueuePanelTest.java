@@ -74,6 +74,14 @@ final class ProductionQueuePanelTest {
             this.messages = new ArrayList<>();
         }
 
+        /**
+         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}); the screen
+         * calls it once per producer and wait, for at most one producer per update.
+         *
+         * @param producer the producer
+         * @param refusal  the refused verdict of the wait, for example a missing capacity
+         * @param message  the wait as a short message line in the HUD's locale, for example {@code Not enough Supply.}
+         */
         @Override
         public void onProductionWaiting(@NotNull Unit producer, @NotNull ActionVerdict refusal, @NotNull String message) {
             this.messages.add(message);
@@ -90,11 +98,17 @@ final class ProductionQueuePanelTest {
             this.widget = new Panel();
         }
 
+        /**
+         * @return the widget that shows the part in the HUD layer, the same widget for the whole life of the part
+         */
         @Override
         public @NotNull Widget getWidget() {
             return this.widget;
         }
 
+        /**
+         * @return the replay player the controls show and control
+         */
         @Override
         public @NotNull ReplayPlayer getPlayer() {
             return Assertions.fail("The HUD asks its replay controls for no player.");
@@ -132,8 +146,12 @@ final class ProductionQueuePanelTest {
     }
 
     /**
-     * Finds the box of a filled slot by searching the queue region of the HUD for the slot under the pointer.
+     * Finds the box of a filled slot by searching the queue region of the HUD for the positions the panel finds the slot at; fails if the panel
+     * shows no such slot.
      *
+     * @param screen the screen whose HUD hosts the panel
+     * @param panel  the panel that shows the slot
+     * @param slot   the slot index
      * @return the left, top, right and bottom logical position inside the slot
      */
     private static float @NotNull [] findSlot(@NotNull GameScreen screen, @NotNull ProductionQueuePanel panel, int slot) {
@@ -158,9 +176,13 @@ final class ProductionQueuePanelTest {
 
     /**
      * Places a keep under construction on the first free site on a diagonal away from the worker.
+     *
+     * @param construction the construction system of the game
+     * @param worker       the worker that places the keep
+     * @param content      the skirmish content
+     * @return the placed keep
      */
-    private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker,
-                                               @NotNull SkirmishScenario content) {
+    private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker, @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SkirmishScenario.TILE_SIZE;
             Unit building = construction.requireSteps().placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
@@ -220,6 +242,7 @@ final class ProductionQueuePanelTest {
             Assertions.assertNull(panel.findShownUnit(), "nothing is selected");
             Assertions.assertFalse(panel.isShown());
             Assertions.assertEquals(0, panel.getWidth(), "the console has no queue region");
+
             SelectionPanel selectionPanel = Assertions.assertInstanceOf(SelectionPanel.class, hud.getSelectionDisplay());
             CommandCard card = Assertions.assertInstanceOf(CommandCard.class, hud.getCommandDisplay());
 

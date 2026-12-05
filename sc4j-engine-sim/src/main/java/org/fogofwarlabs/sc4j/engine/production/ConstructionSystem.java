@@ -92,13 +92,13 @@ public interface ConstructionSystem extends GameSystem {
     @NotNull ResourceCost getCost(@NotNull UnitType type);
 
     /**
-     * Tells whether an order to construct checks the site ({@link #orderConstruction}).
+     * Tells whether an order to construct checks the site ({@link #orderConstruction}). When it does, an order is refused whose site the check
+     * with the site refuses now ({@link #checkConstruction(Unit, UnitType, int, int)}); otherwise the order checks the worker and the type alone
+     * and the site is checked when the building is placed.
      * <p>
      * The default returns {@code false}: the site is checked when the worker places the building.
      *
-     * @return {@code true} if an order is refused whose site the check with the site refuses now
-     *         ({@link #checkConstruction(Unit, UnitType, int, int)}), {@code false} if the order checks the worker and the type alone and the site is
-     *         checked when the building is placed
+     * @return {@code true} if an order checks the site, {@code false} otherwise
      */
     default boolean isSiteCheckedOnOrder() {
         return false;
@@ -171,7 +171,8 @@ public interface ConstructionSystem extends GameSystem {
      * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
      */
-    @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
+    @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request,
+                                             @NotNull Unit worker, @NotNull UnitType type, int x, int y,
                                              @Nullable OrderType orderType);
 
     /**

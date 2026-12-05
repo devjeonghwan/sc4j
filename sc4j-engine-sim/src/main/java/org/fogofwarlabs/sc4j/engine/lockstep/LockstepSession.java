@@ -330,8 +330,8 @@ public final class LockstepSession implements NetworkSession {
         try {
             decoded.read(turn.getTurn(), this.commands);
         } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception, "The turn of {0} for tick {1} is refused before it runs: {2}", turn.getPeer(), tick,
-                                                     exception.getMessage());
+            throw Exceptions.newUncheckedIOException(exception, "The turn of {0} for tick {1} is refused before it runs: {2}",
+                                                     turn.getPeer(), tick, exception.getMessage());
         }
 
         this.dueTurns[index] = true;

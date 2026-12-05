@@ -64,7 +64,9 @@ public interface PlacementRules {
     @Nullable GridTopology findSiteGrid();
 
     /**
-     * Finds the footprint that comes with a building's site, such as the add-on a building takes beside it. The default has none.
+     * Finds the footprint that comes with a building's site, such as the add-on a building takes beside it.
+     * <p>
+     * The default returns {@code null}: no site has an attached footprint.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
      * @param type    the building type
@@ -73,6 +75,7 @@ public interface PlacementRules {
     default @Nullable AttachedFootprint findAttachedFootprint(@Nullable Unit builder, @NotNull UnitType type) {
         return null;
     }
+
 
     /**
      * Checks whether a site takes a building: the terrain under its footprint and the units on it.

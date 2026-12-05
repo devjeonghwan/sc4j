@@ -51,6 +51,7 @@ public final class LockstepGameScenario {
     private static final int SCOUT_SLOT = 3;
     private static final int TARGET_X = 600;
     private static final int TARGET_Y = 140;
+
     private static final int ROUND_LIMIT_PER_FRAME = 200;
 
     /**
@@ -58,10 +59,12 @@ public final class LockstepGameScenario {
      */
     private static final class CountingRecorder implements TickRecorder {
         private @Nullable TickRecorder target;
+
         private int executed;
 
         private CountingRecorder() {
-            this.target   = null;
+            this.target = null;
+
             this.executed = 0;
         }
 
@@ -189,7 +192,7 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * Makes the machine leave the session before a tick.
+         * Sets the tick before which the machine leaves the session.
          *
          * @param tick   the tick it does not run any more
          * @param reason the departure reason
@@ -261,6 +264,7 @@ public final class LockstepGameScenario {
 
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() == owner) {
                 return unit;
@@ -333,7 +337,8 @@ public final class LockstepGameScenario {
         Unit scout = findUnit(game, player);
 
         if (scout != null) {
-            sink.submit(player, this.orders, this.orders.create(game, scout, this.scenario.getPatrol(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
+            sink.submit(player, this.orders,
+                        this.orders.create(game, scout, this.scenario.getPatrol(), OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
         }
     }
 
@@ -353,7 +358,7 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * Creates a machine with a new game.
+     * Creates a {@link Machine} instance with a new game.
      *
      * @param peer      the machine's participant
      * @param transport the machine's transport, whose participants all play the scout's player
@@ -367,12 +372,14 @@ public final class LockstepGameScenario {
         List<LockstepPeer> peers = transport.getPeers();
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), game.getPlayer(SCOUT_SLOT)), peer);
 
-        return new Machine(game, listener -> new LockstepSession(game, transport, this.commands, roster, new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS),
-                                                                 null, listener), orderTick);
+        return new Machine(game,
+                           listener -> new LockstepSession(game, transport, this.commands, roster, new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS),
+                                                           null, listener),
+                           orderTick);
     }
 
     /**
-     * Creates a machine of a game whose session another part creates, for example a network lobby's start.
+     * Creates a {@link Machine} instance of a game whose session another part creates, for example a network lobby's start.
      *
      * @param game           the machine's game
      * @param sessionFactory creates the machine's session with the listener of its departures
@@ -386,7 +393,7 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * Creates the setup of the skirmish game: two computer players, a neutral player and the scout's human player.
+     * Creates a {@link GameSetup} instance of the skirmish game: two computer players, a neutral player and the scout's human player.
      *
      * @param seed the seed
      * @return the created {@link GameSetup} instance
@@ -406,7 +413,7 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * Creates the skirmish game of a setup with the map's units placed.
+     * Creates a skirmish {@link Game} instance of a setup with the map's units placed.
      *
      * @param setup the setup
      * @return the created {@link Game} instance

@@ -58,16 +58,14 @@ public final class SoundEffect {
     }
 
     /**
-     * @return the world x of the sound in world units: the position its source had when it raised the sound, {@code 0} for a source without
-     *         position
+     * @return the world x of the sound in world units: the position its source had when it raised the sound, {@code 0} for a source without position
      */
     public int getX() {
         return this.x;
     }
 
     /**
-     * @return the world y of the sound in world units: the position its source had when it raised the sound, {@code 0} for a source without
-     *         position
+     * @return the world y of the sound in world units: the position its source had when it raised the sound, {@code 0} for a source without position
      */
     public int getY() {
         return this.y;

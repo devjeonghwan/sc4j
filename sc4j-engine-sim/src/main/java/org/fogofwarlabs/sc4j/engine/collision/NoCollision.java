@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.collision;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,9 +43,9 @@ public final class NoCollision implements CollisionSystem, TickPhase {
     }
 
     /**
-     * Finds a free position for a unit near a position, within the search area of the implementation: the requested
-     * position itself if the unit can stand there, else the nearest free one the search meets. The unit lifecycle asks it for a new unit
-     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement}), before the unit is in the spatial index.
+     * Finds a free position for a unit near a position, within the search area of the implementation: the requested position itself if the unit can
+     * stand there, else the nearest free one the search meets. The unit lifecycle asks it for a new unit ({@link UnitPlacement}), before the unit is
+     * in the spatial index.
      * <p>
      * Without collision a unit can stand anywhere: the requested position is the free position.
      *

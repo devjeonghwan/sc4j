@@ -1,7 +1,6 @@
 /**
- * Holds dialog files as an optional data layer over the code-first toolkit. A
- * {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat} (the engine's
- * {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.JsonDialogFormat}, or a game's own format, chosen by a
+ * Holds dialog files as an optional data layer over the code-first toolkit. A {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat}
+ * (the engine's {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.JsonDialogFormat}, or a game's own format, chosen by a
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormatRegistry}) reads a raw file into a
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition}: a tree of
  * {@link org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition}s, each of an open

@@ -33,8 +33,7 @@ public final class GameFileListUtils {
      * @return the entries, newest first
      * @throws IOException if the folder cannot be listed
      */
-    public static @NotNull List<@NotNull GameFileEntry> list(@NotNull Path folder,
-                                                             @NotNull List<? extends @NotNull GameFileFormat<?>> formats) throws IOException {
+    public static @NotNull List<@NotNull GameFileEntry> list(@NotNull Path folder, @NotNull List<? extends @NotNull GameFileFormat<?>> formats) throws IOException {
         List<GameFileEntry> entries = new ArrayList<>();
 
         for (Path file : listFiles(folder)) {

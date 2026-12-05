@@ -190,8 +190,7 @@ public final class SyncMismatch {
     }
 
     /**
-     * @return a copy of the received payload (the participant's state hash or the mod's sync value); for an unreadable value the bytes that
-     *         could not be read if the check kept them, else empty
+     * @return a copy of the received payload (the participant's state hash or the mod's sync value); for an unreadable value the bytes that could not be read if the check kept them, else empty
      */
     public byte @NotNull [] getReceivedPayload() {
         return this.receivedPayload.clone();

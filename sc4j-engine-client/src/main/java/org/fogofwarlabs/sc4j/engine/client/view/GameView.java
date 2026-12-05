@@ -57,8 +57,10 @@ public interface GameView {
     @NotNull PlayerRelations getRelations();
 
     /**
-     * @return the terrain of the game, which changes while the game runs: the layers that draw it hear its changes
-     *         ({@link GameTerrain#addListener}); its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()})
+     * Returns the terrain of the game, which changes while the game runs: the layers that draw it hear its changes ({@link GameTerrain#addListener}).
+     * Its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()}).
+     *
+     * @return the terrain of the game
      */
     @NotNull GameTerrain getTerrain();
 
@@ -79,8 +81,7 @@ public interface GameView {
     /**
      * Finds the rules of where buildings may stand, which the placement footprint shows. The default is none.
      *
-     * @return the placement rules, or {@code null} if the client shows no placement footprint and the game alone decides the site of a build
-     *         command
+     * @return the placement rules, or {@code null} if the client shows no placement footprint and the game alone decides the site of a build command
      */
     default @Nullable PlacementRules findPlacementRules() {
         return null;

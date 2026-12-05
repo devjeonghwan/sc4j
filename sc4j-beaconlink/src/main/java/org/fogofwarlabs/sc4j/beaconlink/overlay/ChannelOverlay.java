@@ -31,9 +31,6 @@ public final class ChannelOverlay implements LinkOverlay {
 
     private static final @NotNull Logger LOGGER = Logger.of(ChannelOverlay.class);
 
-    private final @NotNull BeaconLinkSession session;
-    private final @NotNull ProtocolClock clock;
-
     /**
      * The participants' channels as one link by participant: a send goes on the target's open channel, a receive takes the next datagram of
      * the channels in turn.
@@ -101,10 +98,15 @@ public final class ChannelOverlay implements LinkOverlay {
         }
     }
 
+
+    private final @NotNull BeaconLinkSession session;
+    private final @NotNull ProtocolClock clock;
+
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull ParticipantChannel> channels;
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull Long> keptOpenMillis;
     private final @NotNull DatagramPorts<LinkParticipant> ports;
     private @NotNull ParticipantChannel @NotNull [] channelSnapshot;
+
     private boolean closed;
 
     /**
@@ -121,7 +123,8 @@ public final class ChannelOverlay implements LinkOverlay {
         this.keptOpenMillis  = new LinkedHashMap<>();
         this.ports           = new DatagramPorts<>(new ChannelLink());
         this.channelSnapshot = new ParticipantChannel[0];
-        this.closed          = false;
+
+        this.closed = false;
     }
 
     /**
@@ -275,8 +278,7 @@ public final class ChannelOverlay implements LinkOverlay {
             try {
                 this.channels.put(participant, this.session.openChannel(participant));
                 this.updateSnapshot();
-                LOGGER.info("BEACON.LINK: reopened the channel to {0} ({1})", participant,
-                            failure == null ? "closed" : failure);
+                LOGGER.info("BEACON.LINK: reopened the channel to {0} ({1})", participant, failure == null ? "closed" : failure);
             } catch (IllegalStateException exception) {
                 LOGGER.exception(LogLevel.WARNING, exception, "Failed to reopen the channel to {0}.", participant);
             }

@@ -13,6 +13,7 @@ import java.util.List;
  */
 final class DemoGameTest {
     private static final long SEED = 0x5C4A_2026_1107L;
+
     private static final int TRAIN_TICK = 300;
     private static final int CANCEL_TICK = 310;
 

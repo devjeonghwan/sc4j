@@ -14,11 +14,12 @@ import java.util.List;
 
 /**
  * Tests the FFmpeg video decoder on small WebM clips: size, frame period, frames in order with their alpha, every column of a frame whose
- * width is not a multiple of eight, looping, timed playback and the audio track, and streams that are opened and closed repeatedly or are open
- * at once, and whole-clip decoding.
+ * width is not a multiple of eight, looping, timed playback, the audio track, streams opened and closed repeatedly or open at once, and
+ * whole-clip decoding.
  */
 final class FfmpegVideoDecoderTest {
     private static final @NotNull FfmpegVideoDecoder DECODER = new FfmpegVideoDecoder();
+
     private static final int RGBA_BYTES = 4;
     private static final int RED = 0;
     private static final int GREEN = 1;
@@ -29,9 +30,11 @@ final class FfmpegVideoDecoderTest {
      * The largest difference of a decoded channel from the encoded value (VP8 is lossy).
      */
     private static final int CHANNEL_TOLERANCE = 8;
+
     private static final long BETWEEN_FIRST_FRAMES = 50;
     private static final long PAST_LAST_FRAME = 250;
     private static final long AUDIO_END = 300;
+
     /**
      * The streams of the lifetime checks: repeated open and close, and open at once.
      */

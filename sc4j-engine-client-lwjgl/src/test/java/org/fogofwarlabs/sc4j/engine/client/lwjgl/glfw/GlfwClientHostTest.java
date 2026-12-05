@@ -33,11 +33,14 @@ final class GlfwClientHostTest {
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the OpenGL check.";
     private static final @NotNull String TITLE = "engine host test";
+
     private static final int WIDTH = 64;
     private static final int HEIGHT = 48;
+
     private static final int FRAME_LIMIT = 4;
     private static final int CLOSING_FRAME = 2;
     private static final int FRAMES_PER_SECOND = 500;
+
     private static final float CLEAR_RED = 1;
     private static final float CLEAR_GREEN = 0.5f;
     private static final float CLEAR_BLUE = 0;
@@ -191,6 +194,7 @@ final class GlfwClientHostTest {
 
         try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
             GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
             Assertions.assertEquals(WIDTH, window.getWidth());
             Assertions.assertEquals(HEIGHT, window.getHeight());
             Assertions.assertFalse(window.isFocused(), "a hidden window has no focus");
@@ -201,6 +205,7 @@ final class GlfwClientHostTest {
 
             window.setPointerMode(PointerMode.HIDDEN);
             window.setPointerMode(PointerMode.NORMAL);
+
             // A window without the focus holds no pointer clip: a position outside it stays as reported.
             window.setPointerMode(PointerMode.CAPTURED);
             window.setPointerClip(PointerClip.of(WIDTH / 4f, HEIGHT / 4f, WIDTH / 2f, HEIGHT / 2f));
@@ -209,6 +214,7 @@ final class GlfwClientHostTest {
 
             window.setPointerClip(null);
             window.setPointerMode(PointerMode.NORMAL);
+
             window.setFileDropListener(files -> Assertions.fail("nothing is dropped"));
             window.setFileDropListener(null);
 

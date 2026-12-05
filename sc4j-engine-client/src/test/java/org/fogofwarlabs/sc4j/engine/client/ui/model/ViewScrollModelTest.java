@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 final class ViewScrollModelTest {
     private static final float CONTENT = 400;
     private static final float VIEW = 100;
+
     private static final float TRACK = 80;
     private static final float MINIMUM_THUMB = 8;
 

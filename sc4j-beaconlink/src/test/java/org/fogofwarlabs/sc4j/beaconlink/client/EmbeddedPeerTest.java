@@ -31,6 +31,7 @@ import java.util.List;
 final class EmbeddedPeerTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Embedded game", "Ashen Ford", 1, 4);
+
     private static final long GOSSIP_MILLIS = 1_000L;
     private static final long FEDERATION_MILLIS = 30_000L;
 

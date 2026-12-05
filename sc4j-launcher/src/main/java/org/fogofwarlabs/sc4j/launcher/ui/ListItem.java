@@ -39,10 +39,10 @@ public final class ListItem {
         this.title = LabelUtils.createLabel(title, TITLE_STYLE_CLASS);
         this.text  = new VBox(this.title);
 
-        this.text.getStyleClass().add(TEXT_STYLE_CLASS);
-
         this.leading = null;
         this.badge   = null;
+
+        this.text.getStyleClass().add(TEXT_STYLE_CLASS);
     }
 
     /**

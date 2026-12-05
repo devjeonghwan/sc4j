@@ -87,7 +87,8 @@ final class LauncherUpdaterTest {
             ReleaseException exception;
 
             server.addRelease(REPOSITORY, TAG, Map.of(PACKAGE_FILE, UserPackageScenario.createZip(PACKAGE, Map.of())));
-            exception = Assertions.assertThrows(ReleaseException.class, () -> updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.1.0")));
+            exception = Assertions.assertThrows(ReleaseException.class,
+                                                () -> updater.findUpdate(requireRepository(), SemanticVersion.parseTag("1.1.0")));
 
             Assertions.assertEquals(ReleaseProblem.ASSET_MISSING, exception.getProblem());
         }

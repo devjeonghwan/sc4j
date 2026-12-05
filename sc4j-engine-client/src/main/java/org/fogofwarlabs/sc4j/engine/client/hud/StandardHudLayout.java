@@ -108,6 +108,7 @@ public final class StandardHudLayout implements HudLayout {
         float sectionTop = consoleTop + SECTION_GAP;
         float sectionHeight = consoleHeight - 2 * SECTION_GAP;
         float innerWidth = Math.max(width - 2 * SECTION_GAP, 0);
+
         HudPart plate = hud.getConsolePlate();
         ResourceDisplay resources = hud.getResourceDisplay();
         MinimapDisplay minimap = hud.getMinimapDisplay();
@@ -115,6 +116,7 @@ public final class StandardHudLayout implements HudLayout {
         CommandDisplay commands = hud.getCommandDisplay();
         MessageDisplay messages = hud.getMessageDisplay();
         HudPart regionPart = hud.findQueueRegionPart();
+
         float mapAspect = minimap != null ? minimap.getMapAspect() : 1;
         float minimapHeight = Math.min(sectionHeight, innerWidth);
         float minimapWidth = Math.min(Math.max(minimapHeight * mapAspect, minimapHeight), Math.max(innerWidth * MINIMAP_WIDTH_SHARE, minimapHeight));
@@ -147,7 +149,8 @@ public final class StandardHudLayout implements HudLayout {
 
         if (messages != null) {
             messages.getWidget().setBounds(MESSAGE_MARGIN, RESOURCE_BAR_HEIGHT + MESSAGE_MARGIN,
-                                           Math.max(width - 2 * MESSAGE_MARGIN, 0), Math.max(consoleTop - RESOURCE_BAR_HEIGHT - 2 * MESSAGE_MARGIN, 0));
+                                           Math.max(width - 2 * MESSAGE_MARGIN, 0),
+                                           Math.max(consoleTop - RESOURCE_BAR_HEIGHT - 2 * MESSAGE_MARGIN, 0));
         }
 
         if (panel == null || !panel.isVisible()) {

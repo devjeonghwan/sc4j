@@ -57,8 +57,10 @@ final class GameDefinitionTest {
     private static final @NotNull SystemKey<PassiveSystem> PASSIVE = SystemKey.of("passive", PassiveSystem.class);
     private static final @NotNull GameOption<Integer> START_RESOURCES = GameOption.of("startResources", Integer.class, 50);
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
+
     private static final int UNIT_CAPACITY = 12;
     private static final int MARKER_CAPACITY = 5;
+
     private static final long SEED = 77L;
 
     /**

@@ -76,11 +76,12 @@ final class PlayerRelationsTest {
     }
 
     private static @NotNull Game createGame() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                       .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 0, 1, null))
-                                                                                       .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 1, 2, null))
-                                                                                       .addPlayer(new PlayerSlot(3, ControllerKind.NEUTRAL, 0, 3, null))
-                                                                                       .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 0, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 1, 2, null))
+                .addPlayer(new PlayerSlot(3, ControllerKind.NEUTRAL, 0, 3, null))
+                .build();
 
         return Game.create(new GameDefinition.Builder().build(), setup);
     }

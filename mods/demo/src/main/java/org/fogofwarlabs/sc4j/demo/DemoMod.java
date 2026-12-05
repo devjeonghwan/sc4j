@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.jetbrains.annotations.NotNull;
@@ -44,7 +45,10 @@ public final class DemoMod implements Mod {
     }
 
     /**
-     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
+     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine. The
+     * registration is closed when this method returns; the context stays valid for the whole run ({@link ModRun#getContext()}).
+     * <p>
+     * A mod that refuses the run throws before it registers anything and releases what it opened itself.
      * <p>
      * Opens the demo's pack and reads its content and maps from the demo's class loader, then registers the rules and content of the demo's
      * games, the pack as the resource provider, the engine replay and save formats, its games for the engine's default headless tasks, its
@@ -82,7 +86,8 @@ public final class DemoMod implements Mod {
 
         new DemoRules(content, maps).define(registration.getGameDefinition());
         registration.registerResourceProvider(content.getPack());
-        registration.registerReplayFormat(fileContext -> new EngineReplayFormat(fileContext.getIdentity(), content.getOrders().getCommands(), setupCodec));
+        registration.registerReplayFormat(fileContext -> new EngineReplayFormat(fileContext.getIdentity(), content.getOrders().getCommands(),
+                                                                                setupCodec));
         registration.registerSaveFormat(fileContext -> new EngineSaveFormat(fileContext.getIdentity(), setupCodec));
         registration.registerGames(definition -> new DemoModGames(new DemoGames(definition, content, maps), content, maps));
         registration.registerOptions(DemoOptions.SCHEMA);

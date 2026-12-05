@@ -25,7 +25,7 @@ public interface ModPlaybackGames extends GameFactory {
          * Creates the playback games of the mod.
          *
          * @param definition the definition the mod registered for its games
-         * @return the created games
+         * @return the created {@link ModPlaybackGames} instance
          */
         @NotNull ModPlaybackGames create(@NotNull GameDefinition definition);
     }

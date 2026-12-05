@@ -19,6 +19,7 @@ import java.util.List;
  */
 final class TerrainLayerTest {
     private static final int CANVAS_SIZE = 8;
+
     private static final int HIGH_GROUND = 1;
 
     @Test

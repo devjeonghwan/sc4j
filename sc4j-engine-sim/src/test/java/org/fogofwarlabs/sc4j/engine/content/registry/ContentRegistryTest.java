@@ -28,6 +28,7 @@ final class ContentRegistryTest {
     private static final int DEFAULT_PORTRAIT_FRAMES = 1;
     private static final int UPGRADE_MAXIMUM_LEVEL = 3;
     private static final int RANK = 2;
+
     private static final @NotNull IntProperty FRAMES = new IntProperty("frames", DEFAULT_PORTRAIT_FRAMES);
     private static final @NotNull ReferenceProperty<Portrait> PORTRAIT = new ReferenceProperty<>("portrait", Portrait.KIND);
     private static final @NotNull IntProperty PLAYER_RANK = new IntProperty("rank");
@@ -104,6 +105,7 @@ final class ContentRegistryTest {
         registry.addProperty(Portrait.KIND, FRAMES);
         registry.addProperty(UnitType.KIND, PORTRAIT);
         registry.addPlayerProperty(UnitType.KIND, PLAYER_RANK);
+
         registry.register(captain, new TypeDefinition.Builder<>(Portrait.KIND).set(FRAMES, PORTRAIT_FRAMES).build());
         registry.register(plain);
         registry.register(soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(PORTRAIT, captain).build());

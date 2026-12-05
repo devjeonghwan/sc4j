@@ -20,6 +20,7 @@ import java.util.List;
 final class CommandTurnTest {
     private static final int NOTE_ID = 1;
     private static final int CHECKED_NOTE_ID = 0;
+
     private static final int FRAME = 48;
     private static final long HASH = 0x0123_4567_89AB_CDEFL;
 

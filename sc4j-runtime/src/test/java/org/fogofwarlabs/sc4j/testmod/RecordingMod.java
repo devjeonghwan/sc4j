@@ -48,7 +48,6 @@ public final class RecordingMod implements Mod {
      * The tool the mod registers: it writes its arguments into {@value #TOOL_FILE} and ends with their count as its status.
      */
     public static final @NotNull String ECHO_TOOL = "echo";
-
     /**
      * The storage file written by the {@value #ECHO_TOOL} tool.
      */
@@ -64,7 +63,8 @@ public final class RecordingMod implements Mod {
     }
 
     /**
-     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine.
+     * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine. The
+     * registration is closed when this method returns; the context stays valid for the whole run ({@link ModRun#getContext()}).
      *
      * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations

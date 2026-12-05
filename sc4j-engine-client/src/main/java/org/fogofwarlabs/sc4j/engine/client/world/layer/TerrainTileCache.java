@@ -199,7 +199,9 @@ public final class TerrainTileCache implements TerrainChangeListener, AutoClosea
     }
 
     /**
-     * Disposes resources: stops hearing the terrain. A closed cache still computes the tiles it reads but hears no change.
+     * Disposes resources: stops hearing the terrain.
+     * <p>
+     * A closed cache still computes the tiles it reads but hears no change.
      */
     @Override
     public void close() {

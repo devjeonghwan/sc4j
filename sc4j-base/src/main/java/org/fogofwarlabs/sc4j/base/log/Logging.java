@@ -19,6 +19,7 @@ import java.util.List;
 public final class Logging {
     private static final @NotNull DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
     private static final @NotNull String LEVEL_FORMAT = "%-5s";
+
     private static final @NotNull Object LOCK = new Object();
     private static final @NotNull List<@NotNull LogSink> SINKS = new ArrayList<>(List.of(ConsoleLogSink.INSTANCE));
 

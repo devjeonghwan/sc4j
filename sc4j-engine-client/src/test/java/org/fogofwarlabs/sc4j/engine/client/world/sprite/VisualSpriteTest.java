@@ -21,6 +21,7 @@ final class VisualSpriteTest {
     private static final int FACINGS = 2;
     private static final int COLUMNS = FRAME_COUNT / FACINGS;
     private static final int STANDING_FRAME = 2;
+
     private static final int DIRECTION_COUNT = 256;
     private static final int QUARTER_TURN = DIRECTION_COUNT / 4;
     private static final @NotNull DirectionResolution DIRECTIONS = new DirectionResolution(DIRECTION_COUNT);

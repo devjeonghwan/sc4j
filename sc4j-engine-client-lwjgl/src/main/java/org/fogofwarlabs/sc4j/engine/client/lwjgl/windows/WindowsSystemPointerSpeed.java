@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.windows;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.host.*;
+import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +53,7 @@ public final class WindowsSystemPointerSpeed implements SystemPointerSpeed {
             return null;
         }
     }
+
 
     private final @NotNull MethodHandle systemParametersInfo;
 

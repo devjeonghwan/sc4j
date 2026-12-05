@@ -22,8 +22,8 @@ import java.util.Map;
  * ({@link #registerClient}), its own headless tasks ({@link #registerHeadlessTask}), its in-game options ({@link #registerOptions}), the launch
  * options of its client ({@link #registerLaunchOptions}), the code of the tools its manifest declares, and may add data to its identity.
  * <p>
- * How it runs: the engine owns the process. A run with a window opens the client's first scene on the engine's {@link
- * org.fogofwarlabs.sc4j.engine.app.ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
+ * How it runs: the engine owns the process. A run with a window opens the client's first scene on the engine's
+ * {@link org.fogofwarlabs.sc4j.engine.app.ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
  * engine's defaults ({@link org.fogofwarlabs.sc4j.engine.mod.task}) for a mod that registered its games.
  */
 public interface ModRegistration {
@@ -99,8 +99,7 @@ public interface ModRegistration {
      *
      * @param options the schema of the launch options
      * @param aliases the setting keys of the options by alias, such as {@code help} by {@code -h}
-     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line
-     *                                  form ({@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils#checkAliases})
+     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line form ({@link org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils#checkAliases})
      * @throws IllegalStateException    if the registration is closed or launch options are already registered
      */
     void registerLaunchOptions(@NotNull SettingsSchema options, @NotNull Map<@NotNull String, @NotNull String> aliases);
@@ -117,8 +116,8 @@ public interface ModRegistration {
     void registerTool(@NotNull String toolId, @NotNull ModTool tool);
 
     /**
-     * Adds data to the mod's identity, for example the build number of external data the mod checked. Two runs connect,
-     * replay and compare only when their identities are equal; what to add is the mod's choice.
+     * Adds data to the mod's identity, for example the build number of external data the mod checked. Two runs connect, replay and compare only when
+     * their identities are equal; what to add is the mod's choice.
      *
      * @param data the data, copied
      * @throws IllegalStateException if the registration is closed
@@ -158,9 +157,9 @@ public interface ModRegistration {
     void registerSaveFormat(@NotNull GameFileFormatFactory factory);
 
     /**
-     * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator,
-     * entity kinds, capacities, slot policies, columns, systems and tick phases on it. The mod host builds the definition when
-     * the registration is closed and hands it to the mod's run ({@link ModRun#getGameDefinition()}).
+     * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator, entity kinds, capacities,
+     * slot policies, columns, systems and tick phases on it. The mod host builds the definition when the registration is closed and hands it to the
+     * mod's run ({@link ModRun#getGameDefinition()}).
      *
      * @return the open definition builder of the mod's games
      * @throws IllegalStateException if the registration is closed

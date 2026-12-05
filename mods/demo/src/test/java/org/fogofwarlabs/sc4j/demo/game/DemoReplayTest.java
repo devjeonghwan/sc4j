@@ -28,9 +28,12 @@ import java.util.List;
  */
 final class DemoReplayTest {
     private static final long SEED = 0x5C4A_2026_1108L;
+
     private static final int TRAIN_TICK = 300;
     private static final int CANCEL_TICK = 310;
+
     private static final int CHECKPOINT_INTERVAL = 100;
+
     private static final int @NotNull [] ORDER_TICKS = {200, 201, 900};
     private static final int @NotNull [] TARGETS = {700, 420, 300, 700, 520, 520};
 
@@ -48,6 +51,13 @@ final class DemoReplayTest {
             this.next = 0;
         }
 
+        /**
+         * Hands over the commands of a tick at its command point, in their order.
+         *
+         * @param game the game in its state before the tick's commands
+         * @param tick the tick
+         * @param sink the sink of the commands, which executes them
+         */
         @Override
         public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             Player player = game.getPlayer(DemoGames.FIRST_SLOT);
@@ -59,7 +69,8 @@ final class DemoReplayTest {
 
             sink.submit(player, this.orders.getOrderCommand(),
                         this.orders.getOrderCommand().create(game, worker, this.orders.getMove(),
-                                                             OrderTarget.ofPoint(TARGETS[this.next * 2], TARGETS[this.next * 2 + 1]), this.next == 1));
+                                                             OrderTarget.ofPoint(TARGETS[this.next * 2], TARGETS[this.next * 2 + 1]),
+                                                             this.next == 1));
             this.next++;
         }
     }

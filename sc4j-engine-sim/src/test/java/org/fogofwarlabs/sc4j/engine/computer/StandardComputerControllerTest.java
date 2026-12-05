@@ -57,6 +57,7 @@ final class StandardComputerControllerTest {
         Assertions.assertNotNull(mine);
 
         game.getSystem(HarvestSystem.KEY).setResources(mine, this.scenario.getGold(), 5000);
+
         Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, game.getPlayer(2), this.scenario.getLodge(), 1000, 1000));
 
         for (int count = 0; count < 4; count++) {
@@ -90,7 +91,8 @@ final class StandardComputerControllerTest {
 
         Assertions.assertTrue(army.getWaveSize() > firstWave);
         Assertions.assertNotEquals(firstWaveHash.getValue(), nextWaveHash.getValue());
-        Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.scenario.getKeeper()) > 4);
+        Assertions.assertTrue(game.getContent().getPlayerTable(UnitType.KIND)
+                                  .get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.scenario.getKeeper()) > 4);
         Assertions.assertTrue(this.countWithTag(game, player, table, UnitTag.STRUCTURE) >= 3);
     }
 
@@ -104,9 +106,11 @@ final class StandardComputerControllerTest {
         StandardRulesetSettings.Builder settings = this.scenario.createSettings();
         ComputerSettings computerSettings = settings.build().getComputerSettings();
         ArmyStrategy army = context -> decisions.add(context.getPlayer());
-        ComputerControllerFactory factory = StandardComputerController.createFactory(computerSettings, created -> new StandardEconomyStrategy(),
+        ComputerControllerFactory factory = StandardComputerController.createFactory(computerSettings,
+                                                                                     created -> new StandardEconomyStrategy(),
                                                                                      created -> new StandardBuildStrategy(),
-                                                                                     StandardResearchStrategy::new, created -> army);
+                                                                                     StandardResearchStrategy::new,
+                                                                                     created -> army);
         GameDefinition.Builder builder = this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings.build());
 
         builder.useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(factory, SkirmishScenario.DECISION_INTERVAL));

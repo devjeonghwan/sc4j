@@ -19,6 +19,7 @@ import java.util.Locale;
 final class BlockList {
     private final @NotNull CommunitySession community;
     private final @NotNull Locale locale;
+
     private final @NotNull ChatPlayers players;
     private final @NotNull ChatWhispers whispers;
     private final @NotNull ChatHistory history;
@@ -32,13 +33,14 @@ final class BlockList {
      * @param whispers  the whispers of the chat, whose target a blocked player stops being
      * @param history   the log of the chat
      */
-    BlockList(@NotNull CommunitySession community, @NotNull Locale locale, @NotNull ChatPlayers players, @NotNull ChatWhispers whispers,
-              @NotNull ChatHistory history) {
+    BlockList(@NotNull CommunitySession community, @NotNull Locale locale,
+              @NotNull ChatPlayers players, @NotNull ChatWhispers whispers, @NotNull ChatHistory history) {
         this.community = community;
         this.locale    = locale;
-        this.players   = players;
-        this.whispers  = whispers;
-        this.history   = history;
+
+        this.players  = players;
+        this.whispers = whispers;
+        this.history  = history;
     }
 
     /**
@@ -111,7 +113,7 @@ final class BlockList {
     }
 
     /**
-     * Removes the rooms of blocked players.
+     * Filters out the rooms of blocked players.
      *
      * @param rooms the found rooms
      * @return the rooms whose host is not blocked, in their order

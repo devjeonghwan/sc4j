@@ -15,15 +15,15 @@ import java.util.Arrays;
  * an {@link AudioMixer}.
  */
 public final class WaveData {
-    private static final int RIFF_IDENTIFIER = 0x46464952;
-    private static final int WAVE_IDENTIFIER = 0x45564157;
-    private static final int FORMAT_CHUNK_IDENTIFIER = 0x20746D66;
-    private static final int DATA_CHUNK_IDENTIFIER = 0x61746164;
+    private static final int RIFF_ID = 0x46464952;
+    private static final int WAVE_ID = 0x45564157;
+    private static final int FORMAT_CHUNK_ID = 0x20746D66;
+    private static final int DATA_CHUNK_ID = 0x61746164;
 
     private static final int RIFF_HEADER_BYTES = 12;
     private static final int CHUNK_HEADER_BYTES = 8;
     private static final int RIFF_BYTES_OFFSET = 4;
-    private static final int WAVE_IDENTIFIER_OFFSET = 8;
+    private static final int WAVE_ID_OFFSET = 8;
     private static final int CHUNK_LENGTH_OFFSET = 4;
     private static final int PCM_FORMAT_BYTES = 16;
 
@@ -61,7 +61,7 @@ public final class WaveData {
     public static @NotNull WaveData decode(byte @NotNull [] contents) throws IOException {
         ByteBuffer input = ByteBuffer.wrap(contents).order(ByteOrder.LITTLE_ENDIAN);
 
-        if (contents.length < RIFF_HEADER_BYTES || input.getInt(0) != RIFF_IDENTIFIER || input.getInt(WAVE_IDENTIFIER_OFFSET) != WAVE_IDENTIFIER) {
+        if (contents.length < RIFF_HEADER_BYTES || input.getInt(0) != RIFF_ID || input.getInt(WAVE_ID_OFFSET) != WAVE_ID) {
             throw Exceptions.newIOException("Sound is not a RIFF WAVE file.");
         }
 
@@ -79,7 +79,7 @@ public final class WaveData {
         int sampleLength = 0;
 
         for (int offset = RIFF_HEADER_BYTES; offset + (long) CHUNK_HEADER_BYTES <= end; ) {
-            int identifier = input.getInt(offset);
+            int id = input.getInt(offset);
             long length = Integer.toUnsignedLong(input.getInt(offset + CHUNK_LENGTH_OFFSET));
 
             if (offset + (long) CHUNK_HEADER_BYTES + length > end) {
@@ -88,7 +88,7 @@ public final class WaveData {
 
             int payload = offset + CHUNK_HEADER_BYTES;
 
-            if (identifier == FORMAT_CHUNK_IDENTIFIER) {
+            if (id == FORMAT_CHUNK_ID) {
                 if (length < PCM_FORMAT_BYTES || input.getShort(payload) != PCM_FORMAT) {
                     throw Exceptions.newIOException("Sound requires unsupported non-PCM WAVE decoding.");
                 }
@@ -104,7 +104,7 @@ public final class WaveData {
                     Integer.toUnsignedLong(input.getInt(payload + BYTE_RATE_OFFSET)) != (long) sampleRate * blockAlignment) {
                     throw Exceptions.newIOException("Unsupported or inconsistent PCM sound format.");
                 }
-            } else if (identifier == DATA_CHUNK_IDENTIFIER && sampleOffset < 0) {
+            } else if (id == DATA_CHUNK_ID && sampleOffset < 0) {
                 sampleOffset = payload;
                 sampleLength = (int) length;
 

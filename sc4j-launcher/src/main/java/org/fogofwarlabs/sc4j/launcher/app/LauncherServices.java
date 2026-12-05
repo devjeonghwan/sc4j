@@ -88,6 +88,7 @@ public final class LauncherServices implements Closeable {
 
     private final @NotNull InstallLayout install;
     private final @NotNull String version;
+
     private final @NotNull Consumer<@NotNull String> showDocument;
     private final @NotNull Consumer<@NotNull Path> openFolder;
     private final @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession;
@@ -101,10 +102,12 @@ public final class LauncherServices implements Closeable {
     private final @NotNull NodeListFile nodesFile;
     private final @NotNull NodeListFile seedsFile;
     private final @NotNull AccountStore accountStore;
+
     private final @NotNull LauncherUpdater launcherUpdater;
     private final @NotNull LauncherReleaseService releaseService;
     private final @NotNull ModInstaller modInstaller;
     private final @NotNull ModIndex modIndex;
+
     private final @NotNull GraphicsPreference graphicsPreference;
     private final @NotNull ScheduledExecutorService backgroundExecutor;
 
@@ -128,8 +131,9 @@ public final class LauncherServices implements Closeable {
                             @Nullable LauncherLinkHost launcherLink, @NotNull LauncherTranslation translation, @NotNull LauncherNodeRunner nodeRunner) {
         ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API);
 
-        this.install       = install;
-        this.version       = version;
+        this.install = install;
+        this.version = version;
+
         this.showDocument  = showDocument;
         this.openFolder    = openFolder;
         this.openSession   = openSession;
@@ -139,14 +143,16 @@ public final class LauncherServices implements Closeable {
         this.translation  = translation;
         this.nodeRunner   = nodeRunner;
 
-        this.settingsFile       = new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile());
-        this.nodesFile          = new NodeListFile(install.getBeaconLinkFiles().getNodesFile());
-        this.seedsFile          = new NodeListFile(install.getBeaconLinkFiles().getSeedsFile());
-        this.accountStore       = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
-        this.launcherUpdater    = new LauncherUpdater(install, releaseClient);
-        this.releaseService     = new LauncherReleaseService();
-        this.modInstaller       = new ModInstaller(install, releaseClient);
-        this.modIndex           = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
+        this.settingsFile = new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile());
+        this.nodesFile    = new NodeListFile(install.getBeaconLinkFiles().getNodesFile());
+        this.seedsFile    = new NodeListFile(install.getBeaconLinkFiles().getSeedsFile());
+        this.accountStore = AccountStore.of(install.getBeaconLinkFiles().getDirectory());
+
+        this.launcherUpdater = new LauncherUpdater(install, releaseClient);
+        this.releaseService  = new LauncherReleaseService();
+        this.modInstaller    = new ModInstaller(install, releaseClient);
+        this.modIndex        = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
+
         this.graphicsPreference = GraphicsPreference.createDefault();
         this.backgroundExecutor = createBackgroundExecutor();
 

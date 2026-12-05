@@ -11,13 +11,11 @@ import java.io.IOException;
  * the game. The mod owns the codec: the bytes {@link #write} produces are what replays, the network and recorders store,
  * and {@link #read} reads them back into an equal command.
  * <p>
- * A command type is immutable; one instance serves every command of its kind. A mod registers its types in a
- * {@link CommandRegistry} by id.
+ * A command type is immutable; one instance serves every command of its kind. A mod registers its types in a {@link CommandRegistry} by id.
  * <p>
- * Determinism contract: {@link #execute} runs at the command point of a tick
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs}), in the recorded order of the commands, and changes the game
- * only through its systems, its units and the random generator; what it does depends only on the game, the issuing
- * player and the command.
+ * Determinism contract: {@link #execute} runs at the command point of a tick ({@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs}), in the
+ * recorded order of the commands, and changes the game only through its systems, its units and the random generator; what it does depends only
+ * on the game, the issuing player and the command.
  * <p>
  * Input rule: a command that comes from outside this machine (a received turn of a network session, a replay file) is decoded before any
  * tick runs it ({@link CommandRegistry#readCommand}). {@link #read} refuses with an {@link IOException} every payload that is not one

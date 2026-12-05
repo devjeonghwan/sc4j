@@ -75,7 +75,9 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      * @return the created {@link ConstructBuildingCommand} instance
      */
     public @NotNull ConstructBuildingCommand create(@NotNull Game game, @NotNull Unit worker, @NotNull UnitType type, int siteX, int siteY) {
-        return new ConstructBuildingCommand(game.getPool(Unit.KIND).createRef(worker), game.getContent().getTable(UnitType.KIND).indexOf(type), siteX, siteY);
+        return new ConstructBuildingCommand(game.getPool(Unit.KIND).createRef(worker),
+                                            game.getContent().getTable(UnitType.KIND).indexOf(type),
+                                            siteX, siteY);
     }
 
     /**
@@ -83,7 +85,7 @@ public final class ConstructBuildingCommandType implements CommandType<Construct
      *
      * @param input the payload of one command, positioned at its first byte
      * @return the command
-     * @throws IOException if the payload is not a command of this type
+     * @throws IOException if the payload is not a well-formed command of this type
      */
     @Override
     public @NotNull ConstructBuildingCommand read(@NotNull CommandInput input) throws IOException {

@@ -42,7 +42,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the x coordinate of the region's centre, moved by the offset
+         * @return the x coordinate of the point units are created at in the region, usually its centre, moved by the offset
          */
         @Override
         public int getCenterX() {
@@ -50,7 +50,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the y coordinate of the region's centre, moved by the offset
+         * @return the y coordinate of the point units are created at in the region, usually its centre, moved by the offset
          */
         @Override
         public int getCenterY() {

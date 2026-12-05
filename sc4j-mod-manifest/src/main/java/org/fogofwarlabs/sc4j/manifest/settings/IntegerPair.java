@@ -39,10 +39,11 @@ public final class IntegerPair {
 
 
     /**
-     * Compares this pair with another object.
+     * Indicates whether some other object is "equal to" this one.
      *
-     * @param other the object
-     * @return {@code true} if the other object is a pair of the same two integers, {@code false} otherwise
+     * @param other the reference object with which to compare
+     * @return {@code true} if this object is the same as the other argument, {@code false} otherwise
+     * @implSpec Two pairs are equal when both integers are equal.
      */
     @Override
     public boolean equals(@Nullable Object other) {
@@ -50,7 +51,10 @@ public final class IntegerPair {
     }
 
     /**
-     * @return the hash code of the two integers
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     * @implSpec Combines the two integers, consistent with {@link #equals(Object)}.
      */
     @Override
     public int hashCode() {
@@ -58,7 +62,9 @@ public final class IntegerPair {
     }
 
     /**
-     * @return the two integers in parentheses, such as {@code (640, 480)}
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the two integers in parentheses, such as {@code (640, 480)}.
      */
     @Override
     public @NotNull String toString() {

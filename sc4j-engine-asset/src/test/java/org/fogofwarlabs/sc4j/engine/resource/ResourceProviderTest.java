@@ -15,9 +15,19 @@ final class ResourceProviderTest {
     private static final @NotNull ResourceKey BROKEN = ResourceKey.of("broken");
 
     /**
-     * Has one file and one file that cannot be read.
+     * Offers one file and one file that cannot be read; everything else is missing.
      */
     private static final class OneFileProvider implements ResourceProvider {
+        /**
+         * Loads a resource.
+         *
+         * @param <T>  the model type
+         * @param type the resource type
+         * @param key  the key of the resource
+         * @return the resource
+         * @throws ResourceNotFoundException if the provider has no resource of the type under the key, or does not offer the type
+         * @throws IOException               if the resource cannot be read
+         */
         @Override
         public <T> @NotNull T load(@NotNull ResourceType<T> type, @NotNull ResourceKey key) throws IOException {
             if (type == ResourceTypes.FILE && key.equals(BROKEN)) {

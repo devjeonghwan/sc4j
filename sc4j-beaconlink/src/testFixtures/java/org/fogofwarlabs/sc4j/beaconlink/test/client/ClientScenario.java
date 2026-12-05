@@ -96,33 +96,33 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates the session identity of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
+     * Creates a {@link SessionIdentity} instance of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
      *
      * @param version the mod version, such as {@code 1.0.0}
-     * @return the identity
+     * @return the created {@link SessionIdentity} instance
      */
     public static @NotNull SessionIdentity createIdentity(@NotNull String version) {
         return createIdentity(ENGINE_VERSION, version);
     }
 
     /**
-     * Creates the session identity of a test mod version on an engine version.
+     * Creates a {@link SessionIdentity} instance of a test mod version on an engine version.
      *
      * @param engineVersion the engine API version of the run, such as {@code 0.1}
      * @param version       the mod version, such as {@code 1.0.0}
-     * @return the identity
+     * @return the created {@link SessionIdentity} instance
      */
     public static @NotNull SessionIdentity createIdentity(@NotNull String engineVersion, @NotNull String version) {
         return createIdentity(engineVersion, MOD_ID, version);
     }
 
     /**
-     * Creates the session identity of a version of a test mod with another id on an engine version.
+     * Creates a {@link SessionIdentity} instance of a version of a test mod with another id on an engine version.
      *
      * @param engineVersion the engine API version of the run, such as {@code 0.1}
      * @param modId         the mod id, such as {@code other-test}
      * @param version       the mod version, such as {@code 1.0.0}
-     * @return the identity
+     * @return the created {@link SessionIdentity} instance
      */
     public static @NotNull SessionIdentity createIdentity(@NotNull String engineVersion, @NotNull String modId, @NotNull String version) {
         byte[] digest = new byte[DIGEST_LENGTH];
@@ -131,10 +131,10 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates the participant identity of a run of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
+     * Creates a {@link ParticipantIdentity} instance of a run of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
      *
      * @param version the mod version, such as {@code 1.0.0}
-     * @return the identity
+     * @return the created {@link ParticipantIdentity} instance
      */
     public static @NotNull ParticipantIdentity createParticipant(@NotNull String version) {
         return ParticipantIdentity.of(createIdentity(version));
@@ -266,6 +266,21 @@ public final class ClientScenario implements AutoCloseable {
         return this.openClient(keyPair, stamp, identity, listed, endpoint, this.clock);
     }
 
+    private @NotNull BeaconLinkClient openClient(@NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, @NotNull ParticipantIdentity identity,
+                                                 @NotNull List<@NotNull ConfiguredNode> listed, @NotNull DatagramEndpoint endpoint,
+                                                 @NotNull ProtocolClock clock) {
+        SplittableRandom clientRandom = this.random.split();
+        long connection = clientRandom.nextLong();
+        BeaconLinkClient client = new BeaconLinkClient(this.configuration, clock, clientRandom, keyPair, stamp, connection, identity,
+                                                       KnownNodes.open(listed, null), null, endpoint);
+
+        this.clients.add(client);
+        this.keyPairs.put(client, keyPair);
+        this.stamps.put(client, stamp);
+
+        return client;
+    }
+
     /**
      * Opens another connection of a client's account on its own 127.0.0.1 socket: the same key and stamp with a random connection number of
      * its own, as a second device of the account.
@@ -302,21 +317,6 @@ public final class ClientScenario implements AutoCloseable {
         }
 
         return this.openClient(keyPair, stamp, identity, listed, UdpDatagramEndpoint.open(new InetSocketAddress(LOOPBACK, 0)), clock);
-    }
-
-    private @NotNull BeaconLinkClient openClient(@NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, @NotNull ParticipantIdentity identity,
-                                                 @NotNull List<@NotNull ConfiguredNode> listed, @NotNull DatagramEndpoint endpoint,
-                                                 @NotNull ProtocolClock clock) {
-        SplittableRandom clientRandom = this.random.split();
-        long connection = clientRandom.nextLong();
-        BeaconLinkClient client = new BeaconLinkClient(this.configuration, clock, clientRandom, keyPair, stamp, connection, identity,
-                                                       KnownNodes.open(listed, null), null, endpoint);
-
-        this.clients.add(client);
-        this.keyPairs.put(client, keyPair);
-        this.stamps.put(client, stamp);
-
-        return client;
     }
 
     /**

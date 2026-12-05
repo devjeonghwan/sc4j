@@ -13,10 +13,10 @@ import java.util.List;
 /**
  * Holds the columns of one pool in registration order.
  * <p>
- * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot and the state hash
- * mixes every shared column of a slot, both in registration order; the state snapshot holds every shared column whole, in registration order.
- * The hash and the snapshot leave the local columns out ({@link ColumnKey#isLocal()}): a read of a snapshot leaves their values as they are,
- * and only a change of the capacity changes their length ({@link #resize}).
+ * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot and the state hash mixes every shared column of a
+ * slot, both in registration order; the state snapshot holds every shared column whole, in registration order. The hash and the snapshot leave the
+ * local columns out ({@link ColumnKey#isLocal()}): a read of a snapshot leaves their values as they are, and only a change of the capacity changes
+ * their length ({@link #resize}).
  */
 public final class ColumnTable implements SnapshotContributor {
     private final @NotNull ColumnKey<?> @NotNull [] keys;
@@ -184,8 +184,7 @@ public final class ColumnTable implements SnapshotContributor {
     }
 
     /**
-     * Returns the number of writes to the columns of this table: the sum of their {@link Column#getWriteCount()}, which
-     * only grows.
+     * Returns the number of writes to the columns of this table: the sum of their {@link Column#getWriteCount()}, which only grows.
      *
      * @return the write count
      */
@@ -212,6 +211,8 @@ public final class ColumnTable implements SnapshotContributor {
     }
 
     /**
+     * Writes this part of the simulation state.
+     * <p>
      * Writes every shared column whole, in registration order; the local columns stay out.
      *
      * @param writer the writer of the snapshot
@@ -226,7 +227,9 @@ public final class ColumnTable implements SnapshotContributor {
     }
 
     /**
-     * Reads every shared column back, in registration order, replacing the current values; the local columns keep theirs.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Reads every shared column back, in registration order; the local columns keep theirs.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds other columns

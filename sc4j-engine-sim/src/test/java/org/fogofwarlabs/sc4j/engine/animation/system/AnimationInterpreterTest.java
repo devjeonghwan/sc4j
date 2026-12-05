@@ -38,6 +38,7 @@ final class AnimationInterpreterTest {
     private static final int END_NEXT_OFFSET = 11;
     private static final int CALLED_OFFSET = 12;
     private static final int CALLED_PAUSE_END = 16;
+
     private static final int IDLE_FRAME = 7;
     private static final int CALLED_FRAME = 8;
     private static final int END_FRAME = 9;
@@ -50,12 +51,14 @@ final class AnimationInterpreterTest {
     private static final byte @NotNull [] SCRIPT = {SHOW, IDLE_FRAME, PAUSE, IDLE_PAUSE, GOTO, IDLE_OFFSET,
                                                     CALL, CALLED_OFFSET, SHOW, END_FRAME, END, 0,
                                                     SHOW, CALLED_FRAME, PAUSE, 1, RETURN};
+
     /**
      * The program identity the interpreter keeps in the program column, no index of the animation library.
      */
     private static final int SCRIPT_ID = 0x5C;
     private static final int IDLE_CODE = 0x00;
     private static final int WALK_CODE = 0x0B;
+
     private static final int CALL_STACK_CAPACITY = 2;
     private static final int INSTRUCTION_LIMIT = 64;
 
@@ -232,6 +235,7 @@ final class AnimationInterpreterTest {
         Assertions.assertTrue(state.isRunning(unit));
 
         Assertions.assertTrue(system.play(unit, AnimationKind.WALK));
+
         simulation.tick();
 
         Assertions.assertEquals(WALK_CODE, state.getRawAnimationKind(unit));

@@ -28,7 +28,8 @@ public interface HostedRoom extends PublishedRoom {
 
 
     /**
-     * Replaces the room's description, for example its member count; the nodes receive the new description with the next poll.
+     * Replaces the room's description, for example its member count; the privacy stays the room's. The nodes receive the new description with
+     * the next poll.
      *
      * @param description the new description
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows

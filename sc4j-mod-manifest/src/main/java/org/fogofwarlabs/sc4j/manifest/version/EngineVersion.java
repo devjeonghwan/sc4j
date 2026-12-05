@@ -7,17 +7,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Represents an engine API version {@code major.minor}: the version a mod is built against (the manifest field
- * {@code engine}) or the version a runtime provides ({@link #CURRENT}). Its numbers follow the {@link SemanticVersion} grammar.
+ * Represents an engine API version {@code major.minor}: the version a mod is built against (the manifest field {@code engine}) or the version a
+ * runtime provides ({@link #CURRENT}). Its numbers follow the {@link SemanticVersion} grammar.
  * <p>
- * A runtime supports a mod when both have the same major version and ({@link #supports(EngineVersion)}), at major version
- * {@code 0}, where every minor version may break the API, the same minor version, or from {@code 1.0} on no higher minor version
- * than the runtime provides.
+ * A runtime supports a mod ({@link #supports(EngineVersion)}) when both have the same major version and, at major version {@code 0}, where every
+ * minor version may break the API, the same minor version, or from {@code 1.0} on no higher minor version than the runtime provides.
  */
 public final class EngineVersion {
     /**
-     * The engine API version of this SC4J build: {@code major.minor} of {@link Sc4jVersion#CURRENT}. The launcher and the runtime
-     * check mods against it.
+     * The engine API version of this SC4J build: {@code major.minor} of {@link Sc4jVersion#CURRENT}. The launcher and the runtime check mods
+     * against it.
      */
     public static final @NotNull EngineVersion CURRENT = of(Sc4jVersion.CURRENT);
 
@@ -26,7 +25,7 @@ public final class EngineVersion {
     private static final int UNSTABLE_MAJOR = 0;
 
     /**
-     * Creates a {@link EngineVersion} instance from its text form.
+     * Creates an {@link EngineVersion} instance from its text form.
      *
      * @param text the version text, such as {@code 1.0}
      * @return the created {@link EngineVersion} instance
@@ -45,7 +44,7 @@ public final class EngineVersion {
     }
 
     /**
-     * Creates the engine API version of an SC4J version: its major and minor version.
+     * Creates an {@link EngineVersion} instance of an SC4J version: its major and minor version.
      *
      * @param version the SC4J version, such as {@code 0.1.0-SNAPSHOT}
      * @return the created {@link EngineVersion} instance, such as {@code 0.1}
@@ -59,7 +58,7 @@ public final class EngineVersion {
     private final int minor;
 
     /**
-     * Creates a {@link EngineVersion} instance.
+     * Creates an {@link EngineVersion} instance.
      *
      * @param major the major version; a change breaks mods built for another major version
      * @param minor the minor version; from major version {@code 1} on a change only adds to the API
@@ -84,11 +83,11 @@ public final class EngineVersion {
     }
 
     /**
-     * Checks whether a runtime of this version can run a mod built for a version.
+     * Checks whether a runtime of this version can run a mod built for a version: the major versions are equal and, at major version {@code 0},
+     * the minor versions are equal or, from {@code 1.0} on, the required minor version is not higher than this one.
      *
      * @param required the engine version the mod is built for
-     * @return {@code true} if the major versions are equal and, at major version {@code 0}, the minor versions are equal or, from
-     *         {@code 1.0} on, the required minor version is not higher than this one, {@code false} otherwise
+     * @return {@code true} if a runtime of this version can run the mod, {@code false} otherwise
      */
     public boolean supports(@NotNull EngineVersion required) {
         if (this.major != required.major) {

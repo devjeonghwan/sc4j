@@ -23,16 +23,6 @@ public final class MovementFlags {
      */
     public static final @NotNull MovementFlags NONE = SETS[0];
 
-    private static @NotNull MovementFlags @NotNull [] createSets() {
-        MovementFlags[] sets = new MovementFlags[SET_COUNT];
-
-        for (int bits = 0; bits < SET_COUNT; bits++) {
-            sets[bits] = new MovementFlags(bits);
-        }
-
-        return sets;
-    }
-
     /**
      * Returns the set of some bits.
      *
@@ -56,6 +46,16 @@ public final class MovementFlags {
      */
     public static @NotNull MovementFlags of(@NotNull MovementFlag flag) {
         return SETS[flag.getMask()];
+    }
+
+    private static @NotNull MovementFlags @NotNull [] createSets() {
+        MovementFlags[] sets = new MovementFlags[SET_COUNT];
+
+        for (int bits = 0; bits < SET_COUNT; bits++) {
+            sets[bits] = new MovementFlags(bits);
+        }
+
+        return sets;
     }
 
     private final int bits;
@@ -100,16 +100,6 @@ public final class MovementFlags {
     }
 
     /**
-     * Returns the set without a flag.
-     *
-     * @param flag the flag
-     * @return the set without the flag
-     */
-    public @NotNull MovementFlags without(@NotNull MovementFlag flag) {
-        return SETS[this.bits & ~flag.getMask()];
-    }
-
-    /**
      * Returns the set with a flag added or removed.
      *
      * @param flag    the flag
@@ -118,6 +108,16 @@ public final class MovementFlags {
      */
     public @NotNull MovementFlags with(@NotNull MovementFlag flag, boolean present) {
         return present ? this.with(flag) : this.without(flag);
+    }
+
+    /**
+     * Returns the set without a flag.
+     *
+     * @param flag the flag
+     * @return the set without the flag
+     */
+    public @NotNull MovementFlags without(@NotNull MovementFlag flag) {
+        return SETS[this.bits & ~flag.getMask()];
     }
 
     /**

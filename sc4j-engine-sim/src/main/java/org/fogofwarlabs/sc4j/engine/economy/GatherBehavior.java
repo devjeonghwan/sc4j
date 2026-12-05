@@ -103,7 +103,8 @@ public final class GatherBehavior implements OrderBehavior<OrderContext> {
         if (!this.harvest.isInReach(unit, container)) {
             if (!game.getSystem(PathfindingSystem.KEY).isReachable(unit, container.getPositionX(), container.getPositionY())) {
                 context.getOrders().finishOrder(unit);
-            } else if (motion.getMovementDestinationX(unit) != container.getPositionX() || motion.getMovementDestinationY(unit) != container.getPositionY()) {
+            } else if (motion.getMovementDestinationX(unit) != container.getPositionX() ||
+                       motion.getMovementDestinationY(unit) != container.getPositionY()) {
                 movement.setDestination(unit, container.getPositionX(), container.getPositionY());
             } else if (movement.isAtDestination(unit)) {
                 context.getOrders().finishOrder(unit);

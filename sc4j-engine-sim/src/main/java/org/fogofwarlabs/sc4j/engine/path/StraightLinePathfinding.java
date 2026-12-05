@@ -29,9 +29,8 @@ public final class StraightLinePathfinding implements PathfindingSystem {
     }
 
     /**
-     * Brings the path of a unit to a destination up to date: a unit that has not reached its current waypoint keeps it,
-     * a unit at its waypoint advances to the next one, and a unit without a usable path gets a new one. The current
-     * waypoint afterwards is read with {@link #getWaypoint}.
+     * Brings the path of a unit to a destination up to date: a unit that has not reached its current waypoint keeps it, a unit at its waypoint
+     * advances to the next one, and a unit without a usable path gets a new one. The current waypoint afterwards is read with {@link #getWaypoint}.
      * <p>
      * The straight line always reaches the destination and needs no waypoint.
      *

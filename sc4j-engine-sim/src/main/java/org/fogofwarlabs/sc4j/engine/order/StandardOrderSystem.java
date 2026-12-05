@@ -108,6 +108,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      * The unit column of the slot of the last queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> LAST_ORDER = ColumnKey.ofInt("order.last-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
+
     /**
      * The column of the pool of queued orders that holds the target unit of each queued order.
      */
@@ -158,8 +159,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         }
 
         /**
-         * @return a target the behavior fills for an order it assigns or issues during the call; the order system copies what it keeps, so the
-         *         same instance serves every behavior of the dispatch without allocating
+         * @return a target the behavior fills for an order it assigns or issues during the call; the order system copies what it keeps, so the same instance serves every behavior of the dispatch without allocating
          */
         @Override
         public @NotNull MutableOrderTarget getScratchTarget() {
@@ -345,7 +345,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Finds the content operand of a unit's current order, such as the building type of a build order ({@link OrderTarget#getOperand()}).
+     * Finds the content operand of a unit's current order, such as the building type of a build order ({@link OrderTarget#getOperand()}), so a
+     * behavior reads the operand of the order it runs.
      * <p>
      * The operand the order was given or assigned with, or the one its queued order carried; an idle order has none.
      *
@@ -510,8 +511,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
-     *         order is left, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
      * @throws IllegalArgumentException if the order is given and the target's operand is not registered in the game content
      * @throws IllegalStateException    if the system is not attached
      */
@@ -608,7 +608,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
         int firstSlot = first.get(index);
 
         if (firstSlot == QueuedOrder.NONE) {
-            this.setCurrentOrder(unit, this.getIdleOrder(unit), unit.getPositionX(), unit.getPositionY(), null,
+            this.setCurrentOrder(unit, this.getIdleOrder(unit),
+                                 unit.getPositionX(), unit.getPositionY(), null,
                                  TypeRegistry.NO_INDEX, TypeRegistry.NO_INDEX);
             this.startOrder(unit);
 
@@ -626,7 +627,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
             pool.get(next).setPrevious(QueuedOrder.NONE);
         }
 
-        this.setCurrentOrder(unit, order.getType(), order.getTargetX(), order.getTargetY(), requireAttached(this.queuedTargetUnits).get(firstSlot),
+        this.setCurrentOrder(unit, order.getType(),
+                             order.getTargetX(), order.getTargetY(), requireAttached(this.queuedTargetUnits).get(firstSlot),
                              requireAttached(this.queuedOperandKinds).get(firstSlot), requireAttached(this.queuedOperands).get(firstSlot));
         this.freeOrder(order);
         this.startOrder(unit);
@@ -679,7 +681,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Removes the current and the queued orders of a unit; the queued orders return to the order pool.
+     * Removes the current and the queued orders of a unit, for example of a unit that leaves the game or changes owner; the queued orders return
+     * to the order pool.
      * <p>
      * The current order becomes no order type, target point {@code (0, 0)}, no target unit and no operand.
      *

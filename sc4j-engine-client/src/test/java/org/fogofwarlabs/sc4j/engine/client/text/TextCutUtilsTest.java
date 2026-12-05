@@ -31,6 +31,7 @@ final class TextCutUtilsTest {
             return TextStyle.DEFAULT;
         }
 
+
         /**
          * Measures how far the pen moves over a line in a style.
          *

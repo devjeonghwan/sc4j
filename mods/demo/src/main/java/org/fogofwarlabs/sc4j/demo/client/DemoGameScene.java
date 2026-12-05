@@ -44,20 +44,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Plays a demo game: the person against the computer in a local session, or the started network game of a room ({@link DemoLobby}) of the
- * people at two machines,
- * shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop, attack
- * (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building train,
- * rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}). The
- * game runs its ticks through the engine {@link SimulationPacer} at the tick rate of its definition times the game speed, a local game starting at
- * the speed of the options ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and
- * while it waits for an overdue
- * machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play and show after each game
- * tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay format
+ * Plays a demo game: the person against the computer in a local session, or the started network game of a room ({@link DemoLobby}) of the people at
+ * two machines, shown on the {@link DemoGameScreen} with the engine command card of the selection ({@link StandardCommandCardSource}: move, stop,
+ * attack (attack-move on the ground or the minimap), patrol, hold position, gather, what the requirements let the selected worker build or building
+ * train, rally for a producer, and cancel) with the queue panel, whose slots cancel on a press, and the demo's right press ({@link DemoSmartAction}).
+ * The game runs its ticks through the engine {@link SimulationPacer} at the tick rate of its definition times the game speed, a local game starting
+ * at the speed of the options ({@link DemoOptions#getGameSpeed}); a network game runs a tick only once the other machine's turn for it arrived, and
+ * while it waits for an overdue machine the screen's waiting dialog names the room's members ({@link WaitingDialog}). The person's notifications play
+ * and show after each game tick through the session's effect journal ({@link DemoNotifications}). The replay is recorded in the demo's replay format
  * ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod storage when the game ends or is left, for a network game on
  * every machine with the same contents; then the outcome screen shows.
  * <p>
@@ -78,6 +77,7 @@ public final class DemoGameScene implements ClientScene {
      * The game speeds {@code /speed} takes.
      */
     public static final @NotNull List<@NotNull Integer> SPEEDS = List.of(1, 2, 4, 8);
+
     /**
      * The pack id of the game menu's dialog.
      */
@@ -96,7 +96,6 @@ public final class DemoGameScene implements ClientScene {
     public static final int OPTIONS_ID = 12;
 
     private static final @NotNull Logger LOGGER = Logger.of(DemoGameScene.class);
-    private static final int CARD_CELLS = 9;
     /**
      * The demo's key bindings of the train and build buttons by unit type content name: the characters the keys type, so they follow the
      * player's keyboard layout.
@@ -144,7 +143,7 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Gives the started game of a room.
+     * Returns the started game of a room.
      *
      * @param room the room
      * @return the started game
@@ -164,7 +163,7 @@ public final class DemoGameScene implements ClientScene {
      * Answers the other machines of a network game between ticks.
      *
      * @param network the network game
-     * @throws java.io.UncheckedIOException if the network fails
+     * @throws UncheckedIOException if the network fails
      */
     private static void pollNetwork(@NotNull NetworkGame<?> network) {
         try {
@@ -324,13 +323,14 @@ public final class DemoGameScene implements ClientScene {
         }
 
         DemoGameScreen startedScreen = new DemoGameScreen(this.demo, session, map, person);
-        List<OrderButton> buttons = List.of(new OrderButton(orders.getMove(), null, "Move", Hotkey.of(Key.M), true, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getStop(), null, "Stop", Hotkey.of(Key.S), false, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getAttack(), orders.getAttackMove(), "Attack", Hotkey.of(Key.A), true, null,
-                                                            UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getPatrol(), null, "Patrol", Hotkey.of(Key.P), true, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getHoldPosition(), null, "Hold", Hotkey.of(Key.H), false, null, UnitTag.STRUCTURE),
-                                            new OrderButton(orders.getGather(), null, "Gather", Hotkey.of(Key.G), true, UnitTag.WORKER, null));
+        List<OrderButton> buttons = List.of(
+                new OrderButton(orders.getMove(), null, "Move", Hotkey.of(Key.M), true, null, UnitTag.STRUCTURE),
+                new OrderButton(orders.getStop(), null, "Stop", Hotkey.of(Key.S), false, null, UnitTag.STRUCTURE),
+                new OrderButton(orders.getAttack(), orders.getAttackMove(), "Attack", Hotkey.of(Key.A), true, null, UnitTag.STRUCTURE),
+                new OrderButton(orders.getPatrol(), null, "Patrol", Hotkey.of(Key.P), true, null, UnitTag.STRUCTURE),
+                new OrderButton(orders.getHoldPosition(), null, "Hold", Hotkey.of(Key.H), false, null, UnitTag.STRUCTURE),
+                new OrderButton(orders.getGather(), null, "Gather", Hotkey.of(Key.G), true, UnitTag.WORKER, null)
+        );
 
         StandardCommandCardSource commandCard = new StandardCommandCardSource.Builder(created, orders.getOrderCommand(), orders.getCancelCommand(),
                                                                                       DemoClient::getName)
@@ -357,7 +357,7 @@ public final class DemoGameScene implements ClientScene {
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }
 
-        this.registerCommands(startedScreen);
+        new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(startedScreen.getCommands());
         startedScreen.addMessage(this.demo.describe(this.setup) + ".");
 
         this.game          = created;
@@ -510,10 +510,6 @@ public final class DemoGameScene implements ClientScene {
         NetworkGame<?> networkGame = this.network;
 
         return networkGame != null ? networkGame.runTick() : playing.runTick();
-    }
-
-    private void registerCommands(@NotNull DemoGameScreen target) {
-        new SessionCommands(this.pacer, this.network == null ? this.pacer::setPaused : null, this::leave).register(target.getCommands());
     }
 
     private @NotNull String leave() {

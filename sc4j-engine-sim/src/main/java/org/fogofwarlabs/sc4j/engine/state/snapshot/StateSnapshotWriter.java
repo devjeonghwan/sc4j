@@ -27,6 +27,7 @@ public final class StateSnapshotWriter {
      * The value written for a missing player.
      */
     public static final int NO_PLAYER = -1;
+
     /**
      * Collects the written values in a growable array that a reused writer keeps.
      */

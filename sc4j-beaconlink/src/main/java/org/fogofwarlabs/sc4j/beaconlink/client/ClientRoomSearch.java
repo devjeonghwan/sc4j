@@ -82,8 +82,8 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
     }
 
     /**
-     * Returns the rooms of the run's own session identity found so far, which this run can join. The list is complete when {@link #isComplete()} is
-     * {@code true}.
+     * Returns the rooms of the run's own session identity found so far, which this run can join. The list is complete when
+     * {@link #isComplete()} is {@code true}.
      *
      * @return the rooms, ordered by host and room number
      */
@@ -114,13 +114,12 @@ final class ClientRoomSearch implements LinkRoomSearch, RequestOwner {
             if (!advertisement.isWithdrawn() && (refusal == null) == joinable) {
                 RoomKey key = advertisement.getKey();
                 SessionIdentity identity = ClientRooms.readIdentity(fingerprint);
-
                 byte[] joinKey = description.getJoinKey();
 
                 rooms.add(new FoundRoom<>(LinkParticipant.of(LinkPlayer.of(key.getHost().getBytes()), key.getConnection()), key.getNumber(),
                                           new RoomDescription(description.getRoomName(), "", description.getMapName(),
-                                                 description.getPlayers(), description.getCapacity(),
-                                                 description.isStarted(), joinKey != null, description.getModData()),
+                                                              description.getPlayers(), description.getCapacity(),
+                                                              description.isStarted(), joinKey != null, description.getModData()),
                                           identity, joinKey, refusal, this.client.estimateLatency(advertisement.getCoordinate())));
             }
         }

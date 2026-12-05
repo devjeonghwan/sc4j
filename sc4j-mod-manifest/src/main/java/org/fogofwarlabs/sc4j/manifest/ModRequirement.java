@@ -42,11 +42,11 @@ public final class ModRequirement {
     }
 
     /**
-     * Checks whether an installed version of the required mod satisfies the requirement.
+     * Checks whether an installed version of the required mod satisfies the requirement: the major versions are equal, at major version
+     * {@code 0} also the minor versions, and the installed version is not lower than the required one.
      *
      * @param installed the installed version
-     * @return {@code true} if the major versions are equal, at major version {@code 0} also the minor versions, and the installed version is not
-     *         lower than the required one, {@code false} otherwise
+     * @return {@code true} if the installed version satisfies the requirement, {@code false} otherwise
      */
     public boolean isSatisfiedBy(@NotNull SemanticVersion installed) {
         if (installed.getMajor() != this.version.getMajor()) {
@@ -61,7 +61,9 @@ public final class ModRequirement {
     }
 
     /**
-     * @return the requirement as {@code <id> <version>}
+     * {@return a string representation of the object}
+     *
+     * @implSpec Returns the id and the version, separated by a space, such as {@code base-game 0.3.1}.
      */
     @Override
     public @NotNull String toString() {

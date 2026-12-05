@@ -4,7 +4,16 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
+import org.fogofwarlabs.sc4j.engine.mod.Mod;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModGames;
+import org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames;
+import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.mod.ModTool;
+import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
@@ -14,7 +23,11 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -249,8 +262,7 @@ final class HostModRegistration implements ModRegistration {
      *
      * @param options the schema of the launch options
      * @param aliases the setting keys of the options by alias, such as {@code help} by {@code -h}
-     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line
-     *                                  form ({@link SettingArgumentsUtils#checkAliases})
+     * @throws IllegalArgumentException if an alias does not start with {@code -}, is an option itself or stands for no option with a command line form ({@link SettingArgumentsUtils#checkAliases})
      * @throws IllegalStateException    if the registration is closed or launch options are already registered
      */
     @Override
@@ -292,8 +304,8 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * Adds data to the mod's identity, for example the build number of external data the mod checked. Two runs connect,
-     * replay and compare only when their identities are equal; what to add is the mod's choice.
+     * Adds data to the mod's identity, for example the build number of external data the mod checked. Two runs connect, replay and compare only when
+     * their identities are equal; what to add is the mod's choice.
      *
      * @param data the data, copied
      * @throws IllegalStateException if the registration is closed
@@ -301,6 +313,7 @@ final class HostModRegistration implements ModRegistration {
     @Override
     public void addIdentityData(byte @NotNull [] data) {
         this.requireOpen();
+
         this.identityData.add(data.clone());
     }
 
@@ -335,6 +348,7 @@ final class HostModRegistration implements ModRegistration {
     @Override
     public void registerReplayFormat(@NotNull GameFileFormatFactory factory) {
         this.requireOpen();
+
         this.replayFormats.add(factory);
     }
 
@@ -350,13 +364,14 @@ final class HostModRegistration implements ModRegistration {
     @Override
     public void registerSaveFormat(@NotNull GameFileFormatFactory factory) {
         this.requireOpen();
+
         this.saveFormats.add(factory);
     }
 
     /**
-     * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator,
-     * entity kinds, capacities, slot policies, columns, systems and tick phases on it. The mod host builds the definition when
-     * the registration is closed and hands it to the mod's run ({@link ModRun#getGameDefinition()}).
+     * Returns the definition of the mod's games, open while the registration is open: the mod sets its random generator, entity kinds, capacities,
+     * slot policies, columns, systems and tick phases on it. The mod host builds the definition when the registration is closed and hands it to the
+     * mod's run ({@link ModRun#getGameDefinition()}).
      *
      * @return the open definition builder of the mod's games
      * @throws IllegalStateException if the registration is closed

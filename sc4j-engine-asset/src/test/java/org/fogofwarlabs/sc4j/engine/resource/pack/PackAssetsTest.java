@@ -46,20 +46,25 @@ final class PackAssetsTest {
     private static final @NotNull String SMOKE_DEFINITION = """
                                                             {"image": "smoke.png", "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1}}
                                                             """;
+
     private static final @NotNull ResourceType<String> NOTE = new ResourceType<>("note", String.class);
+
     private static final int FRAME_SIZE = 2;
     private static final int COLUMNS = 2;
     private static final int OPAQUE = 0xFF000000;
     private static final int MASK_VALUE = 200;
     private static final int SHADOW_ALPHA = 115;
+
     private static final int SAMPLE_RATE = 8000;
+    private static final short @NotNull [] SAMPLES = {0, 1000, -1000, Short.MAX_VALUE};
+
     private static final int TILE_SIZE = 4;
     private static final int TILE_COLUMNS = 2;
     private static final int TILE_ROWS = 2;
+
     private static final int GLYPH_CELL = 4;
     private static final int GLYPH_ALPHA = 0xC0;
     private static final int SPACE_ADVANCE = 3;
-    private static final short @NotNull [] SAMPLES = {0, 1000, -1000, Short.MAX_VALUE};
 
     @Test
     void load_should_read_sprite_sheet_colour_mask_and_shadow_frames(@TempDir @NotNull Path folder) throws IOException {
@@ -264,6 +269,7 @@ final class PackAssetsTest {
     @Test
     void load_should_read_plain_pictures_and_definitions_with_mask_anchor_and_borders(@TempDir @NotNull Path folder) throws IOException {
         Files.createDirectories(folder.resolve("hud"));
+
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
                                                                   {"format": 1, "pictures": {"screens/menu": "menu.png", "hud/panel": "hud/panel.json", "hud/broken": "hud/broken.json",
                                                                                              "hud/text": "hud/panel.txt"}}
@@ -274,6 +280,7 @@ final class PackAssetsTest {
         Files.writeString(folder.resolve("hud/broken.json"), """
                                                              {"image": "panel.png", "borders": {"left": 3, "right": 2}}
                                                              """, StandardCharsets.UTF_8);
+
         writePicture(folder.resolve("menu.png"), FRAME_SIZE * COLUMNS, 0);
         writePicture(folder.resolve("hud/panel.png"), FRAME_SIZE * COLUMNS, 0);
         writeMask(folder.resolve("hud/panel_team.png"));
@@ -340,6 +347,7 @@ final class PackAssetsTest {
         Files.createDirectories(folder.resolve("text"));
         Files.createDirectories(folder.resolve("dialogs"));
         Files.createDirectories(folder.resolve("notes"));
+
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), MANIFEST, StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("units/knight.json"), KNIGHT_DEFINITION, StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("fx/smoke.json"), SMOKE_DEFINITION, StandardCharsets.UTF_8);
@@ -347,6 +355,7 @@ final class PackAssetsTest {
         Files.writeString(folder.resolve("text/en.json"), "[\"Start\", \"Quit\"]", StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("dialogs/menu.json"), "{\"width\": 10}", StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("notes/first.txt"), "a note\n", StandardCharsets.UTF_8);
+
         writePicture(folder.resolve("units/knight.png"), FRAME_SIZE * COLUMNS, 0);
         writePicture(folder.resolve("fx/smoke.png"), FRAME_SIZE * COLUMNS, 0);
         writePicture(folder.resolve("units/knight_shadow.png"), FRAME_SIZE * COLUMNS, SHADOW_ALPHA);
@@ -357,6 +366,7 @@ final class PackAssetsTest {
     private static void writeTilesetPack(@NotNull Path folder, @NotNull String shape, @NotNull String grassTiles) throws IOException {
         Files.createDirectories(folder.resolve("tiles"));
         Files.createDirectories(folder.resolve("fonts"));
+
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
                                                                   {"format": 1, "tilesets": {"meadow": "tiles/meadow.json"}, "fonts": {"body": "fonts/body.json"}}
                                                                   """, StandardCharsets.UTF_8);

@@ -64,8 +64,7 @@ public final class StateSnapshotBuffer {
      * Captures the state of a game between two ticks into the buffer, replacing the previous capture.
      *
      * @param game the game
-     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a
-     *                               pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
+     * @throws IllegalStateException if a system of the game contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#acquireScratch()})
      */
     public void capture(@NotNull SnapshotSubject game) {
         this.captured = false;
@@ -87,8 +86,7 @@ public final class StateSnapshotBuffer {
      *
      * @param game the game
      * @throws IOException           if the values do not fit the game
-     * @throws IllegalStateException if the buffer holds no capture, a system of the game contributes to the state hash but reads no snapshot, or
-     *                               bringing the local state in line changed the state hash
+     * @throws IllegalStateException if the buffer holds no capture, a system of the game contributes to the state hash but reads no snapshot, or bringing the local state in line changed the state hash
      */
     public void restore(@NotNull SnapshotSubject game) throws IOException {
         if (!this.captured) {

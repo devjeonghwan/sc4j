@@ -63,15 +63,15 @@ import java.util.Map;
  * {@link #create} builds a game in this fixed order: the pool capacities (the definition's, with those of the setup replacing them), the random
  * generator from the setup seed, the game clock, the content tables, one {@link Player} per player slot of the setup, the player relations from the
  * teams of the setup ({@link #getRelations}), the map of the setup from the definition's maps ({@link #findMap},
- * {@link org.fogofwarlabs.sc4j.engine.map.MapSource}), the systems in registration order, the game's copy of the map's terrain with the
- * definition's terrain layers ({@link #getTerrain}) and every system that is a {@link TerrainChangeListener} subscribed to it in registration
- * order, the unit bounds ({@link #getUnitBounds}), the column
- * declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per entity kind in kind registration order with the
- * definition's columns of the kind and then the declared ones (through the kind's {@link PoolLayout} when the definition sets one), the binding of every reference column to the pool of its target kind, the hooks in
- * registration order, the game outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed
- * in registration order, the player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in
- * registration order, the attach of every hook that is a system in registration order, the definition's initializers in registration order, and last,
- * for a game with a map, the definition's map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
+ * {@link org.fogofwarlabs.sc4j.engine.map.MapSource}), the systems in registration order, the game's copy of the map's terrain with the definition's
+ * terrain layers ({@link #getTerrain}) and every system that is a {@link TerrainChangeListener} subscribed to it in registration order, the unit
+ * bounds ({@link #getUnitBounds}), the column declarations of the systems in registration order ({@link GameSystem#declareColumns}), one pool per
+ * entity kind in kind registration order with the definition's columns of the kind and then the declared ones (through the kind's {@link PoolLayout}
+ * when the definition sets one), the binding of every reference column to the pool of its target kind, the hooks in registration order, the game
+ * outcome ({@link #getOutcome}), the unit lifecycle with every system that is a {@link UnitLifecycleListener} subscribed in registration order, the
+ * player actions ({@link #getPlayerActions}), the tick phases, the tick runner, then the attach of every system in registration order, the attach of
+ * every hook that is a system in registration order, the definition's initializers in registration order, and last, for a game with a map, the
+ * definition's map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}).
  * <p>
  * A game that builds its map from its own setup or systems, after they are created, attaches it while it is created ({@link #attachMap}): a system
  * or hook does so in its attach, or an initializer does so for a game whose own world initialization builds the terrain and the map objects (with
@@ -131,7 +131,7 @@ public final class Game implements SnapshotSubject {
         }
 
         /**
-         * @return the content definition of the new game, for a system whose columns depend on it (such as one column per weapon mount)
+         * @return the content of the new game, for a system whose columns depend on it (such as one column per weapon mount)
          */
         @Override
         public @NotNull ContentDefinition getContentDefinition() {
@@ -543,8 +543,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns the player of a slot index. This is the decoding point for an index read from a command, a replay or a
-     * saved game; every engine API names players by the returned object.
+     * Returns the player of a slot index. This is the decoding point for an index read from a command, a replay or a saved game; every engine
+     * API names players by the returned object.
      *
      * @param index the player slot index, {@code 0} up to {@link #getPlayerCount()} minus one
      * @return the player
@@ -705,8 +705,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns a system the mod registered. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant for the
-     * tick.
+     * Returns a system the mod registered. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant for the tick.
      *
      * @param <S> the system type
      * @param key the key of the system
@@ -849,8 +848,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Returns the hooks of a point. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant
-     * for the tick.
+     * Returns the hooks of a point. A system calls this in {@link GameSystem#attach} and keeps the result; it is not meant for the tick.
      *
      * @param <H>   the hook interface
      * @param point the hook point
@@ -880,8 +878,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Computes the state hash in the order of the class description. The computation reuses one {@link StateHash} and
-     * allocates nothing.
+     * Computes the state hash in the order of the class description. The computation reuses one {@link StateHash} and allocates nothing.
      *
      * @return the state hash
      */
@@ -916,8 +913,7 @@ public final class Game implements SnapshotSubject {
      * Writes the state of the game in the order of the class description.
      *
      * @param writer the writer of the snapshot
-     * @throws IllegalStateException if a system contributes to the state hash but writes no snapshot, or the scratch slot of a pool is held
-     *                               ({@link EntityPool#acquireScratch()})
+     * @throws IllegalStateException if a system contributes to the state hash but writes no snapshot, or a pool's scratch slot is held ({@link EntityPool#acquireScratch()})
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {

@@ -20,6 +20,26 @@ import java.util.regex.Pattern;
  * ports with error 718 and leases other than {@code 0} with error 725, and records every action with its arguments.
  */
 final class UpnpDeviceScenario implements Closeable {
+    static final @NotNull String VERSION_1_SERVICE = "urn:schemas-upnp-org:service:WANIPConnection:1";
+    static final @NotNull String VERSION_2_SERVICE = "urn:schemas-upnp-org:service:WANIPConnection:2";
+
+    private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
+    private static final @NotNull String THREAD_NAME = "upnp-device-scenario";
+    private static final int RECEIVE_TIMEOUT_MILLIS = 50;
+    private static final int BUFFER_LENGTH = 2048;
+
+    private static final @NotNull String DESCRIPTION_PATH = "/rootDesc.xml";
+    private static final @NotNull String CONTROL_PATH = "/ctl/IPConn";
+    private static final @NotNull Pattern ARGUMENT = Pattern.compile("<(New[A-Za-z]+)>([^<]*)</\\1>");
+    private static final int HTTP_OK = 200;
+    private static final int HTTP_ERROR = 500;
+
+    private static final int ERROR_INVALID_INDEX = 713;
+    private static final int ERROR_NO_SUCH_ENTRY = 714;
+    private static final int ERROR_CONFLICT = 718;
+    private static final int ERROR_ONLY_PERMANENT_LEASES = 725;
+    private static final @NotNull String PERMANENT_LEASE = "0";
+
     /**
      * Holds one SOAP action the device received: its name and arguments.
      */
@@ -40,24 +60,6 @@ final class UpnpDeviceScenario implements Closeable {
             return this.arguments.getOrDefault(name, "");
         }
     }
-
-    static final @NotNull String VERSION_1_SERVICE = "urn:schemas-upnp-org:service:WANIPConnection:1";
-    static final @NotNull String VERSION_2_SERVICE = "urn:schemas-upnp-org:service:WANIPConnection:2";
-
-    private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
-    private static final @NotNull String THREAD_NAME = "upnp-device-scenario";
-    private static final @NotNull String DESCRIPTION_PATH = "/rootDesc.xml";
-    private static final @NotNull String CONTROL_PATH = "/ctl/IPConn";
-    private static final @NotNull Pattern ARGUMENT = Pattern.compile("<(New[A-Za-z]+)>([^<]*)</\\1>");
-    private static final int RECEIVE_TIMEOUT_MILLIS = 50;
-    private static final int BUFFER_LENGTH = 2048;
-    private static final int HTTP_OK = 200;
-    private static final int HTTP_ERROR = 500;
-    private static final int ERROR_INVALID_INDEX = 713;
-    private static final int ERROR_NO_SUCH_ENTRY = 714;
-    private static final int ERROR_CONFLICT = 718;
-    private static final int ERROR_ONLY_PERMANENT_LEASES = 725;
-    private static final @NotNull String PERMANENT_LEASE = "0";
 
     /**
      * Opens a device on free 127.0.0.1 ports.
@@ -96,9 +98,11 @@ final class UpnpDeviceScenario implements Closeable {
 
     private final @NotNull List<@NotNull SoapCall> calls;
     private final @NotNull List<@NotNull Map<@NotNull String, @NotNull String>> entries;
+
     private final @NotNull Set<@NotNull Integer> conflictPorts;
     private volatile boolean permanentOnly;
     private volatile int reservedPort;
+
     private volatile boolean closed;
 
     private UpnpDeviceScenario(@NotNull InetAddress externalAddress, @NotNull String serviceType) throws IOException {
@@ -108,12 +112,14 @@ final class UpnpDeviceScenario implements Closeable {
         this.http            = HttpServer.create(new InetSocketAddress(LOOPBACK, 0), 0);
         this.thread          = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(this::answerSearches);
 
-        this.calls         = new ArrayList<>();
-        this.entries       = new ArrayList<>();
+        this.calls   = new ArrayList<>();
+        this.entries = new ArrayList<>();
+
         this.conflictPorts = new HashSet<>();
         this.permanentOnly = false;
         this.reservedPort  = 0;
-        this.closed        = false;
+
+        this.closed = false;
 
         this.search.setSoTimeout(RECEIVE_TIMEOUT_MILLIS);
         this.http.createContext(DESCRIPTION_PATH, this::describe);

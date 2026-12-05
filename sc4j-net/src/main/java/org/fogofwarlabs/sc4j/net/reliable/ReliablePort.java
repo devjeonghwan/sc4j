@@ -140,8 +140,8 @@ public final class ReliablePort<A> implements Closeable {
      * Tests whether a datagram opens a stream: the first data segment.
      */
     private boolean isOpening(@NotNull ByteBuffer datagram) {
-        return datagram.remaining() >= ReliableStream.HEADER_LENGTH && Byte.toUnsignedInt(datagram.get(datagram.position())) == ReliableStream.DATA &&
-               datagram.getInt(datagram.position() + 1) == 0;
+        return datagram.remaining() >= ReliableStream.HEADER_LENGTH &&
+               Byte.toUnsignedInt(datagram.get(datagram.position())) == ReliableStream.DATA && datagram.getInt(datagram.position() + 1) == 0;
     }
 
     /**

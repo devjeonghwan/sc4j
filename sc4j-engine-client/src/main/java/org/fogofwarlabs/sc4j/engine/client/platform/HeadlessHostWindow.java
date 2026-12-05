@@ -94,16 +94,18 @@ public final class HeadlessHostWindow implements HostWindow {
     private int windowedWidth;
     private int windowedHeight;
     private @Nullable VsyncMode vsync;
+
     private boolean closeRequested;
     private boolean shown;
-    private int presentedFrames;
+    private int presentedFrameCount;
 
     private double pointerX;
     private double pointerY;
     private @NotNull PointerMode pointerMode;
     private @Nullable PointerClip pointerClip;
+
     private @Nullable String clipboardText;
-    private @Nullable FileDropListener dropListener;
+    private @Nullable FileDropListener fileDropListener;
 
     private final @NotNull List<InputListener> listeners;
     private @Nullable HeadlessTextInputMethod textInputMethod;
@@ -117,20 +119,22 @@ public final class HeadlessHostWindow implements HostWindow {
         this.settings = settings;
         this.device   = new ImageGraphicsDevice(settings.getWidth(), settings.getHeight());
 
-        this.displayMode     = null;
-        this.windowedWidth   = settings.getWidth();
-        this.windowedHeight  = settings.getHeight();
-        this.vsync           = null;
-        this.closeRequested  = false;
-        this.shown           = false;
-        this.presentedFrames = 0;
+        this.displayMode    = null;
+        this.windowedWidth  = settings.getWidth();
+        this.windowedHeight = settings.getHeight();
+        this.vsync          = null;
 
-        this.pointerX      = 0;
-        this.pointerY      = 0;
-        this.pointerMode   = PointerMode.NORMAL;
-        this.pointerClip   = null;
-        this.clipboardText = null;
-        this.dropListener  = null;
+        this.closeRequested      = false;
+        this.shown               = false;
+        this.presentedFrameCount = 0;
+
+        this.pointerX    = 0;
+        this.pointerY    = 0;
+        this.pointerMode = PointerMode.NORMAL;
+        this.pointerClip = null;
+
+        this.clipboardText    = null;
+        this.fileDropListener = null;
 
         this.listeners       = new ArrayList<>();
         this.textInputMethod = null;
@@ -394,14 +398,14 @@ public final class HeadlessHostWindow implements HostWindow {
      */
     @Override
     public void setFileDropListener(@Nullable FileDropListener listener) {
-        this.dropListener = listener;
+        this.fileDropListener = listener;
     }
 
     /**
      * @return the number of frames presented so far
      */
     public int getPresentedFrameCount() {
-        return this.presentedFrames;
+        return this.presentedFrameCount;
     }
 
     /**
@@ -433,7 +437,7 @@ public final class HeadlessHostWindow implements HostWindow {
      * @param files the dropped files
      */
     public void dropFiles(@NotNull List<Path> files) {
-        FileDropListener listener = this.dropListener;
+        FileDropListener listener = this.fileDropListener;
 
         if (listener != null) {
             listener.onFilesDropped(files);
@@ -468,12 +472,12 @@ public final class HeadlessHostWindow implements HostWindow {
      */
     @Override
     public void present() {
-        this.presentedFrames++;
+        this.presentedFrameCount++;
     }
 
     /**
-     * Creates a {@link WindowInput} instance with a {@link DoublePressDetector} of the default interval whose events the window delivers from
-     * {@link #post}.
+     * Creates a {@link WindowInput} instance with a {@link DoublePressDetector} of the default interval and the system's monotonic clock, whose
+     * events the window delivers from {@link #post}.
      *
      * @param listener the receiver of the events
      * @return the created {@link WindowInput} instance
@@ -492,7 +496,8 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the created {@link WindowInput} instance
      */
     @Override
-    public @NotNull WindowInput createInput(@NotNull InputListener listener, @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock) {
+    public @NotNull WindowInput createInput(@NotNull InputListener listener,
+                                            @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock) {
         this.listeners.add(listener);
 
         return new HeadlessWindowInput(doublePresses);

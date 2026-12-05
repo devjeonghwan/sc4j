@@ -34,8 +34,10 @@ final class GameTerrainTest {
     private static final @NotNull MovementLayer NAVAL = new MovementLayer(ContentId.of("test", "naval"));
     private static final @NotNull TerrainLayerKey CREEP = new TerrainLayerKey("test.creep", TerrainLayerKey.Grid.TILES, 1);
     private static final @NotNull TerrainLayerKey MARKS = new TerrainLayerKey("test.marks", TerrainLayerKey.Grid.TILES, 3);
+
     private static final int CREEP_TILE = 41;
     private static final int MARK = 2;
+
     private static final int STEP_COUNT = 60;
     private static final int SNAPSHOT_INTERVAL = 7;
     private static final int MISPREDICTED_STEPS = 4;
@@ -78,6 +80,40 @@ final class GameTerrainTest {
             this.cells[row * this.grid.getColumnCount() + column] = value;
         }
     }
+
+    /**
+     * Creates a storage of a layer that holds a copy of a map's layer.
+     */
+    private static @NotNull MemoryStorage copyLayer(@NotNull GridTopology grid, @NotNull TerrainLayer layer) {
+        MemoryStorage storage = new MemoryStorage(grid, false);
+
+        for (int row = 0; row < grid.getRowCount(); row++) {
+            for (int column = 0; column < grid.getColumnCount(); column++) {
+                storage.writeDirectly(column, row, layer.get(column, row));
+            }
+        }
+
+        return storage;
+    }
+
+    /**
+     * Changes much of the terrain in one step: a band of the tiles, a creep rectangle, single elevations and every buildable tile of a column,
+     * shifted by the step and the variant.
+     */
+    private static void changeTerrain(@NotNull GameTerrain terrain, int step, int variant) {
+        int columnCount = terrain.getTileGrid().getColumnCount();
+        int rowCount = terrain.getTileGrid().getRowCount();
+        int row = (step * 3 + variant) % rowCount;
+
+        terrain.fill(TerrainLayerKey.TILE, 0, row, columnCount, 1, (step * 31 + variant) % TerrainLayerKey.LARGEST_MAXIMUM_VALUE);
+        terrain.fill(CREEP, step % columnCount, 0, 1, rowCount, (step + variant) % 2);
+        terrain.setElevation(step % terrain.getWalkGrid().getColumnCount(), (step * 7) % terrain.getWalkGrid().getRowCount(), (step + variant) % 3);
+
+        if (step % 5 == 0) {
+            terrain.fillLayer(TerrainLayerKey.TILE, variant);
+        }
+    }
+
 
     private final @NotNull SkirmishScenario scenario;
 
@@ -254,7 +290,8 @@ final class GameTerrainTest {
 
         terrain.setBuildable(2, 2, !otherBuildable);
 
-        Assertions.assertEquals(otherBuildable ? 0 : 1, memory.read(2 * terrain.getTileGrid().getColumnCount() + 2), "the terrain writes the storage");
+        Assertions.assertEquals(otherBuildable ? 0 : 1, memory.read(2 * terrain.getTileGrid().getColumnCount() + 2),
+                                "the terrain writes the storage");
 
         memory.writeDirectly(1, 1, buildable ? 1 : 0);
         terrain.reportChange(TerrainLayerKey.BUILDABILITY, 1, 1, 1, 1);
@@ -265,7 +302,8 @@ final class GameTerrainTest {
         Assertions.assertEquals(snapshot.getStateHash(), stored.computeStateHash());
         Assertions.assertThrows(IllegalArgumentException.class, () -> terrain.reportChange(TerrainLayerKey.ELEVATION, 0, 0, 0, 0),
                                 "a layer of the terrain changes through the terrain");
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> terrain.reportChange(TerrainLayerKey.BUILDABILITY, 0, 0, 0, Integer.MAX_VALUE));
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
+                                () -> terrain.reportChange(TerrainLayerKey.BUILDABILITY, 0, 0, 0, Integer.MAX_VALUE));
     }
 
     @Test
@@ -345,39 +383,6 @@ final class GameTerrainTest {
         Assertions.assertEquals(!passable, terrain.isPassable(MovementLayer.GROUND, 1, 1), "the passability reads the game's own write");
         Assertions.assertEquals(!passable, terrain.findPassability(MovementLayer.GROUND).isSet(1, 1));
         Assertions.assertEquals(MARK, terrain.getElevation(1, 1), "the elevations read the game's own write");
-    }
-
-    /**
-     * Creates a storage of a layer that holds a copy of a map's layer.
-     */
-    private static @NotNull MemoryStorage copyLayer(@NotNull GridTopology grid, @NotNull TerrainLayer layer) {
-        MemoryStorage storage = new MemoryStorage(grid, false);
-
-        for (int row = 0; row < grid.getRowCount(); row++) {
-            for (int column = 0; column < grid.getColumnCount(); column++) {
-                storage.writeDirectly(column, row, layer.get(column, row));
-            }
-        }
-
-        return storage;
-    }
-
-    /**
-     * Changes much of the terrain in one step: a band of the tiles, a creep rectangle, single elevations and every buildable tile of a column,
-     * shifted by the step and the variant.
-     */
-    private static void changeTerrain(@NotNull GameTerrain terrain, int step, int variant) {
-        int columnCount = terrain.getTileGrid().getColumnCount();
-        int rowCount = terrain.getTileGrid().getRowCount();
-        int row = (step * 3 + variant) % rowCount;
-
-        terrain.fill(TerrainLayerKey.TILE, 0, row, columnCount, 1, (step * 31 + variant) % TerrainLayerKey.LARGEST_MAXIMUM_VALUE);
-        terrain.fill(CREEP, step % columnCount, 0, 1, rowCount, (step + variant) % 2);
-        terrain.setElevation(step % terrain.getWalkGrid().getColumnCount(), (step * 7) % terrain.getWalkGrid().getRowCount(), (step + variant) % 3);
-
-        if (step % 5 == 0) {
-            terrain.fillLayer(TerrainLayerKey.TILE, variant);
-        }
     }
 
     private @NotNull Game @NotNull [] createGames(int count) throws IOException {

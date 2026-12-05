@@ -13,6 +13,7 @@ import java.util.Arrays;
  */
 public final class BooleanColumn extends Column {
     private final boolean defaultValue;
+
     private boolean @NotNull [] values;
 
     /**
@@ -26,7 +27,8 @@ public final class BooleanColumn extends Column {
         super(key);
 
         this.defaultValue = defaultValue;
-        this.values       = new boolean[length];
+
+        this.values = new boolean[length];
 
         Arrays.fill(this.values, defaultValue);
     }

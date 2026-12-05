@@ -122,8 +122,7 @@ final class FollowBehaviorTest {
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addHook(OrderSystem.FOLLOW_TARGET,
-                         context -> this.createEnterTransport(context.require(OrderSystem.KEY)))
+                .addHook(OrderSystem.FOLLOW_TARGET, context -> this.createEnterTransport(context.require(OrderSystem.KEY)))
                 .addTickPhase(FollowBehaviorTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY);
 
@@ -131,16 +130,16 @@ final class FollowBehaviorTest {
         builder.getContent().register(this.guard);
         builder.getContent().register(this.enter);
 
-        TypeDefinition<UnitType> idlesInGuard = new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, this.guard)
-                                                                                           .build();
+        TypeDefinition<UnitType> idlesInGuard = new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.IDLE_ORDER, this.guard).build();
 
         builder.getContent().register(this.soldier, idlesInGuard);
         builder.getContent().register(this.transport, idlesInGuard);
-        builder.getContent().register(this.walker, new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
-                                                                                                   .set(MotionProperties.ACCELERATION, ACCELERATION)
-                                                                                                   .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
-                                                                                                   .set(MotionProperties.TURN_RATE, TURN_RATE)
-                                                                                                   .build());
+        builder.getContent().register(this.walker,
+                                      new TypeDefinition.Builder<>(MotionProfile.KIND).set(MotionProperties.TOP_SPEED, TOP_SPEED)
+                                                                                      .set(MotionProperties.ACCELERATION, ACCELERATION)
+                                                                                      .set(MotionProperties.STOPPING_DISTANCE, STOPPING_DISTANCE)
+                                                                                      .set(MotionProperties.TURN_RATE, TURN_RATE)
+                                                                                      .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .build();
@@ -169,6 +168,7 @@ final class FollowBehaviorTest {
 
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
+
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }

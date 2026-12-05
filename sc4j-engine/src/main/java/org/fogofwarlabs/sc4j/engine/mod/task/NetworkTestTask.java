@@ -49,6 +49,7 @@ public final class NetworkTestTask implements HeadlessTask {
      * The name of the task.
      */
     public static final @NotNull String NAME = "network-test";
+
     /**
      * The option that names the map.
      */
@@ -69,6 +70,7 @@ public final class NetworkTestTask implements HeadlessTask {
      * The option that names the file of the host's per-tick state hashes.
      */
     public static final @NotNull String TICK_HASHES_OPTION = "--tick-hashes";
+
     /**
      * The seed of a game without {@value #SEED_OPTION}.
      */
@@ -77,6 +79,7 @@ public final class NetworkTestTask implements HeadlessTask {
      * The ticks a game without {@value #TICKS_OPTION} runs.
      */
     public static final int DEFAULT_TICKS = 1000;
+
     /**
      * The ticks of a turn of the turn-based session.
      */
@@ -85,17 +88,20 @@ public final class NetworkTestTask implements HeadlessTask {
      * The latency of the turn-based session, in turns.
      */
     public static final int LATENCY_TURNS = 2;
+
     /**
      * The time the machines wait for the room, a tick or the settlement before the test fails.
      */
     public static final long TIMEOUT_MILLIS = 60000L;
 
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(MAP_OPTION, SEED_OPTION, TICKS_OPTION, TICK_HASHES_OPTION);
+
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String GUEST_NAME = "guest";
     private static final @NotNull String NO_PASSWORD = "";
     private static final int MACHINE_COUNT = 2;
     private static final int ANY_PORT = 0;
+
     private static final long WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
 
     /**
@@ -180,14 +186,15 @@ public final class NetworkTestTask implements HeadlessTask {
      * @param rules        the rules of the network session
      * @param clock        the clock of the lobbies, the transports' resends and timeouts and the departures
      * @return the host's state hash after every tick, equal to the guest's
-     * @throws ModException if the mod registered no games, the map has fewer than two playing slots, the room does not start, a tick waits
-     *                      too long, the network fails, or the machines' state hashes differ
+     * @throws ModException if the mod registered no games, the map has fewer than two playing slots, the room does not start, a tick waits too long, the network fails, or the machines' state hashes differ
      */
-    public static <A> @NotNull List<@NotNull Long> play(@NotNull ModRun run, @NotNull GameNetwork<A> hostNetwork, @NotNull GameNetwork<A> guestNetwork,
+    public static <A> @NotNull List<@NotNull Long> play(@NotNull ModRun run,
+                                                       @NotNull GameNetwork<A> hostNetwork, @NotNull GameNetwork<A> guestNetwork,
                                                        @NotNull A hostAddress, @NotNull MapReference map, long seed, int ticks,
                                                        @NotNull SessionRules rules, @NotNull NetworkClock clock) throws ModException {
         ModGames games = run.requireGames();
         List<RoomSlot> slots = createRoomSlots(games.createSetup(map, seed));
+
         NetworkGame<A> host = null;
         NetworkGame<A> guest = null;
 
@@ -257,8 +264,8 @@ public final class NetworkTestTask implements HeadlessTask {
     /**
      * Polls both machines until both members have the map and are ready, then starts the game at the host.
      */
-    private static <A> void startGame(@NotNull NetworkGame<A> host, @NotNull LobbyHost<A> hostLobby, @NotNull NetworkGame<A> guest,
-                                      long seed) throws ModException, IOException {
+    private static <A> void startGame(@NotNull NetworkGame<A> host, @NotNull LobbyHost<A> hostLobby, @NotNull NetworkGame<A> guest, long seed) throws ModException,
+                                                                                                                                                      IOException {
         long deadline = createDeadline();
 
         while (true) {
@@ -297,7 +304,8 @@ public final class NetworkTestTask implements HeadlessTask {
             game.poll();
 
             if (lobby.getLobbyState() == LobbyState.REFUSED || lobby.getLobbyState() == LobbyState.CLOSED) {
-                throw ModException.create("The room of the task {0} ended before the start: {1} {2}", NAME, lobby.getLobbyState(), lobby.getFailure());
+                throw ModException.create("The room of the task {0} ended before the start: {1} {2}", NAME,
+                                          lobby.getLobbyState(), lobby.getFailure());
             }
         }
     }
@@ -350,6 +358,7 @@ public final class NetworkTestTask implements HeadlessTask {
         while (!host.game.isFinished() || !guest.game.isFinished()) {
             host.game.poll();
             guest.game.poll();
+
             LockSupport.parkNanos(WAIT_NANOS);
         }
     }
@@ -404,7 +413,7 @@ public final class NetworkTestTask implements HeadlessTask {
      * Plays the test on two networks on the loopback address and writes the host's state hashes when its arguments name a file.
      *
      * @param run     the mod's run: context, identity, game definition, games, resources, formats and services
-     * @param request what the run is asked to start
+     * @param request what the run is asked to start: a replay to play or a game to join
      * @throws ModException if the task refuses its arguments, the networks cannot be opened, or the test fails ({@link #play})
      */
     @Override
@@ -416,6 +425,7 @@ public final class NetworkTestTask implements HeadlessTask {
         int ticks = arguments.readInt(TICKS_OPTION, DEFAULT_TICKS, 1, Integer.MAX_VALUE);
         SessionRules rules = arguments.has(ROLLBACK_FLAG) ? SessionRules.TICK_STAMPED_DEFAULTS
                                                           : SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS));
+
         InetSocketAddress loopback = new InetSocketAddress(InetAddress.getLoopbackAddress(), ANY_PORT);
         List<Long> tickHashes;
 

@@ -43,15 +43,6 @@ public final class TargetFilter {
      */
     public static final @NotNull TargetFilter ANY = new TargetFilter(Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), false);
 
-    private static final @NotNull String LAYERS_FIELD = "layers";
-    private static final @NotNull String TAGS_FIELD = "tags";
-    private static final @NotNull String EXCLUDED_TAGS_FIELD = "excludedTags";
-    private static final @NotNull String ANY_TAGS_FIELD = "anyTags";
-    private static final @NotNull String RELATIONS_FIELD = "relations";
-    private static final @NotNull String POSITIONS_FIELD = "positions";
-    private static final @NotNull Set<@NotNull String> FIELDS = Set.of(LAYERS_FIELD, TAGS_FIELD, EXCLUDED_TAGS_FIELD, ANY_TAGS_FIELD, RELATIONS_FIELD,
-                                                                       POSITIONS_FIELD);
-
     /**
      * Mixes a filter into the state hash and writes it to the state snapshot: the layers, the required, any and excluded tags, the relations and
      * the position flag, each set as its size and then its members in order.
@@ -109,6 +100,15 @@ public final class TargetFilter {
             return new TargetFilter(layers, requiredTags, anyTags, excludedTags, Collections.unmodifiableSet(relations), reader.readBoolean());
         }
     };
+
+    private static final @NotNull String LAYERS_FIELD = "layers";
+    private static final @NotNull String TAGS_FIELD = "tags";
+    private static final @NotNull String EXCLUDED_TAGS_FIELD = "excludedTags";
+    private static final @NotNull String ANY_TAGS_FIELD = "anyTags";
+    private static final @NotNull String RELATIONS_FIELD = "relations";
+    private static final @NotNull String POSITIONS_FIELD = "positions";
+    private static final @NotNull Set<@NotNull String> FIELDS = Set.of(LAYERS_FIELD, TAGS_FIELD, EXCLUDED_TAGS_FIELD, ANY_TAGS_FIELD, RELATIONS_FIELD,
+                                                                       POSITIONS_FIELD);
 
     /**
      * Builds {@link TargetFilter} instances; a new builder selects every unit.
@@ -170,6 +170,18 @@ public final class TargetFilter {
         }
 
         /**
+         * Adds a tag a target must not have.
+         *
+         * @param tag the tag
+         * @return this instance for chaining
+         */
+        public @NotNull Builder excludeTag(@NotNull UnitTag tag) {
+            this.excludedTags.add(tag);
+
+            return this;
+        }
+
+        /**
          * Adds a relation the owner of a target may have to the attacker's owner; once a relation is added, a target of another relation is not
          * selected.
          *
@@ -190,18 +202,6 @@ public final class TargetFilter {
          */
         public @NotNull Builder setPositionTarget(boolean positionTarget) {
             this.positionTarget = positionTarget;
-
-            return this;
-        }
-
-        /**
-         * Adds a tag a target must not have.
-         *
-         * @param tag the tag
-         * @return this instance for chaining
-         */
-        public @NotNull Builder excludeTag(@NotNull UnitTag tag) {
-            this.excludedTags.add(tag);
 
             return this;
         }
@@ -235,8 +235,12 @@ public final class TargetFilter {
         private final boolean relationListed;
         private final boolean positionTarget;
 
-        private Resolved(boolean @NotNull [] layers, boolean anyLayer, int @NotNull [] requiredWords, int @NotNull [] anyWords, boolean anyTag,
-                         int @NotNull [] excludedWords, boolean @NotNull [] relations, boolean relationListed, boolean positionTarget) {
+        private Resolved(boolean @NotNull [] layers, boolean anyLayer,
+                         int @NotNull [] requiredWords,
+                         int @NotNull [] anyWords, boolean anyTag,
+                         int @NotNull [] excludedWords,
+                         boolean @NotNull [] relations, boolean relationListed,
+                         boolean positionTarget) {
             this.layers         = layers;
             this.anyLayer       = anyLayer;
             this.requiredWords  = requiredWords;
@@ -261,6 +265,7 @@ public final class TargetFilter {
         public boolean isPositionTarget() {
             return this.positionTarget;
         }
+
 
         /**
          * Tests the relation of a target's owner to the attacker's owner.
@@ -303,17 +308,16 @@ public final class TargetFilter {
     }
 
     /**
-     * Reads a filter from a data file: an object of the optional fields {@code layers}, {@code tags} and {@code excludedTags}, each an array of
-     * content ids.
+     * Reads a filter from a data file: an object of the optional fields {@code layers}, {@code tags}, {@code anyTags} and {@code excludedTags},
+     * each an array of content ids, {@code relations}, an array of lower-case {@link TargetRelation} names, and {@code positions}, a boolean.
      *
      * @param value    the parsed JSON value
      * @param location the location of the value, for diagnostics
      * @param context  resolves the content ids
      * @return the filter
-     * @throws IOException if the value is not such an object or names a missing type
+     * @throws IOException if the value is not such an object, or names a missing type or an unknown relation
      */
-    public static @NotNull TargetFilter readJson(@NotNull Object value, @NotNull String location,
-                                                 @NotNull PropertyReadContext context) throws IOException {
+    public static @NotNull TargetFilter readJson(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
         JsonObjectReader object = JsonObjectReader.of(value, location);
 
         for (Object name : object.getNames()) {
@@ -325,6 +329,25 @@ public final class TargetFilter {
         return new TargetFilter(readSet(object, LAYERS_FIELD, MovementLayer.KIND, context), readSet(object, TAGS_FIELD, UnitTag.KIND, context),
                                 readSet(object, ANY_TAGS_FIELD, UnitTag.KIND, context), readSet(object, EXCLUDED_TAGS_FIELD, UnitTag.KIND, context),
                                 readRelations(object), object.getBoolean(POSITIONS_FIELD, false));
+    }
+
+    private static <T extends ContentType> @NotNull Set<@NotNull T> readSet(@NotNull JsonObjectReader object, @NotNull String field,
+                                                                            @NotNull ContentKind<T> kind,
+                                                                            @NotNull PropertyReadContext context) throws IOException {
+        if (!object.has(field)) {
+            return Set.of();
+        }
+
+        List<?> ids = object.getArray(field);
+        List<T> types = new ArrayList<>(ids.size());
+
+        for (int index = 0; index < ids.size(); index++) {
+            String location = JsonObjectReader.getElementLocation(object.getLocation(field), index);
+
+            types.add(context.resolve(kind, JsonObjectReader.toText(ids.get(index), location), location));
+        }
+
+        return copy(types);
     }
 
     private static @NotNull Set<@NotNull TargetRelation> readRelations(@NotNull JsonObjectReader object) throws IOException {
@@ -372,8 +395,7 @@ public final class TargetFilter {
         }
     }
 
-    private static <T extends ContentType> @NotNull Set<@NotNull T> readTypes(@NotNull StateSnapshotReader reader,
-                                                                              @NotNull ContentKind<T> kind) throws IOException {
+    private static <T extends ContentType> @NotNull Set<@NotNull T> readTypes(@NotNull StateSnapshotReader reader, @NotNull ContentKind<T> kind) throws IOException {
         int count = reader.readCount(Integer.BYTES);
         List<T> types = new ArrayList<>(count);
 
@@ -385,25 +407,6 @@ public final class TargetFilter {
             }
 
             types.add(type);
-        }
-
-        return copy(types);
-    }
-
-    private static <T extends ContentType> @NotNull Set<@NotNull T> readSet(@NotNull JsonObjectReader object, @NotNull String field,
-                                                                            @NotNull ContentKind<T> kind,
-                                                                            @NotNull PropertyReadContext context) throws IOException {
-        if (!object.has(field)) {
-            return Set.of();
-        }
-
-        List<?> ids = object.getArray(field);
-        List<T> types = new ArrayList<>(ids.size());
-
-        for (int index = 0; index < ids.size(); index++) {
-            String location = JsonObjectReader.getElementLocation(object.getLocation(field), index);
-
-            types.add(context.resolve(kind, JsonObjectReader.toText(ids.get(index), location), location));
         }
 
         return copy(types);
@@ -472,6 +475,13 @@ public final class TargetFilter {
     }
 
     /**
+     * @return the tags a target must not have; the set cannot be changed
+     */
+    public @NotNull Set<@NotNull UnitTag> getExcludedTags() {
+        return this.excludedTags;
+    }
+
+    /**
      * @return the relations a target's owner may have to the attacker's owner, empty when the attacking system decides; the set cannot be changed
      */
     public @NotNull Set<@NotNull TargetRelation> getRelations() {
@@ -483,13 +493,6 @@ public final class TargetFilter {
      */
     public boolean isPositionTarget() {
         return this.positionTarget;
-    }
-
-    /**
-     * @return the tags a target must not have; the set cannot be changed
-     */
-    public @NotNull Set<@NotNull UnitTag> getExcludedTags() {
-        return this.excludedTags;
     }
 
 
@@ -505,7 +508,6 @@ public final class TargetFilter {
         TypeRegistry<UnitTag> tagRegistry = content.getTypes(UnitTag.KIND);
         int wordCount = TypeSetProperty.getWordCount(tagRegistry.getCount());
         boolean[] selectedLayers = new boolean[layerRegistry.getCount()];
-
         boolean[] selectedRelations = new boolean[TargetRelation.values().length];
 
         for (MovementLayer layer : this.layers) {
@@ -516,9 +518,12 @@ public final class TargetFilter {
             selectedRelations[relation.ordinal()] = true;
         }
 
-        return new Resolved(selectedLayers, this.layers.isEmpty(), toWords(this.requiredTags, tagRegistry, wordCount),
-                            toWords(this.anyTags, tagRegistry, wordCount), !this.anyTags.isEmpty(), toWords(this.excludedTags, tagRegistry, wordCount),
-                            selectedRelations, !this.relations.isEmpty(), this.positionTarget);
+        return new Resolved(selectedLayers, this.layers.isEmpty(),
+                            toWords(this.requiredTags, tagRegistry, wordCount),
+                            toWords(this.anyTags, tagRegistry, wordCount), !this.anyTags.isEmpty(),
+                            toWords(this.excludedTags, tagRegistry, wordCount),
+                            selectedRelations, !this.relations.isEmpty(),
+                            this.positionTarget);
     }
 
     /**

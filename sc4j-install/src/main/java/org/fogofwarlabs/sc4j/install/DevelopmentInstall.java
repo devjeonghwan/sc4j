@@ -16,7 +16,7 @@ public final class DevelopmentInstall {
     public static final @NotNull String FOLDER = "build/dev-install";
 
     /**
-     * The folders from a module's class folder ({@code <module>/build/classes/java/main}) up to the repository root.
+     * The number of folders from a module's class folder ({@code <module>/build/classes/java/main}) up to the repository root.
      */
     private static final int CLASS_FOLDER_DEPTH = 5;
     private static final @NotNull Path CLASS_FOLDER_SUFFIX = Path.of("build", "classes", "java", "main");

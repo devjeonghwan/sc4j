@@ -19,6 +19,7 @@ final class ImageRenderTarget implements RenderTarget {
     private static final int GREEN_OFFSET = 1;
     private static final int BLUE_OFFSET = 2;
     private static final int ALPHA_OFFSET = 3;
+
     private static final int ARGB_ALPHA_SHIFT = 24;
     private static final int ARGB_RED_SHIFT = 16;
     private static final int ARGB_GREEN_SHIFT = 8;

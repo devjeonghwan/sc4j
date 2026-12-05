@@ -26,6 +26,8 @@ final class PcpClient implements MappingClient {
     private static final int RESULT_SUCCESS = 0;
     private static final int RESULT_UNSUPPORTED_VERSION = 1;
     private static final int UDP_PROTOCOL = 17;
+    private static final int RELEASE_LIFETIME = 0;
+    private static final int ANY_PORT = 0;
 
     private static final int HEADER_LENGTH = 24;
     private static final int MAP_LENGTH = 36;
@@ -41,8 +43,6 @@ final class PcpClient implements MappingClient {
     private static final int BYTE_MASK = 0xff;
     private static final int IPV4_MAPPED_MARK_OFFSET = 10;
     private static final int IPV4_OFFSET = 12;
-    private static final int RELEASE_LIFETIME = 0;
-    private static final int ANY_PORT = 0;
 
     /**
      * Writes an IPv4 address in the IPv4-mapped IPv6 form PCP uses ({@code ::ffff:a.b.c.d}).
@@ -53,6 +53,7 @@ final class PcpClient implements MappingClient {
         mapped[IPV4_MAPPED_MARK_OFFSET]     = (byte) BYTE_MASK;
         mapped[IPV4_MAPPED_MARK_OFFSET + 1] = (byte) BYTE_MASK;
         System.arraycopy(address.getAddress(), 0, mapped, IPV4_OFFSET, Integer.BYTES);
+
         buffer.put(mapped);
     }
 
@@ -167,6 +168,11 @@ final class PcpClient implements MappingClient {
     /**
      * Creates a request: the common header with the local address facing the router, and for {@code MAP} the mapping fields.
      *
+     * @param opcode          the opcode, {@code ANNOUNCE} or {@code MAP}
+     * @param lifetimeSeconds the lifetime to ask for, {@code 0} to delete the mapping
+     * @param internalPort    the local UDP port of a {@code MAP} request
+     * @param externalPort    the suggested external port of a {@code MAP} request, {@code 0} for any
+     * @param externalAddress the suggested external address of a {@code MAP} request, or {@code null} for any
      * @return the request, or {@code null} if no IPv4 route leads to the router
      */
     private byte @Nullable [] createRequest(int opcode, int lifetimeSeconds,
@@ -217,8 +223,8 @@ final class PcpClient implements MappingClient {
      */
     @Override
     public @Nullable PortMapping renew(@NotNull PortMapping mapping) {
-        return this.requestMapping(this.configuration.getLeaseSeconds(), mapping.getInternalPort(), mapping.getExternalAddress().getPort(),
-                                   mapping.getExternalAddress().getAddress());
+        return this.requestMapping(this.configuration.getLeaseSeconds(), mapping.getInternalPort(),
+                                   mapping.getExternalAddress().getPort(), mapping.getExternalAddress().getAddress());
     }
 
     /**
@@ -236,6 +242,10 @@ final class PcpClient implements MappingClient {
     /**
      * Sends a {@code MAP} request to the server and reads its answer.
      *
+     * @param lifetimeSeconds the lifetime to ask for, {@code 0} to delete the mapping
+     * @param internalPort    the local UDP port
+     * @param externalPort    the suggested external port, {@code 0} for any
+     * @param externalAddress the suggested external address, or {@code null} for any
      * @return the granted mapping, or {@code null} if the server refused or did not answer
      */
     private @Nullable PortMapping requestMapping(int lifetimeSeconds, int internalPort, int externalPort, @Nullable InetAddress externalAddress) {
@@ -251,8 +261,8 @@ final class PcpClient implements MappingClient {
             answer = GatewayDatagramUtils.exchange(this.gateway, request, this.configuration.getAnswerMillis(),
                                                    packet -> packet.getLength() >= HEADER_LENGTH + MAP_LENGTH && packet.getData()[0] == VERSION &&
                                                              (packet.getData()[1] & BYTE_MASK) == (RESPONSE_BIT | OPCODE_MAP) &&
-                                                             Arrays.equals(packet.getData(), NONCE_OFFSET, NONCE_OFFSET + NONCE_LENGTH, this.nonce,
-                                                                           0, NONCE_LENGTH));
+                                                             Arrays.equals(packet.getData(), NONCE_OFFSET, NONCE_OFFSET + NONCE_LENGTH,
+                                                                           this.nonce, 0, NONCE_LENGTH));
         } catch (IOException exception) {
             this.problem = "failed: " + exception.getMessage();
 
@@ -293,8 +303,8 @@ final class PcpClient implements MappingClient {
 
         int assignedPort = data.getShort(EXTERNAL_PORT_OFFSET) & PORT_MASK;
 
-        return new PortMapping(MappingProtocol.PCP, this.gateway.getAddress().getAddress(), new InetSocketAddress(assigned, assignedPort),
-                               internalPort, data.getInt(LIFETIME_OFFSET));
+        return new PortMapping(MappingProtocol.PCP, this.gateway.getAddress().getAddress(),
+                               new InetSocketAddress(assigned, assignedPort), internalPort, data.getInt(LIFETIME_OFFSET));
     }
 
     /**

@@ -18,6 +18,7 @@ public final class WindowsCursorClip {
     private static final @NotNull String WINDOWS_PREFIX = "windows";
     private static final @NotNull String LIBRARY_NAME = "user32.dll";
     private static final @NotNull String FUNCTION_NAME = "ClipCursor";
+
     /**
      * The edges of a {@code RECT}: left, top, right and bottom.
      */
@@ -53,8 +54,14 @@ public final class WindowsCursorClip {
         }
     }
 
+
     private final @NotNull MethodHandle clipCursor;
 
+    /**
+     * Creates a {@link WindowsCursorClip} instance.
+     *
+     * @param clipCursor the bound {@code ClipCursor} function
+     */
     private WindowsCursorClip(@NotNull MethodHandle clipCursor) {
         this.clipCursor = clipCursor;
     }

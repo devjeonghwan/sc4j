@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.mods.ModsScreen;
 import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -52,12 +53,12 @@ final class LauncherShellTest {
                                                       "id": "example",
                                                       "name": {"en": "Example mod"},
                                                       "version": "1.0.0",
-                                                      "engine": "0.1",
+                                                      "engine": "%s",
                                                       "entry": "org.example.ExampleMod",
                                                       "description": {"en": "A mod with an icon."},
                                                       "images": {"icon": "meta/icon.png"}
                                                     }
-                                                    """;
+                                                    """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String ICON_ENTRY = "meta/icon.png";
     private static final @NotNull String JAR_NAME = "example.jar";
     private static final @NotNull String SECOND_JAR_NAME = "second.jar";
@@ -67,10 +68,10 @@ final class LauncherShellTest {
                                                              "id": "second",
                                                              "name": {"en": "Second mod"},
                                                              "version": "2.1.0",
-                                                             "engine": "0.1",
+                                                             "engine": "%s",
                                                              "entry": "org.example.SecondMod"
                                                            }
-                                                           """;
+                                                           """.formatted(EngineVersion.CURRENT);
     private static final double REGULAR_CELL_PADDING = 10;
     private static final @NotNull String LONG_FOLDER_NAME = "a-folder-with-a-rather-long-name-for-the-launcher-install";
     private static final double SCENE_WIDTH = 1280;

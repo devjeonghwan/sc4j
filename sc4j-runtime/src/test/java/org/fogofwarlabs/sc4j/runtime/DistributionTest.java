@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.fogofwarlabs.sc4j.testmod.BeaconLinkMod;
 import org.fogofwarlabs.sc4j.testmod.TestTask;
@@ -53,7 +54,7 @@ final class DistributionTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final @NotNull String MOD_ID = "beacon-test";
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "id": "beacon-test", "name": {"en": "Beacon test"}, "version": "1.0.0", "engine": "0.1", "entry": "%s"}
+                                                    {"format": 1, "id": "beacon-test", "name": {"en": "Beacon test"}, "version": "1.0.0", "engine": "%s", "entry": "%s"}
                                                     """;
     private static final @NotNull String WINDOWS_SCRIPT = "sc4j-runtime.bat";
     private static final @NotNull String UNIX_SCRIPT = "sc4j-runtime";
@@ -343,7 +344,7 @@ final class DistributionTest {
 
         Assertions.assertFalse(Files.exists(install.getUserDataDirectory()));
 
-        TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(BeaconLinkMod.class.getName()),
+        TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(EngineVersion.CURRENT, BeaconLinkMod.class.getName()),
                                                               BeaconLinkMod.class, TestTask.class, TestTask.Body.class));
 
         try (PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),

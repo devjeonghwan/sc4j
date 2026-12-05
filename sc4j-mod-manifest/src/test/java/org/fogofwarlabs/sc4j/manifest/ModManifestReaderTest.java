@@ -168,7 +168,7 @@ final class ModManifestReaderTest {
         Assertions.assertNull(locale.getSharedName());
         Assertions.assertEquals("ko-KR", locale.getDefaultValue());
         Assertions.assertEquals(List.of("en-US", "ko-KR"), locale.getOptions());
-        Assertions.assertTrue(manifest.checkEngine(EngineVersion.CURRENT).isValid());
+        Assertions.assertTrue(manifest.checkEngine(EngineVersion.parse("0.1")).isValid());
     }
 
     @Test

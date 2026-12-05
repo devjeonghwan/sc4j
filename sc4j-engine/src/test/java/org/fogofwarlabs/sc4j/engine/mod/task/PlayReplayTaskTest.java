@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -39,9 +40,9 @@ import java.util.List;
  */
 final class PlayReplayTaskTest {
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "id": "driven", "name": {"en": "Driven"}, "version": "1.0.0", "engine": "0.1",
+                                                    {"format": 1, "id": "driven", "name": {"en": "Driven"}, "version": "1.0.0", "engine": "%s",
                                                      "entry": "org.example.DrivenMod"}
-                                                    """;
+                                                    """.formatted(EngineVersion.CURRENT);
 
     private static final byte @NotNull [] MAGIC = {'D', 'R', 'V', '1'};
     private static final int SETUP_TICKS = 2;

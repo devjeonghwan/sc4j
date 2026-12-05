@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.testmod.BaseLibrary;
 import org.fogofwarlabs.sc4j.testmod.ExampleMod;
 import org.fogofwarlabs.sc4j.testmod.LayeredMod;
@@ -38,21 +39,21 @@ import java.util.Map;
  */
 final class ModHostTest {
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "0.1",
+                                                    {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "%s",
                                                      "entry": "org.example.RecordingMod", "tools": [{"id": "count"}, {"id": "missing"}]}
-                                                    """;
+                                                    """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String LOCALE_MANIFEST = """
-                                                           {"format": 1, "id": "texts", "name": {"en": "Texts"}, "version": "1.0.0", "engine": "0.1",
+                                                           {"format": 1, "id": "texts", "name": {"en": "Texts"}, "version": "1.0.0", "engine": "%s",
                                                             "entry": "org.example.RecordingMod", "tools": [{"id": "count"}],
                                                             "settings": [{"key": "locale", "type": "choice", "label": {"en": "Text language"},
                                                                           "options": ["enUS", "koKR"], "default": "enUS", "localeDefault": true}]}
-                                                           """;
+                                                           """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String BASE_MANIFEST = """
-                                                         {"format": 1, "id": "base", "name": {"en": "Base"}, "version": "%s", "engine": "0.1",
+                                                         {"format": 1, "id": "base", "name": {"en": "Base"}, "version": "%s", "engine": "%s",
                                                           "entry": "%s"}
                                                          """;
     private static final @NotNull String LAYERED_MANIFEST = """
-                                                            {"format": 1, "id": "layered", "name": {"en": "Layered"}, "version": "1.0.0", "engine": "0.1",
+                                                            {"format": 1, "id": "layered", "name": {"en": "Layered"}, "version": "1.0.0", "engine": "%s",
                                                              "entry": "%s", "requires": [{"id": "base", "version": "1.2.0"}]}
                                                             """;
 
@@ -268,9 +269,9 @@ final class ModHostTest {
 
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve("base.jar"),
-                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.2.3", ExampleMod.class.getName()),
+                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.2.3", EngineVersion.CURRENT, ExampleMod.class.getName()),
                                                       ExampleMod.class, BaseLibrary.class));
-        TestJarUtils.write(layeredJar, TestJarUtils.createEntries(LAYERED_MANIFEST.formatted(LayeredMod.class.getName()), LayeredMod.class));
+        TestJarUtils.write(layeredJar, TestJarUtils.createEntries(LAYERED_MANIFEST.formatted(EngineVersion.CURRENT, LayeredMod.class.getName()), LayeredMod.class));
 
         try (ModHost host = ModHost.open(JarModSource.read(layeredJar), TestModHost.createOptions(directory).build())) {
             Path layers = host.getRun().getContext().getFiles().resolve(LayeredMod.LAYERS_FILE);
@@ -279,7 +280,7 @@ final class ModHostTest {
         }
 
         TestJarUtils.write(install.getModsDirectory().resolve("base.jar"),
-                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.1.0", ExampleMod.class.getName()),
+                           TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.1.0", EngineVersion.CURRENT, ExampleMod.class.getName()),
                                                       ExampleMod.class, BaseLibrary.class));
 
         ModException outdated = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),

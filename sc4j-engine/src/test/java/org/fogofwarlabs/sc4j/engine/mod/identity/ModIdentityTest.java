@@ -26,8 +26,8 @@ import java.util.Map;
  */
 final class ModIdentityTest {
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "0.1", "entry": "org.example.ExampleMod"}
-                                                    """;
+                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s", "entry": "org.example.ExampleMod"}
+                                                    """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String DATA_ENTRY = "data/units.json";
     private static final @NotNull String RULES_ENTRY = "data/rules.json";
 
@@ -68,7 +68,7 @@ final class ModIdentityTest {
         Assertions.assertEquals(identity, createIdentity(first, List.of()));
         Assertions.assertEquals(identity, createIdentity(reordered, List.of()));
         Assertions.assertEquals(identity.hashCode(), createIdentity(reordered, List.of()).hashCode());
-        Assertions.assertTrue(identity.describe().startsWith("example 1.0.0 (engine 0.1, content "), identity.describe());
+        Assertions.assertTrue(identity.describe().startsWith("example 1.0.0 (engine " + EngineVersion.CURRENT + ", content "), identity.describe());
     }
 
     @Test

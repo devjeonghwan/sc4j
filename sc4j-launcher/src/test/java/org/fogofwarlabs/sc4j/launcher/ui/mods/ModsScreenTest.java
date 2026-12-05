@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.form.FormField;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -45,14 +46,14 @@ final class ModsScreenTest {
                                                       "id": "example",
                                                       "name": {"en": "Example"},
                                                       "version": "1.0.0",
-                                                      "engine": "0.1",
+                                                      "engine": "%s",
                                                       "entry": "org.example.ExampleMod",
                                                       "settings": [
                                                         {"key": "windowed", "type": "boolean", "label": {"en": "Start in a window"}},
                                                         {"key": "player", "type": "string", "pattern": "[A-Za-z]+", "default": "Raynor", "label": {"en": "Player name"}}
                                                       ]
                                                     }
-                                                    """;
+                                                    """.formatted(EngineVersion.CURRENT);
     /**
      * The same mod with the music volume among the engine settings its form shows.
      */

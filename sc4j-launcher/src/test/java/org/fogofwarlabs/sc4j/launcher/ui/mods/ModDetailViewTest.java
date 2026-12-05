@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.manifest.ModFolder;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -55,7 +56,7 @@ final class ModDetailViewTest {
                                                       "id": "%s",
                                                       "name": {"en": "Example %s"},
                                                       "version": "1.0.0",
-                                                      "engine": "0.1",
+                                                      "engine": "%s",
                                                       "entry": "org.example.ExampleMod"%s
                                                     }
                                                     """;
@@ -149,8 +150,8 @@ final class ModDetailViewTest {
     void banner_and_icon_area_have_the_same_size_with_and_without_an_icon(@TempDir @NotNull Path directory) throws Exception {
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, WITH_ICON_ID + ".jar", MANIFEST.formatted(WITH_ICON_ID, WITH_ICON_ID, ICON_IMAGES), createIcon());
-        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, ""), null);
+        writeMod(install, WITH_ICON_ID + ".jar", MANIFEST.formatted(WITH_ICON_ID, WITH_ICON_ID, EngineVersion.CURRENT, ICON_IMAGES), createIcon());
+        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
         ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         BannerLayout withIcon = layOut(requireEntry(catalog, WITH_ICON_ID + ".jar"));
@@ -174,7 +175,7 @@ final class ModDetailViewTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, ""), null);
+        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
@@ -209,7 +210,7 @@ final class ModDetailViewTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, FOLDERS), null);
+        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, FOLDERS), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
@@ -253,7 +254,7 @@ final class ModDetailViewTest {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, ""), null);
+        writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();

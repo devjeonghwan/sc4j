@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.runtime.RuntimeMain;
 import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.fogofwarlabs.sc4j.testmod.*;
@@ -64,7 +65,7 @@ final class RuntimeSessionTest {
      * Two mods that share their game folder setting; it names no recorded installation, so nothing is detected.
      */
     private static final @NotNull String GAME_MANIFEST = """
-                                                         {"format": 1, "id": "%s", "name": {"en": "Game mod"}, "version": "1.0.0", "engine": "0.1", "entry": "%s",
+                                                         {"format": 1, "id": "%s", "name": {"en": "Game mod"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
                                                           "settings": [{"key": "gameFolder", "type": "directory", "required": true, "label": {"en": "Test game folder"},
                                                                         "check": {"contains": ["game.info"]}, "detect": {"uninstallEntries": ["SC4J Test Game Without Entry"]},
                                                                         "shared": "test-game"},
@@ -73,7 +74,7 @@ final class RuntimeSessionTest {
     private static final @NotNull List<@NotNull String> GAME_MOD_IDS = List.of("game-a", "game-b");
     private static final @NotNull String BEACON_MOD_ID = "beacon-test";
     private static final @NotNull String BEACON_MANIFEST = """
-                                                           {"format": 1, "id": "beacon-test", "name": {"en": "Beacon test"}, "version": "1.0.0", "engine": "0.1", "entry": "%s"}
+                                                           {"format": 1, "id": "beacon-test", "name": {"en": "Beacon test"}, "version": "1.0.0", "engine": "%s", "entry": "%s"}
                                                            """;
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final int STAMP_DIFFICULTY = 16;
@@ -99,7 +100,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_run_the_task_and_close_the_mod(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
         Path replay = Files.write(directory.resolve("game." + EngineReplayFormat.FILE_EXTENSION), ENGINE_REPLAY_START);
         RuntimeExitCode exitCode = run(install, "--task", TestTask.NAME, "--language", "ko", "--replay", replay.toString(),
                                        "--join", "localhost:6121", "--", "--skirmish", "maps/x.json");
@@ -122,7 +123,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_process_should_run_a_tool_of_the_mod_with_its_arguments_and_status(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
         Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
         List<String> arguments = List.of("--install", install.getRoot().toString(),
                                          "--mod", install.getModsDirectory().resolve(MOD_ID + ".jar").toString(),
@@ -140,7 +141,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_end_with_configuration_error_for_a_replay_in_none_of_the_mod_formats(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
         Path foreign = Files.writeString(directory.resolve("foreign.bin"), "not a replay of this mod");
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", foreign.toString()));
@@ -160,7 +161,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_end_with_configuration_error_for_a_missing_required_setting(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), false, true);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), false, true);
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install));
         Assertions.assertFalse(Files.exists(install.getModFiles(MOD_ID).getStorageDirectory()));
@@ -168,7 +169,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_end_with_mod_failure_when_the_mod_refuses_the_installation(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RefusingMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RefusingMod.class.getName()), true, true);
 
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, run(install));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("is not supported"));
@@ -176,7 +177,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_end_with_mod_failure_for_an_invalid_simulation(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", InvalidSimulationMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, InvalidSimulationMod.class.getName()), true, true);
 
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, run(install));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("invalid simulation"));
@@ -184,7 +185,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_end_with_mod_failure_for_a_task_the_mod_does_not_have(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), true, false);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, false);
 
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, run(install, "--task", TestTask.NAME));
         Assertions.assertFalse(Files.exists(install.getModFiles(MOD_ID).getStorageDirectory().resolve(RecordingTask.LAUNCH_FILE)));
@@ -193,8 +194,8 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_hand_a_headless_run_to_the_named_task(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout runner = createInstall(directory.resolve("runner"), MANIFEST.formatted("0.1", HeadlessMod.class.getName()), true, true);
-        InstallLayout nothing = createInstall(directory.resolve("nothing"), MANIFEST.formatted("0.1", HeadlessMod.class.getName()), true, false);
+        InstallLayout runner = createInstall(directory.resolve("runner"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
+        InstallLayout nothing = createInstall(directory.resolve("nothing"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, false);
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(runner, "--task", TestTask.NAME));
         Assertions.assertEquals("headless=true identity=recording beaconLink=false game=null",
@@ -212,7 +213,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_go_on_without_a_launcher_link_that_cannot_be_connected(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted("0.1", HeadlessMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
         Path socket = directory.resolve("launcher-1.sock");
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, "--task", TestTask.NAME, "--launcher-link", socket.toString()));
@@ -222,7 +223,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_give_the_mod_an_unavailable_translator_without_an_installed_preset(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted("0.1", HeadlessMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
         Path translationFile = install.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.TRANSLATION_FILE);
         Path logFile = install.getModFiles(MOD_ID).getLogDirectory().resolve(RollingLogFile.FILE_NAME);
 
@@ -248,7 +249,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_end_with_run_failure_when_the_task_fails(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted("0.1", RecordingMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
 
         Assertions.assertEquals(RuntimeExitCode.RUN_FAILURE, run(install, "--task", TestTask.NAME, "--join", RecordingTask.FAILING_JOIN));
         Assertions.assertTrue(Files.isRegularFile(install.getModFiles(MOD_ID).getStorageDirectory().resolve(RecordingMod.CLOSED_FILE)));
@@ -263,7 +264,7 @@ final class RuntimeSessionTest {
 
         for (String modId : GAME_MOD_IDS) {
             TestJarUtils.write(install.getModsDirectory().resolve(modId + ".jar"),
-                               TestJarUtils.createEntries(GAME_MANIFEST.formatted(modId, HeadlessMod.class.getName()),
+                               TestJarUtils.createEntries(GAME_MANIFEST.formatted(modId, EngineVersion.CURRENT, HeadlessMod.class.getName()),
                                                           HeadlessMod.class, TestTask.class, TestTask.Body.class));
         }
 
@@ -282,7 +283,7 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_offer_beacon_link_only_with_a_seed_source(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted("0.1", HeadlessMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()), true, true);
         Path runFile = install.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE);
         Path seedsFile = Files.writeString(directory.resolve("seeds.json"), "{\"format\": 1, \"nodes\": [\"127.0.0.1:7455\"]}");
         Path peersFile = directory.resolve("peers.json");
@@ -433,7 +434,7 @@ final class RuntimeSessionTest {
 
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(BEACON_MOD_ID + ".jar"),
-                           TestJarUtils.createEntries(BEACON_MANIFEST.formatted(BeaconLinkMod.class.getName()),
+                           TestJarUtils.createEntries(BEACON_MANIFEST.formatted(EngineVersion.CURRENT, BeaconLinkMod.class.getName()),
                                                       BeaconLinkMod.class, TestTask.class, TestTask.Body.class));
 
         return install;

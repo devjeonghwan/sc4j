@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -47,21 +48,21 @@ final class ModCatalogTest {
                                                              "id": "texts",
                                                              "name": {"en": "Texts"},
                                                              "version": "1.0.0",
-                                                             "engine": "0.1",
+                                                             "engine": "%s",
                                                              "entry": "org.example.ExampleMod",
                                                              "settings": [
                                                                {"key": "locale", "type": "choice", "required": true, "label": {"en": "Text language"},
                                                                 "options": ["enUS", "koKR"], "localeDefault": true}
                                                              ]
                                                            }
-                                                           """;
+                                                           """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String REQUIRING_MANIFEST = """
                                                               {
                                                                 "format": 1,
                                                                 "id": "%s",
                                                                 "name": {"en": "Example"},
                                                                 "version": "%s",
-                                                                "engine": "0.1",
+                                                                "engine": "%s",
                                                                 "entry": "org.example.ExampleMod",
                                                                 "requires": [%s]
                                                               }
@@ -71,7 +72,7 @@ final class ModCatalogTest {
     void scan_should_report_a_valid_jar_with_valid_settings_as_ready(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, "example.jar", MANIFEST.formatted("example", "0.1"), true);
+        writeMod(install, "example.jar", MANIFEST.formatted("example", EngineVersion.CURRENT), true);
         new SettingValuesFile(install.getModFiles("example").getSettingsFile()).write(Map.of("folder", directory.toString()));
 
         ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
@@ -86,7 +87,7 @@ final class ModCatalogTest {
     void scan_should_report_missing_settings_as_a_warning(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, "example.jar", MANIFEST.formatted("example", "0.1"), true);
+        writeMod(install, "example.jar", MANIFEST.formatted("example", EngineVersion.CURRENT), true);
 
         ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
@@ -98,10 +99,10 @@ final class ModCatalogTest {
     @Test
     void scan_should_check_only_the_settings_the_launcher_form_shows(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
-        String showing = MANIFEST.formatted("showing", "0.1").replace("\"settings\": [", "\"engineSettings\": [\"uiScale\"], \"settings\": [");
+        String showing = MANIFEST.formatted("showing", EngineVersion.CURRENT).replace("\"settings\": [", "\"engineSettings\": [\"uiScale\"], \"settings\": [");
         Map<String, Object> savedValues = Map.of("folder", directory.toString(), "uiScale", 5000L, "musicVolume", 5000L);
 
-        writeMod(install, "hiding.jar", MANIFEST.formatted("hiding", "0.1"), true);
+        writeMod(install, "hiding.jar", MANIFEST.formatted("hiding", EngineVersion.CURRENT), true);
         writeMod(install, "showing.jar", showing, true);
         new SettingValuesFile(install.getModFiles("hiding").getSettingsFile()).write(savedValues);
         new SettingValuesFile(install.getModFiles("showing").getSettingsFile()).write(savedValues);
@@ -163,7 +164,7 @@ final class ModCatalogTest {
     void scan_should_report_a_missing_image_as_an_error(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, "no-icon.jar", MANIFEST.formatted("no-icon", "0.1"), false);
+        writeMod(install, "no-icon.jar", MANIFEST.formatted("no-icon", EngineVersion.CURRENT), false);
 
         ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
@@ -175,9 +176,9 @@ final class ModCatalogTest {
     void scan_should_list_every_jar_of_a_duplicate_id_as_an_error_naming_the_other_jars(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, "first.jar", MANIFEST.formatted("same", "0.1"), true);
-        writeMod(install, "second.jar", MANIFEST.formatted("same", "0.1"), true);
-        writeMod(install, "other.jar", MANIFEST.formatted("other", "0.1"), true);
+        writeMod(install, "first.jar", MANIFEST.formatted("same", EngineVersion.CURRENT), true);
+        writeMod(install, "second.jar", MANIFEST.formatted("same", EngineVersion.CURRENT), true);
+        writeMod(install, "other.jar", MANIFEST.formatted("other", EngineVersion.CURRENT), true);
 
         ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry first = catalog.findByJarName("first.jar");
@@ -199,13 +200,13 @@ final class ModCatalogTest {
     void scan_should_report_a_required_mod_that_is_missing_duplicated_or_too_old_as_an_error(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
 
-        writeMod(install, "base.jar", REQUIRING_MANIFEST.formatted("base", "1.2.0", ""), false);
-        writeMod(install, "twin-a.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", ""), false);
-        writeMod(install, "twin-b.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", ""), false);
-        writeMod(install, "fitting.jar", REQUIRING_MANIFEST.formatted("fitting", "1.0.0", "{\"id\": \"base\", \"version\": \"1.1.0\"}"), false);
-        writeMod(install, "missing.jar", REQUIRING_MANIFEST.formatted("missing", "1.0.0", "{\"id\": \"absent\", \"version\": \"1.0.0\"}"), false);
-        writeMod(install, "duplicate.jar", REQUIRING_MANIFEST.formatted("duplicate", "1.0.0", "{\"id\": \"twin\", \"version\": \"1.0.0\"}"), false);
-        writeMod(install, "newer.jar", REQUIRING_MANIFEST.formatted("newer", "1.0.0", "{\"id\": \"base\", \"version\": \"2.0.0\"}"), false);
+        writeMod(install, "base.jar", REQUIRING_MANIFEST.formatted("base", "1.2.0", EngineVersion.CURRENT, ""), false);
+        writeMod(install, "twin-a.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", EngineVersion.CURRENT, ""), false);
+        writeMod(install, "twin-b.jar", REQUIRING_MANIFEST.formatted("twin", "1.0.0", EngineVersion.CURRENT, ""), false);
+        writeMod(install, "fitting.jar", REQUIRING_MANIFEST.formatted("fitting", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"base\", \"version\": \"1.1.0\"}"), false);
+        writeMod(install, "missing.jar", REQUIRING_MANIFEST.formatted("missing", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"absent\", \"version\": \"1.0.0\"}"), false);
+        writeMod(install, "duplicate.jar", REQUIRING_MANIFEST.formatted("duplicate", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"twin\", \"version\": \"1.0.0\"}"), false);
+        writeMod(install, "newer.jar", REQUIRING_MANIFEST.formatted("newer", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"base\", \"version\": \"2.0.0\"}"), false);
 
         ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         ModEntry fitting = catalog.findByJarName("fitting.jar");

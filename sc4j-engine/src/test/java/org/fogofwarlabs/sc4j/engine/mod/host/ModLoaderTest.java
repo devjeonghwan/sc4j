@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModArchive;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.testmod.ArgumentMod;
 import org.fogofwarlabs.sc4j.testmod.ExampleMod;
 import org.fogofwarlabs.sc4j.testmod.NotAMod;
@@ -21,7 +22,7 @@ import java.nio.file.Path;
  */
 final class ModLoaderTest {
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "0.1", "entry": "%s"}
+                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s", "entry": "%s"}
                                                     """;
 
     private static void assertRejected(@NotNull Path directory, @NotNull String entry, @NotNull String reason) {
@@ -33,7 +34,7 @@ final class ModLoaderTest {
     private static @NotNull LoadedMod load(@NotNull Path directory, @NotNull String entry) throws IOException, ManifestException, ModException {
         Path jar = directory.resolve(entry + ".jar");
 
-        TestJarUtils.write(jar, TestJarUtils.createEntries(MANIFEST.formatted(entry), ExampleMod.class, NotAMod.class, ArgumentMod.class));
+        TestJarUtils.write(jar, TestJarUtils.createEntries(MANIFEST.formatted(EngineVersion.CURRENT, entry), ExampleMod.class, NotAMod.class, ArgumentMod.class));
 
         ModArchive archive = ModManifestReader.read(jar);
 

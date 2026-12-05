@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -56,7 +57,7 @@ public final class ClientLaunchScenario {
     private static final char LAST_GLYPH = '~';
 
     private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"scenes\", \"name\": {\"en\": \"Scenes\"}," +
-                                                           " \"version\": \"1.0.0\", \"engine\": \"0.1\", \"entry\": \"org.example.ScenesMod\"";
+                                                           " \"version\": \"1.0.0\", \"engine\": \"" + EngineVersion.CURRENT + "\", \"entry\": \"org.example.ScenesMod\"";
     private static final @NotNull String MANIFEST = "{" + MANIFEST_FIELDS + "}";
     private static final @NotNull String VOICE_VOLUME_MANIFEST = "{" + MANIFEST_FIELDS + ", \"settings\": [{\"key\": \"voiceVolume\"," +
                                                                  " \"type\": \"integer\", \"label\": {\"en\": \"Voice volume (%)\"}," +

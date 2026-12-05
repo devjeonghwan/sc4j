@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.ui.session.Conversations;
 import org.fogofwarlabs.sc4j.launcher.ui.session.RecordingLauncherSession;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.jetbrains.annotations.NotNull;
@@ -124,7 +125,7 @@ final class LauncherWindowTest {
                                                           "id": "example",
                                                           "name": {"en": "Example"},
                                                           "version": "1.0.0",
-                                                          "engine": "0.1",
+                                                          "engine": "%s",
                                                           "entry": "org.example.ExampleMod",
                                                           "website": "%s",
                                                           "folders": [{"id": "maps", "path": "maps", "label": {"en": "Open maps folder"}},
@@ -509,7 +510,7 @@ final class LauncherWindowTest {
         store.create(raynorKey, raynorStamp, PlayerStamp.DEFAULT_DIFFICULTY, RAYNOR_USE_MILLIS);
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(MOD_JAR_NAME),
-                           Map.of(TestJarUtils.MANIFEST_ENTRY, MOD_MANIFEST.formatted(MOD_WEBSITE).getBytes(StandardCharsets.UTF_8)));
+                           Map.of(TestJarUtils.MANIFEST_ENTRY, MOD_MANIFEST.formatted(EngineVersion.CURRENT, MOD_WEBSITE).getBytes(StandardCharsets.UTF_8)));
         new LauncherSettingsFile(install.getLauncherFiles().getSettingsFile()).write(LauncherSettings.DEFAULT.withLanguage(UiLanguage.ENGLISH));
 
         try {

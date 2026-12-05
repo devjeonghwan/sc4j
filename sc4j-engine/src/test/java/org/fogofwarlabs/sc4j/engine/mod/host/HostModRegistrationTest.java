@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -32,9 +33,9 @@ import java.util.Map;
  */
 final class HostModRegistrationTest {
     private static final @NotNull String MANIFEST = """
-                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "0.1",
+                                                    {"format": 1, "id": "example", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s",
                                                      "entry": "org.example.ExampleMod", "tools": [{"id": "check"}]}
-                                                    """;
+                                                    """.formatted(EngineVersion.CURRENT);
 
     /**
      * A provider without resources.

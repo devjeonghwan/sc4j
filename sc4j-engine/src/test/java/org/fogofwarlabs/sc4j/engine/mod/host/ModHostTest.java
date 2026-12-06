@@ -203,9 +203,9 @@ final class ModHostTest {
 
     @Test
     void open_should_warn_about_a_declared_tool_without_registered_code(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                             ModException,
-                                                                                                             IOException,
-                                                                                                             SettingValuesException {
+                                                                                                                 ModException,
+                                                                                                                 IOException,
+                                                                                                                 SettingValuesException {
         List<String> lines = new CopyOnWriteArrayList<>();
         LogSink sink = (level, line) -> lines.add(level + " " + line);
         LogLevel previousLevel = Logging.getLevel();

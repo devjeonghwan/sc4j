@@ -582,8 +582,8 @@ final class SceneClientTest {
 
     @Test
     void the_input_script_of_the_launch_request_feeds_input_holds_keys_and_ends_the_client(@TempDir @NotNull Path storage) throws ManifestException,
-                                                                                                                              ModException,
-                                                                                                                              IOException {
+                                                                                                                                  ModException,
+                                                                                                                                  IOException {
         List<String> events = new ArrayList<>();
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         Path script = storage.resolve("steps.txt");

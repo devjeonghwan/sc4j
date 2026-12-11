@@ -552,8 +552,9 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     /**
      * Closes the lobby: the connection to the host (the host is told), the map exchange and the lobby port. Before the start the host and the
-     * other members are disconnected and the guest leaves the room. A port that cannot be closed is logged and ignored; calling it again does
-     * nothing.
+     * other members are disconnected and the guest leaves the room; after the start the network game disconnects them
+     * ({@link org.fogofwarlabs.sc4j.engine.net.game.NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it again
+     * does nothing.
      */
     @Override
     public void close() {

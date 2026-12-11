@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport;
+import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
@@ -25,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -66,7 +68,7 @@ import java.util.function.BooleanSupplier;
  * confirmed tick, the input mode and delay, the rollbacks, the ticks run again, the mispredictions and the held ticks.
  * <p>
  * The client and a mod use it the same way: a scene or a headless task polls it from its loop. The game owns the network and the source and
- * closes them. It is not thread-safe.
+ * closes them, and from the start the connections to the other participants, which it disconnects when it closes. It is not thread-safe.
  *
  * @param <A> the type of the network's addresses
  */
@@ -633,8 +635,9 @@ public final class NetworkGame<A> implements Closeable {
 
 
     /**
-     * Closes the game: the messages (the other machines are told), the source (a guest leaves the room before the start) and the network with
-     * its ports. A port that cannot be closed is logged and ignored; calling it again does nothing.
+     * Closes the game: the messages (the other machines are told), the source (a guest leaves the room before the start), the other
+     * participants of a started game, which the network disconnects ({@link PeerReachability#disconnect}), and the network with its ports. A
+     * part that cannot be closed or disconnected is logged and ignored; calling it again does nothing.
      */
     @Override
     public void close() {
@@ -647,6 +650,7 @@ public final class NetworkGame<A> implements Closeable {
         IgnoreException.execute(
                 this::closeMessages,
                 this.source::close,
+                this::disconnectParticipants,
                 this.source.getNetwork()::close
         );
     }
@@ -656,6 +660,26 @@ public final class NetworkGame<A> implements Closeable {
 
         if (current != null) {
             current.close();
+        }
+    }
+
+    /**
+     * Disconnects every participant of a started game but the local one: the source leaves the connections to the participants to the game at
+     * the start. The start is the game's, or the source's when the game did not take it yet.
+     */
+    private void disconnectParticipants() {
+        NetworkGameStart<A> started = this.start != null ? this.start : this.source.getStart();
+
+        if (started == null) {
+            return;
+        }
+
+        PeerReachability<A> reachability = this.source.getNetwork().getReachability();
+
+        for (PeerRoute<A> route : started.getRoutes()) {
+            if (route.getPeer() != started.getLocalPeer()) {
+                reachability.disconnect(route.getAddress());
+            }
         }
     }
 }

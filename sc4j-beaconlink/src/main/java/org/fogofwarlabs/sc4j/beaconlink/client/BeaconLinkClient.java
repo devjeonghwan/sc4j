@@ -324,8 +324,9 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return {@code true} if {@link #close()} was called, {@code false} otherwise
+     * @return {@code true} if the session was closed ({@link #close()}): it carries nothing more, {@code false} otherwise
      */
+    @Override
     public boolean isClosed() {
         return this.closed;
     }
@@ -605,15 +606,16 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the engine version and the
      * session identity against its own and refuses a joiner that differs ({@link ChannelFailure#JOIN_REFUSED} with
      * {@link ParticipantChannel#getJoinRefusal()}), a joiner of a private room that does not prove its password
-     * ({@link JoinRefusal#WRONG_PASSWORD}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). The join goes to the host's
-     * connection that holds the room, whatever other connections the host's account has. When the session shares no node with the host, it
-     * registers at the host's home nodes named by the room's advertisement.
+     * ({@link JoinRefusal#WRONG_PASSWORD}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the session already
+     * has to the host closes first (an open one tells the host), and the host replaces its own. The join goes to the host's connection that
+     * holds the room, whatever other connections the host's account has. When the session shares no node with the host, it registers at the
+     * host's home nodes named by the room's advertisement.
      *
      * @param room     the room, found by a search
      * @param password the password of a private room, ignored for a public room
      * @return the channel to the host
      * @throws IllegalArgumentException if the room is the session's own
-     * @throws IllegalStateException    if the session already has a channel to the host or holds the most channels it allows
+     * @throws IllegalStateException    if the session holds the most channels it allows
      */
     @Override
     public @NotNull ParticipantChannel joinRoom(@NotNull FoundRoom<LinkParticipant> room, @NotNull String password) {

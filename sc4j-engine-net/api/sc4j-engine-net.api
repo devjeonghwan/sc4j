@@ -128,6 +128,7 @@ public interface org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> extends org
   public abstract boolean isHost();
   public abstract boolean request(org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange) throws java.io.IOException;
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.net.lobby.LobbyChatLine> getChat();
+  public abstract long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public abstract org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure getFailure();
   public abstract org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState getLobbyState();
   public abstract org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A> getStart();
@@ -190,6 +191,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest<A> implemen
   public boolean isHost();
   public boolean request(org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange) throws java.io.IOException;
   public java.util.List<org.fogofwarlabs.sc4j.engine.net.lobby.LobbyChatLine> getChat();
+  public long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure getFailure();
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.discovery.RoomJoin<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps, java.lang.String);
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState getLobbyState();
@@ -212,6 +214,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost<A> implement
   public boolean kick(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer) throws java.io.IOException;
   public boolean request(org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange) throws java.io.IOException;
   public java.util.List<org.fogofwarlabs.sc4j.engine.net.lobby.LobbyChatLine> getChat();
+  public long getRoundTripMillis(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure getFailure();
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps, org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules, org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, java.lang.String, java.lang.String) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState getLobbyState();

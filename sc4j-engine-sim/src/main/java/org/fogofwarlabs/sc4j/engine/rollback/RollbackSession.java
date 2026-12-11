@@ -12,12 +12,15 @@ import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.LongSupplier;
 
@@ -34,8 +37,11 @@ import java.util.function.LongSupplier;
  * as departures. A game that cannot snapshot ({@link Game#canSnapshot()}) runs in {@link InputMode#DELAY} only.
  * <p>
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
- * ({@link Timeline#setRewindDepth}). A rollback restores without a state hash check unless {@link #setRestoreChecked} asks for one. The
- * exchanged and recorded state hashes are the shared ones ({@link Simulation#computeSharedTickHash()}).
+ * ({@link Timeline#setRewindDepth}). If the rules allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture
+ * after a few ticks without one ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run
+ * confirmed. A rollback restores without a state hash check unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state
+ * hashes are the shared ones ({@link Simulation#computeSharedTickHash()}). Leaving the session logs the measured costs with the snapshot parts
+ * of the longest capture time.
  * <p>
  * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
  * and a tick listener writes nothing the snapshot or the state hash covers.
@@ -53,6 +59,14 @@ public final class RollbackSession implements NetworkSession {
      * The tick of a session whose inputs wait for no hand-over.
      */
     private static final int NOT_PREPARED = -1;
+    /**
+     * The ticks without a capture after which the timeline measures one.
+     */
+    private static final int CAPTURE_SAMPLE_TICKS = 8;
+    /**
+     * The snapshot parts of the longest capture time that the leave logs.
+     */
+    private static final int LOGGED_PART_COSTS = 8;
 
     private static final @NotNull Logger LOGGER = Logger.of(RollbackSession.class);
 
@@ -228,6 +242,10 @@ public final class RollbackSession implements NetworkSession {
         this.left          = false;
 
         this.timeline.setRewindDepth(depth);
+
+        if (canSnapshot && rules.isAllowed(InputMode.ROLLBACK)) {
+            this.timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+        }
     }
 
     /**
@@ -480,7 +498,7 @@ public final class RollbackSession implements NetworkSession {
     /**
      * Leaves the session through its transport ({@link LockstepTransport#leave}).
      * <p>
-     * The session runs no further tick.
+     * The session runs no further tick. The first leave logs the measured costs with the snapshot parts of the longest capture time.
      *
      * @param reason the departure reason, such as {@link DepartureReason#LEAVE}
      */
@@ -488,6 +506,7 @@ public final class RollbackSession implements NetworkSession {
     public void leave(@NotNull DepartureReason reason) {
         if (!this.left) {
             this.left = true;
+            this.logCosts();
             this.transport.leave(reason);
         }
     }
@@ -498,6 +517,22 @@ public final class RollbackSession implements NetworkSession {
     @Override
     public void dropWaitingPeers() {
         this.transport.dropWaitingPeers();
+    }
+
+    /**
+     * Logs the timeline's average capture, restore and simulation times with their counts, and the costs of the
+     * {@value #LOGGED_PART_COSTS} snapshot parts of the longest average capture time.
+     */
+    private void logCosts() {
+        TimelineCosts costs = this.timeline.getCosts();
+        List<SnapshotPartCost> parts = new ArrayList<>(costs.getPartCosts());
+
+        parts.sort(Comparator.comparingLong(SnapshotPartCost::getCaptureNanos).reversed());
+
+        LOGGER.info("ROLLBACK: {0} costs at tick {1}: capture {2} ns x {3} ({4} B), restore {5} ns x {6}, simulation {7} ns x {8}; parts: {9}.",
+                    this.roster.getLocal().getPeer(), this.timeline.getTick(), costs.getCaptureNanos(), costs.getCaptureCount(),
+                    costs.getCaptureBytes(), costs.getRestoreNanos(), this.timeline.getRestoreCount(), costs.getSimulationNanos(),
+                    costs.getSimulationCount(), parts.subList(0, Math.min(parts.size(), LOGGED_PART_COSTS)));
     }
 
     /**

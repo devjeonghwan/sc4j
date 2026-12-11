@@ -5,14 +5,15 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the capture costs of one part of the game's shared state measured by a {@link Timeline} ({@link TimelineCosts#getPartCosts()}): the
- * bytes of the last capture, the average capture time, and the counts of captures that wrote or copied the part
- * ({@link SnapshotContributor#getSnapshotRevision()}).
+ * bytes of the last capture, the average capture time, the average time of the captures that wrote the part, and the counts of captures that
+ * wrote or copied the part ({@link SnapshotContributor#getSnapshotRevision()}).
  */
 public final class SnapshotPartCost {
     private final @NotNull SnapshotContributor part;
 
     private int bytes;
     private long captureNanos;
+    private long writeNanos;
     private long writeCount;
     private long copyCount;
 
@@ -26,6 +27,7 @@ public final class SnapshotPartCost {
 
         this.bytes        = 0;
         this.captureNanos = TimelineCosts.UNKNOWN;
+        this.writeNanos   = TimelineCosts.UNKNOWN;
         this.writeCount   = 0L;
         this.copyCount    = 0L;
     }
@@ -49,6 +51,13 @@ public final class SnapshotPartCost {
      */
     public long getCaptureNanos() {
         return this.captureNanos;
+    }
+
+    /**
+     * @return the average time of the part's capture in nanoseconds at the captures that wrote its values, or {@link TimelineCosts#UNKNOWN}
+     */
+    public long getWriteNanos() {
+        return this.writeNanos;
     }
 
     /**
@@ -80,6 +89,7 @@ public final class SnapshotPartCost {
         if (copied) {
             this.copyCount++;
         } else {
+            this.writeNanos = TimelineCosts.average(this.writeNanos, nanos);
             this.writeCount++;
         }
     }

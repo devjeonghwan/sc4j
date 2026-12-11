@@ -312,6 +312,28 @@ public final class LobbyHost<A> implements GameLobby<A> {
         return this.state == LobbyState.OPEN && this.rules.isReadyToStart(this.room) && this.mesh.isComplete(this.findGuestAddresses());
     }
 
+    /**
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * between the host and a guest on a network that measures none, the one their lobby connection measured.
+     * <p>
+     * Returns the round trip time to a guest at the address of its lobby connection.
+     *
+     * @param peer the member's participant
+     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for the host's member, a peer that is no guest and before a measurement
+     */
+    @Override
+    public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+        Guest<A> guest = this.findGuest(peer);
+
+        if (guest == null) {
+            return PeerReachability.UNKNOWN_ROUND_TRIP;
+        }
+
+        long measured = this.network.getReachability().getRoundTripMillis(guest.connection.getRemote());
+
+        return measured == PeerReachability.UNKNOWN_ROUND_TRIP ? guest.connection.getRoundTripMillis() : measured;
+    }
+
 
     /**
      * Publishes the room in a directory under a name. The description holds the host's name, the rules' map name

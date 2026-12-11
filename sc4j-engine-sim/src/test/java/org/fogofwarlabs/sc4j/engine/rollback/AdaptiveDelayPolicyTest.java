@@ -3,6 +3,10 @@ package org.fogofwarlabs.sc4j.engine.rollback;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.fogofwarlabs.sc4j.engine.timeline.TimelineCostsScenario;
@@ -13,7 +17,8 @@ import org.junit.jupiter.api.Test;
 import java.util.EnumSet;
 
 /**
- * Tests the delay and mode choices of {@link AdaptiveDelayPolicy} for tick rates, snapshot intervals, targets and budgets.
+ * Tests the delay and mode choices of {@link AdaptiveDelayPolicy} for tick rates, snapshot intervals, targets, the warm-up of the costs, the
+ * budget, the recovery share and the restore estimate.
  */
 final class AdaptiveDelayPolicyTest {
     private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(50);
@@ -47,8 +52,37 @@ final class AdaptiveDelayPolicyTest {
     private static final long OPENING_MILLIS = 3000L;
     private static final int OPENING_END_TICK = 60;
 
-    private static final long EXPENSIVE_SIMULATION_NANOS = 40_000_000L;
     private static final int GENEROUS_BUDGET_PERCENT = 400;
+
+    /**
+     * The capture times of a tick of 50 ms with one predicted tick, a restore of 2 ms and a simulation of 4 ms: over the budget of 25 ms, between
+     * the budget and the recovery share of 15 ms, and a capture time far over the budget.
+     */
+    private static final long HEAVY_CAPTURE_NANOS = 20_000_000L;
+    private static final long MIDDLE_CAPTURE_NANOS = 10_000_000L;
+    private static final long SPIKE_CAPTURE_NANOS = 200_000_000L;
+    /**
+     * The measurements of one phase of a test, enough for the warm-up and for the running averages to reach the measured times.
+     */
+    private static final int PHASE_MEASUREMENTS = 128;
+    /**
+     * The time of a part that wrote its values once and is copied at the later captures.
+     */
+    private static final long PART_WRITE_NANOS = 20_000_000L;
+    private static final long PART_COPY_NANOS = 100_000L;
+
+    /**
+     * Writes and reads nothing; a part of the measured captures.
+     */
+    private static final class EmptyPart implements SnapshotContributor {
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) {
+        }
+    }
 
     /**
      * Chooses at an evaluation tick of the nominal rate with the round trip and the measured costs of a timeline with a snapshot interval.
@@ -62,6 +96,23 @@ final class AdaptiveDelayPolicyTest {
         context.update(EVALUATION_TICK, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
 
         return policy.choose(context).getMode();
+    }
+
+    /**
+     * Chooses at an evaluation tick of the nominal rate with the round trip, from a current choice.
+     */
+    private static @NotNull DelayChoice evaluate(@NotNull AdaptiveDelayPolicy policy, @NotNull DelayContext context, @NotNull DelayChoice current,
+                                                 int evaluation) {
+        context.update(EVALUATION_TICK * evaluation, NOMINAL_RATE, ROUND_TRIP_MILLIS, current);
+
+        return policy.choose(context);
+    }
+
+    /**
+     * Creates the measured costs of a timeline with a snapshot before every tick.
+     */
+    private static @NotNull TimelineCosts createCosts() {
+        return new Timeline(createGame()).getCosts();
     }
 
     private static @NotNull SessionRules createRollbackRules() {
@@ -116,6 +167,9 @@ final class AdaptiveDelayPolicyTest {
         SessionRules rules = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.allOf(InputMode.class),
                                                       SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
 
+        policy.setWarmUp(1, 1);
+        policy.setDelayEvaluations(1);
+
         // A tick of 50 ms affords 25 ms; one predicted tick costs 8 ms with a snapshot before every tick, 18.5 ms every 4 ticks, 26.3 ms every 6.
         Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, Timeline.DEFAULT_SNAPSHOT_INTERVAL));
         Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, AFFORDABLE_SNAPSHOT_INTERVAL));
@@ -163,29 +217,189 @@ final class AdaptiveDelayPolicyTest {
     }
 
     @Test
-    void a_game_over_the_budget_stays_in_delay_mode_for_the_rest_of_the_game() {
+    void a_warm_up_spike_and_a_single_spike_keep_rollback_mode() {
+        AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
+        SessionRules rules = createRollbackRules();
+        TimelineCosts costs = createCosts();
+        DelayChoice choice = policy.chooseInitial(rules);
+        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, choice);
+        int evaluation = 1;
+
+        TimelineCostsScenario.addMeasurements(costs, SPIKE_CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS,
+                                              AdaptiveDelayPolicy.DEFAULT_WARM_UP_CAPTURES - 1);
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+
+            Assertions.assertSame(InputMode.ROLLBACK, choice.getMode(), "the costs before the warm-up decide nothing");
+        }
+
+        TimelineCostsScenario.addMeasurements(costs, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+
+            Assertions.assertSame(InputMode.ROLLBACK, choice.getMode(), "the warm costs within the budget keep rollback mode");
+        }
+
+        TimelineCostsScenario.addMeasurements(costs, SPIKE_CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+        choice = evaluate(policy, context, choice, evaluation++);
+
+        Assertions.assertSame(InputMode.ROLLBACK, choice.getMode(), "one evaluation over the budget switches nothing");
+
+        TimelineCostsScenario.addMeasurements(costs, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+        choice = evaluate(policy, context, choice, evaluation++);
+        TimelineCostsScenario.addMeasurements(costs, SPIKE_CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+
+        for (int index = 1; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+
+            Assertions.assertSame(InputMode.ROLLBACK, choice.getMode(), "an evaluation within the budget starts the count again");
+        }
+
+        Assertions.assertFalse(policy.isOverBudget());
+    }
+
+    @Test
+    void a_sustained_work_over_the_budget_switches_to_delay_mode_after_the_delay_evaluations() {
         AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
         AdaptiveDelayPolicy generousPolicy = new AdaptiveDelayPolicy();
         SessionRules rules = createRollbackRules();
-        Timeline timeline = new Timeline(createGame());
-        TimelineCosts expensive = TimelineCostsScenario.createCosts(timeline, CAPTURE_NANOS, RESTORE_NANOS, EXPENSIVE_SIMULATION_NANOS);
-        TimelineCosts cheap = TimelineCostsScenario.createCosts(timeline, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS);
+        TimelineCosts costs = createCosts();
         DelayChoice initial = policy.chooseInitial(rules);
-        DelayContext expensiveContext = new DelayContext(rules, expensive, NOMINAL_RATE, initial);
-        DelayContext cheapContext = new DelayContext(rules, cheap, NOMINAL_RATE, initial);
+        DelayChoice choice = initial;
+        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, initial);
+        int evaluation = 1;
 
+        TimelineCostsScenario.addMeasurements(costs, HEAVY_CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
         generousPolicy.setBudgetPercent(GENEROUS_BUDGET_PERCENT);
-        expensiveContext.update(EVALUATION_TICK, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
 
-        Assertions.assertSame(InputMode.ROLLBACK, generousPolicy.choose(expensiveContext).getMode(), "a larger budget affords the work");
-        Assertions.assertSame(InputMode.DELAY, policy.choose(expensiveContext).getMode());
+        for (int index = 1; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+
+            Assertions.assertSame(InputMode.ROLLBACK, choice.getMode());
+            Assertions.assertFalse(policy.isOverBudget());
+        }
+
+        choice = evaluate(policy, context, choice, evaluation++);
+
+        Assertions.assertEquals(new DelayChoice(NOMINAL_DELAY, InputMode.DELAY), choice, "the one-way ticks and the margin");
         Assertions.assertTrue(policy.isOverBudget());
-        Assertions.assertFalse(generousPolicy.isOverBudget());
 
-        cheapContext.update(EVALUATION_TICK * 2, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_RECOVERY_EVALUATIONS; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
 
-        Assertions.assertSame(InputMode.DELAY, policy.choose(cheapContext).getMode(), "the game stays in delay mode once over the budget");
-        Assertions.assertSame(InputMode.ROLLBACK, new AdaptiveDelayPolicy().choose(cheapContext).getMode());
+            Assertions.assertSame(InputMode.DELAY, choice.getMode(), "the costs measured before the change decide nothing");
+        }
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            Assertions.assertSame(InputMode.ROLLBACK, evaluate(generousPolicy, context, initial, evaluation++).getMode(),
+                                  "a larger budget affords the work");
+        }
+
         Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setBudgetPercent(0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setDelayEvaluations(0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setWarmUp(-1, 0));
+    }
+
+    @Test
+    void a_work_at_or_below_the_recovery_share_returns_to_rollback_mode_after_the_recovery_evaluations() {
+        AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
+        SessionRules rules = createRollbackRules();
+        TimelineCosts costs = createCosts();
+        DelayChoice choice = policy.chooseInitial(rules);
+        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, choice);
+        int evaluation = 1;
+
+        TimelineCostsScenario.addMeasurements(costs, HEAVY_CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+        }
+
+        Assertions.assertSame(InputMode.DELAY, choice.getMode());
+
+        TimelineCostsScenario.addMeasurements(costs, MIDDLE_CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_RECOVERY_EVALUATIONS * 2; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+
+            Assertions.assertSame(InputMode.DELAY, choice.getMode(), "a work within the budget above the recovery share keeps delay mode");
+        }
+
+        TimelineCostsScenario.addMeasurements(costs, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+
+        for (int index = 1; index < AdaptiveDelayPolicy.DEFAULT_RECOVERY_EVALUATIONS; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+
+            Assertions.assertSame(InputMode.DELAY, choice.getMode());
+        }
+
+        choice = evaluate(policy, context, choice, evaluation++);
+
+        Assertions.assertEquals(new DelayChoice(AdaptiveDelayPolicy.ROLLBACK_DELAY, InputMode.ROLLBACK), choice);
+        Assertions.assertFalse(policy.isOverBudget());
+
+        TimelineCostsScenario.addMeasurements(costs, MIDDLE_CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS * 2; index++) {
+            choice = evaluate(policy, context, choice, evaluation++);
+
+            Assertions.assertSame(InputMode.ROLLBACK, choice.getMode(), "a work within the budget keeps rollback mode");
+        }
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setRecoveryPercent(0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setRecoveryEvaluations(0));
+    }
+
+    @Test
+    void an_unmeasured_restore_is_estimated_as_a_capture_in_which_every_part_writes() {
+        AdaptiveDelayPolicy estimatedPolicy = new AdaptiveDelayPolicy();
+        AdaptiveDelayPolicy measuredPolicy = new AdaptiveDelayPolicy();
+        SessionRules rules = createRollbackRules();
+        TimelineCosts estimated = createCosts();
+        TimelineCosts measured = createCosts();
+        TimelineCosts written = createCosts();
+        SnapshotContributor part = new EmptyPart();
+        DelayChoice initial = estimatedPolicy.chooseInitial(rules);
+        DelayChoice estimatedChoice = initial;
+        DelayChoice measuredChoice = initial;
+        DelayContext estimatedContext = new DelayContext(rules, estimated, NOMINAL_RATE, initial);
+        DelayContext measuredContext = new DelayContext(rules, measured, NOMINAL_RATE, initial);
+
+        Assertions.assertEquals(TimelineCosts.UNKNOWN, estimated.estimateRestoreNanos(), "nothing to estimate before a capture");
+
+        for (TimelineCosts costs : new TimelineCosts[]{estimated, measured}) {
+            TimelineCostsScenario.addPart(costs, part, PART_WRITE_NANOS, false);
+
+            for (int index = 1; index < PHASE_MEASUREMENTS; index++) {
+                TimelineCostsScenario.addPart(costs, part, PART_COPY_NANOS, true);
+            }
+        }
+
+        for (int index = 0; index < PHASE_MEASUREMENTS; index++) {
+            TimelineCostsScenario.addPart(written, part, PART_COPY_NANOS, false);
+        }
+
+        TimelineCostsScenario.addMeasurements(estimated, CAPTURE_NANOS, TimelineCosts.UNKNOWN, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+        TimelineCostsScenario.addMeasurements(measured, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+        TimelineCostsScenario.addMeasurements(written, CAPTURE_NANOS, TimelineCosts.UNKNOWN, SIMULATION_NANOS, PHASE_MEASUREMENTS);
+
+        SnapshotPartCost partCost = estimated.getPartCosts().getFirst();
+
+        Assertions.assertEquals(PART_WRITE_NANOS, partCost.getWriteNanos());
+        Assertions.assertEquals(estimated.getCaptureNanos() + partCost.getWriteNanos() - partCost.getCaptureNanos(), estimated.estimateRestoreNanos(),
+                                "the capture with the copied part written");
+        Assertions.assertEquals(RESTORE_NANOS, measured.estimateRestoreNanos(), "a measured restore replaces the estimate");
+        Assertions.assertEquals(written.getCaptureNanos(), written.estimateRestoreNanos(), "the capture of parts that always write");
+
+        // The estimated restore of 21.9 ms makes the work of one predicted tick 27.9 ms, over the budget of 25 ms.
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            estimatedChoice = evaluate(estimatedPolicy, estimatedContext, estimatedChoice, index + 1);
+            measuredChoice  = evaluate(measuredPolicy, measuredContext, measuredChoice, index + 1);
+        }
+
+        Assertions.assertSame(InputMode.DELAY, estimatedChoice.getMode());
+        Assertions.assertSame(InputMode.ROLLBACK, measuredChoice.getMode());
     }
 }

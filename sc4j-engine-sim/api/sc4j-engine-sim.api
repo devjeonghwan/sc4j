@@ -4371,21 +4371,35 @@ public final class org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder implements
 public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy implements org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy {
   public boolean isOverBudget();
   public int getBudgetPercent();
+  public int getDelayEvaluations();
   public int getOpeningTarget();
+  public int getRecoveryEvaluations();
+  public int getRecoveryPercent();
   public int getRollbackTarget();
+  public int getWarmUpCaptures();
+  public int getWarmUpTicks();
   public long getOpeningMillis();
   public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy();
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice choose(org.fogofwarlabs.sc4j.engine.rollback.DelayContext);
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice chooseInitial(org.fogofwarlabs.sc4j.engine.session.SessionRules);
   public static final int DEFAULT_BUDGET_PERCENT = 50;
+  public static final int DEFAULT_DELAY_EVALUATIONS = 3;
+  public static final int DEFAULT_RECOVERY_EVALUATIONS = 3;
+  public static final int DEFAULT_RECOVERY_PERCENT = 30;
+  public static final int DEFAULT_WARM_UP_CAPTURES = 32;
+  public static final int DEFAULT_WARM_UP_TICKS = 96;
   public static final int DELAY_MARGIN = 1;
   public static final int DEPTH_TARGET = 2147483647;
   public static final int INITIAL_DELAY = 2;
   public static final int ROLLBACK_DELAY = 1;
   public static final long EVALUATION_MILLIS = 2000l;
   public void setBudgetPercent(int);
+  public void setDelayEvaluations(int);
   public void setOpening(int, long);
+  public void setRecoveryEvaluations(int);
+  public void setRecoveryPercent(int);
   public void setRollbackTarget(int);
+  public void setWarmUp(int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rollback.DelayChoice {
@@ -5592,6 +5606,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost {
   public long getCaptureNanos();
   public long getCopyCount();
   public long getWriteCount();
+  public long getWriteNanos();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor getPart();
 }
 
@@ -5602,6 +5617,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public boolean isRestoreChecked();
   public boolean resimulate(int);
   public int findSnapshotTick(int);
+  public int getCaptureSampleTicks();
   public int getConfirmedTick();
   public int getOldestTick();
   public int getPresentTick();
@@ -5619,6 +5635,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline(org.fogofwarlabs.sc4j.engine.simulation.Simulation, int);
   public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts getCosts();
   public static final int DEFAULT_SNAPSHOT_INTERVAL = 1;
+  public static final int NO_CAPTURE_SAMPLES = 0;
   public static final int NO_REWIND_DEPTH = 0;
   public static final int NO_SNAPSHOT_TICK = -1;
   public static final int SPARE_BUFFERS = 1;
@@ -5626,6 +5643,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public void advance(org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public void confirm(int);
   public void rewind(int);
+  public void setCaptureSampleTicks(int);
   public void setInputs(int, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public void setRestoreChecked(boolean);
   public void setRewindDepth(int);
@@ -5638,12 +5656,14 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
   public int getBufferCount();
   public int getSnapshotInterval();
   public java.util.List<org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost> getPartCosts();
+  public long estimateRestoreNanos();
   public long getBufferBytes();
   public long getCaptureBytes();
   public long getCaptureCount();
   public long getCaptureNanos();
   public long getCreatedBufferCount();
   public long getRestoreNanos();
+  public long getSimulationCount();
   public long getSimulationNanos();
   public long getSnapshotBytes();
   public static final int AVERAGE_WEIGHT = 8;

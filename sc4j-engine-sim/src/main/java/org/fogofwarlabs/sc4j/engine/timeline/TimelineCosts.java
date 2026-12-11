@@ -8,7 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds the costs a {@link Timeline} measured: the running averages of a snapshot capture, a snapshot restore and the simulation of one tick,
+ * Holds the costs a {@link Timeline} measured: the running averages and counts of snapshot captures, snapshot restores and simulated ticks,
  * the bytes of the last capture and of the kept snapshots, the snapshot buffers it holds with their bytes, and the capture costs of each part
  * of the game's state ({@link SnapshotPartCost}). A time not measured yet is {@link #UNKNOWN}.
  * <p>
@@ -42,6 +42,7 @@ public final class TimelineCosts {
     private long restoreNanos;
     private long simulationNanos;
     private long captureCount;
+    private long simulationCount;
 
     private long captureBytes;
     private long snapshotBytes;
@@ -65,6 +66,7 @@ public final class TimelineCosts {
         this.restoreNanos    = UNKNOWN;
         this.simulationNanos = UNKNOWN;
         this.captureCount    = 0L;
+        this.simulationCount = 0L;
 
         this.captureBytes  = 0L;
         this.snapshotBytes = 0L;
@@ -113,6 +115,13 @@ public final class TimelineCosts {
     }
 
     /**
+     * @return the simulated ticks measured so far
+     */
+    public long getSimulationCount() {
+        return this.simulationCount;
+    }
+
+    /**
      * @return the bytes of the last capture's values, shared state and local section, {@code 0} before the first capture
      */
     public long getCaptureBytes() {
@@ -156,6 +165,32 @@ public final class TimelineCosts {
 
 
     /**
+     * Returns the average time of a snapshot restore, or before the first restore an estimate: a restore reads every part's values, so the
+     * estimate is a capture in which every part writes its values instead of copying them. That is the average capture time plus, for every
+     * part, the amount by which its average write time exceeds its average capture time ({@link SnapshotPartCost#getWriteNanos()}).
+     *
+     * @return the average or estimated time of a snapshot restore in nanoseconds, or {@link #UNKNOWN} before the first restore and capture
+     */
+    public long estimateRestoreNanos() {
+        if (this.restoreNanos != UNKNOWN || this.captureNanos == UNKNOWN) {
+            return this.restoreNanos;
+        }
+
+        long estimate = this.captureNanos;
+
+        for (int index = 0; index < this.partCosts.size(); index++) {
+            SnapshotPartCost cost = this.partCosts.get(index);
+
+            if (cost.getWriteNanos() != UNKNOWN) {
+                estimate += Math.max(0L, cost.getWriteNanos() - cost.getCaptureNanos());
+            }
+        }
+
+        return estimate;
+    }
+
+
+    /**
      * Adds the measured time of a snapshot capture to its average and keeps its bytes as those of the last capture.
      *
      * @param nanos the time in nanoseconds
@@ -183,6 +218,7 @@ public final class TimelineCosts {
      */
     void addSimulation(long nanos) {
         this.simulationNanos = average(this.simulationNanos, nanos);
+        this.simulationCount++;
     }
 
     /**

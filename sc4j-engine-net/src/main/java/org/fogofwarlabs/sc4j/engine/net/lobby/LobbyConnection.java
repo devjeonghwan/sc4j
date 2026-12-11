@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.reliable.MessageFraming;
 import org.fogofwarlabs.sc4j.net.reliable.ReliableStream;
+import org.fogofwarlabs.sc4j.net.reliable.RoundTripEstimator;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -33,6 +35,15 @@ final class LobbyConnection<A> {
      */
     @NotNull A getRemote() {
         return this.stream.getRemote();
+    }
+
+    /**
+     * @return the round trip time the connection measured in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} before a measurement
+     */
+    long getRoundTripMillis() {
+        RoundTripEstimator roundTrip = this.stream.getRoundTrip();
+
+        return roundTrip.isMeasured() ? roundTrip.getRoundTripMillis() : PeerReachability.UNKNOWN_ROUND_TRIP;
     }
 
     /**

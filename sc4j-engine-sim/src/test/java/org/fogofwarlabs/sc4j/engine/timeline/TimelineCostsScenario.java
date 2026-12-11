@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -18,11 +19,41 @@ public final class TimelineCostsScenario {
     public static @NotNull TimelineCosts createCosts(@NotNull Timeline timeline, long captureNanos, long restoreNanos, long simulationNanos) {
         TimelineCosts costs = new TimelineCosts(timeline);
 
-        costs.addCapture(captureNanos, 0L);
-        costs.addRestore(restoreNanos);
-        costs.addSimulation(simulationNanos);
+        addMeasurements(costs, captureNanos, restoreNanos, simulationNanos, 1);
 
         return costs;
+    }
+
+    /**
+     * Adds measured times to costs, each a number of times.
+     *
+     * @param costs           the costs
+     * @param captureNanos    the time of a snapshot capture in nanoseconds
+     * @param restoreNanos    the time of a snapshot restore in nanoseconds, or {@link TimelineCosts#UNKNOWN} to add no restore
+     * @param simulationNanos the simulation time of one tick in nanoseconds
+     * @param count           the measurements of each time
+     */
+    public static void addMeasurements(@NotNull TimelineCosts costs, long captureNanos, long restoreNanos, long simulationNanos, int count) {
+        for (int index = 0; index < count; index++) {
+            costs.addCapture(captureNanos, 0L);
+            costs.addSimulation(simulationNanos);
+
+            if (restoreNanos != TimelineCosts.UNKNOWN) {
+                costs.addRestore(restoreNanos);
+            }
+        }
+    }
+
+    /**
+     * Adds the measured capture of the first part of the captures to costs.
+     *
+     * @param costs  the costs
+     * @param part   the part
+     * @param nanos  the time of the part's capture in nanoseconds
+     * @param copied {@code true} if the part was copied from an earlier capture, {@code false} if it wrote its values
+     */
+    public static void addPart(@NotNull TimelineCosts costs, @NotNull SnapshotContributor part, long nanos, boolean copied) {
+        costs.addPart(0, part, 0, nanos, copied);
     }
 
     private TimelineCostsScenario() {

@@ -28,6 +28,7 @@ import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
@@ -58,7 +59,7 @@ import java.util.*;
  * {@link #computeStateHash()} mixes the game clock, the random generator state, the content tables, the player relations, the game outcome, the
  * terrain, the pools in kind registration order and the {@link StateHashContributor} systems in registration order. Taken between ticks with the
  * clock at tick {@code n}, it is the state hash of tick {@code n}. {@link #computeSharedStateHash()} leaves out the {@link StateScope#MACHINE}
- * pools, columns and systems ({@link #hasMachineState()}).
+ * pools, columns and systems ({@link #hasMachineState()}); {@link #computeSharedStateHashBreakdown()} also hashes each of its parts alone.
  * <p>
  * {@link #writeSnapshot} writes the same parts in the same order, each as one part ({@link StateSnapshotWriter#writePart}), with the
  * {@link SnapshotContributor} systems last. A system that contributes to the state hash but not to the snapshot, or cannot snapshot in this
@@ -73,6 +74,20 @@ import java.util.*;
  * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation} drives across restores.
  */
 public final class Game implements SnapshotSubject {
+    /**
+     * The parts of the shared state hash breakdown before the pools, the terrain included ({@link #computeSharedStateHashBreakdown()}).
+     */
+    private static final int FIXED_HASH_PART_COUNT = 6;
+
+    private static final @NotNull String CLOCK_HASH_PART = "clock";
+    private static final @NotNull String RANDOM_HASH_PART = "random";
+    private static final @NotNull String CONTENT_HASH_PART = "content";
+    private static final @NotNull String RELATIONS_HASH_PART = "relations";
+    private static final @NotNull String OUTCOME_HASH_PART = "outcome";
+    private static final @NotNull String TERRAIN_HASH_PART = "terrain";
+    private static final @NotNull String POOL_HASH_PART_PREFIX = "pool ";
+    private static final @NotNull String SYSTEM_HASH_PART_PREFIX = "system ";
+
     /**
      * Collects the columns of the pools of a new game: the columns of the definition, then those the systems declare.
      */
@@ -238,20 +253,19 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Collects the systems that contribute to the shared state hash in registration order: every {@link StateHashContributor} of the
+     * Collects the keys of the systems that contribute to the shared state hash in registration order: every {@link StateHashContributor} of the
      * {@link StateScope#SHARED} scope ({@link GameDefinition#getSystemScope}).
      *
      * @throws IllegalArgumentException if the definition sets the {@link StateScope#MACHINE} scope for a system that contributes to no state hash
      */
-    private static @NotNull List<@NotNull StateHashContributor> collectSharedContributors(@NotNull GameDefinition definition,
-                                                                                          @NotNull SystemSet systems) {
-        List<StateHashContributor> collected = new ArrayList<>();
+    private static @NotNull List<@NotNull SystemKey<?>> collectSharedContributorKeys(@NotNull GameDefinition definition, @NotNull SystemSet systems) {
+        List<SystemKey<?>> collected = new ArrayList<>();
 
         for (int index = 0; index < systems.getCount(); index++) {
             GameSystem system = systems.get(index);
             StateScope scope = definition.getSystemScope(systems.getKey(index));
 
-            if (!(system instanceof StateHashContributor contributor)) {
+            if (!(system instanceof StateHashContributor)) {
                 if (scope != StateScope.SHARED) {
                     throw Exceptions.newIllegalArgumentException("The system {0} has the {1} scope but contributes to no state hash.", system, scope);
                 }
@@ -260,7 +274,7 @@ public final class Game implements SnapshotSubject {
             }
 
             if (scope == StateScope.SHARED) {
-                collected.add(contributor);
+                collected.add(systems.getKey(index));
             }
         }
 
@@ -293,6 +307,7 @@ public final class Game implements SnapshotSubject {
 
     private final @NotNull SystemSet systems;
     private final @NotNull StateHashContributor @NotNull [] systemContributors;
+    private final @NotNull SystemKey<?> @NotNull [] sharedContributorKeys;
     private final @NotNull StateHashContributor @NotNull [] sharedContributors;
     private final @NotNull LocalSnapshotContributor @NotNull [] localContributors;
     private final @NotNull LocalStateRebuilder @NotNull [] localStateRebuilders;
@@ -335,11 +350,16 @@ public final class Game implements SnapshotSubject {
 
         this.map = definition.findMap(setup);
 
-        this.systems              = definition.createSystems(setup, this.map);
-        this.systemContributors   = collectSystems(this.systems, StateHashContributor.class).toArray(new StateHashContributor[0]);
-        this.sharedContributors   = collectSharedContributors(definition, this.systems).toArray(new StateHashContributor[0]);
-        this.localContributors    = collectSystems(this.systems, LocalSnapshotContributor.class).toArray(new LocalSnapshotContributor[0]);
-        this.localStateRebuilders = collectSystems(this.systems, LocalStateRebuilder.class).toArray(new LocalStateRebuilder[0]);
+        this.systems               = definition.createSystems(setup, this.map);
+        this.systemContributors    = collectSystems(this.systems, StateHashContributor.class).toArray(new StateHashContributor[0]);
+        this.sharedContributorKeys = collectSharedContributorKeys(definition, this.systems).toArray(new SystemKey<?>[0]);
+        this.sharedContributors    = new StateHashContributor[this.sharedContributorKeys.length];
+        this.localContributors     = collectSystems(this.systems, LocalSnapshotContributor.class).toArray(new LocalSnapshotContributor[0]);
+        this.localStateRebuilders  = collectSystems(this.systems, LocalStateRebuilder.class).toArray(new LocalStateRebuilder[0]);
+
+        for (int index = 0; index < this.sharedContributors.length; index++) {
+            this.sharedContributors[index] = (StateHashContributor) this.systems.get(this.sharedContributorKeys[index]);
+        }
 
         this.terrain    = this.map != null ? this.createTerrain(this.map) : null;
         this.unitBounds = definition.getUnitBounds().create(this);
@@ -1027,6 +1047,58 @@ public final class Game implements SnapshotSubject {
      */
     public long computeSharedStateHash() {
         return this.computeStateHash(StateScope.SHARED);
+    }
+
+    /**
+     * Computes the shared state hash with the hash of each of its parts, in the order of the shared state hash: {@code clock}, {@code random},
+     * {@code content}, {@code relations}, {@code outcome} and {@code terrain} (for a game with terrain), then {@code pool <kind name>} for each
+     * {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. Changes no state.
+     *
+     * @return the created breakdown of the current state
+     */
+    public @NotNull StateHashBreakdown computeSharedStateHashBreakdown() {
+        int limit = FIXED_HASH_PART_COUNT + this.allocators.length + this.sharedContributors.length;
+        List<String> names = new ArrayList<>(limit);
+        long[] values = new long[limit];
+
+        this.addStateHashPart(names, values, CLOCK_HASH_PART, this.clock);
+        this.addStateHashPart(names, values, RANDOM_HASH_PART, this.random);
+        this.addStateHashPart(names, values, CONTENT_HASH_PART, this.content);
+        this.addStateHashPart(names, values, RELATIONS_HASH_PART, this.relations);
+        this.addStateHashPart(names, values, OUTCOME_HASH_PART, this.outcome);
+
+        if (this.terrain != null) {
+            this.addStateHashPart(names, values, TERRAIN_HASH_PART, this.terrain);
+        }
+
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (this.poolScopes[index] == StateScope.SHARED) {
+                EntityAllocator<?> allocator = this.allocators[index];
+
+                this.addStateHashPart(names, values, POOL_HASH_PART_PREFIX + this.kinds[index].getName(),
+                                      hash -> allocator.getPool().contributeStateHash(hash, StateScope.SHARED));
+            }
+        }
+
+        for (int index = 0; index < this.sharedContributors.length; index++) {
+            this.addStateHashPart(names, values, SYSTEM_HASH_PART_PREFIX + this.sharedContributorKeys[index].getName(),
+                                  this.sharedContributors[index]);
+        }
+
+        return new StateHashBreakdown(this.computeSharedStateHash(), names, Arrays.copyOf(values, names.size()));
+    }
+
+    /**
+     * Hashes one part of the state alone and appends its name and hash to a breakdown under construction.
+     */
+    private void addStateHashPart(@NotNull List<@NotNull String> names, long @NotNull [] values,
+                                  @NotNull String name, @NotNull StateHashContributor contributor) {
+        StateHash hash = this.stateHash.reset();
+
+        contributor.contributeStateHash(hash);
+
+        values[names.size()] = hash.getValue();
+        names.add(name);
     }
 
     /**

@@ -1,0 +1,195 @@
+package org.fogofwarlabs.sc4j.engine.session;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Keeps the latest local state hashes a {@link HashExchange} recorded, each with the breakdown of the state it was taken at
+ * ({@link Game#computeSharedStateHashBreakdown()}), for a desync report.
+ * <p>
+ * Once attached ({@link #attach}), a run of a hash tick that is not recorded yet captures the breakdown of the state before the tick's commands,
+ * the point of the tick's state hash; a later run of the same tick replaces it. A recorded hash takes the last breakdown captured for its tick,
+ * or the breakdown of the game's current state when the game is at the tick. Any other hash keeps none. The history is not thread-safe; its
+ * entries are immutable.
+ */
+public final class StateHashHistory {
+    private static final int NO_TICK = -1;
+
+    /**
+     * Holds one recorded local state hash.
+     */
+    public static final class Entry {
+        private final int tick;
+        private final long hash;
+        private final @Nullable StateHashBreakdown breakdown;
+
+        /**
+         * Creates an {@link Entry} instance.
+         *
+         * @param tick      the tick of the hash
+         * @param hash      the local shared state hash of the tick
+         * @param breakdown the breakdown of the tick's state, or {@code null} for none
+         */
+        Entry(int tick, long hash, @Nullable StateHashBreakdown breakdown) {
+            this.tick      = tick;
+            this.hash      = hash;
+            this.breakdown = breakdown;
+        }
+
+        /**
+         * @return the tick of the hash
+         */
+        public int getTick() {
+            return this.tick;
+        }
+
+        /**
+         * @return the local shared state hash of the tick
+         */
+        public long getHash() {
+            return this.hash;
+        }
+
+        /**
+         * @return the breakdown of the tick's state, or {@code null} for none
+         */
+        public @Nullable StateHashBreakdown getBreakdown() {
+            return this.breakdown;
+        }
+    }
+
+
+    private final @NotNull Entry @NotNull [] entries;
+    private int entryCount;
+    private int nextEntry;
+    private int recordedTick;
+
+    private final int @NotNull [] capturedTicks;
+    private final @Nullable StateHashBreakdown @NotNull [] capturedBreakdowns;
+    private int nextCapture;
+
+    /**
+     * Creates a {@link StateHashHistory} instance without hashes.
+     *
+     * @param capacity the recorded hashes kept, at least {@code 1}; as many captured breakdowns wait for their hash
+     * @throws IllegalArgumentException if the capacity is below {@code 1}
+     */
+    public StateHashHistory(int capacity) {
+        if (capacity < 1) {
+            throw Exceptions.newIllegalArgumentException("Invalid state hash history capacity: {0}", capacity);
+        }
+
+        this.entries      = new Entry[capacity];
+        this.entryCount   = 0;
+        this.nextEntry    = 0;
+        this.recordedTick = NO_TICK;
+
+        this.capturedTicks      = new int[capacity];
+        this.capturedBreakdowns = new StateHashBreakdown[capacity];
+        this.nextCapture        = 0;
+
+        Arrays.fill(this.capturedTicks, NO_TICK);
+    }
+
+    /**
+     * @return the recorded hashes kept, oldest first
+     */
+    public @NotNull List<@NotNull Entry> getEntries() {
+        List<Entry> copied = new ArrayList<>(this.entryCount);
+        int first = (this.nextEntry - this.entryCount + this.entries.length) % this.entries.length;
+
+        for (int index = 0; index < this.entryCount; index++) {
+            copied.add(this.entries[(first + index) % this.entries.length]);
+        }
+
+        return copied;
+    }
+
+
+    /**
+     * Attaches the history to a session's simulation and hash exchange: it becomes the simulation's hash listener at the exchange's hash ticks
+     * ({@link Simulation#setHashListener}), which captures the breakdowns, and the exchange's hash listener ({@link HashExchange#setHashListener}),
+     * which records the hashes.
+     *
+     * @param simulation the simulation the session runs
+     * @param hashes     the session's hash exchange
+     */
+    public void attach(@NotNull Simulation simulation, @NotNull HashExchange hashes) {
+        simulation.setHashListener((tick, hash) -> this.captureBreakdown(simulation.getGame()), hashes.getSchedule());
+        hashes.setHashListener((tick, hash) -> this.record(simulation.getGame(), tick, hash));
+    }
+
+    /**
+     * Captures the breakdown of a game's current state as the state of its clock's tick, replacing an earlier capture of the same tick. Does
+     * nothing for a tick whose hash or a later one is recorded already. The oldest capture without a recorded hash gives way once the history
+     * holds its capacity of them.
+     *
+     * @param game the game, between ticks
+     */
+    public void captureBreakdown(@NotNull Game game) {
+        int tick = game.getClock().getTick();
+
+        if (tick <= this.recordedTick) {
+            return;
+        }
+
+        int index = this.findCapture(tick);
+
+        if (index < 0) {
+            index            = this.nextCapture;
+            this.nextCapture = (this.nextCapture + 1) % this.capturedTicks.length;
+        }
+
+        this.capturedTicks[index]      = tick;
+        this.capturedBreakdowns[index] = game.computeSharedStateHashBreakdown();
+    }
+
+    /**
+     * Records the local state hash of a tick with the last breakdown captured for the tick, which it drops, or without one with the breakdown of
+     * the game's current state when the game is at the tick. The oldest recorded hash gives way once the history holds its capacity.
+     *
+     * @param game the game the hash belongs to, between ticks
+     * @param tick the tick of the hash
+     * @param hash the local shared state hash of the tick
+     */
+    public void record(@NotNull Game game, int tick, long hash) {
+        int index = this.findCapture(tick);
+        StateHashBreakdown breakdown = null;
+
+        if (index >= 0) {
+            breakdown = this.capturedBreakdowns[index];
+
+            this.capturedTicks[index]      = NO_TICK;
+            this.capturedBreakdowns[index] = null;
+        } else if (game.getClock().getTick() == tick) {
+            breakdown = game.computeSharedStateHashBreakdown();
+        }
+
+        this.entries[this.nextEntry] = new Entry(tick, hash, breakdown);
+
+        this.nextEntry    = (this.nextEntry + 1) % this.entries.length;
+        this.entryCount   = Math.min(this.entryCount + 1, this.entries.length);
+        this.recordedTick = Math.max(this.recordedTick, tick);
+    }
+
+    /**
+     * Returns the index of the capture of a tick, or {@code -1} if the tick has none.
+     */
+    private int findCapture(int tick) {
+        for (int index = 0; index < this.capturedTicks.length; index++) {
+            if (this.capturedTicks[index] == tick) {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+}

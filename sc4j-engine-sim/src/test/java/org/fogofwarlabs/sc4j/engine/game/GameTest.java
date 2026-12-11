@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -378,6 +379,46 @@ final class GameTest {
     }
 
     @Test
+    void compute_shared_state_hash_breakdown_should_change_only_the_part_that_differs() {
+        GameDefinition definition = createMarkedDefinition(false);
+        Game game = Game.create(definition, createSetup(SEED));
+        Game other = Game.create(definition, createSetup(SEED));
+
+        runTicks(game, 3);
+        runTicks(other, 3);
+
+        long hash = game.computeSharedStateHash();
+        StateHashBreakdown breakdown = game.computeSharedStateHashBreakdown();
+
+        Assertions.assertEquals(hash, breakdown.getStateHash());
+        Assertions.assertEquals(hash, game.computeSharedStateHash(), "the breakdown changes no state");
+        Assertions.assertEquals(List.of("clock", "random", "content", "relations", "outcome"), breakdown.getNames().subList(0, 5));
+        Assertions.assertEquals(List.of(), findDifferentParts(breakdown, other.computeSharedStateHashBreakdown()));
+
+        game.getSystem(COUNTING).count = LOCAL_COUNT;
+
+        Assertions.assertEquals(List.of("system counting"), findDifferentParts(game.computeSharedStateHashBreakdown(),
+                                                                               other.computeSharedStateHashBreakdown()));
+
+        Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
+        other.getSystem(COUNTING).count = LOCAL_COUNT;
+
+        Assertions.assertEquals(List.of("pool markers"), findDifferentParts(game.computeSharedStateHashBreakdown(),
+                                                                            other.computeSharedStateHashBreakdown()));
+    }
+
+    @Test
+    void compute_shared_state_hash_breakdown_should_leave_out_the_machine_parts() {
+        Game game = Game.create(createMarkedDefinition(true), createSetup(SEED));
+        StateHashBreakdown breakdown = game.computeSharedStateHashBreakdown();
+
+        Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
+        Assertions.assertFalse(breakdown.getNames().contains("pool markers"));
+        Assertions.assertFalse(breakdown.getNames().contains("system counting"));
+        Assertions.assertEquals(breakdown.getNames().size(), breakdown.getCount());
+    }
+
+    @Test
     void system_scope_should_refuse_a_system_that_is_not_registered() {
         GameDefinition.Builder builder = new GameDefinition.Builder();
 
@@ -536,6 +577,20 @@ final class GameTest {
                                            .setSystemScope(COUNTING, machine ? StateScope.MACHINE : StateScope.SHARED)
                                            .addTickPhase(COUNTING)
                                            .build();
+    }
+
+    private static @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown first, @NotNull StateHashBreakdown second) {
+        List<String> different = new ArrayList<>();
+
+        Assertions.assertEquals(first.getNames(), second.getNames());
+
+        for (int index = 0; index < first.getCount(); index++) {
+            if (first.getValue(index) != second.getValue(index)) {
+                different.add(first.getName(index));
+            }
+        }
+
+        return different;
     }
 
     private static @NotNull GameSetup createSetup(long seed) {

@@ -2191,6 +2191,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.pool.PoolCapacities getPoolCapacities();
   public org.fogofwarlabs.sc4j.engine.random.DeterministicRandom getRandom();
   public org.fogofwarlabs.sc4j.engine.spatial.UnitBounds getUnitBounds();
+  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown computeSharedStateHashBreakdown();
   public org.fogofwarlabs.sc4j.engine.state.StateScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal getLocalActions();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputRecord getMachineInputs();
@@ -5125,6 +5126,20 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog imple
   public void setStallListener(java.lang.Runnable);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.session.StateHashHistory {
+  public java.util.List<org.fogofwarlabs.sc4j.engine.session.StateHashHistory$Entry> getEntries();
+  public org.fogofwarlabs.sc4j.engine.session.StateHashHistory(int);
+  public void attach(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.session.HashExchange);
+  public void captureBreakdown(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void record(org.fogofwarlabs.sc4j.engine.game.Game, int, long);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.StateHashHistory$Entry {
+  public int getTick();
+  public long getHash();
+  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown getBreakdown();
+}
+
 public interface org.fogofwarlabs.sc4j.engine.session.TickInputTransport extends org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport {
   public abstract byte[] peekTurn(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int);
   public abstract int getHeldTurns(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
@@ -5342,6 +5357,15 @@ public final class org.fogofwarlabs.sc4j.engine.state.StateHash {
   public static final int FOLD_SHIFT = 29;
   public static final long OFFSET_BASIS = -3750763034362895579l;
   public static final long PRIME = 1099511628211l;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown {
+  public int getCount();
+  public java.lang.String getName(int);
+  public java.util.List<java.lang.String> getNames();
+  public long getStateHash();
+  public long getValue(int);
+  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown(long, java.util.List<java.lang.String>, long[]);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.state.StateHashContributor {

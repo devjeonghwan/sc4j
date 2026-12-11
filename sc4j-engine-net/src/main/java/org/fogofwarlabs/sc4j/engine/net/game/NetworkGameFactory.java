@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.engine.session.StateHashHistory;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
@@ -166,12 +167,20 @@ public interface NetworkGameFactory<A> {
      * @return the created session
      * @implSpec The session the start's rules name ({@link NetworkGameStart#createNetworkSession}), with {@link #getInputsWrapper()},
      *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotInterval()}, {@link #getDesyncListener()} and
-     *         {@link #getDepartureListener()}.
+     *         {@link #getDepartureListener()}, with {@link #getStateHashHistory()} attached ({@link StateHashHistory#attach}).
      */
     default @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<A> start,
                                                   @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
-        return start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands, this.createDelayPolicy(), this.getPrediction(),
-                                          this.getSnapshotInterval(), this.getDesyncListener(), this.getDepartureListener());
+        NetworkSession session = start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands,
+                                                            this.createDelayPolicy(), this.getPrediction(), this.getSnapshotInterval(),
+                                                            this.getDesyncListener(), this.getDepartureListener());
+        StateHashHistory history = this.getStateHashHistory();
+
+        if (history != null) {
+            history.attach(simulation, session.getHashExchange());
+        }
+
+        return session;
     }
 
     /**
@@ -204,6 +213,13 @@ public interface NetworkGameFactory<A> {
      * @return the receiver of detected desyncs, or {@code null} (the default) to only count them
      */
     default @Nullable DesyncListener getDesyncListener() {
+        return null;
+    }
+
+    /**
+     * @return the history of the session's local state hashes for a desync report, or {@code null} (the default) to keep none
+     */
+    default @Nullable StateHashHistory getStateHashHistory() {
         return null;
     }
 

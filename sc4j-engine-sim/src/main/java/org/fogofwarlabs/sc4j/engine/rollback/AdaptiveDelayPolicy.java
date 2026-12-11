@@ -26,14 +26,24 @@ import java.util.concurrent.TimeUnit;
  * capped by the rules' rollback depth. The delay never exceeds the rules' maximum. Before the first round trip measurement the current choice
  * is kept.
  * <p>
- * At every choice with rollback allowed, the policy compares the rollback work of one tick with shares of a tick's time: a tick's share of a
- * snapshot capture, a restore ({@link TimelineCosts#estimateRestoreNanos()}) and the re-simulation of the predicted ticks plus the snapshot
- * interval less one tick. After {@link #setDelayEvaluations delay evaluations} in a row over the budget ({@link #setBudgetPercent}) it is over
- * the budget and switches to delay mode ({@link #isOverBudget()}); after {@link #setRecoveryEvaluations recovery evaluations} in a row at or
- * below the recovery share ({@link #setRecoveryPercent}) it switches back. A choice compares only once the costs are warm: at least the
- * warm-up captures and simulated ticks ({@link #setWarmUp}) were measured since the game started or the mode last changed. The costs are
- * running averages ({@link TimelineCosts#AVERAGE_WEIGHT}), so the measurements before the warm-up weigh little in them. Each change of the
- * mode is logged with the measured costs.
+ * At every choice with rollback allowed, the policy compares two costs of rollback mode with shares of a tick's time:
+ * <ul>
+ *     <li>the rollback work per tick: a tick's share of a snapshot capture plus the work of one rollback times the rollbacks per tick, against
+ *     the budget ({@link #setBudgetPercent});</li>
+ *     <li>the rollback frame: one tick's run and the work of one rollback, against the frame limit ({@link #setFramePercent}).</li>
+ * </ul>
+ * The work of one rollback is a restore and the re-simulation of the predicted ticks plus the snapshot interval less one tick, each re-simulated
+ * tick with its share of a capture. The rollbacks per tick are the restores of the timeline ({@link TimelineCosts#getRestoreCount()}) per tick
+ * since the previous choice in rollback mode; in delay mode, which restores nothing, the rate of the last such span stays. The restore time is
+ * the measured average ({@link TimelineCosts#getRestoreNanos()}) once the warm-up restores were measured since the game started, before that
+ * the estimate from the captures ({@link TimelineCosts#estimateRestoreNanos()}).
+ * <p>
+ * After {@link #setDelayEvaluations delay evaluations} in a row with the work over the budget or the frame over the limit, the policy is over
+ * the budget and switches to delay mode ({@link #isOverBudget()}); after {@link #setRecoveryEvaluations recovery evaluations} in a row with the
+ * work at or below the recovery share ({@link #setRecoveryPercent}) and the frame within the limit, it switches back. A choice compares only
+ * once the costs are warm: at least the warm-up captures and simulated ticks ({@link #setWarmUp}) were measured since the game started or the
+ * mode last changed. The costs are running averages ({@link TimelineCosts#AVERAGE_WEIGHT}), so the measurements before the warm-up weigh little
+ * in them. Each change of the mode is logged with the measured costs.
  * <p>
  * A policy keeps the state of one game; each session needs its own instance.
  */
@@ -68,6 +78,10 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
      */
     public static final int DEFAULT_RECOVERY_PERCENT = 30;
     /**
+     * The frame limit of a policy that sets none: the share of a tick's time that a tick with a rollback may take, in percent.
+     */
+    public static final int DEFAULT_FRAME_PERCENT = 100;
+    /**
      * The evaluations in a row over the budget after which a policy that sets none switches to delay mode.
      */
     public static final int DEFAULT_DELAY_EVALUATIONS = 3;
@@ -83,30 +97,14 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
      * The simulated ticks a policy that sets none needs measured before it compares the rollback work.
      */
     public static final int DEFAULT_WARM_UP_TICKS = 96;
+    /**
+     * The snapshot restores a policy that sets none needs measured before it uses the measured restore time instead of the estimate.
+     */
+    public static final int DEFAULT_WARM_UP_RESTORES = 4;
 
     private static final long PERCENT = 100L;
 
     private static final @NotNull Logger LOGGER = Logger.of(AdaptiveDelayPolicy.class);
-
-    /**
-     * Computes the rollback work of one tick in nanoseconds: a tick's share of a capture, a restore (measured or estimated) and the re-simulated
-     * ticks; {@link TimelineCosts#UNKNOWN} while captures or simulation were not measured.
-     */
-    private static long computeWorkNanos(@NotNull TimelineCosts costs, int predictedTicks) {
-        long capture = costs.getCaptureNanos();
-        long restore = costs.estimateRestoreNanos();
-        long simulation = costs.getSimulationNanos();
-        int interval = costs.getSnapshotInterval();
-
-        if (capture == TimelineCosts.UNKNOWN || simulation == TimelineCosts.UNKNOWN) {
-            return TimelineCosts.UNKNOWN;
-        }
-
-        long resimulatedTicks = predictedTicks + interval - 1L;
-
-        return capture / interval + restore + resimulatedTicks * simulation;
-    }
-
 
     private int rollbackTarget;
 
@@ -115,20 +113,27 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
 
     private int budgetPercent;
     private int recoveryPercent;
+    private int framePercent;
     private int delayEvaluations;
     private int recoveryEvaluations;
 
     private int warmUpCaptures;
     private int warmUpTicks;
+    private int warmUpRestores;
 
     private boolean overBudget;
     private int evaluationCount;
     private long changeCaptureCount;
     private long changeSimulationCount;
 
+    private int spanTick;
+    private long spanRestoreCount;
+    private long rateRestores;
+    private long rateTicks;
+
     /**
      * Creates an {@link AdaptiveDelayPolicy} instance with the rules' rollback depth as its target, no opening, and the default budget, recovery
-     * share, evaluations and warm-up.
+     * share, frame limit, evaluations and warm-up.
      */
     public AdaptiveDelayPolicy() {
         this.rollbackTarget = DEPTH_TARGET;
@@ -138,16 +143,23 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
 
         this.budgetPercent       = DEFAULT_BUDGET_PERCENT;
         this.recoveryPercent     = DEFAULT_RECOVERY_PERCENT;
+        this.framePercent        = DEFAULT_FRAME_PERCENT;
         this.delayEvaluations    = DEFAULT_DELAY_EVALUATIONS;
         this.recoveryEvaluations = DEFAULT_RECOVERY_EVALUATIONS;
 
         this.warmUpCaptures = DEFAULT_WARM_UP_CAPTURES;
         this.warmUpTicks    = DEFAULT_WARM_UP_TICKS;
+        this.warmUpRestores = DEFAULT_WARM_UP_RESTORES;
 
         this.overBudget            = false;
         this.evaluationCount       = 0;
         this.changeCaptureCount    = 0L;
         this.changeSimulationCount = 0L;
+
+        this.spanTick         = 0;
+        this.spanRestoreCount = 0L;
+        this.rateRestores     = 0L;
+        this.rateTicks        = 0L;
     }
 
     /**
@@ -246,6 +258,27 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
+     * @return the share of a tick's time that a tick with a rollback may take, in percent
+     */
+    public int getFramePercent() {
+        return this.framePercent;
+    }
+
+    /**
+     * Sets the share of a tick's time that a tick with a rollback may take: the tick's own run and the work of one rollback.
+     *
+     * @param framePercent the share in percent, at least {@code 1}
+     * @throws IllegalArgumentException if the share is below {@code 1}
+     */
+    public void setFramePercent(int framePercent) {
+        if (framePercent < 1) {
+            throw Exceptions.newIllegalArgumentException("Invalid frame limit: {0} %", framePercent);
+        }
+
+        this.framePercent = framePercent;
+    }
+
+    /**
      * @return the evaluations in a row over the budget after which the policy switches to delay mode
      */
     public int getDelayEvaluations() {
@@ -302,23 +335,34 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * Sets the measurements the policy needs since the game started or the mode last changed before it compares the rollback work.
+     * @return the snapshot restores measured since the game started before the policy uses the measured restore time instead of the estimate
+     */
+    public int getWarmUpRestores() {
+        return this.warmUpRestores;
+    }
+
+    /**
+     * Sets the measurements the policy needs before it compares the rollback work: the captures and simulated ticks since the game started or the
+     * mode last changed, and the restores since the game started before it uses the measured restore time instead of the estimate.
      *
      * @param warmUpCaptures the snapshot captures, {@code 0} or more
      * @param warmUpTicks    the simulated ticks, {@code 0} or more
-     * @throws IllegalArgumentException if the captures or the ticks are negative
+     * @param warmUpRestores the snapshot restores, {@code 0} or more
+     * @throws IllegalArgumentException if the captures, the ticks or the restores are negative
      */
-    public void setWarmUp(int warmUpCaptures, int warmUpTicks) {
-        if (warmUpCaptures < 0 || warmUpTicks < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid warm-up: {0} captures, {1} ticks", warmUpCaptures, warmUpTicks);
+    public void setWarmUp(int warmUpCaptures, int warmUpTicks, int warmUpRestores) {
+        if (warmUpCaptures < 0 || warmUpTicks < 0 || warmUpRestores < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid warm-up: {0} captures, {1} ticks, {2} restores",
+                                                         warmUpCaptures, warmUpTicks, warmUpRestores);
         }
 
         this.warmUpCaptures = warmUpCaptures;
         this.warmUpTicks    = warmUpTicks;
+        this.warmUpRestores = warmUpRestores;
     }
 
     /**
-     * @return {@code true} if the rollback work stayed over the budget for the delay evaluations and has not recovered since, so the policy chooses delay mode, {@code false} otherwise
+     * @return {@code true} if the rollback work or frame stayed over its limit for the delay evaluations and has not recovered since, so the policy chooses delay mode, {@code false} otherwise
      */
     public boolean isOverBudget() {
         return this.overBudget;
@@ -347,7 +391,8 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
      * Chooses the delay and the mode for the local inputs from the context's tick on.
      * <p>
      * Chooses every {@value #EVALUATION_MILLIS} ms of game time, at a change of the tick duration and at the end of the opening, otherwise keeps
-     * the current choice. A choice with rollback allowed evaluates the rollback work against the budget and the recovery share.
+     * the current choice. A choice with rollback allowed evaluates the rollback work and frame against the budget, the recovery share and the
+     * frame limit.
      *
      * @param context what the session measured, with the current choice
      * @return the choice, the current one to keep it
@@ -389,28 +434,46 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * Compares the rollback work of one tick with the budget, or while over the budget with the recovery share, once the costs are warm, and
+     * Takes the rollbacks per tick of the span since the previous evaluation if it ran in rollback mode, then, once the costs are warm, compares
+     * the rollback work with the budget, or while over the budget with the recovery share, and the rollback frame with the frame limit, and
      * switches the mode after the evaluations in a row that the mode needs.
      */
     private void evaluateWork(@NotNull DelayContext context, int predictedTicks) {
         TimelineCosts costs = context.getCosts();
+        int tick = context.getTick();
+        long restoreCount = costs.getRestoreCount();
+
+        if (context.getCurrent().getMode() == InputMode.ROLLBACK && tick > this.spanTick) {
+            this.rateRestores = restoreCount - this.spanRestoreCount;
+            this.rateTicks    = tick - this.spanTick;
+        }
+
+        this.spanTick         = tick;
+        this.spanRestoreCount = restoreCount;
+
         long captureCount = costs.getCaptureCount();
         long simulationCount = costs.getSimulationCount();
+        long capture = costs.getCaptureNanos();
+        long simulation = costs.getSimulationNanos();
 
-        if (captureCount - this.changeCaptureCount < this.warmUpCaptures || simulationCount - this.changeSimulationCount < this.warmUpTicks) {
+        if (captureCount - this.changeCaptureCount < this.warmUpCaptures || simulationCount - this.changeSimulationCount < this.warmUpTicks ||
+            capture == TimelineCosts.UNKNOWN || simulation == TimelineCosts.UNKNOWN) {
             return;
         }
 
-        long work = computeWorkNanos(costs, predictedTicks);
-
-        if (work == TimelineCosts.UNKNOWN) {
-            return;
-        }
+        boolean restoreMeasured = restoreCount >= this.warmUpRestores && costs.getRestoreNanos() != TimelineCosts.UNKNOWN;
+        long restore = restoreMeasured ? costs.getRestoreNanos() : costs.estimateRestoreNanos();
+        int interval = costs.getSnapshotInterval();
+        long tickWork = simulation + capture / interval;
+        long rollback = restore + (predictedTicks + interval - 1L) * tickWork;
+        long work = capture / interval + (this.rateTicks == 0L ? 0L : rollback * this.rateRestores / this.rateTicks);
+        long frame = tickWork + rollback;
 
         long tickNanos = context.getTickRate().toNanoseconds(1L);
         long budget = tickNanos * this.budgetPercent / PERCENT;
         long recovery = tickNanos * Math.min(this.recoveryPercent, this.budgetPercent) / PERCENT;
-        boolean counted = this.overBudget ? work <= recovery : work > budget;
+        long frameLimit = tickNanos * this.framePercent / PERCENT;
+        boolean counted = this.overBudget ? work <= recovery && frame <= frameLimit : work > budget || frame > frameLimit;
 
         this.evaluationCount = counted ? this.evaluationCount + 1 : 0;
 
@@ -419,8 +482,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         }
 
         int evaluations = this.evaluationCount;
-        long restore = costs.estimateRestoreNanos();
-        String restoreSource = costs.getRestoreNanos() == TimelineCosts.UNKNOWN ? "estimated" : "measured";
+        String restoreSource = restoreMeasured ? "measured" : "estimated";
 
         this.overBudget            = !this.overBudget;
         this.evaluationCount       = 0;
@@ -428,13 +490,17 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         this.changeSimulationCount = simulationCount;
 
         if (this.overBudget) {
-            LOGGER.info("ROLLBACK: rollback work of {0} ns per tick over the budget of {1} ns for {2} evaluations at tick {3}, delay mode; " +
-                        "capture {4} ns, restore {5} ns ({6}), simulation {7} ns.",
-                        work, budget, evaluations, context.getTick(), costs.getCaptureNanos(), restore, restoreSource, costs.getSimulationNanos());
+            LOGGER.info("ROLLBACK: rollback work of {0} ns per tick ({1} restores in {2} ticks) against the budget of {3} ns and rollback frame of " +
+                        "{4} ns against the frame limit of {5} ns over for {6} evaluations at tick {7}, delay mode; capture {8} ns, " +
+                        "restore {9} ns ({10}), simulation {11} ns.",
+                        work, this.rateRestores, this.rateTicks, budget, frame, frameLimit, evaluations, tick, capture, restore, restoreSource,
+                        simulation);
         } else {
-            LOGGER.info("ROLLBACK: rollback work of {0} ns per tick within {1} ns for {2} evaluations at tick {3}, rollback mode; " +
-                        "capture {4} ns, restore {5} ns ({6}), simulation {7} ns.",
-                        work, recovery, evaluations, context.getTick(), costs.getCaptureNanos(), restore, restoreSource, costs.getSimulationNanos());
+            LOGGER.info("ROLLBACK: rollback work of {0} ns per tick ({1} restores in {2} ticks) within {3} ns and rollback frame of {4} ns within " +
+                        "the frame limit of {5} ns for {6} evaluations at tick {7}, rollback mode; capture {8} ns, restore {9} ns ({10}), " +
+                        "simulation {11} ns.",
+                        work, this.rateRestores, this.rateTicks, recovery, frame, frameLimit, evaluations, tick, capture, restore, restoreSource,
+                        simulation);
         }
     }
 

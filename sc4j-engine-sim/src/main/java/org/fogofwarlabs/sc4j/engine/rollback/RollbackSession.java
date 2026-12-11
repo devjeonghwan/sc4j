@@ -39,7 +39,8 @@ import java.util.function.LongSupplier;
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
  * ({@link Timeline#setRewindDepth}). If the rules allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture
  * after a few ticks without one ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run
- * confirmed. A rollback restores without a state hash check unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state
+ * confirmed, and it restores the game's start state a few times ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of
+ * a restore compiled. A rollback restores without a state hash check unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state
  * hashes are the shared ones ({@link Simulation#computeSharedTickHash()}). Leaving the session logs the measured costs with the snapshot parts
  * of the longest capture time.
  * <p>
@@ -63,6 +64,10 @@ public final class RollbackSession implements NetworkSession {
      * The ticks without a capture after which the timeline measures one.
      */
     private static final int CAPTURE_SAMPLE_TICKS = 8;
+    /**
+     * The restores of the present state at the session's start that compile the code of a restore before the first rollback.
+     */
+    private static final int RESTORE_WARM_UP = 16;
     /**
      * The snapshot parts of the longest capture time that the leave logs.
      */
@@ -153,6 +158,7 @@ public final class RollbackSession implements NetworkSession {
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
      * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game
      *                                  cannot snapshot and the rules do not allow {@link InputMode#DELAY}
+     * @throws UncheckedIOException     if the rules allow {@link InputMode#ROLLBACK} and the game's start state does not restore
      */
     public RollbackSession(@NotNull Game game,
                            @NotNull TickInputTransport transport,
@@ -183,6 +189,7 @@ public final class RollbackSession implements NetworkSession {
      * @throws IllegalArgumentException if the rules are not tick-stamped, the roster does not match the transport's participants, or the game
      *                                  cannot snapshot and the rules do not allow {@link InputMode#DELAY}
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
+     * @throws UncheckedIOException     if the rules allow {@link InputMode#ROLLBACK} and the game's start state does not restore
      */
     public RollbackSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                            @NotNull TickInputTransport transport,
@@ -245,6 +252,7 @@ public final class RollbackSession implements NetworkSession {
 
         if (canSnapshot && rules.isAllowed(InputMode.ROLLBACK)) {
             this.timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+            this.timeline.warmUpRestores(RESTORE_WARM_UP);
         }
     }
 

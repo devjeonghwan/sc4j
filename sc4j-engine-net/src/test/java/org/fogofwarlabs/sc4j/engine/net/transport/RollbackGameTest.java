@@ -318,12 +318,14 @@ final class RollbackGameTest {
             Simulation simulation = new Simulation(game);
 
             policy.setBudgetPercent(GENEROUS_BUDGET_PERCENT);
+            policy.setFramePercent(GENEROUS_BUDGET_PERCENT);
 
             if (index == 0) {
                 policy.setRollbackTarget(ROLLBACK_TARGET);
                 policy.setOpening(OPENING_TARGET, OPENING_MILLIS);
             } else if (index == THREE_PEERS - 1) {
                 policy.setBudgetPercent(TIGHT_BUDGET_PERCENT);
+                policy.setFramePercent(TIGHT_BUDGET_PERCENT);
                 simulation.addTickListener(new HeavyTicks(policy));
             }
 

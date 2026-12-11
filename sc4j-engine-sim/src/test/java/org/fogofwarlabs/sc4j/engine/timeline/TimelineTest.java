@@ -2,10 +2,12 @@ package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
@@ -23,7 +25,7 @@ import java.util.List;
 
 /**
  * Tests that a {@link Timeline} on a headless skirmish game captures, rewinds, re-simulates, confirms, thins and measures its snapshots,
- * measures capture samples of confirmed ticks, and reaches the state hashes of a straight run.
+ * measures capture samples of confirmed ticks, warms up its restores, and reaches the state hashes of a straight run.
  */
 final class TimelineTest {
     private static final int TICK_COUNT = 300;
@@ -59,6 +61,8 @@ final class TimelineTest {
     private static final int WARM_TICKS = 50;
 
     private static final int CAPTURE_SAMPLE_TICKS = 8;
+
+    private static final int WARM_UP_RESTORES = 3;
 
     private static final @NotNull SystemKey<StepSystem> STEP_KEY = SystemKey.of("step", StepSystem.class);
 
@@ -597,6 +601,9 @@ final class TimelineTest {
 
         Assertions.assertEquals(TICK_COUNT / SNAPSHOT_INTERVAL, costs.getCaptureCount());
         Assertions.assertSame(game.getClock(), parts.get(0).getPart(), "the parts come in the order the game writes them");
+        Assertions.assertEquals(GameClock.class.getSimpleName(), parts.get(0).getName());
+        Assertions.assertEquals(STEP_KEY.getName(), stepCost.getName(), "a system is named by its key");
+        Assertions.assertTrue(parts.stream().anyMatch(cost -> cost.getName().equals(Unit.KIND.getName() + " pool")), "a pool is named by its kind");
 
         for (SnapshotPartCost cost : parts) {
             Assertions.assertEquals(costs.getCaptureCount(), cost.getWriteCount() + cost.getCopyCount(), "every capture measures " + cost);
@@ -626,6 +633,7 @@ final class TimelineTest {
 
         Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
         Assertions.assertEquals(findStepBefore(FIRST_ORDER_TICK), steps.step, "the copied captures restore the step");
+        Assertions.assertEquals(timeline.getRestoreCount(), costs.getRestoreCount(), "every restore is measured");
     }
 
     @Test
@@ -699,6 +707,46 @@ final class TimelineTest {
         Assertions.assertEquals(TICK_COUNT, costs.getSimulationCount());
         Assertions.assertEquals(0, timeline.getSnapshotCount(), "the samples keep no snapshot");
         Assertions.assertEquals(1L, costs.getCreatedBufferCount(), "the samples reuse one spare buffer");
+    }
+
+    @Test
+    void warm_up_restores_should_restore_the_present_state_without_measuring_it() throws IOException {
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        List<Long> reference = this.runStraight(orders);
+        Game game = this.createGame();
+        Timeline timeline = new Timeline(game, SNAPSHOT_INTERVAL);
+        TimelineCosts costs = timeline.getCosts();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.warmUpRestores(-1));
+
+        timeline.warmUpRestores(WARM_UP_RESTORES);
+
+        Assertions.assertEquals(reference.get(0), game.computeStateHash());
+
+        for (int tick = 0; tick < SECOND_ORDER_TICK; tick++) {
+            timeline.advance(orders);
+        }
+
+        long captureCount = costs.getCaptureCount();
+        List<Integer> snapshotTicks = findSnapshotTicks(timeline);
+
+        timeline.warmUpRestores(WARM_UP_RESTORES);
+
+        Assertions.assertEquals(reference.get(SECOND_ORDER_TICK), game.computeStateHash(), "the restores keep the present state");
+        Assertions.assertEquals(captureCount + 1, costs.getCaptureCount(), "the capture is measured as a capture sample");
+        Assertions.assertEquals(0L, costs.getRestoreCount());
+        Assertions.assertEquals(0, timeline.getRestoreCount());
+        Assertions.assertEquals(snapshotTicks, findSnapshotTicks(timeline));
+
+        for (int tick = SECOND_ORDER_TICK; tick < TICK_COUNT; tick++) {
+            timeline.advance(orders);
+        }
+
+        Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash(), "the game runs on as a straight run");
+
+        timeline.rewind(FIRST_ORDER_TICK);
+
+        Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
     }
 
     private @NotNull Game createGame() throws IOException {

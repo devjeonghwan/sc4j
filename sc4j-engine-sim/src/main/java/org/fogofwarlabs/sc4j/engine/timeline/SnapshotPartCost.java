@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 
@@ -10,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class SnapshotPartCost {
     private final @NotNull SnapshotContributor part;
+    private final @NotNull String name;
 
     private int bytes;
     private long captureNanos;
@@ -21,9 +23,11 @@ public final class SnapshotPartCost {
      * Creates a {@link SnapshotPartCost} instance with nothing measured.
      *
      * @param part the part
+     * @param name the name of the part, for diagnostics
      */
-    SnapshotPartCost(@NotNull SnapshotContributor part) {
+    SnapshotPartCost(@NotNull SnapshotContributor part, @NotNull String name) {
         this.part = part;
+        this.name = name;
 
         this.bytes        = 0;
         this.captureNanos = TimelineCosts.UNKNOWN;
@@ -37,6 +41,13 @@ public final class SnapshotPartCost {
      */
     public @NotNull SnapshotContributor getPart() {
         return this.part;
+    }
+
+    /**
+     * @return the name of the part, for diagnostics ({@link Game#getSnapshotPartName})
+     */
+    public @NotNull String getName() {
+        return this.name;
     }
 
     /**
@@ -95,10 +106,10 @@ public final class SnapshotPartCost {
     }
 
     /**
-     * @return the part with its bytes, average capture time and write and copy counts, for diagnostics
+     * @return the part's name with its bytes, average capture time and write and copy counts, for diagnostics
      */
     @Override
     public @NotNull String toString() {
-        return this.part + ": " + this.bytes + " B, " + this.captureNanos + " ns, " + this.writeCount + " written, " + this.copyCount + " copied";
+        return this.name + ": " + this.bytes + " B, " + this.captureNanos + " ns, " + this.writeCount + " written, " + this.copyCount + " copied";
     }
 }

@@ -19,28 +19,37 @@ public final class TimelineCostsScenario {
     public static @NotNull TimelineCosts createCosts(@NotNull Timeline timeline, long captureNanos, long restoreNanos, long simulationNanos) {
         TimelineCosts costs = new TimelineCosts(timeline);
 
-        addMeasurements(costs, captureNanos, restoreNanos, simulationNanos, 1);
+        addMeasurements(costs, captureNanos, simulationNanos, 1);
+        addRestores(costs, restoreNanos, 1);
 
         return costs;
     }
 
     /**
-     * Adds measured times to costs, each a number of times.
+     * Adds measured capture and simulation times to costs, each a number of times.
      *
      * @param costs           the costs
      * @param captureNanos    the time of a snapshot capture in nanoseconds
-     * @param restoreNanos    the time of a snapshot restore in nanoseconds, or {@link TimelineCosts#UNKNOWN} to add no restore
      * @param simulationNanos the simulation time of one tick in nanoseconds
      * @param count           the measurements of each time
      */
-    public static void addMeasurements(@NotNull TimelineCosts costs, long captureNanos, long restoreNanos, long simulationNanos, int count) {
+    public static void addMeasurements(@NotNull TimelineCosts costs, long captureNanos, long simulationNanos, int count) {
         for (int index = 0; index < count; index++) {
             costs.addCapture(captureNanos, 0L);
             costs.addSimulation(simulationNanos);
+        }
+    }
 
-            if (restoreNanos != TimelineCosts.UNKNOWN) {
-                costs.addRestore(restoreNanos);
-            }
+    /**
+     * Adds measured restore times to costs.
+     *
+     * @param costs        the costs
+     * @param restoreNanos the time of a snapshot restore in nanoseconds
+     * @param count        the restores
+     */
+    public static void addRestores(@NotNull TimelineCosts costs, long restoreNanos, int count) {
+        for (int index = 0; index < count; index++) {
+            costs.addRestore(restoreNanos);
         }
     }
 

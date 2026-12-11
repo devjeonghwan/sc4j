@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotPartListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,6 +51,9 @@ import java.util.ArrayDeque;
  * With a capture sample interval ({@link #setCaptureSampleTicks}), a run of a tick that captures no snapshot measures a capture into a spare
  * buffer once that many ticks ran since the last capture, so the capture costs stay current while the inputs of the ticks are final before
  * they run. The sample keeps no snapshot.
+ * <p>
+ * {@link #warmUpRestores} restores the game's present state a number of times, unmeasured, so that the first rollbacks run the code of a restore
+ * compiled.
  * <p>
  * A timeline of a game that cannot snapshot ({@link Game#canSnapshot()}) works only while the inputs of every tick are final before it runs;
  * a capture fails with an {@link IllegalStateException} that names the system that cannot snapshot.
@@ -633,6 +637,41 @@ public final class Timeline {
 
         this.releaseSnapshots();
         this.simulation.confirm(Math.min(this.confirmed, this.getOldestTick()));
+    }
+
+    /**
+     * Measures a capture of the game into a spare buffer as a capture sample does ({@link #setCaptureSampleTicks}) and restores the capture a
+     * number of times, so that the first rollbacks run the code of a restore compiled. Each restore brings the game back to the state it has,
+     * without state hash check ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}). The simulation's listeners are not called, the
+     * costs do not measure the restores, and the snapshots and ticks of the timeline stay.
+     *
+     * @param restores the restores, {@code 0} or more
+     * @throws IllegalArgumentException if the restores are negative
+     * @throws IllegalStateException    if the game cannot snapshot
+     * @throws UncheckedIOException     if the capture does not restore
+     */
+    public void warmUpRestores(int restores) {
+        if (restores < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid warm-up restores: {0}", restores);
+        }
+
+        if (restores == 0) {
+            return;
+        }
+
+        Game game = this.simulation.getGame();
+
+        this.sampleCapture(game, this.tick);
+
+        StateSnapshotBuffer buffer = this.spareBuffers.getFirst();
+
+        try {
+            for (int index = 0; index < restores; index++) {
+                buffer.restore(game, false);
+            }
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
     }
 
     /**

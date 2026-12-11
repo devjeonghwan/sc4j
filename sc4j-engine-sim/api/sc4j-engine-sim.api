@@ -2167,6 +2167,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public boolean hasSystem(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>);
   public int getPlayerCount();
   public int getTick();
+  public java.lang.String getSnapshotPartName(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor);
   public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayerSlots();
   public java.util.List<org.fogofwarlabs.sc4j.engine.player.Player> getPlayers();
   public long computeSharedStateHash();
@@ -4357,11 +4358,13 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy imp
   public boolean isOverBudget();
   public int getBudgetPercent();
   public int getDelayEvaluations();
+  public int getFramePercent();
   public int getOpeningTarget();
   public int getRecoveryEvaluations();
   public int getRecoveryPercent();
   public int getRollbackTarget();
   public int getWarmUpCaptures();
+  public int getWarmUpRestores();
   public int getWarmUpTicks();
   public long getOpeningMillis();
   public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy();
@@ -4369,9 +4372,11 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy imp
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice chooseInitial(org.fogofwarlabs.sc4j.engine.session.SessionRules);
   public static final int DEFAULT_BUDGET_PERCENT = 50;
   public static final int DEFAULT_DELAY_EVALUATIONS = 3;
+  public static final int DEFAULT_FRAME_PERCENT = 100;
   public static final int DEFAULT_RECOVERY_EVALUATIONS = 3;
   public static final int DEFAULT_RECOVERY_PERCENT = 30;
   public static final int DEFAULT_WARM_UP_CAPTURES = 32;
+  public static final int DEFAULT_WARM_UP_RESTORES = 4;
   public static final int DEFAULT_WARM_UP_TICKS = 96;
   public static final int DELAY_MARGIN = 1;
   public static final int DEPTH_TARGET = 2147483647;
@@ -4380,11 +4385,12 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy imp
   public static final long EVALUATION_MILLIS = 2000l;
   public void setBudgetPercent(int);
   public void setDelayEvaluations(int);
+  public void setFramePercent(int);
   public void setOpening(int, long);
   public void setRecoveryEvaluations(int);
   public void setRecoveryPercent(int);
   public void setRollbackTarget(int);
-  public void setWarmUp(int, int);
+  public void setWarmUp(int, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rollback.DelayChoice {
@@ -5595,6 +5601,7 @@ public interface org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory {
 
 public final class org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost {
   public int getBytes();
+  public java.lang.String getName();
   public java.lang.String toString();
   public long getCaptureNanos();
   public long getCopyCount();
@@ -5643,6 +5650,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public void setSnapshotByteLimit(long);
   public void setSnapshotInterval(int);
   public void truncate();
+  public void warmUpRestores(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
@@ -5655,6 +5663,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
   public long getCaptureCount();
   public long getCaptureNanos();
   public long getCreatedBufferCount();
+  public long getRestoreCount();
   public long getRestoreNanos();
   public long getSimulationCount();
   public long getSimulationNanos();

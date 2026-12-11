@@ -985,6 +985,29 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * Returns the name of a part of the game's snapshot ({@link #writeSnapshot}), for diagnostics: the kind name of a pool's allocator followed
+     * by {@code " pool"}, the key name of a system, and the simple class name of any other part.
+     *
+     * @param part the part
+     * @return the name
+     */
+    public @NotNull String getSnapshotPartName(@NotNull SnapshotContributor part) {
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (this.allocators[index] == part) {
+                return this.kinds[index].getName() + " pool";
+            }
+        }
+
+        for (int index = 0; index < this.systems.getCount(); index++) {
+            if (this.systems.get(index) == part) {
+                return this.systems.getKey(index).getName();
+            }
+        }
+
+        return part.getClass().getSimpleName();
+    }
+
+    /**
      * Computes the state hash of the state.
      * <p>
      * Mixes the parts in the order of the class description and allocates nothing.

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,6 +43,7 @@ public final class TimelineCosts {
     private long restoreNanos;
     private long simulationNanos;
     private long captureCount;
+    private long restoreCount;
     private long simulationCount;
 
     private long captureBytes;
@@ -66,6 +68,7 @@ public final class TimelineCosts {
         this.restoreNanos    = UNKNOWN;
         this.simulationNanos = UNKNOWN;
         this.captureCount    = 0L;
+        this.restoreCount    = 0L;
         this.simulationCount = 0L;
 
         this.captureBytes  = 0L;
@@ -112,6 +115,13 @@ public final class TimelineCosts {
      */
     public long getCaptureCount() {
         return this.captureCount;
+    }
+
+    /**
+     * @return the snapshot restores measured so far
+     */
+    public long getRestoreCount() {
+        return this.restoreCount;
     }
 
     /**
@@ -165,15 +175,15 @@ public final class TimelineCosts {
 
 
     /**
-     * Returns the average time of a snapshot restore, or before the first restore an estimate: a restore reads every part's values, so the
-     * estimate is a capture in which every part writes its values instead of copying them. That is the average capture time plus, for every
-     * part, the amount by which its average write time exceeds its average capture time ({@link SnapshotPartCost#getWriteNanos()}).
+     * Estimates the time of a snapshot restore from the captures: a restore reads every part's values, so the estimate is a capture in which
+     * every part writes its values instead of copying them. That is the average capture time plus, for every part, the amount by which its
+     * average write time exceeds its average capture time ({@link SnapshotPartCost#getWriteNanos()}).
      *
-     * @return the average or estimated time of a snapshot restore in nanoseconds, or {@link #UNKNOWN} before the first restore and capture
+     * @return the estimated time of a snapshot restore in nanoseconds, or {@link #UNKNOWN} before the first capture
      */
     public long estimateRestoreNanos() {
-        if (this.restoreNanos != UNKNOWN || this.captureNanos == UNKNOWN) {
-            return this.restoreNanos;
+        if (this.captureNanos == UNKNOWN) {
+            return UNKNOWN;
         }
 
         long estimate = this.captureNanos;
@@ -209,6 +219,7 @@ public final class TimelineCosts {
      */
     void addRestore(long nanos) {
         this.restoreNanos = average(this.restoreNanos, nanos);
+        this.restoreCount++;
     }
 
     /**
@@ -222,7 +233,8 @@ public final class TimelineCosts {
     }
 
     /**
-     * Adds the measured capture of one part to the part's costs; a part at an index that held another part replaces its costs.
+     * Adds the measured capture of one part to the part's costs; a part at an index that held another part replaces its costs. A new part's
+     * costs are named by the game ({@link Game#getSnapshotPartName}).
      *
      * @param index  the index of the part in the capture's part order
      * @param part   the part
@@ -234,7 +246,7 @@ public final class TimelineCosts {
         SnapshotPartCost cost = index < this.partCosts.size() ? this.partCosts.get(index) : null;
 
         if (cost == null || cost.getPart() != part) {
-            cost = new SnapshotPartCost(part);
+            cost = new SnapshotPartCost(part, this.timeline.getSimulation().getGame().getSnapshotPartName(part));
 
             if (index < this.partCosts.size()) {
                 this.partCosts.set(index, cost);

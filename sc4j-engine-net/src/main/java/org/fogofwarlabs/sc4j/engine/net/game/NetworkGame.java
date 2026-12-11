@@ -17,8 +17,10 @@ import org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatistics;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -35,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 
 /**
  * Runs one machine's part of a network game, headless: the network, the source of the start (the room's lobby, {@link GameLobby}, or a game's
@@ -48,7 +51,9 @@ import java.util.concurrent.locks.LockSupport;
  * network session the room's rules name ({@link NetworkGameStart#createNetworkSession}). A game that loads later runs its stages over the
  * messages and the start barrier in the polls before.
  * <p>
- * From then on a tick ({@link #runTick()}) first carries out the network's, the source's, the transport's and the messages' work.
+ * From then on a tick ({@link #runTick()}) first carries out the network's, the source's, the transport's and the messages' work. A client
+ * runs the ticks at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer
+ * follows the tick rate the game supplies and runs only new ticks; a headless task may run them unpaced by {@link #runTick()}.
  * A participant the session dropped is removed from the messages; one that left departs from them by its own leave, after
  * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave(DepartureReason)})
  * hands this machine's departure and its reason to the session, or to the transport before the game exists, and to the messages; the game
@@ -90,6 +95,7 @@ public final class NetworkGame<A> implements Closeable {
     private @Nullable NetworkSession networkSession;
     private @Nullable GameSession session;
     private @Nullable TickRecorder recorder;
+    private @Nullable SimulationPacer pacer;
 
     private @Nullable PeerMessages<A> messages;
     private @Nullable StartBarrier startBarrier;
@@ -136,6 +142,7 @@ public final class NetworkGame<A> implements Closeable {
         this.networkSession = null;
         this.session        = null;
         this.recorder       = null;
+        this.pacer          = null;
 
         this.messages        = null;
         this.startBarrier    = null;
@@ -212,6 +219,13 @@ public final class NetworkGame<A> implements Closeable {
      */
     public @Nullable TickRecorder getRecorder() {
         return this.recorder;
+    }
+
+    /**
+     * @return the pacer of this machine's game's new ticks ({@link NetworkGameFactory#createPacer}), or {@code null} before the game is created
+     */
+    public @Nullable SimulationPacer getPacer() {
+        return this.pacer;
     }
 
     /**
@@ -422,7 +436,7 @@ public final class NetworkGame<A> implements Closeable {
 
     /**
      * Creates this machine's game once the start was taken and the factory gives the game, until this machine leaves: the factory's simulation
-     * and session over the transport, and the factory's recorder on the session's simulation.
+     * and session over the transport, the factory's recorder on the session's simulation and the factory's pacer of the game.
      */
     private void createGame() {
         NetworkGameStart<A> started = this.start;
@@ -447,6 +461,7 @@ public final class NetworkGame<A> implements Closeable {
         this.networkSession = createdSession;
         this.session        = SessionFactory.createNetwork(createdSession, this.games.getCommands(), started.findLocalPlayer(created));
         this.recorder       = createdRecorder;
+        this.pacer          = this.factory.createPacer(created);
 
         this.statisticsMillis = this.clock.getMillis();
     }
@@ -468,6 +483,42 @@ public final class NetworkGame<A> implements Closeable {
         this.pollUnchecked();
 
         return current.runTick();
+    }
+
+    /**
+     * Runs the new ticks due after some elapsed time through the pacer ({@link #getPacer()}), each by {@link #runTick()}: first carries out the
+     * network's, the source's and the transport's work ({@link #runDueTicks(long, BooleanSupplier)}).
+     *
+     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
+     * @return the new ticks that ran
+     * @throws UncheckedIOException if the network fails
+     */
+    public int runDueTicks(long elapsedMilliseconds) {
+        return this.runDueTicks(elapsedMilliseconds, this::runTick);
+    }
+
+    /**
+     * Runs the new ticks due after some elapsed time through the pacer ({@link #getPacer()}): first carries out the network's, the source's and
+     * the transport's work, then the pacer runs the ticks its tick rate allows, each through the caller's tick. A tick that cannot run, such as
+     * one whose turns are missing, stops the update and keeps its time as the pacer's {@link OwedTimePolicy} says. The ticks a rollback runs
+     * again run within a new tick or {@link #update()} and are not paced. Before the game is created and after this machine left, the call runs
+     * no tick.
+     *
+     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
+     * @param tick                runs one new tick of this game by {@link #runTick()} with the caller's work around it: {@code true} if it ran, {@code false} if it could not run and the update stops
+     * @return the new ticks that ran
+     * @throws UncheckedIOException if the network fails
+     */
+    public int runDueTicks(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
+        SimulationPacer current = this.pacer;
+
+        this.pollUnchecked();
+
+        if (current == null || this.left) {
+            return 0;
+        }
+
+        return current.update(elapsedMilliseconds, tick);
     }
 
     /**

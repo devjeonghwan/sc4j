@@ -19,7 +19,9 @@ import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
+import org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
@@ -34,8 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * Creates what a {@link NetworkGame} needs beside the game of the start's setup ({@link GameSource}): the time this machine's game is created
  * ({@link #createGame}), the game and message links (for example with added latency to try a game under bad network conditions), the
  * transport's timing with its waiting times, the delay policy, the prediction and the snapshot interval of a tick-stamped session, the
- * receivers of desyncs and departures, the policy of the waiting state's countdown and the recorder of the game's ticks. Every method has the
- * engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
+ * receivers of desyncs and departures, the policy of the waiting state's countdown, the pacer of the game's new ticks and the recorder of the
+ * game's ticks. Every method has the engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
  * <p>
  * Three methods replace a layer of the engine standard and keep the others:
  * <ul>
@@ -54,6 +56,12 @@ import org.jetbrains.annotations.Nullable;
  * @param <A> the type of the network's addresses
  */
 public interface NetworkGameFactory<A> {
+    /**
+     * The tick durations of owed time beyond one tick that the default pacer ({@link #createPacer}) keeps while ticks wait for turns, unless the
+     * factory names its own ({@link #getLagTicks}).
+     */
+    int DEFAULT_LAG_TICKS = 4;
+
     /**
      * Creates a {@link NetworkGameFactory} instance with the engine defaults only.
      *
@@ -211,6 +219,35 @@ public interface NetworkGameFactory<A> {
      */
     default @NotNull WaitPolicy getWaitPolicy() {
         return WaitPolicy.NEVER_HOLDS;
+    }
+
+    /**
+     * @return the tick durations of owed time beyond one tick that the default pacer ({@link #createPacer}) keeps while ticks wait for turns,
+     *         at least {@code 0}
+     * @implSpec {@value #DEFAULT_LAG_TICKS}.
+     */
+    default int getLagTicks() {
+        return DEFAULT_LAG_TICKS;
+    }
+
+    /**
+     * Creates the pacer of this machine's game's new ticks ({@link NetworkGame#runDueTicks}), which the network game creates with the game's
+     * session. The game supplies the tick rate through its clock, which its commands and phases may change during the game; a tick that cannot
+     * run for a missing turn keeps its time within the pacer's {@link OwedTimePolicy}.
+     *
+     * @param game this machine's game ({@link #createGame})
+     * @return the created pacer
+     * @throws IllegalArgumentException if the lag ticks ({@link #getLagTicks}) are negative
+     * @implSpec A pacer that follows the game's clock ({@link SimulationPacer#setGameClock}) and keeps the owed time up to the lag ticks
+     *         ({@link #getLagTicks}) beyond one tick ({@link OwedTimePolicy#withinLagTicks}), with the pacer's other defaults.
+     */
+    default @NotNull SimulationPacer createPacer(@NotNull Game game) {
+        SimulationPacer pacer = new SimulationPacer(game.getClock().getTickRate());
+
+        pacer.setOwedTimePolicy(OwedTimePolicy.withinLagTicks(this.getLagTicks()));
+        pacer.setGameClock(game.getClock());
+
+        return pacer;
     }
 
     /**

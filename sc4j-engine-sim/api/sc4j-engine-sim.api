@@ -4894,6 +4894,7 @@ public interface org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy {
   public abstract long limitBeforeTicks(long, long);
   public static final org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy ONE_TICK;
   public static org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy withinLagLimit(long);
+  public static org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy withinLagTicks(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.Participant {
@@ -5089,6 +5090,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate, int);
+  public org.fogofwarlabs.sc4j.engine.session.UntimedTicks getUntimedTicks();
   public static final int DEFAULT_MAXIMUM_TICKS_PER_UPDATE = 64;
   public static final int NORMAL_SPEED = 1;
   public static final java.util.List<java.lang.Integer> DEFAULT_SPEED_STEPS;
@@ -5103,6 +5105,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public void setSpeedSteps(java.util.List<java.lang.Integer>);
   public void setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public void setUnpaced(boolean);
+  public void setUntimedTicks(org.fogofwarlabs.sc4j.engine.session.UntimedTicks);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog implements java.lang.AutoCloseable {
@@ -5121,6 +5124,11 @@ public interface org.fogofwarlabs.sc4j.engine.session.TickInputTransport extends
   public abstract int getHeldTurns(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
   public default org.fogofwarlabs.sc4j.engine.session.PeerTiming getPeerTiming();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.session.UntimedTicks {
+  public abstract boolean isNextTickUntimed();
+  public abstract int getTicksPerUpdate();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs implements org.fogofwarlabs.sc4j.engine.simulation.TickInputs {

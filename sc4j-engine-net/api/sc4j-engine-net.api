@@ -5,6 +5,8 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public boolean isStarted();
   public boolean runTick();
   public boolean update();
+  public int runDueTicks(long);
+  public int runDueTicks(long, java.util.function.BooleanSupplier);
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
   public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource);
   public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource, org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A>);
@@ -17,6 +19,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
   public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
   public org.fogofwarlabs.sc4j.engine.session.NetworkSession getNetworkSession();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getPacer();
   public org.fogofwarlabs.sc4j.engine.simulation.TickRecorder getRecorder();
   public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
   public static final long DEPARTURE_MILLIS = 2000l;
@@ -29,6 +32,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A> {
+  public default int getLagTicks();
   public default int getSnapshotInterval();
   public default org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>, org.fogofwarlabs.sc4j.engine.game.GameSource);
   public default org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener getDesyncListener();
@@ -40,11 +44,13 @@ public interface org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A> {
   public default org.fogofwarlabs.sc4j.engine.rollback.InputPrediction getPrediction();
   public default org.fogofwarlabs.sc4j.engine.session.NetworkSession createSession(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>, org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>);
   public default org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper getInputsWrapper();
+  public default org.fogofwarlabs.sc4j.engine.session.SimulationPacer createPacer(org.fogofwarlabs.sc4j.engine.game.Game);
   public default org.fogofwarlabs.sc4j.engine.simulation.Simulation createSimulation(org.fogofwarlabs.sc4j.engine.game.Game);
   public default org.fogofwarlabs.sc4j.engine.simulation.TickRecorder createRecorder(org.fogofwarlabs.sc4j.engine.file.RecordingStart);
   public default org.fogofwarlabs.sc4j.net.DatagramLink<A> createGameLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>);
   public default org.fogofwarlabs.sc4j.net.DatagramLink<A> createMessageLink(org.fogofwarlabs.sc4j.net.DatagramLink<A>, org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A>);
   public static <A> org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A> defaults();
+  public static final int DEFAULT_LAG_TICKS = 4;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.game.PeerMessage {

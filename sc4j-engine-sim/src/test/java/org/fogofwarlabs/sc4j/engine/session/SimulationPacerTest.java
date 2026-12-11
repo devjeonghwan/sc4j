@@ -22,9 +22,12 @@ final class SimulationPacerTest {
     private static final long LAG_LIMIT_MILLISECONDS = 200;
     private static final long WAIT_MILLISECONDS = 200;
     private static final long STALL_MILLISECONDS = 1000;
+    private static final int LAG_TICKS = 3;
 
     private static final int UNPACED_TICKS_PER_UPDATE = 10;
     private static final int RUNNABLE_TICKS = 7;
+    private static final int UNTIMED_TICKS_PER_UPDATE = 2;
+    private static final int TIMED_TICKS = 3;
 
     private static final int SIXTY_TICKS_PER_SECOND = 60;
     private static final int THIRTY_TICKS_PER_SECOND = 30;
@@ -167,6 +170,55 @@ final class SimulationPacerTest {
     }
 
     @Test
+    void a_lag_ticks_policy_keeps_the_owed_time_up_to_its_ticks_at_the_current_tick_rate() {
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS));
+
+        pacer.setOwedTimePolicy(OwedTimePolicy.withinLagTicks(LAG_TICKS));
+
+        Assertions.assertEquals(0, pacer.update((long) LIVE_MILLISECONDS * (LAG_TICKS + 1), () -> false), "a tick waits for a turn");
+        Assertions.assertEquals(LAG_TICKS + 1, pacer.update(0, () -> true), "the owed ticks up to the lag limit catch up");
+        Assertions.assertEquals(1, pacer.update((long) LIVE_MILLISECONDS * (LAG_TICKS + 2), () -> true),
+                                "owed time beyond the lag limit starts again at one tick");
+
+        pacer.setTickRate(TickRate.ofMilliseconds(FAST_MILLISECONDS));
+
+        Assertions.assertEquals(0, pacer.update((long) FAST_MILLISECONDS * (LAG_TICKS + 1), () -> false));
+        Assertions.assertEquals(LAG_TICKS + 1, pacer.update(0, () -> true), "the lag limit follows the tick rate");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> OwedTimePolicy.withinLagTicks(-1));
+    }
+
+    @Test
+    void an_untimed_tick_runs_regardless_of_the_time_up_to_its_ticks_per_update_and_drops_the_owed_time() {
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS), LIVE_TICKS_PER_UPDATE);
+        SwitchedUntimedTicks untimed = new SwitchedUntimedTicks(UNTIMED_TICKS_PER_UPDATE);
+        int[] runs = {0};
+
+        pacer.setOwedTimePolicy(OwedTimePolicy.withinLagLimit(LAG_LIMIT_MILLISECONDS));
+        pacer.setUntimedTicks(untimed);
+
+        Assertions.assertSame(untimed, pacer.getUntimedTicks());
+        Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS / 2, () -> true), "a timed tick waits for its time");
+
+        untimed.untimed = true;
+
+        Assertions.assertEquals(UNTIMED_TICKS_PER_UPDATE, pacer.update(0, () -> true), "untimed ticks run without time");
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "an untimed update drops the owed time");
+        Assertions.assertEquals(UNTIMED_TICKS_PER_UPDATE, pacer.update(STALL_MILLISECONDS, () -> true), "elapsed time adds no untimed ticks");
+        Assertions.assertEquals(0, pacer.update(0, () -> false), "an untimed tick that cannot run stops the update");
+
+        untimed.untimed = false;
+
+        Assertions.assertEquals(1, pacer.update(LIVE_MILLISECONDS, () -> true), "the timed ticks start from no owed time");
+        Assertions.assertEquals(TIMED_TICKS, pacer.update((long) LIVE_MILLISECONDS * LIVE_TICKS_PER_UPDATE, () -> {
+            untimed.untimed = ++runs[0] == TIMED_TICKS;
+
+            return true;
+        }), "a timed update stops before an untimed tick");
+        Assertions.assertEquals(UNTIMED_TICKS_PER_UPDATE, pacer.update(0, () -> true));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pacer.setUntimedTicks(new SwitchedUntimedTicks(0)));
+    }
+
+    @Test
     void an_unpaced_pacer_runs_ticks_until_one_cannot_run_or_the_most_per_update_ran() {
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS), UNPACED_TICKS_PER_UPDATE);
         int[] runs = {0};
@@ -199,5 +251,42 @@ final class SimulationPacerTest {
         Assertions.assertEquals(0, pacer.getOwedMicroseconds());
         Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS - 1, () -> true));
         Assertions.assertThrows(IllegalArgumentException.class, () -> pacer.setMaximumTicksPerUpdate(0));
+    }
+
+    /**
+     * Says that the next tick is untimed while the test switches it on.
+     */
+    private static final class SwitchedUntimedTicks implements UntimedTicks {
+        private final int ticksPerUpdate;
+
+        private boolean untimed;
+
+        /**
+         * Creates a {@link SwitchedUntimedTicks} instance with timed ticks.
+         *
+         * @param ticksPerUpdate the most untimed ticks one update runs
+         */
+        private SwitchedUntimedTicks(int ticksPerUpdate) {
+            this.ticksPerUpdate = ticksPerUpdate;
+
+            this.untimed = false;
+        }
+
+        /**
+         * @return {@code true} if the game's next tick takes no time, {@code false} if it takes the time of the pacer's tick rate
+         */
+        @Override
+        public boolean isNextTickUntimed() {
+            return this.untimed;
+        }
+
+        /**
+         * @return the most untimed ticks one update runs at normal speed, at least {@code 1}; at a higher speed the most is that many times the
+         *         speed
+         */
+        @Override
+        public int getTicksPerUpdate() {
+            return this.ticksPerUpdate;
+        }
     }
 }

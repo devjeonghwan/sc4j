@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
@@ -23,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -344,10 +344,10 @@ final class GameTest {
         runTicks(game, 3);
         runTicks(other, 3);
 
-        Assertions.assertSame(PoolScope.MACHINE, definition.getPoolScope(MARKER_KIND));
-        Assertions.assertSame(SystemScope.MACHINE, definition.getSystemScope(COUNTING));
-        Assertions.assertSame(PoolScope.SHARED, definition.getPoolScope(Unit.KIND), "a pool is shared unless another scope is set");
-        Assertions.assertSame(PoolScope.MACHINE, game.getPoolScope(MARKER_KIND));
+        Assertions.assertSame(StateScope.MACHINE, definition.getPoolScope(MARKER_KIND));
+        Assertions.assertSame(StateScope.MACHINE, definition.getSystemScope(COUNTING));
+        Assertions.assertSame(StateScope.SHARED, definition.getPoolScope(Unit.KIND), "a pool is shared unless another scope is set");
+        Assertions.assertSame(StateScope.MACHINE, game.getPoolScope(MARKER_KIND));
         Assertions.assertTrue(game.hasMachineState());
         Assertions.assertEquals(other.computeStateHash(), game.computeStateHash());
 
@@ -381,19 +381,27 @@ final class GameTest {
     void system_scope_should_refuse_a_system_that_is_not_registered() {
         GameDefinition.Builder builder = new GameDefinition.Builder();
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, SystemScope.MACHINE));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, StateScope.MACHINE));
 
         GameDefinition definition = builder.useSystem(COUNTING, context -> new CountingSystem()).build();
 
-        Assertions.assertSame(SystemScope.SHARED, definition.getSystemScope(COUNTING));
+        Assertions.assertSame(StateScope.SHARED, definition.getSystemScope(COUNTING));
         Assertions.assertThrows(IllegalArgumentException.class, () -> definition.getSystemScope(PLAIN));
+    }
+
+    @Test
+    void system_scope_should_refuse_the_local_scope() {
+        GameDefinition.Builder builder = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem());
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, StateScope.LOCAL));
+        Assertions.assertSame(StateScope.SHARED, builder.build().getSystemScope(COUNTING), "the refused scope changes nothing");
     }
 
     @Test
     void create_should_refuse_the_machine_scope_of_a_system_that_contributes_to_no_state_hash() {
         GameDefinition definition = new GameDefinition.Builder().useSystem(PLAIN, context -> game -> {
                                                                 })
-                                                                .setSystemScope(PLAIN, SystemScope.MACHINE)
+                                                                .setSystemScope(PLAIN, StateScope.MACHINE)
                                                                 .build();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
@@ -523,9 +531,9 @@ final class GameTest {
     private static @NotNull GameDefinition createMarkedDefinition(boolean machine) {
         return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                            .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
-                                           .setPoolScope(MARKER_KIND, machine ? PoolScope.MACHINE : PoolScope.SHARED)
+                                           .setPoolScope(MARKER_KIND, machine ? StateScope.MACHINE : StateScope.SHARED)
                                            .useSystem(COUNTING, context -> new CountingSystem())
-                                           .setSystemScope(COUNTING, machine ? SystemScope.MACHINE : SystemScope.SHARED)
+                                           .setSystemScope(COUNTING, machine ? StateScope.MACHINE : StateScope.SHARED)
                                            .addTickPhase(COUNTING)
                                            .build();
     }

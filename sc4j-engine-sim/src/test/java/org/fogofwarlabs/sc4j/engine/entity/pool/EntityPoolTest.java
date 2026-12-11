@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.entity.pool;
 import org.fogofwarlabs.sc4j.engine.column.*;
 import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -18,7 +19,7 @@ import java.util.List;
 final class EntityPoolTest {
     private static final @NotNull ColumnKey<IntColumn> RESET_COLUMN = ColumnKey.ofInt("energy", 50, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> KEPT_COLUMN = ColumnKey.ofInt("history", -1, ColumnReset.KEEP);
-    private static final @NotNull ColumnKey<IntColumn> LOCAL_COLUMN = ColumnKey.ofInt("mark", 0, ColumnReset.KEEP).withScope(ColumnScope.LOCAL);
+    private static final @NotNull ColumnKey<IntColumn> LOCAL_COLUMN = ColumnKey.ofInt("mark", 0, ColumnReset.KEEP).withScope(StateScope.LOCAL);
     private static final @NotNull List<@NotNull ColumnKey<?>> MARKER_COLUMNS = List.of(RESET_COLUMN, KEPT_COLUMN, LOCAL_COLUMN);
 
     private static final int WRITTEN_ENERGY = 7;

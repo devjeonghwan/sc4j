@@ -21,11 +21,12 @@ import java.util.Arrays;
  * Holds one reference per entity to an entity of the pool of a target kind. A value is the encoded reference ({@link EntityRef#encode()}); a
  * reference to a freed entity or a reused slot reads as {@code null}.
  * <p>
- * The column is bound to the pool of its target kind before use ({@link #bind}). Reads and writes allocate nothing.
+ * The column is bound to the pool of its target kind before use ({@link #bind}). Reads and writes allocate nothing. The target pool's scope
+ * comes no later than the column's ({@link EntityLinkColumn}).
  *
  * @param <E> the entity type of the target kind
  */
-public final class EntityRefColumn<E extends Entity> extends Column {
+public final class EntityRefColumn<E extends Entity> extends Column implements EntityLinkColumn {
     /**
      * Creates a {@link ColumnKey} instance of a reference column.
      *
@@ -63,6 +64,7 @@ public final class EntityRefColumn<E extends Entity> extends Column {
     /**
      * @return the kind of the referenced entities
      */
+    @Override
     public @NotNull EntityKind<E> getTarget() {
         return this.target;
     }

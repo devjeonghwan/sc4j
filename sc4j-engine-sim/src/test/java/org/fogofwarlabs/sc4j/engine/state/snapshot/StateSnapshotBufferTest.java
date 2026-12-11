@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.column.ColumnScope;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -14,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -45,8 +45,8 @@ final class StateSnapshotBufferTest {
     private static final @NotNull SystemKey<InterfaceSystem> INTERFACE_KEY = SystemKey.of("interface", InterfaceSystem.class);
     private static final @NotNull SystemKey<TableSystem> TABLE_KEY = SystemKey.of("table", TableSystem.class);
 
-    private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.RESTORED_LOCAL);
-    private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).withScope(ColumnScope.LOCAL);
+    private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.MACHINE);
+    private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.LOCAL);
 
     /**
      * Keeps a count that it hashes and snapshots and a hidden value that it hashes but leaves out of the snapshot.
@@ -77,7 +77,7 @@ final class StateSnapshotBufferTest {
     }
 
     /**
-     * Keeps a mark in the local section, a restored local alert column and a local hover column, and counts its local state rebuilds.
+     * Keeps a mark in the local section, a machine alert column and a local hover column, and counts its local state rebuilds.
      */
     private static final class InterfaceSystem implements GameSystem, LocalSnapshotContributor, LocalStateRebuilder {
         int mark;
@@ -329,7 +329,7 @@ final class StateSnapshotBufferTest {
         Assertions.assertNotNull(unit);
 
         ui.mark = CAPTURED_MARK;
-        units.getColumn(ALERT).set(unit.getIndex(), CAPTURED_ALERT);
+        units.getColumn(HOVER).set(unit.getIndex(), CAPTURED_HOVER);
 
         Assertions.assertEquals(stateHash, game.computeStateHash());
         Assertions.assertEquals(sharedHash, game.computeSharedStateHash());
@@ -341,7 +341,7 @@ final class StateSnapshotBufferTest {
         Assertions.assertTrue(buffer.getLocalSize() < buffer.getSize());
 
         ui.mark = CAPTURED_MARK + 1;
-        units.getColumn(ALERT).set(unit.getIndex(), CAPTURED_ALERT + 1);
+        units.getColumn(HOVER).set(unit.getIndex(), CAPTURED_HOVER + 1);
 
         Assertions.assertEquals(stateHash, game.computeStateHash(), "other local values keep the state hash");
 
@@ -351,7 +351,7 @@ final class StateSnapshotBufferTest {
     }
 
     @Test
-    void restored_local_column_follows_the_restore() throws IOException {
+    void machine_column_follows_the_restore() throws IOException {
         Game game = createSkirmishGame();
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         IntColumn alert = units.getColumn(ALERT);
@@ -370,13 +370,13 @@ final class StateSnapshotBufferTest {
         hover.set(index, CAPTURED_HOVER + 1);
         buffer.restore(game, true);
 
-        Assertions.assertEquals(CAPTURED_ALERT, alert.get(index), "the restored local column follows the restore");
+        Assertions.assertEquals(CAPTURED_ALERT, alert.get(index), "the machine column follows the restore");
         Assertions.assertEquals(CAPTURED_HOVER + 1, hover.get(index), "a local column keeps its value");
 
         alert.set(index, CAPTURED_ALERT + 2);
         buffer.restoreShared(game, true);
 
-        Assertions.assertEquals(CAPTURED_ALERT + 2, alert.get(index), "a restore of the shared part keeps the restored local column");
+        Assertions.assertEquals(CAPTURED_ALERT, alert.get(index), "a restore of the shared part brings the machine column back too");
     }
 
     @Test

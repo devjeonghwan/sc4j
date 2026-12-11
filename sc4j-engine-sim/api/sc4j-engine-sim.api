@@ -593,14 +593,12 @@ public abstract class org.fogofwarlabs.sc4j.engine.column.Column {
 
 public final class org.fogofwarlabs.sc4j.engine.column.ColumnKey<C extends org.fogofwarlabs.sc4j.engine.column.Column> {
   public C createColumn(int);
-  public boolean isLocal();
-  public boolean isRestored();
   public java.lang.Class<C> getColumnType();
   public java.lang.String getName();
   public java.lang.String toString();
-  public org.fogofwarlabs.sc4j.engine.column.ColumnKey<C> withScope(org.fogofwarlabs.sc4j.engine.column.ColumnScope);
+  public org.fogofwarlabs.sc4j.engine.column.ColumnKey<C> withScope(org.fogofwarlabs.sc4j.engine.state.StateScope);
   public org.fogofwarlabs.sc4j.engine.column.ColumnReset getReset();
-  public org.fogofwarlabs.sc4j.engine.column.ColumnScope getScope();
+  public org.fogofwarlabs.sc4j.engine.state.StateScope getScope();
   public static <C extends org.fogofwarlabs.sc4j.engine.column.Column> org.fogofwarlabs.sc4j.engine.column.ColumnKey<C> of(java.lang.String, java.lang.Class<C>, org.fogofwarlabs.sc4j.engine.column.ColumnReset, org.fogofwarlabs.sc4j.engine.column.ColumnKey$ColumnCreator<C>);
   public static <V> org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.ValueColumn<V>> ofValue(java.lang.String, V, org.fogofwarlabs.sc4j.engine.column.ValueCodec<V>, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
   public static org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.BooleanColumn> ofBoolean(java.lang.String, boolean, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
@@ -620,15 +618,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.ColumnReset extends java.
   public static org.fogofwarlabs.sc4j.engine.column.ColumnReset[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.column.ColumnScope extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.column.ColumnScope> {
-  public static final org.fogofwarlabs.sc4j.engine.column.ColumnScope LOCAL;
-  public static final org.fogofwarlabs.sc4j.engine.column.ColumnScope RESTORED_LOCAL;
-  public static final org.fogofwarlabs.sc4j.engine.column.ColumnScope SHARED;
-  public static org.fogofwarlabs.sc4j.engine.column.ColumnScope valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.column.ColumnScope[] values();
-}
-
-public final class org.fogofwarlabs.sc4j.engine.column.ColumnTable implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor {
+public final class org.fogofwarlabs.sc4j.engine.column.ColumnTable implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public <C extends org.fogofwarlabs.sc4j.engine.column.Column> C get(org.fogofwarlabs.sc4j.engine.column.ColumnKey<C>);
   public boolean contains(org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>);
   public int getCount();
@@ -637,17 +627,16 @@ public final class org.fogofwarlabs.sc4j.engine.column.ColumnTable implements or
   public org.fogofwarlabs.sc4j.engine.column.Column getColumn(int);
   public org.fogofwarlabs.sc4j.engine.column.ColumnKey<?> getKey(int);
   public org.fogofwarlabs.sc4j.engine.column.ColumnTable(java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>, int);
-  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
-  public void readLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void resetAllColumns(int);
   public void resetSlot(int);
   public void resize(int);
-  public void writeLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.column.IntColumn extends org.fogofwarlabs.sc4j.engine.column.Column {
+public class org.fogofwarlabs.sc4j.engine.column.IntColumn extends org.fogofwarlabs.sc4j.engine.column.Column {
+  protected org.fogofwarlabs.sc4j.engine.column.IntColumn(org.fogofwarlabs.sc4j.engine.column.ColumnKey<? extends org.fogofwarlabs.sc4j.engine.column.IntColumn>, int, int, int);
   public int get(int);
   public int get(int, int);
   public int getLength();
@@ -1947,6 +1936,16 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E ex
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityIndexColumn extends org.fogofwarlabs.sc4j.engine.column.IntColumn implements org.fogofwarlabs.sc4j.engine.entity.pool.EntityLinkColumn {
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.entity.EntityKind<?> getTarget();
+  public static org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.pool.EntityIndexColumn> key(java.lang.String, org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, int, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.entity.pool.EntityLinkColumn {
+  public abstract org.fogofwarlabs.sc4j.engine.entity.EntityKind<?> getTarget();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
   public <C extends org.fogofwarlabs.sc4j.engine.column.Column> C getColumn(org.fogofwarlabs.sc4j.engine.column.ColumnKey<C>);
   public E acquireScratch();
@@ -1977,10 +1976,11 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E extends
   public static final int MAXIMUM_CAPACITY = 2147483638;
   public void addCapacityListener(org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener);
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void releaseScratch(E);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> extends org.fogofwarlabs.sc4j.engine.column.Column {
+public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> extends org.fogofwarlabs.sc4j.engine.column.Column implements org.fogofwarlabs.sc4j.engine.entity.pool.EntityLinkColumn {
   public E get(int);
   public int getLength();
   public java.lang.String toString();
@@ -2180,7 +2180,6 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
   public org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
   public org.fogofwarlabs.sc4j.engine.game.PlayerSlot findSlot(org.fogofwarlabs.sc4j.engine.player.Player);
-  public org.fogofwarlabs.sc4j.engine.game.PoolScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public org.fogofwarlabs.sc4j.engine.game.system.SystemSet getSystems();
   public org.fogofwarlabs.sc4j.engine.game.tick.GameClock getClock();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickRunner getTickRunner();
@@ -2191,6 +2190,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.pool.PoolCapacities getPoolCapacities();
   public org.fogofwarlabs.sc4j.engine.random.DeterministicRandom getRandom();
   public org.fogofwarlabs.sc4j.engine.spatial.UnitBounds getUnitBounds();
+  public org.fogofwarlabs.sc4j.engine.state.StateScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal getLocalActions();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputRecord getMachineInputs();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain findTerrain();
@@ -2220,15 +2220,15 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public java.util.List<org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey> getTerrainLayers();
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition getContentDefinition();
   public org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy getSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
-  public org.fogofwarlabs.sc4j.engine.game.PoolScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?> getSystemKey(int);
-  public org.fogofwarlabs.sc4j.engine.game.system.SystemScope getSystemScope(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>);
   public org.fogofwarlabs.sc4j.engine.map.MapPopulator getMapPopulator();
   public org.fogofwarlabs.sc4j.engine.map.MapSource getMaps();
   public org.fogofwarlabs.sc4j.engine.pool.PoolCapacities getPoolCapacities();
   public org.fogofwarlabs.sc4j.engine.random.RandomFactory getRandomFactory();
   public org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory getUnitBounds();
+  public org.fogofwarlabs.sc4j.engine.state.StateScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
+  public org.fogofwarlabs.sc4j.engine.state.StateScope getSystemScope(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>);
   public org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory findTerrainStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
 }
 
@@ -2252,11 +2252,11 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setMaps(org.fogofwarlabs.sc4j.engine.map.MapSource);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, int);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolCapacity(org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey, int);
-  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, org.fogofwarlabs.sc4j.engine.game.PoolScope);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setRandomFactory(org.fogofwarlabs.sc4j.engine.random.RandomFactory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setScratchSlot(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, boolean);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy);
-  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSystemScope(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemScope);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSystemScope(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTerrainStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setUnitBounds(org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory);
@@ -2416,14 +2416,6 @@ public interface org.fogofwarlabs.sc4j.engine.game.PoolLayout<E extends org.fogo
   public default void onPoolCreated(org.fogofwarlabs.sc4j.engine.game.system.SystemContext, org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E>);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.game.PoolScope extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.PoolScope> {
-  public static final org.fogofwarlabs.sc4j.engine.game.PoolScope LOCAL;
-  public static final org.fogofwarlabs.sc4j.engine.game.PoolScope MACHINE;
-  public static final org.fogofwarlabs.sc4j.engine.game.PoolScope SHARED;
-  public static org.fogofwarlabs.sc4j.engine.game.PoolScope valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.game.PoolScope[] values();
-}
-
 public final class org.fogofwarlabs.sc4j.engine.game.TickRate {
   public boolean equals(java.lang.Object);
   public int getMicroseconds();
@@ -2482,13 +2474,6 @@ public final class org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry {
   public org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry();
   public org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry(org.fogofwarlabs.sc4j.engine.game.system.SystemRegistry);
   public org.fogofwarlabs.sc4j.engine.game.system.SystemSet createSystems(org.fogofwarlabs.sc4j.engine.game.GameSetup, org.fogofwarlabs.sc4j.engine.map.MapModel);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.game.system.SystemScope extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.system.SystemScope> {
-  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemScope MACHINE;
-  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemScope SHARED;
-  public static org.fogofwarlabs.sc4j.engine.game.system.SystemScope valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.game.system.SystemScope[] values();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.system.SystemSet {
@@ -5354,6 +5339,14 @@ public final class org.fogofwarlabs.sc4j.engine.state.StateHash {
 
 public interface org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
   public abstract void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.state.StateScope extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.state.StateScope> {
+  public static final org.fogofwarlabs.sc4j.engine.state.StateScope LOCAL;
+  public static final org.fogofwarlabs.sc4j.engine.state.StateScope MACHINE;
+  public static final org.fogofwarlabs.sc4j.engine.state.StateScope SHARED;
+  public static org.fogofwarlabs.sc4j.engine.state.StateScope valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.state.StateScope[] values();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.state.snapshot.LocalAction {

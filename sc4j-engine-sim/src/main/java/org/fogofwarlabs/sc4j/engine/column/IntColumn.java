@@ -9,9 +9,10 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Holds one {@code int} per entity, or a fixed number of them ({@link #getWidth()}, {@link ColumnKey#ofInts}).
+ * Holds one {@code int} per entity, or a fixed number of them ({@link #getWidth()}, {@link ColumnKey#ofInts}). A column family whose
+ * {@code int} values carry a further declaration, such as the pool they name entities of, extends this class.
  */
-public final class IntColumn extends Column {
+public class IntColumn extends Column {
     private final int defaultValue;
     private final int width;
 
@@ -25,7 +26,7 @@ public final class IntColumn extends Column {
      * @param width        the number of values per entry
      * @param length       the number of entries, the pool capacity plus one, or the value count of a content table column
      */
-    IntColumn(@NotNull ColumnKey<IntColumn> key, int defaultValue, int width, int length) {
+    protected IntColumn(@NotNull ColumnKey<? extends IntColumn> key, int defaultValue, int width, int length) {
         super(key);
 
         this.defaultValue = defaultValue;

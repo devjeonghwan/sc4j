@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -14,18 +14,18 @@ import java.util.List;
 /**
  * Holds the columns of one pool in registration order.
  * <p>
- * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot, the state hash mixes every shared column of
- * a slot and the state snapshot holds every shared column whole, each in registration order. The hash and the shared part of the snapshot
- * leave the local columns out ({@link ColumnKey#isLocal()}); a snapshot read leaves their values as they are. The local section of the
- * snapshot holds every restored local column whole, in registration order ({@link ColumnKey#isRestored()}, {@link #writeLocalSnapshot}).
+ * Determinism contract: allocation resets the {@link ColumnReset#ON_ALLOCATE} columns of the slot, the state hash mixes the hashed columns of a
+ * slot and the state snapshot holds every column that is not local whole, each in registration order ({@link ColumnKey#getScope()}). The shared
+ * state hash mixes the shared columns only, the full state hash the machine columns too. The hashes and the snapshot leave the local columns
+ * out; a snapshot read leaves their values as they are.
  */
-public final class ColumnTable implements SnapshotContributor, LocalSnapshotContributor {
+public final class ColumnTable implements SnapshotContributor {
     private final @NotNull ColumnKey<?> @NotNull [] keys;
     private final @NotNull Column @NotNull [] columns;
 
     private final @NotNull Column @NotNull [] resetColumns;
     private final @NotNull Column @NotNull [] sharedColumns;
-    private final @NotNull Column @NotNull [] restoredColumns;
+    private final @NotNull Column @NotNull [] stateColumns;
 
     private int length;
 
@@ -42,7 +42,7 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
 
         int resetCount = 0;
         int sharedCount = 0;
-        int restoredCount = 0;
+        int stateCount = 0;
 
         for (int index = 0; index < this.keys.length; index++) {
             for (int earlier = 0; earlier < index; earlier++) {
@@ -57,24 +57,24 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
                 resetCount++;
             }
 
-            if (!this.keys[index].isLocal()) {
+            if (this.keys[index].getScope() == StateScope.SHARED) {
                 sharedCount++;
             }
 
-            if (this.keys[index].isRestored()) {
-                restoredCount++;
+            if (this.keys[index].getScope() != StateScope.LOCAL) {
+                stateCount++;
             }
         }
 
-        this.resetColumns    = new Column[resetCount];
-        this.sharedColumns   = new Column[sharedCount];
-        this.restoredColumns = new Column[restoredCount];
+        this.resetColumns  = new Column[resetCount];
+        this.sharedColumns = new Column[sharedCount];
+        this.stateColumns  = new Column[stateCount];
 
         this.length = length;
 
         int resetIndex = 0;
         int sharedIndex = 0;
-        int restoredIndex = 0;
+        int stateIndex = 0;
 
         for (Column column : this.columns) {
             if (column.getKey().getReset() == ColumnReset.ON_ALLOCATE) {
@@ -82,14 +82,14 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
                 resetIndex++;
             }
 
-            if (!column.getKey().isLocal()) {
+            if (column.getKey().getScope() == StateScope.SHARED) {
                 this.sharedColumns[sharedIndex] = column;
                 sharedIndex++;
             }
 
-            if (column.getKey().isRestored()) {
-                this.restoredColumns[restoredIndex] = column;
-                restoredIndex++;
+            if (column.getKey().getScope() != StateScope.LOCAL) {
+                this.stateColumns[stateIndex] = column;
+                stateIndex++;
             }
         }
     }
@@ -214,13 +214,15 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
     }
 
     /**
-     * Mixes every shared column value of one slot into the hash, in registration order; the local columns stay out.
+     * Mixes the column values of one slot into a state hash, in registration order: for the shared state hash ({@link StateScope#SHARED}) those
+     * of the shared columns, for the full state hash ({@link StateScope#MACHINE}) those of the machine columns too. The local columns stay out.
      *
      * @param hash  the hash being computed
      * @param index the slot index
+     * @param scope the latest scope the hash holds, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
      */
-    public void contributeStateHash(@NotNull StateHash hash, int index) {
-        for (Column column : this.sharedColumns) {
+    public void contributeStateHash(@NotNull StateHash hash, int index, @NotNull StateScope scope) {
+        for (Column column : scope == StateScope.SHARED ? this.sharedColumns : this.stateColumns) {
             column.contributeStateHash(hash, index);
         }
     }
@@ -228,15 +230,15 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes every shared column whole, in registration order; the local columns stay out.
+     * Writes every shared and machine column whole, in registration order; the local columns stay out.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.sharedColumns.length);
+        writer.writeInt(this.stateColumns.length);
 
-        for (Column column : this.sharedColumns) {
+        for (Column column : this.stateColumns) {
             column.writeSnapshot(writer);
         }
     }
@@ -244,49 +246,16 @@ public final class ColumnTable implements SnapshotContributor, LocalSnapshotCont
     /**
      * Reads this part of the simulation state back, replacing the current values.
      * <p>
-     * Reads every shared column back, in registration order; the local columns keep theirs.
+     * Reads every shared and machine column back, in registration order; the local columns keep theirs.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds other columns
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.sharedColumns.length);
+        reader.readLength(this.stateColumns.length);
 
-        for (Column column : this.sharedColumns) {
-            column.readSnapshot(reader);
-        }
-    }
-
-    /**
-     * Writes the local values of this part into the local section of a state snapshot.
-     * <p>
-     * Writes every restored local column whole, in registration order; the shared columns and the other local columns stay out.
-     *
-     * @param writer the writer of the snapshot
-     */
-    @Override
-    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeInt(this.restoredColumns.length);
-
-        for (Column column : this.restoredColumns) {
-            column.writeSnapshot(writer);
-        }
-    }
-
-    /**
-     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
-     * <p>
-     * Reads every restored local column back, in registration order; the other local columns keep theirs.
-     *
-     * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or holds other columns
-     */
-    @Override
-    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        reader.readLength(this.restoredColumns.length);
-
-        for (Column column : this.restoredColumns) {
+        for (Column column : this.stateColumns) {
             column.readSnapshot(reader);
         }
     }

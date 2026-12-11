@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -756,14 +757,26 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
 
     /**
-     * Mixes this part of the simulation state into the hash: the capacity, the ends and sizes of the free, used and retired lists, then for
-     * every slot in ascending order its allocation and retired flags, generation, links, entity fields and shared column values; the local
-     * columns ({@link ColumnTable}) and the scratch slot stay out.
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the pool as the full state hash holds it ({@link #contributeStateHash(StateHash, StateScope)} with {@link StateScope#MACHINE}).
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
+        this.contributeStateHash(hash, StateScope.MACHINE);
+    }
+
+    /**
+     * Mixes the pool into a state hash: the capacity, the ends and sizes of the free, used and retired lists, then for every slot in ascending
+     * order its allocation and retired flags, generation, links, entity fields and the column values the hash holds
+     * ({@link ColumnTable#contributeStateHash}); the local columns and the scratch slot stay out.
+     *
+     * @param hash  the hash being computed
+     * @param scope the latest scope the hash holds, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     */
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.capacity);
         hash.mix(this.freeSlots.getFirst());
         hash.mix(this.freeSlots.getLast());
@@ -784,13 +797,13 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
             hash.mix(this.retiredSlots.getNext(index));
 
             this.entities[index - 1].contributeStateHash(hash);
-            this.columns.contributeStateHash(hash, index - 1 + this.indexBase);
+            this.columns.contributeStateHash(hash, index - 1 + this.indexBase, scope);
         }
     }
 
     /**
      * Writes the pool: its capacity, the allocation and retired flags and generations, the free, used and retired slot lists, every entity in
-     * slot order, then the shared columns. The scratch entity is not written; its column entries are written at their defaults.
+     * slot order, then the columns that are not local. The scratch entity is not written; its column entries are written at their defaults.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if the scratch slot is held
@@ -816,10 +829,10 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Reads the pool back, replacing the slot state, every entity and the shared columns; the local columns keep their values. A growable pool
-     * takes the snapshot's capacity: slots above a smaller capacity are dropped, and slots up to a larger one get new entities from the factory.
-     * Then the scratch slot is released with its column entries at their defaults, and after a capacity change the capacity listeners are
-     * notified.
+     * Reads the pool back, replacing the slot state, every entity and the columns that are not local; the local columns keep their values. A
+     * growable pool takes the snapshot's capacity: slots above a smaller capacity are dropped, and slots up to a larger one get new entities from
+     * the factory. Then the scratch slot is released with its column entries at their defaults, and after a capacity change the capacity
+     * listeners are notified.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference

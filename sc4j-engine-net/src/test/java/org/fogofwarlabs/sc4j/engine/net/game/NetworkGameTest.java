@@ -72,6 +72,12 @@ final class NetworkGameTest {
     private static final int TURN_LATENCY_TICKS = LockstepGameScenario.TICKS_PER_TURN * LockstepGameScenario.LATENCY_TURNS;
     private static final int WAITING_ROUNDS = 2;
     private static final int PREDICTING_ROUNDS = 4;
+    private static final int FRAME_MILLIS = 5;
+    private static final int FRAMES_PER_TICK = PACED_TICK_MILLIS / FRAME_MILLIS;
+    private static final int STALL_MILLIS = 300;
+    private static final int SETTLING_TICKS = 100;
+    private static final int SETTLED_TICKS = 200;
+    private static final int IN_STEP_TICKS = 1;
 
     private static final @NotNull Pattern STATISTICS_LINE = Pattern.compile(
             "NetworkGame - NETWORK GAME: Peer (\\d+) at tick (\\d+), confirmed (\\d+), (\\w+) (\\d+), (\\d+) rollbacks, (\\d+) ticks run again, " +
@@ -514,6 +520,25 @@ final class NetworkGameTest {
 
     private static int getTick(@NotNull NetworkGame<InetSocketAddress> game) {
         return Objects.requireNonNull(game.getNetworkSession()).getSimulation().getTick();
+    }
+
+    private static int getHeldTicks(@NotNull NetworkGame<InetSocketAddress> game) {
+        return Objects.requireNonNull(game.getNetworkSession()).getStatistics().getHeldTicks();
+    }
+
+    /**
+     * Runs frames of paced games: before each frame the clock advances by {@value #FRAME_MILLIS} ms and each game runs the ticks due after it.
+     *
+     * @param ticks the paced ticks whose time the frames take
+     */
+    private static void runPacedFrames(@NotNull ManualNetworkClock clock, @NotNull List<@NotNull NetworkGame<InetSocketAddress>> games, int ticks) {
+        for (int frame = 0; frame < ticks * FRAMES_PER_TICK; frame++) {
+            clock.advance(FRAME_MILLIS);
+
+            for (NetworkGame<InetSocketAddress> game : games) {
+                game.runDueTicks(FRAME_MILLIS);
+            }
+        }
     }
 
     /**
@@ -1272,8 +1297,43 @@ final class NetworkGameTest {
             int rounds = PACED_ROUNDS + PREDICTING_ROUNDS + PACED_ROUNDS;
 
             Assertions.assertTrue(statistics.getRollbackCount() > 0 && statistics.getResimulatedTicks() > 0, statistics.toString());
-            Assertions.assertEquals(rounds, guestTicks, "one new tick a round, besides the ticks run again");
-            Assertions.assertEquals(rounds, getTick(guest));
+            Assertions.assertEquals(rounds - statistics.getHeldTicks(), guestTicks, "one new tick a round less the held ones");
+            Assertions.assertEquals(guestTicks, getTick(guest));
+        } finally {
+            closeAll(games);
+        }
+    }
+
+    @Test
+    void machines_that_fell_out_of_step_in_a_stall_hold_until_they_run_in_step_again() throws IOException {
+        ManualNetworkClock clock = new ManualNetworkClock();
+        List<NetworkGame<InetSocketAddress>> games = this.openPacedGames(2, RollbackGameScenario.RULES, clock);
+        NetworkGame<InetSocketAddress> host = games.getFirst();
+        NetworkGame<InetSocketAddress> guest = games.getLast();
+
+        try {
+            runPacedFrames(clock, games, PACED_ROUNDS);
+
+            // The guest stalls: it neither runs nor polls, then takes the stalled time in one update.
+            for (int frame = 0; frame < STALL_MILLIS / FRAME_MILLIS; frame++) {
+                clock.advance(FRAME_MILLIS);
+                host.runDueTicks(FRAME_MILLIS);
+            }
+
+            guest.runDueTicks(STALL_MILLIS);
+            runPacedFrames(clock, games, SETTLING_TICKS);
+
+            int hostHeld = getHeldTicks(host);
+            int guestHeld = getHeldTicks(guest);
+            int hostTick = getTick(host);
+
+            runPacedFrames(clock, games, SETTLED_TICKS);
+
+            Assertions.assertTrue(hostHeld + guestHeld > 0, "the machine ahead after the stall holds ticks");
+            Assertions.assertEquals(hostHeld, getHeldTicks(host), "the host holds no more ticks once both run in step");
+            Assertions.assertEquals(guestHeld, getHeldTicks(guest), "the guest holds no more ticks once both run in step");
+            Assertions.assertEquals(hostTick + SETTLED_TICKS, getTick(host), "one tick per tick duration once both run in step");
+            Assertions.assertTrue(Math.abs(getTick(host) - getTick(guest)) <= IN_STEP_TICKS, getTick(host) + " " + getTick(guest));
         } finally {
             closeAll(games);
         }

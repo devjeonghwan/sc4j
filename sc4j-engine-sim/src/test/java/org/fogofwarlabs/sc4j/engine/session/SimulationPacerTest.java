@@ -188,6 +188,33 @@ final class SimulationPacerTest {
     }
 
     @Test
+    void skip_tick_should_use_the_time_of_the_next_tick_without_running_it() {
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS));
+        SimulationPacer periodic = new SimulationPacer(TickRate.ofTicksPerSecond(SIXTY_TICKS_PER_SECOND));
+
+        pacer.setOwedTimePolicy(OwedTimePolicy.withinLagTicks(LAG_TICKS));
+
+        Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS, () -> false), "a held tick stops the update");
+        Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(LIVE_MILLISECONDS), pacer.getOwedMicroseconds(), "and keeps its time");
+
+        pacer.skipTick();
+
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "the skipped tick used its time");
+        Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS - 1, () -> true), "the next tick runs one tick duration later");
+        Assertions.assertEquals(1, pacer.update(1, () -> true));
+
+        pacer.skipTick();
+
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "a skip drops the owed time at least to none");
+
+        periodic.skipTick();
+
+        Assertions.assertEquals(0, periodic.update(16, () -> true), "the skipped tick took the first share of the period");
+        Assertions.assertEquals(1, periodic.update(1, () -> true));
+        Assertions.assertEquals(17_000 - 16_667, periodic.getOwedMicroseconds(), "the next tick uses the second share of the period");
+    }
+
+    @Test
     void an_untimed_tick_runs_regardless_of_the_time_up_to_its_ticks_per_update_and_drops_the_owed_time() {
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS), LIVE_TICKS_PER_UPDATE);
         SwitchedUntimedTicks untimed = new SwitchedUntimedTicks(UNTIMED_TICKS_PER_UPDATE);

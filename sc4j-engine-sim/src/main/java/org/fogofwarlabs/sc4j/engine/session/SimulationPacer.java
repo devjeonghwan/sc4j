@@ -20,7 +20,8 @@ import java.util.function.BooleanSupplier;
  * follows a game clock ({@link #setGameClock}) takes the clock's tick rate at the start of every update and after every tick; otherwise the
  * client sets the tick rate ({@link #setTickRate}). A game whose next tick may take no time says so through its {@link UntimedTicks}
  * ({@link #setUntimedTicks}): an update whose next tick is untimed runs a fixed number of ticks regardless of the time. An unpaced pacer
- * ({@link #setUnpaced}) runs ticks regardless of the time, still bound by the most ticks per update. {@link #increaseSpeed} and {@link #decreaseSpeed} step through the speed steps ({@link #setSpeedSteps}).
+ * ({@link #setUnpaced}) runs ticks regardless of the time, still bound by the most ticks per update. A tick the game holds back uses its time
+ * without running ({@link #skipTick}). {@link #increaseSpeed} and {@link #decreaseSpeed} step through the speed steps ({@link #setSpeedSteps}).
  * <p>
  * The pacer is not thread-safe.
  */
@@ -422,6 +423,16 @@ public final class SimulationPacer {
         }
 
         return ran;
+    }
+
+    /**
+     * Uses the time of the next tick without running it, as a tick that ran would: the owed time drops by the next tick's time, at least to
+     * none, and the tick after it takes the next share of the tick rate's period. A game that holds a tick back to let the other participants
+     * catch up runs its later ticks one tick duration later.
+     */
+    public void skipTick() {
+        this.owedMicroseconds = Math.max(0L, this.owedMicroseconds - this.getTickMicroseconds());
+        this.periodTick       = (this.periodTick + 1) % this.tickRate.getPeriodTicks();
     }
 
     /**

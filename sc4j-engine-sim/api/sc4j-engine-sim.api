@@ -5111,6 +5111,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public void setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public void setUnpaced(boolean);
   public void setUntimedTicks(org.fogofwarlabs.sc4j.engine.session.UntimedTicks);
+  public void skipTick();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog implements java.lang.AutoCloseable {

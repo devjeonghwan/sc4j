@@ -55,7 +55,8 @@ import java.util.function.BooleanSupplier;
  * <p>
  * From then on a tick ({@link #runTick()}) first carries out the network's, the source's, the transport's and the messages' work. A client
  * runs the ticks at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer
- * follows the tick rate the game supplies and runs only new ticks; a headless task may run them unpaced by {@link #runTick()}.
+ * follows the tick rate the game supplies and runs only new ticks, and a tick the session holds back uses its time; a headless task may run them
+ * unpaced by {@link #runTick()}.
  * A participant the session dropped is removed from the messages; one that left departs from them by its own leave, after
  * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave(DepartureReason)})
  * hands this machine's departure and its reason to the session, or to the transport before the game exists, and to the messages; the game
@@ -502,9 +503,11 @@ public final class NetworkGame<A> implements Closeable {
     /**
      * Runs the new ticks due after some elapsed time through the pacer ({@link #getPacer()}): first carries out the network's, the source's and
      * the transport's work, then the pacer runs the ticks its tick rate allows, each through the caller's tick. A tick that cannot run, such as
-     * one whose turns are missing, stops the update and keeps its time as the pacer's {@link OwedTimePolicy} says. The ticks a rollback runs
-     * again run within a new tick or {@link #update()} and are not paced. Before the game is created and after this machine left, the call runs
-     * no tick.
+     * one whose turns are missing, stops the update and keeps its time as the pacer's {@link OwedTimePolicy} says. A tick the session held
+     * because this machine runs ahead of the others ({@link SessionStatistics#getHeldTicks()}) also stops the update but uses its time
+     * ({@link SimulationPacer#skipTick()}), so the later ticks run one tick duration later and the machines come back in step. The ticks a
+     * rollback runs again run within a new tick or {@link #update()} and are not paced. Before the game is created and after this machine left,
+     * the call runs no tick.
      *
      * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
      * @param tick                runs one new tick of this game by {@link #runTick()} with the caller's work around it: {@code true} if it ran, {@code false} if it could not run and the update stops
@@ -513,14 +516,22 @@ public final class NetworkGame<A> implements Closeable {
      */
     public int runDueTicks(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
         SimulationPacer current = this.pacer;
+        NetworkSession currentSession = this.networkSession;
 
         this.pollUnchecked();
 
-        if (current == null || this.left) {
+        if (current == null || currentSession == null || this.left) {
             return 0;
         }
 
-        return current.update(elapsedMilliseconds, tick);
+        int heldTicks = currentSession.getStatistics().getHeldTicks();
+        int ran = current.update(elapsedMilliseconds, tick);
+
+        for (int held = currentSession.getStatistics().getHeldTicks() - heldTicks; held > 0; held--) {
+            current.skipTick();
+        }
+
+        return ran;
     }
 
     /**

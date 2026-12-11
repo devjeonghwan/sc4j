@@ -109,6 +109,24 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
+     * @return the number of columns, one per stored property
+     */
+    public final int getColumnCount() {
+        return this.columns.length;
+    }
+
+    /**
+     * Returns the stored property of a column.
+     *
+     * @param column the column index, the position of the property among the stored properties in registration order
+     * @return the property
+     * @throws IndexOutOfBoundsException if the column index is outside the columns
+     */
+    public final @NotNull TypeProperty<?> getColumnProperty(int column) {
+        return this.properties[column];
+    }
+
+    /**
      * Returns the index of a type of the kind in the content definition, the row of its values in a type table. Allocates nothing.
      *
      * @param type the type
@@ -288,6 +306,22 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         }
 
         hash.mixLong(this.digest.getValue());
+    }
+
+    /**
+     * Mixes every value of one column into the hash, in index order, as the digest of the table does. The digest stays unchanged. Allocates
+     * nothing.
+     *
+     * @param hash   the hash being computed
+     * @param column the column index ({@link #getColumnProperty})
+     * @throws IndexOutOfBoundsException if the column index is outside the columns
+     */
+    public final void contributeColumnStateHash(@NotNull StateHash hash, int column) {
+        Column values = this.columns[column];
+
+        for (int index = 0; index < values.getLength(); index++) {
+            values.contributeStateHash(hash, index);
+        }
     }
 
     /**

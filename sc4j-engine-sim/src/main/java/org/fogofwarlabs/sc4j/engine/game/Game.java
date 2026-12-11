@@ -6,6 +6,8 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.table.PropertyTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
@@ -85,6 +87,8 @@ public final class Game implements SnapshotSubject {
     private static final @NotNull String RELATIONS_HASH_PART = "relations";
     private static final @NotNull String OUTCOME_HASH_PART = "outcome";
     private static final @NotNull String TERRAIN_HASH_PART = "terrain";
+    private static final @NotNull String CONTENT_HASH_PART_PREFIX = "content ";
+    private static final @NotNull String CONTENT_PLAYER_HASH_PART_PREFIX = "content player ";
     private static final @NotNull String POOL_HASH_PART_PREFIX = "pool ";
     private static final @NotNull String SYSTEM_HASH_PART_PREFIX = "system ";
 
@@ -1052,18 +1056,30 @@ public final class Game implements SnapshotSubject {
     /**
      * Computes the shared state hash with the hash of each of its parts, in the order of the shared state hash: {@code clock}, {@code random},
      * {@code content}, {@code relations}, {@code outcome} and {@code terrain} (for a game with terrain), then {@code pool <kind name>} for each
-     * {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. Changes no state.
+     * {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. After {@code content} come its tables and their
+     * columns, each hashed alone: {@code content <kind name>} for the type table of each content kind, then {@code content player <kind name>}
+     * for each player table, each table followed by {@code <table name> <property name>} for each of its columns. Changes no state.
      *
      * @return the created breakdown of the current state
      */
     public @NotNull StateHashBreakdown computeSharedStateHashBreakdown() {
-        int limit = FIXED_HASH_PART_COUNT + this.allocators.length + this.sharedContributors.length;
+        List<ContentKind<?>> contentKinds = this.content.getDefinition().getKinds();
+        int limit = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.sharedContributors.length;
         List<String> names = new ArrayList<>(limit);
         long[] values = new long[limit];
 
         this.addStateHashPart(names, values, CLOCK_HASH_PART, this.clock);
         this.addStateHashPart(names, values, RANDOM_HASH_PART, this.random);
         this.addStateHashPart(names, values, CONTENT_HASH_PART, this.content);
+
+        for (ContentKind<?> kind : contentKinds) {
+            this.addContentHashParts(names, values, CONTENT_HASH_PART_PREFIX + kind.getName(), this.content.getTable(kind));
+        }
+
+        for (ContentKind<?> kind : contentKinds) {
+            this.addContentHashParts(names, values, CONTENT_PLAYER_HASH_PART_PREFIX + kind.getName(), this.content.getPlayerTable(kind));
+        }
+
         this.addStateHashPart(names, values, RELATIONS_HASH_PART, this.relations);
         this.addStateHashPart(names, values, OUTCOME_HASH_PART, this.outcome);
 
@@ -1086,6 +1102,35 @@ public final class Game implements SnapshotSubject {
         }
 
         return new StateHashBreakdown(this.computeSharedStateHash(), names, Arrays.copyOf(values, names.size()));
+    }
+
+    /**
+     * Counts the content parts of the shared state hash breakdown: each type and player table of the kinds, and each column of those tables.
+     */
+    private int countContentHashParts(@NotNull List<@NotNull ContentKind<?>> kinds) {
+        int count = 0;
+
+        for (ContentKind<?> kind : kinds) {
+            count += 2 + this.content.getTable(kind).getColumnCount() + this.content.getPlayerTable(kind).getColumnCount();
+        }
+
+        return count;
+    }
+
+    /**
+     * Appends one content table to a breakdown under construction: the table, then each of its columns, named after the table and the
+     * property of the column.
+     */
+    private void addContentHashParts(@NotNull List<@NotNull String> names, long @NotNull [] values,
+                                     @NotNull String name, @NotNull PropertyTable<?> table) {
+        this.addStateHashPart(names, values, name, table);
+
+        for (int index = 0; index < table.getColumnCount(); index++) {
+            int column = index;
+
+            this.addStateHashPart(names, values, name + " " + table.getColumnProperty(column).getName(),
+                                  hash -> table.contributeColumnStateHash(hash, column));
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.ColumnMarker;
@@ -392,7 +393,8 @@ final class GameTest {
 
         Assertions.assertEquals(hash, breakdown.getStateHash());
         Assertions.assertEquals(hash, game.computeSharedStateHash(), "the breakdown changes no state");
-        Assertions.assertEquals(List.of("clock", "random", "content", "relations", "outcome"), breakdown.getNames().subList(0, 5));
+        Assertions.assertEquals(List.of("clock", "random", "content"), breakdown.getNames().subList(0, 3));
+        Assertions.assertTrue(breakdown.getNames().containsAll(List.of("relations", "outcome")));
         Assertions.assertEquals(List.of(), findDifferentParts(breakdown, other.computeSharedStateHashBreakdown()));
 
         game.getSystem(COUNTING).count = LOCAL_COUNT;
@@ -405,6 +407,21 @@ final class GameTest {
 
         Assertions.assertEquals(List.of("pool markers"), findDifferentParts(game.computeSharedStateHashBreakdown(),
                                                                             other.computeSharedStateHashBreakdown()));
+    }
+
+    @Test
+    void compute_shared_state_hash_breakdown_should_name_the_content_table_and_column_that_differ() {
+        Game game = createGame(SEED);
+        Game other = createGame(SEED);
+
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, new Player(1), UNIT_TYPES[1], false);
+
+        StateHashBreakdown breakdown = game.computeSharedStateHashBreakdown();
+
+        Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
+        Assertions.assertTrue(breakdown.getNames().contains("content units"));
+        Assertions.assertEquals(List.of("content", "content player units", "content player units available"),
+                                findDifferentParts(breakdown, other.computeSharedStateHashBreakdown()));
     }
 
     @Test

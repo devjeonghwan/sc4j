@@ -32,6 +32,8 @@ import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.engine.terrain.*;
@@ -1062,7 +1064,8 @@ public final class Game implements SnapshotSubject {
      * {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. After {@code content} come its tables and their
      * shared columns, each hashed alone as the shared state hash holds it: {@code content <kind name>} for the type table of each content kind,
      * then {@code content player <kind name>} for each player table, each table followed by {@code <table name> <property name>} for each of its
-     * {@link StateScope#SHARED} columns. Changes no state.
+     * {@link StateScope#SHARED} columns. A system that names the parts of its hash ({@link StateHashPartContributor}) is followed by those
+     * parts, each named {@code system <key name> <part name>}. Changes no state.
      *
      * @return the created breakdown of the current state
      */
@@ -1081,44 +1084,49 @@ public final class Game implements SnapshotSubject {
     @ApiStatus.Internal
     public @NotNull StateHashBreakdown computeSharedStateHashBreakdown(long sharedStateHash) {
         List<ContentKind<?>> contentKinds = this.content.getDefinition().getKinds();
-        int limit = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.sharedContributors.length;
-        List<String> names = new ArrayList<>(limit);
-        long[] values = new long[limit];
+        int capacity = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.sharedContributors.length;
+        StateHashParts parts = new StateHashParts(capacity);
 
-        this.addStateHashPart(names, values, CLOCK_HASH_PART, this.clock);
-        this.addStateHashPart(names, values, RANDOM_HASH_PART, this.random);
-        this.addStateHashPart(names, values, CONTENT_HASH_PART, hash -> this.content.contributeStateHash(hash, StateScope.SHARED));
+        parts.add(CLOCK_HASH_PART, this.clock);
+        parts.add(RANDOM_HASH_PART, this.random);
+        parts.add(CONTENT_HASH_PART, hash -> this.content.contributeStateHash(hash, StateScope.SHARED));
 
         for (ContentKind<?> kind : contentKinds) {
-            this.addContentHashParts(names, values, CONTENT_HASH_PART_PREFIX + kind.getName(), this.content.getTable(kind));
+            this.addContentHashParts(parts, CONTENT_HASH_PART_PREFIX + kind.getName(), this.content.getTable(kind));
         }
 
         for (ContentKind<?> kind : contentKinds) {
-            this.addContentHashParts(names, values, CONTENT_PLAYER_HASH_PART_PREFIX + kind.getName(), this.content.getPlayerTable(kind));
+            this.addContentHashParts(parts, CONTENT_PLAYER_HASH_PART_PREFIX + kind.getName(), this.content.getPlayerTable(kind));
         }
 
-        this.addStateHashPart(names, values, RELATIONS_HASH_PART, this.relations);
-        this.addStateHashPart(names, values, OUTCOME_HASH_PART, this.outcome);
+        parts.add(RELATIONS_HASH_PART, this.relations);
+        parts.add(OUTCOME_HASH_PART, this.outcome);
 
         if (this.terrain != null) {
-            this.addStateHashPart(names, values, TERRAIN_HASH_PART, this.terrain);
+            parts.add(TERRAIN_HASH_PART, this.terrain);
         }
 
         for (int index = 0; index < this.allocators.length; index++) {
             if (this.poolScopes[index] == StateScope.SHARED) {
                 EntityAllocator<?> allocator = this.allocators[index];
 
-                this.addStateHashPart(names, values, POOL_HASH_PART_PREFIX + this.kinds[index].getName(),
-                                      hash -> allocator.getPool().contributeStateHash(hash, StateScope.SHARED));
+                parts.add(POOL_HASH_PART_PREFIX + this.kinds[index].getName(),
+                          hash -> allocator.getPool().contributeStateHash(hash, StateScope.SHARED));
             }
         }
 
         for (int index = 0; index < this.sharedContributors.length; index++) {
-            this.addStateHashPart(names, values, SYSTEM_HASH_PART_PREFIX + this.sharedContributorKeys[index].getName(),
-                                  this.sharedContributors[index]);
+            StateHashContributor contributor = this.sharedContributors[index];
+            String name = SYSTEM_HASH_PART_PREFIX + this.sharedContributorKeys[index].getName();
+
+            parts.add(name, contributor);
+
+            if (contributor instanceof StateHashPartContributor partContributor) {
+                parts.addParts(name, partContributor);
+            }
         }
 
-        return new StateHashBreakdown(sharedStateHash, names, Arrays.copyOf(values, names.size()));
+        return parts.createBreakdown(sharedStateHash);
     }
 
     /**
@@ -1139,9 +1147,8 @@ public final class Game implements SnapshotSubject {
      * Appends one content table to a breakdown under construction: the table as the shared state hash holds it, then each of its shared
      * columns, named after the table and the property of the column.
      */
-    private void addContentHashParts(@NotNull List<@NotNull String> names, long @NotNull [] values,
-                                     @NotNull String name, @NotNull PropertyTable<?> table) {
-        this.addStateHashPart(names, values, name, hash -> table.contributeStateHash(hash, StateScope.SHARED));
+    private void addContentHashParts(@NotNull StateHashParts parts, @NotNull String name, @NotNull PropertyTable<?> table) {
+        parts.add(name, hash -> table.contributeStateHash(hash, StateScope.SHARED));
 
         for (int index = 0; index < table.getColumnCount(); index++) {
             int column = index;
@@ -1150,22 +1157,8 @@ public final class Game implements SnapshotSubject {
                 continue;
             }
 
-            this.addStateHashPart(names, values, name + " " + table.getColumnProperty(column).getName(),
-                                  hash -> table.contributeColumnStateHash(hash, column));
+            parts.add(name + " " + table.getColumnProperty(column).getName(), hash -> table.contributeColumnStateHash(hash, column));
         }
-    }
-
-    /**
-     * Hashes one part of the state alone and appends its name and hash to a breakdown under construction.
-     */
-    private void addStateHashPart(@NotNull List<@NotNull String> names, long @NotNull [] values,
-                                  @NotNull String name, @NotNull StateHashContributor contributor) {
-        StateHash hash = this.stateHash.reset();
-
-        contributor.contributeStateHash(hash);
-
-        values[names.size()] = hash.getValue();
-        names.add(name);
     }
 
     /**

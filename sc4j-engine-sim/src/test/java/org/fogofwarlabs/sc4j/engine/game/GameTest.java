@@ -24,6 +24,8 @@ import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
@@ -54,6 +56,7 @@ final class GameTest {
     private static final @NotNull ColumnKey<IntColumn> LIVES = ColumnKey.ofInt("lives", 0, ColumnReset.KEEP);
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
     private static final @NotNull SystemKey<CountingSystem> COUNTING = SystemKey.of("counting", CountingSystem.class);
+    private static final @NotNull SystemKey<PairSystem> PAIR = SystemKey.of("pair", PairSystem.class);
     private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("plain", GameSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> FIRST_CLOSING = SystemKey.of("first closing", ClosingSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> SECOND_CLOSING = SystemKey.of("second closing", ClosingSystem.class);
@@ -205,6 +208,35 @@ final class GameTest {
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             this.count = reader.readInt();
+        }
+    }
+
+    /**
+     * Holds two values and names each as a part of its hash.
+     */
+    private static final class PairSystem implements GameSystem, StateHashPartContributor {
+        private int first;
+        private int second;
+
+        private PairSystem() {
+            this.first  = 0;
+            this.second = 0;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash) {
+            hash.mix(this.first);
+            hash.mix(this.second);
+        }
+
+        @Override
+        public void contributeStateHashParts(@NotNull StateHashParts parts) {
+            parts.add("first", hash -> hash.mix(this.first));
+            parts.add("second", hash -> hash.mix(this.second));
         }
     }
 
@@ -422,6 +454,22 @@ final class GameTest {
         Assertions.assertTrue(breakdown.getNames().contains("content units"));
         Assertions.assertEquals(List.of("content", "content player units", "content player units available"),
                                 findDifferentParts(breakdown, other.computeSharedStateHashBreakdown()));
+    }
+
+    @Test
+    void compute_shared_state_hash_breakdown_should_name_the_system_part_that_differs() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(PAIR, context -> new PairSystem()).build();
+        Game game = Game.create(definition, createSetup(SEED));
+        Game other = Game.create(definition, createSetup(SEED));
+
+        game.getSystem(PAIR).second = LOCAL_COUNT;
+
+        StateHashBreakdown breakdown = game.computeSharedStateHashBreakdown();
+        List<String> names = breakdown.getNames();
+
+        Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
+        Assertions.assertEquals(List.of("system pair", "system pair first", "system pair second"), names.subList(names.size() - 3, names.size()));
+        Assertions.assertEquals(List.of("system pair", "system pair second"), findDifferentParts(breakdown, other.computeSharedStateHashBreakdown()));
     }
 
     @Test

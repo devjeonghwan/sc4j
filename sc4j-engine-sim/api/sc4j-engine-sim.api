@@ -5409,6 +5409,18 @@ public interface org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
   public abstract void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor extends org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
+  public abstract void contributeStateHashParts(org.fogofwarlabs.sc4j.engine.state.StateHashParts);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.state.StateHashParts {
+  public int getCount();
+  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown createBreakdown(long);
+  public org.fogofwarlabs.sc4j.engine.state.StateHashParts(int);
+  public void add(java.lang.String, org.fogofwarlabs.sc4j.engine.state.StateHashContributor);
+  public void addParts(java.lang.String, org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.state.StateScope extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.state.StateScope> {
   public static final org.fogofwarlabs.sc4j.engine.state.StateScope LOCAL;
   public static final org.fogofwarlabs.sc4j.engine.state.StateScope MACHINE;

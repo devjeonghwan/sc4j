@@ -37,7 +37,8 @@ import java.util.function.LongSupplier;
  * as departures. A game that cannot snapshot ({@link Game#canSnapshot()}) runs in {@link InputMode#DELAY} only.
  * <p>
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
- * ({@link Timeline#setRewindDepth}). If the rules allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture
+ * ({@link Timeline#setRewindDepth}). Unless the interval is fixed ({@link #setSnapshotInterval}), the session chooses it from the measured
+ * costs ({@link AdaptiveSnapshotInterval}) as its new ticks run, starting at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}. If the rules allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture
  * after a few ticks without one ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run
  * confirmed; the samples take at most a small share of the tick time ({@link Timeline#setCaptureSamplePercent}). It restores the game's
  * start state a few times ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of a restore compiled. A rollback
@@ -49,6 +50,12 @@ import java.util.function.LongSupplier;
  * and a tick listener writes nothing the snapshot or the state hash covers.
  */
 public final class RollbackSession implements NetworkSession {
+    /**
+     * The snapshot interval argument of {@link #setSnapshotInterval} that lets the session choose the interval
+     * ({@link AdaptiveSnapshotInterval}).
+     */
+    public static final int ADAPTIVE_SNAPSHOT_INTERVAL = 0;
+
     /**
      * The input slots kept beyond the ticks a rollback runs again.
      */
@@ -143,6 +150,9 @@ public final class RollbackSession implements NetworkSession {
 
     private int resimulationBudget;
 
+    private final @NotNull AdaptiveSnapshotInterval adaptiveInterval;
+    private boolean intervalAdaptive;
+
     private @Nullable TickInputSlot recordingSlot;
     private int preparedTick;
     private int finalized;
@@ -178,8 +188,8 @@ public final class RollbackSession implements NetworkSession {
     /**
      * Creates a {@link RollbackSession} instance over this machine's simulation before its first regular tick. The simulation was created
      * without inputs ({@link Simulation#Simulation(Game)}) and may have run the game's setup ticks; its tick listeners and recorder stay. The
-     * session runs every tick with its inputs wrapped once by the wrapper ({@link SessionInputsWrapper#wrap}), with the snapshot interval
-     * {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}.
+     * session runs every tick with its inputs wrapped once by the wrapper ({@link SessionInputsWrapper#wrap}), with a chosen snapshot interval
+     * that starts at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} ({@link AdaptiveSnapshotInterval}).
      *
      * @param simulation        the simulation of this machine's game, created without inputs
      * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs
@@ -247,6 +257,9 @@ public final class RollbackSession implements NetworkSession {
         this.snapshotHashShared = !game.hasMachineState();
 
         this.resimulationBudget = rollbackTicks;
+
+        this.adaptiveInterval = new AdaptiveSnapshotInterval();
+        this.intervalAdaptive = true;
 
         this.recordingSlot = null;
         this.preparedTick  = NOT_PREPARED;
@@ -365,7 +378,7 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Sets the most ticks the session runs again in one call of {@link #runTick} or {@link #update}; a longer rollback continues at the next
-     * calls. {@link #setSnapshotInterval} replaces the budget.
+     * calls. A change of the snapshot interval replaces the budget.
      *
      * @param resimulationBudget the ticks, at least {@code 1}
      * @throws IllegalArgumentException if the budget is below {@code 1}
@@ -386,19 +399,38 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Sets the ticks between two snapshots of the session's timeline from the next capture on ({@link Timeline#setSnapshotInterval}). It sets
-     * the re-simulation budget to the rules' rollback depth plus the interval less one. The held snapshots and the kept inputs stay.
+     * @return {@code true} if the session chooses its snapshot interval ({@link AdaptiveSnapshotInterval}), {@code false} if the interval is fixed
+     */
+    public boolean isSnapshotIntervalAdaptive() {
+        return this.intervalAdaptive;
+    }
+
+    /**
+     * @return the chooser of the snapshot interval while the interval is not fixed
+     */
+    public @NotNull AdaptiveSnapshotInterval getAdaptiveSnapshotInterval() {
+        return this.adaptiveInterval;
+    }
+
+    /**
+     * Fixes the ticks between two snapshots of the session's timeline from the next capture on ({@link Timeline#setSnapshotInterval}), or lets
+     * the session choose them from the current interval on ({@link #ADAPTIVE_SNAPSHOT_INTERVAL}). A change of the interval sets the
+     * re-simulation budget to the rules' rollback depth plus the interval less one. The held snapshots and the kept inputs stay.
      *
-     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}
-     * @throws IllegalArgumentException if the interval is below {@code 1}
+     * @param snapshotInterval the ticks between two snapshots, at least {@code 1}, or {@link #ADAPTIVE_SNAPSHOT_INTERVAL}
+     * @throws IllegalArgumentException if the interval is below {@code 1} and not {@link #ADAPTIVE_SNAPSHOT_INTERVAL}
      */
     public void setSnapshotInterval(int snapshotInterval) {
+        if (snapshotInterval == ADAPTIVE_SNAPSHOT_INTERVAL) {
+            this.intervalAdaptive = true;
+
+            return;
+        }
+
         this.timeline.setSnapshotInterval(snapshotInterval);
+        this.applySnapshotInterval(snapshotInterval);
 
-        int rollbackTicks = computeRollbackTicks(this.rules, snapshotInterval);
-
-        this.history.ensureCapacity(rollbackTicks + SLOT_MARGIN);
-        this.resimulationBudget = rollbackTicks;
+        this.intervalAdaptive = false;
     }
 
     /**
@@ -471,6 +503,7 @@ public final class RollbackSession implements NetworkSession {
             this.history.requireSlot(tick, tick, this.finalized);
             this.timeline.advance(this.inputs);
             this.stamper.release(this.timeline.getPresentTick());
+            this.adaptSnapshotInterval();
 
             return true;
         }
@@ -547,6 +580,41 @@ public final class RollbackSession implements NetworkSession {
                     this.roster.getLocal().getPeer(), this.timeline.getTick(), costs.getCaptureNanos(), costs.getCaptureCount(),
                     costs.getCaptureBytes(), costs.getRestoreNanos(), this.timeline.getRestoreCount(), costs.getSimulationNanos(),
                     costs.getSimulationCount(), parts.subList(0, Math.min(parts.size(), LOGGED_PART_COSTS)));
+    }
+
+    /**
+     * Lets the chooser of an adaptive snapshot interval take the timeline's measurements and applies a changed interval.
+     */
+    private void adaptSnapshotInterval() {
+        if (!this.intervalAdaptive) {
+            return;
+        }
+
+        int current = this.timeline.getSnapshotInterval();
+        int chosen = this.adaptiveInterval.choose(this.timeline, this.clock.getTickRate());
+
+        if (chosen == current) {
+            return;
+        }
+
+        TimelineCosts costs = this.timeline.getCosts();
+
+        LOGGER.info("ROLLBACK: snapshot interval {0} instead of {1} at tick {2}; capture {3} ns, simulation {4} ns, {5} restores so far.",
+                    chosen, current, this.timeline.getPresentTick(), costs.getCaptureNanos(), costs.getSimulationNanos(),
+                    this.timeline.getRestoreCount());
+
+        this.timeline.setSnapshotInterval(chosen);
+        this.applySnapshotInterval(chosen);
+    }
+
+    /**
+     * Sets the input slots and the re-simulation budget for a snapshot interval: the rules' rollback depth plus the interval less one.
+     */
+    private void applySnapshotInterval(int snapshotInterval) {
+        int rollbackTicks = computeRollbackTicks(this.rules, snapshotInterval);
+
+        this.history.ensureCapacity(rollbackTicks + SLOT_MARGIN);
+        this.resimulationBudget = rollbackTicks;
     }
 
     /**

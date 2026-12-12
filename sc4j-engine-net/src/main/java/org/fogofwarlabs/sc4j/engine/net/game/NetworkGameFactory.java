@@ -25,7 +25,6 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.session.StateHashHistory;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
-import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
@@ -203,10 +202,11 @@ public interface NetworkGameFactory<A> {
      * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine ({@link RollbackSession#setSnapshotInterval});
      * each machine chooses its own, and a turn-based session takes none.
      *
-     * @return the snapshot interval, at least {@code 1}, by default {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}
+     * @return the fixed snapshot interval, at least {@code 1}, or by default {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL} for an interval
+     *         the session chooses from the measured costs
      */
     default int getSnapshotInterval() {
-        return Timeline.DEFAULT_SNAPSHOT_INTERVAL;
+        return RollbackSession.ADAPTIVE_SNAPSHOT_INTERVAL;
     }
 
     /**

@@ -216,6 +216,7 @@ public final class Timeline {
 
     private @Nullable TickInputs running;
 
+    private int snapshotCaptureCount;
     private int restoreCount;
     private int resimulatedTicks;
 
@@ -286,8 +287,9 @@ public final class Timeline {
 
         this.running = null;
 
-        this.restoreCount     = 0;
-        this.resimulatedTicks = 0;
+        this.snapshotCaptureCount = 0;
+        this.restoreCount         = 0;
+        this.resimulatedTicks     = 0;
     }
 
     /**
@@ -479,6 +481,13 @@ public final class Timeline {
      */
     public int getSnapshotCount() {
         return this.snapshotCount;
+    }
+
+    /**
+     * @return the captures of the snapshots the timeline keeps so far, without the capture samples ({@link #setCaptureSampleTicks})
+     */
+    public int getSnapshotCaptureCount() {
+        return this.snapshotCaptureCount;
     }
 
     /**
@@ -849,6 +858,7 @@ public final class Timeline {
 
         this.snapshotTicks[slot] = tick;
         this.snapshotCount++;
+        this.snapshotCaptureCount++;
         this.costs.addSnapshotBytes(snapshot.getSize());
 
         if (this.costs.getCaptureCount() % PART_COST_LOG_CAPTURES == 0 && LOGGER.isEnabled(LogLevel.DEBUG)) {

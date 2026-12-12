@@ -32,8 +32,9 @@ import java.util.concurrent.TimeUnit;
  *     the budget ({@link #setBudgetPercent});</li>
  *     <li>the rollback frame: one tick's run and the work of one rollback, against the frame limit ({@link #setFramePercent}).</li>
  * </ul>
- * The work of one rollback is a restore and the re-simulation of the predicted ticks plus the snapshot interval less one tick, each re-simulated
- * tick with its share of a capture. The rollbacks per tick are the restores of the timeline ({@link TimelineCosts#getRestoreCount()}) per tick
+ * The work of one rollback is a restore and the re-simulation of the predicted ticks plus half the snapshot interval less one tick, the expected
+ * ticks between the snapshot a rollback restores and its dirty tick, each re-simulated tick with its share of a capture. The rollback frame
+ * counts the whole interval less one tick, the most such ticks. The rollbacks per tick are the restores of the timeline ({@link TimelineCosts#getRestoreCount()}) per tick
  * since the previous choice in rollback mode; in delay mode, which restores nothing, the rate of the last such span stays. The restore time is
  * the measured average ({@link TimelineCosts#getRestoreNanos()}) once the warm-up restores were measured since the game started, before that
  * the estimate from the captures ({@link TimelineCosts#estimateRestoreNanos()}).
@@ -465,9 +466,10 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         long restore = restoreMeasured ? costs.getRestoreNanos() : costs.estimateRestoreNanos();
         int interval = costs.getSnapshotInterval();
         long tickWork = simulation + capture / interval;
-        long rollback = restore + (predictedTicks + interval - 1L) * tickWork;
+        long predictedWork = restore + predictedTicks * tickWork;
+        long rollback = predictedWork + (interval - 1L) * tickWork / 2L;
         long work = capture / interval + (this.rateTicks == 0L ? 0L : rollback * this.rateRestores / this.rateTicks);
-        long frame = tickWork + rollback;
+        long frame = tickWork + predictedWork + (interval - 1L) * tickWork;
 
         long tickNanos = context.getTickRate().toNanoseconds(1L);
         long budget = tickNanos * this.budgetPercent / PERCENT;

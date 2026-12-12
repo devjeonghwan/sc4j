@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatistics;
 import org.fogofwarlabs.sc4j.engine.simulation.*;
@@ -384,6 +385,33 @@ final class RollbackSessionTest {
         Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, changing.getSnapshotInterval());
         Assertions.assertEquals(RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS, changing.getResimulationBudget());
         this.assertSameReplays(recorders);
+    }
+
+    @Test
+    void the_snapshot_interval_is_adaptive_until_the_game_fixes_it() throws IOException {
+        LockstepGameScenario lockstep = this.scenario.getLockstep();
+        Game game = lockstep.createGame(lockstep.createSetup(LockstepGameScenario.SEED));
+        LockstepPeer peer = new LockstepPeer(0);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(peer));
+        SessionRoster roster = SessionRoster.of(List.of(peer), List.of(lockstep.getScoutPlayer(game)), peer);
+        RollbackSession session = new RollbackSession(game, network.getTransport(peer), lockstep.getCommands(), roster, RollbackGameScenario.RULES,
+                                                      RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.ROLLBACK),
+                                                      InputPrediction.NO_COMMANDS, null, null);
+
+        Assertions.assertTrue(session.isSnapshotIntervalAdaptive());
+        Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, session.getSnapshotInterval());
+
+        session.setSnapshotInterval(SNAPSHOT_INTERVAL);
+
+        Assertions.assertFalse(session.isSnapshotIntervalAdaptive());
+        Assertions.assertEquals(SNAPSHOT_INTERVAL, session.getSnapshotInterval());
+        Assertions.assertEquals(RollbackGameScenario.MAXIMUM_ROLLBACK_TICKS + SNAPSHOT_INTERVAL - 1, session.getResimulationBudget());
+
+        session.setSnapshotInterval(RollbackSession.ADAPTIVE_SNAPSHOT_INTERVAL);
+
+        Assertions.assertTrue(session.isSnapshotIntervalAdaptive());
+        Assertions.assertEquals(SNAPSHOT_INTERVAL, session.getSnapshotInterval(), "the chosen interval starts at the current one");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> session.setSnapshotInterval(-1));
     }
 
     @Test

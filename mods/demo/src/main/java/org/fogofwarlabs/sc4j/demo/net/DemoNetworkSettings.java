@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
+import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
@@ -92,13 +92,13 @@ public final class DemoNetworkSettings {
     private final int snapshotInterval;
 
     /**
-     * Creates a {@link DemoNetworkSettings} instance of a plain game link with a snapshot before every tick of a tick-stamped game that runs
-     * before it is confirmed.
+     * Creates a {@link DemoNetworkSettings} instance of a plain game link with the snapshot interval of a tick-stamped game chosen by its
+     * session ({@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL}).
      *
      * @param hostPort the UDP port of a hosted room's network, where the room queries and the joiners go; {@link #ANY_PORT} for any free port
      */
     public DemoNetworkSettings(int hostPort) {
-        this(hostPort, LinkConditions.NONE, TransportTimeouts.DEFAULTS, Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+        this(hostPort, LinkConditions.NONE, TransportTimeouts.DEFAULTS, RollbackSession.ADAPTIVE_SNAPSHOT_INTERVAL);
     }
 
     private DemoNetworkSettings(int hostPort, @NotNull LinkConditions linkConditions, @NotNull TransportTimeouts timeouts, int snapshotInterval) {
@@ -140,7 +140,8 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * @return the ticks between two snapshots of this machine's tick-stamped games, {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL} unless set
+     * @return the fixed ticks between two snapshots of this machine's tick-stamped games, or {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL}
+     *         unless set
      */
     public int getSnapshotInterval() {
         return this.snapshotInterval;

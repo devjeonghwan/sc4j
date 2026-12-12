@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.engine.terrain.*;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -1066,6 +1067,19 @@ public final class Game implements SnapshotSubject {
      * @return the created breakdown of the current state
      */
     public @NotNull StateHashBreakdown computeSharedStateHashBreakdown() {
+        return this.computeSharedStateHashBreakdown(this.computeSharedStateHash());
+    }
+
+    /**
+     * Computes the hash of each part of the shared state hash as {@link #computeSharedStateHashBreakdown()} does, with the shared state hash of
+     * the current state taken already, such as the hash a prepared tick keeps
+     * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()}). Changes no state.
+     *
+     * @param sharedStateHash the shared state hash of the current state ({@link #computeSharedStateHash()})
+     * @return the created breakdown of the current state
+     */
+    @ApiStatus.Internal
+    public @NotNull StateHashBreakdown computeSharedStateHashBreakdown(long sharedStateHash) {
         List<ContentKind<?>> contentKinds = this.content.getDefinition().getKinds();
         int limit = FIXED_HASH_PART_COUNT + this.countContentHashParts(contentKinds) + this.allocators.length + this.sharedContributors.length;
         List<String> names = new ArrayList<>(limit);
@@ -1104,7 +1118,7 @@ public final class Game implements SnapshotSubject {
                                   this.sharedContributors[index]);
         }
 
-        return new StateHashBreakdown(this.computeSharedStateHash(), names, Arrays.copyOf(values, names.size()));
+        return new StateHashBreakdown(sharedStateHash, names, Arrays.copyOf(values, names.size()));
     }
 
     /**

@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Keeps the latest local state hashes a {@link HashExchange} recorded, each with the breakdown of the state it was taken at
@@ -115,16 +116,17 @@ public final class StateHashHistory {
 
 
     /**
-     * Attaches the history to a session's simulation and hash exchange: it becomes the simulation's hash listener at the exchange's hash ticks
-     * ({@link Simulation#setHashListener}), which captures the breakdowns, and the exchange's hash listener ({@link HashExchange#setHashListener}),
-     * which records the hashes.
+     * Attaches the history to a session's simulation and hash exchange: it becomes the simulation's hash point listener at the exchange's hash
+     * ticks ({@link Simulation#setHashPointListener}), which captures the breakdowns, and the exchange's hash listener
+     * ({@link HashExchange#setHashListener}), which records the hashes. The breakdowns take the shared state hash of the tick from the simulation
+     * ({@link Simulation#computeSharedTickHashBreakdown()}).
      *
      * @param simulation the simulation the session runs
      * @param hashes     the session's hash exchange
      */
     public void attach(@NotNull Simulation simulation, @NotNull HashExchange hashes) {
-        simulation.setHashListener((tick, hash) -> this.captureBreakdown(simulation.getGame()), hashes.getSchedule());
-        hashes.setHashListener((tick, hash) -> this.record(simulation.getGame(), tick, hash));
+        simulation.setHashPointListener(tick -> this.captureBreakdown(tick, simulation::computeSharedTickHashBreakdown), hashes.getSchedule());
+        hashes.setHashListener((tick, hash) -> this.record(simulation.getTick(), tick, hash, simulation::computeSharedTickHashBreakdown));
     }
 
     /**
@@ -135,8 +137,13 @@ public final class StateHashHistory {
      * @param game the game, between ticks
      */
     public void captureBreakdown(@NotNull Game game) {
-        int tick = game.getClock().getTick();
+        this.captureBreakdown(game.getClock().getTick(), game::computeSharedStateHashBreakdown);
+    }
 
+    /**
+     * Captures the breakdown of the current state at a tick as {@link #captureBreakdown(Game)} does.
+     */
+    private void captureBreakdown(int tick, @NotNull Supplier<@NotNull StateHashBreakdown> breakdown) {
         if (tick <= this.recordedTick) {
             return;
         }
@@ -149,7 +156,7 @@ public final class StateHashHistory {
         }
 
         this.capturedTicks[index]      = tick;
-        this.capturedBreakdowns[index] = game.computeSharedStateHashBreakdown();
+        this.capturedBreakdowns[index] = breakdown.get();
     }
 
     /**
@@ -161,6 +168,13 @@ public final class StateHashHistory {
      * @param hash the local shared state hash of the tick
      */
     public void record(@NotNull Game game, int tick, long hash) {
+        this.record(game.getClock().getTick(), tick, hash, game::computeSharedStateHashBreakdown);
+    }
+
+    /**
+     * Records the local state hash of a tick as {@link #record(Game, int, long)} does, with the breakdown of the current state at the current tick.
+     */
+    private void record(int currentTick, int tick, long hash, @NotNull Supplier<@NotNull StateHashBreakdown> currentBreakdown) {
         int index = this.findCapture(tick);
         StateHashBreakdown breakdown = null;
 
@@ -169,8 +183,8 @@ public final class StateHashHistory {
 
             this.capturedTicks[index]      = NO_TICK;
             this.capturedBreakdowns[index] = null;
-        } else if (game.getClock().getTick() == tick) {
-            breakdown = game.computeSharedStateHashBreakdown();
+        } else if (currentTick == tick) {
+            breakdown = currentBreakdown.get();
         }
 
         this.entries[this.nextEntry] = new Entry(tick, hash, breakdown);

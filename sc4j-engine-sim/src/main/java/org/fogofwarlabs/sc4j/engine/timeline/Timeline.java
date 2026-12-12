@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
@@ -50,7 +51,9 @@ import java.util.ArrayDeque;
  * <p>
  * With a capture sample interval ({@link #setCaptureSampleTicks}), a run of a tick that captures no snapshot measures a capture into a spare
  * buffer once that many ticks ran since the last capture, so the capture costs stay current while the inputs of the ticks are final before
- * they run. The sample keeps no snapshot.
+ * they run. The sample keeps no snapshot. With a capture sample share ({@link #setCaptureSamplePercent}), a sample also waits until the tick
+ * time ({@link GameClock#getTickRate()}) of the ticks since the last capture reaches the capture time divided by that share, so the samples
+ * take at most that share of the tick time. The capture time is the shorter of the last capture's time and the average capture time.
  * <p>
  * {@link #warmUpRestores} restores the game's present state a number of times, unmeasured, so that the first rollbacks run the code of a restore
  * compiled.
@@ -92,6 +95,10 @@ public final class Timeline {
      * The capture sample interval that measures no capture beyond the snapshots.
      */
     public static final int NO_CAPTURE_SAMPLES = 0;
+    /**
+     * The capture sample share that spaces the capture samples by the capture sample interval only.
+     */
+    public static final int NO_CAPTURE_SAMPLE_PERCENT = 0;
 
     /**
      * The value of a tick that names none, above every tick.
@@ -111,6 +118,8 @@ public final class Timeline {
      * The captures between two DEBUG reports of the costs of the parts.
      */
     private static final int PART_COST_LOG_CAPTURES = 1024;
+
+    private static final long PERCENT = 100L;
 
     private static final @NotNull Logger LOGGER = Logger.of(Timeline.class);
 
@@ -184,6 +193,7 @@ public final class Timeline {
     private int rewindDepth;
     private boolean restoreChecked;
     private int captureSampleTicks;
+    private int captureSamplePercent;
 
     private final @NotNull Simulation simulation;
     private final @NotNull TimelineCosts costs;
@@ -197,6 +207,7 @@ public final class Timeline {
     private int snapshotCount;
     private final @NotNull ArrayDeque<@NotNull StateSnapshotBuffer> spareBuffers;
     private int capturedTick;
+    private long capturedNanos;
 
     private int tick;
     private int present;
@@ -247,11 +258,12 @@ public final class Timeline {
 
         simulation.setInputs(new RunningInputs());
 
-        this.snapshotInterval   = snapshotInterval;
-        this.snapshotByteLimit  = NO_SNAPSHOT_BYTE_LIMIT;
-        this.rewindDepth        = NO_REWIND_DEPTH;
-        this.restoreChecked     = false;
-        this.captureSampleTicks = NO_CAPTURE_SAMPLES;
+        this.snapshotInterval     = snapshotInterval;
+        this.snapshotByteLimit    = NO_SNAPSHOT_BYTE_LIMIT;
+        this.rewindDepth          = NO_REWIND_DEPTH;
+        this.restoreChecked       = false;
+        this.captureSampleTicks   = NO_CAPTURE_SAMPLES;
+        this.captureSamplePercent = NO_CAPTURE_SAMPLE_PERCENT;
 
         this.simulation = simulation;
         this.costs      = new TimelineCosts(this);
@@ -265,6 +277,7 @@ public final class Timeline {
         this.snapshotCount = 0;
         this.spareBuffers  = new ArrayDeque<>();
         this.capturedTick  = game.getClock().getTick();
+        this.capturedNanos = TimelineCosts.UNKNOWN;
 
         this.tick      = game.getClock().getTick();
         this.present   = this.tick;
@@ -388,6 +401,28 @@ public final class Timeline {
         }
 
         this.captureSampleTicks = ticks;
+    }
+
+    /**
+     * @return the share of the tick time that the capture samples take at most, in percent, {@link #NO_CAPTURE_SAMPLE_PERCENT} unless set
+     */
+    public int getCaptureSamplePercent() {
+        return this.captureSamplePercent;
+    }
+
+    /**
+     * Sets the share of the tick time that the capture samples take at most: a sample waits at least the capture sample interval
+     * ({@link #setCaptureSampleTicks}) and until the tick time of the ticks since the last capture reaches the capture time divided by the share.
+     *
+     * @param percent the share in percent, from {@code 1} to {@code 100}, or {@link #NO_CAPTURE_SAMPLE_PERCENT} for the interval only
+     * @throws IllegalArgumentException if the share is negative or above {@code 100}
+     */
+    public void setCaptureSamplePercent(int percent) {
+        if (percent < 0 || percent > PERCENT) {
+            throw Exceptions.newIllegalArgumentException("Invalid capture sample share: {0} %", percent);
+        }
+
+        this.captureSamplePercent = percent;
     }
 
     /**
@@ -719,7 +754,7 @@ public final class Timeline {
 
         if (tick >= this.confirmed && this.isCaptureTick(tick)) {
             this.capture(game, tick);
-        } else if (this.captureSampleTicks != NO_CAPTURE_SAMPLES && tick - this.capturedTick >= this.captureSampleTicks) {
+        } else if (this.captureSampleTicks != NO_CAPTURE_SAMPLES && tick - this.capturedTick >= this.computeSampleTicks(game)) {
             this.sampleCapture(game, tick);
         }
 
@@ -824,6 +859,21 @@ public final class Timeline {
     }
 
     /**
+     * Returns the ticks after the last capture at which a capture sample runs: the capture sample interval, or with a capture sample share the
+     * ticks whose tick time reaches the shorter of the last and the average capture time divided by the share, if more.
+     */
+    private long computeSampleTicks(@NotNull Game game) {
+        if (this.captureSamplePercent == NO_CAPTURE_SAMPLE_PERCENT || this.capturedNanos == TimelineCosts.UNKNOWN) {
+            return this.captureSampleTicks;
+        }
+
+        long captureNanos = Math.min(this.capturedNanos, this.costs.getCaptureNanos());
+        long shareNanos = Math.max(1L, game.getClock().getTickRate().toNanoseconds(1L) * this.captureSamplePercent / PERCENT);
+
+        return Math.max(this.captureSampleTicks, (captureNanos + shareNanos - 1L) / shareNanos);
+    }
+
+    /**
      * Measures a capture of the game before a tick into a spare buffer, which stays a spare buffer.
      */
     private void sampleCapture(@NotNull Game game, int tick) {
@@ -850,10 +900,14 @@ public final class Timeline {
         long start = System.nanoTime();
 
         buffer.capture(game, this.restoreChecked, reference, this.partTimer);
-        this.costs.addCapture(System.nanoTime() - start, buffer.getSize());
+
+        long nanos = System.nanoTime() - start;
+
+        this.costs.addCapture(nanos, buffer.getSize());
         this.costs.addBufferBytes(buffer.getCapacity() - capacity);
 
-        this.capturedTick = tick;
+        this.capturedTick  = tick;
+        this.capturedNanos = nanos;
     }
 
     /**

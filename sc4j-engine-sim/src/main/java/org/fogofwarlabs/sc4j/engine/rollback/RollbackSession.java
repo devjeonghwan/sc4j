@@ -39,10 +39,11 @@ import java.util.function.LongSupplier;
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
  * ({@link Timeline#setRewindDepth}). If the rules allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture
  * after a few ticks without one ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run
- * confirmed, and it restores the game's start state a few times ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of
- * a restore compiled. A rollback restores without a state hash check unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state
- * hashes are the shared ones ({@link Simulation#computeSharedTickHash()}). Leaving the session logs the measured costs with the snapshot parts
- * of the longest capture time.
+ * confirmed; the samples take at most a small share of the tick time ({@link Timeline#setCaptureSamplePercent}). It restores the game's
+ * start state a few times ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of a restore compiled. A rollback
+ * restores without a state hash check unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state hashes are the shared
+ * ones ({@link Simulation#computeSharedTickHash()}). Leaving the session logs the measured costs with the snapshot parts of the longest
+ * capture time.
  * <p>
  * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
  * and a tick listener writes nothing the snapshot or the state hash covers.
@@ -61,9 +62,13 @@ public final class RollbackSession implements NetworkSession {
      */
     private static final int NOT_PREPARED = -1;
     /**
-     * The ticks without a capture after which the timeline measures one.
+     * The fewest ticks without a capture after which the timeline measures one.
      */
     private static final int CAPTURE_SAMPLE_TICKS = 8;
+    /**
+     * The share of the tick time that the timeline's capture samples take at most, in percent.
+     */
+    private static final int CAPTURE_SAMPLE_PERCENT = 1;
     /**
      * The restores of the present state at the session's start that compile the code of a restore before the first rollback.
      */
@@ -252,6 +257,7 @@ public final class RollbackSession implements NetworkSession {
 
         if (canSnapshot && rules.isAllowed(InputMode.ROLLBACK)) {
             this.timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+            this.timeline.setCaptureSamplePercent(CAPTURE_SAMPLE_PERCENT);
             this.timeline.warmUpRestores(RESTORE_WARM_UP);
         }
     }

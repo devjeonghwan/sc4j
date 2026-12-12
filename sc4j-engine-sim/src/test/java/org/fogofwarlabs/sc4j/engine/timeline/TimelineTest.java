@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * Tests that a {@link Timeline} on a headless skirmish game captures, rewinds, re-simulates, confirms, thins and measures its snapshots,
- * measures capture samples of confirmed ticks, warms up its restores, and reaches the state hashes of a straight run.
+ * measures capture samples of confirmed ticks spaced by their time, warms up its restores, and reaches the state hashes of a straight run.
  */
 final class TimelineTest {
     private static final int TICK_COUNT = 300;
@@ -61,10 +61,14 @@ final class TimelineTest {
     private static final int WARM_TICKS = 50;
 
     private static final int CAPTURE_SAMPLE_TICKS = 8;
+    private static final int CAPTURE_SAMPLE_PERCENT = 1;
+    private static final int WHOLE_CAPTURE_SAMPLE_PERCENT = 100;
+    private static final long SLOW_CAPTURE_NANOS = 10_000_000L;
 
     private static final int WARM_UP_RESTORES = 3;
 
     private static final @NotNull SystemKey<StepSystem> STEP_KEY = SystemKey.of("step", StepSystem.class);
+    private static final @NotNull SystemKey<SlowCaptureSystem> SLOW_CAPTURE_KEY = SystemKey.of("slow-capture", SlowCaptureSystem.class);
 
     /**
      * Orders the scout at some ticks.
@@ -144,6 +148,42 @@ final class TimelineTest {
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             this.step = reader.readInt();
+            this.revision++;
+        }
+    }
+
+    /**
+     * Takes at least {@link #SLOW_CAPTURE_NANOS} to write its snapshot, with a revision that increases at every write.
+     */
+    private static final class SlowCaptureSystem implements GameSystem, SnapshotContributor {
+        private long revision;
+
+        private SlowCaptureSystem() {
+            this.revision = 0L;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public long getSnapshotRevision() {
+            return this.revision;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            long end = System.nanoTime() + SLOW_CAPTURE_NANOS;
+
+            while (System.nanoTime() < end) {
+                Thread.onSpinWait();
+            }
+
+            this.revision++;
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) {
             this.revision++;
         }
     }
@@ -747,6 +787,54 @@ final class TimelineTest {
         timeline.rewind(FIRST_ORDER_TICK);
 
         Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
+    }
+
+    @Test
+    void a_capture_sample_share_spaces_slow_capture_samples_by_their_time() throws IOException {
+        GameDefinition definition = this.lockstep.createDefinition().useSystem(SLOW_CAPTURE_KEY, context -> new SlowCaptureSystem()).build();
+        Game game = Game.create(definition, this.lockstep.createSetup(LockstepGameScenario.SEED));
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        Timeline timeline = new Timeline(game);
+        TimelineCosts costs = timeline.getCosts();
+        long shareNanos = game.getClock().getTickRate().toNanoseconds(1L) * CAPTURE_SAMPLE_PERCENT / WHOLE_CAPTURE_SAMPLE_PERCENT;
+        long sampleTicks = (SLOW_CAPTURE_NANOS + shareNanos - 1L) / shareNanos;
+
+        Assertions.assertEquals(Timeline.NO_CAPTURE_SAMPLE_PERCENT, timeline.getCaptureSamplePercent());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setCaptureSamplePercent(-1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> timeline.setCaptureSamplePercent(WHOLE_CAPTURE_SAMPLE_PERCENT + 1));
+        Assertions.assertTrue(sampleTicks > CAPTURE_SAMPLE_TICKS, "the slow captures need more ticks than the sample interval");
+
+        timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+        timeline.setCaptureSamplePercent(CAPTURE_SAMPLE_PERCENT);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            timeline.confirm(tick + 1);
+            timeline.advance(orders);
+        }
+
+        Assertions.assertTrue(costs.getCaptureNanos() >= SLOW_CAPTURE_NANOS);
+        Assertions.assertTrue(costs.getCaptureCount() >= 1L, "the first sample follows the sample interval");
+        Assertions.assertTrue(costs.getCaptureCount() <= 1L + (TICK_COUNT - 1 - CAPTURE_SAMPLE_TICKS) / sampleTicks,
+                              "the samples after the first one wait for the ticks of their share: " + costs.getCaptureCount());
+        Assertions.assertEquals(0, timeline.getSnapshotCount(), "the samples keep no snapshot");
+    }
+
+    @Test
+    void a_capture_sample_share_keeps_the_sample_interval_for_fast_captures() throws IOException {
+        Game game = this.createGame();
+        ScoutOrders orders = new ScoutOrders(FIRST_ORDER_TICK, SECOND_ORDER_TICK, THIRD_ORDER_TICK);
+        Timeline timeline = new Timeline(game);
+        TimelineCosts costs = timeline.getCosts();
+
+        timeline.setCaptureSampleTicks(CAPTURE_SAMPLE_TICKS);
+        timeline.setCaptureSamplePercent(WHOLE_CAPTURE_SAMPLE_PERCENT);
+
+        for (int tick = 0; tick < TICK_COUNT; tick++) {
+            timeline.confirm(tick + 1);
+            timeline.advance(orders);
+        }
+
+        Assertions.assertEquals((TICK_COUNT - 1) / CAPTURE_SAMPLE_TICKS, costs.getCaptureCount(), "a capture after every interval of ticks");
     }
 
     private @NotNull Game createGame() throws IOException {

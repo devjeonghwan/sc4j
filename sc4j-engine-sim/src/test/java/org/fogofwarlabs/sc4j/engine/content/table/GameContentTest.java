@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ final class GameContentTest {
     private static final int RAISED_SWORD_DAMAGE = 7;
     private static final int MAXIMUM_LEVEL = 3;
     private static final int UNIT_COUNT = 2;
+    private static final int LOOKUP_ENTRY = 12;
 
     /**
      * The registration positions of the types, the indices the content gives them.
@@ -41,11 +43,20 @@ final class GameContentTest {
 
     private static final @NotNull IntProperty GROUP = new IntProperty("group");
     private static final @NotNull IntProperty DEATHS = new IntProperty("deaths");
+    private static final @NotNull IntProperty LOOKUP = new IntProperty("lookup", 0, StateScope.MACHINE);
 
     private static long hash(@NotNull GameContent content) {
         StateHash hash = new StateHash();
 
         content.contributeStateHash(hash);
+
+        return hash.getValue();
+    }
+
+    private static long hash(@NotNull GameContent content, @NotNull StateScope scope) {
+        StateHash hash = new StateHash();
+
+        content.contributeStateHash(hash, scope);
 
         return hash.getValue();
     }
@@ -71,6 +82,7 @@ final class GameContentTest {
 
         this.registry.addProperty(UnitType.KIND, GROUP);
         this.registry.addPlayerProperty(UnitType.KIND, DEATHS);
+        this.registry.addPlayerProperty(UpgradeType.KIND, LOOKUP);
 
         this.registry.register(this.gold);
         this.registry.register(this.wood);
@@ -236,6 +248,34 @@ final class GameContentTest {
         deaths.set(0, 0);
 
         Assertions.assertEquals(initial, hash(content));
+    }
+
+    @Test
+    void shared_state_hash_leaves_a_machine_column_out_and_the_full_hash_holds_it() {
+        GameContent content = GameContent.create(this.registry.build(), PLAYER_COUNT);
+        PlayerTable<UpgradeType> upgrades = content.getPlayerTable(UpgradeType.KIND);
+        long shared = hash(content, StateScope.SHARED);
+        long full = hash(content, StateScope.MACHINE);
+
+        Assertions.assertTrue(content.hasMachineColumns());
+        Assertions.assertTrue(upgrades.hasMachineColumns());
+        Assertions.assertFalse(content.getTable(UpgradeType.KIND).hasMachineColumns());
+        Assertions.assertEquals(full, hash(content));
+
+        upgrades.set(LOOKUP, new Player(1), this.blades, LOOKUP_ENTRY);
+
+        Assertions.assertEquals(shared, hash(content, StateScope.SHARED));
+        Assertions.assertNotEquals(full, hash(content, StateScope.MACHINE));
+
+        upgrades.set(PlayerProperties.UPGRADE_LEVEL, new Player(1), this.blades, 1);
+
+        Assertions.assertNotEquals(shared, hash(content, StateScope.SHARED));
+
+        upgrades.set(PlayerProperties.UPGRADE_LEVEL, new Player(1), this.blades, 0);
+        upgrades.set(LOOKUP, new Player(1), this.blades, 0);
+
+        Assertions.assertEquals(shared, hash(content, StateScope.SHARED));
+        Assertions.assertEquals(full, hash(content, StateScope.MACHINE));
     }
 
     @Test

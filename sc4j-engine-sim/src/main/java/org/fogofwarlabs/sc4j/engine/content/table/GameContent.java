@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -18,7 +19,8 @@ import java.util.List;
  * Holds the content tables of one game: the type table and the player table of every kind, created from the content definition.
  * <p>
  * The tables follow the kind order of the definition ({@link ContentDefinition#getKinds()}), the type tables of every kind first and then the
- * player tables; {@link #contributeStateHash} and the snapshot use the same order. An empty content mixes nothing.
+ * player tables; {@link #contributeStateHash} and the snapshot use the same order. An empty content mixes nothing. The shared state hash leaves
+ * the {@link StateScope#MACHINE} columns of the tables out ({@link PropertyTable#contributeStateHash(StateHash, StateScope)}).
  */
 public final class GameContent implements StateHashContributor, SnapshotContributor {
     /**
@@ -109,21 +111,52 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
 
 
     /**
-     * Mixes this part of the simulation state into the hash.
-     * <p>
-     * Mixes the tables in the order of the class description.
+     * Mixes this part of the simulation state into the hash: the tables in the order of the class description, as the full state hash holds
+     * them.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
+        this.contributeStateHash(hash, StateScope.MACHINE);
+    }
+
+    /**
+     * Mixes the tables into a state hash in the order of the class description, each as the hash of the scope holds it
+     * ({@link PropertyTable#contributeStateHash(StateHash, StateScope)}). Allocates nothing.
+     *
+     * @param hash  the hash being computed
+     * @param scope the latest scope the hash holds, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     */
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         for (TypeTable<?> table : this.tables) {
-            table.contributeStateHash(hash);
+            table.contributeStateHash(hash, scope);
         }
 
         for (PlayerTable<?> table : this.playerTables) {
-            table.contributeStateHash(hash);
+            table.contributeStateHash(hash, scope);
         }
+    }
+
+    /**
+     * Checks whether a table has a {@link StateScope#MACHINE} column, which the shared state hash leaves out.
+     *
+     * @return {@code true} if a table has a machine column, {@code false} otherwise
+     */
+    public boolean hasMachineColumns() {
+        for (TypeTable<?> table : this.tables) {
+            if (table.hasMachineColumns()) {
+                return true;
+            }
+        }
+
+        for (PlayerTable<?> table : this.playerTables) {
+            if (table.hasMachineColumns()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

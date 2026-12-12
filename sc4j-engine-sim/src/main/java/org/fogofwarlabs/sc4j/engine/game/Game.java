@@ -61,7 +61,8 @@ import java.util.*;
  * {@link #computeStateHash()} mixes the game clock, the random generator state, the content tables, the player relations, the game outcome, the
  * terrain, the pools in kind registration order and the {@link StateHashContributor} systems in registration order. Taken between ticks with the
  * clock at tick {@code n}, it is the state hash of tick {@code n}. {@link #computeSharedStateHash()} leaves out the {@link StateScope#MACHINE}
- * pools, columns and systems ({@link #hasMachineState()}); {@link #computeSharedStateHashBreakdown()} also hashes each of its parts alone.
+ * pools, pool columns, content columns and systems ({@link #hasMachineState()}); {@link #computeSharedStateHashBreakdown()} also hashes each of
+ * its parts alone.
  * <p>
  * {@link #writeSnapshot} writes the same parts in the same order, each as one part ({@link StateSnapshotWriter#writePart}), with the
  * {@link SnapshotContributor} systems last. A system that contributes to the state hash but not to the snapshot, or cannot snapshot in this
@@ -388,7 +389,8 @@ public final class Game implements SnapshotSubject {
             this.localPools[index] = this.poolScopes[index] == StateScope.LOCAL;
         }
 
-        this.machineState = this.hasMachineScope() || this.sharedContributors.length < this.systemContributors.length;
+        this.machineState = this.hasMachineScope() || this.content.hasMachineColumns() ||
+                            this.sharedContributors.length < this.systemContributors.length;
 
         this.bindReferences();
 
@@ -1057,8 +1059,9 @@ public final class Game implements SnapshotSubject {
      * Computes the shared state hash with the hash of each of its parts, in the order of the shared state hash: {@code clock}, {@code random},
      * {@code content}, {@code relations}, {@code outcome} and {@code terrain} (for a game with terrain), then {@code pool <kind name>} for each
      * {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. After {@code content} come its tables and their
-     * columns, each hashed alone: {@code content <kind name>} for the type table of each content kind, then {@code content player <kind name>}
-     * for each player table, each table followed by {@code <table name> <property name>} for each of its columns. Changes no state.
+     * shared columns, each hashed alone as the shared state hash holds it: {@code content <kind name>} for the type table of each content kind,
+     * then {@code content player <kind name>} for each player table, each table followed by {@code <table name> <property name>} for each of its
+     * {@link StateScope#SHARED} columns. Changes no state.
      *
      * @return the created breakdown of the current state
      */
@@ -1070,7 +1073,7 @@ public final class Game implements SnapshotSubject {
 
         this.addStateHashPart(names, values, CLOCK_HASH_PART, this.clock);
         this.addStateHashPart(names, values, RANDOM_HASH_PART, this.random);
-        this.addStateHashPart(names, values, CONTENT_HASH_PART, this.content);
+        this.addStateHashPart(names, values, CONTENT_HASH_PART, hash -> this.content.contributeStateHash(hash, StateScope.SHARED));
 
         for (ContentKind<?> kind : contentKinds) {
             this.addContentHashParts(names, values, CONTENT_HASH_PART_PREFIX + kind.getName(), this.content.getTable(kind));
@@ -1105,7 +1108,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Counts the content parts of the shared state hash breakdown: each type and player table of the kinds, and each column of those tables.
+     * Counts the most content parts of the shared state hash breakdown: each type and player table of the kinds, and each column of those
+     * tables.
      */
     private int countContentHashParts(@NotNull List<@NotNull ContentKind<?>> kinds) {
         int count = 0;
@@ -1118,15 +1122,19 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Appends one content table to a breakdown under construction: the table, then each of its columns, named after the table and the
-     * property of the column.
+     * Appends one content table to a breakdown under construction: the table as the shared state hash holds it, then each of its shared
+     * columns, named after the table and the property of the column.
      */
     private void addContentHashParts(@NotNull List<@NotNull String> names, long @NotNull [] values,
                                      @NotNull String name, @NotNull PropertyTable<?> table) {
-        this.addStateHashPart(names, values, name, table);
+        this.addStateHashPart(names, values, name, hash -> table.contributeStateHash(hash, StateScope.SHARED));
 
         for (int index = 0; index < table.getColumnCount(); index++) {
             int column = index;
+
+            if (table.getColumnScope(column) != StateScope.SHARED) {
+                continue;
+            }
 
             this.addStateHashPart(names, values, name + " " + table.getColumnProperty(column).getName(),
                                   hash -> table.contributeColumnStateHash(hash, column));
@@ -1147,8 +1155,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column of a shared pool or a
-     * {@link StateScope#MACHINE} system.
+     * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column of a shared pool or of a content
+     * table ({@link GameContent#hasMachineColumns()}) or a {@link StateScope#MACHINE} system.
      *
      * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} otherwise
      */
@@ -1166,7 +1174,7 @@ public final class Game implements SnapshotSubject {
 
         this.clock.contributeStateHash(hash);
         this.random.contributeStateHash(hash);
-        this.content.contributeStateHash(hash);
+        this.content.contributeStateHash(hash, scope);
         this.relations.contributeStateHash(hash);
         this.outcome.contributeStateHash(hash);
 

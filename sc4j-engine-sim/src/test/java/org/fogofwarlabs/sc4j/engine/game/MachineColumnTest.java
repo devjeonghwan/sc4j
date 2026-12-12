@@ -3,10 +3,16 @@ package org.fogofwarlabs.sc4j.engine.game;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty;
+import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.ColumnMarker;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityIndexColumn;
+import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -16,8 +22,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the machine columns of a shared pool and the scope check of the link columns: the shared state hash leaves a machine column out, the
- * full state hash and the snapshot hold it, and a link column may not refer to a pool whose scope comes later than the column's.
+ * Tests the machine columns of a shared pool and of a content table and the scope check of the link columns: the shared state hash and its
+ * breakdown leave a machine column out, the full state hash and the snapshot hold it, and a link column may not refer to a pool whose scope
+ * comes later than the column's.
  */
 final class MachineColumnTest {
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
@@ -25,11 +32,17 @@ final class MachineColumnTest {
     private static final @NotNull ColumnKey<IntColumn> LEVEL = ColumnKey.ofInt("level", 1, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.MACHINE);
     private static final @NotNull ColumnKey<EntityIndexColumn> MARKER_INDEX = EntityIndexColumn.key("markerIndex", MARKER_KIND, -1, ColumnReset.KEEP);
+    private static final @NotNull IntProperty RANK = new IntProperty("rank");
+    private static final @NotNull IntProperty LOOKUP = new IntProperty("lookup", 0, StateScope.MACHINE);
+    private static final @NotNull UnitType POST = new UnitType(ContentId.of("test", "post"));
 
     private static final int MARKER_CAPACITY = 4;
     private static final int RAISED_LEVEL = 7;
     private static final int FIRST_MARK = 3;
     private static final int SECOND_MARK = 5;
+    private static final int FIRST_LOOKUP = 9;
+    private static final int SECOND_LOOKUP = 11;
+    private static final int RAISED_RANK = 2;
 
     private static @NotNull GameDefinition createDefinition() {
         return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
@@ -37,6 +50,19 @@ final class MachineColumnTest {
                                            .addColumn(MARKER_KIND, LEVEL)
                                            .addColumn(MARKER_KIND, MARK)
                                            .build();
+    }
+
+    /**
+     * Creates the definition of a game whose unit type table has a shared and a machine column.
+     */
+    private static @NotNull GameDefinition createContentDefinition() {
+        GameDefinition.Builder builder = new GameDefinition.Builder();
+
+        builder.getContent().addProperty(UnitType.KIND, RANK);
+        builder.getContent().addProperty(UnitType.KIND, LOOKUP);
+        builder.getContent().register(POST);
+
+        return builder.build();
     }
 
     /**
@@ -97,6 +123,59 @@ final class MachineColumnTest {
 
         Assertions.assertEquals(FIRST_MARK, other.getPool(MARKER_KIND).getColumn(MARK).get(marker.getIndex()), "the snapshot holds it");
         Assertions.assertEquals(game.computeStateHash(), other.computeStateHash());
+    }
+
+    @Test
+    void the_shared_state_hash_and_its_breakdown_leave_a_machine_content_column_out_and_the_snapshot_holds_it() throws IOException {
+        GameDefinition definition = createContentDefinition();
+        Game game = createGame(definition);
+        Game other = createGame(definition);
+        TypeTable<UnitType> units = game.getContent().getTable(UnitType.KIND);
+
+        units.set(LOOKUP, POST, FIRST_LOOKUP);
+
+        Assertions.assertTrue(game.hasMachineState(), "a machine content column is machine state");
+        Assertions.assertTrue(units.hasMachineColumns());
+        Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "the shared hash leaves the machine column out");
+        Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "the full hash holds the machine column");
+
+        StateHashBreakdown parts = game.computeSharedStateHashBreakdown();
+
+        Assertions.assertEquals(other.computeSharedStateHashBreakdown().getNames(), parts.getNames());
+        Assertions.assertTrue(parts.getNames().contains("content units rank"));
+        Assertions.assertFalse(parts.getNames().contains("content units lookup"), "the breakdown names the shared columns only");
+
+        for (int index = 0; index < parts.getCount(); index++) {
+            Assertions.assertEquals(other.computeSharedStateHashBreakdown().getValue(index), parts.getValue(index), parts.getName(index));
+        }
+
+        StateSnapshot snapshot = StateSnapshot.capture(game);
+
+        units.set(LOOKUP, POST, SECOND_LOOKUP);
+        units.set(RANK, POST, RAISED_RANK);
+
+        Assertions.assertNotEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "the shared hash holds the shared column");
+
+        snapshot.restore(game);
+
+        Assertions.assertEquals(0, units.get(RANK, POST), "the restore brings the shared column back");
+        Assertions.assertEquals(FIRST_LOOKUP, units.get(LOOKUP, POST), "the restore brings the machine column back");
+
+        snapshot.restore(other);
+
+        Assertions.assertEquals(FIRST_LOOKUP, other.getContent().getTable(UnitType.KIND).get(LOOKUP, POST), "the snapshot holds it");
+        Assertions.assertEquals(game.computeStateHash(), other.computeStateHash());
+    }
+
+    @Test
+    void a_content_property_should_be_shared_by_default_and_refuse_the_local_scope() {
+        Assertions.assertEquals(StateScope.SHARED, RANK.getScope());
+        Assertions.assertEquals(StateScope.SHARED, new BooleanProperty("flag", false).getScope());
+        Assertions.assertEquals(StateScope.MACHINE, LOOKUP.getScope());
+        Assertions.assertEquals(StateScope.MACHINE, new BooleanProperty("flag", false, StateScope.MACHINE).getScope());
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new IntProperty("local", 0, StateScope.LOCAL));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new BooleanProperty("local", false, StateScope.LOCAL));
     }
 
     @Test

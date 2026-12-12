@@ -1198,6 +1198,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty
   public org.fogofwarlabs.sc4j.engine.column.BooleanColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty(java.lang.String, boolean);
+  public org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty(java.lang.String, boolean, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Boolean, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
 }
@@ -1266,6 +1267,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.property.IntProperty ext
   public org.fogofwarlabs.sc4j.engine.column.IntColumn createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public org.fogofwarlabs.sc4j.engine.content.property.IntProperty(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.content.property.IntProperty(java.lang.String, int);
+  public org.fogofwarlabs.sc4j.engine.content.property.IntProperty(java.lang.String, int, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Integer, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, java.lang.Object, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
 }
@@ -1309,6 +1311,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.property.ReferenceProper
 
 public abstract class org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<V> {
   protected org.fogofwarlabs.sc4j.engine.content.property.TypeProperty(java.lang.String);
+  protected org.fogofwarlabs.sc4j.engine.content.property.TypeProperty(java.lang.String, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public V copyValue(V);
   public abstract V getDefaultValue();
   public abstract V readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
@@ -1318,6 +1321,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.content.property.TypeProperty
   public final int getIndex();
   public final java.lang.String getName();
   public final java.lang.String toString();
+  public final org.fogofwarlabs.sc4j.engine.state.StateScope getScope();
   public final synchronized void bindIndex(int);
   public int getWidth(org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public static final int NO_INDEX = -1;
@@ -1348,6 +1352,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.property.ValueProperty<V
   public org.fogofwarlabs.sc4j.engine.column.Column createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public org.fogofwarlabs.sc4j.engine.column.ValueColumn<V> createColumn(int, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
   public org.fogofwarlabs.sc4j.engine.content.property.ValueProperty(java.lang.String, V, org.fogofwarlabs.sc4j.engine.content.property.PropertyValueReader<V>, org.fogofwarlabs.sc4j.engine.column.ValueCodec<V>);
+  public org.fogofwarlabs.sc4j.engine.content.property.ValueProperty(java.lang.String, V, org.fogofwarlabs.sc4j.engine.content.property.PropertyValueReader<V>, org.fogofwarlabs.sc4j.engine.column.ValueCodec<V>, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void writeValue(org.fogofwarlabs.sc4j.engine.column.Column, int, V, org.fogofwarlabs.sc4j.engine.content.type.TypeResolver);
 }
 
@@ -1406,9 +1411,11 @@ public final class org.fogofwarlabs.sc4j.engine.content.table.ContentSettings$Bu
 public final class org.fogofwarlabs.sc4j.engine.content.table.GameContent implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<T> getPlayerTable(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> org.fogofwarlabs.sc4j.engine.content.table.TypeTable<T> getTable(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
+  public boolean hasMachineColumns();
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition getDefinition();
   public static org.fogofwarlabs.sc4j.engine.content.table.GameContent create(org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition, int);
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
@@ -1427,6 +1434,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<T exte
 public abstract class org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor, org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public final <V> org.fogofwarlabs.sc4j.engine.column.ValueColumn<V> getColumn(org.fogofwarlabs.sc4j.engine.content.property.ValueProperty<V>);
   public final boolean hasColumn(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
+  public final boolean hasMachineColumns();
   public final int getColumnCount();
   public final int getTypeCount();
   public final int indexOf(T);
@@ -1441,8 +1449,10 @@ public abstract class org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T
   public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty<?>);
   public final org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?> getColumnProperty(int);
   public final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T> getKind();
+  public final org.fogofwarlabs.sc4j.engine.state.StateScope getColumnScope(int);
   public final void contributeColumnStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
   public final void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public final void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public final void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public final void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }

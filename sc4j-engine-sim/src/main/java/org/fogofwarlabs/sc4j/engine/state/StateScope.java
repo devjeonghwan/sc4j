@@ -3,8 +3,9 @@ package org.fogofwarlabs.sc4j.engine.state;
 /**
  * Says which machines a part of the simulation state is the same on, and so which state hashes and which part of the state snapshot hold it: a
  * pool ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setPoolScope}), a pool column
- * ({@link org.fogofwarlabs.sc4j.engine.column.ColumnKey#withScope}) or the state hash part of a system
- * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setSystemScope}).
+ * ({@link org.fogofwarlabs.sc4j.engine.column.ColumnKey#withScope}), the column of a content property
+ * ({@link org.fogofwarlabs.sc4j.engine.content.property.TypeProperty#getScope()}) or the state hash part of a system
+ * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setSystemScope}). A content property column is shared or machine.
  * <p>
  * Each scope leaves out of the hashes and the snapshot what the one before it leaves out and more, in declaration order. A column of a pool has
  * the later of the pool's scope and its own. A column that refers to the entities of a pool may refer to a pool of the same or an earlier scope
@@ -17,10 +18,10 @@ public enum StateScope {
      */
     SHARED,
     /**
-     * The tick code writes the part by the machine it runs on, such as entities a machine creates for its own player only or the indices of
-     * such entities: the shared state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeSharedStateHash()}) leaves the part out, while
-     * the full state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}) and the snapshot hold it and a restore brings it
-     * back.
+     * The part may differ between machines without the simulation diverging, such as entities a machine creates for its own player only or the
+     * indices of such entities: the shared state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeSharedStateHash()}) leaves the
+     * part out, while the full state hash ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}) and the snapshot hold it and a
+     * restore brings it back.
      */
     MACHINE,
     /**

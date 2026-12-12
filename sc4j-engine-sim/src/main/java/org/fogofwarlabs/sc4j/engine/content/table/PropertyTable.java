@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -31,6 +33,10 @@ import java.util.List;
  * The state hash mixes one {@code 64}-bit digest of the table: every column in registration order, each value in index order. The digest is
  * recomputed only after a write ({@link Column#getWriteCount()}). A table without rows or columns mixes nothing. The state snapshot holds the
  * row count, the column count and every column whole, in the order of the hash.
+ * <p>
+ * A column has the scope of its property ({@link TypeProperty#getScope()}): the shared state hash mixes the digest of the
+ * {@link StateScope#SHARED} columns only, the full state hash that of every column. The snapshot holds every column, and a restore brings a
+ * {@link StateScope#MACHINE} column back as any other.
  * <p>
  * The typed accessors of the subclasses take the type (and the player). The column accessors ({@code getColumn}) give the column of a
  * property to read by index: the row of a type is its index ({@link #indexOf}); a property of width {@code n} ({@link TypeProperty#getWidth})
@@ -52,8 +58,12 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     private final @NotNull TypeProperty<?> @NotNull [] properties;
     private final @NotNull Column @NotNull [] columns;
     private final int @NotNull [] columnIndices;
+    private final boolean @NotNull [] sharedColumns;
+
+    private final boolean machineColumns;
 
     private final @NotNull TableDigest digest;
+    private final @NotNull TableDigest sharedDigest;
 
     /**
      * Creates a {@link PropertyTable} instance with one column per stored property, every value at the property default.
@@ -67,6 +77,8 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         List<TypeProperty<?>> stored = new ArrayList<>(properties.size());
         List<Column> columns = new ArrayList<>(properties.size());
         int[] columnIndices = new int[properties.size()];
+        boolean[] sharedColumns = new boolean[properties.size()];
+        boolean machineColumns = false;
 
         for (int index = 0; index < properties.size(); index++) {
             TypeProperty<?> property = properties.get(index);
@@ -76,6 +88,8 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
             if (column != null) {
                 columnIndices[index] = columns.size();
+                sharedColumns[columns.size()] = property.getScope() == StateScope.SHARED;
+                machineColumns |= !sharedColumns[columns.size()];
 
                 stored.add(property);
                 columns.add(column);
@@ -90,8 +104,12 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         this.properties    = stored.toArray(new TypeProperty<?>[0]);
         this.columns       = columns.toArray(new Column[0]);
         this.columnIndices = columnIndices;
+        this.sharedColumns = Arrays.copyOf(sharedColumns, this.columns.length);
 
-        this.digest = new TableDigest();
+        this.machineColumns = machineColumns;
+
+        this.digest       = new TableDigest();
+        this.sharedDigest = new TableDigest();
     }
 
     /**
@@ -124,6 +142,26 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      */
     public final @NotNull TypeProperty<?> getColumnProperty(int column) {
         return this.properties[column];
+    }
+
+    /**
+     * Returns the scope of a column, the scope of its property.
+     *
+     * @param column the column index ({@link #getColumnProperty})
+     * @return the scope, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IndexOutOfBoundsException if the column index is outside the columns
+     */
+    public final @NotNull StateScope getColumnScope(int column) {
+        return this.properties[column].getScope();
+    }
+
+    /**
+     * Checks whether a column of this table is {@link StateScope#MACHINE}, which the shared state hash leaves out.
+     *
+     * @return {@code true} if the table has a machine column, {@code false} otherwise
+     */
+    public final boolean hasMachineColumns() {
+        return this.machineColumns;
     }
 
     /**
@@ -279,33 +317,51 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
 
     /**
-     * Mixes this part of the simulation state into the hash.
-     * <p>
-     * Mixes the digest of this table, recomputed if the table was written since the last digest. Allocates nothing.
+     * Mixes this part of the simulation state into the hash: the digest of every column, as the full state hash holds the table.
      *
      * @param hash the hash being computed
      */
     @Override
     public final void contributeStateHash(@NotNull StateHash hash) {
+        this.contributeStateHash(hash, StateScope.MACHINE);
+    }
+
+    /**
+     * Mixes the digest of this table into a state hash, recomputed if a hashed column was written since the last digest: for the shared state
+     * hash ({@link StateScope#SHARED}) the digest of the shared columns, for the full state hash ({@link StateScope#MACHINE}) that of every
+     * column. Allocates nothing.
+     *
+     * @param hash  the hash being computed
+     * @param scope the latest scope the hash holds, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     */
+    public final void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         if (this.rowCount == 0 || this.columns.length == 0) {
             return;
         }
 
-        long writeCount = this.getWriteCount();
+        boolean sharedOnly = scope == StateScope.SHARED && this.machineColumns;
+        TableDigest current = sharedOnly ? this.sharedDigest : this.digest;
+        long writeCount = this.getWriteCount(sharedOnly);
 
-        if (this.digest.needsUpdate(writeCount)) {
-            StateHash values = this.digest.start();
+        if (current.needsUpdate(writeCount)) {
+            StateHash values = current.start();
 
-            for (Column column : this.columns) {
+            for (int columnIndex = 0; columnIndex < this.columns.length; columnIndex++) {
+                Column column = this.columns[columnIndex];
+
+                if (sharedOnly && !this.sharedColumns[columnIndex]) {
+                    continue;
+                }
+
                 for (int index = 0; index < column.getLength(); index++) {
                     column.contributeStateHash(values, index);
                 }
             }
 
-            this.digest.finish(writeCount);
+            current.finish(writeCount);
         }
 
-        hash.mixLong(this.digest.getValue());
+        hash.mixLong(current.getValue());
     }
 
     /**
@@ -393,11 +449,16 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         property.writeValue(this.getColumn(property), row, value, this.content);
     }
 
-    private long getWriteCount() {
+    /**
+     * Sums the write counts of the hashed columns: the shared columns only, or every column.
+     */
+    private long getWriteCount(boolean sharedOnly) {
         long writeCount = 0L;
 
-        for (Column column : this.columns) {
-            writeCount += column.getWriteCount();
+        for (int column = 0; column < this.columns.length; column++) {
+            if (!sharedOnly || this.sharedColumns[column]) {
+                writeCount += this.columns[column].getWriteCount();
+            }
         }
 
         return writeCount;

@@ -9,7 +9,8 @@ import org.jetbrains.annotations.NotNull;
  * compare by identity.
  * <p>
  * A key has a {@link StateScope}: shared, machine or local. The keys of the three scopes of one column are created together
- * ({@link #withScope}). A column of a pool has the later of the pool's scope and its key's; a content table treats every column as shared.
+ * ({@link #withScope}). A column of a pool has the later of the pool's scope and its key's; a column of a content table has the scope of its
+ * property instead.
  *
  * @param <C> the column type
  */

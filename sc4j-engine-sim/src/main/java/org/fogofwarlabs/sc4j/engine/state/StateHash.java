@@ -9,6 +9,9 @@ import org.jetbrains.annotations.NotNull;
  * multiplied by {@link #PRIME} and then XORed with itself shifted right by {@link #FOLD_SHIFT} bits. A {@code long} is mixed as its low and
  * then its high {@code 32} bits, a {@code boolean} as {@code 1} or {@code 0}. The function does not change within one major engine version.
  * <p>
+ * Alongside the hash, an instance keeps a part hash: the same function over the values mixed since the last {@link #startPart()}, so one pass
+ * also gives the hash of each part of the mixed values on its own.
+ * <p>
  * An instance is reused across computations through {@link #reset()}.
  */
 public final class StateHash {
@@ -31,12 +34,14 @@ public final class StateHash {
     private static final long UNSIGNED_INT_MASK = 0xFFFFFFFFL;
 
     private long value;
+    private long partValue;
 
     /**
-     * Creates a {@link StateHash} instance at {@link #OFFSET_BASIS}.
+     * Creates a {@link StateHash} instance at {@link #OFFSET_BASIS}, its part hash too.
      */
     public StateHash() {
-        this.value = OFFSET_BASIS;
+        this.value     = OFFSET_BASIS;
+        this.partValue = OFFSET_BASIS;
     }
 
     /**
@@ -44,6 +49,13 @@ public final class StateHash {
      */
     public long getValue() {
         return this.value;
+    }
+
+    /**
+     * @return the part hash: the hash of the values mixed since the last {@link #startPart()} or {@link #reset()}
+     */
+    public long getPartValue() {
+        return this.partValue;
     }
 
 
@@ -54,13 +66,12 @@ public final class StateHash {
      * @return this instance for chaining
      */
     public @NotNull StateHash mix(int mixed) {
-        long hash = this.value;
+        long unsigned = mixed & UNSIGNED_INT_MASK;
+        long hash = (this.value ^ unsigned) * PRIME;
+        long part = (this.partValue ^ unsigned) * PRIME;
 
-        hash ^= mixed & UNSIGNED_INT_MASK;
-        hash *= PRIME;
-        hash ^= hash >>> FOLD_SHIFT;
-
-        this.value = hash;
+        this.value     = hash ^ hash >>> FOLD_SHIFT;
+        this.partValue = part ^ part >>> FOLD_SHIFT;
 
         return this;
     }
@@ -104,12 +115,24 @@ public final class StateHash {
     }
 
     /**
-     * Starts a new hash at {@link #OFFSET_BASIS}.
+     * Starts a new part hash at {@link #OFFSET_BASIS}; the hash goes on.
+     *
+     * @return this instance for chaining
+     */
+    public @NotNull StateHash startPart() {
+        this.partValue = OFFSET_BASIS;
+
+        return this;
+    }
+
+    /**
+     * Starts a new hash at {@link #OFFSET_BASIS}, its part hash too.
      *
      * @return this instance for chaining
      */
     public @NotNull StateHash reset() {
-        this.value = OFFSET_BASIS;
+        this.value     = OFFSET_BASIS;
+        this.partValue = OFFSET_BASIS;
 
         return this;
     }

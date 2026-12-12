@@ -17,6 +17,19 @@ final class StateHashTest {
     }
 
     @Test
+    void part_hash_should_hash_the_values_mixed_since_the_part_started() {
+        StateHash hash = new StateHash().mix(5).mixLong(7L);
+
+        Assertions.assertEquals(hash.getValue(), hash.getPartValue());
+
+        hash.startPart().mix(0x12345678).mix(-1);
+
+        Assertions.assertEquals(0xa769ab7d50b1b123L, hash.getPartValue());
+        Assertions.assertEquals(new StateHash().mix(5).mixLong(7L).mix(0x12345678).mix(-1).getValue(), hash.getValue(), "the hash goes on");
+        Assertions.assertEquals(StateHash.OFFSET_BASIS, hash.reset().getPartValue());
+    }
+
+    @Test
     void mixed_values_change_the_hash_by_value_and_order() {
         long forward = new StateHash().mix(1).mix(2).getValue();
         long backward = new StateHash().mix(2).mix(1).getValue();

@@ -56,13 +56,23 @@ public final class StateHashParts {
 
         part.contributeStateHash(hash);
 
+        this.add(name, hash.getValue());
+    }
+
+    /**
+     * Adds one part of the state whose hash alone, from {@link StateHash#OFFSET_BASIS}, is known already, such as a kept digest.
+     *
+     * @param name the name of the part, after the name of the part that holds it
+     * @param hash the hash of the part alone
+     */
+    public void add(@NotNull String name, long hash) {
         int count = this.names.size();
 
         if (count == this.values.length) {
             this.values = Arrays.copyOf(this.values, Math.max(1, count * 2));
         }
 
-        this.values[count] = hash.getValue();
+        this.values[count] = hash;
         this.names.add(this.prefix + name);
     }
 

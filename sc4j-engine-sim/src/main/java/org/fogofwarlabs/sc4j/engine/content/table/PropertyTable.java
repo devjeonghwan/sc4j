@@ -49,6 +49,10 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * The column index of a constant property, which has no column.
      */
     private static final int NO_COLUMN = -1;
+    /**
+     * The kept write count of a column whose hash is not kept.
+     */
+    private static final long NO_WRITE_COUNT = -1L;
 
     private final @NotNull ContentDefinition content;
     private final @NotNull ContentKind<T> kind;
@@ -64,6 +68,10 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
     private final @NotNull TableDigest digest;
     private final @NotNull TableDigest sharedDigest;
+
+    private final @NotNull StateHash columnHash;
+    private final long @NotNull [] columnHashes;
+    private final long @NotNull [] columnHashWriteCounts;
 
     /**
      * Creates a {@link PropertyTable} instance with one column per stored property, every value at the property default.
@@ -110,6 +118,12 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
         this.digest       = new TableDigest();
         this.sharedDigest = new TableDigest();
+
+        this.columnHash            = new StateHash();
+        this.columnHashes          = new long[this.columns.length];
+        this.columnHashWriteCounts = new long[this.columns.length];
+
+        Arrays.fill(this.columnHashWriteCounts, NO_WRITE_COUNT);
     }
 
     /**
@@ -353,9 +367,14 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
                     continue;
                 }
 
+                values.startPart();
+
                 for (int index = 0; index < column.getLength(); index++) {
                     column.contributeStateHash(values, index);
                 }
+
+                this.columnHashes[columnIndex]          = values.getPartValue();
+                this.columnHashWriteCounts[columnIndex] = column.getWriteCount();
             }
 
             current.finish(writeCount);
@@ -378,6 +397,28 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         for (int index = 0; index < values.getLength(); index++) {
             values.contributeStateHash(hash, index);
         }
+    }
+
+    /**
+     * Computes the hash of one column alone: every value in index order mixed into a new hash, as {@link #contributeColumnStateHash} mixes them.
+     * The hash is kept until the column is written; recomputing the digest of the table keeps the hash of each column it mixes too. Allocates
+     * nothing.
+     *
+     * @param column the column index ({@link #getColumnProperty})
+     * @return the hash of the column
+     * @throws IndexOutOfBoundsException if the column index is outside the columns
+     */
+    public final long computeColumnStateHash(int column) {
+        Column values = this.columns[column];
+
+        if (this.columnHashWriteCounts[column] != values.getWriteCount()) {
+            this.contributeColumnStateHash(this.columnHash.reset(), column);
+
+            this.columnHashes[column]          = this.columnHash.getValue();
+            this.columnHashWriteCounts[column] = values.getWriteCount();
+        }
+
+        return this.columnHashes[column];
     }
 
     /**

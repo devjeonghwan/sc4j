@@ -61,6 +61,24 @@ final class GameContentTest {
         return hash.getValue();
     }
 
+    private static long hashColumn(@NotNull PropertyTable<?> table, int column) {
+        StateHash hash = new StateHash();
+
+        table.contributeColumnStateHash(hash, column);
+
+        return hash.getValue();
+    }
+
+    private static int findColumn(@NotNull PropertyTable<?> table, @NotNull IntProperty property) {
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            if (table.getColumnProperty(column) == property) {
+                return column;
+            }
+        }
+
+        return Assertions.fail("The table has no column of " + property.getName());
+    }
+
     private final @NotNull ResourceKind gold;
     private final @NotNull ResourceKind wood;
     private final @NotNull UnitType soldier;
@@ -219,6 +237,26 @@ final class GameContentTest {
         content.getTable(WeaponType.KIND).set(WeaponProperties.DAMAGE, this.sword, SWORD_DAMAGE);
 
         Assertions.assertEquals(initial, hash(content));
+    }
+
+    @Test
+    void column_state_hash_is_the_column_hashed_alone_after_every_write() {
+        GameContent content = GameContent.create(this.registry.build(), PLAYER_COUNT);
+        TypeTable<UnitType> units = content.getTable(UnitType.KIND);
+        int column = findColumn(units, GROUP);
+        long initial = units.computeColumnStateHash(column);
+
+        Assertions.assertEquals(hashColumn(units, column), initial);
+
+        units.getColumn(GROUP).set(FORT_INDEX, GROUP_FLAGS + 1);
+
+        Assertions.assertEquals(hashColumn(units, column), units.computeColumnStateHash(column));
+        Assertions.assertNotEquals(initial, units.computeColumnStateHash(column));
+
+        units.getColumn(GROUP).set(FORT_INDEX, GROUP_FLAGS);
+        hash(content);
+
+        Assertions.assertEquals(initial, units.computeColumnStateHash(column), "the digest keeps the hash of each column");
     }
 
     @Test

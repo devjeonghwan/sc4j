@@ -64,13 +64,15 @@ final class StateHashPartsTest {
 
         parts.add("first", hash -> hash.mix(1));
         parts.add("second", hash -> hash.mix(2).mix(3));
+        parts.add("known", new StateHash().mix(4).getValue());
 
         StateHashBreakdown breakdown = parts.createBreakdown(STATE_HASH);
 
         Assertions.assertEquals(STATE_HASH, breakdown.getStateHash());
-        Assertions.assertEquals(List.of("first", "second"), breakdown.getNames());
+        Assertions.assertEquals(List.of("first", "second", "known"), breakdown.getNames());
         Assertions.assertEquals(new StateHash().mix(1).getValue(), breakdown.getValue(0));
         Assertions.assertEquals(new StateHash().mix(2).mix(3).getValue(), breakdown.getValue(1));
+        Assertions.assertEquals(new StateHash().mix(4).getValue(), breakdown.getValue(2));
     }
 
     @Test

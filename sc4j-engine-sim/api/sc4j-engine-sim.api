@@ -1438,6 +1438,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T
   public final int getColumnCount();
   public final int getTypeCount();
   public final int indexOf(T);
+  public final long computeColumnStateHash(int);
   public final org.fogofwarlabs.sc4j.engine.column.BooleanColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty);
   public final org.fogofwarlabs.sc4j.engine.column.Column getColumn(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
   public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<?>);
@@ -2204,6 +2205,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.pool.PoolCapacities getPoolCapacities();
   public org.fogofwarlabs.sc4j.engine.random.DeterministicRandom getRandom();
   public org.fogofwarlabs.sc4j.engine.spatial.UnitBounds getUnitBounds();
+  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown computeDetailedSharedStateHashBreakdown();
   public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown computeSharedStateHashBreakdown();
   public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown computeSharedStateHashBreakdown(long);
   public org.fogofwarlabs.sc4j.engine.state.StateScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
@@ -5384,12 +5386,14 @@ public final class org.fogofwarlabs.sc4j.engine.spatial.UnitList {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.state.StateHash {
+  public long getPartValue();
   public long getValue();
   public org.fogofwarlabs.sc4j.engine.state.StateHash mix(int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixArray(int[]);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixBoolean(boolean);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixLong(long);
   public org.fogofwarlabs.sc4j.engine.state.StateHash reset();
+  public org.fogofwarlabs.sc4j.engine.state.StateHash startPart();
   public org.fogofwarlabs.sc4j.engine.state.StateHash();
   public static final int FOLD_SHIFT = 29;
   public static final long OFFSET_BASIS = -3750763034362895579l;
@@ -5417,6 +5421,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.StateHashParts {
   public int getCount();
   public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown createBreakdown(long);
   public org.fogofwarlabs.sc4j.engine.state.StateHashParts(int);
+  public void add(java.lang.String, long);
   public void add(java.lang.String, org.fogofwarlabs.sc4j.engine.state.StateHashContributor);
   public void addParts(java.lang.String, org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor);
 }

@@ -457,19 +457,66 @@ final class GameTest {
     }
 
     @Test
-    void compute_shared_state_hash_breakdown_should_name_the_system_part_that_differs() {
+    void compute_detailed_shared_state_hash_breakdown_should_name_the_system_part_that_differs() {
         GameDefinition definition = new GameDefinition.Builder().useSystem(PAIR, context -> new PairSystem()).build();
         Game game = Game.create(definition, createSetup(SEED));
         Game other = Game.create(definition, createSetup(SEED));
 
         game.getSystem(PAIR).second = LOCAL_COUNT;
 
-        StateHashBreakdown breakdown = game.computeSharedStateHashBreakdown();
+        StateHashBreakdown breakdown = game.computeDetailedSharedStateHashBreakdown();
         List<String> names = breakdown.getNames();
 
         Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
         Assertions.assertEquals(List.of("system pair", "system pair first", "system pair second"), names.subList(names.size() - 3, names.size()));
-        Assertions.assertEquals(List.of("system pair", "system pair second"), findDifferentParts(breakdown, other.computeSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of("system pair", "system pair second"),
+                                findDifferentParts(breakdown, other.computeDetailedSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of("system pair"), findDifferentParts(game.computeSharedStateHashBreakdown(),
+                                                                           other.computeSharedStateHashBreakdown()));
+    }
+
+    @Test
+    void compute_shared_state_hash_breakdown_should_give_each_part_hashed_alone() {
+        Game game = Game.create(createMarkedDefinition(false), createSetup(SEED));
+
+        runTicks(game, 3);
+
+        Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
+
+        long sharedHash = game.computeSharedStateHash();
+
+        game.computeStateHash();
+
+        StateHashBreakdown breakdown = game.computeSharedStateHashBreakdown(sharedHash);
+
+        Assertions.assertEquals(sharedHash, breakdown.getStateHash());
+        Assertions.assertEquals(hashAlone(game.getClock()), findPart(breakdown, "clock"));
+        Assertions.assertEquals(hashAlone(game.getRandom()), findPart(breakdown, "random"));
+        Assertions.assertEquals(hashAlone(hash -> game.getContent().contributeStateHash(hash, StateScope.SHARED)),
+                                findPart(breakdown, "content"));
+        Assertions.assertEquals(hashAlone(game.getRelations()), findPart(breakdown, "relations"));
+        Assertions.assertEquals(hashAlone(game.getOutcome()), findPart(breakdown, "outcome"));
+        Assertions.assertEquals(hashAlone(hash -> game.getPool(MARKER_KIND).contributeStateHash(hash, StateScope.SHARED)),
+                                findPart(breakdown, "pool markers"));
+        Assertions.assertEquals(hashAlone(game.getSystem(COUNTING)), findPart(breakdown, "system counting"));
+    }
+
+    @Test
+    void compute_shared_state_hash_breakdown_should_hash_the_current_state_again_when_the_last_hash_differs() {
+        GameDefinition definition = createMarkedDefinition(false);
+        Game game = Game.create(definition, createSetup(SEED));
+        Game other = Game.create(definition, createSetup(SEED));
+        long before = game.computeSharedStateHash();
+
+        game.getSystem(COUNTING).count  = LOCAL_COUNT;
+        other.getSystem(COUNTING).count = LOCAL_COUNT;
+
+        StateHashBreakdown expected = other.computeSharedStateHashBreakdown();
+        StateHashBreakdown breakdown = game.computeSharedStateHashBreakdown(expected.getStateHash());
+
+        Assertions.assertNotEquals(before, expected.getStateHash());
+        Assertions.assertEquals(expected.getNames(), breakdown.getNames());
+        Assertions.assertEquals(List.of(), findDifferentParts(breakdown, expected));
     }
 
     @Test
@@ -656,6 +703,18 @@ final class GameTest {
         }
 
         return different;
+    }
+
+    private static long hashAlone(@NotNull StateHashContributor contributor) {
+        StateHash hash = new StateHash();
+
+        contributor.contributeStateHash(hash);
+
+        return hash.getValue();
+    }
+
+    private static long findPart(@NotNull StateHashBreakdown breakdown, @NotNull String name) {
+        return breakdown.getValue(breakdown.getNames().indexOf(name));
     }
 
     private static @NotNull GameSetup createSetup(long seed) {

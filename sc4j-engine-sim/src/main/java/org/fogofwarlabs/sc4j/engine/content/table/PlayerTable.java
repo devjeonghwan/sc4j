@@ -194,15 +194,14 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
      * Mixes the values of one player in one column into the hash, in index order, as the shared state hash holds them:
      * {@link MachineEntries#PLACEHOLDER} for a marked machine entry. The digest stays unchanged. Allocates nothing.
      *
-     * @param hash        the hash being computed
-     * @param column      the column index ({@link #getColumnProperty})
-     * @param playerIndex the player index
-     * @throws IndexOutOfBoundsException if the column index is outside the columns or the player index is outside the players
+     * @param hash   the hash being computed
+     * @param column the column index ({@link #getColumnProperty})
+     * @param player the player
+     * @throws IndexOutOfBoundsException if the column index is outside the columns or the player's index is outside the players
      */
-    public void contributePlayerColumnStateHash(@NotNull StateHash hash, int column, int playerIndex) {
+    public void contributePlayerColumnStateHash(@NotNull StateHash hash, int column, @NotNull Player player) {
         int typeCount = this.getTypeCount();
-
-        Objects.checkIndex(playerIndex, this.playerCount);
+        int playerIndex = Objects.checkIndex(player.getIndex(), this.playerCount);
 
         this.contributeColumnStateHash(hash, column, playerIndex * typeCount, typeCount);
     }

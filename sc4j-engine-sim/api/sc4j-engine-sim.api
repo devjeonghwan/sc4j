@@ -1438,7 +1438,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<T exte
   public boolean isMachineEntry(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T);
   public int get(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T);
   public int getPlayerCount();
-  public void contributePlayerColumnStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, int);
+  public void contributePlayerColumnStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, org.fogofwarlabs.sc4j.engine.player.Player);
   public void set(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty, org.fogofwarlabs.sc4j.engine.player.Player, T, boolean);
   public void set(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T, int);
   public void setMachineEntry(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T, boolean);

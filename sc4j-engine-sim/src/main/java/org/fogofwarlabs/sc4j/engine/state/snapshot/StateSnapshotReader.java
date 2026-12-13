@@ -33,11 +33,11 @@ public final class StateSnapshotReader {
 
     private final @NotNull TypeResolver types;
     private final @NotNull List<@NotNull Player> players;
+    private final @Nullable SnapshotConstants constants;
 
     private byte @NotNull [] values;
     private int position;
     private int limit;
-    private final @Nullable SnapshotConstants constants;
 
     /**
      * Creates a {@link StateSnapshotReader} instance over the values of a snapshot.
@@ -78,13 +78,13 @@ public final class StateSnapshotReader {
     StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players,
                         byte @NotNull [] values, int offset, int length,
                         @Nullable SnapshotConstants constants) {
-        this.types   = types;
-        this.players = players;
-
-        this.values    = values;
-        this.position  = offset;
-        this.limit     = Math.addExact(offset, length);
+        this.types     = types;
+        this.players   = players;
         this.constants = constants;
+
+        this.values   = values;
+        this.position = offset;
+        this.limit    = Math.addExact(offset, length);
     }
 
     /**

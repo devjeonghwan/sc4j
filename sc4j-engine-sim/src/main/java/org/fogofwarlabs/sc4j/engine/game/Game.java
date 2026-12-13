@@ -1228,11 +1228,9 @@ public final class Game implements SnapshotSubject {
             if (detailed && table instanceof PlayerTable<?> playerTable) {
                 int playerColumn = column;
 
-                for (int player = 0; player < playerTable.getPlayerCount(); player++) {
-                    int playerIndex = player;
-
-                    parts.add(columnName + PLAYER_HASH_PART_INFIX + player,
-                              (hash, scope) -> playerTable.contributePlayerColumnStateHash(hash, playerColumn, playerIndex));
+                for (Player player : this.players) {
+                    parts.add(columnName + PLAYER_HASH_PART_INFIX + player.getIndex(),
+                              (hash, scope) -> playerTable.contributePlayerColumnStateHash(hash, playerColumn, player));
                 }
             }
         }

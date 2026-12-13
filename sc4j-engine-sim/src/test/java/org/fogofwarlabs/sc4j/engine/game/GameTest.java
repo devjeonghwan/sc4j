@@ -522,12 +522,13 @@ final class GameTest {
 
         Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
         Assertions.assertTrue(breakdown.getNames().contains("content player units available player 0"));
-        Assertions.assertEquals(List.of("content", "content player units", "content player units available", "content player units available player 1"),
+        Assertions.assertEquals(List.of("content", "content player units", "content player units available",
+                                        "content player units available player 1"),
                                 findDifferentParts(breakdown, other.computeDetailedSharedStateHashBreakdown()));
     }
 
     @Test
-    void shared_state_hash_should_leave_out_a_marked_machine_entry_that_the_snapshot_keeps() throws IOException {
+    void shared_state_hash_leaves_out_a_marked_machine_entry_that_the_snapshot_keeps() throws IOException {
         Game game = createTallyGame();
         Game other = createTallyGame();
         PlayerTable<UnitType> units = game.getContent().getPlayerTable(UnitType.KIND);
@@ -561,7 +562,7 @@ final class GameTest {
     }
 
     @Test
-    void shared_state_hash_should_leave_out_the_marked_records_of_a_shared_system() throws IOException {
+    void shared_state_hash_leaves_out_the_marked_records_of_a_shared_system() throws IOException {
         GameDefinition definition = new GameDefinition.Builder().useSystem(RECORDS, context -> new RecordSystem()).build();
         Game game = Game.create(definition, createSetup(SEED));
         Game other = Game.create(definition, createSetup(SEED));

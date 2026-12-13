@@ -103,8 +103,7 @@ public final class StateSnapshot {
      * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
      * @throws IOException if the values do not fit the game
      */
-    static void readValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length,
-                           @Nullable SnapshotConstants constants) throws IOException {
+    static void readValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length, @Nullable SnapshotConstants constants) throws IOException {
         StateSnapshotReader reader = createReader(game, values, offset, length, constants);
 
         game.readSnapshot(reader);
@@ -137,8 +136,7 @@ public final class StateSnapshot {
      * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
      * @throws IOException if the local section does not fit the game
      */
-    static void readLocalValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length,
-                                @Nullable SnapshotConstants constants) throws IOException {
+    static void readLocalValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length, @Nullable SnapshotConstants constants) throws IOException {
         StateSnapshotReader reader = createReader(game, values, offset, length, constants);
 
         game.readLocalSnapshot(reader);

@@ -48,9 +48,10 @@ public final class StateSnapshotWriter {
     private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
     private static final @NotNull VarHandle LONGS = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
 
+    private final @Nullable SnapshotConstants constants;
+
     private byte @NotNull [] values;
     private int length;
-    private final @Nullable SnapshotConstants constants;
 
     private @Nullable TypeResolver types;
     private @Nullable StateSnapshotWriter reference;
@@ -78,9 +79,10 @@ public final class StateSnapshotWriter {
      * @param constants the table that keeps the constant arrays by reference, or {@code null} to write their bytes
      */
     StateSnapshotWriter(@Nullable SnapshotConstants constants) {
-        this.values    = new byte[INITIAL_CAPACITY];
-        this.length    = 0;
         this.constants = constants;
+
+        this.values = new byte[INITIAL_CAPACITY];
+        this.length = 0;
 
         this.types     = null;
         this.reference = null;

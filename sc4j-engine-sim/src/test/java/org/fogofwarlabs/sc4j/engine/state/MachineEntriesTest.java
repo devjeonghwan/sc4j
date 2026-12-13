@@ -26,7 +26,7 @@ final class MachineEntriesTest {
     }
 
     @Test
-    void mark_and_unmark_should_count_each_entry_once() {
+    void mark_and_unmark_count_each_entry_once() {
         MachineEntries entries = new MachineEntries(LENGTH);
         long changes = entries.getChangeCount();
 

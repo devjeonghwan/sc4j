@@ -742,6 +742,16 @@ final class EntityPoolTest {
     }
 
     @Test
+    void has_machine_entries_should_answer_for_the_machine_columns() {
+        ColumnKey<IntColumn> machineColumn = ColumnKey.ofInt("tally", 0, ColumnReset.KEEP).withScope(StateScope.MACHINE);
+        EntityPool<ColumnMarker> shared = new EntityPool<>(2, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, MARKER_COLUMNS);
+        EntityPool<ColumnMarker> machine = new EntityPool<>(2, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, List.of(RESET_COLUMN, machineColumn));
+
+        Assertions.assertFalse(shared.hasMachineEntries(), "local columns hold no machine entries");
+        Assertions.assertTrue(machine.hasMachineEntries());
+    }
+
+    @Test
     void constructor_should_reject_an_invalid_capacity() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> createPool(-1, StandardSlotPolicy.REUSE_RECENT));
         Assertions.assertThrows(IllegalArgumentException.class, () -> createPool(EntityPool.MAXIMUM_CAPACITY + 1, StandardSlotPolicy.REUSE_RECENT));

@@ -560,6 +560,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.BooleanColumn extends org
   public boolean get(int);
   public int getLength();
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
   public void resize(int);
@@ -571,6 +572,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.ByteColumn extends org.fo
   public byte get(int);
   public int getLength();
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
   public void resize(int);
@@ -589,6 +591,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.column.Column {
   public abstract void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
   public final long getWriteCount();
   public org.fogofwarlabs.sc4j.engine.column.ColumnKey<?> getKey();
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.column.ColumnKey<C extends org.fogofwarlabs.sc4j.engine.column.Column> {
@@ -627,6 +630,7 @@ public final class org.fogofwarlabs.sc4j.engine.column.ColumnTable implements or
   public org.fogofwarlabs.sc4j.engine.column.Column getColumn(int);
   public org.fogofwarlabs.sc4j.engine.column.ColumnKey<?> getKey(int);
   public org.fogofwarlabs.sc4j.engine.column.ColumnTable(java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>>, int);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, int, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void resetAllColumns(int);
@@ -642,6 +646,7 @@ public class org.fogofwarlabs.sc4j.engine.column.IntColumn extends org.fogofwarl
   public int getLength();
   public int getWidth();
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
   public void resize(int);
@@ -974,6 +979,7 @@ public final class org.fogofwarlabs.sc4j.engine.computer.StandardBuildStrategy i
 
 public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerController implements org.fogofwarlabs.sc4j.engine.computer.ComputerController,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canSnapshot();
+  public boolean hasMachineEntries();
   public org.fogofwarlabs.sc4j.engine.computer.ArmyStrategy getArmy();
   public org.fogofwarlabs.sc4j.engine.computer.BuildStrategy getBuild();
   public org.fogofwarlabs.sc4j.engine.computer.ComputerContext getContext();
@@ -991,6 +997,7 @@ public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerControl
 
 public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem implements org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean canSnapshot();
+  public boolean hasMachineEntries();
   public java.util.List<org.fogofwarlabs.sc4j.engine.computer.ComputerController> getControllers();
   public org.fogofwarlabs.sc4j.engine.computer.ComputerController getController(org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem(org.fogofwarlabs.sc4j.engine.computer.ComputerControllerFactory);
@@ -1980,6 +1987,7 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E extends
   public E resolve(org.fogofwarlabs.sc4j.engine.entity.EntityRef<? extends E>);
   public E resolveEncoded(long);
   public boolean contains(org.fogofwarlabs.sc4j.engine.entity.Entity);
+  public boolean hasMachineEntries();
   public boolean hasScratchSlot();
   public boolean isAllocated(int);
   public boolean isRetired(int);
@@ -2009,6 +2017,7 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn<E ex
   public static <E extends org.fogofwarlabs.sc4j.engine.entity.Entity> org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn<E>> key(java.lang.String, org.fogofwarlabs.sc4j.engine.entity.EntityKind<E>, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
   public void bind(org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool<E>);
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void reset(int);
   public void resize(int);
@@ -3603,6 +3612,7 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderValidator {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implements org.fogofwarlabs.sc4j.engine.order.OrderSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  public boolean hasMachineEntries();
   public int getFreeOrderCount();
   public int getOrderTargetX(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getOrderTargetY(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -5410,14 +5420,22 @@ public final class org.fogofwarlabs.sc4j.engine.state.MachineEntries implements 
 public final class org.fogofwarlabs.sc4j.engine.state.StateHash {
   public long getPartValue();
   public long getValue();
+  public org.fogofwarlabs.sc4j.engine.state.StateHash finishLanes();
+  public org.fogofwarlabs.sc4j.engine.state.StateHash getLane(int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mix(int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixArray(int[]);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixBoolean(boolean);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixBooleans(boolean[], int, int);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixBytes(byte[], int, int);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixInts(int[], int, int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixLong(long);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixLongs(long[], int, int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash reset();
+  public org.fogofwarlabs.sc4j.engine.state.StateHash startLanes();
   public org.fogofwarlabs.sc4j.engine.state.StateHash startPart();
   public org.fogofwarlabs.sc4j.engine.state.StateHash();
   public static final int FOLD_SHIFT = 29;
+  public static final int LANE_COUNT = 4;
   public static final long OFFSET_BASIS = -3750763034362895579l;
   public static final long PRIME = 1099511628211l;
 }
@@ -5858,6 +5876,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerRegions i
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem implements org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean canSnapshot();
+  public boolean hasMachineEntries();
   public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger> getRunningTriggers();
   public org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule getSchedule();
   public org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions getRegions();

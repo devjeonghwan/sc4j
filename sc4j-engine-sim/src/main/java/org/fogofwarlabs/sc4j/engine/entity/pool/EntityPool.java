@@ -759,9 +759,11 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the capacity, the ends and sizes of the free, used and retired lists, then for every slot in ascending order its allocation and
-     * retired flags, generation, links, entity fields ({@link Entity#contributeStateHash}) and the column values the pass holds
-     * ({@link ColumnTable#contributeStateHash}); the local columns and the scratch slot stay out.
+     * Mixes the capacity, the free, used and retired lists (their ends, sizes and the next link of every slot), the allocation and retired flags
+     * and the generations of the slots in ascending order, each array as a whole ({@link StateHash#mixInts}); then the entity fields of every
+     * slot in ascending order ({@link Entity#contributeStateHash}), each slot into the lane of its position ({@link StateHash#startLanes()});
+     * then the column values the pass holds, column by column over the slots ({@link ColumnTable#contributeStateHash}). The local columns and
+     * the scratch slot stay out.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -769,27 +771,49 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     @Override
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.capacity);
-        hash.mix(this.freeSlots.getFirst());
-        hash.mix(this.freeSlots.getLast());
-        hash.mix(this.freeSlots.getSize());
-        hash.mix(this.usedSlots.getFirst());
-        hash.mix(this.usedSlots.getLast());
-        hash.mix(this.usedSlots.getSize());
-        hash.mix(this.retiredSlots.getFirst());
-        hash.mix(this.retiredSlots.getLast());
-        hash.mix(this.retiredSlots.getSize());
 
-        for (int index = 1; index <= this.capacity; index++) {
-            hash.mixBoolean(this.allocated[index]);
-            hash.mixBoolean(this.retired[index]);
-            hash.mix(this.generations[index]);
-            hash.mix(this.freeSlots.getNext(index));
-            hash.mix(this.usedSlots.getNext(index));
-            hash.mix(this.retiredSlots.getNext(index));
+        this.freeSlots.contributeStateHash(hash);
+        this.usedSlots.contributeStateHash(hash);
+        this.retiredSlots.contributeStateHash(hash);
 
-            this.entities[index - 1].contributeStateHash(hash, scope);
-            this.columns.contributeStateHash(hash, index - 1 + this.indexBase, scope);
+        hash.mixBooleans(this.allocated, 1, this.capacity + 1);
+        hash.mixBooleans(this.retired, 1, this.capacity + 1);
+        hash.mixInts(this.generations, 1, this.capacity + 1);
+
+        hash.startLanes();
+
+        for (int slot = 0; slot < this.capacity; slot++) {
+            this.entities[slot].contributeStateHash(hash.getLane(slot), scope);
         }
+
+        hash.finishLanes();
+
+        this.columns.contributeStateHash(hash, this.indexBase, this.capacity + this.indexBase, scope);
+    }
+
+    /**
+     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
+     * differs from its full pass. A part made of other contributors answers for them too.
+     * <p>
+     * Checks the columns and the entities: a {@link StateScope#MACHINE} column, or an entity that may hold machine entries.
+     *
+     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineEntries() {
+        for (int index = 0; index < this.columns.getCount(); index++) {
+            if (this.columns.getKey(index).getScope() == StateScope.MACHINE) {
+                return true;
+            }
+        }
+
+        for (E entity : this.entities) {
+            if (entity.hasMachineEntries()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -841,7 +865,9 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
                                                 snapshotCapacity, MAXIMUM_CAPACITY);
             }
 
-            this.resize(snapshotCapacity);
+            if (snapshotCapacity != this.capacity) {
+                this.resize(snapshotCapacity);
+            }
         }
 
         reader.readBooleans(this.allocated);

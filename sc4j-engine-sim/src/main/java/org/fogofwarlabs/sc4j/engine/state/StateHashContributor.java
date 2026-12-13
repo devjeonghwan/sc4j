@@ -29,7 +29,8 @@ public interface StateHashContributor {
 
     /**
      * Checks whether this part may hold machine entries ({@link MachineEntries}), with which its shared pass differs from its full pass. The game
-     * asks its systems once, when it is created ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}).
+     * asks its pools and systems once, after its systems are attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part
+     * made of other contributors answers for them too.
      *
      * @return {@code true} if this part may hold machine entries, {@code false} otherwise
      * @implSpec {@code false}.

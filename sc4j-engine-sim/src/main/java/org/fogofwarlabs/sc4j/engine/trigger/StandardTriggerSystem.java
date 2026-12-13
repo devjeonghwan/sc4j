@@ -509,6 +509,33 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
+     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
+     * differs from its full pass. A part made of other contributors answers for them too.
+     * <p>
+     * Checks the timers, the regions and the running triggers that contribute to the state hash.
+     *
+     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineEntries() {
+        if (this.timers instanceof StateHashContributor contributor && contributor.hasMachineEntries()) {
+            return true;
+        }
+
+        if (this.regions instanceof StateHashContributor contributor && contributor.hasMachineEntries()) {
+            return true;
+        }
+
+        for (RunningTrigger trigger : this.running) {
+            if (trigger instanceof StateHashContributor contributor && contributor.hasMachineEntries()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Tests whether this part can write and read its state in its game: the timers, the regions and every running trigger are ready to
      * snapshot ({@link SnapshotContributor#isSnapshotReady}).
      *

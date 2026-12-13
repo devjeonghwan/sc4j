@@ -228,6 +228,22 @@ public final class ColumnTable implements SnapshotContributor {
     }
 
     /**
+     * Mixes the column values of consecutive slots into a state hash, column by column in registration order, each column over the slots in
+     * index order ({@link Column#contributeStateHash(StateHash, int, int)}): for the shared state hash ({@link StateScope#SHARED}) those of the
+     * shared columns, for the full state hash ({@link StateScope#MACHINE}) those of the machine columns too. The local columns stay out.
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first slot
+     * @param end   the index after the last slot
+     * @param scope the latest scope the hash holds, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     */
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end, @NotNull StateScope scope) {
+        for (Column column : scope == StateScope.SHARED ? this.sharedColumns : this.stateColumns) {
+            column.contributeStateHash(hash, start, end);
+        }
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes every shared and machine column whole, in registration order; the local columns stay out.

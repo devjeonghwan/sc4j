@@ -173,6 +173,20 @@ public final class EntityRefColumn<E extends Entity> extends Column implements E
     }
 
     /**
+     * Mixes the values of consecutive entities into the hash, in index order.
+     * <p>
+     * Mixes the values of the range as a whole ({@link StateHash#mixLongs}).
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        hash.mixLongs(this.values, start, end);
+    }
+
+    /**
      * Writes every value of the column, in index order.
      *
      * @param writer the writer of the snapshot

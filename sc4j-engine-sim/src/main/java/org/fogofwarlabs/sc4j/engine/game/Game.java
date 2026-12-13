@@ -248,6 +248,10 @@ public final class Game implements SnapshotSubject {
         try {
             game.systems.attach(game);
             game.hooks.attach(game);
+
+            game.machineState = game.hasMachineScope() || game.content.hasMachineColumns() || game.content.hasMachineEntries() ||
+                                HashedSystem.hasMachineState(game.hashedSystems);
+
             game.runInitializers();
         } catch (RuntimeException | Error failure) {
             game.closeAttachedSystems(failure);
@@ -353,7 +357,7 @@ public final class Game implements SnapshotSubject {
     private final boolean @NotNull [] claimed;
     private final @NotNull StateScope @NotNull [] poolScopes;
     private final boolean @NotNull [] localPools;
-    private final boolean machineState;
+    private boolean machineState;
 
     private final @NotNull SystemSet systems;
     private final @NotNull HashedSystem @NotNull [] hashedSystems;
@@ -431,8 +435,7 @@ public final class Game implements SnapshotSubject {
             this.localPools[index] = this.poolScopes[index] == StateScope.LOCAL;
         }
 
-        this.machineState = this.hasMachineScope() || this.content.hasMachineColumns() || this.content.hasMachineEntries() ||
-                            HashedSystem.hasMachineState(this.hashedSystems);
+        this.machineState = false;
 
         this.bindReferences();
 
@@ -555,7 +558,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Checks whether a pool or a column of a shared pool has the {@link StateScope#MACHINE} scope.
+     * Checks whether a pool has the {@link StateScope#MACHINE} scope or a shared pool may hold machine entries: a {@link StateScope#MACHINE}
+     * column or an entity that may hold them ({@link EntityPool#hasMachineEntries()}).
      */
     private boolean hasMachineScope() {
         for (int kindIndex = 0; kindIndex < this.allocators.length; kindIndex++) {
@@ -563,16 +567,8 @@ public final class Game implements SnapshotSubject {
                 return true;
             }
 
-            if (this.poolScopes[kindIndex] == StateScope.LOCAL) {
-                continue;
-            }
-
-            ColumnTable table = this.allocators[kindIndex].getPool().getColumns();
-
-            for (int index = 0; index < table.getCount(); index++) {
-                if (table.getKey(index).getScope() == StateScope.MACHINE) {
-                    return true;
-                }
+            if (this.poolScopes[kindIndex] == StateScope.SHARED && this.allocators[kindIndex].getPool().hasMachineEntries()) {
+                return true;
             }
         }
 
@@ -1254,9 +1250,11 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column of a shared pool or of a content
-     * table ({@link GameContent#hasMachineColumns()}), a content column with machine entries ({@link GameContent#hasMachineEntries()}), a
-     * {@link StateScope#MACHINE} system or a shared system that may hold machine entries ({@link StateHashContributor#hasMachineEntries()}).
+     * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column or an entity that may hold machine
+     * entries in a shared pool ({@link EntityPool#hasMachineEntries()}), a {@link StateScope#MACHINE} column of a content table
+     * ({@link GameContent#hasMachineColumns()}), a content column with machine entries ({@link GameContent#hasMachineEntries()}), a
+     * {@link StateScope#MACHINE} system or a shared system that may hold machine entries ({@link StateHashContributor#hasMachineEntries()}). The
+     * game checks once, after its systems and hooks are attached.
      *
      * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} otherwise
      */

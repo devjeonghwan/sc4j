@@ -172,6 +172,25 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     /**
+     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
+     * differs from its full pass. A part made of other contributors answers for them too.
+     * <p>
+     * Checks every strategy that is a {@link StateHashContributor}.
+     *
+     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineEntries() {
+        for (ComputerStrategy strategy : this.strategies) {
+            if (strategy instanceof StateHashContributor contributor && contributor.hasMachineEntries()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Tests whether this part can write and read its state in its game.
      * <p>
      * Every strategy must be ready for a snapshot ({@link SnapshotContributor#isSnapshotReady}).

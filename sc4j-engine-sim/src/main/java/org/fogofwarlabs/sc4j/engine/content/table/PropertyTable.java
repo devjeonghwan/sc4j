@@ -418,7 +418,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
                 if (sharedOnly) {
                     this.contributeColumnStateHash(values, columnIndex);
                 } else {
-                    this.contributeValues(values, columnIndex, 0, this.columns[columnIndex].getLength());
+                    this.columns[columnIndex].contributeStateHash(values, 0, this.columns[columnIndex].getLength());
 
                     if (marked) {
                         entries.contributeStateHash(values, scope);
@@ -625,25 +625,15 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Mixes the values of one column from a start index up to an end index into the hash.
-     */
-    private void contributeValues(@NotNull StateHash hash, int column, int start, int end) {
-        Column values = this.columns[column];
-
-        for (int index = start; index < end; index++) {
-            values.contributeStateHash(hash, index);
-        }
-    }
-
-    /**
-     * Mixes the values of one column from a start index up to an end index into the hash as the shared state hash holds them:
-     * {@link MachineEntries#PLACEHOLDER} for a marked machine entry.
+     * Mixes the values of one column from a start index up to an end index into the hash as the shared state hash holds them: the range as a
+     * whole ({@link Column#contributeStateHash(StateHash, int, int)}) for a column without marked entries, otherwise each value in index order
+     * with {@link MachineEntries#PLACEHOLDER} for a marked machine entry.
      */
     private void contributeSharedValues(@NotNull StateHash hash, int column, int start, int end) {
         MachineEntries entries = this.machineEntries[column];
 
         if (entries == null || entries.isEmpty()) {
-            this.contributeValues(hash, column, start, end);
+            this.columns[column].contributeStateHash(hash, start, end);
 
             return;
         }

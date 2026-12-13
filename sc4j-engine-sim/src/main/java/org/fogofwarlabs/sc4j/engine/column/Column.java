@@ -76,6 +76,21 @@ public abstract class Column {
     public abstract void contributeStateHash(@NotNull StateHash hash, int index);
 
     /**
+     * Mixes the values of consecutive entities into the hash, in index order.
+     *
+     * @param hash  the hash being computed
+     * @param start the index of the first entity
+     * @param end   the index after the last entity
+     * @implSpec Mixes the value of each entity ({@link #contributeStateHash(StateHash, int)}) in index order. A column that holds its values in
+     *           a primitive array mixes the range as a whole ({@link StateHash#mixInts}).
+     */
+    public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
+        for (int index = start; index < end; index++) {
+            this.contributeStateHash(hash, index);
+        }
+    }
+
+    /**
      * Writes every value of the column, in index order.
      *
      * @param writer the writer of the snapshot

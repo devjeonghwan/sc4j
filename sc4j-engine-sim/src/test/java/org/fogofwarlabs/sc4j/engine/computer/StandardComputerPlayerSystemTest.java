@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -140,6 +143,38 @@ final class StandardComputerPlayerSystemTest {
     }
 
     /**
+     * Plays one player without decisions and hashes its one value, which it may hold as machine state.
+     */
+    private static final class MachineController implements ComputerController, StateHashContributor {
+        private final @NotNull Player player;
+        private final boolean machineEntries;
+
+        private MachineController(@NotNull Player player, boolean machineEntries) {
+            this.player         = player;
+            this.machineEntries = machineEntries;
+        }
+
+        @Override
+        public @NotNull Player getPlayer() {
+            return this.player;
+        }
+
+        @Override
+        public void update(@NotNull Game game) {
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mix(this.player.getIndex());
+        }
+
+        @Override
+        public boolean hasMachineEntries() {
+            return this.machineEntries;
+        }
+    }
+
+    /**
      * Fails on every command the simulation runs: computer players submit none.
      */
     private static final class FailingRecorder implements TickRecorder {
@@ -213,6 +248,19 @@ final class StandardComputerPlayerSystemTest {
     }
 
     @Test
+    void has_machine_entries_should_answer_for_the_controllers_the_attach_created() {
+        Game shared = createMachineGame(-1);
+        Game machine = createMachineGame(3);
+        StandardComputerPlayerSystem sharedSystem = (StandardComputerPlayerSystem) shared.getSystem(ComputerPlayerSystem.KEY);
+        StandardComputerPlayerSystem machineSystem = (StandardComputerPlayerSystem) machine.getSystem(ComputerPlayerSystem.KEY);
+
+        Assertions.assertFalse(sharedSystem.hasMachineEntries());
+        Assertions.assertFalse(shared.hasMachineState());
+        Assertions.assertTrue(machineSystem.hasMachineEntries(), "one controller may hold machine entries");
+        Assertions.assertTrue(machine.hasMachineState(), "the game asks the system after the attach created its controllers");
+    }
+
+    @Test
     void get_system_should_fail_without_a_registered_computer_player_system() {
         Game game = Game.create(new GameDefinition.Builder().build(), createSetup());
 
@@ -232,6 +280,19 @@ final class StandardComputerPlayerSystemTest {
                 .build();
 
         return Game.create(definition, setup);
+    }
+
+    /**
+     * Creates a game whose controllers hash their state, the controller of one player index with machine entries.
+     */
+    private static @NotNull Game createMachineGame(int machinePlayer) {
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(
+                        (game, player) -> new MachineController(player, player.getIndex() == machinePlayer)
+                ))
+                .build();
+
+        return Game.create(definition, createSetup());
     }
 
     private static @NotNull GameSetup createSetup() {

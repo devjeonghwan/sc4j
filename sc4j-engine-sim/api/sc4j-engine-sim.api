@@ -5411,6 +5411,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.MachineEntries implements 
   public static final int PLACEHOLDER = 1296122696;
   public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void mark(int);
+  public void markRange(int, int);
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void setLength(int);
   public void unmark(int);

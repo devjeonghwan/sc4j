@@ -163,6 +163,45 @@ public final class MachineEntries implements StateHashContributor, SnapshotContr
     }
 
     /**
+     * Marks a range of entries as machine state, with the same marks, count and change count as {@link #mark} on each entry of the range; a
+     * marked entry stays marked.
+     *
+     * @param fromIndex the index of the first entry of the range
+     * @param toIndex   the index after the last entry of the range
+     * @throws IndexOutOfBoundsException if the range is outside the entries or {@code fromIndex} is greater than {@code toIndex}
+     */
+    public void markRange(int fromIndex, int toIndex) {
+        Objects.checkFromToIndex(fromIndex, toIndex, this.length);
+
+        if (fromIndex == toIndex) {
+            return;
+        }
+
+        int firstWord = fromIndex >>> WORD_SHIFT;
+        int lastWord = toIndex - 1 >>> WORD_SHIFT;
+        long firstBits = -1L << fromIndex;
+        long lastBits = -1L >>> -toIndex;
+        int marked;
+
+        if (firstWord == lastWord) {
+            marked = this.markWord(firstWord, firstBits & lastBits);
+        } else {
+            marked = this.markWord(firstWord, firstBits) + this.markWord(lastWord, lastBits);
+
+            for (int word = firstWord + 1; word < lastWord; word++) {
+                marked += this.markWord(word, -1L);
+            }
+        }
+
+        if (marked == 0) {
+            return;
+        }
+
+        this.count += marked;
+        this.changeCount += marked;
+    }
+
+    /**
      * Unmarks an entry, so that it is shared state again; an unmarked entry stays unmarked.
      *
      * @param index the index of the entry
@@ -260,6 +299,17 @@ public final class MachineEntries implements StateHashContributor, SnapshotContr
 
             throw Exceptions.newIOException("The state snapshot holds {0} marks of {1} machine entries that do not fit them.", count, length);
         }
+    }
+
+    /**
+     * Marks the entries of the set bits of a word of the marks and returns how many of them were not marked.
+     */
+    private int markWord(int word, long bits) {
+        long added = bits & ~this.words[word];
+
+        this.words[word] |= added;
+
+        return Long.bitCount(added);
     }
 
     /**

@@ -25,6 +25,8 @@ import java.util.Arrays;
  * <p>
  * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}); a part whose revision
  * did not change is copied from the reference capture ({@link SnapshotContributor#getSnapshotRevision()}).
+ * <p>
+ * A writer of a {@link StateSnapshotBuffer} keeps the constant arrays ({@link #writeConstantBytes}) by reference instead of copying their bytes.
  */
 public final class StateSnapshotWriter {
     /**
@@ -47,6 +49,7 @@ public final class StateSnapshotWriter {
 
     private byte @NotNull [] values;
     private int length;
+    private final @Nullable SnapshotConstants constants;
 
     private @Nullable TypeResolver types;
     private @Nullable StateSnapshotWriter reference;
@@ -61,11 +64,22 @@ public final class StateSnapshotWriter {
     private int partDepth;
 
     /**
-     * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} sets the content of the game it writes.
+     * Creates a {@link StateSnapshotWriter} instance with no values that writes the bytes of the constant arrays; {@link #reset} sets the
+     * content of the game it writes.
      */
     StateSnapshotWriter() {
-        this.values = new byte[INITIAL_CAPACITY];
-        this.length = 0;
+        this(null);
+    }
+
+    /**
+     * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} sets the content of the game it writes.
+     *
+     * @param constants the table that keeps the constant arrays by reference, or {@code null} to write their bytes
+     */
+    StateSnapshotWriter(@Nullable SnapshotConstants constants) {
+        this.values    = new byte[INITIAL_CAPACITY];
+        this.length    = 0;
+        this.constants = constants;
 
         this.types     = null;
         this.reference = null;
@@ -205,6 +219,28 @@ public final class StateSnapshotWriter {
     }
 
     /**
+     * Writes a {@code byte} array that does not change while a snapshot holds it, read back by {@link StateSnapshotReader#readConstantBytes}.
+     * A writer of a {@link StateSnapshotBuffer} keeps the array by reference and writes its length and its index in the capture; any other
+     * writer writes it as {@link #writeBytes} does, as does the snapshot a buffer creates ({@link StateSnapshotBuffer#toSnapshot()}).
+     *
+     * @param values the values, which no one changes afterwards
+     */
+    public void writeConstantBytes(byte @NotNull [] values) {
+        SnapshotConstants table = this.constants;
+
+        if (table == null) {
+            this.writeBytes(values);
+
+            return;
+        }
+
+        int offset = this.reserve(SnapshotConstants.ENTRY_SIZE);
+
+        INTS.set(this.values, offset, values.length);
+        INTS.set(this.values, offset + Integer.BYTES, table.add(values, offset));
+    }
+
+    /**
      * Writes whether an optional part of the state exists as a {@code boolean} value in front of the part's values
      * ({@link StateSnapshotReader#readPresence}).
      *
@@ -317,6 +353,10 @@ public final class StateSnapshotWriter {
         this.reference = reference != this ? reference : null;
         this.listener  = listener;
 
+        if (this.constants != null) {
+            this.constants.clear();
+        }
+
         Arrays.fill(this.parts, 0, this.partCount, null);
 
         this.partCount = 0;
@@ -324,7 +364,8 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Copies a part from the reference capture if it holds the part at the same place with the same tracked revision.
+     * Copies a part from the reference capture if it holds the part at the same place with the same tracked revision, with the constant arrays
+     * of the part when both writers keep them by reference.
      *
      * @return {@code true} if the part was copied, {@code false} if it is to be written
      */
@@ -335,14 +376,19 @@ public final class StateSnapshotWriter {
             return false;
         }
 
-        if (source.parts[index] != part || source.partRevisions[index] != revision) {
+        if (source.parts[index] != part || source.partRevisions[index] != revision || (source.constants == null) != (this.constants == null)) {
             return false;
         }
 
+        int partOffset = source.partOffsets[index];
         int partLength = source.partLengths[index];
         int offset = this.reserve(partLength);
 
-        System.arraycopy(source.values, source.partOffsets[index], this.values, offset, partLength);
+        System.arraycopy(source.values, partOffset, this.values, offset, partLength);
+
+        if (this.constants != null && source.constants != null) {
+            this.constants.addCopied(source.constants, partOffset, partLength, offset, this.values);
+        }
 
         return true;
     }

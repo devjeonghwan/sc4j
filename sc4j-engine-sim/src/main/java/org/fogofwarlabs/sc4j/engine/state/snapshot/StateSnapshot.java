@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -89,7 +90,22 @@ public final class StateSnapshot {
      * @throws IOException if the values do not fit the game
      */
     static void readValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length) throws IOException {
-        StateSnapshotReader reader = createReader(game, values, offset, length);
+        readValues(game, values, offset, length, null);
+    }
+
+    /**
+     * Reads the shared values of a capture whose constant arrays a table keeps into a game, without checking the restored state hash.
+     *
+     * @param game      the game
+     * @param values    the array that holds the values
+     * @param offset    the index of the first byte of the values
+     * @param length    the number of bytes of the values
+     * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
+     * @throws IOException if the values do not fit the game
+     */
+    static void readValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length,
+                           @Nullable SnapshotConstants constants) throws IOException {
+        StateSnapshotReader reader = createReader(game, values, offset, length, constants);
 
         game.readSnapshot(reader);
 
@@ -108,7 +124,22 @@ public final class StateSnapshot {
      * @throws IOException if the local section does not fit the game
      */
     static void readLocalValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length) throws IOException {
-        StateSnapshotReader reader = createReader(game, values, offset, length);
+        readLocalValues(game, values, offset, length, null);
+    }
+
+    /**
+     * Reads the local section of a capture whose constant arrays a table keeps into a game.
+     *
+     * @param game      the game
+     * @param values    the array that holds the values of the local section
+     * @param offset    the index of the first byte of the local section
+     * @param length    the number of bytes of the local section
+     * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
+     * @throws IOException if the local section does not fit the game
+     */
+    static void readLocalValues(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length,
+                                @Nullable SnapshotConstants constants) throws IOException {
+        StateSnapshotReader reader = createReader(game, values, offset, length, constants);
 
         game.readLocalSnapshot(reader);
 
@@ -117,14 +148,15 @@ public final class StateSnapshot {
         }
     }
 
-    private static @NotNull StateSnapshotReader createReader(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length) {
+    private static @NotNull StateSnapshotReader createReader(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length,
+                                                             @Nullable SnapshotConstants constants) {
         List<Player> players = new ArrayList<>(game.getPlayerCount());
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
             players.add(game.getPlayer(index));
         }
 
-        return new StateSnapshotReader(game.getTypes(), players, values, offset, length);
+        return new StateSnapshotReader(game.getTypes(), players, values, offset, length, constants);
     }
 
     /**

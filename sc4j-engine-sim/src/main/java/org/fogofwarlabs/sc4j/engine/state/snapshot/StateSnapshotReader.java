@@ -36,6 +36,7 @@ public final class StateSnapshotReader {
     private byte @NotNull [] values;
     private int position;
     private int limit;
+    private final @Nullable SnapshotConstants constants;
 
     /**
      * Creates a {@link StateSnapshotReader} instance over the values of a snapshot.
@@ -59,12 +60,30 @@ public final class StateSnapshotReader {
      * @param length  the number of bytes of the values
      */
     StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players, byte @NotNull [] values, int offset, int length) {
+        this(types, players, values, offset, length, null);
+    }
+
+    /**
+     * Creates a {@link StateSnapshotReader} instance over the values of a snapshot that start at an offset of an array and keep their constant
+     * arrays in a table.
+     *
+     * @param types     the content of the game the snapshot is read into
+     * @param players   the players of the game, by slot index
+     * @param values    the array that holds the values of the snapshot
+     * @param offset    the index of the first byte of the values
+     * @param length    the number of bytes of the values
+     * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
+     */
+    StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players,
+                        byte @NotNull [] values, int offset, int length,
+                        @Nullable SnapshotConstants constants) {
         this.types   = types;
         this.players = players;
 
-        this.values   = values;
-        this.position = offset;
-        this.limit    = Math.addExact(offset, length);
+        this.values    = values;
+        this.position  = offset;
+        this.limit     = Math.addExact(offset, length);
+        this.constants = constants;
     }
 
     /**
@@ -274,6 +293,31 @@ public final class StateSnapshotReader {
         System.arraycopy(this.values, offset, values, 0, values.length);
 
         return values;
+    }
+
+    /**
+     * Reads a {@code byte} array written by {@link StateSnapshotWriter#writeConstantBytes}: the array the capture keeps by reference, or an array
+     * created from the written bytes.
+     *
+     * @return the array, which the caller does not change
+     * @throws IOException if the snapshot ends before the values, the length is negative or needs more bytes than are left, or the capture keeps no such array
+     */
+    public byte @NotNull [] readConstantBytes() throws IOException {
+        SnapshotConstants table = this.constants;
+
+        if (table == null) {
+            return this.readByteArray();
+        }
+
+        int entry = this.position;
+        int length = this.readInt();
+        int index = this.readInt();
+
+        if (index < 0 || index >= table.getCount() || table.getOffset(index) != entry || table.get(index).length != length) {
+            throw Exceptions.newIOException("The state snapshot names no constant array of {0} bytes at index {1}.", length, index);
+        }
+
+        return table.get(index);
     }
 
     /**

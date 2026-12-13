@@ -70,6 +70,38 @@ final class StateSnapshotReaderTest {
     }
 
     @Test
+    void read_constant_bytes_should_read_the_written_bytes_or_the_kept_array() throws IOException {
+        StateSnapshotWriter inline = new StateSnapshotWriter();
+        SnapshotConstants constants = new SnapshotConstants();
+        StateSnapshotWriter kept = new StateSnapshotWriter(constants);
+
+        inline.writeConstantBytes(BYTES);
+        kept.writeInt(BYTES.length);
+        kept.writeConstantBytes(BYTES);
+
+        StateSnapshotReader inlineReader = createReader(inline);
+        StateSnapshotReader keptReader = new StateSnapshotReader(new ContentRegistry(), List.of(), kept.getBuffer(), 0, kept.getLength(), constants);
+
+        Assertions.assertArrayEquals(BYTES, inlineReader.readConstantBytes());
+        Assertions.assertTrue(inlineReader.isFinished());
+        Assertions.assertEquals(BYTES.length, keptReader.readInt());
+        Assertions.assertSame(BYTES, keptReader.readConstantBytes());
+        Assertions.assertTrue(keptReader.isFinished());
+    }
+
+    @Test
+    void read_constant_bytes_should_refuse_an_array_the_table_does_not_keep() {
+        StateSnapshotWriter kept = new StateSnapshotWriter(new SnapshotConstants());
+
+        kept.writeConstantBytes(BYTES);
+
+        StateSnapshotReader reader = new StateSnapshotReader(new ContentRegistry(), List.of(), kept.getBuffer(), 0, kept.getLength(),
+                                                             new SnapshotConstants());
+
+        Assertions.assertThrows(IOException.class, reader::readConstantBytes);
+    }
+
+    @Test
     void read_byte_array_should_refuse_a_length_that_the_unread_bytes_do_not_hold() {
         StateSnapshotWriter largeLength = new StateSnapshotWriter();
         StateSnapshotWriter negativeLength = new StateSnapshotWriter();

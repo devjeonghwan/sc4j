@@ -5,7 +5,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.Arrays;
 
 /**
  * Holds the state of one game between two ticks like a {@link StateSnapshot}, in an array that every capture reuses and grows when needed.
@@ -17,9 +16,13 @@ import java.util.Arrays;
  * A capture may name a reference capture of the same game: a part whose revision did not change since then is copied from it
  * ({@link SnapshotContributor#getSnapshotRevision()}).
  * <p>
+ * A capture keeps the constant arrays of the game ({@link StateSnapshotWriter#writeConstantBytes}) by reference; its size counts their entries,
+ * not their bytes ({@link #getSize()}), and {@link #toSnapshot()} writes their bytes into the snapshot.
+ * <p>
  * A buffer is mutable and not thread-safe; {@link #toSnapshot()} copies its capture into an immutable {@link StateSnapshot}.
  */
 public final class StateSnapshotBuffer {
+    private final @NotNull SnapshotConstants constants;
     private final @NotNull StateSnapshotWriter writer;
 
     private @Nullable SnapshotSubject subject;
@@ -35,7 +38,8 @@ public final class StateSnapshotBuffer {
      * Creates a {@link StateSnapshotBuffer} instance without capture.
      */
     public StateSnapshotBuffer() {
-        this.writer = new StateSnapshotWriter();
+        this.constants = new SnapshotConstants();
+        this.writer    = new StateSnapshotWriter(this.constants);
 
         this.subject  = null;
         this.captured = false;
@@ -76,7 +80,7 @@ public final class StateSnapshotBuffer {
     }
 
     /**
-     * @return the number of bytes of the captured shared state and local section, {@code 0} without capture
+     * @return the number of bytes of the captured shared state and local section, a constant array counted by its entry, {@code 0} without capture
      */
     public int getSize() {
         return this.writer.getLength();
@@ -184,14 +188,14 @@ public final class StateSnapshotBuffer {
 
         byte[] values = this.writer.getBuffer();
 
-        StateSnapshot.readValues(game, values, 0, this.sharedLength);
+        StateSnapshot.readValues(game, values, 0, this.sharedLength, this.constants);
 
         if (checked) {
             StateSnapshot.checkStateHash(game, this.stateHash);
         }
 
         if (local) {
-            StateSnapshot.readLocalValues(game, values, this.sharedLength, this.writer.getLength() - this.sharedLength);
+            StateSnapshot.readLocalValues(game, values, this.sharedLength, this.writer.getLength() - this.sharedLength, this.constants);
         }
 
         if (checked) {
@@ -214,7 +218,7 @@ public final class StateSnapshotBuffer {
 
         byte[] values = this.writer.getBuffer();
 
-        return new StateSnapshot(this.tick, this.stateHash, Arrays.copyOf(values, this.sharedLength),
-                                 Arrays.copyOfRange(values, this.sharedLength, this.writer.getLength()));
+        return new StateSnapshot(this.tick, this.stateHash, this.constants.toInlineArray(values, 0, this.sharedLength),
+                                 this.constants.toInlineArray(values, this.sharedLength, this.writer.getLength()));
     }
 }

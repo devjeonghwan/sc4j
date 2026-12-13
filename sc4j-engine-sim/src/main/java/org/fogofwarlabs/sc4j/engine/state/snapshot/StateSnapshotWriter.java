@@ -13,13 +13,14 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.Objects;
 
 /**
  * Writes the values of a state snapshot in memory, for the {@link SnapshotContributor}s of one game ({@link StateSnapshot#capture}).
  * <p>
  * Encoding (big-endian): an {@code int} in four bytes, a {@code long} in eight, a {@code short} in two, a {@code boolean} in one byte ({@code 1}
- * or {@code 0}); an array as its length (four bytes) and its values; whether an optional part exists as a {@code boolean} in front of the part
- * ({@link #writePresence}). References are written as plain values: an entity reference in its {@code long} form
+ * or {@code 0}); an array as its length (four bytes) and its values, a byte range ({@link #writeByteRange}) as its values only; whether an
+ * optional part exists as a {@code boolean} in front of the part ({@link #writePresence}). References are written as plain values: an entity reference in its {@code long} form
  * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content type as its index
  * in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index ({@link #NO_PLAYER} for none).
  * <p>
@@ -142,6 +143,32 @@ public final class StateSnapshotWriter {
     }
 
     /**
+     * Writes an {@code int} value whose value is set later ({@link #setReservedInt}), such as the count of values written after it.
+     *
+     * @return the position of the value, which {@link #setReservedInt} takes until the writer starts the next capture
+     */
+    public int reserveInt() {
+        int offset = this.reserve(Integer.BYTES);
+
+        INTS.set(this.values, offset, 0);
+
+        return offset;
+    }
+
+    /**
+     * Sets an {@code int} value written by {@link #reserveInt} in the current capture.
+     *
+     * @param position the position {@link #reserveInt} returned
+     * @param value    the value
+     * @throws IndexOutOfBoundsException if the position names no four bytes written so far
+     */
+    public void setReservedInt(int position, int value) {
+        Objects.checkFromIndexSize(position, Integer.BYTES, this.length);
+
+        INTS.set(this.values, position, value);
+    }
+
+    /**
      * Writes the length and every value of an {@code int} array, in index order.
      *
      * @param values the values
@@ -216,6 +243,23 @@ public final class StateSnapshotWriter {
         int offset = this.reserve(values.length);
 
         System.arraycopy(values, 0, this.values, offset, values.length);
+    }
+
+    /**
+     * Writes a range of a {@code byte} array without its length, for values whose length the reader knows
+     * ({@link StateSnapshotReader#readByteRange}).
+     *
+     * @param values the array that holds the values
+     * @param offset the index of the first value
+     * @param length the number of values
+     * @throws IndexOutOfBoundsException if the range is not inside the array
+     */
+    public void writeByteRange(byte @NotNull [] values, int offset, int length) {
+        Objects.checkFromIndexSize(offset, length, values.length);
+
+        int target = this.reserve(length);
+
+        System.arraycopy(values, offset, this.values, target, length);
     }
 
     /**

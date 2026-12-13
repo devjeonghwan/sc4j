@@ -118,6 +118,50 @@ final class StateSnapshotReaderTest {
     }
 
     @Test
+    void read_byte_range_should_read_the_written_range_into_the_target_range() throws IOException {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+
+        writer.writeByteRange(BYTES, 1, BYTES.length - 1);
+        writer.writeByteRange(BYTES, 0, 0);
+
+        StateSnapshotReader reader = createReader(writer);
+        byte[] values = new byte[BYTES.length];
+
+        reader.readByteRange(values, 1, BYTES.length - 1);
+        reader.readByteRange(values, 0, 0);
+
+        Assertions.assertEquals(BYTES.length - 1, writer.getLength(), "a byte range holds no length");
+        Assertions.assertArrayEquals(new byte[]{0, BYTES[1], BYTES[2], BYTES[3]}, values);
+        Assertions.assertTrue(reader.isFinished());
+    }
+
+    @Test
+    void read_byte_range_should_refuse_a_range_that_the_unread_bytes_do_not_hold() {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+
+        writer.writeByteRange(BYTES, 0, BYTES.length);
+
+        Assertions.assertThrows(IOException.class, () -> createReader(writer).readByteRange(new byte[BYTES.length + 1], 0, BYTES.length + 1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> createReader(writer).readByteRange(new byte[BYTES.length], 1, BYTES.length));
+    }
+
+    @Test
+    void read_int_should_read_a_reserved_int_as_it_was_set() throws IOException {
+        StateSnapshotWriter writer = new StateSnapshotWriter();
+        int position = writer.reserveInt();
+
+        writer.writeBoolean(true);
+        writer.setReservedInt(position, ITEM_COUNT);
+
+        StateSnapshotReader reader = createReader(writer);
+
+        Assertions.assertEquals(ITEM_COUNT, reader.readInt());
+        Assertions.assertTrue(reader.readBoolean());
+        Assertions.assertTrue(reader.isFinished());
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> writer.setReservedInt(writer.getLength() - 1, ITEM_COUNT));
+    }
+
+    @Test
     void read_count_should_read_a_count_that_the_unread_bytes_hold() throws IOException {
         StateSnapshotWriter writer = new StateSnapshotWriter();
 

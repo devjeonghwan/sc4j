@@ -5593,6 +5593,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotRead
   public org.fogofwarlabs.sc4j.engine.content.type.TypeResolver getTypes();
   public org.fogofwarlabs.sc4j.engine.player.Player readPlayer() throws java.io.IOException;
   public void readBooleans(boolean[]) throws java.io.IOException;
+  public void readByteRange(byte[], int, int) throws java.io.IOException;
   public void readBytes(byte[]) throws java.io.IOException;
   public void readInts(int[]) throws java.io.IOException;
   public void readLongs(long[]) throws java.io.IOException;
@@ -5601,9 +5602,12 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotRead
 
 public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter {
   public boolean writePresence(java.lang.Object);
+  public int reserveInt();
   public static final int NO_PLAYER = -1;
+  public void setReservedInt(int, int);
   public void writeBoolean(boolean);
   public void writeBooleans(boolean[]);
+  public void writeByteRange(byte[], int, int);
   public void writeBytes(byte[]);
   public void writeConstantBytes(byte[]);
   public void writeInt(int);

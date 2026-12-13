@@ -15,6 +15,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Reads the values of a state snapshot back into one game for its {@link SnapshotContributor}s, in the encoding of {@link StateSnapshotWriter}.
@@ -293,6 +294,23 @@ public final class StateSnapshotReader {
         System.arraycopy(this.values, offset, values, 0, values.length);
 
         return values;
+    }
+
+    /**
+     * Reads a byte range written by {@link StateSnapshotWriter#writeByteRange} into a range of an array; the snapshot holds no length of it.
+     *
+     * @param values receives the values
+     * @param offset the index of the first value read into
+     * @param length the number of values
+     * @throws IOException               if the snapshot ends before the values
+     * @throws IndexOutOfBoundsException if the range is not inside the array
+     */
+    public void readByteRange(byte @NotNull [] values, int offset, int length) throws IOException {
+        Objects.checkFromIndexSize(offset, length, values.length);
+
+        int source = this.take(length);
+
+        System.arraycopy(this.values, source, values, offset, length);
     }
 
     /**

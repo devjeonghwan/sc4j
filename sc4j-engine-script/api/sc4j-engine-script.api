@@ -229,7 +229,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachine implements 
   public org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings getSettings();
   public org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxProblem checkSyntax(java.lang.String, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public void close();
-  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void defineFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.ScriptFunction) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public void markRecoveryPoint();
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;

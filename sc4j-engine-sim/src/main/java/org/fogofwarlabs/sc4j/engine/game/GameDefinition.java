@@ -370,9 +370,10 @@ public final class GameDefinition {
         /**
          * Sets the scope of the state hash part of a registered system ({@link StateScope},
          * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}). A {@link StateScope#MACHINE} part is left out of the shared state
-         * hash ({@link Game#computeSharedStateHash()}) and kept in the full state hash ({@link Game#computeStateHash()}) and the state snapshot.
-         * The scope stays when the system's factory is replaced. {@link Game#create} rejects a machine scope of a system that contributes no
-         * state hash part.
+         * hash ({@link Game#computeSharedStateHash()}): the game asks the system for the full pass only. It is kept in the full state hash
+         * ({@link Game#computeStateHash()}) and the state snapshot. A shared system that holds single entries as machine state keeps the shared
+         * scope and leaves them out of its shared pass ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}). The scope stays when the
+         * system's factory is replaced. {@link Game#create} rejects a machine scope of a system that contributes no state hash part.
          *
          * @param key   the key of the registered system
          * @param scope the scope of the system's state hash part, {@link StateScope#SHARED} or {@link StateScope#MACHINE}

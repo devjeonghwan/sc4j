@@ -15,6 +15,19 @@ import java.io.IOException;
  * Declares an {@code int} property, stored in an {@link IntColumn}; a data file writes it as a JSON integer.
  */
 public final class IntProperty extends TypeProperty<Integer> {
+    /**
+     * Creates an {@link IntProperty} instance whose shared column has machine entries ({@link TypeProperty#hasMachineEntries()}).
+     *
+     * @param name         the field name in data files
+     * @param defaultValue the value of a type whose definition does not set the property
+     * @return the created {@link IntProperty} instance
+     * @throws IllegalArgumentException if the name is not a valid property name
+     */
+    public static @NotNull IntProperty withMachineEntries(@NotNull String name, int defaultValue) {
+        return new IntProperty(name, defaultValue, StateScope.SHARED, true);
+    }
+
+
     private final int defaultValue;
     private final @NotNull ColumnKey<IntColumn> columnKey;
 
@@ -48,7 +61,11 @@ public final class IntProperty extends TypeProperty<Integer> {
      * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
      */
     public IntProperty(@NotNull String name, int defaultValue, @NotNull StateScope scope) {
-        super(name, scope);
+        this(name, defaultValue, scope, false);
+    }
+
+    private IntProperty(@NotNull String name, int defaultValue, @NotNull StateScope scope, boolean machineEntries) {
+        super(name, scope, machineEntries);
 
         this.defaultValue = defaultValue;
         this.columnKey    = ColumnKey.ofInt(name, defaultValue, ColumnReset.KEEP);

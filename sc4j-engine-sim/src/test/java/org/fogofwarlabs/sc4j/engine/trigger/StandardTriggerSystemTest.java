@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.trigger.action.*;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.ConstantCondition;
@@ -181,7 +182,7 @@ final class StandardTriggerSystemTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             for (int time : this.times) {
                 hash.mix(time);
             }

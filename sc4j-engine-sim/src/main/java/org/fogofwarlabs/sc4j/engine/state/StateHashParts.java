@@ -46,7 +46,7 @@ public final class StateHashParts {
 
 
     /**
-     * Hashes one part of the state alone and adds it under a name.
+     * Hashes one part of the state alone, as the shared pass of the state hash holds it ({@link StateScope#SHARED}), and adds it under a name.
      *
      * @param name the name of the part, after the name of the part that holds it
      * @param part the contributor of the part's values
@@ -54,7 +54,7 @@ public final class StateHashParts {
     public void add(@NotNull String name, @NotNull StateHashContributor part) {
         StateHash hash = this.hash.reset();
 
-        part.contributeStateHash(hash);
+        part.contributeStateHash(hash, StateScope.SHARED);
 
         this.add(name, hash.getValue());
     }

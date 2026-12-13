@@ -28,6 +28,9 @@ import java.util.regex.Pattern;
  * hash. A {@link StateScope#MACHINE} column holds state a machine may hold differently from the other machines without the simulation
  * diverging; the shared state hash leaves it out, the full state hash holds it, and a rollback snapshot captures and restores it. A column is
  * never {@link StateScope#LOCAL}: a snapshot holds every column of a content table.
+ * <p>
+ * A shared property may declare machine entries ({@link #hasMachineEntries()}): the game may mark single values of its column as machine state
+ * ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), which the shared state hash then leaves out.
  *
  * @param <V> the value type
  */
@@ -65,6 +68,7 @@ public abstract class TypeProperty<V> {
 
     private final @NotNull String name;
     private final @NotNull StateScope scope;
+    private final boolean machineEntries;
 
     private volatile int index;
 
@@ -86,6 +90,19 @@ public abstract class TypeProperty<V> {
      * @throws IllegalArgumentException if the name is not a valid property name or the scope is {@link StateScope#LOCAL}
      */
     protected TypeProperty(@NotNull String name, @NotNull StateScope scope) {
+        this(name, scope, false);
+    }
+
+    /**
+     * Creates a {@link TypeProperty} instance whose column may have machine entries.
+     *
+     * @param name           the field name in data files and the name in diagnostics
+     * @param scope          the scope of the column, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @param machineEntries whether the game may mark single values of the column as machine state ({@link #hasMachineEntries()})
+     * @throws IllegalArgumentException if the name is not a valid property name, the scope is {@link StateScope#LOCAL}, or the column has machine
+     *                                  entries and is not {@link StateScope#SHARED}
+     */
+    protected TypeProperty(@NotNull String name, @NotNull StateScope scope, boolean machineEntries) {
         if (!NAME_PATTERN.matcher(name).matches()) {
             throw Exceptions.newIllegalArgumentException("Invalid property name: {0}", name);
         }
@@ -94,8 +111,13 @@ public abstract class TypeProperty<V> {
             throw Exceptions.newIllegalArgumentException("The property {0} has the local scope; a content table column is in the snapshot.", name);
         }
 
-        this.name  = name;
-        this.scope = scope;
+        if (machineEntries && scope != StateScope.SHARED) {
+            throw Exceptions.newIllegalArgumentException("The property {0} has machine entries but its column is not shared.", name);
+        }
+
+        this.name           = name;
+        this.scope          = scope;
+        this.machineEntries = machineEntries;
 
         this.index = NO_INDEX;
     }
@@ -112,6 +134,16 @@ public abstract class TypeProperty<V> {
      */
     public final @NotNull StateScope getScope() {
         return this.scope;
+    }
+
+    /**
+     * Checks whether the game may mark single values of the property's shared column as machine state
+     * ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}).
+     *
+     * @return {@code true} if the column has machine entries, {@code false} otherwise
+     */
+    public final boolean hasMachineEntries() {
+        return this.machineEntries;
     }
 
     /**

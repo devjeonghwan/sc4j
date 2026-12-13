@@ -757,25 +757,16 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
 
     /**
-     * Mixes this part of the simulation state into the hash.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the pool as the full state hash holds it ({@link #contributeStateHash(StateHash, StateScope)} with {@link StateScope#MACHINE}).
-     *
-     * @param hash the hash being computed
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        this.contributeStateHash(hash, StateScope.MACHINE);
-    }
-
-    /**
-     * Mixes the pool into a state hash: the capacity, the ends and sizes of the free, used and retired lists, then for every slot in ascending
-     * order its allocation and retired flags, generation, links, entity fields and the column values the hash holds
+     * Mixes the capacity, the ends and sizes of the free, used and retired lists, then for every slot in ascending order its allocation and
+     * retired flags, generation, links, entity fields ({@link Entity#contributeStateHash}) and the column values the pass holds
      * ({@link ColumnTable#contributeStateHash}); the local columns and the scratch slot stay out.
      *
      * @param hash  the hash being computed
-     * @param scope the latest scope the hash holds, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
+    @Override
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         hash.mix(this.capacity);
         hash.mix(this.freeSlots.getFirst());
@@ -796,7 +787,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
             hash.mix(this.usedSlots.getNext(index));
             hash.mix(this.retiredSlots.getNext(index));
 
-            this.entities[index - 1].contributeStateHash(hash);
+            this.entities[index - 1].contributeStateHash(hash, scope);
             this.columns.contributeStateHash(hash, index - 1 + this.indexBase, scope);
         }
     }

@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.script.wasmtime.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -686,11 +687,12 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * Mixes the state of the machine into the hash: the size of the linear memory and its bytes above the stack of the Wasm code, the stack
      * pointer, the state of its own random generator, the number of its host functions and the slots of its handle pools.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      * @throws IllegalStateException if the machine is closed or runs a call
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         this.execute(() -> {
             this.checkNoCall();
 
@@ -706,7 +708,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             hash.mix((int) this.current.stackPointer.getValue());
 
             if (this.ownRandom) {
-                this.random.contributeStateHash(hash);
+                this.random.contributeStateHash(hash, scope);
             }
 
             hash.mix(this.functions.size());

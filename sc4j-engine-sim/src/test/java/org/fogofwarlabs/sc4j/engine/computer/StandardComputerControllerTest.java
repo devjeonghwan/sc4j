@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -53,7 +54,7 @@ final class StandardComputerControllerTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.decisions);
         }
 
@@ -89,7 +90,7 @@ final class StandardComputerControllerTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.decisions);
         }
     }
@@ -140,7 +141,7 @@ final class StandardComputerControllerTest {
         int firstWave = army.getWaveSize();
         StateHash firstWaveHash = new StateHash();
 
-        controller.contributeStateHash(firstWaveHash);
+        controller.contributeStateHash(firstWaveHash, StateScope.MACHINE);
 
         for (int tick = 0; tick < FRAME_LIMIT && army.getWaveSize() == firstWave; tick++) {
             simulation.tick();
@@ -149,7 +150,7 @@ final class StandardComputerControllerTest {
         TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
         StateHash nextWaveHash = new StateHash();
 
-        controller.contributeStateHash(nextWaveHash);
+        controller.contributeStateHash(nextWaveHash, StateScope.MACHINE);
 
         Assertions.assertTrue(army.getWaveSize() > firstWave);
         Assertions.assertNotEquals(firstWaveHash.getValue(), nextWaveHash.getValue());

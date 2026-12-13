@@ -25,14 +25,14 @@ final class StateHashPartsTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.value);
-            this.nested.contributeStateHash(hash);
+            this.nested.contributeStateHash(hash, scope);
         }
 
         @Override
         public void contributeStateHashParts(@NotNull StateHashParts parts) {
-            parts.add("value", hash -> hash.mix(this.value));
+            parts.add("value", (hash, scope) -> hash.mix(this.value));
             parts.addParts("nested", this.nested);
         }
     }
@@ -48,7 +48,7 @@ final class StateHashPartsTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.value);
         }
 
@@ -62,8 +62,8 @@ final class StateHashPartsTest {
     void add_should_hash_each_part_alone() {
         StateHashParts parts = new StateHashParts(0);
 
-        parts.add("first", hash -> hash.mix(1));
-        parts.add("second", hash -> hash.mix(2).mix(3));
+        parts.add("first", (hash, scope) -> hash.mix(1));
+        parts.add("second", (hash, scope) -> hash.mix(2).mix(3));
         parts.add("known", new StateHash().mix(4).getValue());
 
         StateHashBreakdown breakdown = parts.createBreakdown(STATE_HASH);
@@ -82,7 +82,7 @@ final class StateHashPartsTest {
 
         parts.add("system outer", part);
         parts.addParts("system outer", part);
-        parts.add("after", hash -> hash.mix(9));
+        parts.add("after", (hash, scope) -> hash.mix(9));
 
         StateHashBreakdown breakdown = parts.createBreakdown(STATE_HASH);
 

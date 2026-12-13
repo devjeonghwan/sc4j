@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The game asks a shared system for its parts only while it builds a detailed breakdown
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeDetailedSharedStateHashBreakdown()}), after the system's own part; the state hash
- * does not take them. Each part is hashed alone ({@link StateHashParts#add}), so the parts that differ between two machines name the values
- * that differ. The determinism contract of {@link StateHashContributor} applies to every part.
+ * does not take them. Each part is hashed alone as the shared pass holds it ({@link StateHashParts#add}), so the parts that differ between two
+ * machines name the values that differ. The determinism contract of {@link StateHashContributor} applies to every part.
  */
 public interface StateHashPartContributor extends StateHashContributor {
     /**

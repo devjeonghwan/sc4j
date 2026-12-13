@@ -20,7 +20,7 @@ import java.util.List;
  * <p>
  * The tables follow the kind order of the definition ({@link ContentDefinition#getKinds()}), the type tables of every kind first and then the
  * player tables; {@link #contributeStateHash} and the snapshot use the same order. An empty content mixes nothing. The shared state hash leaves
- * the {@link StateScope#MACHINE} columns of the tables out ({@link PropertyTable#contributeStateHash(StateHash, StateScope)}).
+ * the {@link StateScope#MACHINE} columns of the tables out ({@link PropertyTable#contributeStateHash}).
  */
 public final class GameContent implements StateHashContributor, SnapshotContributor {
     /**
@@ -111,23 +111,15 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
 
 
     /**
-     * Mixes this part of the simulation state into the hash: the tables in the order of the class description, as the full state hash holds
-     * them.
-     *
-     * @param hash the hash being computed
-     */
-    @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        this.contributeStateHash(hash, StateScope.MACHINE);
-    }
-
-    /**
-     * Mixes the tables into a state hash in the order of the class description, each as the hash of the scope holds it
-     * ({@link PropertyTable#contributeStateHash(StateHash, StateScope)}). Allocates nothing.
+     * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
+     * <p>
+     * Mixes the tables in the order of the class description, each as the pass holds it ({@link PropertyTable#contributeStateHash}). Allocates
+     * nothing.
      *
      * @param hash  the hash being computed
-     * @param scope the latest scope the hash holds, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
+    @Override
     public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
         for (TypeTable<?> table : this.tables) {
             table.contributeStateHash(hash, scope);
@@ -152,6 +144,29 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
 
         for (PlayerTable<?> table : this.playerTables) {
             if (table.hasMachineColumns()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
+     * differs from its full pass: whether a table has a column with machine entries ({@link PropertyTable#hasMachineEntries()}).
+     *
+     * @return {@code true} if a table has a column with machine entries, {@code false} otherwise
+     */
+    @Override
+    public boolean hasMachineEntries() {
+        for (TypeTable<?> table : this.tables) {
+            if (table.hasMachineEntries()) {
+                return true;
+            }
+        }
+
+        for (PlayerTable<?> table : this.playerTables) {
+            if (table.hasMachineEntries()) {
                 return true;
             }
         }

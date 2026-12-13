@@ -794,7 +794,7 @@ final class EntityPoolTest {
     private static <E extends Entity> long computeHash(@NotNull EntityPool<E> pool) {
         StateHash hash = new StateHash();
 
-        pool.contributeStateHash(hash);
+        pool.contributeStateHash(hash, StateScope.MACHINE);
 
         return hash.getValue();
     }

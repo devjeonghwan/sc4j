@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.ApiStatus;
@@ -154,11 +155,12 @@ public class Unit extends PositionedEntity {
      * Mixes this part of the simulation state into the hash: the position, the owner, the type ({@link ContentType#hashOf}), the lifecycle
      * state and the release time.
      *
-     * @param hash the hash being computed
+     * @param hash  the hash being computed
+     * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     @Override
-    public void contributeStateHash(@NotNull StateHash hash) {
-        super.contributeStateHash(hash);
+    public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+        super.contributeStateHash(hash, scope);
 
         hash.mix(this.owner != null ? this.owner.getIndex() : -1);
         hash.mix(ContentType.hashOf(this.type));

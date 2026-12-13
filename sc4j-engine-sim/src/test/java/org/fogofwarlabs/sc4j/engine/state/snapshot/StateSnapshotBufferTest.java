@@ -25,8 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests captures and checked, unchecked and shared-only restores of a state snapshot buffer, and the copy of unchanged parts from a reference
- * capture.
+ * Tests captures and checked, unchecked and shared-only restores of a state snapshot buffer, the copy of unchanged parts from a reference
+ * capture and the constant arrays a capture keeps by reference.
  */
 final class StateSnapshotBufferTest {
     private static final int CAPTURED_COUNT = 3;
@@ -41,9 +41,13 @@ final class StateSnapshotBufferTest {
     private static final int CHANGED_INDEX = 5;
     private static final int CHANGED_VALUE = 17;
 
+    private static final int ARCHIVE_SIZE = 4096;
+    private static final int ARCHIVE_MARK = 19;
+
     private static final @NotNull SystemKey<CounterSystem> KEY = SystemKey.of("counter", CounterSystem.class);
     private static final @NotNull SystemKey<InterfaceSystem> INTERFACE_KEY = SystemKey.of("interface", InterfaceSystem.class);
     private static final @NotNull SystemKey<TableSystem> TABLE_KEY = SystemKey.of("table", TableSystem.class);
+    private static final @NotNull SystemKey<ArchiveSystem> ARCHIVE_KEY = SystemKey.of("archive", ArchiveSystem.class);
 
     private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.MACHINE);
     private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.LOCAL);
@@ -60,7 +64,7 @@ final class StateSnapshotBufferTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.count);
             hash.mix(this.hidden);
         }
@@ -133,7 +137,7 @@ final class StateSnapshotBufferTest {
         }
 
         @Override
-        public void contributeStateHash(@NotNull StateHash hash) {
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mixArray(this.values);
         }
 
@@ -152,6 +156,46 @@ final class StateSnapshotBufferTest {
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             reader.readInts(this.values);
             this.revision++;
+        }
+    }
+
+    /**
+     * Keeps a constant archive between two marks, with a revision that does not change.
+     */
+    private static final class ArchiveSystem implements GameSystem, SnapshotContributor {
+        byte @NotNull [] archive;
+        int mark;
+
+        ArchiveSystem() {
+            this.archive = new byte[ARCHIVE_SIZE];
+            this.mark    = ARCHIVE_MARK;
+
+            for (int index = 0; index < ARCHIVE_SIZE; index++) {
+                this.archive[index] = (byte) index;
+            }
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public long getSnapshotRevision() {
+            return 0L;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.mark);
+            writer.writeConstantBytes(this.archive);
+            writer.writeInt(this.mark);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.mark    = reader.readInt();
+            this.archive = reader.readConstantBytes();
+            this.mark    = reader.readInt();
         }
     }
 
@@ -181,6 +225,18 @@ final class StateSnapshotBufferTest {
         GameDefinition definition = new GameDefinition.Builder()
                 .useSystem(KEY, context -> new CounterSystem())
                 .useSystem(TABLE_KEY, context -> new TableSystem())
+                .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
+
+        return Game.create(definition, setup);
+    }
+
+    private static @NotNull Game createArchiveGame() {
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(KEY, context -> new CounterSystem())
+                .useSystem(ARCHIVE_KEY, context -> new ArchiveSystem())
                 .build();
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
@@ -437,5 +493,58 @@ final class StateSnapshotBufferTest {
 
         Assertions.assertTrue(listener.copied.isEmpty(), "a buffer is no reference of itself");
         Assertions.assertEquals(2, table.writes);
+    }
+
+    @Test
+    void capture_keeps_a_constant_array_by_reference_and_the_snapshot_holds_its_bytes() throws IOException {
+        Game game = createArchiveGame();
+        ArchiveSystem archive = game.getSystem(ARCHIVE_KEY);
+        byte[] captured = archive.archive;
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        buffer.capture(game, true);
+
+        StateSnapshot snapshot = buffer.toSnapshot();
+
+        Assertions.assertEquals(buffer.getSize() + ARCHIVE_SIZE - Integer.BYTES, snapshot.getSize(), "the snapshot holds the bytes of the array");
+
+        archive.archive = new byte[0];
+        archive.mark    = 0;
+        buffer.restore(game, true);
+
+        Assertions.assertSame(captured, archive.archive, "a restore from the buffer reads the kept array");
+        Assertions.assertEquals(ARCHIVE_MARK, archive.mark);
+
+        archive.archive = new byte[0];
+        snapshot.restore(game);
+
+        Assertions.assertNotSame(captured, archive.archive);
+        Assertions.assertArrayEquals(captured, archive.archive, "a restore from the snapshot reads the written bytes");
+        Assertions.assertEquals(ARCHIVE_MARK, archive.mark);
+    }
+
+    @Test
+    void capture_copies_the_constant_arrays_of_an_unchanged_part_from_the_reference_capture() throws IOException {
+        Game game = createArchiveGame();
+        ArchiveSystem archive = game.getSystem(ARCHIVE_KEY);
+        byte[] captured = archive.archive;
+        CopiedParts listener = new CopiedParts();
+        StateSnapshotBuffer first = new StateSnapshotBuffer();
+        StateSnapshotBuffer second = new StateSnapshotBuffer();
+        StateSnapshotBuffer full = new StateSnapshotBuffer();
+
+        game.getSystem(KEY).count = CAPTURED_COUNT;
+        first.capture(game, true);
+        second.capture(game, true, first, listener);
+        full.capture(game, true);
+        first.capture(game, true, full, null);
+
+        Assertions.assertEquals(List.of(archive), listener.copied);
+        Assertions.assertArrayEquals(toWireBytes(full), toWireBytes(second), "the copied part names the kept array");
+
+        archive.archive = new byte[0];
+        second.restore(game, true);
+
+        Assertions.assertSame(captured, archive.archive, "the copy reads the kept array after its reference was captured again");
     }
 }

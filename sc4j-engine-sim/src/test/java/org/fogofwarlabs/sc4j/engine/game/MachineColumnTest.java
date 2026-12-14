@@ -135,7 +135,7 @@ final class MachineColumnTest {
         units.set(LOOKUP, POST, FIRST_LOOKUP);
 
         Assertions.assertTrue(game.hasMachineState(), "a machine content column is machine state");
-        Assertions.assertTrue(units.hasMachineColumns());
+        Assertions.assertTrue(units.hasMachineState());
         Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "the shared hash leaves the machine column out");
         Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "the full hash holds the machine column");
 

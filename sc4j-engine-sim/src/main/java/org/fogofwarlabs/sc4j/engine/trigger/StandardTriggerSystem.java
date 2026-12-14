@@ -509,25 +509,24 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
-     * differs from its full pass. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
      * <p>
      * Checks the timers, the regions and the running triggers that contribute to the state hash.
      *
-     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
      */
     @Override
-    public boolean hasMachineEntries() {
-        if (this.timers instanceof StateHashContributor contributor && contributor.hasMachineEntries()) {
+    public boolean hasMachineState() {
+        if (this.timers instanceof StateHashContributor contributor && contributor.hasMachineState()) {
             return true;
         }
 
-        if (this.regions instanceof StateHashContributor contributor && contributor.hasMachineEntries()) {
+        if (this.regions instanceof StateHashContributor contributor && contributor.hasMachineState()) {
             return true;
         }
 
         for (RunningTrigger trigger : this.running) {
-            if (trigger instanceof StateHashContributor contributor && contributor.hasMachineEntries()) {
+            if (trigger instanceof StateHashContributor contributor && contributor.hasMachineState()) {
                 return true;
             }
         }

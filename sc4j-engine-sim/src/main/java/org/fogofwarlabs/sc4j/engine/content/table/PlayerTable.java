@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -154,45 +153,10 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
         this.getColumn(property).set(this.getRow(player, type), this.getContent().getTypes(property.getReferencedKind()).requireIndex(value));
     }
 
-    /**
-     * Checks whether the value of a player for a type holds machine state ({@link MachineEntries}).
-     *
-     * @param property the per-player property, which declares machine entries
-     * @param player   the player
-     * @param type     the type
-     * @return {@code true} if the entry is marked, {@code false} otherwise
-     * @throws IllegalArgumentException if the property is not a stored property of the table, declares no machine entries or the type is not
-     *                                  registered in the content
-     */
-    public boolean isMachineEntry(@NotNull IntProperty property, @NotNull Player player, @NotNull T type) {
-        return this.getMachineEntries(property).isMarked(this.getRow(player, type));
-    }
 
     /**
-     * Marks or unmarks the value of a player for a type as machine state ({@link MachineEntries}).
-     *
-     * @param property the per-player property, which declares machine entries
-     * @param player   the player
-     * @param type     the type
-     * @param machine  {@code true} to mark the entry, {@code false} to unmark it
-     * @throws IllegalArgumentException if the property is not a stored property of the table, declares no machine entries or the type is not
-     *                                  registered in the content
-     */
-    public void setMachineEntry(@NotNull IntProperty property, @NotNull Player player, @NotNull T type, boolean machine) {
-        MachineEntries entries = this.getMachineEntries(property);
-        int row = this.getRow(player, type);
-
-        if (machine) {
-            entries.mark(row);
-        } else {
-            entries.unmark(row);
-        }
-    }
-
-
-    /**
-     * Mixes the values of one player in one column into the hash, in index order, as the shared state hash holds them:
-     * {@link MachineEntries#PLACEHOLDER} for a marked machine entry. The digest stays unchanged. Allocates nothing.
+     * Mixes the values of one player in one column into the hash, in index order, as the digest of the table does. The digest stays unchanged.
+     * Allocates nothing.
      *
      * @param hash   the hash being computed
      * @param column the column index ({@link #getColumnProperty})

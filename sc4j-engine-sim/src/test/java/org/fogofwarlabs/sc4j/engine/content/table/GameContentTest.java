@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
-import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +44,6 @@ final class GameContentTest {
     private static final @NotNull IntProperty GROUP = new IntProperty("group");
     private static final @NotNull IntProperty DEATHS = new IntProperty("deaths");
     private static final @NotNull IntProperty LOOKUP = new IntProperty("lookup", 0, StateScope.MACHINE);
-    private static final @NotNull IntProperty TALLY = IntProperty.withMachineEntries("tally", 0);
 
     private static long hash(@NotNull GameContent content) {
         StateHash hash = new StateHash();
@@ -103,7 +101,6 @@ final class GameContentTest {
         this.registry.addProperty(UnitType.KIND, GROUP);
         this.registry.addPlayerProperty(UnitType.KIND, DEATHS);
         this.registry.addPlayerProperty(UpgradeType.KIND, LOOKUP);
-        this.registry.addPlayerProperty(UnitType.KIND, TALLY);
 
         this.registry.register(this.gold);
         this.registry.register(this.wood);
@@ -298,9 +295,9 @@ final class GameContentTest {
         long shared = hash(content, StateScope.SHARED);
         long full = hash(content, StateScope.MACHINE);
 
-        Assertions.assertTrue(content.hasMachineColumns());
-        Assertions.assertTrue(upgrades.hasMachineColumns());
-        Assertions.assertFalse(content.getTable(UpgradeType.KIND).hasMachineColumns());
+        Assertions.assertTrue(content.hasMachineState());
+        Assertions.assertTrue(upgrades.hasMachineState());
+        Assertions.assertFalse(content.getTable(UpgradeType.KIND).hasMachineState());
         Assertions.assertEquals(full, hash(content));
 
         upgrades.set(LOOKUP, new Player(1), this.blades, LOOKUP_ENTRY);
@@ -317,59 +314,6 @@ final class GameContentTest {
 
         Assertions.assertEquals(shared, hash(content, StateScope.SHARED));
         Assertions.assertEquals(full, hash(content, StateScope.MACHINE));
-    }
-
-    @Test
-    void shared_state_hash_mixes_the_placeholder_for_a_marked_machine_entry_and_the_full_hash_its_value() {
-        GameContent content = GameContent.create(this.registry.build(), PLAYER_COUNT);
-        PlayerTable<UnitType> units = content.getPlayerTable(UnitType.KIND);
-        Player player = new Player(1);
-        int column = findColumn(units, TALLY);
-        long shared = hash(content, StateScope.SHARED);
-        long full = hash(content, StateScope.MACHINE);
-        long columnHash = units.computeColumnStateHash(column);
-
-        Assertions.assertTrue(content.hasMachineEntries());
-        Assertions.assertFalse(content.getTable(UnitType.KIND).hasMachineEntries());
-        Assertions.assertTrue(units.getMachineEntries(TALLY).isEmpty());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> units.getMachineEntries(DEATHS));
-
-        units.setMachineEntry(TALLY, player, this.fort, true);
-
-        Assertions.assertTrue(units.isMachineEntry(TALLY, player, this.fort));
-        Assertions.assertFalse(units.isMachineEntry(TALLY, new Player(0), this.fort));
-        Assertions.assertNotEquals(shared, hash(content, StateScope.SHARED), "a mark changes the kept digest");
-        Assertions.assertNotEquals(full, hash(content, StateScope.MACHINE));
-        Assertions.assertNotEquals(columnHash, units.computeColumnStateHash(column), "a mark changes the kept column hash");
-        Assertions.assertEquals(hashColumn(units, column), units.computeColumnStateHash(column));
-
-        long markedShared = hash(content, StateScope.SHARED);
-        long markedFull = hash(content, StateScope.MACHINE);
-
-        units.set(TALLY, player, this.fort, LOOKUP_ENTRY);
-
-        Assertions.assertEquals(markedShared, hash(content, StateScope.SHARED), "the shared hash leaves the marked value out");
-        Assertions.assertNotEquals(markedFull, hash(content, StateScope.MACHINE), "the full hash holds the marked value");
-
-        units.set(TALLY, player, this.fort, 0);
-        units.setMachineEntry(TALLY, player, this.fort, false);
-
-        Assertions.assertEquals(shared, hash(content, StateScope.SHARED));
-        Assertions.assertEquals(full, hash(content, StateScope.MACHINE));
-        Assertions.assertEquals(columnHash, units.computeColumnStateHash(column));
-    }
-
-    @Test
-    void shared_state_hash_holds_which_machine_entries_are_marked() {
-        GameContent marked = GameContent.create(this.registry.build(), PLAYER_COUNT);
-        GameContent unmarked = GameContent.create(this.registry.build(), PLAYER_COUNT);
-        Player player = new Player(1);
-
-        marked.getPlayerTable(UnitType.KIND).setMachineEntry(TALLY, player, this.fort, true);
-        unmarked.getPlayerTable(UnitType.KIND).set(TALLY, player, this.fort, MachineEntries.PLACEHOLDER);
-
-        Assertions.assertNotEquals(hash(marked, StateScope.SHARED), hash(unmarked, StateScope.SHARED),
-                                   "a marked entry differs from an unmarked one that holds the placeholder");
     }
 
     @Test

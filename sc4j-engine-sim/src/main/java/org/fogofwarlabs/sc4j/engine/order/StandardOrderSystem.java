@@ -747,17 +747,16 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
-     * differs from its full pass. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
      * <p>
-     * Checks the pool of queued orders ({@link EntityPool#hasMachineEntries()}).
+     * Checks the pool of queued orders ({@link EntityPool#hasMachineState()}).
      *
-     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean hasMachineEntries() {
-        return requireAttached(this.queuedOrders).getPool().hasMachineEntries();
+    public boolean hasMachineState() {
+        return requireAttached(this.queuedOrders).getPool().hasMachineState();
     }
 
     /**

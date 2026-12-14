@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerTable;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.ColumnMarker;
@@ -23,7 +22,6 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.random.RandomState;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -46,7 +44,7 @@ import java.util.List;
 
 /**
  * Tests an engine-only game without a mod: hash stability over many ticks, random state restore, snapshot refusal, the shared and full state
- * hashes with machine-scope parts, slot reuse, and the close of attached systems when the creation fails.
+ * hashes with machine-scope parts and their breakdowns, slot reuse, and the close of attached systems when the creation fails.
  */
 final class GameTest {
     private static final int FRAME_COUNT = 1000;
@@ -60,7 +58,7 @@ final class GameTest {
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
     private static final @NotNull SystemKey<CountingSystem> COUNTING = SystemKey.of("counting", CountingSystem.class);
     private static final @NotNull SystemKey<PairSystem> PAIR = SystemKey.of("pair", PairSystem.class);
-    private static final @NotNull SystemKey<RecordSystem> RECORDS = SystemKey.of("records", RecordSystem.class);
+    private static final @NotNull SystemKey<SplitSystem> SPLIT = SystemKey.of("split", SplitSystem.class);
     private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("plain", GameSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> FIRST_CLOSING = SystemKey.of("first closing", ClosingSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> SECOND_CLOSING = SystemKey.of("second closing", ClosingSystem.class);
@@ -70,8 +68,7 @@ final class GameTest {
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 4;
     private static final int LOCAL_COUNT = 9;
-    private static final int RECORD_COUNT = 3;
-    private static final @NotNull IntProperty TALLY = IntProperty.withMachineEntries("tally", 0);
+    private static final @NotNull IntProperty LOOKUP = new IntProperty("lookup", 0, StateScope.MACHINE);
     private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {
             new UnitType(ContentId.of("test", "first")), new UnitType(ContentId.of("test", "second")),
             new UnitType(ContentId.of("test", "third")), new UnitType(ContentId.of("test", "fourth"))
@@ -247,17 +244,17 @@ final class GameTest {
     }
 
     /**
-     * Holds one value per record, each of which it may mark as machine state, and the scopes of the passes it took part in.
+     * Holds a shared value and a machine value, which its shared pass leaves out, and the scopes of the passes it took part in.
      */
-    private static final class RecordSystem implements GameSystem, StateHashContributor, SnapshotContributor {
-        private final int @NotNull [] values;
-        private final @NotNull MachineEntries machineRecords;
+    private static final class SplitSystem implements GameSystem, StateHashContributor, SnapshotContributor {
+        private int sharedValue;
+        private int machineValue;
 
         private final @NotNull List<@NotNull StateScope> passes;
 
-        private RecordSystem() {
-            this.values         = new int[RECORD_COUNT];
-            this.machineRecords = new MachineEntries(RECORD_COUNT);
+        private SplitSystem() {
+            this.sharedValue  = 0;
+            this.machineValue = 0;
 
             this.passes = new ArrayList<>();
         }
@@ -270,28 +267,28 @@ final class GameTest {
         public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             this.passes.add(scope);
 
-            for (int index = 0; index < this.values.length; index++) {
-                hash.mix(scope == StateScope.SHARED && this.machineRecords.isMarked(index) ? MachineEntries.PLACEHOLDER : this.values[index]);
-            }
+            hash.mix(this.sharedValue);
 
-            this.machineRecords.contributeStateHash(hash, scope);
+            if (scope == StateScope.MACHINE) {
+                hash.mix(this.machineValue);
+            }
         }
 
         @Override
-        public boolean hasMachineEntries() {
+        public boolean hasMachineState() {
             return true;
         }
 
         @Override
         public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-            writer.writeInts(this.values);
-            this.machineRecords.writeSnapshot(writer);
+            writer.writeInt(this.sharedValue);
+            writer.writeInt(this.machineValue);
         }
 
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-            reader.readInts(this.values);
-            this.machineRecords.readSnapshot(reader);
+            this.sharedValue  = reader.readInt();
+            this.machineValue = reader.readInt();
         }
     }
 
@@ -528,73 +525,34 @@ final class GameTest {
     }
 
     @Test
-    void shared_state_hash_leaves_out_a_marked_machine_entry_that_the_snapshot_keeps() throws IOException {
-        Game game = createTallyGame();
-        Game other = createTallyGame();
-        PlayerTable<UnitType> units = game.getContent().getPlayerTable(UnitType.KIND);
-        PlayerTable<UnitType> otherUnits = other.getContent().getPlayerTable(UnitType.KIND);
-        Player player = new Player(1);
-        long shared = game.computeSharedStateHash();
-        long full = game.computeStateHash();
-
-        Assertions.assertTrue(game.hasMachineState());
-
-        units.set(TALLY, player, UNIT_TYPES[1], LOCAL_COUNT);
-        units.setMachineEntry(TALLY, player, UNIT_TYPES[1], true);
-        otherUnits.setMachineEntry(TALLY, player, UNIT_TYPES[1], true);
-
-        Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "a marked entry is out of the shared hash");
-        Assertions.assertEquals(List.of(), findDifferentParts(game.computeDetailedSharedStateHashBreakdown(),
-                                                              other.computeDetailedSharedStateHashBreakdown()));
-        Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "a marked entry is in the full hash");
-
-        StateSnapshot.capture(game).restore(other);
-
-        Assertions.assertEquals(game.computeStateHash(), other.computeStateHash(), "the snapshot keeps the value and the mark");
-        Assertions.assertEquals(LOCAL_COUNT, otherUnits.get(TALLY, player, UNIT_TYPES[1]));
-        Assertions.assertTrue(otherUnits.isMachineEntry(TALLY, player, UNIT_TYPES[1]));
-
-        otherUnits.set(TALLY, player, UNIT_TYPES[1], 0);
-        otherUnits.setMachineEntry(TALLY, player, UNIT_TYPES[1], false);
-
-        Assertions.assertEquals(shared, other.computeSharedStateHash());
-        Assertions.assertEquals(full, other.computeStateHash());
-    }
-
-    @Test
-    void shared_state_hash_leaves_out_the_marked_records_of_a_shared_system() throws IOException {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(RECORDS, context -> new RecordSystem()).build();
+    void shared_state_hash_leaves_out_the_machine_state_of_a_shared_system() throws IOException {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(SPLIT, context -> new SplitSystem()).build();
         Game game = Game.create(definition, createSetup(SEED));
         Game other = Game.create(definition, createSetup(SEED));
-        RecordSystem records = game.getSystem(RECORDS);
-        RecordSystem otherRecords = other.getSystem(RECORDS);
+        SplitSystem split = game.getSystem(SPLIT);
 
-        Assertions.assertTrue(game.hasMachineState(), "a system that may hold machine entries is machine state");
+        Assertions.assertTrue(game.hasMachineState(), "a shared system that holds machine state is machine state");
 
-        records.passes.clear();
+        split.passes.clear();
         game.computeSharedStateHash();
         game.computeStateHash();
 
-        Assertions.assertEquals(List.of(StateScope.SHARED, StateScope.MACHINE), records.passes);
+        Assertions.assertEquals(List.of(StateScope.SHARED, StateScope.MACHINE), split.passes);
 
-        records.values[1] = LOCAL_COUNT;
-        records.machineRecords.mark(1);
-        otherRecords.machineRecords.mark(1);
+        split.machineValue = LOCAL_COUNT;
 
-        Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "a marked record is out of the shared hash");
-        Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "a marked record is in the full hash");
+        Assertions.assertEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "the machine value is out of the shared hash");
+        Assertions.assertNotEquals(other.computeStateHash(), game.computeStateHash(), "the machine value is in the full hash");
 
-        otherRecords.machineRecords.unmark(1);
-        otherRecords.machineRecords.mark(2);
+        other.getSystem(SPLIT).sharedValue = LOCAL_COUNT;
 
-        Assertions.assertNotEquals(other.computeSharedStateHash(), game.computeSharedStateHash(), "other marks are in the shared hash");
-        Assertions.assertEquals(List.of("system records"), findDifferentParts(game.computeSharedStateHashBreakdown(),
-                                                                              other.computeSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of("system split"), findDifferentParts(game.computeSharedStateHashBreakdown(),
+                                                                            other.computeSharedStateHashBreakdown()));
 
         StateSnapshot.capture(game).restore(other);
 
-        Assertions.assertEquals(game.computeStateHash(), other.computeStateHash(), "the snapshot keeps the values and the marks");
-        Assertions.assertTrue(otherRecords.machineRecords.isMarked(1));
+        Assertions.assertEquals(game.computeStateHash(), other.computeStateHash(), "the snapshot keeps the machine value");
+        Assertions.assertEquals(LOCAL_COUNT, other.getSystem(SPLIT).machineValue);
     }
 
     @Test
@@ -667,6 +625,29 @@ final class GameTest {
         Assertions.assertFalse(breakdown.getNames().contains("pool markers"));
         Assertions.assertFalse(breakdown.getNames().contains("system counting"));
         Assertions.assertEquals(breakdown.getNames().size(), breakdown.getCount());
+    }
+
+    @Test
+    void compute_detailed_state_hash_breakdown_should_name_the_machine_parts_that_differ() {
+        Game game = createMachineBreakdownGame();
+        Game other = createMachineBreakdownGame();
+
+        game.getContent().getPlayerTable(UnitType.KIND).set(LOOKUP, new Player(1), UNIT_TYPES[1], LOCAL_COUNT);
+        game.getSystem(PAIR).second = LOCAL_COUNT;
+
+        Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
+
+        StateHashBreakdown breakdown = game.computeDetailedStateHashBreakdown();
+        List<String> names = breakdown.getNames();
+
+        Assertions.assertEquals(game.computeStateHash(), breakdown.getStateHash());
+        Assertions.assertEquals(List.of("clock", "random", "content"), names.subList(0, 3));
+        Assertions.assertEquals(List.of("system pair", "system pair first", "system pair second"), names.subList(names.size() - 3, names.size()));
+        Assertions.assertEquals(List.of("content", "content player units", "content player units lookup", "content player units lookup player 1",
+                                        "pool markers", "system pair", "system pair second"),
+                                findDifferentParts(breakdown, other.computeDetailedStateHashBreakdown()));
+        Assertions.assertEquals(List.of(), findDifferentParts(game.computeDetailedSharedStateHashBreakdown(),
+                                                              other.computeDetailedSharedStateHashBreakdown()));
     }
 
     @Test
@@ -810,12 +791,16 @@ final class GameTest {
     }
 
     /**
-     * Creates a game whose units have a per-player property with machine entries.
+     * Creates a game with a machine column of a player table, a machine pool and a machine system that names the parts of its hash.
      */
-    private static @NotNull Game createTallyGame() {
-        GameDefinition.Builder builder = new GameDefinition.Builder();
+    private static @NotNull Game createMachineBreakdownGame() {
+        GameDefinition.Builder builder = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
+                                                                     .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
+                                                                     .setPoolScope(MARKER_KIND, StateScope.MACHINE)
+                                                                     .useSystem(PAIR, context -> new PairSystem())
+                                                                     .setSystemScope(PAIR, StateScope.MACHINE);
 
-        builder.getContent().addPlayerProperty(UnitType.KIND, TALLY);
+        builder.getContent().addPlayerProperty(UnitType.KIND, LOOKUP);
 
         for (UnitType type : UNIT_TYPES) {
             builder.getContent().register(type);

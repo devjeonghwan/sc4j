@@ -742,13 +742,13 @@ final class EntityPoolTest {
     }
 
     @Test
-    void has_machine_entries_should_answer_for_the_machine_columns() {
+    void has_machine_state_should_answer_for_the_machine_columns() {
         ColumnKey<IntColumn> machineColumn = ColumnKey.ofInt("tally", 0, ColumnReset.KEEP).withScope(StateScope.MACHINE);
         EntityPool<ColumnMarker> shared = new EntityPool<>(2, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, MARKER_COLUMNS);
         EntityPool<ColumnMarker> machine = new EntityPool<>(2, ColumnMarker::new, StandardSlotPolicy.REUSE_RECENT, List.of(RESET_COLUMN, machineColumn));
 
-        Assertions.assertFalse(shared.hasMachineEntries(), "local columns hold no machine entries");
-        Assertions.assertTrue(machine.hasMachineEntries());
+        Assertions.assertFalse(shared.hasMachineState(), "local columns are not machine state");
+        Assertions.assertTrue(machine.hasMachineState());
     }
 
     @Test

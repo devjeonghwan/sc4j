@@ -9,10 +9,9 @@ import org.jetbrains.annotations.NotNull;
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeSharedStateHash()}) in a {@link StateScope#SHARED} pass, the full state hash
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}) in a {@link StateScope#MACHINE} pass. No pass has the
  * {@link StateScope#LOCAL} scope, as both hashes leave local state out. A contributor mixes all its state in the full pass; in the shared pass
- * it leaves out what it holds as machine state, such as the values of its marked {@link MachineEntries}, for which it mixes
- * {@link MachineEntries#PLACEHOLDER}. A part whose whole state is machine state is left out of the shared pass by its owner, such as a
- * {@link StateScope#MACHINE} system ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setSystemScope}), and sees the full pass
- * only.
+ * it leaves out what it holds as machine state ({@link #hasMachineState()}), such as its {@link StateScope#MACHINE} columns. A part whose whole
+ * state is machine state is left out of the shared pass by its owner, such as a {@link StateScope#MACHINE} system
+ * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setSystemScope}), and sees the full pass only.
  * <p>
  * Determinism contract: a contributor mixes the same values in the same order for the same state and scope, on every machine. It iterates
  * arrays and lists by index, never a hash-ordered collection, mixes no identity hash code, no clock and no floating-point value, and changes no
@@ -28,14 +27,13 @@ public interface StateHashContributor {
     void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope);
 
     /**
-     * Checks whether this part may hold machine entries ({@link MachineEntries}), with which its shared pass differs from its full pass. The game
-     * asks its pools and systems once, after its systems are attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part
-     * made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
      *
-     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
      * @implSpec {@code false}.
      */
-    default boolean hasMachineEntries() {
+    default boolean hasMachineState() {
         return false;
     }
 }

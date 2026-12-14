@@ -131,42 +131,21 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Checks whether a table has a {@link StateScope#MACHINE} column, which the shared state hash leaves out.
+     * Checks whether this part holds state its shared pass leaves out: whether a table has a {@link StateScope#MACHINE} column
+     * ({@link PropertyTable#hasMachineState()}).
      *
      * @return {@code true} if a table has a machine column, {@code false} otherwise
      */
-    public boolean hasMachineColumns() {
-        for (TypeTable<?> table : this.tables) {
-            if (table.hasMachineColumns()) {
-                return true;
-            }
-        }
-
-        for (PlayerTable<?> table : this.playerTables) {
-            if (table.hasMachineColumns()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
-     * differs from its full pass: whether a table has a column with machine entries ({@link PropertyTable#hasMachineEntries()}).
-     *
-     * @return {@code true} if a table has a column with machine entries, {@code false} otherwise
-     */
     @Override
-    public boolean hasMachineEntries() {
+    public boolean hasMachineState() {
         for (TypeTable<?> table : this.tables) {
-            if (table.hasMachineEntries()) {
+            if (table.hasMachineState()) {
                 return true;
             }
         }
 
         for (PlayerTable<?> table : this.playerTables) {
-            if (table.hasMachineEntries()) {
+            if (table.hasMachineState()) {
                 return true;
             }
         }

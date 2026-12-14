@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the parts of a state hash breakdown: each part hashed alone, and the names of nested parts.
+ * Tests the parts of a state hash breakdown: each part hashed alone in the pass of the breakdown's scope, and the names of nested parts.
  */
 final class StateHashPartsTest {
     private static final long STATE_HASH = 0x1234L;
@@ -60,7 +60,7 @@ final class StateHashPartsTest {
 
     @Test
     void add_should_hash_each_part_alone() {
-        StateHashParts parts = new StateHashParts(0);
+        StateHashParts parts = new StateHashParts(0, StateScope.SHARED);
 
         parts.add("first", (hash, scope) -> hash.mix(1));
         parts.add("second", (hash, scope) -> hash.mix(2).mix(3));
@@ -76,8 +76,23 @@ final class StateHashPartsTest {
     }
 
     @Test
+    void add_should_hash_each_part_in_the_pass_of_the_scope() {
+        StateHashContributor part = (hash, scope) -> hash.mix(scope.ordinal());
+        StateHashParts shared = new StateHashParts(1, StateScope.SHARED);
+        StateHashParts full = new StateHashParts(1, StateScope.MACHINE);
+
+        shared.add("part", part);
+        full.add("part", part);
+
+        Assertions.assertSame(StateScope.MACHINE, full.getScope());
+        Assertions.assertEquals(new StateHash().mix(StateScope.SHARED.ordinal()).getValue(), shared.createBreakdown(STATE_HASH).getValue(0));
+        Assertions.assertEquals(new StateHash().mix(StateScope.MACHINE.ordinal()).getValue(), full.createBreakdown(STATE_HASH).getValue(0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new StateHashParts(0, StateScope.LOCAL));
+    }
+
+    @Test
     void add_parts_should_name_nested_parts_after_their_holders() {
-        StateHashParts parts = new StateHashParts(1);
+        StateHashParts parts = new StateHashParts(1, StateScope.SHARED);
         NestingPart part = new NestingPart(5, new LeafPart(7));
 
         parts.add("system outer", part);

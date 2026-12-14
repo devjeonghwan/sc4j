@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.state;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -9,13 +10,14 @@ import java.util.List;
 
 /**
  * Collects the named parts of a state hash breakdown under construction ({@link StateHashBreakdown}), each hashed alone from
- * {@link StateHash#OFFSET_BASIS}.
+ * {@link StateHash#OFFSET_BASIS} in the pass of one scope ({@link #getScope()}).
  * <p>
  * The parts a {@link StateHashPartContributor} adds ({@link #addParts}) are named after the part that holds them, a space and their own name.
  * The collection is not thread-safe.
  */
 public final class StateHashParts {
     private final @NotNull StateHash hash;
+    private final @NotNull StateScope scope;
 
     private final @NotNull List<@NotNull String> names;
     private long @NotNull [] values;
@@ -26,15 +28,30 @@ public final class StateHashParts {
      * Creates an empty {@link StateHashParts} instance.
      *
      * @param capacity the number of parts expected, at least {@code 0}
+     * @param scope    the scope of the pass each part is hashed in, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
+     * @throws IllegalArgumentException if the scope is {@link StateScope#LOCAL}
      */
     @ApiStatus.Internal
-    public StateHashParts(int capacity) {
-        this.hash = new StateHash();
+    public StateHashParts(int capacity, @NotNull StateScope scope) {
+        if (scope == StateScope.LOCAL) {
+            throw Exceptions.newIllegalArgumentException("A state hash breakdown has no {0} pass.", scope);
+        }
+
+        this.hash  = new StateHash();
+        this.scope = scope;
 
         this.names  = new ArrayList<>(capacity);
         this.values = new long[capacity];
 
         this.prefix = "";
+    }
+
+    /**
+     * @return the scope of the pass each part is hashed in, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE}
+     *         for the full one
+     */
+    public @NotNull StateScope getScope() {
+        return this.scope;
     }
 
     /**
@@ -46,7 +63,7 @@ public final class StateHashParts {
 
 
     /**
-     * Hashes one part of the state alone, as the shared pass of the state hash holds it ({@link StateScope#SHARED}), and adds it under a name.
+     * Hashes one part of the state alone, as the pass of the scope of the breakdown holds it ({@link #getScope()}), and adds it under a name.
      *
      * @param name the name of the part, after the name of the part that holds it
      * @param part the contributor of the part's values
@@ -54,7 +71,7 @@ public final class StateHashParts {
     public void add(@NotNull String name, @NotNull StateHashContributor part) {
         StateHash hash = this.hash.reset();
 
-        part.contributeStateHash(hash, StateScope.SHARED);
+        part.contributeStateHash(hash, this.scope);
 
         this.add(name, hash.getValue());
     }

@@ -147,11 +147,11 @@ final class StandardComputerPlayerSystemTest {
      */
     private static final class MachineController implements ComputerController, StateHashContributor {
         private final @NotNull Player player;
-        private final boolean machineEntries;
+        private final boolean machineState;
 
-        private MachineController(@NotNull Player player, boolean machineEntries) {
-            this.player         = player;
-            this.machineEntries = machineEntries;
+        private MachineController(@NotNull Player player, boolean machineState) {
+            this.player       = player;
+            this.machineState = machineState;
         }
 
         @Override
@@ -169,8 +169,8 @@ final class StandardComputerPlayerSystemTest {
         }
 
         @Override
-        public boolean hasMachineEntries() {
-            return this.machineEntries;
+        public boolean hasMachineState() {
+            return this.machineState;
         }
     }
 
@@ -248,15 +248,15 @@ final class StandardComputerPlayerSystemTest {
     }
 
     @Test
-    void has_machine_entries_should_answer_for_the_controllers_the_attach_created() {
+    void has_machine_state_should_answer_for_the_controllers_the_attach_created() {
         Game shared = createMachineGame(-1);
         Game machine = createMachineGame(3);
         StandardComputerPlayerSystem sharedSystem = (StandardComputerPlayerSystem) shared.getSystem(ComputerPlayerSystem.KEY);
         StandardComputerPlayerSystem machineSystem = (StandardComputerPlayerSystem) machine.getSystem(ComputerPlayerSystem.KEY);
 
-        Assertions.assertFalse(sharedSystem.hasMachineEntries());
+        Assertions.assertFalse(sharedSystem.hasMachineState());
         Assertions.assertFalse(shared.hasMachineState());
-        Assertions.assertTrue(machineSystem.hasMachineEntries(), "one controller may hold machine entries");
+        Assertions.assertTrue(machineSystem.hasMachineState(), "one controller holds machine state");
         Assertions.assertTrue(machine.hasMachineState(), "the game asks the system after the attach created its controllers");
     }
 
@@ -283,7 +283,7 @@ final class StandardComputerPlayerSystemTest {
     }
 
     /**
-     * Creates a game whose controllers hash their state, the controller of one player index with machine entries.
+     * Creates a game whose controllers hash their state, the controller of one player index with machine state.
      */
     private static @NotNull Game createMachineGame(int machinePlayer) {
         GameDefinition definition = new GameDefinition.Builder()

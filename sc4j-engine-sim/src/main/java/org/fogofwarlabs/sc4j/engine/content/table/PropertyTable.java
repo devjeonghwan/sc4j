@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.state.MachineEntries;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
@@ -40,10 +39,6 @@ import java.util.Objects;
  * {@link StateScope#SHARED} columns only, the full state hash that of every column. The snapshot holds every column, and a restore brings a
  * {@link StateScope#MACHINE} column back as any other.
  * <p>
- * The shared column of a property that declares machine entries ({@link TypeProperty#hasMachineEntries()}) has its {@link MachineEntries}: the
- * shared state hash mixes {@link MachineEntries#PLACEHOLDER} for the value of a marked entry, the full state hash the value; both mix the marks
- * of a column with marks after its values. The snapshot holds the marks after the columns. A column without marks is hashed as any other.
- * <p>
  * The typed accessors of the subclasses take the type (and the player). The column accessors ({@code getColumn}) give the column of a
  * property to read by index: the row of a type is its index ({@link #indexOf}); a property of width {@code n} ({@link TypeProperty#getWidth})
  * holds {@code n} values per row, row-major.
@@ -60,27 +55,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      */
     private static final long NO_WRITE_COUNT = -1L;
 
-    /**
-     * Creates the machine entries of each column whose property declares them.
-     *
-     * @return {@code true} if a column has machine entries, {@code false} otherwise
-     */
-    private static boolean createMachineEntries(@NotNull TypeProperty<?> @NotNull [] properties,
-                                                @NotNull Column @NotNull [] columns,
-                                                @Nullable MachineEntries @NotNull [] entries) {
-        boolean created = false;
-
-        for (int column = 0; column < columns.length; column++) {
-            if (properties[column].hasMachineEntries()) {
-                entries[column] = new MachineEntries(columns[column].getLength());
-                created         = true;
-            }
-        }
-
-        return created;
-    }
-
-
     private final @NotNull ContentDefinition content;
     private final @NotNull ContentKind<T> kind;
     private final @NotNull TypeRegistry<T> types;
@@ -92,9 +66,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     private final boolean @NotNull [] sharedColumns;
 
     private final boolean machineColumns;
-
-    private final @Nullable MachineEntries @NotNull [] machineEntries;
-    private final boolean machineEntryColumns;
 
     private final @NotNull TableDigest digest;
     private final @NotNull TableDigest sharedDigest;
@@ -145,9 +116,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         this.sharedColumns = Arrays.copyOf(sharedColumns, this.columns.length);
 
         this.machineColumns = machineColumns;
-
-        this.machineEntries      = new MachineEntries[this.columns.length];
-        this.machineEntryColumns = createMachineEntries(this.properties, this.columns, this.machineEntries);
 
         this.digest       = new TableDigest();
         this.sharedDigest = new TableDigest();
@@ -203,41 +171,13 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Checks whether a column of this table is {@link StateScope#MACHINE}, which the shared state hash leaves out.
+     * Checks whether this part holds state its shared pass leaves out: whether a column of this table is {@link StateScope#MACHINE}.
      *
      * @return {@code true} if the table has a machine column, {@code false} otherwise
      */
-    public final boolean hasMachineColumns() {
-        return this.machineColumns;
-    }
-
-    /**
-     * Checks whether this part may hold machine entries ({@link MachineEntries}), with which its shared pass differs from its full pass: whether
-     * a column of this table has machine entries ({@link TypeProperty#hasMachineEntries()}).
-     *
-     * @return {@code true} if the table has a column with machine entries, {@code false} otherwise
-     */
     @Override
-    public final boolean hasMachineEntries() {
-        return this.machineEntryColumns;
-    }
-
-    /**
-     * Returns the machine entries of the column of a property that declares them ({@link TypeProperty#hasMachineEntries()}); their indices are
-     * those of the column's values.
-     *
-     * @param property the property
-     * @return the machine entries of the property's column
-     * @throws IllegalArgumentException if the property is not a stored property of the table or does not declare machine entries
-     */
-    public final @NotNull MachineEntries getMachineEntries(@NotNull TypeProperty<?> property) {
-        MachineEntries entries = this.machineEntries[this.requireColumnIndex(property)];
-
-        if (entries == null) {
-            throw Exceptions.newIllegalArgumentException("The property {0} of the {1} table declares no machine entries.", property, this.kind);
-        }
-
-        return entries;
+    public final boolean hasMachineState() {
+        return this.machineColumns;
     }
 
     /**
@@ -385,9 +325,8 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the digest of this table, recomputed if a hashed column was written or its marks changed since the last digest: in the shared pass
-     * the digest of the shared columns as {@link #contributeColumnStateHash} mixes them, in the full pass that of every column with the marks of
-     * each column that has marks after its values. Allocates nothing.
+     * Mixes the digest of this table, recomputed if a hashed column was written since the last digest: in the shared pass the digest of the
+     * shared columns, in the full pass that of every column, each column as {@link #contributeColumnStateHash} mixes it. Allocates nothing.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -398,7 +337,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
             return;
         }
 
-        boolean sharedOnly = scope == StateScope.SHARED && (this.machineColumns || this.hasMarkedEntries());
+        boolean sharedOnly = scope == StateScope.SHARED && this.machineColumns;
         TableDigest current = sharedOnly ? this.sharedDigest : this.digest;
         long writeCount = this.getWriteCount(sharedOnly);
 
@@ -410,26 +349,13 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
                     continue;
                 }
 
-                MachineEntries entries = this.machineEntries[columnIndex];
-                boolean marked = entries != null && !entries.isEmpty();
+                Column column = this.columns[columnIndex];
 
                 values.startPart();
+                column.contributeStateHash(values, 0, column.getLength());
 
-                if (sharedOnly) {
-                    this.contributeColumnStateHash(values, columnIndex);
-                } else {
-                    this.columns[columnIndex].contributeStateHash(values, 0, this.columns[columnIndex].getLength());
-
-                    if (marked) {
-                        entries.contributeStateHash(values, scope);
-                    }
-                }
-
-                // The kept hash of a column is that of the shared state hash, which a column with marks has in the shared digest only.
-                if (sharedOnly || !marked) {
-                    this.columnHashes[columnIndex]          = values.getPartValue();
-                    this.columnHashWriteCounts[columnIndex] = this.getColumnVersion(columnIndex);
-                }
+                this.columnHashes[columnIndex]          = values.getPartValue();
+                this.columnHashWriteCounts[columnIndex] = column.getWriteCount();
             }
 
             current.finish(writeCount);
@@ -439,27 +365,22 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Mixes one column into the hash as the shared state hash holds it: every value in index order, {@link MachineEntries#PLACEHOLDER} for a
-     * marked machine entry, then the marks of a column with marks ({@link MachineEntries#contributeStateHash}). The digest stays unchanged.
-     * Allocates nothing.
+     * Mixes every value of one column into the hash, in index order, as the digest of the table does. The digest stays unchanged. Allocates
+     * nothing.
      *
      * @param hash   the hash being computed
      * @param column the column index ({@link #getColumnProperty})
      * @throws IndexOutOfBoundsException if the column index is outside the columns
      */
     public final void contributeColumnStateHash(@NotNull StateHash hash, int column) {
-        MachineEntries entries = this.machineEntries[column];
+        Column values = this.columns[column];
 
-        this.contributeSharedValues(hash, column, 0, this.columns[column].getLength());
-
-        if (entries != null && !entries.isEmpty()) {
-            entries.contributeStateHash(hash, StateScope.SHARED);
-        }
+        values.contributeStateHash(hash, 0, values.getLength());
     }
 
     /**
-     * Mixes the values of consecutive rows of one column into the hash, in index order, as the shared state hash holds them:
-     * {@link MachineEntries#PLACEHOLDER} for a marked machine entry, without the marks. The digest stays unchanged. Allocates nothing.
+     * Mixes the values of consecutive rows of one column into the hash, in index order, as the digest of the table does. The digest stays
+     * unchanged. Allocates nothing.
      *
      * @param hash     the hash being computed
      * @param column   the column index ({@link #getColumnProperty})
@@ -472,34 +393,33 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
         Objects.checkFromIndexSize(firstRow, rowCount, this.rowCount);
 
-        this.contributeSharedValues(hash, column, firstRow * width, (firstRow + rowCount) * width);
+        this.columns[column].contributeStateHash(hash, firstRow * width, (firstRow + rowCount) * width);
     }
 
     /**
      * Computes the hash of one column alone: every value in index order mixed into a new hash, as {@link #contributeColumnStateHash} mixes them.
-     * The hash is kept until the column is written or its marks change; recomputing the digest of the table keeps the hash of each column it
-     * mixes too. Allocates nothing.
+     * The hash is kept until the column is written; recomputing the digest of the table keeps the hash of each column it mixes too. Allocates
+     * nothing.
      *
      * @param column the column index ({@link #getColumnProperty})
      * @return the hash of the column
      * @throws IndexOutOfBoundsException if the column index is outside the columns
      */
     public final long computeColumnStateHash(int column) {
-        long version = this.getColumnVersion(column);
+        long writeCount = this.columns[column].getWriteCount();
 
-        if (this.columnHashWriteCounts[column] != version) {
+        if (this.columnHashWriteCounts[column] != writeCount) {
             this.contributeColumnStateHash(this.columnHash.reset(), column);
 
             this.columnHashes[column]          = this.columnHash.getValue();
-            this.columnHashWriteCounts[column] = version;
+            this.columnHashWriteCounts[column] = writeCount;
         }
 
         return this.columnHashes[column];
     }
 
     /**
-     * Writes this part of the simulation state: the row count, the column count, every column whole, then the marks of each column with machine
-     * entries.
+     * Writes this part of the simulation state: the row count, the column count, then every column whole.
      *
      * @param writer the writer of the snapshot
      */
@@ -511,19 +431,13 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
         for (Column column : this.columns) {
             column.writeSnapshot(writer);
         }
-
-        for (MachineEntries entries : this.machineEntries) {
-            if (entries != null) {
-                entries.writeSnapshot(writer);
-            }
-        }
     }
 
     /**
      * Reads this part of the simulation state back, replacing the current values. The next state hash recomputes the digest.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or holds other rows, columns or machine entries
+     * @throws IOException if the snapshot ends early or holds other rows or columns
      */
     @Override
     public final void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -532,21 +446,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
 
         for (Column column : this.columns) {
             column.readSnapshot(reader);
-        }
-
-        for (int column = 0; column < this.columns.length; column++) {
-            MachineEntries entries = this.machineEntries[column];
-
-            if (entries == null) {
-                continue;
-            }
-
-            entries.readSnapshot(reader);
-
-            if (entries.getLength() != this.columns[column].getLength()) {
-                throw Exceptions.newIOException("The state snapshot holds {0} machine entries for a column of {1} values.", entries.getLength(),
-                                                this.columns[column].getLength());
-            }
         }
     }
 
@@ -608,66 +507,14 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Checks whether a column with machine entries has a marked entry.
-     */
-    private boolean hasMarkedEntries() {
-        if (!this.machineEntryColumns) {
-            return false;
-        }
-
-        for (MachineEntries entries : this.machineEntries) {
-            if (entries != null && !entries.isEmpty()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Mixes the values of one column from a start index up to an end index into the hash as the shared state hash holds them: the range as a
-     * whole ({@link Column#contributeStateHash(StateHash, int, int)}) for a column without marked entries, otherwise each value in index order
-     * with {@link MachineEntries#PLACEHOLDER} for a marked machine entry.
-     */
-    private void contributeSharedValues(@NotNull StateHash hash, int column, int start, int end) {
-        MachineEntries entries = this.machineEntries[column];
-
-        if (entries == null || entries.isEmpty()) {
-            this.columns[column].contributeStateHash(hash, start, end);
-
-            return;
-        }
-
-        Column values = this.columns[column];
-
-        for (int index = start; index < end; index++) {
-            if (entries.isMarked(index)) {
-                hash.mix(MachineEntries.PLACEHOLDER);
-            } else {
-                values.contributeStateHash(hash, index);
-            }
-        }
-    }
-
-    /**
-     * Returns a count that grows with every write of a column and every change of its marks.
-     */
-    private long getColumnVersion(int column) {
-        MachineEntries entries = this.machineEntries[column];
-        long version = this.columns[column].getWriteCount();
-
-        return entries == null ? version : version + entries.getChangeCount();
-    }
-
-    /**
-     * Sums the versions of the hashed columns ({@link #getColumnVersion}): the shared columns only, or every column.
+     * Sums the write counts of the hashed columns: the shared columns only, or every column.
      */
     private long getWriteCount(boolean sharedOnly) {
         long writeCount = 0L;
 
         for (int column = 0; column < this.columns.length; column++) {
             if (!sharedOnly || this.sharedColumns[column]) {
-                writeCount += this.getColumnVersion(column);
+                writeCount += this.columns[column].getWriteCount();
             }
         }
 

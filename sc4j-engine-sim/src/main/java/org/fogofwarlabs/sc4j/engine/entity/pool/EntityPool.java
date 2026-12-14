@@ -792,15 +792,14 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Checks whether this part may hold machine entries ({@link org.fogofwarlabs.sc4j.engine.state.MachineEntries}), with which its shared pass
-     * differs from its full pass. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
      * <p>
-     * Checks the columns and the entities: a {@link StateScope#MACHINE} column, or an entity that may hold machine entries.
+     * Checks the columns and the entities: a {@link StateScope#MACHINE} column, or an entity that holds machine state.
      *
-     * @return {@code true} if this part may hold machine entries, {@code false} otherwise
+     * @return {@code true} if this part holds state its shared pass leaves out, {@code false} otherwise
      */
     @Override
-    public boolean hasMachineEntries() {
+    public boolean hasMachineState() {
         for (int index = 0; index < this.columns.getCount(); index++) {
             if (this.columns.getKey(index).getScope() == StateScope.MACHINE) {
                 return true;
@@ -808,7 +807,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         }
 
         for (E entity : this.entities) {
-            if (entity.hasMachineEntries()) {
+            if (entity.hasMachineState()) {
                 return true;
             }
         }

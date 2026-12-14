@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
-import org.fogofwarlabs.sc4j.engine.column.*;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;

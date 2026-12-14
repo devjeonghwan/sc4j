@@ -30,12 +30,7 @@ import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
-import org.fogofwarlabs.sc4j.engine.state.StateHash;
-import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.StateHashPartContributor;
-import org.fogofwarlabs.sc4j.engine.state.StateHashParts;
-import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.engine.state.*;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.engine.terrain.*;
 import org.jetbrains.annotations.ApiStatus;
@@ -43,7 +38,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Holds one running game: the composition root of the simulation. It owns the parts and exposes them; the rules are in the systems and tick

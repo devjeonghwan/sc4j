@@ -82,7 +82,7 @@ public abstract class Column {
      * @param start the index of the first entity
      * @param end   the index after the last entity
      * @implSpec Mixes the value of each entity ({@link #contributeStateHash(StateHash, int)}) in index order. A column that holds its values in
-     *           a primitive array mixes the range as a whole ({@link StateHash#mixInts}).
+     *         a primitive array mixes the range as a whole ({@link StateHash#mixInts}).
      */
     public void contributeStateHash(@NotNull StateHash hash, int start, int end) {
         for (int index = start; index < end; index++) {

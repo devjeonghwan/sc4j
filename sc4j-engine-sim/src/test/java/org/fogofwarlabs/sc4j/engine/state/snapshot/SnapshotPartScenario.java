@@ -31,7 +31,7 @@ public final class SnapshotPartScenario {
      * Reads a part from bytes that a test writes directly.
      *
      * @param target the part that reads
-     * @param values writes the bytes
+     * @param values the action that writes the bytes
      * @throws IOException if the target refuses the bytes
      */
     public static void read(@NotNull SnapshotContributor target, @NotNull Consumer<@NotNull StateSnapshotWriter> values) throws IOException {

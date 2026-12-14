@@ -308,8 +308,7 @@ final class SimulationPacerTest {
         }
 
         /**
-         * @return the most untimed ticks one update runs at normal speed, at least {@code 1}; at a higher speed the most is that many times the
-         *         speed
+         * @return the most untimed ticks one update runs at normal speed, at least {@code 1}; at a higher speed the most is that many times the speed
          */
         @Override
         public int getTicksPerUpdate() {

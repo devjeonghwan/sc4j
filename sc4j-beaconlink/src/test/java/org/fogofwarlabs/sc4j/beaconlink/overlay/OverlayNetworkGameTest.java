@@ -236,8 +236,7 @@ final class OverlayNetworkGameTest {
         this.scenario = new ClientScenario();
         this.clock    = this.scenario.getClock()::getEpochMillis;
 
-        this.codec = new GameSetupCodec(List.of(new Faction(ContentId.of("test", "north")), new Faction(ContentId.of("test", "south"))),
-                                        List.of());
+        this.codec = new GameSetupCodec(List.of(new Faction(ContentId.of("test", "north")), new Faction(ContentId.of("test", "south"))), List.of());
         this.map   = MapReference.create("Ford", mapContents);
         this.maps  = new MemoryMaps(this.map, mapContents);
 

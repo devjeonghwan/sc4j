@@ -860,8 +860,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
             int snapshotCapacity = reader.readInt();
 
             if (snapshotCapacity < 0 || snapshotCapacity > MAXIMUM_CAPACITY) {
-                throw Exceptions.newIOException("The state snapshot holds the pool capacity {0}, out of 0..{1}.",
-                                                snapshotCapacity, MAXIMUM_CAPACITY);
+                throw Exceptions.newIOException("The state snapshot holds the pool capacity {0}, out of 0..{1}.", snapshotCapacity, MAXIMUM_CAPACITY);
             }
 
             if (snapshotCapacity != this.capacity) {

@@ -20,9 +20,10 @@ import java.util.Objects;
  * <p>
  * Encoding (big-endian): an {@code int} in four bytes, a {@code long} in eight, a {@code short} in two, a {@code boolean} in one byte ({@code 1}
  * or {@code 0}); an array as its length (four bytes) and its values, a byte range ({@link #writeByteRange}) as its values only; whether an
- * optional part exists as a {@code boolean} in front of the part ({@link #writePresence}). References are written as plain values: an entity reference in its {@code long} form
- * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0} for none), a content type as its index
- * in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index ({@link #NO_PLAYER} for none).
+ * optional part exists as a {@code boolean} in front of the part ({@link #writePresence}). References are written as plain values: an entity
+ * reference in its {@code long} form ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0}
+ * for none), a content type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
+ * ({@link #NO_PLAYER} for none).
  * <p>
  * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}); a part whose revision
  * did not change is copied from the reference capture ({@link SnapshotContributor#getSnapshotRevision()}).

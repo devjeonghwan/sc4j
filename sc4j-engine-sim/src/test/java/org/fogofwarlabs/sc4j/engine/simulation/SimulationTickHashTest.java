@@ -28,6 +28,7 @@ final class SimulationTickHashTest {
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 8;
     private static final long SEED = 0x5eed_2026L;
+
     private static final int HASH_INTERVAL = 2;
     private static final int TICK_COUNT = 6;
 
@@ -96,7 +97,6 @@ final class SimulationTickHashTest {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .setSeed(SEED)
                                                                                        .build();
-
         GameDefinition definition = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                                                 .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
                                                                 .build();

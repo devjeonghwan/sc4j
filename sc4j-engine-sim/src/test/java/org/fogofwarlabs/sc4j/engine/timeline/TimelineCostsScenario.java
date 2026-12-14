@@ -31,7 +31,7 @@ public final class TimelineCostsScenario {
      * @param costs           the costs
      * @param captureNanos    the time of a snapshot capture in nanoseconds
      * @param simulationNanos the simulation time of one tick in nanoseconds
-     * @param count           the measurements of each time
+     * @param count           the number of measurements of each time
      */
     public static void addMeasurements(@NotNull TimelineCosts costs, long captureNanos, long simulationNanos, int count) {
         for (int index = 0; index < count; index++) {
@@ -45,7 +45,7 @@ public final class TimelineCostsScenario {
      *
      * @param costs        the costs
      * @param restoreNanos the time of a snapshot restore in nanoseconds
-     * @param count        the restores
+     * @param count        the number of restores
      */
     public static void addRestores(@NotNull TimelineCosts costs, long restoreNanos, int count) {
         for (int index = 0; index < count; index++) {

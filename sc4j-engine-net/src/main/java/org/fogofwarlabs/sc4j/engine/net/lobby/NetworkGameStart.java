@@ -279,8 +279,7 @@ public final class NetworkGameStart<A> {
      * @param commands          the command types of the game by id
      * @param policy            the choice of the local delay and mode
      * @param prediction        the prediction of the missing remote inputs
-     * @param snapshotInterval  the ticks between two snapshots of this machine's timeline, or {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL}
-     *                          ({@link RollbackSession#setSnapshotInterval})
+     * @param snapshotInterval  the ticks between two snapshots of this machine's timeline, or {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL} ({@link RollbackSession#setSnapshotInterval})
      * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created {@link RollbackSession} instance
@@ -319,8 +318,7 @@ public final class NetworkGameStart<A> {
      * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
      * @return the created session
      * @throws IllegalStateException    if the simulation is bound to its inputs already or ran a regular tick
-     * @throws IllegalArgumentException if the game is tick-stamped and the snapshot interval is below {@code 1} and not
-     *                                  {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL}
+     * @throws IllegalArgumentException if the game is tick-stamped and the snapshot interval is below {@code 1} and not {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL}
      */
     public @NotNull NetworkSession createNetworkSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                                                         @NotNull TickInputTransport transport,

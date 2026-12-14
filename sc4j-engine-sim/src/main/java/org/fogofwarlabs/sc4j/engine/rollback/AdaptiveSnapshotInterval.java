@@ -56,6 +56,7 @@ public final class AdaptiveSnapshotInterval {
     public static final int CHANGE_PERCENT = 10;
 
     private static final double PERCENT = 100.0;
+
     private static final int NOT_STARTED = -1;
 
     /**
@@ -177,7 +178,7 @@ public final class AdaptiveSnapshotInterval {
         }
 
         long restoreNanos = costs.getRestoreNanos() != TimelineCosts.UNKNOWN ? costs.getRestoreNanos() : Math.max(0L, costs.estimateRestoreNanos());
-        int aheadTicks = Math.max(0, timeline.getPresentTick() - timeline.getConfirmedTick());
+        int aheadTicks = Math.max(0, present - timeline.getConfirmedTick());
         int chosen = this.chooseInterval(current, costs.getCaptureNanos(), costs.getSimulationNanos(), restoreNanos, aheadTicks,
                                          tickRate.toNanoseconds(1L));
 
@@ -198,16 +199,16 @@ public final class AdaptiveSnapshotInterval {
      */
     void count(long newTicks, long captures, long restores, long resimulated) {
         if (this.evaluations == WINDOW_EVALUATIONS) {
-            this.ticks       /= 2.0;
-            this.captures    /= 2.0;
-            this.restores    /= 2.0;
+            this.ticks /= 2.0;
+            this.captures /= 2.0;
+            this.restores /= 2.0;
             this.resimulated /= 2.0;
-            this.evaluations  = 0;
+            this.evaluations = 0;
         }
 
-        this.ticks       += newTicks;
-        this.captures    += captures;
-        this.restores    += restores;
+        this.ticks += newTicks;
+        this.captures += captures;
+        this.restores += restores;
         this.resimulated += resimulated;
         this.evaluations++;
     }

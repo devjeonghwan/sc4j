@@ -55,6 +55,7 @@ final class GameTest {
 
     private static final @NotNull ColumnKey<IntColumn> ENERGY = ColumnKey.ofInt("energy", 120, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> LIVES = ColumnKey.ofInt("lives", 0, ColumnReset.KEEP);
+
     private static final @NotNull SystemKey<WanderSystem> WANDER = SystemKey.of("wander", WanderSystem.class);
     private static final @NotNull SystemKey<CountingSystem> COUNTING = SystemKey.of("counting", CountingSystem.class);
     private static final @NotNull SystemKey<PairSystem> PAIR = SystemKey.of("pair", PairSystem.class);
@@ -64,10 +65,13 @@ final class GameTest {
     private static final @NotNull SystemKey<ClosingSystem> SECOND_CLOSING = SystemKey.of("second closing", ClosingSystem.class);
     private static final @NotNull SystemKey<AttachCountingSystem> ATTACH_COUNTING = SystemKey.of("attach counting", AttachCountingSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> THIRD_CLOSING = SystemKey.of("third closing", ClosingSystem.class);
+
     private static final @NotNull HookPoint<ProbeHook> PROBE = HookPoint.of("test.probe", ProbeHook.class, HookComposition.EVERY_IN_ORDER);
+
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 4;
     private static final int LOCAL_COUNT = 9;
+
     private static final @NotNull IntProperty LOOKUP = new IntProperty("lookup", 0, StateScope.MACHINE);
     private static final @NotNull UnitType @NotNull [] UNIT_TYPES = {
             new UnitType(ContentId.of("test", "first")), new UnitType(ContentId.of("test", "second")),
@@ -483,14 +487,14 @@ final class GameTest {
 
         game.getSystem(COUNTING).count = LOCAL_COUNT;
 
-        Assertions.assertEquals(List.of("system counting"), findDifferentParts(game.computeSharedStateHashBreakdown(),
-                                                                               other.computeSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of("system counting"),
+                                findDifferentParts(game.computeSharedStateHashBreakdown(), other.computeSharedStateHashBreakdown()));
 
         Assertions.assertNotNull(game.claimAllocator(MARKER_KIND).allocate());
         other.getSystem(COUNTING).count = LOCAL_COUNT;
 
-        Assertions.assertEquals(List.of("pool markers"), findDifferentParts(game.computeSharedStateHashBreakdown(),
-                                                                            other.computeSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of("pool markers"),
+                                findDifferentParts(game.computeSharedStateHashBreakdown(), other.computeSharedStateHashBreakdown()));
     }
 
     @Test
@@ -546,8 +550,8 @@ final class GameTest {
 
         other.getSystem(SPLIT).sharedValue = LOCAL_COUNT;
 
-        Assertions.assertEquals(List.of("system split"), findDifferentParts(game.computeSharedStateHashBreakdown(),
-                                                                            other.computeSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of("system split"),
+                                findDifferentParts(game.computeSharedStateHashBreakdown(), other.computeSharedStateHashBreakdown()));
 
         StateSnapshot.capture(game).restore(other);
 
@@ -570,8 +574,8 @@ final class GameTest {
         Assertions.assertEquals(List.of("system pair", "system pair first", "system pair second"), names.subList(names.size() - 3, names.size()));
         Assertions.assertEquals(List.of("system pair", "system pair second"),
                                 findDifferentParts(breakdown, other.computeDetailedSharedStateHashBreakdown()));
-        Assertions.assertEquals(List.of("system pair"), findDifferentParts(game.computeSharedStateHashBreakdown(),
-                                                                           other.computeSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of("system pair"),
+                                findDifferentParts(game.computeSharedStateHashBreakdown(), other.computeSharedStateHashBreakdown()));
     }
 
     @Test
@@ -646,8 +650,8 @@ final class GameTest {
         Assertions.assertEquals(List.of("content", "content player units", "content player units lookup", "content player units lookup player 1",
                                         "pool markers", "system pair", "system pair second"),
                                 findDifferentParts(breakdown, other.computeDetailedStateHashBreakdown()));
-        Assertions.assertEquals(List.of(), findDifferentParts(game.computeDetailedSharedStateHashBreakdown(),
-                                                              other.computeDetailedSharedStateHashBreakdown()));
+        Assertions.assertEquals(List.of(),
+                                findDifferentParts(game.computeDetailedSharedStateHashBreakdown(), other.computeDetailedSharedStateHashBreakdown()));
     }
 
     @Test
@@ -672,10 +676,11 @@ final class GameTest {
 
     @Test
     void create_should_refuse_the_machine_scope_of_a_system_that_contributes_to_no_state_hash() {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(PLAIN, context -> game -> {
-                                                                })
-                                                                .setSystemScope(PLAIN, StateScope.MACHINE)
-                                                                .build();
+        GameDefinition definition = new GameDefinition.Builder()
+                .useSystem(PLAIN, context -> game -> {
+                })
+                .setSystemScope(PLAIN, StateScope.MACHINE)
+                .build();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
     }

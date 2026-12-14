@@ -69,11 +69,14 @@ final class NetworkGameTest {
     private static final int PACED_TICK_MILLIS = 20;
     private static final int SLOWER_TICK_MILLIS = 50;
     private static final int PACED_ROUNDS = 40;
+
     private static final int TURN_LATENCY_TICKS = LockstepGameScenario.TICKS_PER_TURN * LockstepGameScenario.LATENCY_TURNS;
     private static final int WAITING_ROUNDS = 2;
     private static final int PREDICTING_ROUNDS = 4;
+
     private static final int FRAME_MILLIS = 5;
     private static final int FRAMES_PER_TICK = PACED_TICK_MILLIS / FRAME_MILLIS;
+
     private static final int STALL_MILLIS = 300;
     private static final int SETTLING_TICKS = 100;
     private static final int SETTLED_TICKS = 200;

@@ -32,6 +32,7 @@ final class MachineColumnTest {
     private static final @NotNull ColumnKey<IntColumn> LEVEL = ColumnKey.ofInt("level", 1, ColumnReset.ON_ALLOCATE);
     private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.MACHINE);
     private static final @NotNull ColumnKey<EntityIndexColumn> MARKER_INDEX = EntityIndexColumn.key("markerIndex", MARKER_KIND, -1, ColumnReset.KEEP);
+
     private static final @NotNull IntProperty RANK = new IntProperty("rank");
     private static final @NotNull IntProperty LOOKUP = new IntProperty("lookup", 0, StateScope.MACHINE);
     private static final @NotNull UnitType POST = new UnitType(ContentId.of("test", "post"));
@@ -114,6 +115,7 @@ final class MachineColumnTest {
 
         marks.set(marker.getIndex(), SECOND_MARK);
         levels.set(marker.getIndex(), RAISED_LEVEL);
+
         snapshot.restore(game);
 
         Assertions.assertEquals(1, levels.get(marker.getIndex()), "the restore brings the shared column back");
@@ -190,8 +192,9 @@ final class MachineColumnTest {
                     if (markerScope.compareTo(scope) > 0) {
                         Assertions.assertThrows(IllegalArgumentException.class, () -> createGame(definition), description);
                     } else {
-                        Assertions.assertSame(MARKER_KIND, createGame(definition).getPool(NOTE_KIND).getColumn(MARKER_INDEX.withScope(columnScope))
-                                                                                 .getTarget(), description);
+                        Assertions.assertSame(MARKER_KIND,
+                                              createGame(definition).getPool(NOTE_KIND).getColumn(MARKER_INDEX.withScope(columnScope)).getTarget(),
+                                              description);
                     }
                 }
             }

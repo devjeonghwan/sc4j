@@ -47,8 +47,7 @@ public final class StateHashParts {
     }
 
     /**
-     * @return the scope of the pass each part is hashed in, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE}
-     *         for the full one
+     * @return the scope of the pass each part is hashed in, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
      */
     public @NotNull StateScope getScope() {
         return this.scope;

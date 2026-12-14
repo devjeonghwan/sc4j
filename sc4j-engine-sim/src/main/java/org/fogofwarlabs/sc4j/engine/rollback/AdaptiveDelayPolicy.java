@@ -33,11 +33,11 @@ import java.util.concurrent.TimeUnit;
  *     <li>the rollback frame: one tick's run and the work of one rollback, against the frame limit ({@link #setFramePercent}).</li>
  * </ul>
  * The work of one rollback is a restore and the re-simulation of the predicted ticks plus half the snapshot interval less one tick, the expected
- * ticks between the snapshot a rollback restores and its dirty tick, each re-simulated tick with its share of a capture. The rollback frame
- * counts the whole interval less one tick, the most such ticks. The rollbacks per tick are the restores of the timeline ({@link TimelineCosts#getRestoreCount()}) per tick
- * since the previous choice in rollback mode; in delay mode, which restores nothing, the rate of the last such span stays. The restore time is
- * the measured average ({@link TimelineCosts#getRestoreNanos()}) once the warm-up restores were measured since the game started, before that
- * the estimate from the captures ({@link TimelineCosts#estimateRestoreNanos()}).
+ * ticks between the snapshot a rollback restores and its dirty tick, each re-simulated tick with its share of a capture. The rollback frame counts
+ * the whole interval less one tick, the most such ticks. The rollbacks per tick are the restores of the timeline
+ * ({@link TimelineCosts#getRestoreCount()}) per tick since the previous choice in rollback mode; in delay mode, which restores nothing, the rate of
+ * the last such span stays. The restore time is the measured average ({@link TimelineCosts#getRestoreNanos()}) once the warm-up restores were
+ * measured since the game started, before that the estimate from the captures ({@link TimelineCosts#estimateRestoreNanos()}).
  * <p>
  * After {@link #setDelayEvaluations delay evaluations} in a row with the work over the budget or the frame over the limit, the policy is over
  * the budget and switches to delay mode ({@link #isOverBudget()}); after {@link #setRecoveryEvaluations recovery evaluations} in a row with the

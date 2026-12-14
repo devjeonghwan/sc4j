@@ -76,11 +76,13 @@ final class AdaptiveDelayPolicyTest {
      * The restores of a span between two evaluations with a rollback every tick.
      */
     private static final int ROLLBACK_EVERY_TICK = EVALUATION_TICK;
+
     /**
      * The time of a part that wrote its values once and is copied at the later captures.
      */
     private static final long PART_WRITE_NANOS = 20_000_000L;
     private static final long PART_COPY_NANOS = 100_000L;
+
     /**
      * The costs of a light game: a capture of 1 ms, a simulation of 0.1 ms and a restore of 30 ms whose code did not run compiled yet.
      */
@@ -278,6 +280,7 @@ final class AdaptiveDelayPolicyTest {
 
         TimelineCostsScenario.addMeasurements(costs, CAPTURE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
         choice = evaluate(policy, context, choice, evaluation++);
+
         TimelineCostsScenario.addMeasurements(costs, SPIKE_CAPTURE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
 
         for (int index = 1; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {

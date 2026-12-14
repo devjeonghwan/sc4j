@@ -91,6 +91,7 @@ public final class Timeline {
      * The spare buffers a timeline keeps beyond the snapshots of its rewind depth.
      */
     public static final int SPARE_BUFFERS = 1;
+
     /**
      * The capture sample interval that measures no capture beyond the snapshots.
      */

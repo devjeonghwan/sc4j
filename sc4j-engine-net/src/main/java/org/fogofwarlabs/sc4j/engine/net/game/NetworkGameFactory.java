@@ -202,8 +202,7 @@ public interface NetworkGameFactory<A> {
      * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine ({@link RollbackSession#setSnapshotInterval});
      * each machine chooses its own, and a turn-based session takes none.
      *
-     * @return the fixed snapshot interval, at least {@code 1}, or by default {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL} for an interval
-     *         the session chooses from the measured costs
+     * @return the fixed snapshot interval, at least {@code 1}, or by default {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL} for an interval the session chooses from the measured costs
      */
     default int getSnapshotInterval() {
         return RollbackSession.ADAPTIVE_SNAPSHOT_INTERVAL;
@@ -238,8 +237,7 @@ public interface NetworkGameFactory<A> {
     }
 
     /**
-     * @return the tick durations of owed time beyond one tick that the default pacer ({@link #createPacer}) keeps while ticks wait for turns,
-     *         at least {@code 0}
+     * @return the tick durations of owed time beyond one tick that the default pacer ({@link #createPacer}) keeps while ticks wait for turns, at least {@code 0}
      * @implSpec {@value #DEFAULT_LAG_TICKS}.
      */
     default int getLagTicks() {

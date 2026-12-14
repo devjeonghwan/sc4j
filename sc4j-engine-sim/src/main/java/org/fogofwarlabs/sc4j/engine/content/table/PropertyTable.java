@@ -96,7 +96,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
             columnIndices[index] = NO_COLUMN;
 
             if (column != null) {
-                columnIndices[index] = columns.size();
+                columnIndices[index]          = columns.size();
                 sharedColumns[columns.size()] = property.getScope() == StateScope.SHARED;
                 machineColumns |= !sharedColumns[columns.size()];
 

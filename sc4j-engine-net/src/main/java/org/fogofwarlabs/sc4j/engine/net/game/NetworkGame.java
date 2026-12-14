@@ -53,16 +53,15 @@ import java.util.function.BooleanSupplier;
  * network session the room's rules name ({@link NetworkGameStart#createNetworkSession}). A game that loads later runs its stages over the
  * messages and the start barrier in the polls before.
  * <p>
- * From then on a tick ({@link #runTick()}) first carries out the network's, the source's, the transport's and the messages' work. A client
- * runs the ticks at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer
- * follows the tick rate the game supplies and runs only new ticks, and a tick the session holds back uses its time; a headless task may run them
- * unpaced by {@link #runTick()}.
- * A participant the session dropped is removed from the messages; one that left departs from them by its own leave, after
- * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave(DepartureReason)})
- * hands this machine's departure and its reason to the session, or to the transport before the game exists, and to the messages; the game
- * keeps answering the others until they acknowledged it, dropped this machine or the departure time passed ({@link #isFinished()}, or
- * {@link #finish()} to wait for it). A network that fails at the leave or after it, such as one that is closed already, ends the departure at
- * once: the leave and the polls do not throw, the game is finished and its polls do nothing more.
+ * From then on a tick ({@link #runTick()}) first carries out the network's, the source's, the transport's and the messages' work. A client runs the
+ * ticks at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer follows the tick rate
+ * the game supplies and runs only new ticks, and a tick the session holds back uses its time; a headless task may run them unpaced by
+ * {@link #runTick()}. A participant the session dropped is removed from the messages; one that left departs from them by its own leave, after its
+ * last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave(DepartureReason)}) hands
+ * this machine's departure and its reason to the session, or to the transport before the game exists, and to the messages; the game keeps answering
+ * the others until they acknowledged it, dropped this machine or the departure time passed ({@link #isFinished()}, or {@link #finish()} to wait for
+ * it). A network that fails at the leave or after it, such as one that is closed already, ends the departure at once: the leave and the polls do not
+ * throw, the game is finished and its polls do nothing more.
  * <p>
  * While this machine plays, a poll logs the session's statistics ({@link NetworkSession#getStatistics()}) at {@code INFO}
  * ({@code NETWORK GAME}) once every {@value #STATISTICS_INTERVAL_MILLIS} ms on the game's clock: the local participant, the tick and the

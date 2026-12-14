@@ -24,6 +24,7 @@ final class StateHashHistoryTest {
     private static final int HISTORY_CAPACITY = 2;
     private static final long SEED = 0x5eed_2026L;
     private static final long OTHER_HASH = 0x0123_4567_89AB_CDEFL;
+
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 4;
 
@@ -31,7 +32,6 @@ final class StateHashHistoryTest {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                                                                                        .setSeed(SEED)
                                                                                        .build();
-
         GameDefinition definition = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                                                 .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
                                                                 .build();
@@ -74,7 +74,9 @@ final class StateHashHistoryTest {
 
         history.record(game, HASH_INTERVAL + 2, OTHER_HASH);
         runTicks(simulation, HASH_INTERVAL - 1);
+
         hash = game.computeSharedStateHash();
+
         runTicks(simulation, 1);
         hashes.record(2 * HASH_INTERVAL, hash, 2 * HASH_INTERVAL + 1);
 

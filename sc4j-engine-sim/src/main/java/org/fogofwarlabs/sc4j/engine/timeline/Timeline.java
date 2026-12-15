@@ -141,45 +141,6 @@ public final class Timeline {
         }
     }
 
-    /**
-     * Measures the capture of each part of the game's shared state into the timeline's costs.
-     */
-    private final class PartTimer implements SnapshotPartListener {
-        private long partStart;
-
-        private PartTimer() {
-            this.partStart = 0L;
-        }
-
-        /**
-         * Called before a part writes its values or is copied from the reference capture.
-         * <p>
-         * Notes the start time.
-         *
-         * @param index the index of the part in the capture's part order
-         * @param part  the part
-         */
-        @Override
-        public void onPartStarted(int index, @NotNull SnapshotContributor part) {
-            this.partStart = System.nanoTime();
-        }
-
-        /**
-         * Called once a part is in the capture.
-         * <p>
-         * Adds the part's bytes and time to the timeline's costs.
-         *
-         * @param index  the index of the part in the capture's part order
-         * @param part   the part
-         * @param bytes  the bytes the part took in the capture
-         * @param copied {@code true} if the part was copied from the reference capture, {@code false} if it wrote its values
-         */
-        @Override
-        public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, boolean copied) {
-            Timeline.this.costs.addPart(index, part, bytes, System.nanoTime() - this.partStart, copied);
-        }
-    }
-
     private int snapshotInterval;
     private long snapshotByteLimit;
     private int rewindDepth;
@@ -189,7 +150,7 @@ public final class Timeline {
 
     private final @NotNull Simulation simulation;
     private final @NotNull TimelineCosts costs;
-    private final @NotNull PartTimer partTimer;
+    private final @NotNull SnapshotPartListener partCosts;
 
     private @Nullable TickInputs @NotNull [] inputs;
 
@@ -260,7 +221,7 @@ public final class Timeline {
 
         this.simulation = simulation;
         this.costs      = new TimelineCosts(this);
-        this.partTimer  = new PartTimer();
+        this.partCosts  = this.costs::addPart;
 
         this.inputs = new TickInputs[INITIAL_CAPACITY];
 
@@ -899,7 +860,7 @@ public final class Timeline {
         StateSnapshotBuffer reference = this.snapshotCount > 0 ? this.requireSnapshot(this.snapshotCount - 1) : null;
         long start = System.nanoTime();
 
-        buffer.capture(game, this.restoreChecked, reference, this.partTimer);
+        buffer.capture(game, this.restoreChecked, reference, this.partCosts);
 
         long nanos = System.nanoTime() - start;
 

@@ -760,6 +760,21 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * The pool of queued orders answers; a system that is not attached is written alone.
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        EntityAllocator<QueuedOrder> allocator = this.queuedOrders;
+
+        return allocator != null && allocator.canCaptureConcurrently();
+    }
+
+    /**
      * Writes this part of the simulation state: the pool of queued orders.
      *
      * @param writer the writer of the snapshot

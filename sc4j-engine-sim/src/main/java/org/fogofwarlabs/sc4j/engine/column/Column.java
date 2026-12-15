@@ -91,6 +91,18 @@ public abstract class Column {
     }
 
     /**
+     * Tests whether this column writes its values concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
+     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if the column can be written concurrently with other parts, {@code false} otherwise
+     * @implSpec {@code false}.
+     */
+    public boolean canCaptureConcurrently() {
+        return false;
+    }
+
+    /**
      * Writes every value of the column, in index order.
      *
      * @param writer the writer of the snapshot

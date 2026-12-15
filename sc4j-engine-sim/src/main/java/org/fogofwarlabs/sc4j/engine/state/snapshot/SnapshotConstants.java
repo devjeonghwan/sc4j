@@ -2,9 +2,6 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.VarHandle;
-import java.nio.ByteOrder;
 import java.util.Arrays;
 
 /**
@@ -24,8 +21,6 @@ final class SnapshotConstants {
      * The first capacity of the table.
      */
     private static final int INITIAL_CAPACITY = 4;
-
-    private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
 
     private byte @NotNull [] @NotNull [] arrays;
     private int @NotNull [] offsets;
@@ -87,25 +82,22 @@ final class SnapshotConstants {
     }
 
     /**
-     * Adds the arrays of another table whose entries lie in a range of its values that was copied into the values of this table, and writes
-     * their new indices into the copied entries.
+     * Replaces the arrays of this table with those of another table, for values copied whole from the values of that table.
      *
-     * @param source       the table of the copied values
-     * @param sourceOffset the offset of the copied range in the source values
-     * @param length       the length of the copied range
-     * @param targetOffset the offset of the copy in the values of this table
-     * @param targetValues the values of this table
+     * @param source the table of the copied values
      */
-    void addCopied(@NotNull SnapshotConstants source, int sourceOffset, int length, int targetOffset, byte @NotNull [] targetValues) {
-        for (int index = 0; index < source.count; index++) {
-            int offset = source.offsets[index];
+    void copy(@NotNull SnapshotConstants source) {
+        this.clear();
 
-            if (offset >= sourceOffset && offset < sourceOffset + length) {
-                int entry = targetOffset + offset - sourceOffset;
-
-                INTS.set(targetValues, entry + Integer.BYTES, this.add(source.arrays[index], entry));
-            }
+        if (source.count > this.arrays.length) {
+            this.arrays  = new byte[source.arrays.length][];
+            this.offsets = new int[source.arrays.length];
         }
+
+        System.arraycopy(source.arrays, 0, this.arrays, 0, source.count);
+        System.arraycopy(source.offsets, 0, this.offsets, 0, source.count);
+
+        this.count = source.count;
     }
 
     /**
@@ -126,6 +118,21 @@ final class SnapshotConstants {
      * @return the created array
      */
     byte @NotNull [] toInlineArray(byte @NotNull [] values, int from, int to) {
+        byte[] inline = new byte[this.getInlineLength(from, to)];
+
+        this.writeInline(values, from, to, inline, 0);
+
+        return inline;
+    }
+
+    /**
+     * Returns the length of the inline form of a range of the values ({@link #toInlineArray}).
+     *
+     * @param from the offset of the first byte of the range
+     * @param to   the offset past the last byte of the range
+     * @return the length in bytes
+     */
+    int getInlineLength(int from, int to) {
         int length = to - from;
 
         for (int index = 0; index < this.count; index++) {
@@ -134,30 +141,43 @@ final class SnapshotConstants {
             }
         }
 
-        byte[] inline = new byte[length];
+        return length;
+    }
+
+    /**
+     * Writes the inline form of a range of the values ({@link #toInlineArray}) into an array.
+     *
+     * @param values the values
+     * @param from   the offset of the first byte of the range
+     * @param to     the offset past the last byte of the range
+     * @param target the array the inline form is written into
+     * @param offset the index of the first byte written
+     * @return the index past the last byte written
+     */
+    int writeInline(byte @NotNull [] values, int from, int to, byte @NotNull [] target, int offset) {
         int position = from;
-        int written = 0;
+        int written = offset;
 
         for (int index = 0; index < this.count; index++) {
-            int offset = this.offsets[index];
+            int entry = this.offsets[index];
 
-            if (offset < from || offset >= to) {
+            if (entry < from || entry >= to) {
                 continue;
             }
 
             byte[] array = this.arrays[index];
-            int head = offset + Integer.BYTES - position;
+            int head = entry + Integer.BYTES - position;
 
             // The values up to the entry and the array length, then the array bytes in place of the index.
-            System.arraycopy(values, position, inline, written, head);
-            System.arraycopy(array, 0, inline, written + head, array.length);
+            System.arraycopy(values, position, target, written, head);
+            System.arraycopy(array, 0, target, written + head, array.length);
 
             written += head + array.length;
-            position = offset + ENTRY_SIZE;
+            position = entry + ENTRY_SIZE;
         }
 
-        System.arraycopy(values, position, inline, written, to - position);
+        System.arraycopy(values, position, target, written, to - position);
 
-        return inline;
+        return written + to - position;
     }
 }

@@ -187,6 +187,17 @@ public final class EntityRefColumn<E extends Entity> extends Column implements E
     }
 
     /**
+     * Tests whether this column writes its values concurrently with other parts of its game ({@link StateSnapshotWriter}): its
+     * {@link #writeSnapshot} reads only the column's own values.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes every value of the column, in index order.
      *
      * @param writer the writer of the snapshot

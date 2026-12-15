@@ -244,6 +244,25 @@ public final class ColumnTable implements SnapshotContributor {
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Every column that the snapshot holds must be ready ({@link Column#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (Column column : this.stateColumns) {
+            if (!column.canCaptureConcurrently()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes every shared and machine column whole, in registration order; the local columns stay out.

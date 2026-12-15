@@ -85,6 +85,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
 
     private int capacity;
     private @NotNull E @NotNull [] entities;
+    private boolean concurrentEntities;
     private final @NotNull ColumnTable columns;
 
     private final @Nullable E scratch;
@@ -147,10 +148,11 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.policy    = policy;
         this.growth    = growth;
 
-        this.capacity = capacity;
+        this.capacity           = capacity;
         // The array holds only objects of the factory, all of type E.
-        this.entities = (E[]) new Entity[capacity];
-        this.columns  = new ColumnTable(columns, capacity + indexBase);
+        this.entities           = (E[]) new Entity[capacity];
+        this.concurrentEntities = true;
+        this.columns            = new ColumnTable(columns, capacity + indexBase);
 
         this.scratch     = scratchSlot ? this.createEntity(SCRATCH_INDEX) : null;
         this.scratchHeld = false;
@@ -816,6 +818,17 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
+     * Tests whether the pool can be written concurrently with other parts of its game: every entity the factory created, the scratch entity
+     * included, and every column the snapshot holds answer {@code true} ({@link Entity#canCaptureConcurrently()},
+     * {@link ColumnTable#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if the pool can be written concurrently with other parts, {@code false} otherwise
+     */
+    boolean canCaptureConcurrently() {
+        return this.concurrentEntities && this.columns.canCaptureConcurrently();
+    }
+
+    /**
      * Writes the pool: its capacity, the allocation and retired flags and generations, the free, used and retired slot lists, every entity in
      * slot order, then the columns that are not local. The scratch entity is not written; its column entries are written at their defaults.
      *
@@ -933,6 +946,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         if (entity.getIndex() != index) {
             throw Exceptions.newIllegalArgumentException("The entity factory created index {0} for slot {1}.", entity.getIndex(), index);
         }
+
+        this.concurrentEntities &= entity.canCaptureConcurrently();
 
         return entity;
     }

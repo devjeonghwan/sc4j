@@ -154,6 +154,31 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Every type table and player table must be ready.
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (TypeTable<?> table : this.tables) {
+            if (!table.canCaptureConcurrently()) {
+                return false;
+            }
+        }
+
+        for (PlayerTable<?> table : this.playerTables) {
+            if (!table.canCaptureConcurrently()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the tables in the order of the class description.

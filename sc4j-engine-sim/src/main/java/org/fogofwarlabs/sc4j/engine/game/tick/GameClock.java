@@ -155,6 +155,19 @@ public final class GameClock implements StateHashContributor, SnapshotContributo
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state: the tick number, the game time, the paused flag and the tick rate's period.
      *
      * @param writer the writer of the snapshot

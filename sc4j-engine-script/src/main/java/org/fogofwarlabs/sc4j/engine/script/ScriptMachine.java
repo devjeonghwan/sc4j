@@ -262,6 +262,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     private final @NotNull List<@NotNull ScriptFunction> functions;
     private final @NotNull List<@NotNull String> functionNames;
     private final @NotNull List<@NotNull ScriptHandles<?>> handlePools;
+    private volatile boolean concurrentHandles;
 
     private final @NotNull DeterministicRandom random;
     private final boolean ownRandom;
@@ -297,9 +298,10 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.executor = Executors.newSingleThreadExecutor(this::createThread);
         this.thread   = null;
 
-        this.functions     = new ArrayList<>();
-        this.functionNames = new ArrayList<>();
-        this.handlePools   = new ArrayList<>();
+        this.functions         = new ArrayList<>();
+        this.functionNames     = new ArrayList<>();
+        this.handlePools       = new ArrayList<>();
+        this.concurrentHandles = true;
 
         DeterministicRandom givenRandom = settings.getRandom();
 
@@ -449,6 +451,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
             this.handlePools.add(handles);
 
+            this.concurrentHandles   = this.concurrentHandles && codec.canCaptureConcurrently();
             this.recoveryPointMarked = false;
 
             return handles;
@@ -624,6 +627,20 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
             return null;
         });
+    }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing runs on the machine's thread and reads only the machine's state; the codec of every handle pool must be ready
+     * ({@link ScriptHandleCodec#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return this.concurrentHandles;
     }
 
     /**

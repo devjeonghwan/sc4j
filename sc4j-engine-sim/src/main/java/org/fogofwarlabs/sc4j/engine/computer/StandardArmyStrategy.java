@@ -119,6 +119,19 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only this part's own state.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state: the size of the next attack wave.
      *
      * @param writer the writer of the snapshot

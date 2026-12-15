@@ -556,6 +556,29 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * The timers, the regions and every running trigger must be ready ({@link SnapshotContributor#isConcurrentCaptureReady}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        if (!SnapshotContributor.isConcurrentCaptureReady(this.timers) || !SnapshotContributor.isConcurrentCaptureReady(this.regions)) {
+            return false;
+        }
+
+        for (RunningTrigger trigger : this.running) {
+            if (!SnapshotContributor.isConcurrentCaptureReady(trigger)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state: the timers and regions that are snapshot contributors, the number of running triggers and the
      * running triggers that are snapshot contributors in run order.
      *

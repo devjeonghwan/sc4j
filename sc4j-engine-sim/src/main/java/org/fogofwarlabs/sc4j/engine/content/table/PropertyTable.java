@@ -419,6 +419,25 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Every column must be ready ({@link Column#canCaptureConcurrently()}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (Column column : this.columns) {
+            if (!column.canCaptureConcurrently()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state: the row count, the column count, then every column whole.
      *
      * @param writer the writer of the snapshot

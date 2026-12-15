@@ -158,7 +158,7 @@ final class StateSnapshotReaderTest {
         Assertions.assertEquals(ITEM_COUNT, reader.readInt());
         Assertions.assertTrue(reader.readBoolean());
         Assertions.assertTrue(reader.isFinished());
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> writer.setReservedInt(writer.getLength() - 1, ITEM_COUNT));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> writer.setReservedInt(writer.getLength() - 1, ITEM_COUNT), "no reserved value");
     }
 
     @Test

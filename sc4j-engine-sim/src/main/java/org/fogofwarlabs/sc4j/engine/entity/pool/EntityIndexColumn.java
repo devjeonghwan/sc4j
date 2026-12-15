@@ -46,6 +46,18 @@ public final class EntityIndexColumn extends IntColumn implements EntityLinkColu
     }
 
     /**
+     * Tests whether this column writes its values concurrently with other parts of its game: its {@link #writeSnapshot} reads only the column's
+     * own values.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return true;
+    }
+
+
+    /**
      * @return the column name and the target kind, for diagnostics
      */
     @Override

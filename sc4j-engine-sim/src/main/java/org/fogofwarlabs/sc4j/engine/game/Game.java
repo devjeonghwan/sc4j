@@ -1413,7 +1413,8 @@ public final class Game implements SnapshotSubject {
     /**
      * Reads this part of the simulation state back, replacing the current values.
      * <p>
-     * Reads the parts of the game in the order of {@link #writeSnapshot}. The local state stays as it is until {@link #rebuildLocalState()}.
+     * Reads the parts of the game in the order of {@link #writeSnapshot}, each as one part ({@link StateSnapshotReader#readPart}). The local
+     * state stays as it is until {@link #rebuildLocalState()}.
      *
      * @param reader the reader of the snapshot
      * @throws IOException           if the snapshot ends early or its values do not fit this game
@@ -1423,27 +1424,27 @@ public final class Game implements SnapshotSubject {
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.checkSnapshot();
 
-        this.clock.readSnapshot(reader);
-        this.random.readSnapshot(reader);
-        this.content.readSnapshot(reader);
-        this.relations.readSnapshot(reader);
-        this.outcome.readSnapshot(reader);
+        reader.readPart(this.clock);
+        reader.readPart(this.random);
+        reader.readPart(this.content);
+        reader.readPart(this.relations);
+        reader.readPart(this.outcome);
 
         GameTerrain gameTerrain = this.terrain;
 
         if (reader.readPresence(gameTerrain, "terrain")) {
-            gameTerrain.readSnapshot(reader);
+            reader.readPart(gameTerrain);
         }
 
         for (int index = 0; index < this.allocators.length; index++) {
             if (!this.localPools[index]) {
-                this.allocators[index].readSnapshot(reader);
+                reader.readPart(this.allocators[index]);
             }
         }
 
         for (int index = 0; index < this.systems.getCount(); index++) {
             if (this.systems.get(index) instanceof SnapshotContributor contributor) {
-                contributor.readSnapshot(reader);
+                reader.readPart(contributor);
             }
         }
     }

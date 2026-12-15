@@ -20,4 +20,17 @@ public class Projectile extends PositionedEntity {
     public Projectile(int index) {
         super(index);
     }
+
+    /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Writing reads only the fields of this entity. A subclass writes fields of its own and answers for them.
+     *
+     * @return {@code true} for this class, {@code false} for a subclass unless it answers for its own fields
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        return this.getClass() == Projectile.class;
+    }
 }

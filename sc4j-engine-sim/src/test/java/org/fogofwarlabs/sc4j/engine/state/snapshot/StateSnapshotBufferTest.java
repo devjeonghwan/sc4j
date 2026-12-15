@@ -1,8 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -10,11 +13,13 @@ import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepGameScenario;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +31,7 @@ import java.util.List;
 
 /**
  * Tests captures and checked, unchecked and shared-only restores of a state snapshot buffer, the copy of unchanged parts from a reference
- * capture and the constant arrays a capture keeps by reference.
+ * capture, the constant arrays a capture keeps by reference, and the parts a capture writes apart from its frame.
  */
 final class StateSnapshotBufferTest {
     private static final int CAPTURED_COUNT = 3;
@@ -44,10 +49,22 @@ final class StateSnapshotBufferTest {
     private static final int ARCHIVE_SIZE = 4096;
     private static final int ARCHIVE_MARK = 19;
 
+    private static final int SKIRMISH_TICKS = 48;
+    private static final int NESTED_MARK = 23;
+    private static final int PART_VALUES = 3;
+
     private static final @NotNull SystemKey<CounterSystem> KEY = SystemKey.of("counter", CounterSystem.class);
     private static final @NotNull SystemKey<InterfaceSystem> INTERFACE_KEY = SystemKey.of("interface", InterfaceSystem.class);
     private static final @NotNull SystemKey<TableSystem> TABLE_KEY = SystemKey.of("table", TableSystem.class);
     private static final @NotNull SystemKey<ArchiveSystem> ARCHIVE_KEY = SystemKey.of("archive", ArchiveSystem.class);
+    private static final @NotNull SystemKey<NestingSystem> NESTING_KEY = SystemKey.of("nesting", NestingSystem.class);
+    private static final @NotNull SystemKey<FailingSystem> LOW_KEY = SystemKey.of("low", FailingSystem.class);
+    private static final @NotNull SystemKey<FailingSystem> HIGH_KEY = SystemKey.of("high", FailingSystem.class);
+    private static final @NotNull SystemKey<ForeignPositionSystem> FOREIGN_KEY = SystemKey.of("foreign", ForeignPositionSystem.class);
+    private static final @NotNull SystemKey<ValuesSystem> VALUES_KEY = SystemKey.of("values", ValuesSystem.class);
+    private static final @NotNull SystemKey<SharedValueSystem> BEFORE_KEY = SystemKey.of("before", SharedValueSystem.class);
+    private static final @NotNull SystemKey<RefreshingSystem> REFRESHING_KEY = SystemKey.of("refreshing", RefreshingSystem.class);
+    private static final @NotNull SystemKey<SharedValueSystem> AFTER_KEY = SystemKey.of("after", SharedValueSystem.class);
 
     private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.MACHINE);
     private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.LOCAL);
@@ -200,6 +217,317 @@ final class StateSnapshotBufferTest {
     }
 
     /**
+     * Writes a mark, a reserved count, a nested part, a constant archive and the count set into the reserved value, with a revision that does
+     * not change, and can be written concurrently.
+     */
+    private static final class NestingSystem implements GameSystem, SnapshotContributor {
+        final @NotNull ArchiveSystem nested;
+        int mark;
+        int position;
+
+        NestingSystem() {
+            this.nested   = new ArchiveSystem();
+            this.mark     = NESTED_MARK;
+            this.position = -1;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
+        public long getSnapshotRevision() {
+            return 0L;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.mark);
+
+            this.position = writer.reserveInt();
+
+            writer.writePart(this.nested);
+            writer.writeConstantBytes(this.nested.archive);
+            writer.setReservedInt(this.position, this.mark + 1);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.mark = reader.readInt();
+
+            if (reader.readInt() != this.mark + 1) {
+                throw Exceptions.newIOException("The reserved value does not follow the mark.");
+            }
+
+            reader.readPart(this.nested);
+            this.nested.archive = reader.readConstantBytes();
+        }
+    }
+
+    /**
+     * Writes one value or fails with a set failure, and counts its writes; it can be written concurrently when set so.
+     */
+    private static final class FailingSystem implements GameSystem, SnapshotContributor {
+        final boolean concurrent;
+        @Nullable RuntimeException failure;
+        int writes;
+
+        FailingSystem(boolean concurrent) {
+            this.concurrent = concurrent;
+            this.failure    = null;
+            this.writes     = 0;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public boolean canCaptureConcurrently() {
+            return this.concurrent;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            RuntimeException thrown = this.failure;
+
+            this.writes++;
+
+            if (thrown != null) {
+                throw thrown;
+            }
+
+            writer.writeInt(this.writes);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            reader.readInt();
+        }
+    }
+
+    /**
+     * Sets the value at the position that the nesting system reserved in its own part.
+     */
+    private static final class ForeignPositionSystem implements GameSystem, SnapshotContributor {
+        @Nullable NestingSystem owner;
+
+        @Override
+        public void attach(@NotNull Game game) {
+            this.owner = game.getSystem(NESTING_KEY);
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            NestingSystem nesting = this.owner;
+
+            writer.writeInt(0);
+
+            if (nesting != null) {
+                writer.setReservedInt(nesting.position, 1);
+            }
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            reader.readInt();
+        }
+    }
+
+    /**
+     * Writes a number of values and reads a number of values, which a test may set apart.
+     */
+    private static final class ValuesSystem implements GameSystem, SnapshotContributor {
+        int read;
+
+        ValuesSystem() {
+            this.read = PART_VALUES;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            for (int index = 0; index < PART_VALUES; index++) {
+                writer.writeInt(index);
+            }
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            for (int index = 0; index < this.read; index++) {
+                reader.readInt();
+            }
+        }
+    }
+
+    /**
+     * Keeps a value that it writes, and can be written concurrently.
+     */
+    private static final class SharedValueSystem implements GameSystem, SnapshotContributor {
+        int value;
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.value);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.value = reader.readInt();
+        }
+    }
+
+    /**
+     * Raises the values of the shared value systems before and after it whenever it writes its state, so it is written alone.
+     */
+    private static final class RefreshingSystem implements GameSystem, SnapshotContributor {
+        @Nullable SharedValueSystem before;
+        @Nullable SharedValueSystem after;
+
+        @Override
+        public void attach(@NotNull Game game) {
+            this.before = game.getSystem(BEFORE_KEY);
+            this.after  = game.getSystem(AFTER_KEY);
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            SharedValueSystem beforeSystem = this.before;
+            SharedValueSystem afterSystem = this.after;
+
+            writer.writeInt(0);
+
+            if (beforeSystem != null && afterSystem != null) {
+                beforeSystem.value++;
+                afterSystem.value++;
+            }
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            reader.readInt();
+        }
+    }
+
+    /**
+     * Writes two parts with a frame value between them and reads them back in a set order.
+     */
+    private static final class OrderedSubject implements SnapshotSubject {
+        final @NotNull ValuesSystem first;
+        final @NotNull ValuesSystem second;
+        final @NotNull ContentRegistry types;
+        @NotNull ReadOrder order;
+
+        OrderedSubject() {
+            this.first  = new ValuesSystem();
+            this.second = new ValuesSystem();
+            this.types  = new ContentRegistry();
+            this.order  = ReadOrder.WRITTEN;
+        }
+
+        @Override
+        public int getTick() {
+            return 0;
+        }
+
+        @Override
+        public @NotNull TypeResolver getTypes() {
+            return this.types;
+        }
+
+        @Override
+        public int getPlayerCount() {
+            return 0;
+        }
+
+        @Override
+        public @NotNull Player getPlayer(int index) {
+            throw Exceptions.newIndexOutOfBoundsException("The subject has no player {0}.", index);
+        }
+
+        @Override
+        public long computeStateHash() {
+            return 0L;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writePart(this.first);
+            writer.writeBoolean(true);
+            writer.writePart(this.second);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            switch (this.order) {
+                case WRITTEN -> {
+                    reader.readPart(this.first);
+                    reader.readBoolean();
+                    reader.readPart(this.second);
+                }
+                case SWAPPED -> {
+                    reader.readPart(this.second);
+                    reader.readBoolean();
+                    reader.readPart(this.first);
+                }
+                case FRAME_LATE -> {
+                    reader.readPart(this.first);
+                    reader.readPart(this.second);
+                    reader.readBoolean();
+                }
+            }
+        }
+    }
+
+    /**
+     * The order in which an ordered subject reads its parts and its frame value.
+     */
+    private enum ReadOrder {
+        WRITTEN,
+        SWAPPED,
+        FRAME_LATE
+    }
+
+    /**
+     * Collects the parts that a capture lists to its listener, in the order and on the thread of the calls.
+     */
+    private static final class ListedParts implements SnapshotPartListener {
+        final @NotNull List<@NotNull Integer> indices;
+        final @NotNull List<@NotNull Thread> threads;
+        long nanos;
+
+        ListedParts() {
+            this.indices = new ArrayList<>();
+            this.threads = new ArrayList<>();
+            this.nanos   = 0L;
+        }
+
+        @Override
+        public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, long nanos, boolean copied) {
+            this.indices.add(index);
+            this.threads.add(Thread.currentThread());
+            this.nanos += nanos;
+        }
+    }
+
+    /**
      * Collects the parts that a capture copies from its reference capture.
      */
     private static final class CopiedParts implements SnapshotPartListener {
@@ -210,11 +538,7 @@ final class StateSnapshotBufferTest {
         }
 
         @Override
-        public void onPartStarted(int index, @NotNull SnapshotContributor part) {
-        }
-
-        @Override
-        public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, boolean copied) {
+        public void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, long nanos, boolean copied) {
             if (copied) {
                 this.copied.add(part);
             }
@@ -245,14 +569,33 @@ final class StateSnapshotBufferTest {
         return Game.create(definition, setup);
     }
 
+    private static @NotNull Game createSystemGame(@NotNull GameDefinition.Builder builder) {
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .build();
+
+        return Game.create(builder.build(), setup);
+    }
+
     private static byte @NotNull [] toWireBytes(@NotNull StateSnapshotBuffer buffer) throws IOException {
+        return toWireBytes(buffer.toSnapshot());
+    }
+
+    private static byte @NotNull [] toWireBytes(@NotNull StateSnapshot snapshot) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 
         try (DataOutputStream output = new DataOutputStream(bytes)) {
-            buffer.toSnapshot().write(output);
+            snapshot.write(output);
         }
 
         return bytes.toByteArray();
+    }
+
+    private static @NotNull Game createRefreshingGame() {
+        return createSystemGame(new GameDefinition.Builder()
+                                        .useSystem(BEFORE_KEY, context -> new SharedValueSystem())
+                                        .useSystem(REFRESHING_KEY, context -> new RefreshingSystem())
+                                        .useSystem(AFTER_KEY, context -> new SharedValueSystem()));
     }
 
     private static @NotNull Game createSkirmishGame() throws IOException {
@@ -546,5 +889,171 @@ final class StateSnapshotBufferTest {
         second.restore(game, true);
 
         Assertions.assertSame(captured, archive.archive, "the copy reads the kept array after its reference was captured again");
+    }
+
+    @Test
+    void capture_holds_the_values_of_a_single_writer_and_restores_the_state_into_another_game() throws IOException {
+        LockstepGameScenario scenario = new LockstepGameScenario();
+        GameSetup setup = scenario.createSetup(LockstepGameScenario.SEED);
+        Game game = scenario.createGame(setup);
+        Simulation simulation = new Simulation(game);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        for (int tick = 0; tick < SKIRMISH_TICKS; tick++) {
+            simulation.tick();
+        }
+
+        buffer.capture(game, true);
+
+        byte[] contiguous = toWireBytes(StateSnapshot.capture(game));
+        Game restored = scenario.createGame(setup);
+
+        Assertions.assertArrayEquals(contiguous, toWireBytes(buffer), "the frame and the parts in order hold the values of one writer");
+
+        buffer.restore(restored, true);
+
+        Assertions.assertEquals(game.computeStateHash(), restored.computeStateHash());
+        Assertions.assertArrayEquals(contiguous, toWireBytes(StateSnapshot.capture(restored)), "the restored game holds the captured state");
+
+        buffer.capture(restored, true, buffer, null);
+
+        Assertions.assertArrayEquals(contiguous, toWireBytes(buffer), "a capture again of the restored game holds the same values");
+    }
+
+    @Test
+    void capture_writes_nested_parts_reserved_values_and_constant_arrays_as_a_single_writer() throws IOException {
+        Game game = createSystemGame(new GameDefinition.Builder()
+                                             .useSystem(KEY, context -> new CounterSystem())
+                                             .useSystem(NESTING_KEY, context -> new NestingSystem()));
+        NestingSystem nesting = game.getSystem(NESTING_KEY);
+        ListedParts listener = new ListedParts();
+        StateSnapshotBuffer first = new StateSnapshotBuffer();
+        StateSnapshotBuffer second = new StateSnapshotBuffer();
+
+        first.capture(game, true, null, listener);
+
+        byte[] contiguous = toWireBytes(StateSnapshot.capture(game));
+
+        Assertions.assertArrayEquals(contiguous, toWireBytes(first));
+        Assertions.assertEquals(listener.indices.size(), listener.threads.size());
+
+        for (int index = 0; index < listener.indices.size(); index++) {
+            Assertions.assertEquals(index, listener.indices.get(index), "the listener hears the parts in part order");
+            Assertions.assertSame(Thread.currentThread(), listener.threads.get(index), "the listener runs on the capturing thread");
+        }
+
+        Assertions.assertTrue(listener.nanos >= 0L);
+
+        second.capture(game, true, first, null);
+
+        Assertions.assertArrayEquals(contiguous, toWireBytes(second), "a copied part holds the values it writes");
+
+        nesting.mark = 0;
+        nesting.nested.archive = new byte[0];
+        second.restore(game, true);
+
+        Assertions.assertEquals(NESTED_MARK, nesting.mark);
+        Assertions.assertEquals(ARCHIVE_SIZE, nesting.nested.archive.length, "the nested part and the constant array are read back");
+    }
+
+    @Test
+    void capture_throws_the_failure_of_the_lowest_part_index() {
+        Game game = createSystemGame(new GameDefinition.Builder()
+                                             .useSystem(LOW_KEY, context -> new FailingSystem(true))
+                                             .useSystem(HIGH_KEY, context -> new FailingSystem(false)));
+        FailingSystem low = game.getSystem(LOW_KEY);
+        FailingSystem high = game.getSystem(HIGH_KEY);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        buffer.capture(game, true);
+
+        Assertions.assertTrue(buffer.isCaptured());
+
+        low.failure  = new IllegalStateException("low");
+        high.failure = new IllegalStateException("high");
+
+        IllegalStateException thrown = Assertions.assertThrows(IllegalStateException.class, () -> buffer.capture(game, true));
+
+        Assertions.assertSame(low.failure, thrown, "the lower part fails first, though the part written alone fails too");
+        Assertions.assertEquals(2, high.writes);
+        Assertions.assertFalse(buffer.isCaptured(), "a failed capture leaves no capture");
+        Assertions.assertEquals(0, buffer.getSize());
+
+        low.failure = null;
+
+        Assertions.assertSame(high.failure, Assertions.assertThrows(IllegalStateException.class, () -> buffer.capture(game, true)));
+
+        high.failure = null;
+        buffer.capture(game, true);
+
+        Assertions.assertTrue(buffer.isCaptured());
+    }
+
+    @Test
+    void capture_writes_a_part_written_alone_after_the_parts_before_it_and_before_the_parts_after_it() throws IOException {
+        Game buffered = createRefreshingGame();
+        Game contiguous = createRefreshingGame();
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        buffer.capture(buffered, true);
+
+        byte[] expected = toWireBytes(StateSnapshot.capture(contiguous));
+
+        Assertions.assertArrayEquals(expected, toWireBytes(buffer), "the part before it holds its old value, the part after it the raised one");
+        Assertions.assertEquals(1, buffered.getSystem(BEFORE_KEY).value);
+        Assertions.assertEquals(1, buffered.getSystem(AFTER_KEY).value);
+
+        buffer.restore(contiguous, false);
+
+        Assertions.assertEquals(0, contiguous.getSystem(BEFORE_KEY).value);
+        Assertions.assertEquals(1, contiguous.getSystem(AFTER_KEY).value);
+    }
+
+    @Test
+    void set_reserved_int_should_reject_a_position_of_another_part() {
+        Game game = createSystemGame(new GameDefinition.Builder()
+                                             .useSystem(NESTING_KEY, context -> new NestingSystem())
+                                             .useSystem(FOREIGN_KEY, context -> new ForeignPositionSystem()));
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> StateSnapshot.capture(game), "a single writer rejects it");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new StateSnapshotBuffer().capture(game, true), "a buffer rejects it");
+    }
+
+    @Test
+    void restore_should_reject_a_part_that_does_not_read_exactly_its_values() throws IOException {
+        Game game = createSystemGame(new GameDefinition.Builder()
+                                             .useSystem(VALUES_KEY, context -> new ValuesSystem())
+                                             .useSystem(KEY, context -> new CounterSystem()));
+        ValuesSystem values = game.getSystem(VALUES_KEY);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        buffer.capture(game, true);
+        buffer.restore(game, true);
+
+        values.read = PART_VALUES - 1;
+
+        Assertions.assertThrows(IOException.class, () -> buffer.restore(game, false), "a part that leaves values unread");
+
+        values.read = PART_VALUES + 1;
+
+        Assertions.assertThrows(IOException.class, () -> buffer.restore(game, false), "a part that reads past its values");
+    }
+
+    @Test
+    void restore_should_reject_parts_read_in_another_order_or_at_another_place() throws IOException {
+        OrderedSubject subject = new OrderedSubject();
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        buffer.capture(subject, false);
+        buffer.restore(subject, false);
+        StateSnapshot.capture(subject).restore(subject);
+
+        subject.order = ReadOrder.SWAPPED;
+
+        Assertions.assertThrows(IOException.class, () -> buffer.restore(subject, false), "the parts are read in another order");
+
+        subject.order = ReadOrder.FRAME_LATE;
+
+        Assertions.assertThrows(IOException.class, () -> buffer.restore(subject, false), "a part is read at another place of the frame");
     }
 }

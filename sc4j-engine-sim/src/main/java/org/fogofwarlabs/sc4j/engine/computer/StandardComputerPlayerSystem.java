@@ -192,6 +192,25 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
+     * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}. A part made of other
+     * contributors answers for them too.
+     * <p>
+     * Every controller must be ready ({@link SnapshotContributor#isConcurrentCaptureReady}).
+     *
+     * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
+     */
+    @Override
+    public boolean canCaptureConcurrently() {
+        for (ComputerController controller : this.controllers) {
+            if (!SnapshotContributor.isConcurrentCaptureReady(controller)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Writes this part of the simulation state: the number of controllers, then every controller that is a {@link SnapshotContributor}, in the
      * order they run.
      *

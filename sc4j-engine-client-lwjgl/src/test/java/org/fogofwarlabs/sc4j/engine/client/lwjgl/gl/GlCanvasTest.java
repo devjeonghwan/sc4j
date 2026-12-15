@@ -118,7 +118,7 @@ final class GlCanvasTest {
     }
 
     @Test
-    void begin_with_a_clip_over_the_window_should_return_a_lifted_clip_to_it() {
+    void begin_with_a_window_clip_should_keep_every_clip_of_the_drawing_inside_it() {
         HiddenWindowScenario.run((window, device) -> {
             try (DeviceCanvas canvas = device.createCanvas()) {
                 int size = HiddenWindowScenario.SIZE;

@@ -48,7 +48,7 @@ import java.util.concurrent.TimeUnit;
  * work at or below the recovery share ({@link #setRecoveryPercent}) and the frame within the limit, it switches back. A choice compares only
  * once the costs are warm: at least the warm-up captures and simulated ticks ({@link #setWarmUp}) were measured since the game started or the
  * mode last changed. The costs are running averages ({@link TimelineCosts#AVERAGE_WEIGHT}), so the measurements before the warm-up weigh little
- * in them. Each change of the mode is logged with the measured costs.
+ * in them. Each change of the mode is logged with the work and the frame against their limits.
  * <p>
  * A policy keeps the state of one game; each session needs its own instance.
  */
@@ -515,27 +515,17 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
             return;
         }
 
-        int evaluations = this.evaluationCount;
-        String captureSource = captureMeasured ? "measured" : "per interval";
-        String restoreSource = restoreMeasured ? "measured" : "estimated";
-
         this.overBudget            = !this.overBudget;
         this.evaluationCount       = 0;
         this.changeCaptureCount    = captureCount;
         this.changeSimulationCount = simulationCount;
 
         if (this.overBudget) {
-            LOGGER.info("ROLLBACK: rollback work of {0} ns per tick (captures {1} ns {2}, {3} restores in {4} ticks) against the budget of {5} ns " +
-                        "and rollback frame of {6} ns against the frame limit of {7} ns over for {8} evaluations at tick {9}, delay mode; " +
-                        "snapshot interval {10}, capture {11} ns, restore {12} ns ({13}), simulation {14} ns.",
-                        work, captureWork, captureSource, this.rateRestores, this.rateTicks, budget, frame, frameLimit, evaluations, tick,
-                        interval, capture, restore, restoreSource, simulation);
+            LOGGER.info("ROLLBACK: over budget at tick {0}: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work, budget, frame,
+                        frameLimit);
         } else {
-            LOGGER.info("ROLLBACK: rollback work of {0} ns per tick (captures {1} ns {2}, {3} restores in {4} ticks) within {5} ns and rollback " +
-                        "frame of {6} ns within the frame limit of {7} ns for {8} evaluations at tick {9}, rollback mode; snapshot interval " +
-                        "{10}, capture {11} ns, restore {12} ns ({13}), simulation {14} ns.",
-                        work, captureWork, captureSource, this.rateRestores, this.rateTicks, recovery, frame, frameLimit, evaluations, tick,
-                        interval, capture, restore, restoreSource, simulation);
+            LOGGER.info("ROLLBACK: within budget at tick {0}: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work, recovery, frame,
+                        frameLimit);
         }
     }
 

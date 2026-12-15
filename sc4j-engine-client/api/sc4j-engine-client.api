@@ -706,6 +706,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandReg
   public void register(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands {
+  public org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands(org.fogofwarlabs.sc4j.engine.profile.Profile);
+  public void register(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext {
   public java.lang.String getName();
   public java.lang.String toString();
@@ -1036,6 +1041,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.ClientHost extends jav
   public abstract void pollEvents();
   public abstract void waitEvents(double);
   public default void run(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, org.fogofwarlabs.sc4j.engine.client.host.HostApplication) throws java.io.IOException;
+  public static final java.lang.String EVENTS_SECTION = "events";
+  public static final java.lang.String PACE_SECTION = "pace";
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.DisplayMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.DisplayMode> {
@@ -1064,24 +1071,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.FrameResult extends 
   public static org.fogofwarlabs.sc4j.engine.client.host.FrameResult[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.host.FrameTiming implements java.lang.AutoCloseable {
-  public static final int GPU_FRAMES = 4;
-  public static final int GPU_MARKS = 32;
-  public static final java.lang.String ENVIRONMENT_VARIABLE = "SC4J_FRAME_TIMING";
-  public static final java.lang.String PROPERTY = "sc4j.frameTiming";
-  public static java.nio.file.Path findConfiguredFile();
-  public static org.fogofwarlabs.sc4j.engine.client.host.FrameTiming open(java.nio.file.Path, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice) throws java.io.IOException;
-  public void addSimulationTick();
-  public void addSound(long);
-  public void beginFrame();
-  public void close();
-  public void endFrame(int);
-  public void mark(int);
-}
-
 public interface org.fogofwarlabs.sc4j.engine.client.host.HostApplication {
   public abstract int getFrameRateLimit();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame() throws java.io.IOException;
+  public default org.fogofwarlabs.sc4j.engine.profile.Profile getProfile();
   public default void beginFrame();
 }
 

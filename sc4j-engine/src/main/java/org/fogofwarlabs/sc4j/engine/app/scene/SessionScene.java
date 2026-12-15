@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.profile.*;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
@@ -33,6 +35,11 @@ import java.util.List;
  * ({@link ClientLook#createWorld}) with the console of messages and typed lines and a status line at the top right in the HUD's message display
  * ({@link MessagePanel}), the screen's and the session's slash commands ({@link SessionCommands}), the elapsed time of each update and the game menu
  * (Escape or F10) with resume and leave. A line starting with {@code /} runs a command, any other line shows as a message.
+ * <p>
+ * The scene measures the session in the client's profile ({@link SceneClient#getProfile()}) through a {@link SessionProfile}: the first screen
+ * starts a session of the profile, the pacer's ticks run through a {@link PacerProfile} under the update section, a network session adds a
+ * {@link SessionProfileSource} and a rollback session a {@link TimelineProfileSource}, and {@code /perf} shows the last report
+ * ({@link ProfileCommands}). Leaving or closing the scene ends the profile's session.
  */
 public abstract class SessionScene implements ClientScene {
     /**
@@ -56,6 +63,8 @@ public abstract class SessionScene implements ClientScene {
     private @Nullable Console console;
     private @Nullable UiLayer menu;
 
+    private @Nullable SessionProfile sessionProfile;
+
     private long lastTime;
     private boolean centered;
     private boolean left;
@@ -72,6 +81,8 @@ public abstract class SessionScene implements ClientScene {
         this.world   = null;
         this.console = null;
         this.menu    = null;
+
+        this.sessionProfile = null;
 
         this.lastTime = -1;
         this.centered = false;
@@ -140,7 +151,40 @@ public abstract class SessionScene implements ClientScene {
 
         shown.registerCommands(commands);
         new SessionCommands(pacer, pause, this::leave).register(commands);
+        new ProfileCommands(client.getProfile()).register(commands);
         this.registerCommands(commands);
+
+        this.startProfile(session, pacer);
+    }
+
+    /**
+     * Measures a session in the client's profile: the pacer's ticks under the update section, the network session's state and a rollback
+     * session's timeline costs ({@link SessionProfile}). Starts a session of the profile unless one runs, so a replaced screen goes on in the
+     * same session.
+     */
+    private void startProfile(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+        SessionProfile measured = this.sessionProfile;
+
+        if (measured == null) {
+            SceneClient client = this.standard.getClient();
+
+            measured = new SessionProfile(client.getProfile(), client.getUpdateSection());
+
+            this.sessionProfile = measured;
+        }
+
+        measured.start(session, pacer);
+    }
+
+    /**
+     * Ends the profile's session with the report of the whole session, then stops measuring the session.
+     */
+    private void endProfile() {
+        SessionProfile measured = this.sessionProfile;
+
+        if (measured != null) {
+            measured.end();
+        }
     }
 
     /**
@@ -370,6 +414,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
+            this.endProfile();
             this.onLeft();
             this.standard.showMenu();
         }
@@ -384,6 +429,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
+            this.endProfile();
             this.onLeft();
         }
     }
@@ -400,10 +446,11 @@ public abstract class SessionScene implements ClientScene {
      * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
      * failed to open.
      * <p>
-     * Releases the screen, the world and the game menu.
+     * Ends the profile's session, then releases the screen, the world and the game menu.
      */
     @Override
     public void close() {
+        this.endProfile();
         this.closeMenu();
         this.closeScreen();
     }

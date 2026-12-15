@@ -41,6 +41,18 @@ public final class TimelineCostsScenario {
     }
 
     /**
+     * Counts captures of kept snapshots before runs of new ticks in costs.
+     *
+     * @param costs the costs
+     * @param count the number of captures
+     */
+    public static void addNewTickCaptures(@NotNull TimelineCosts costs, int count) {
+        for (int index = 0; index < count; index++) {
+            costs.addNewTickCapture();
+        }
+    }
+
+    /**
      * Adds measured restore times to costs.
      *
      * @param costs        the costs

@@ -15,10 +15,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumSet;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Tests the delay and mode choices of {@link AdaptiveDelayPolicy} for tick rates, snapshot intervals, targets, the warm-up of the costs, the
- * budget with the rollback rate, the frame limit, the recovery share and the restore estimate.
+ * budget with the rollback and capture rates, the frame limit, the recovery share and the restore estimate.
  */
 final class AdaptiveDelayPolicyTest {
     private static final @NotNull TickRate NOMINAL_RATE = TickRate.ofMilliseconds(50);
@@ -92,6 +93,28 @@ final class AdaptiveDelayPolicyTest {
     private static final int LIGHT_GAME_EVALUATIONS = 10;
 
     /**
+     * A round trip within one tick.
+     */
+    private static final long LOCAL_ROUND_TRIP_MILLIS = 4;
+    /**
+     * The costs of a slow game at ticks of 20 ms: a simulation of 10.3 ms and a capture of 3.8 ms, a rollback frame of 17.9 ms with a snapshot
+     * before every tick and of 28.2 ms every second tick.
+     */
+    private static final @NotNull TickRate SLOW_GAME_RATE = TickRate.ofMilliseconds(20);
+    private static final long SLOW_GAME_CAPTURE_NANOS = 3_786_435L;
+    private static final long SLOW_GAME_SIMULATION_NANOS = 10_327_699L;
+    private static final int SLOW_GAME_INTERVAL = 2;
+    /**
+     * The costs of a game with a large state at ticks of 12 ms: a simulation of 4.1 ms and a capture of 9.5 ms. A capture before every tick
+     * takes 9.5 ms per tick against the budget of 6 ms, a capture before 36 of the 166 ticks of a span, 22 %, 2.1 ms.
+     */
+    private static final @NotNull TickRate LARGE_GAME_RATE = TickRate.ofMicroseconds(12_000);
+    private static final long LARGE_GAME_CAPTURE_NANOS = 9_450_335L;
+    private static final long LARGE_GAME_SIMULATION_NANOS = 4_145_353L;
+    private static final int LARGE_GAME_SPAN_CAPTURES = 36;
+    private static final int WIDE_FRAME_PERCENT = 1000;
+
+    /**
      * Writes and reads nothing; a part of the measured captures.
      */
     private static final class EmptyPart implements SnapshotContributor {
@@ -136,12 +159,28 @@ final class AdaptiveDelayPolicyTest {
     }
 
     /**
-     * Adds the measurements of a span between two evaluations: the captures of the nominal time, the simulation time and a number of restores of
-     * the nominal time.
+     * Adds the measurements of a span between two evaluations: the captures of the nominal time with a capture before every new tick, the
+     * simulation time and a number of restores of the nominal time.
      */
     private static void addSpan(@NotNull TimelineCosts costs, long simulationNanos, int restores) {
         TimelineCostsScenario.addMeasurements(costs, CAPTURE_NANOS, simulationNanos, PHASE_MEASUREMENTS);
+        TimelineCostsScenario.addNewTickCaptures(costs, EVALUATION_TICK);
         TimelineCostsScenario.addRestores(costs, RESTORE_NANOS, restores);
+    }
+
+    /**
+     * Adds the measurements of a span between two evaluations to costs, then chooses at the span's end with a round trip within one tick.
+     */
+    private static @NotNull DelayChoice evaluateSpan(@NotNull AdaptiveDelayPolicy policy, @NotNull DelayContext context, @NotNull DelayChoice current,
+                                                     int evaluation, long captureNanos, long simulationNanos, int newTickCaptures) {
+        TickRate tickRate = context.getTickRate();
+        int evaluationTicks = (int) tickRate.toTicks(TimeUnit.MILLISECONDS.toMicros(AdaptiveDelayPolicy.EVALUATION_MILLIS));
+
+        TimelineCostsScenario.addMeasurements(context.getCosts(), captureNanos, simulationNanos, PHASE_MEASUREMENTS);
+        TimelineCostsScenario.addNewTickCaptures(context.getCosts(), newTickCaptures);
+        context.update(evaluationTicks * evaluation, tickRate, LOCAL_ROUND_TRIP_MILLIS, current);
+
+        return policy.choose(context);
     }
 
     private static @NotNull SessionRules createRollbackRules() {
@@ -474,5 +513,126 @@ final class AdaptiveDelayPolicyTest {
 
         Assertions.assertSame(InputMode.DELAY, estimatedChoice.getMode());
         Assertions.assertSame(InputMode.ROLLBACK, measuredChoice.getMode());
+    }
+
+    @Test
+    void the_interval_of_the_chooser_keeps_or_returns_to_rollback_mode_where_the_previous_interval_does_not_fit() {
+        AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
+        AdaptiveSnapshotInterval chooser = new AdaptiveSnapshotInterval();
+        SessionRules rules = createRollbackRules();
+        Timeline timeline = new Timeline(createGame(), SLOW_GAME_INTERVAL);
+        TimelineCosts costs = TimelineCostsScenario.createCosts(timeline, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS);
+        DelayChoice choice = policy.chooseInitial(rules);
+        DelayContext context = new DelayContext(rules, costs, SLOW_GAME_RATE, choice);
+        int evaluation = 1;
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            choice = evaluateSpan(policy, context, choice, evaluation++, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS, 0);
+        }
+
+        Assertions.assertSame(InputMode.DELAY, choice.getMode(), "the rollback frame of 28.2 ms is over the frame limit of 20 ms");
+
+        int chosen = chooser.chooseInterval(SLOW_GAME_INTERVAL, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS, SLOW_GAME_CAPTURE_NANOS, 0,
+                                            SLOW_GAME_RATE.toNanoseconds(1L));
+
+        Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, chosen, "the chooser counted no capture of the confirmed ticks");
+
+        timeline.setSnapshotInterval(chosen);
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_RECOVERY_EVALUATIONS; index++) {
+            choice = evaluateSpan(policy, context, choice, evaluation++, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS, 0);
+        }
+
+        Assertions.assertSame(InputMode.ROLLBACK, choice.getMode(), "a capture before every tick of 3.8 ms within the recovery share of 6 ms");
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS * 2; index++) {
+            choice = evaluateSpan(policy, context, choice, evaluation++, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS, 0);
+
+            Assertions.assertSame(InputMode.ROLLBACK, choice.getMode(), "the rollback frame of 17.9 ms fits");
+        }
+    }
+
+    @Test
+    void the_work_counts_the_captures_per_tick_of_the_span_in_rollback_mode() {
+        AdaptiveDelayPolicy confirmedPolicy = new AdaptiveDelayPolicy();
+        AdaptiveDelayPolicy predictedPolicy = new AdaptiveDelayPolicy();
+        AdaptiveDelayPolicy shortPolicy = new AdaptiveDelayPolicy();
+        SessionRules rules = createRollbackRules();
+        TimelineCosts confirmed = createCosts();
+        TimelineCosts predicted = createCosts();
+        TimelineCosts shortCosts = createCosts();
+        DelayChoice initial = confirmedPolicy.chooseInitial(rules);
+        DelayChoice confirmedChoice = initial;
+        DelayChoice predictedChoice = initial;
+        DelayContext confirmedContext = new DelayContext(rules, confirmed, LARGE_GAME_RATE, initial);
+        DelayContext predictedContext = new DelayContext(rules, predicted, LARGE_GAME_RATE, initial);
+        DelayContext shortContext = new DelayContext(rules, shortCosts, LARGE_GAME_RATE, initial);
+        int evaluationTicks = (int) LARGE_GAME_RATE.toTicks(TimeUnit.MILLISECONDS.toMicros(AdaptiveDelayPolicy.EVALUATION_MILLIS));
+
+        for (AdaptiveDelayPolicy policy : new AdaptiveDelayPolicy[]{confirmedPolicy, predictedPolicy, shortPolicy}) {
+            policy.setFramePercent(WIDE_FRAME_PERCENT);
+        }
+
+        // The first span holds no rate: a capture before every tick.
+        for (int evaluation = 1; evaluation <= AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS * 2; evaluation++) {
+            confirmedChoice = evaluateSpan(confirmedPolicy, confirmedContext, confirmedChoice, evaluation, LARGE_GAME_CAPTURE_NANOS,
+                                           LARGE_GAME_SIMULATION_NANOS, LARGE_GAME_SPAN_CAPTURES);
+            predictedChoice = evaluateSpan(predictedPolicy, predictedContext, predictedChoice, evaluation, LARGE_GAME_CAPTURE_NANOS,
+                                           LARGE_GAME_SIMULATION_NANOS, evaluationTicks);
+
+            Assertions.assertSame(InputMode.ROLLBACK, confirmedChoice.getMode(), "a capture before 22 % of the ticks");
+        }
+
+        Assertions.assertSame(InputMode.DELAY, predictedChoice.getMode(), "a capture before every predicted tick");
+
+        // Evaluations at tick 0, without a span.
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            TimelineCostsScenario.addMeasurements(shortCosts, LARGE_GAME_CAPTURE_NANOS, LARGE_GAME_SIMULATION_NANOS, PHASE_MEASUREMENTS);
+            shortContext.update(0, LARGE_GAME_RATE, LOCAL_ROUND_TRIP_MILLIS, initial);
+            shortPolicy.choose(shortContext);
+        }
+
+        Assertions.assertTrue(shortPolicy.isOverBudget(), "without a rate a capture before every tick");
+    }
+
+    @Test
+    void the_captures_per_tick_of_a_span_with_fewer_predicted_ticks_do_not_count_for_more_predicted_ticks() {
+        AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
+        SessionRules rules = createRollbackRules();
+        TimelineCosts costs = createCosts();
+        DelayChoice choice = policy.chooseInitial(rules);
+        DelayContext context = new DelayContext(rules, costs, LARGE_GAME_RATE, choice);
+        int evaluationTicks = (int) LARGE_GAME_RATE.toTicks(TimeUnit.MILLISECONDS.toMicros(AdaptiveDelayPolicy.EVALUATION_MILLIS));
+        int evaluation = 1;
+
+        policy.setFramePercent(WIDE_FRAME_PERCENT);
+
+        // Without predicted ticks, a capture before 22 % of the ticks.
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS * 2; index++) {
+            choice = evaluateSpan(policy, context, choice, evaluation++, LARGE_GAME_CAPTURE_NANOS, LARGE_GAME_SIMULATION_NANOS,
+                                  LARGE_GAME_SPAN_CAPTURES);
+        }
+
+        Assertions.assertSame(InputMode.ROLLBACK, choice.getMode());
+
+        policy.setFramePercent(HALF_FRAME_PERCENT);
+
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
+            choice = evaluateSpan(policy, context, choice, evaluation++, LARGE_GAME_CAPTURE_NANOS, LARGE_GAME_SIMULATION_NANOS,
+                                  LARGE_GAME_SPAN_CAPTURES);
+        }
+
+        Assertions.assertSame(InputMode.DELAY, choice.getMode(), "the rollback frame over the frame limit");
+
+        policy.setFramePercent(WIDE_FRAME_PERCENT);
+
+        // A longer round trip predicts ticks, each with a capture.
+        for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_RECOVERY_EVALUATIONS * 2; index++) {
+            TimelineCostsScenario.addMeasurements(costs, LARGE_GAME_CAPTURE_NANOS, LARGE_GAME_SIMULATION_NANOS, PHASE_MEASUREMENTS);
+            context.update(evaluationTicks * evaluation++, LARGE_GAME_RATE, ROUND_TRIP_MILLIS, choice);
+            choice = policy.choose(context);
+        }
+
+        Assertions.assertSame(InputMode.DELAY, choice.getMode(), "a capture before every predicted tick");
     }
 }

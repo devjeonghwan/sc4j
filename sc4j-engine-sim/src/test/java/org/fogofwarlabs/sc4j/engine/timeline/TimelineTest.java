@@ -313,6 +313,8 @@ final class TimelineTest {
         Assertions.assertEquals((TICK_COUNT - SECOND_ORDER_TICK + BUDGET - 1) / BUDGET, calls);
         Assertions.assertEquals(TICK_COUNT - SECOND_ORDER_TICK, timeline.getResimulatedTicks());
         Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(TICK_COUNT + TICK_COUNT - SECOND_ORDER_TICK - 1, timeline.getSnapshotCaptureCount(), "the restored snapshot stays");
+        Assertions.assertEquals(TICK_COUNT, timeline.getCosts().getNewTickCaptureCount(), "the ticks run again count no new tick capture");
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
     }
 
@@ -746,6 +748,7 @@ final class TimelineTest {
         Assertions.assertEquals((TICK_COUNT - 1) / CAPTURE_SAMPLE_TICKS, costs.getCaptureCount(), "a capture after every interval of ticks");
         Assertions.assertEquals(TICK_COUNT, costs.getSimulationCount());
         Assertions.assertEquals(0, timeline.getSnapshotCount(), "the samples keep no snapshot");
+        Assertions.assertEquals(0L, costs.getNewTickCaptureCount(), "the samples count no new tick capture");
         Assertions.assertEquals(1L, costs.getCreatedBufferCount(), "the samples reuse one spare buffer");
     }
 

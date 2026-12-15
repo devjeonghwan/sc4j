@@ -12,23 +12,25 @@ import java.util.concurrent.TimeUnit;
  * Chooses the snapshot interval of a rollback session's timeline from what the timeline measured: the interval with the least expected time
  * per tick for the snapshot captures and for the ticks a rollback runs again before its dirty tick.
  * <p>
- * Every {@value #EVALUATION_MILLIS} ms of game time it adds the new ticks, the snapshot captures ({@link Timeline#getSnapshotCaptureCount()}),
- * the restores and the re-simulated ticks of the timeline since the previous evaluation to the counts since the interval last changed; the
- * counts are halved every {@value #WINDOW_EVALUATIONS} evaluations, so the recent ones weigh more. A capture takes the average capture time and
- * a tick the average simulation time ({@link TimelineCosts}). Captures happen about once per interval, and a rollback restores the nearest
- * snapshot at or before its dirty tick, so a longer interval runs about half an interval more ticks again per rollback. For an interval
- * {@code k} and the current interval {@code c}, the expected time of the counted ticks is
+ * Every {@value #EVALUATION_MILLIS} ms of game time it adds the snapshot captures ({@link Timeline#getSnapshotCaptureCount()}), the restores
+ * and the re-simulated ticks of the timeline since the previous evaluation to the counts since the interval last changed; the counts are halved
+ * every {@value #WINDOW_EVALUATIONS} evaluations, so the recent ones weigh more. A capture takes the average capture time and a tick the
+ * average simulation time ({@link TimelineCosts}). Captures happen about once per interval, and a rollback restores the nearest snapshot at or
+ * before its dirty tick, so a longer interval runs about half an interval more ticks again per rollback. For an interval {@code k} and the
+ * current interval {@code c}, the expected time of the counted spans is
  * <pre>
  * captures * c / k * capture time + (re-simulated ticks + restores * (k - c) / 2) * simulation time
  * </pre>
  * The choice is the interval with the least expected time from {@code 1} up to the maximum interval ({@link #setMaximumInterval}) whose
- * rollback frame fits in the frame share ({@link #setFramePercent}) of a tick's time. The rollback frame is that of the
- * {@link AdaptiveDelayPolicy}: a tick's run and the longest rollback, a restore and the re-simulation of the predicted ticks plus the interval
- * less one, each tick with its share of a capture. The predicted ticks are the re-simulated ticks per restore less half the current interval
- * less one, at least the ticks the timeline runs ahead of the confirmed ones. If no interval fits, the choice is the interval of the shortest
- * rollback frame. The choice replaces the current interval if its expected time is at least {@value #CHANGE_PERCENT} % less, or if the
- * current interval does not fit. Without counted ticks, or without captures and restores, the interval stays. Captures that take little time
- * against the re-simulated ticks keep the interval at {@code 1}.
+ * rollback frame fits in the frame share ({@link #setFramePercent}) of a tick's time, of equal times the one nearest the current interval. The
+ * rollback frame is that of the {@link AdaptiveDelayPolicy}: a tick's run and the longest rollback, a restore and the re-simulation of the
+ * predicted ticks plus the interval less one, each tick with its share of a capture. The predicted ticks are the re-simulated ticks per restore
+ * less half the current interval less one, at least the ticks the timeline runs ahead of the confirmed ones. If no interval fits, the choice is
+ * the interval of the shortest rollback frame among those whose tick work, a tick's run with its share of a capture, fits in a tick's time, or
+ * without such an interval the interval of the least tick work. The choice replaces the current interval if its expected time is at least
+ * {@value #CHANGE_PERCENT} % less, or if the current interval does not fit. Without counted captures and restores every expected time is
+ * {@code 0}, so a fitting interval stays and one that does not fit gives way to the nearest fitting one. Captures that take little time against
+ * the re-simulated ticks keep the interval at {@code 1}.
  * <p>
  * An instance keeps the state of one session.
  */
@@ -60,13 +62,42 @@ public final class AdaptiveSnapshotInterval {
     private static final int NOT_STARTED = -1;
 
     /**
+     * Returns the tick work with an interval: a tick's run with its share of a capture.
+     */
+    private static double computeTickWork(int interval, long captureNanos, long simulationNanos) {
+        return simulationNanos + (double) captureNanos / interval;
+    }
+
+    /**
      * Returns the rollback frame with an interval: a tick's run and a restore with the re-simulation of the predicted ticks plus the interval
      * less one, each tick with its share of a capture.
      */
     private static double computeFrame(int interval, long captureNanos, long simulationNanos, long restoreNanos, double predictedTicks) {
-        double tickWork = simulationNanos + (double) captureNanos / interval;
+        double tickWork = computeTickWork(interval, captureNanos, simulationNanos);
 
         return tickWork + restoreNanos + (predictedTicks + interval - 1) * tickWork;
+    }
+
+    /**
+     * Tests whether an interval is a better choice than another when no rollback frame fits: an interval whose tick work fits in a tick's time
+     * before one whose tick work does not, then the shorter rollback frame among those whose tick work fits, otherwise the smaller tick work.
+     */
+    private static boolean isBetterUnfitting(int interval, int other,
+                                             long captureNanos, long simulationNanos, long restoreNanos, double predictedTicks, long tickNanos) {
+        double tickWork = computeTickWork(interval, captureNanos, simulationNanos);
+        double otherTickWork = computeTickWork(other, captureNanos, simulationNanos);
+        boolean steady = tickWork <= tickNanos;
+
+        if (steady != otherTickWork <= tickNanos) {
+            return steady;
+        }
+
+        if (!steady) {
+            return tickWork < otherTickWork;
+        }
+
+        return computeFrame(interval, captureNanos, simulationNanos, restoreNanos, predictedTicks) <
+               computeFrame(other, captureNanos, simulationNanos, restoreNanos, predictedTicks);
     }
 
 
@@ -78,7 +109,6 @@ public final class AdaptiveSnapshotInterval {
     private long spanRestores;
     private long spanResimulated;
 
-    private double ticks;
     private double captures;
     private double restores;
     private double resimulated;
@@ -167,8 +197,8 @@ public final class AdaptiveSnapshotInterval {
             return current;
         }
 
-        this.count(present - this.spanPresent, timeline.getSnapshotCaptureCount() - this.spanCaptures,
-                   timeline.getRestoreCount() - this.spanRestores, timeline.getResimulatedTicks() - this.spanResimulated);
+        this.count(timeline.getSnapshotCaptureCount() - this.spanCaptures, timeline.getRestoreCount() - this.spanRestores,
+                   timeline.getResimulatedTicks() - this.spanResimulated);
         this.startSpan(timeline);
 
         TimelineCosts costs = timeline.getCosts();
@@ -192,21 +222,18 @@ public final class AdaptiveSnapshotInterval {
     /**
      * Adds the measurements of one span to the counts, halving the counts first every {@value #WINDOW_EVALUATIONS} evaluations.
      *
-     * @param newTicks    the new ticks of the span
      * @param captures    the snapshot captures of the span
      * @param restores    the restores of the span
      * @param resimulated the re-simulated ticks of the span
      */
-    void count(long newTicks, long captures, long restores, long resimulated) {
+    void count(long captures, long restores, long resimulated) {
         if (this.evaluations == WINDOW_EVALUATIONS) {
-            this.ticks /= 2.0;
             this.captures /= 2.0;
             this.restores /= 2.0;
             this.resimulated /= 2.0;
             this.evaluations = 0;
         }
 
-        this.ticks += newTicks;
         this.captures += captures;
         this.restores += restores;
         this.resimulated += resimulated;
@@ -214,7 +241,7 @@ public final class AdaptiveSnapshotInterval {
     }
 
     /**
-     * Chooses the interval from the counts.
+     * Chooses the interval from the counts and the costs.
      *
      * @param current         the current interval, at least {@code 1}
      * @param captureNanos    the average capture time
@@ -225,10 +252,6 @@ public final class AdaptiveSnapshotInterval {
      * @return the chosen interval, the current one to keep it
      */
     int chooseInterval(int current, long captureNanos, long simulationNanos, long restoreNanos, int aheadTicks, long tickNanos) {
-        if (this.ticks <= 0.0 || this.captures <= 0.0 && this.restores <= 0.0) {
-            return current;
-        }
-
         double predictedTicks = aheadTicks;
 
         if (this.restores > 0.0) {
@@ -237,24 +260,28 @@ public final class AdaptiveSnapshotInterval {
 
         double frameLimit = tickNanos * (this.framePercent / PERCENT);
         int best = 0;
-        int shortest = 1;
+        double bestTime = 0.0;
+        int unfitting = 1;
 
         for (int interval = 1; interval <= this.maximumInterval; interval++) {
-            double frame = computeFrame(interval, captureNanos, simulationNanos, restoreNanos, predictedTicks);
-
-            if (frame < computeFrame(shortest, captureNanos, simulationNanos, restoreNanos, predictedTicks)) {
-                shortest = interval;
+            if (isBetterUnfitting(interval, unfitting, captureNanos, simulationNanos, restoreNanos, predictedTicks, tickNanos)) {
+                unfitting = interval;
             }
 
-            if (frame <= frameLimit &&
-                (best == 0 || this.computeTime(interval, current, captureNanos, simulationNanos) <
-                              this.computeTime(best, current, captureNanos, simulationNanos))) {
-                best = interval;
+            if (computeFrame(interval, captureNanos, simulationNanos, restoreNanos, predictedTicks) > frameLimit) {
+                continue;
+            }
+
+            double time = this.computeTime(interval, current, captureNanos, simulationNanos);
+
+            if (best == 0 || time < bestTime || time == bestTime && Math.abs(interval - current) < Math.abs(best - current)) {
+                best     = interval;
+                bestTime = time;
             }
         }
 
         if (best == 0) {
-            return shortest;
+            return unfitting;
         }
 
         boolean fits = current <= this.maximumInterval &&
@@ -265,13 +292,12 @@ public final class AdaptiveSnapshotInterval {
         }
 
         double currentTime = this.computeTime(current, current, captureNanos, simulationNanos);
-        double bestTime = this.computeTime(best, current, captureNanos, simulationNanos);
 
-        return bestTime <= currentTime * (1.0 - CHANGE_PERCENT / PERCENT) ? best : current;
+        return bestTime < currentTime && bestTime <= currentTime * (1.0 - CHANGE_PERCENT / PERCENT) ? best : current;
     }
 
     /**
-     * Returns the expected time of the counted ticks with an interval, from the counts under the current interval.
+     * Returns the expected time of the counted spans with an interval, from the counts under the current interval.
      */
     private double computeTime(int interval, int current, long captureNanos, long simulationNanos) {
         double captureTime = this.captures * current / interval * captureNanos;
@@ -294,7 +320,6 @@ public final class AdaptiveSnapshotInterval {
      * Drops the counts, which hold the measurements under another interval.
      */
     private void resetCounts() {
-        this.ticks       = 0.0;
         this.captures    = 0.0;
         this.restores    = 0.0;
         this.resimulated = 0.0;

@@ -38,8 +38,8 @@ import java.util.function.LongSupplier;
  * <p>
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
  * ({@link Timeline#setRewindDepth}). Unless the interval is fixed ({@link #setSnapshotInterval}), the session chooses it from the measured
- * costs ({@link AdaptiveSnapshotInterval}) as its new ticks run, starting at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}. If the rules allow
- * {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture after a few ticks without one
+ * costs ({@link AdaptiveSnapshotInterval}) as its new ticks run in either input mode, starting at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}.
+ * If the rules allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture after a few ticks without one
  * ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run confirmed; the samples take at most a small
  * share of the tick time ({@link Timeline#setCaptureSamplePercent}). It restores the game's start state a few times
  * ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of a restore compiled. A rollback restores without a state hash check

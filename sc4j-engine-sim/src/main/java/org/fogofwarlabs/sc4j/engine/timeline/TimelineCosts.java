@@ -43,6 +43,7 @@ public final class TimelineCosts {
     private long restoreNanos;
     private long simulationNanos;
     private long captureCount;
+    private long newTickCaptureCount;
     private long restoreCount;
     private long simulationCount;
 
@@ -64,12 +65,13 @@ public final class TimelineCosts {
     TimelineCosts(@NotNull Timeline timeline) {
         this.timeline = timeline;
 
-        this.captureNanos    = UNKNOWN;
-        this.restoreNanos    = UNKNOWN;
-        this.simulationNanos = UNKNOWN;
-        this.captureCount    = 0L;
-        this.restoreCount    = 0L;
-        this.simulationCount = 0L;
+        this.captureNanos        = UNKNOWN;
+        this.restoreNanos        = UNKNOWN;
+        this.simulationNanos     = UNKNOWN;
+        this.captureCount        = 0L;
+        this.newTickCaptureCount = 0L;
+        this.restoreCount        = 0L;
+        this.simulationCount     = 0L;
 
         this.captureBytes  = 0L;
         this.snapshotBytes = 0L;
@@ -115,6 +117,13 @@ public final class TimelineCosts {
      */
     public long getCaptureCount() {
         return this.captureCount;
+    }
+
+    /**
+     * @return the captures of kept snapshots before runs of new ticks so far, without the captures of ticks run again and the capture samples
+     */
+    public long getNewTickCaptureCount() {
+        return this.newTickCaptureCount;
     }
 
     /**
@@ -210,6 +219,13 @@ public final class TimelineCosts {
         this.captureNanos = average(this.captureNanos, nanos);
         this.captureCount++;
         this.captureBytes = bytes;
+    }
+
+    /**
+     * Counts a capture of a kept snapshot before a run of a new tick.
+     */
+    void addNewTickCapture() {
+        this.newTickCaptureCount++;
     }
 
     /**

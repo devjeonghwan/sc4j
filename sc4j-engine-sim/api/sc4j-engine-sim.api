@@ -5771,6 +5771,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
   public long getCaptureCount();
   public long getCaptureNanos();
   public long getCreatedBufferCount();
+  public long getNewTickCaptureCount();
   public long getRestoreCount();
   public long getRestoreNanos();
   public long getSimulationCount();

@@ -862,6 +862,10 @@ public final class Timeline {
         this.snapshotCaptureCount++;
         this.costs.addSnapshotBytes(snapshot.getSize());
 
+        if (tick == this.present) {
+            this.costs.addNewTickCapture();
+        }
+
         if (this.costs.getCaptureCount() % PART_COST_LOG_CAPTURES == 0 && LOGGER.isEnabled(LogLevel.DEBUG)) {
             LOGGER.debug("TIMELINE: part costs after {0} captures: {1}", this.costs.getCaptureCount(), this.costs.getPartCosts());
         }

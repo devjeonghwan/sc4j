@@ -497,7 +497,8 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Limits the current drawing and every clip set in it to a rectangle of drawing coordinates, through the scissor.
+     * Sets the clip of the current drawing to a rectangle of drawing coordinates, through the scissor; every clip set in the drawing is limited
+     * to it.
      */
     private void setDrawingClip(int clipX, int clipY, int clipWidth, int clipHeight) {
         this.drawingClipped    = true;

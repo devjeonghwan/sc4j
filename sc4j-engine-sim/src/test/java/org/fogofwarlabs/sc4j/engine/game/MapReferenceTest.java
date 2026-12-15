@@ -30,7 +30,7 @@ final class MapReferenceTest {
     }
 
     @Test
-    void a_map_reference_refuses_a_negative_size() {
+    void map_reference_refuses_a_negative_size() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> new MapReference(MAP_NAME, -1L, new byte[0]));
     }
 }

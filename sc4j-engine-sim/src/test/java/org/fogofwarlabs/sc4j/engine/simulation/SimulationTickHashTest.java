@@ -109,9 +109,10 @@ final class SimulationTickHashTest {
     }
 
     private static @NotNull Game createGame() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                           .setSeed(SEED)
-                                                                                           .build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .setSeed(SEED)
+                .build();
         GameDefinition definition = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
                                                                 .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
                                                                 .build();

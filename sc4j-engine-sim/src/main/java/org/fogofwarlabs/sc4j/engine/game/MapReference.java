@@ -21,7 +21,8 @@ public final class MapReference {
     public static final @NotNull String DIGEST_ALGORITHM = DigestUtils.SHA_256;
 
     /**
-     * Creates the reference of a map file: its name, the size of its contents and the {@value #DIGEST_ALGORITHM} digest of its contents.
+     * Creates a {@link MapReference} instance of a map file: its name, the size of its contents and the {@value #DIGEST_ALGORITHM} digest of its
+     * contents.
      *
      * @param name     the map name
      * @param contents the map file contents
@@ -32,8 +33,8 @@ public final class MapReference {
     }
 
     /**
-     * Creates the reference of a map file: its name, the size of its contents and the {@value #DIGEST_ALGORITHM} digest of its contents, read
-     * in blocks.
+     * Creates a {@link MapReference} instance of a map file: its name, the size of its contents and the {@value #DIGEST_ALGORITHM} digest of its
+     * contents, read in blocks.
      *
      * @param name the map name
      * @param file the map file

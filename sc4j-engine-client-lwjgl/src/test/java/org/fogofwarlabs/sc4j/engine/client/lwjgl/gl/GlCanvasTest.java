@@ -80,7 +80,7 @@ final class GlCanvasTest {
     }
 
     @Test
-    void begin_with_a_clip_should_keep_every_clip_of_the_drawing_inside_it() {
+    void begin_should_keep_every_clip_inside_the_drawing_clip_when_drawing_to_a_target() {
         HiddenWindowScenario.run((window, device) -> {
             try (DeviceCanvas canvas = device.createCanvas();
                  Texture layer = device.createTexture(TARGET_SIZE, TARGET_SIZE, TextureFormat.RGBA8, TextureSampling.NEAREST);
@@ -118,7 +118,7 @@ final class GlCanvasTest {
     }
 
     @Test
-    void begin_with_a_window_clip_should_keep_every_clip_of_the_drawing_inside_it() {
+    void begin_should_keep_every_clip_inside_the_drawing_clip_when_drawing_to_the_window() {
         HiddenWindowScenario.run((window, device) -> {
             try (DeviceCanvas canvas = device.createCanvas()) {
                 int size = HiddenWindowScenario.SIZE;

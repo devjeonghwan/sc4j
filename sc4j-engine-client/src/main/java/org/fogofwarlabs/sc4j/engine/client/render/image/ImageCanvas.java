@@ -217,7 +217,7 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Limits the current drawing and every clip set in it to a rectangle of drawing coordinates.
+     * Sets the clip of the current drawing to a rectangle of drawing coordinates; every clip set in the drawing is limited to it.
      */
     private void setDrawingClip(int clipX, int clipY, int clipWidth, int clipHeight) {
         Rectangle2D clip = new Rectangle2D.Float(clipX * this.scaleX, clipY * this.scaleY,

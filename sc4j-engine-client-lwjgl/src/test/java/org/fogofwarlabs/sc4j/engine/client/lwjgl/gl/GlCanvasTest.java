@@ -118,6 +118,43 @@ final class GlCanvasTest {
     }
 
     @Test
+    void begin_with_a_clip_over_the_window_should_return_a_lifted_clip_to_it() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (DeviceCanvas canvas = device.createCanvas()) {
+                int size = HiddenWindowScenario.SIZE;
+                int drawingBottom = size - DRAWING_CLIP_START - DRAWING_CLIP_SIZE;
+
+                canvas.begin(size, size, DRAWING_CLIP_START, DRAWING_CLIP_START, DRAWING_CLIP_SIZE, DRAWING_CLIP_SIZE);
+
+                Assertions.assertTrue(glIsEnabled(GL_SCISSOR_TEST));
+                Assertions.assertArrayEquals(new int[]{DRAWING_CLIP_START, drawingBottom, DRAWING_CLIP_SIZE, DRAWING_CLIP_SIZE}, readScissorBox());
+
+                canvas.setClip(0, 0, INNER_CLIP_SIZE, INNER_CLIP_SIZE);
+
+                int innerSize = INNER_CLIP_SIZE - DRAWING_CLIP_START;
+
+                Assertions.assertArrayEquals(new int[]{DRAWING_CLIP_START, size - INNER_CLIP_SIZE, innerSize, innerSize}, readScissorBox(),
+                                             "a clip is limited to the drawing's clip");
+
+                canvas.setClip(0, 0, -1, -1);
+
+                Assertions.assertArrayEquals(new int[]{DRAWING_CLIP_START, drawingBottom, DRAWING_CLIP_SIZE, DRAWING_CLIP_SIZE}, readScissorBox(),
+                                             "a lifted clip returns to the drawing's clip");
+
+                canvas.end();
+                canvas.begin(size, size);
+                canvas.setClip(0, 0, -1, -1);
+
+                Assertions.assertFalse(glIsEnabled(GL_SCISSOR_TEST), "a lifted clip of a drawing begun without a clip leaves none");
+
+                canvas.end();
+
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
+            }
+        });
+    }
+
+    @Test
     void canvas_draws_into_a_target_and_draws_the_target_and_glyphs_on_the_window() {
         HiddenWindowScenario.run((window, device) -> {
             try (DeviceCanvas canvas = device.createCanvas();

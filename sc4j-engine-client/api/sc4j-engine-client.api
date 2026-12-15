@@ -2232,6 +2232,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public abstract void setClip(int, int, int, int);
   public default boolean supportsTeamColorMask();
   public default float getPixelScale();
+  public default void begin(int, int, int, int, int, int);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int);
@@ -2543,6 +2544,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas 
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas(int, int);
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getDevice();
   public void begin(int, int);
+  public void begin(int, int, int, int, int, int);
   public void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
   public void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
   public void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int);

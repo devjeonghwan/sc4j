@@ -50,7 +50,6 @@ final class PresetInstallationTest {
         this.served   = new ConcurrentHashMap<>();
         this.requests = new AtomicInteger();
         this.server   = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        this.work     = WorkService.create(WorkSettings.createDefault());
 
         this.server.createContext("/", exchange -> {
             byte[] contents = this.served.get(exchange.getRequestURI().getPath());
@@ -72,9 +71,18 @@ final class PresetInstallationTest {
         this.server.start();
     }
 
+    @BeforeEach
+    void createWork() {
+        this.work = WorkService.create(WorkSettings.createDefault());
+    }
+
     @AfterEach
     void stopServer() {
         this.server.stop(0);
+    }
+
+    @AfterEach
+    void closeWork() {
         this.work.close();
     }
 

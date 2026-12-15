@@ -20,7 +20,7 @@ public final class StateHashParts {
     private final @NotNull StateScope scope;
 
     private final @NotNull List<@NotNull String> names;
-    private long @NotNull [] values;
+    private long @NotNull [] hashes;
 
     private @NotNull String prefix;
 
@@ -41,7 +41,7 @@ public final class StateHashParts {
         this.scope = scope;
 
         this.names  = new ArrayList<>(capacity);
-        this.values = new long[capacity];
+        this.hashes = new long[capacity];
 
         this.prefix = "";
     }
@@ -84,11 +84,11 @@ public final class StateHashParts {
     public void add(@NotNull String name, long hash) {
         int count = this.names.size();
 
-        if (count == this.values.length) {
-            this.values = Arrays.copyOf(this.values, Math.max(1, count * 2));
+        if (count == this.hashes.length) {
+            this.hashes = Arrays.copyOf(this.hashes, Math.max(1, count * 2));
         }
 
-        this.values[count] = hash;
+        this.hashes[count] = hash;
         this.names.add(this.prefix + name);
     }
 
@@ -119,6 +119,12 @@ public final class StateHashParts {
      */
     @ApiStatus.Internal
     public @NotNull StateHashBreakdown createBreakdown(long stateHash) {
-        return new StateHashBreakdown(stateHash, this.names, Arrays.copyOf(this.values, this.names.size()));
+        List<StateHashBreakdown.Part> parts = new ArrayList<>(this.names.size());
+
+        for (int index = 0; index < this.names.size(); index++) {
+            parts.add(new StateHashBreakdown.Part(this.names.get(index), this.hashes[index]));
+        }
+
+        return new StateHashBreakdown(stateHash, parts);
     }
 }

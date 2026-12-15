@@ -8,6 +8,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -180,7 +181,7 @@ final class UpdateViewTest {
 
     @BeforeEach
     void createService() {
-        this.service = WorkService.createDirect();
+        this.service = new DirectWorkService();
     }
 
     @AfterEach

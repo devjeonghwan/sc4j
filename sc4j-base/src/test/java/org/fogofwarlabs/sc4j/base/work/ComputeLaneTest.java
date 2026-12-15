@@ -45,7 +45,7 @@ final class ComputeLaneTest {
     void map_should_give_the_results_in_index_order_for_any_parallelism() {
         ComputeLane parallel = this.service.getRoot().getCompute();
 
-        try (DirectWorkService directService = WorkService.createDirect()) {
+        try (DirectWorkService directService = new DirectWorkService()) {
             ComputeLane direct = directService.getRoot().getCompute();
 
             Assertions.assertEquals(COMPUTE_THREADS + 1, parallel.getParallelism());

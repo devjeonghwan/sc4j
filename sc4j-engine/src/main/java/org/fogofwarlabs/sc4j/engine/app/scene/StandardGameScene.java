@@ -39,7 +39,6 @@ public final class StandardGameScene extends SessionScene {
     private final @NotNull SimulationPacer pacer;
 
     private @Nullable Game game;
-    private @Nullable GameSession session;
     private @Nullable GameRecording recording;
 
     private boolean pausedByMenu;
@@ -58,7 +57,6 @@ public final class StandardGameScene extends SessionScene {
         this.pacer = new SimulationPacer(standard.getClient().getRun().getGameDefinition().getTickRate());
 
         this.game      = null;
-        this.session   = null;
         this.recording = null;
 
         this.pausedByMenu = false;
@@ -101,15 +99,8 @@ public final class StandardGameScene extends SessionScene {
             started.getSimulation().setRecorder(startedRecording);
         }
 
-        GameSession previous = this.session;
-
         this.game      = created;
-        this.session   = started;
         this.recording = startedRecording;
-
-        if (previous != null) {
-            previous.close();
-        }
 
         this.pacer.setGameClock(created.getClock());
         this.openScreen(started, this.pacer, this.pacer::setPaused);
@@ -139,7 +130,7 @@ public final class StandardGameScene extends SessionScene {
     @Override
     protected void updateSession(long elapsedMilliseconds) {
         Game current = this.requireGame();
-        GameSession playing = this.requireSession();
+        GameSession playing = this.getSession();
 
         if (this.decided) {
             return;
@@ -202,26 +193,6 @@ public final class StandardGameScene extends SessionScene {
         this.storeReplay();
     }
 
-    /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
-     * <p>
-     * Ends the profile's session, then releases the screen, the world and the game menu, then closes the game's session
-     * ({@link GameSession#close()}).
-     */
-    @Override
-    public void close() {
-        super.close();
-
-        GameSession current = this.session;
-
-        if (current != null) {
-            current.close();
-        }
-    }
-
     private void storeReplay() {
         GameRecording current = this.recording;
 
@@ -236,16 +207,6 @@ public final class StandardGameScene extends SessionScene {
 
     private @NotNull Game requireGame() {
         Game current = this.game;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The game scene is not open.");
-        }
-
-        return current;
-    }
-
-    private @NotNull GameSession requireSession() {
-        GameSession current = this.session;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The game scene is not open.");

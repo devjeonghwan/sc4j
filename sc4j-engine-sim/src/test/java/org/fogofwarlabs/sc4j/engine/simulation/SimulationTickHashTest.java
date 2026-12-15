@@ -207,11 +207,7 @@ final class SimulationTickHashTest {
             StateHashBreakdown direct = expected.get(index);
 
             Assertions.assertEquals(direct.getStateHash(), breakdown.getStateHash());
-            Assertions.assertEquals(direct.getNames(), breakdown.getNames());
-
-            for (int part = 0; part < direct.getCount(); part++) {
-                Assertions.assertEquals(direct.getValue(part), breakdown.getValue(part));
-            }
+            Assertions.assertEquals(direct.getParts(), breakdown.getParts());
         }
     }
 

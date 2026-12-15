@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.profile;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -14,14 +16,16 @@ import java.util.function.LongSupplier;
  */
 final class ProfileTest {
     private static final long MILLISECOND = 1_000_000L;
+
     private static final @NotNull String LOOP_NAME = "test";
     private static final @NotNull Duration LONG_INTERVAL = Duration.ofSeconds(100);
 
     private static final int FRAME_COUNT = 100;
     private static final int SPIKE_EVERY = 20;
+    private static final int SPIKE_COUNT = FRAME_COUNT / SPIKE_EVERY;
     private static final long NORMAL_MILLISECONDS = 1;
     private static final long SPIKE_MILLISECONDS = 20;
-    private static final long WINDOW_MILLISECONDS = 95 * NORMAL_MILLISECONDS + 5 * SPIKE_MILLISECONDS;
+    private static final long WINDOW_MILLISECONDS = (FRAME_COUNT - SPIKE_COUNT) * NORMAL_MILLISECONDS + SPIKE_COUNT * SPIKE_MILLISECONDS;
     private static final long AVERAGE_NANOSECONDS = WINDOW_MILLISECONDS * MILLISECOND / FRAME_COUNT;
     private static final long BUCKET_PERCENT = 13;
 
@@ -275,6 +279,35 @@ final class ProfileTest {
         Assertions.assertNotNull(report);
         Assertions.assertEquals(NORMAL_MILLISECONDS * MILLISECOND, report.findSection("inner").getAverageNanoseconds());
         Assertions.assertEquals(0L, report.findSection("outer").getAverageSelfNanoseconds());
+    }
+
+    @Test
+    void measure_and_run_frame_should_end_the_section_and_the_frame_when_the_work_fails() {
+        ManualClock clock = new ManualClock();
+        Profile profile = new Profile(LOOP_NAME, LONG_INTERVAL, clock);
+        ProfileSection work = profile.addSection("work");
+        Runnable failingWork = () -> {
+            clock.advanceMilliseconds(NORMAL_MILLISECONDS);
+
+            throw Exceptions.newIllegalStateException("The work fails.");
+        };
+        BooleanSupplier failingFrame = () -> {
+            work.measure(failingWork);
+
+            return true;
+        };
+
+        profile.startSession();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> profile.runFrame(failingFrame));
+        Assertions.assertThrows(IllegalStateException.class, work::end, "the failed work ended its section");
+        Assertions.assertTrue(profile.runFrame(() -> work.measure(() -> true)));
+
+        ProfileReport report = profile.endSession();
+
+        Assertions.assertNotNull(report);
+        Assertions.assertEquals(2, report.getFrames(), "the failed frame ended and counts");
+        Assertions.assertEquals(NORMAL_MILLISECONDS * MILLISECOND, report.getWorstFrameNanoseconds());
     }
 
     @Test

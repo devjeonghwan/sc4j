@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader.PartMatch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -139,19 +140,18 @@ public final class StateSnapshotBuffer {
     }
 
     /**
-     * Returns the writer of a part in the reference capture if it holds the part at the same index with the same tracked revision.
-     *
-     * @return the writer of the part in the reference capture, or {@code null} if the part is to be written
+     * Returns the writer of a part in the reference capture if it holds the part at the same index with the same tracked revision, or
+     * {@code null} if the part is to be written.
      */
     private static @Nullable StateSnapshotWriter findCopySource(@Nullable StateSnapshotBuffer reference, int index,
                                                                 @NotNull SnapshotContributor part, long revision) {
-        if (reference == null || revision == SnapshotContributor.UNTRACKED_REVISION || index >= reference.frame.getPartCount()) {
+        if (reference == null || revision == SnapshotContributor.UNTRACKED_REVISION || index >= reference.partTable.getCount()) {
             return null;
         }
 
-        StateSnapshotWriter referenceFrame = reference.frame;
+        SnapshotPartTable referenceParts = reference.partTable;
 
-        if (referenceFrame.getPart(index) != part || referenceFrame.getPartRevision(index) != revision) {
+        if (referenceParts.getPart(index) != part || referenceParts.getRevision(index) != revision) {
             return null;
         }
 
@@ -171,6 +171,7 @@ public final class StateSnapshotBuffer {
         return constants;
     }
 
+    private final @NotNull SnapshotPartTable partTable;
     private final @NotNull StateSnapshotWriter frame;
     private @NotNull PartSlot @NotNull [] slots;
     private final @NotNull StateSnapshotWriter local;
@@ -190,9 +191,10 @@ public final class StateSnapshotBuffer {
      * Creates a {@link StateSnapshotBuffer} instance without capture.
      */
     public StateSnapshotBuffer() {
-        this.frame = new StateSnapshotWriter(new SnapshotConstants(), true);
-        this.slots = new PartSlot[0];
-        this.local = new StateSnapshotWriter(new SnapshotConstants());
+        this.partTable = new SnapshotPartTable();
+        this.frame     = StateSnapshotWriter.createFrameWriter(new SnapshotConstants(), this.partTable);
+        this.slots     = new PartSlot[0];
+        this.local     = new StateSnapshotWriter(new SnapshotConstants());
 
         this.concurrentParts = new int[0];
 
@@ -262,7 +264,14 @@ public final class StateSnapshotBuffer {
     }
 
     /**
-     * @return the framed writer of the capture, which recorded the parts and the offsets they go at
+     * @return the parts the frame of the capture recorded and the offsets they go at
+     */
+    @NotNull SnapshotPartTable getPartTable() {
+        return this.partTable;
+    }
+
+    /**
+     * @return the writer of the frame of the capture, the values outside every part
      */
     @NotNull StateSnapshotWriter getFrame() {
         return this.frame;
@@ -330,11 +339,13 @@ public final class StateSnapshotBuffer {
         this.captured = false;
         this.hashed   = false;
         this.subject  = game;
+
+        this.partTable.clear();
         this.frame.reset(types);
 
         game.writeSnapshot(this.frame);
 
-        int partCount = this.frame.getPartCount();
+        int partCount = this.partTable.getCount();
         int sharedSize = this.frame.getLength();
 
         this.writeParts(types, source, compute);
@@ -347,7 +358,7 @@ public final class StateSnapshotBuffer {
             for (int index = 0; index < partCount; index++) {
                 PartSlot slot = this.slots[index];
 
-                listener.onPartWritten(index, this.frame.getPart(index), slot.getWriter().getLength(), slot.getNanos(), slot.isCopied());
+                listener.onPartWritten(index, this.partTable.getPart(index), slot.getWriter().getLength(), slot.getNanos(), slot.isCopied());
             }
         }
 
@@ -402,10 +413,8 @@ public final class StateSnapshotBuffer {
             throw Exceptions.newIllegalStateException("The state snapshot buffer holds no capture with the state hash.");
         }
 
-        StateSnapshotWriter frameWriter = this.frame;
-        StateSnapshotReader reader = StateSnapshot.createReader(game, frameWriter.getBuffer(), 0, frameWriter.getLength(), frameWriter.getConstants());
-
-        reader.setCapture(this, game == this.subject);
+        PartMatch partMatch = game == this.subject ? PartMatch.SAME_OBJECTS : PartMatch.SAME_CLASSES;
+        StateSnapshotReader reader = StateSnapshotReader.createCaptureReader(game.getTypes(), StateSnapshot.listPlayers(game), this, partMatch);
 
         StateSnapshot.readValues(game, reader);
 
@@ -439,7 +448,7 @@ public final class StateSnapshotBuffer {
         StateSnapshotWriter frameWriter = this.frame;
         SnapshotConstants frameConstants = requireConstants(frameWriter);
         byte[] frameValues = frameWriter.getBuffer();
-        int partCount = frameWriter.getPartCount();
+        int partCount = this.partTable.getCount();
         int length = frameConstants.getInlineLength(0, frameWriter.getLength());
 
         for (int index = 0; index < partCount; index++) {
@@ -454,7 +463,7 @@ public final class StateSnapshotBuffer {
 
         for (int index = 0; index < partCount; index++) {
             StateSnapshotWriter partWriter = this.slots[index].getWriter();
-            int offset = frameWriter.getPartOffset(index);
+            int offset = this.partTable.getOffset(index);
 
             written  = frameConstants.writeInline(frameValues, position, offset, values, written);
             written  = requireConstants(partWriter).writeInline(partWriter.getBuffer(), 0, partWriter.getLength(), values, written);
@@ -474,7 +483,7 @@ public final class StateSnapshotBuffer {
      * batch before it is written. Throws the failure of the lowest part index, if any.
      */
     private void writeParts(@NotNull TypeResolver types, @Nullable StateSnapshotBuffer reference, @Nullable ComputeLane compute) {
-        int partCount = this.frame.getPartCount();
+        int partCount = this.partTable.getCount();
         int batchStart = 0;
         int concurrentCount = 0;
 
@@ -482,8 +491,8 @@ public final class StateSnapshotBuffer {
 
         try {
             for (int index = 0; index < partCount; index++) {
-                SnapshotContributor part = this.frame.getPart(index);
-                StateSnapshotWriter source = findCopySource(reference, index, part, this.frame.getPartRevision(index));
+                SnapshotContributor part = this.partTable.getPart(index);
+                StateSnapshotWriter source = findCopySource(reference, index, part, this.partTable.getRevision(index));
 
                 this.slots[index].reset(types, source);
 
@@ -536,7 +545,7 @@ public final class StateSnapshotBuffer {
      * Writes one recorded part into the writer of its slot, or copies it from its copy source ({@link PartSlot#write}); it never throws.
      */
     private void writePart(int index) {
-        this.slots[index].write(this.frame.getPart(index));
+        this.slots[index].write(this.partTable.getPart(index));
     }
 
     /**

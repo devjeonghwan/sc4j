@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
-import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.demo.game.DemoGameScenario;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.demo.map.DemoMaps;
@@ -271,7 +271,7 @@ final class DemoTickRateTest {
                 policy    = fixed;
             }
 
-            GameSession session = SessionFactory.createNetwork(WorkService.createDirect().getRoot(), network,
+            GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), network,
                                                                orders.getCommands(), peerPlayers.get(peer.getNumber()));
             GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 

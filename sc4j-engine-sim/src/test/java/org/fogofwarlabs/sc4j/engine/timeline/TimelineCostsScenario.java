@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates {@link TimelineCosts} with given measured times.
+ * Creates {@link TimelineCosts} and adds measured times, captures and part costs to them, for the tests of timeline costs.
  */
 public final class TimelineCostsScenario {
     /**
@@ -36,7 +36,7 @@ public final class TimelineCostsScenario {
     public static void addMeasurements(@NotNull TimelineCosts costs, long captureNanos, long simulationNanos, int count) {
         for (int index = 0; index < count; index++) {
             costs.addCapture(captureNanos, 0L);
-            costs.addSimulation(simulationNanos, false);
+            costs.addSimulation(simulationNanos);
         }
     }
 
@@ -62,6 +62,19 @@ public final class TimelineCostsScenario {
     public static void addRestores(@NotNull TimelineCosts costs, long restoreNanos, int count) {
         for (int index = 0; index < count; index++) {
             costs.addRestore(restoreNanos);
+        }
+    }
+
+    /**
+     * Adds measured simulation times of re-simulated ticks to costs.
+     *
+     * @param costs           the costs
+     * @param simulationNanos the simulation time of one tick in nanoseconds
+     * @param count           the number of re-simulated ticks
+     */
+    public static void addResimulations(@NotNull TimelineCosts costs, long simulationNanos, int count) {
+        for (int index = 0; index < count; index++) {
+            costs.addResimulation(simulationNanos);
         }
     }
 

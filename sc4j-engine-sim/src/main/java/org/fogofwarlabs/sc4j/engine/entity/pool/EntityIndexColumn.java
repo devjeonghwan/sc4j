@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -44,17 +43,6 @@ public final class EntityIndexColumn extends IntColumn implements EntityLinkColu
     @Override
     public @NotNull EntityKind<?> getTarget() {
         return this.target;
-    }
-
-    /**
-     * Tests whether this column writes its values concurrently with other parts of its game ({@link StateSnapshotWriter}): its
-     * {@link #writeSnapshot} reads only the column's own values.
-     *
-     * @return {@code true}
-     */
-    @Override
-    public boolean canCaptureConcurrently() {
-        return true;
     }
 
 

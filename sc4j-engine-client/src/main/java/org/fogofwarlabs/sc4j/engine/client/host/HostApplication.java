@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
-import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -33,11 +31,10 @@ public interface HostApplication {
 
     /**
      * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
-     * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The default has none.
+     * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+     * run. An application that reads no profile holds a detached one ({@link HostProfile#createDetached()}).
      *
-     * @return the profile, or {@code null} if the frames are not measured
+     * @return the profile
      */
-    default @Nullable Profile getProfile() {
-        return null;
-    }
+    @NotNull HostProfile getProfile();
 }

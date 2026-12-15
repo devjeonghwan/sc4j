@@ -94,6 +94,9 @@ public abstract class Column {
      * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
      * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
      * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * <p>
+     * Each class answers for the values it writes: a subclass whose {@link #writeSnapshot} reads further state combines the answer of its
+     * superclass with its own, and answers {@code false} for state that other parts read or change.
      *
      * @return {@code true} if the column can be written concurrently with other parts, {@code false} otherwise
      * @implSpec {@code false}.

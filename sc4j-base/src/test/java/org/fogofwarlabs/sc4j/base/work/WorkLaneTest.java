@@ -38,7 +38,7 @@ final class WorkLaneTest {
 
     @Test
     void submit_should_put_the_failure_into_the_future() {
-        WorkScope scope = WorkService.createDirect().getRoot();
+        WorkScope scope = new DirectWorkService().getRoot();
         CompletableFuture<Object> future = scope.getBlocking().submit("failing", () -> {
             throw Exceptions.newIOException("The file is missing.");
         });
@@ -123,7 +123,7 @@ final class WorkLaneTest {
 
     @Test
     void schedule_repeating_should_run_after_each_delay_until_cancelled() {
-        DirectWorkService direct = WorkService.createDirect();
+        DirectWorkService direct = new DirectWorkService();
         AtomicInteger runs = new AtomicInteger();
         ScheduledWork work = direct.getRoot().getBlocking().scheduleRepeating("discovery", Duration.ZERO, PERIOD, runs::incrementAndGet);
 
@@ -144,7 +144,7 @@ final class WorkLaneTest {
 
     @Test
     void schedule_should_not_run_tasks_of_a_closed_scope() {
-        DirectWorkService direct = WorkService.createDirect();
+        DirectWorkService direct = new DirectWorkService();
         WorkScope scope = direct.getRoot().openChild("lobby");
         AtomicInteger runs = new AtomicInteger();
 

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
@@ -481,6 +482,23 @@ public final class Profile {
 
         if (now - this.window.getStartNanoseconds() >= this.reportIntervalNanoseconds) {
             this.closeWindow(now);
+        }
+    }
+
+    /**
+     * Runs work that answers as one frame: {@link #beginFrame()}, the work, then {@link #endFrame()} also if the work fails, and returns its
+     * answer. Allocates nothing itself; a caller that runs it in a loop passes work it created once.
+     *
+     * @param work the work of the frame
+     * @return what the work returned
+     */
+    public boolean runFrame(@NotNull BooleanSupplier work) {
+        this.beginFrame();
+
+        try {
+            return work.getAsBoolean();
+        } finally {
+            this.endFrame();
         }
     }
 

@@ -489,7 +489,7 @@ public final class ProfileReport {
     }
 
     /**
-     * @return the descriptions of the profile's sources ({@link ProfileSource#describe()}) in the profile's order
+     * @return the descriptions of the profile's sources ({@link ProfileSource#describe()}, {@link ProfileSource#describeSession()} for a whole session) in the profile's order
      */
     public @NotNull List<@NotNull ProfileNote> getNotes() {
         return this.notes;

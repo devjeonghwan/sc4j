@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -127,16 +128,16 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine
-         * ({@link RollbackSession#setSnapshotInterval}); each machine chooses its own, and a turn-based session takes none.
+         * Returns how a tick-stamped session's timeline on this machine takes the ticks between two snapshots
+         * ({@link RollbackSession#setSnapshotIntervalSetting}); each machine chooses its own, and a turn-based session takes none.
          * <p>
-         * Returns the snapshot interval of the settings.
+         * Returns the snapshot interval setting of the settings ({@link DemoNetworkSettings#getSnapshotIntervalSetting()}).
          *
-         * @return the snapshot interval
+         * @return the setting
          */
         @Override
-        public int getSnapshotInterval() {
-            return this.settings.getSnapshotInterval();
+        public @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
+            return this.settings.getSnapshotIntervalSetting();
         }
 
         /**
@@ -245,8 +246,7 @@ public final class DemoLobby<A> implements Closeable {
     public static @NotNull DemoLobby<LinkParticipant> host(@NotNull BeaconLinkSession session, @NotNull ModIdentity identity,
                                                            @NotNull DemoGames games, @NotNull String name, @NotNull String roomName,
                                                            @NotNull MapReference map, int capacity, int turnRate, @NotNull String password,
-                                                           @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock,
-                                                           @NotNull WorkScope work) throws IOException {
+                                                           @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock, @NotNull WorkScope work) throws IOException {
         LinkNetwork network = new LinkNetwork(session);
         DemoRoomRules rules = new DemoRoomRules(games);
         LobbyHost<LinkParticipant> lobby = new LobbyHost<>(network, clock, identity, games.getContent().createSetupCodec(), games.getMaps(), rules,
@@ -279,8 +279,7 @@ public final class DemoLobby<A> implements Closeable {
      */
     public static @NotNull DemoLobby<InetSocketAddress> join(@NotNull DemoNetworkSettings settings, @NotNull ModIdentity identity,
                                                              @NotNull DemoGames games, @NotNull String name, @NotNull InetSocketAddress hostAddress,
-                                                             @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock,
-                                                             @NotNull WorkScope work) throws IOException {
+                                                             @NotNull GameFileFormat<?> format, @NotNull NetworkClock clock, @NotNull WorkScope work) throws IOException {
         LanNetwork network = LanNetwork.open(settings.getJoinAddress());
 
         try {

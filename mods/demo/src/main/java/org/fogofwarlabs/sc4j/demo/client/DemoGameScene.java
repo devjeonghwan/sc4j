@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.demo.rules.DemoRules;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.scene.SceneSession;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
@@ -44,7 +45,6 @@ import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.profile.SessionProfile;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -72,7 +72,7 @@ import java.util.function.BooleanSupplier;
  * ({@link DemoLobby#reportReady()}) and a tick only once the other machine's turn for it arrived; while it waits for an overdue machine the
  * screen's waiting dialog names the room's members ({@link WaitingDialog}). A typed line of a network game is chat to every other machine
  * ({@link DemoChat}). The person's notifications play and show after each game tick through the session's effect journal
- * ({@link DemoNotifications}). The game is measured in the client's profile ({@link SessionProfile}) until it ends, is left or the scene closes.
+ * ({@link DemoNotifications}). The game is measured in the client's profile ({@link SceneSession}) until it ends, is left or the scene closes.
  * <p>
  * The replay is recorded in the demo's replay format ({@link GameFileFormat#createRecording}) and stored in the replay folder of the mod
  * storage when the game ends or is left, for a network game on every machine with the same contents; then the outcome screen shows.
@@ -209,11 +209,11 @@ public final class DemoGameScene implements ClientScene {
     private final @Nullable DemoLobby<?> room;
     private final @Nullable NetworkGame<?> network;
 
+    private final @NotNull SceneSession sceneSession;
+
     private @Nullable Game game;
-    private @Nullable GameSession session;
     private @Nullable GameRecording recording;
     private @Nullable SimulationPacer pacer;
-    private @Nullable SessionProfile sessionProfile;
 
     private @Nullable DemoGameScreen screen;
     private @Nullable DemoNotifications notifications;
@@ -255,11 +255,11 @@ public final class DemoGameScene implements ClientScene {
         this.room    = room;
         this.network = room == null ? null : room.getNetworkGame();
 
-        this.game           = null;
-        this.session        = null;
-        this.recording      = null;
-        this.pacer          = null;
-        this.sessionProfile = null;
+        this.sceneSession = new SceneSession(demo.getClient());
+
+        this.game      = null;
+        this.recording = null;
+        this.pacer     = null;
 
         this.screen        = null;
         this.notifications = null;
@@ -431,16 +431,9 @@ public final class DemoGameScene implements ClientScene {
             startedScreen.getCommands().register(whisperCommand);
         }
 
-        GameSession previous = this.session;
-
         this.game      = created;
-        this.session   = session;
         this.recording = startedRecording;
         this.pacer     = startedPacer;
-
-        if (previous != null && previous != session && networkRoom == null) {
-            previous.close();
-        }
 
         this.screen        = startedScreen;
         this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, startedScreen.getView(),
@@ -453,37 +446,12 @@ public final class DemoGameScene implements ClientScene {
 
         if (networkRoom != null) {
             networkRoom.reportReady();
+            this.sceneSession.openShared(session, startedPacer);
+        } else {
+            this.sceneSession.open(session, startedPacer);
         }
 
-        this.startProfile(context, session, startedPacer);
         this.demo.playMusic(DemoClient.GAME_MUSIC);
-    }
-
-    /**
-     * Measures the game in the client's profile ({@link SessionProfile}): the pacer's ticks under the update section, a network game's session
-     * state and the timeline costs of a rollback session. Starts a session of the profile unless one runs.
-     */
-    private void startProfile(@NotNull SceneClient context, @NotNull GameSession playing, @NotNull SimulationPacer startedPacer) {
-        SessionProfile measured = this.sessionProfile;
-
-        if (measured == null) {
-            measured = new SessionProfile(context.getProfile(), context.getUpdateSection());
-
-            this.sessionProfile = measured;
-        }
-
-        measured.start(playing, startedPacer);
-    }
-
-    /**
-     * Ends the profile's session with the report of the whole game, then stops measuring the game.
-     */
-    private void endProfile() {
-        SessionProfile measured = this.sessionProfile;
-
-        if (measured != null) {
-            measured.end();
-        }
     }
 
     /**
@@ -707,7 +675,7 @@ public final class DemoGameScene implements ClientScene {
 
     private @NotNull String leave() {
         this.storeReplay();
-        this.endProfile();
+        this.sceneSession.endProfile();
 
         this.ended = true;
 
@@ -722,7 +690,7 @@ public final class DemoGameScene implements ClientScene {
         Faction faction = this.requireScreen().getView().getPlayerView(person).getFaction();
         String replay = this.storeReplay();
 
-        this.endProfile();
+        this.sceneSession.endProfile();
 
         this.ended = true;
 
@@ -765,7 +733,7 @@ public final class DemoGameScene implements ClientScene {
     }
 
     private @NotNull GameSession requireSession() {
-        GameSession current = this.session;
+        GameSession current = this.sceneSession.getSession();
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The game scene is not open.");
@@ -807,11 +775,10 @@ public final class DemoGameScene implements ClientScene {
     public void close() {
         DemoGameScreen shown = this.screen;
         DemoLobby<?> networkRoom = this.room;
-        GameSession current = this.session;
 
         this.screen = null;
 
-        this.endProfile();
+        this.sceneSession.endProfile();
 
         if (networkRoom != null) {
             networkRoom.getNetworkGame().finish();
@@ -824,8 +791,6 @@ public final class DemoGameScene implements ClientScene {
             );
         }
 
-        if (networkRoom == null && current != null) {
-            current.close();
-        }
+        this.sceneSession.close();
     }
 }

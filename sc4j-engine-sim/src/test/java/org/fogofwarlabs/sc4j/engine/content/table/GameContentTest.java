@@ -57,22 +57,12 @@ final class GameContentTest {
         return hash.getValue();
     }
 
-    private static long hashColumn(@NotNull PropertyTable<?> table, int column) {
+    private static long hashColumn(@NotNull PropertyTable<?> table, @NotNull IntProperty property) {
         StateHash hash = new StateHash();
 
-        table.contributeColumnStateHash(hash, column);
+        table.contributeColumnStateHash(hash, property);
 
         return hash.getValue();
-    }
-
-    private static int findColumn(@NotNull PropertyTable<?> table, @NotNull IntProperty property) {
-        for (int column = 0; column < table.getColumnCount(); column++) {
-            if (table.getColumnProperty(column) == property) {
-                return column;
-            }
-        }
-
-        return Assertions.fail("The table has no column of " + property.getName());
     }
 
     private final @NotNull ResourceKind gold;
@@ -239,20 +229,20 @@ final class GameContentTest {
     void compute_column_state_hash_should_hash_the_column_alone_after_every_write() {
         GameContent content = GameContent.create(this.registry.build(), PLAYER_COUNT);
         TypeTable<UnitType> units = content.getTable(UnitType.KIND);
-        int column = findColumn(units, GROUP);
-        long initial = units.computeColumnStateHash(column);
+        long initial = units.computeColumnStateHash(GROUP);
 
-        Assertions.assertEquals(hashColumn(units, column), initial);
+        Assertions.assertTrue(units.getColumnProperties().contains(GROUP));
+        Assertions.assertEquals(hashColumn(units, GROUP), initial);
 
         units.getColumn(GROUP).set(FORT_INDEX, GROUP_FLAGS + 1);
 
-        Assertions.assertEquals(hashColumn(units, column), units.computeColumnStateHash(column));
-        Assertions.assertNotEquals(initial, units.computeColumnStateHash(column));
+        Assertions.assertEquals(hashColumn(units, GROUP), units.computeColumnStateHash(GROUP));
+        Assertions.assertNotEquals(initial, units.computeColumnStateHash(GROUP));
 
         units.getColumn(GROUP).set(FORT_INDEX, GROUP_FLAGS);
         hash(content);
 
-        Assertions.assertEquals(initial, units.computeColumnStateHash(column), "the digest keeps the hash of each column");
+        Assertions.assertEquals(initial, units.computeColumnStateHash(GROUP), "the digest keeps the hash of each column");
     }
 
     @Test

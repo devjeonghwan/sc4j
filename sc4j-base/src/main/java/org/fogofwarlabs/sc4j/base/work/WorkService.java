@@ -11,14 +11,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Owns every thread of a process: the shared pools and the dedicated threads of its scopes. The program's main creates one
- * ({@link #create}), hands scopes of its root ({@link #getRoot()}) to the objects it creates and closes it last; a test uses the direct
- * service ({@link #createDirect()}).
+ * ({@link #create}), hands scopes of its root ({@link #getRoot()}) to the objects it creates and closes it last.
  * <p>
  * The pools are the blocking lane (one virtual thread per task), the background lane (platform threads below normal priority, named
  * {@code sc4j-background-N}), the compute lane (a private fork-join pool, named {@code sc4j-compute-N}) and the timer ({@code sc4j-timer}),
  * which only hands scheduled tasks to their lane. Every thread of the service is a daemon, so a missed close never keeps the process alive.
  */
-public abstract sealed class WorkService implements AutoCloseable permits PooledWorkService, DirectWorkService {
+public abstract class WorkService implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(WorkService.class);
     private static final @NotNull String ROOT_SCOPE_NAME = "process";
     private static final @NotNull String NUMBER_SEPARATOR = "-";
@@ -31,16 +30,6 @@ public abstract sealed class WorkService implements AutoCloseable permits Pooled
      */
     public static @NotNull WorkService create(@NotNull WorkSettings settings) {
         return new PooledWorkService(settings);
-    }
-
-    /**
-     * Creates a {@link DirectWorkService} instance for tests: blocking and background tasks run on the submitting thread, the compute lane has
-     * parallelism {@code 1}, and scheduled tasks and loops run only when the test advances them.
-     *
-     * @return the created {@link DirectWorkService} instance
-     */
-    public static @NotNull DirectWorkService createDirect() {
-        return new DirectWorkService();
     }
 
     /**
@@ -156,16 +145,16 @@ public abstract sealed class WorkService implements AutoCloseable permits Pooled
     abstract boolean isComputeThread();
 
     /**
-     * Starts a loop: on its own thread, or for the direct service on the test's steps.
+     * Creates an unstarted {@link ServiceThread} instance for the loop of a scope, which runs a step, then sleeps a period, until it is stopped.
      *
-     * @param loop the loop
+     * @param scope  the scope of the loop
+     * @param spec   the spec of the loop's thread
+     * @param period the sleep after each step
+     * @param loop   the step
+     * @return the created {@link ServiceThread} instance
      */
-    abstract void startLoop(@NotNull ServiceThread loop);
-
-    /**
-     * @return {@code true} if loops run on threads of their own, {@code false} if they run only on the test's steps
-     */
-    abstract boolean hasLoopThreads();
+    abstract @NotNull ServiceThread createLoop(@NotNull WorkScope scope, @NotNull ThreadSpec spec,
+                                               @NotNull Duration period, @NotNull ServiceLoop loop);
 
     /**
      * Shuts the pools down after the root scope closed.
@@ -173,12 +162,12 @@ public abstract sealed class WorkService implements AutoCloseable permits Pooled
     abstract void closePools();
 
     /**
-     * Creates the unstarted platform daemon thread of a dedicated thread, with the spec's name, priority and stack size and a handler that
-     * logs what ends it.
+     * Creates an unstarted platform daemon {@link Thread} instance for a dedicated thread, with the spec's name, priority and stack size and
+     * a handler that logs what ends it.
      *
      * @param spec the spec of the thread
      * @param body the body of the thread
-     * @return the created thread
+     * @return the created {@link Thread} instance
      */
     @NotNull Thread createThread(@NotNull ThreadSpec spec, @NotNull Runnable body) {
         String name = spec.getName();

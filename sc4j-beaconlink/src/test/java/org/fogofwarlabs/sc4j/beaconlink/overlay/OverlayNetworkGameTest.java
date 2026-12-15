@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.beaconlink.overlay;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -190,7 +190,7 @@ final class OverlayNetworkGameTest {
         private boolean closed;
 
         private Machine(@NotNull GameStartSource<LinkParticipant> source) {
-            this.game   = new NetworkGame<>(WorkService.createDirect().getRoot(), source, OverlayNetworkGameTest.this.clock, new NoGames(),
+            this.game   = new NetworkGame<>(new DirectWorkService().getRoot(), source, OverlayNetworkGameTest.this.clock, new NoGames(),
                                             new NoGameFactory());
             this.action = this.game::poll;
 

@@ -401,15 +401,7 @@ final class GameTest {
     private static @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown first, @NotNull StateHashBreakdown second) {
         Assertions.assertEquals(first.getNames(), second.getNames());
 
-        List<String> different = new ArrayList<>();
-
-        for (int index = 0; index < first.getCount(); index++) {
-            if (first.getValue(index) != second.getValue(index)) {
-                different.add(first.getName(index));
-            }
-        }
-
-        return different;
+        return first.findDifferentParts(second);
     }
 
     private static long hashAlone(@NotNull StateHashContributor contributor) {
@@ -421,7 +413,7 @@ final class GameTest {
     }
 
     private static long findPart(@NotNull StateHashBreakdown breakdown, @NotNull String name) {
-        return breakdown.getValue(breakdown.getNames().indexOf(name));
+        return breakdown.getParts().stream().filter(part -> part.getName().equals(name)).findFirst().orElseThrow().getHash();
     }
 
     private static @NotNull GameSetup createSetup(long seed) {
@@ -735,7 +727,6 @@ final class GameTest {
         Assertions.assertEquals(game.computeSharedStateHash(), breakdown.getStateHash());
         Assertions.assertFalse(breakdown.getNames().contains("pool markers"));
         Assertions.assertFalse(breakdown.getNames().contains("system counting"));
-        Assertions.assertEquals(breakdown.getNames().size(), breakdown.getCount());
     }
 
     @Test

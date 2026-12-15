@@ -160,7 +160,7 @@ public final class RollbackGameScenario {
             this.left        = false;
 
             this.session.getHashExchange().setHashListener((tick, hash) -> this.confirmedHashes.add(hash));
-            this.session.setSnapshotInterval(Timeline.DEFAULT_SNAPSHOT_INTERVAL);
+            this.session.setSnapshotIntervalSetting(SnapshotIntervalSetting.fixed(Timeline.DEFAULT_SNAPSHOT_INTERVAL));
         }
 
         /**

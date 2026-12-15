@@ -14,7 +14,7 @@ import java.util.List;
  * of the game's state ({@link SnapshotPartCost}). A time not measured yet is {@link #UNKNOWN}.
  * <p>
  * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}. The totals sum every measured time since the timeline was
- * created, the simulation of ticks run again apart; a profile reads their changes
+ * created, the re-simulation of ticks after restores apart; a profile reads their changes
  * ({@link org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource}).
  */
 public final class TimelineCosts {
@@ -52,8 +52,8 @@ public final class TimelineCosts {
     private long captureTotalNanos;
     private long restoreTotalNanos;
     private long simulationTotalNanos;
-    private long againTotalNanos;
-    private long againCount;
+    private long resimulationTotalNanos;
+    private long resimulatedTicks;
 
     private long captureBytes;
     private long snapshotBytes;
@@ -81,11 +81,11 @@ public final class TimelineCosts {
         this.restoreCount        = 0L;
         this.simulationCount     = 0L;
 
-        this.captureTotalNanos    = 0L;
-        this.restoreTotalNanos    = 0L;
-        this.simulationTotalNanos = 0L;
-        this.againTotalNanos      = 0L;
-        this.againCount           = 0L;
+        this.captureTotalNanos      = 0L;
+        this.restoreTotalNanos      = 0L;
+        this.simulationTotalNanos   = 0L;
+        this.resimulationTotalNanos = 0L;
+        this.resimulatedTicks       = 0L;
 
         this.captureBytes  = 0L;
         this.snapshotBytes = 0L;
@@ -134,14 +134,14 @@ public final class TimelineCosts {
     }
 
     /**
-     * @return the captures of kept snapshots before runs of new ticks so far, without the captures of ticks run again and the capture samples
+     * @return the captures of kept snapshots before runs of new ticks so far, without the captures of re-simulated ticks and the capture samples
      */
     public long getNewTickCaptureCount() {
         return this.newTickCaptureCount;
     }
 
     /**
-     * @return the snapshot restores measured so far
+     * @return the restores of the game to an earlier tick so far, by a re-simulation or a rewind
      */
     public long getRestoreCount() {
         return this.restoreCount;
@@ -169,24 +169,24 @@ public final class TimelineCosts {
     }
 
     /**
-     * @return the simulation time of all ticks so far in nanoseconds, the ticks run again included
+     * @return the simulation time of all ticks so far in nanoseconds, the re-simulated ticks included
      */
     public long getSimulationTotalNanos() {
         return this.simulationTotalNanos;
     }
 
     /**
-     * @return the simulation time of the ticks run again after restores so far in nanoseconds
+     * @return the simulation time of the ticks re-simulated after restores so far in nanoseconds
      */
-    public long getAgainTotalNanos() {
-        return this.againTotalNanos;
+    public long getResimulationTotalNanos() {
+        return this.resimulationTotalNanos;
     }
 
     /**
-     * @return the simulated ticks run again after restores so far
+     * @return the ticks re-simulated after restores so far
      */
-    public long getAgainCount() {
-        return this.againCount;
+    public long getResimulatedTicks() {
+        return this.resimulatedTicks;
     }
 
     /**
@@ -290,20 +290,27 @@ public final class TimelineCosts {
     }
 
     /**
-     * Adds the measured simulation time of one tick to its average and its total, and to the total of the ticks run again for such a tick.
+     * Adds the measured simulation time of one new tick to its average and its total.
      *
      * @param nanos the time in nanoseconds
-     * @param again {@code true} for a tick run again after a restore, {@code false} for a new tick
      */
-    void addSimulation(long nanos, boolean again) {
+    void addSimulation(long nanos) {
         this.simulationNanos = average(this.simulationNanos, nanos);
         this.simulationCount++;
         this.simulationTotalNanos += nanos;
+    }
 
-        if (again) {
-            this.againTotalNanos += nanos;
-            this.againCount++;
-        }
+    /**
+     * Adds the measured simulation time of one tick re-simulated after a restore to the simulation's average and total, and counts it with its
+     * time as a re-simulated tick.
+     *
+     * @param nanos the time in nanoseconds
+     */
+    void addResimulation(long nanos) {
+        this.addSimulation(nanos);
+
+        this.resimulationTotalNanos += nanos;
+        this.resimulatedTicks++;
     }
 
     /**

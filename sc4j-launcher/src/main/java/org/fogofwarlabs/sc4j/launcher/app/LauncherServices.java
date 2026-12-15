@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
@@ -30,23 +31,20 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Closeable;
 import java.nio.file.Path;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
  * Holds the long-lived services of the launcher: the host actions (opening web addresses and folders, the chat sound), the session opener,
  * the launcher's link to the started runtimes, the translation, the Beacon.Link node, the install files, the launcher updater, the release
- * service, the mod installer, the mod index, the graphics preference, the background executor and the launcher's work service.
+ * service, the mod installer, the mod index, the graphics preference, the background lane and the launcher's work service.
  * <p>
- * The services are created once at launcher start and closed in reverse order ({@link #close}). The background executor runs on daemon
- * threads.
+ * The services are created once at launcher start and closed in reverse order ({@link #close}). The background lane is a view of the blocking
+ * lane of the work service's root scope.
  */
 public final class LauncherServices implements Closeable {
-    private static final @NotNull String BACKGROUND_THREAD_PREFIX = "launcher-background-";
-    private static final int BACKGROUND_THREADS = 4;
+    private static final @NotNull String BACKGROUND_LANE_NAME = "launcher-background";
+    private static final int BACKGROUND_TASKS = 4;
 
     /**
      * Opens the services of the launcher: the launcher's link to the runtimes with the translation and the release service registered on it,
@@ -75,18 +73,6 @@ public final class LauncherServices implements Closeable {
                                     link, translation, nodeRunner, work);
     }
 
-    private static @NotNull ScheduledExecutorService createBackgroundExecutor() {
-        AtomicInteger count = new AtomicInteger();
-
-        return new ScheduledThreadPoolExecutor(BACKGROUND_THREADS, runnable -> {
-            Thread thread = new Thread(runnable, BACKGROUND_THREAD_PREFIX + count.incrementAndGet());
-
-            thread.setDaemon(true);
-
-            return thread;
-        });
-    }
-
 
     private final @NotNull InstallLayout install;
     private final @NotNull String version;
@@ -113,7 +99,7 @@ public final class LauncherServices implements Closeable {
 
     private final @NotNull GraphicsPreference graphicsPreference;
 
-    private final @NotNull ScheduledExecutorService backgroundExecutor;
+    private final @NotNull WorkLane backgroundLane;
     private final @NotNull WorkService work;
 
     /**
@@ -163,8 +149,8 @@ public final class LauncherServices implements Closeable {
 
         this.graphicsPreference = GraphicsPreference.createDefault();
 
-        this.backgroundExecutor = createBackgroundExecutor();
-        this.work               = work;
+        this.backgroundLane = work.getRoot().getBlocking().createLimited(BACKGROUND_LANE_NAME, BACKGROUND_TASKS);
+        this.work           = work;
 
         if (launcherLink != null) {
             launcherLink.register(TranslationLinkService.SERVICE_NAME, new TranslationLinkService(translation));
@@ -301,23 +287,25 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the executor of the background work, such as pings and update checks
+     * Returns the lane of the background work, such as pings and update checks: a view of the blocking lane of the work service's root scope
+     * that runs a limited number of tasks at a time.
+     *
+     * @return the lane of the background work
      */
-    public @NotNull ScheduledExecutorService getBackgroundExecutor() {
-        return this.backgroundExecutor;
+    public @NotNull WorkLane getBackgroundLane() {
+        return this.backgroundLane;
     }
 
 
     /**
-     * Closes the services in reverse order: the background executor, the Beacon.Link node, the translation, the launcher's link and the work
-     * service.
+     * Closes the services in reverse order: the Beacon.Link node, the translation, the launcher's link and the work service, which stops the
+     * work that runs in it.
      */
     @Override
     public void close() {
         LauncherLinkHost link = this.launcherLink;
 
         IgnoreException.execute(
-                this.backgroundExecutor::shutdownNow,
                 this.nodeRunner::close,
                 this.translation::close,
                 () -> {

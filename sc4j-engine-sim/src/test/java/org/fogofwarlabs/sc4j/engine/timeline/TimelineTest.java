@@ -273,7 +273,7 @@ final class TimelineTest {
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertEquals(TICK_COUNT, timeline.getSnapshotCount());
-        Assertions.assertTrue(timeline.getRestoreCount() > 0);
+        Assertions.assertTrue(timeline.getCosts().getRestoreCount() > 0);
     }
 
     @Test
@@ -311,8 +311,8 @@ final class TimelineTest {
 
         Assertions.assertFalse(timeline.isDirty());
         Assertions.assertEquals((TICK_COUNT - SECOND_ORDER_TICK + BUDGET - 1) / BUDGET, calls);
-        Assertions.assertEquals(TICK_COUNT - SECOND_ORDER_TICK, timeline.getResimulatedTicks());
-        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(TICK_COUNT - SECOND_ORDER_TICK, timeline.getCosts().getResimulatedTicks());
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
         Assertions.assertEquals(TICK_COUNT + TICK_COUNT - SECOND_ORDER_TICK - 1, timeline.getSnapshotCaptureCount(), "the restored snapshot stays");
         Assertions.assertEquals(TICK_COUNT, timeline.getCosts().getNewTickCaptureCount(), "the ticks run again count no new tick capture");
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
@@ -340,7 +340,7 @@ final class TimelineTest {
         timeline.rewind(INTERVAL_REWIND_TICK);
 
         Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getCosts().getResimulatedTicks());
 
         int restoredTick = REPLACED_ORDER_TICK - REPLACED_ORDER_TICK % SNAPSHOT_INTERVAL;
 
@@ -348,7 +348,7 @@ final class TimelineTest {
 
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(replacedReference.get(TICK_COUNT), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL + TICK_COUNT - restoredTick, timeline.getResimulatedTicks());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL + TICK_COUNT - restoredTick, timeline.getCosts().getResimulatedTicks());
 
         timeline.confirm(INTERVAL_CONFIRMED_TICKS);
 
@@ -386,12 +386,12 @@ final class TimelineTest {
         timeline.rewind(INTERVAL_REWIND_TICK);
 
         Assertions.assertEquals(reference.get(INTERVAL_REWIND_TICK), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks());
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getCosts().getResimulatedTicks());
 
         timeline.rewind(FIRST_ORDER_TICK);
 
         Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
-        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getResimulatedTicks(), "the earlier snapshots stay");
+        Assertions.assertEquals(INTERVAL_REWIND_TICK % SNAPSHOT_INTERVAL, timeline.getCosts().getResimulatedTicks(), "the earlier snapshots stay");
     }
 
     @Test
@@ -447,7 +447,7 @@ final class TimelineTest {
 
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash(), "a checked re-simulation");
-        Assertions.assertEquals(3, timeline.getRestoreCount(), "two rewinds and one re-simulation restored a snapshot");
+        Assertions.assertEquals(3, timeline.getCosts().getRestoreCount(), "two rewinds and one re-simulation restored a snapshot");
     }
 
     @Test
@@ -566,7 +566,8 @@ final class TimelineTest {
         timeline.rewind(THINNED_REWIND_TICK);
 
         Assertions.assertEquals(reference.get(THINNED_REWIND_TICK), game.computeStateHash());
-        Assertions.assertEquals(THINNED_REWIND_TICK - restoredTick, timeline.getResimulatedTicks(), "the rewind runs from the kept snapshot");
+        Assertions.assertEquals(THINNED_REWIND_TICK - restoredTick, timeline.getCosts().getResimulatedTicks(),
+                                "the rewind runs from the kept snapshot");
         Assertions.assertTrue(timeline.resimulate(TICK_COUNT));
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
         Assertions.assertTrue(costs.getSnapshotBytes() <= timeline.getSnapshotByteLimit());
@@ -675,7 +676,6 @@ final class TimelineTest {
 
         Assertions.assertEquals(reference.get(FIRST_ORDER_TICK), game.computeStateHash());
         Assertions.assertEquals(findStepBefore(FIRST_ORDER_TICK), steps.step, "the copied captures restore the step");
-        Assertions.assertEquals(timeline.getRestoreCount(), costs.getRestoreCount(), "every restore is measured");
     }
 
     @Test
@@ -713,7 +713,7 @@ final class TimelineTest {
         }
 
         Assertions.assertEquals(reference.get(TICK_COUNT), game.computeStateHash());
-        Assertions.assertEquals(TICK_COUNT / REWIND_PERIOD, timeline.getRestoreCount());
+        Assertions.assertEquals(TICK_COUNT / REWIND_PERIOD, timeline.getCosts().getRestoreCount());
         Assertions.assertTrue(createdBuffers <= bufferLimit, "the timeline created no more buffers than it holds at most: " + createdBuffers);
         Assertions.assertEquals(createdBuffers, costs.getCreatedBufferCount(), "the captures after the warm-up take released buffers");
         Assertions.assertEquals(bufferBytes, costs.getBufferBytes(), "the buffers keep their arrays");
@@ -778,7 +778,6 @@ final class TimelineTest {
         Assertions.assertEquals(reference.get(SECOND_ORDER_TICK), game.computeStateHash(), "the restores keep the present state");
         Assertions.assertEquals(captureCount + 1, costs.getCaptureCount(), "the capture is measured as a capture sample");
         Assertions.assertEquals(0L, costs.getRestoreCount());
-        Assertions.assertEquals(0, timeline.getRestoreCount());
         Assertions.assertEquals(snapshotTicks, findSnapshotTicks(timeline));
 
         for (int tick = SECOND_ORDER_TICK; tick < TICK_COUNT; tick++) {

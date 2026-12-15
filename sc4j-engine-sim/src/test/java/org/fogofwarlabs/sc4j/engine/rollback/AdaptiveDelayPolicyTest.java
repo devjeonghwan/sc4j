@@ -128,14 +128,17 @@ final class AdaptiveDelayPolicyTest {
     }
 
     /**
-     * Chooses at an evaluation tick of the nominal rate with the round trip and the measured costs of a timeline with a snapshot interval.
+     * Chooses at an evaluation tick of the nominal rate with the round trip, the measured costs of a timeline with a snapshot interval and a
+     * frame limit.
      */
-    private static @NotNull InputMode chooseMode(@NotNull AdaptiveDelayPolicy policy, @NotNull SessionRules rules, int snapshotInterval) {
+    private static @NotNull InputMode chooseMode(@NotNull AdaptiveDelayPolicy policy, @NotNull SessionRules rules, int snapshotInterval,
+                                                 int framePercent) {
         DelayChoice initial = policy.chooseInitial(rules);
         Timeline timeline = new Timeline(createGame(), snapshotInterval);
         TimelineCosts costs = TimelineCostsScenario.createCosts(timeline, CAPTURE_NANOS, RESTORE_NANOS, SIMULATION_NANOS);
-        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, initial);
+        DelayContext context = new DelayContext(rules, new RollbackCostModel(costs), NOMINAL_RATE, initial);
 
+        context.getCostModel().setFramePercent(framePercent);
         context.update(EVALUATION_TICK, NOMINAL_RATE, ROUND_TRIP_MILLIS, initial);
 
         return policy.choose(context).getMode();
@@ -159,6 +162,13 @@ final class AdaptiveDelayPolicyTest {
     }
 
     /**
+     * Creates the cost model of the measured costs of a timeline with a snapshot before every tick.
+     */
+    private static @NotNull RollbackCostModel createCostModel() {
+        return new RollbackCostModel(createCosts());
+    }
+
+    /**
      * Adds the measurements of a span between two evaluations: the captures of the nominal time with a capture before every new tick, the
      * simulation time and a number of restores of the nominal time.
      */
@@ -176,8 +186,8 @@ final class AdaptiveDelayPolicyTest {
         TickRate tickRate = context.getTickRate();
         int evaluationTicks = (int) tickRate.toTicks(TimeUnit.MILLISECONDS.toMicros(AdaptiveDelayPolicy.EVALUATION_MILLIS));
 
-        TimelineCostsScenario.addMeasurements(context.getCosts(), captureNanos, simulationNanos, PHASE_MEASUREMENTS);
-        TimelineCostsScenario.addNewTickCaptures(context.getCosts(), newTickCaptures);
+        TimelineCostsScenario.addMeasurements(context.getCostModel().getCosts(), captureNanos, simulationNanos, PHASE_MEASUREMENTS);
+        TimelineCostsScenario.addNewTickCaptures(context.getCostModel().getCosts(), newTickCaptures);
         context.update(evaluationTicks * evaluation, tickRate, LOCAL_ROUND_TRIP_MILLIS, current);
 
         return policy.choose(context);
@@ -200,7 +210,7 @@ final class AdaptiveDelayPolicyTest {
         SessionRules rules = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.of(InputMode.DELAY),
                                                       SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
         DelayChoice choice = new DelayChoice(INITIAL_DELAY, InputMode.DELAY);
-        DelayContext context = new DelayContext(rules, new Timeline(createGame()).getCosts(), NOMINAL_RATE, choice);
+        DelayContext context = new DelayContext(rules, createCostModel(), NOMINAL_RATE, choice);
         int tick = EVALUATION_TICK;
 
         context.update(tick - 1, NOMINAL_RATE, ROUND_TRIP_MILLIS, choice);
@@ -235,16 +245,15 @@ final class AdaptiveDelayPolicyTest {
         SessionRules rules = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.allOf(InputMode.class),
                                                       SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
 
-        policy.setWarmUp(1, 1, AdaptiveDelayPolicy.DEFAULT_WARM_UP_RESTORES);
+        policy.setWarmUp(1, 1);
         policy.setDelayEvaluations(1);
-        policy.setFramePercent(HALF_FRAME_PERCENT);
 
         // A frame limit of 25 ms; a rollback frame of one predicted tick takes 14 ms with a snapshot before every tick, 24.5 ms every 4 ticks
         // and 32.3 ms every 6.
-        Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, Timeline.DEFAULT_SNAPSHOT_INTERVAL));
-        Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, AFFORDABLE_SNAPSHOT_INTERVAL));
-        Assertions.assertSame(InputMode.DELAY, chooseMode(policy, rules, UNAFFORDABLE_SNAPSHOT_INTERVAL));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setFramePercent(0));
+        Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, Timeline.DEFAULT_SNAPSHOT_INTERVAL, HALF_FRAME_PERCENT));
+        Assertions.assertSame(InputMode.ROLLBACK, chooseMode(policy, rules, AFFORDABLE_SNAPSHOT_INTERVAL, HALF_FRAME_PERCENT));
+        Assertions.assertSame(InputMode.DELAY, chooseMode(policy, rules, UNAFFORDABLE_SNAPSHOT_INTERVAL, HALF_FRAME_PERCENT));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> createCostModel().setFramePercent(0));
     }
 
     @Test
@@ -252,7 +261,7 @@ final class AdaptiveDelayPolicyTest {
         AdaptiveDelayPolicy depthPolicy = new AdaptiveDelayPolicy();
         AdaptiveDelayPolicy targetPolicy = new AdaptiveDelayPolicy();
         SessionRules rules = createRollbackRules();
-        DelayContext context = new DelayContext(rules, new Timeline(createGame()).getCosts(), NOMINAL_RATE, depthPolicy.chooseInitial(rules));
+        DelayContext context = new DelayContext(rules, createCostModel(), NOMINAL_RATE, depthPolicy.chooseInitial(rules));
 
         targetPolicy.setRollbackTarget(ROLLBACK_TARGET);
         context.update(EVALUATION_TICK, NOMINAL_RATE, LONG_ROUND_TRIP_MILLIS, context.getCurrent());
@@ -267,7 +276,7 @@ final class AdaptiveDelayPolicyTest {
     void the_opening_target_holds_until_the_opening_ends() {
         AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
         SessionRules rules = createRollbackRules();
-        DelayContext context = new DelayContext(rules, new Timeline(createGame()).getCosts(), NOMINAL_RATE, policy.chooseInitial(rules));
+        DelayContext context = new DelayContext(rules, createCostModel(), NOMINAL_RATE, policy.chooseInitial(rules));
 
         policy.setRollbackTarget(ROLLBACK_TARGET);
         policy.setOpening(OPENING_TARGET, OPENING_MILLIS);
@@ -293,7 +302,7 @@ final class AdaptiveDelayPolicyTest {
         SessionRules rules = createRollbackRules();
         TimelineCosts costs = createCosts();
         DelayChoice choice = policy.chooseInitial(rules);
-        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, choice);
+        DelayContext context = new DelayContext(rules, new RollbackCostModel(costs), NOMINAL_RATE, choice);
         int evaluation = 1;
 
         TimelineCostsScenario.addMeasurements(costs, SPIKE_CAPTURE_NANOS, SIMULATION_NANOS, AdaptiveDelayPolicy.DEFAULT_WARM_UP_CAPTURES - 1);
@@ -339,7 +348,7 @@ final class AdaptiveDelayPolicyTest {
         TimelineCosts costs = createCosts();
         DelayChoice initial = policy.chooseInitial(rules);
         DelayChoice choice = initial;
-        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, initial);
+        DelayContext context = new DelayContext(rules, new RollbackCostModel(costs), NOMINAL_RATE, initial);
         int evaluation = 1;
 
         generousPolicy.setBudgetPercent(GENEROUS_BUDGET_PERCENT);
@@ -371,8 +380,9 @@ final class AdaptiveDelayPolicyTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setBudgetPercent(0));
         Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setDelayEvaluations(0));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setWarmUp(-1, 0, 0));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setWarmUp(0, 0, -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setWarmUp(-1, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> policy.setWarmUp(0, -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> context.getCostModel().setWarmUpRestores(-1));
     }
 
     @Test
@@ -381,7 +391,7 @@ final class AdaptiveDelayPolicyTest {
         SessionRules rules = createRollbackRules();
         TimelineCosts costs = createCosts();
         DelayChoice choice = policy.chooseInitial(rules);
-        DelayContext context = new DelayContext(rules, costs, NOMINAL_RATE, choice);
+        DelayContext context = new DelayContext(rules, new RollbackCostModel(costs), NOMINAL_RATE, choice);
         int evaluation = 1;
 
         for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
@@ -433,11 +443,11 @@ final class AdaptiveDelayPolicyTest {
         DelayChoice initial = rarePolicy.chooseInitial(rules);
         DelayChoice rareChoice = initial;
         DelayChoice frequentChoice = initial;
-        DelayContext rareContext = new DelayContext(rules, rare, NOMINAL_RATE, initial);
-        DelayContext frequentContext = new DelayContext(rules, frequent, NOMINAL_RATE, initial);
+        DelayContext rareContext = new DelayContext(rules, new RollbackCostModel(rare), NOMINAL_RATE, initial);
+        DelayContext frequentContext = new DelayContext(rules, new RollbackCostModel(frequent), NOMINAL_RATE, initial);
 
-        rarePolicy.setWarmUp(AdaptiveDelayPolicy.DEFAULT_WARM_UP_CAPTURES, AdaptiveDelayPolicy.DEFAULT_WARM_UP_TICKS, 1);
-        frequentPolicy.setWarmUp(AdaptiveDelayPolicy.DEFAULT_WARM_UP_CAPTURES, AdaptiveDelayPolicy.DEFAULT_WARM_UP_TICKS, 1);
+        rareContext.getCostModel().setWarmUpRestores(1);
+        frequentContext.getCostModel().setWarmUpRestores(1);
         TimelineCostsScenario.addRestores(rare, COLD_RESTORE_NANOS, 1);
 
         // A rollback frame of 32.2 ms fits into the tick of 50 ms; one rollback in 40 ticks adds 0.8 ms per tick, one every tick 31.1 ms.
@@ -469,8 +479,8 @@ final class AdaptiveDelayPolicyTest {
         DelayChoice initial = estimatedPolicy.chooseInitial(rules);
         DelayChoice estimatedChoice = initial;
         DelayChoice measuredChoice = initial;
-        DelayContext estimatedContext = new DelayContext(rules, estimated, NOMINAL_RATE, initial);
-        DelayContext measuredContext = new DelayContext(rules, measured, NOMINAL_RATE, initial);
+        DelayContext estimatedContext = new DelayContext(rules, new RollbackCostModel(estimated), NOMINAL_RATE, initial);
+        DelayContext measuredContext = new DelayContext(rules, new RollbackCostModel(measured), NOMINAL_RATE, initial);
 
         Assertions.assertEquals(TimelineCosts.UNKNOWN, estimated.estimateRestoreNanos(), "nothing to estimate before a capture");
 
@@ -490,8 +500,8 @@ final class AdaptiveDelayPolicyTest {
             TimelineCostsScenario.addMeasurements(costs, CAPTURE_NANOS, SIMULATION_NANOS, PHASE_MEASUREMENTS);
         }
 
-        TimelineCostsScenario.addRestores(estimated, RESTORE_NANOS, AdaptiveDelayPolicy.DEFAULT_WARM_UP_RESTORES - 1);
-        TimelineCostsScenario.addRestores(measured, RESTORE_NANOS, AdaptiveDelayPolicy.DEFAULT_WARM_UP_RESTORES);
+        TimelineCostsScenario.addRestores(estimated, RESTORE_NANOS, RollbackCostModel.DEFAULT_WARM_UP_RESTORES - 1);
+        TimelineCostsScenario.addRestores(measured, RESTORE_NANOS, RollbackCostModel.DEFAULT_WARM_UP_RESTORES);
 
         SnapshotPartCost partCost = estimated.getPartCosts().getFirst();
 
@@ -500,10 +510,10 @@ final class AdaptiveDelayPolicyTest {
         Assertions.assertEquals(estimated.getCaptureNanos() + partCost.getWriteNanos() - partCost.getCaptureNanos(), estimated.estimateRestoreNanos(),
                                 "the capture with the copied part written");
         Assertions.assertEquals(written.getCaptureNanos(), written.estimateRestoreNanos(), "the capture of parts that always write");
-        Assertions.assertEquals(AdaptiveDelayPolicy.DEFAULT_WARM_UP_RESTORES, measured.getRestoreCount());
+        Assertions.assertEquals(RollbackCostModel.DEFAULT_WARM_UP_RESTORES, measured.getRestoreCount());
 
-        estimatedPolicy.setFramePercent(HALF_FRAME_PERCENT);
-        measuredPolicy.setFramePercent(HALF_FRAME_PERCENT);
+        estimatedContext.getCostModel().setFramePercent(HALF_FRAME_PERCENT);
+        measuredContext.getCostModel().setFramePercent(HALF_FRAME_PERCENT);
 
         // The estimated restore of 21.9 ms makes a rollback frame of 33.9 ms, over the frame limit of 25 ms; the measured one of 2 ms 14 ms.
         for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
@@ -518,13 +528,16 @@ final class AdaptiveDelayPolicyTest {
     @Test
     void the_chosen_interval_keeps_or_returns_to_rollback_mode_where_the_previous_interval_does_not_fit() {
         AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
-        AdaptiveSnapshotInterval chooser = new AdaptiveSnapshotInterval();
         SessionRules rules = createRollbackRules();
         Timeline timeline = new Timeline(createGame(), SLOW_GAME_INTERVAL);
         TimelineCosts costs = TimelineCostsScenario.createCosts(timeline, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS);
         DelayChoice choice = policy.chooseInitial(rules);
-        DelayContext context = new DelayContext(rules, costs, SLOW_GAME_RATE, choice);
+        DelayContext context = new DelayContext(rules, new RollbackCostModel(costs), SLOW_GAME_RATE, choice);
+        AdaptiveSnapshotInterval chooser = new AdaptiveSnapshotInterval(context.getCostModel());
+        int evaluationTicks = (int) SLOW_GAME_RATE.toTicks(TimeUnit.MILLISECONDS.toMicros(AdaptiveSnapshotInterval.EVALUATION_MILLIS));
         int evaluation = 1;
+
+        chooser.choose(0, 0, SLOW_GAME_RATE);
 
         for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
             choice = evaluateSpan(policy, context, choice, evaluation++, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS, 0);
@@ -532,8 +545,7 @@ final class AdaptiveDelayPolicyTest {
 
         Assertions.assertSame(InputMode.DELAY, choice.getMode(), "the rollback frame of 28.2 ms is over the frame limit of 20 ms");
 
-        int chosen = chooser.chooseInterval(SLOW_GAME_INTERVAL, SLOW_GAME_CAPTURE_NANOS, SLOW_GAME_SIMULATION_NANOS, SLOW_GAME_CAPTURE_NANOS, 0,
-                                            SLOW_GAME_RATE.toNanoseconds(1L));
+        int chosen = chooser.choose(evaluationTicks, evaluationTicks, SLOW_GAME_RATE);
 
         Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, chosen, "the chooser counted no capture of the confirmed ticks");
 
@@ -564,13 +576,13 @@ final class AdaptiveDelayPolicyTest {
         DelayChoice initial = confirmedPolicy.chooseInitial(rules);
         DelayChoice confirmedChoice = initial;
         DelayChoice predictedChoice = initial;
-        DelayContext confirmedContext = new DelayContext(rules, confirmed, LARGE_GAME_RATE, initial);
-        DelayContext predictedContext = new DelayContext(rules, predicted, LARGE_GAME_RATE, initial);
-        DelayContext shortContext = new DelayContext(rules, shortCosts, LARGE_GAME_RATE, initial);
+        DelayContext confirmedContext = new DelayContext(rules, new RollbackCostModel(confirmed), LARGE_GAME_RATE, initial);
+        DelayContext predictedContext = new DelayContext(rules, new RollbackCostModel(predicted), LARGE_GAME_RATE, initial);
+        DelayContext shortContext = new DelayContext(rules, new RollbackCostModel(shortCosts), LARGE_GAME_RATE, initial);
         int evaluationTicks = (int) LARGE_GAME_RATE.toTicks(TimeUnit.MILLISECONDS.toMicros(AdaptiveDelayPolicy.EVALUATION_MILLIS));
 
-        for (AdaptiveDelayPolicy policy : new AdaptiveDelayPolicy[]{confirmedPolicy, predictedPolicy, shortPolicy}) {
-            policy.setFramePercent(WIDE_FRAME_PERCENT);
+        for (DelayContext context : new DelayContext[]{confirmedContext, predictedContext, shortContext}) {
+            context.getCostModel().setFramePercent(WIDE_FRAME_PERCENT);
         }
 
         // The first span holds no rate: a capture before every tick.
@@ -601,11 +613,11 @@ final class AdaptiveDelayPolicyTest {
         SessionRules rules = createRollbackRules();
         TimelineCosts costs = createCosts();
         DelayChoice choice = policy.chooseInitial(rules);
-        DelayContext context = new DelayContext(rules, costs, LARGE_GAME_RATE, choice);
+        DelayContext context = new DelayContext(rules, new RollbackCostModel(costs), LARGE_GAME_RATE, choice);
         int evaluationTicks = (int) LARGE_GAME_RATE.toTicks(TimeUnit.MILLISECONDS.toMicros(AdaptiveDelayPolicy.EVALUATION_MILLIS));
         int evaluation = 1;
 
-        policy.setFramePercent(WIDE_FRAME_PERCENT);
+        context.getCostModel().setFramePercent(WIDE_FRAME_PERCENT);
 
         // Without predicted ticks, a capture before 22 % of the ticks.
         for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS * 2; index++) {
@@ -615,7 +627,7 @@ final class AdaptiveDelayPolicyTest {
 
         Assertions.assertSame(InputMode.ROLLBACK, choice.getMode());
 
-        policy.setFramePercent(HALF_FRAME_PERCENT);
+        context.getCostModel().setFramePercent(HALF_FRAME_PERCENT);
 
         for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_DELAY_EVALUATIONS; index++) {
             choice = evaluateSpan(policy, context, choice, evaluation++, LARGE_GAME_CAPTURE_NANOS, LARGE_GAME_SIMULATION_NANOS,
@@ -624,7 +636,7 @@ final class AdaptiveDelayPolicyTest {
 
         Assertions.assertSame(InputMode.DELAY, choice.getMode(), "the rollback frame over the frame limit");
 
-        policy.setFramePercent(WIDE_FRAME_PERCENT);
+        context.getCostModel().setFramePercent(WIDE_FRAME_PERCENT);
 
         // A longer round trip predicts ticks, each with a capture.
         for (int index = 0; index < AdaptiveDelayPolicy.DEFAULT_RECOVERY_EVALUATIONS * 2; index++) {

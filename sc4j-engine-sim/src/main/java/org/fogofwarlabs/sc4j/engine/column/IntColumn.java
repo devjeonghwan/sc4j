@@ -166,12 +166,14 @@ public class IntColumn extends Column {
      * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
      * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
      * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * <p>
+     * This class answers for its own values. A subclass whose {@link #writeSnapshot} reads other state answers for that state too.
      *
-     * @return {@code true} for this class, {@code false} for a subclass unless it answers for its own values
+     * @return {@code true}
      */
     @Override
     public boolean canCaptureConcurrently() {
-        return this.getClass() == IntColumn.class;
+        return true;
     }
 
     /**

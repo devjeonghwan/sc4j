@@ -154,13 +154,23 @@ public final class StateSnapshot {
     static @NotNull StateSnapshotReader createReader(@NotNull SnapshotSubject game,
                                                      byte @NotNull [] values, int offset, int length,
                                                      @Nullable SnapshotConstants constants) {
+        return new StateSnapshotReader(game.getTypes(), listPlayers(game), values, offset, length, constants);
+    }
+
+    /**
+     * Lists the players of a game by slot index, as a reader of the game names them.
+     *
+     * @param game the game
+     * @return the players
+     */
+    static @NotNull List<@NotNull Player> listPlayers(@NotNull SnapshotSubject game) {
         List<Player> players = new ArrayList<>(game.getPlayerCount());
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
             players.add(game.getPlayer(index));
         }
 
-        return new StateSnapshotReader(game.getTypes(), players, values, offset, length, constants);
+        return players;
     }
 
     /**

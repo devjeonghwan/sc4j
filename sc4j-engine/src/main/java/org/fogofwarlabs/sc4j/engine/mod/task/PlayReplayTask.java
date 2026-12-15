@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game. The task reads the replay of the run's
@@ -51,24 +52,6 @@ public final class PlayReplayTask implements HeadlessTask {
             return replay.createPlayer(games, ReplayPlayer.FORWARD_ONLY);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The replay {0} is of a map the mod does not have: {1}", file, replay.getSetup().getMap().getName());
-        }
-    }
-
-    /**
-     * Runs the next tick of a player as one frame of a profile.
-     *
-     * @param profile the profile of the playback
-     * @param ticks   the measure of the ticks within the profile
-     * @param player  the player of the replay
-     * @return {@code true} if a tick ran, {@code false} at the end of the replay
-     */
-    private static boolean runProfiledTick(@NotNull Profile profile, @NotNull PacerProfile ticks, @NotNull ReplayPlayer player) {
-        profile.beginFrame();
-
-        try {
-            return ticks.runTick(player::runTick);
-        } finally {
-            profile.endFrame();
         }
     }
 
@@ -122,10 +105,12 @@ public final class PlayReplayTask implements HeadlessTask {
                 Simulation simulation = player.getSimulation();
                 Profile profile = new Profile(NAME, Profile.DEFAULT_REPORT_INTERVAL);
                 PacerProfile ticks = new PacerProfile(profile, null);
+                BooleanSupplier playerTick = player::runTick;
+                BooleanSupplier measuredTick = () -> ticks.runTick(playerTick);
 
                 profile.startSession();
 
-                while (runProfiledTick(profile, ticks, player)) {
+                while (profile.runFrame(measuredTick)) {
                     tickHashes.add(simulation.computeSharedTickHash());
                 }
 

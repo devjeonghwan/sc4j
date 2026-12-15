@@ -34,6 +34,15 @@ final class StandardComputerPlayerSystemTest {
     private static final int VALUES_PER_PLAYER = 10;
 
     /**
+     * The player index of the second computer slot of {@link #createSetup()}, whose controller holds machine state in a machine game.
+     */
+    private static final int MACHINE_PLAYER_INDEX = 3;
+    /**
+     * The player index that no slot has, for a machine game whose controllers all hold shared state only.
+     */
+    private static final int NO_MACHINE_PLAYER_INDEX = -1;
+
+    /**
      * Runs the script of one computer player: waits, then the instructions up to the first that stops the script.
      */
     private static final class ScriptController implements ComputerController {
@@ -249,8 +258,8 @@ final class StandardComputerPlayerSystemTest {
 
     @Test
     void has_machine_state_should_answer_for_the_controllers_the_attach_created() {
-        Game shared = createMachineGame(-1);
-        Game machine = createMachineGame(3);
+        Game shared = createMachineGame(NO_MACHINE_PLAYER_INDEX);
+        Game machine = createMachineGame(MACHINE_PLAYER_INDEX);
         StandardComputerPlayerSystem sharedSystem = (StandardComputerPlayerSystem) shared.getSystem(ComputerPlayerSystem.KEY);
         StandardComputerPlayerSystem machineSystem = (StandardComputerPlayerSystem) machine.getSystem(ComputerPlayerSystem.KEY);
 

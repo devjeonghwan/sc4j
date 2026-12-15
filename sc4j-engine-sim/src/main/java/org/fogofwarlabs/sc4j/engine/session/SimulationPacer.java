@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.session;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
-import org.fogofwarlabs.sc4j.engine.profile.PacerProfile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,8 +23,8 @@ import java.util.function.BooleanSupplier;
  * ({@link #setUnpaced}) runs ticks regardless of the time, still bound by the most ticks per update. A tick the game holds back uses its time
  * without running ({@link #skipTick}). {@link #increaseSpeed} and {@link #decreaseSpeed} step through the speed steps ({@link #setSpeedSteps}).
  * <p>
- * A pacer with a {@link PacerProfile} ({@link #setProfile}) runs each tick through it, which times the ticks and the waits for a tick that
- * could not run and counts the updates that fell behind; the profile only measures and never changes which ticks run.
+ * A pacer with a {@link PacerObserver} ({@link #setObserver}) runs each tick through it and ends each update that runs ticks at it, such as a
+ * profile that times the ticks and the waits for a tick that could not run; the observer only measures and never changes which ticks run.
  * <p>
  * The pacer is not thread-safe.
  */
@@ -69,7 +68,7 @@ public final class SimulationPacer {
     private long owedMicroseconds;
     private int periodTick;
 
-    private @Nullable PacerProfile profile;
+    private @Nullable PacerObserver observer;
 
     /**
      * Creates a {@link SimulationPacer} instance at normal speed with {@value #DEFAULT_MAXIMUM_TICKS_PER_UPDATE} ticks per update at most and
@@ -106,7 +105,7 @@ public final class SimulationPacer {
         this.owedMicroseconds = 0L;
         this.periodTick       = 0;
 
-        this.profile = null;
+        this.observer = null;
     }
 
     /**
@@ -329,20 +328,20 @@ public final class SimulationPacer {
     }
 
     /**
-     * @return the profile that measures the pacer's ticks, or {@code null} if they are not measured
+     * @return the observer of the pacer's ticks, or {@code null} if they are not observed
      */
-    public @Nullable PacerProfile getProfile() {
-        return this.profile;
+    public @Nullable PacerObserver getObserver() {
+        return this.observer;
     }
 
     /**
-     * Sets the profile that measures the pacer's ticks: each tick of an update runs through it ({@link PacerProfile#runTick}) and each update
-     * that runs ticks ends at it ({@link PacerProfile#endUpdate}).
+     * Sets the observer of the pacer's ticks: each tick of an update runs through it ({@link PacerObserver#runTick}) and each update that runs
+     * ticks ends at it ({@link PacerObserver#endUpdate}).
      *
-     * @param profile the profile, or {@code null} to stop measuring
+     * @param observer the observer, or {@code null} to stop observing
      */
-    public void setProfile(@Nullable PacerProfile profile) {
-        this.profile = profile;
+    public void setObserver(@Nullable PacerObserver observer) {
+        this.observer = observer;
     }
 
     /**
@@ -427,23 +426,23 @@ public final class SimulationPacer {
     }
 
     /**
-     * Runs one tick, through the profile if one measures the ticks.
+     * Runs one tick, through the observer if one observes the ticks.
      */
     private boolean runTick(@NotNull BooleanSupplier tick) {
-        PacerProfile current = this.profile;
+        PacerObserver current = this.observer;
 
         return current == null ? tick.getAsBoolean() : current.runTick(tick);
     }
 
     /**
-     * Ends an update at the profile if one measures the ticks.
+     * Ends an update at the observer if one observes the ticks.
      *
      * @param ran    the ticks that ran
      * @param behind whether the update ran its most ticks with a tick's time still owed
      * @return the ticks that ran
      */
     private int endUpdate(int ran, boolean behind) {
-        PacerProfile current = this.profile;
+        PacerObserver current = this.observer;
 
         if (current != null) {
             current.endUpdate(behind, TimeUnit.MICROSECONDS.toNanos(this.getTickMicroseconds()));

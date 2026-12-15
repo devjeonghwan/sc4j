@@ -10,9 +10,9 @@ import java.util.List;
 
 /**
  * Feeds the costs of a timeline ({@link TimelineCosts}) into a {@link Profile}: at the end of each frame it adds the time of the snapshot
- * captures, of the snapshot restores and of the simulation of ticks run again since the last frame to the {@value #CAPTURE_SECTION},
- * {@value #RESTORE_SECTION} and {@value #AGAIN_SECTION} sections within the ticks section, and the restores and the ticks run again to the
- * {@value #ROLLBACKS_COUNTER} and {@value #AGAIN_COUNTER} counters. The report of a session describes the average costs and the
+ * captures, of the snapshot restores and of the re-simulation of ticks since the last frame to the {@value #CAPTURE_SECTION},
+ * {@value #RESTORE_SECTION} and {@value #RESIMULATION_SECTION} sections within the ticks section, and the restores and the re-simulated ticks
+ * to the {@value #ROLLBACKS_COUNTER} and {@value #RESIMULATED_TICKS_COUNTER} counters. The report of a session describes the average costs and the
  * {@value #DESCRIBED_PARTS} parts of the game's state whose captures take longest; a cost never measured is left out.
  */
 public final class TimelineProfileSource implements ProfileSource {
@@ -29,17 +29,17 @@ public final class TimelineProfileSource implements ProfileSource {
      */
     public static final @NotNull String RESTORE_SECTION = "restore";
     /**
-     * The name of the section of the simulation of ticks run again.
+     * The name of the section of the re-simulation of ticks.
      */
-    public static final @NotNull String AGAIN_SECTION = "again";
+    public static final @NotNull String RESIMULATION_SECTION = "resimulation";
     /**
      * The name of the counter of the snapshot restores.
      */
     public static final @NotNull String ROLLBACKS_COUNTER = "rollbacks";
     /**
-     * The name of the counter of the ticks run again.
+     * The name of the counter of the re-simulated ticks.
      */
-    public static final @NotNull String AGAIN_COUNTER = "ticks again";
+    public static final @NotNull String RESIMULATED_TICKS_COUNTER = "resimulated ticks";
     /**
      * The parts of the game's state the report of a session describes.
      */
@@ -58,15 +58,15 @@ public final class TimelineProfileSource implements ProfileSource {
 
     private final @NotNull ProfileSection capture;
     private final @NotNull ProfileSection restore;
-    private final @NotNull ProfileSection again;
+    private final @NotNull ProfileSection resimulation;
     private final @NotNull ProfileCounter rollbacks;
-    private final @NotNull ProfileCounter ticksAgain;
+    private final @NotNull ProfileCounter resimulatedTicks;
 
     private long captureNanoseconds;
     private long restoreNanoseconds;
-    private long againNanoseconds;
+    private long resimulationNanoseconds;
     private long restoreCount;
-    private long againCount;
+    private long resimulatedTickCount;
 
     /**
      * Creates a {@link TimelineProfileSource} instance that adds its sections within a ticks section and its counters to the section's profile;
@@ -82,17 +82,17 @@ public final class TimelineProfileSource implements ProfileSource {
 
         this.costs = costs;
 
-        this.capture    = profile.addSection(CAPTURE_SECTION, ticks);
-        this.restore    = profile.addSection(RESTORE_SECTION, ticks);
-        this.again      = profile.addSection(AGAIN_SECTION, ticks);
-        this.rollbacks  = profile.addCounter(ROLLBACKS_COUNTER);
-        this.ticksAgain = profile.addCounter(AGAIN_COUNTER);
+        this.capture          = profile.addSection(CAPTURE_SECTION, ticks);
+        this.restore          = profile.addSection(RESTORE_SECTION, ticks);
+        this.resimulation     = profile.addSection(RESIMULATION_SECTION, ticks);
+        this.rollbacks        = profile.addCounter(ROLLBACKS_COUNTER);
+        this.resimulatedTicks = profile.addCounter(RESIMULATED_TICKS_COUNTER);
 
-        this.captureNanoseconds = costs.getCaptureTotalNanos();
-        this.restoreNanoseconds = costs.getRestoreTotalNanos();
-        this.againNanoseconds   = costs.getAgainTotalNanos();
-        this.restoreCount       = costs.getRestoreCount();
-        this.againCount         = costs.getAgainCount();
+        this.captureNanoseconds      = costs.getCaptureTotalNanos();
+        this.restoreNanoseconds      = costs.getRestoreTotalNanos();
+        this.resimulationNanoseconds = costs.getResimulationTotalNanos();
+        this.restoreCount            = costs.getRestoreCount();
+        this.resimulatedTickCount    = costs.getResimulatedTicks();
     }
 
     /**
@@ -105,7 +105,7 @@ public final class TimelineProfileSource implements ProfileSource {
 
 
     /**
-     * Adds the capture, restore and run-again times and counts since the last frame to the sections and counters.
+     * Adds what changed since the last frame to the profile's sections and counters: the capture, restore and re-simulation times and counts.
      *
      * @param profile the profile whose frame ends
      */
@@ -113,21 +113,21 @@ public final class TimelineProfileSource implements ProfileSource {
     public void sample(@NotNull Profile profile) {
         long capturedNanoseconds = this.costs.getCaptureTotalNanos();
         long restoredNanoseconds = this.costs.getRestoreTotalNanos();
-        long ranAgainNanoseconds = this.costs.getAgainTotalNanos();
+        long resimulatedNanoseconds = this.costs.getResimulationTotalNanos();
         long restoredCount = this.costs.getRestoreCount();
-        long ranAgainCount = this.costs.getAgainCount();
+        long resimulatedCount = this.costs.getResimulatedTicks();
 
         this.capture.add(capturedNanoseconds - this.captureNanoseconds);
         this.restore.add(restoredNanoseconds - this.restoreNanoseconds);
-        this.again.add(ranAgainNanoseconds - this.againNanoseconds);
+        this.resimulation.add(resimulatedNanoseconds - this.resimulationNanoseconds);
         this.rollbacks.add(restoredCount - this.restoreCount);
-        this.ticksAgain.add(ranAgainCount - this.againCount);
+        this.resimulatedTicks.add(resimulatedCount - this.resimulatedTickCount);
 
-        this.captureNanoseconds = capturedNanoseconds;
-        this.restoreNanoseconds = restoredNanoseconds;
-        this.againNanoseconds   = ranAgainNanoseconds;
-        this.restoreCount       = restoredCount;
-        this.againCount         = ranAgainCount;
+        this.captureNanoseconds      = capturedNanoseconds;
+        this.restoreNanoseconds      = restoredNanoseconds;
+        this.resimulationNanoseconds = resimulatedNanoseconds;
+        this.restoreCount            = restoredCount;
+        this.resimulatedTickCount    = resimulatedCount;
     }
 
     /**

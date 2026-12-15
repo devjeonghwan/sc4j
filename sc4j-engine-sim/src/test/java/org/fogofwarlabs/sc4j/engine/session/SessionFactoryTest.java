@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -74,7 +74,7 @@ final class SessionFactoryTest {
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
         Player player = game.getPlayer(0);
         CommandSink outgoing = local;
-        WorkScope work = WorkService.createDirect().getRoot();
+        WorkScope work = new DirectWorkService().getRoot();
 
         commands.freeze();
 
@@ -108,7 +108,7 @@ final class SessionFactoryTest {
         Game game = createGame();
         LocalInputs local = new LocalInputs();
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
-        WorkScope work = WorkService.createDirect().getRoot();
+        WorkScope work = new DirectWorkService().getRoot();
 
         commands.freeze();
 
@@ -130,7 +130,7 @@ final class SessionFactoryTest {
 
         commands.freeze();
 
-        GameSession session = SessionFactory.createLocal(WorkService.createDirect().getRoot(), driver, commands, game.getPlayer(0), local);
+        GameSession session = SessionFactory.createLocal(new DirectWorkService().getRoot(), driver, commands, game.getPlayer(0), local);
 
         Assertions.assertSame(session.getWork().getCompute(), driver.compute);
 

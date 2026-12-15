@@ -462,6 +462,8 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull Profile profile;
     private final @NotNull ProfileSection updateSection;
     private final @NotNull ProfileSection drawSection;
+    private final @NotNull ProfileSection presentSection;
+    private final @NotNull HostProfile hostProfile;
 
     private final @NotNull MusicPlaylist music;
     private final @NotNull SettingVolume soundVolume;
@@ -548,16 +550,15 @@ public final class SceneClient implements AutoCloseable {
         this.inputHandlers = new CopyOnWriteArrayList<>();
         this.scriptRoute   = new ScriptRoute();
 
-        this.profile = new Profile(PROFILE_LOOP_NAME, Profile.DEFAULT_REPORT_INTERVAL);
-
         // The engine's sections in the order of a frame.
-        this.profile.addSection(ClientHost.EVENTS_SECTION);
+        Profile frames = new Profile(PROFILE_LOOP_NAME, Profile.DEFAULT_REPORT_INTERVAL);
+        ProfileSection eventsSection = frames.addSection(ClientHost.EVENTS_SECTION);
 
-        this.updateSection = this.profile.addSection(UPDATE_SECTION);
-        this.drawSection   = this.profile.addSection(DRAW_SECTION);
-
-        this.profile.addSection(ClientShell.PRESENT_SECTION);
-        this.profile.addSection(ClientHost.PACE_SECTION);
+        this.profile        = frames;
+        this.updateSection  = frames.addSection(UPDATE_SECTION);
+        this.drawSection    = frames.addSection(DRAW_SECTION);
+        this.presentSection = frames.addSection(ClientShell.PRESENT_SECTION);
+        this.hostProfile    = new HostProfile(frames, eventsSection, frames.addSection(ClientHost.PACE_SECTION));
 
         this.music       = new MusicPlaylist(audio);
         this.soundVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
@@ -749,6 +750,20 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull ProfileSection getDrawSection() {
         return this.drawSection;
+    }
+
+    /**
+     * @return the profile section of a frame's present, which the shell measures ({@link ClientShell#PRESENT_SECTION})
+     */
+    public @NotNull ProfileSection getPresentSection() {
+        return this.presentSection;
+    }
+
+    /**
+     * @return the client's profile with the sections the host measures each pass of its loop in ({@link ClientHost#run})
+     */
+    public @NotNull HostProfile getHostProfile() {
+        return this.hostProfile;
     }
 
     /**

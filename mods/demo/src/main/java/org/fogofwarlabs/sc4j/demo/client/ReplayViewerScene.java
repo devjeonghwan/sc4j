@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.demo.game.DemoGames;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.scene.SceneSession;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
@@ -38,7 +39,8 @@ import java.util.List;
  * Plays a replay back on the {@link DemoGameScreen} through the replay format of the run that recognizes it ({@link GameFileFormat#find},
  * {@link GameFileFormat#readPlayback}): the replay's game in a replay session without local player (every unit shown), driven by the engine
  * {@link ReplayPlayer} of the playback ({@link GamePlayback#createPlayer}). The player is paced at the game's current tick rate, pausable and
- * seekable, and keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for seeks back.
+ * seekable, and keeps a state snapshot every {@value #SNAPSHOT_INTERVAL} ticks for seeks back. The playback is measured in the client's
+ * profile ({@link SceneSession}) until the scene closes.
  * <p>
  * The console's queue region holds the engine {@link ReplayPanel}: the game time reached and the replay's end time, the speed, a bar to seek
  * and buttons to pause, change the speed and follow the next player. The top bar shows the followed player's resources and supply, named by
@@ -65,8 +67,9 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
     private final @NotNull Path file;
 
+    private final @NotNull SceneSession sceneSession;
+
     private @Nullable ReplayPlayer player;
-    private @Nullable GameSession session;
     private @Nullable DemoGameScreen screen;
 
     private final @NotNull List<@NotNull Player> players;
@@ -87,9 +90,10 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
         this.file = file;
 
-        this.player  = null;
-        this.session = null;
-        this.screen  = null;
+        this.sceneSession = new SceneSession(demo.getClient());
+
+        this.player = null;
+        this.screen = null;
 
         this.players      = new ArrayList<>();
         this.viewedPlayer = 0;
@@ -173,15 +177,11 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         playing.getPacer().setGameClock(created.getClock());
 
         ReplayPlayer previousPlayer = this.player;
-        GameSession previousSession = this.session;
 
-        this.player  = playing;
-        this.session = session;
-        this.screen  = shown;
+        this.player = playing;
+        this.screen = shown;
 
-        if (previousSession != null) {
-            previousSession.close();
-        }
+        this.sceneSession.open(session, playing.getPacer());
 
         if (previousPlayer != null) {
             previousPlayer.close();
@@ -359,14 +359,13 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
      * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
-     * Releases the screen's pictures and closes the replay's session ({@link GameSession#close()}) and its player
+     * Releases the screen's pictures, ends the profile's session and closes the replay's session ({@link SceneSession#close()}) and its player
      * ({@link ReplayPlayer#close()}).
      */
     @Override
     public void close() {
         DemoGameScreen shown = this.screen;
         ReplayPlayer playing = this.player;
-        GameSession current = this.session;
 
         this.screen = null;
 
@@ -376,9 +375,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
             );
         }
 
-        if (current != null) {
-            current.close();
-        }
+        this.sceneSession.close();
 
         if (playing != null) {
             playing.close();

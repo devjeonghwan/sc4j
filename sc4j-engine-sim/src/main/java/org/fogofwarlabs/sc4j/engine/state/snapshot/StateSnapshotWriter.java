@@ -25,10 +25,11 @@ import java.util.Objects;
  * for none), a content type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
  * ({@link #NO_PLAYER} for none).
  * <p>
- * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}). A writer of a
- * {@link StateSnapshotBuffer} writes the frame of the capture, the values outside every part, and records where each part goes; the buffer
- * writes each part into a writer of its own and copies a part whose revision did not change from the reference capture
- * ({@link SnapshotContributor#getSnapshotRevision()}). The frame and the parts in their order hold the values a single writer would write.
+ * The writer reuses one growable array across captures. A game writes each contributor as one part ({@link #writePart}). The frame writer of a
+ * {@link StateSnapshotBuffer} writes the frame of the capture, the values outside every part, and records where each part goes in the buffer's
+ * part table ({@link SnapshotPartTable}); the buffer writes each part into a writer of its own and copies a part whose revision did not change
+ * from the reference capture ({@link SnapshotContributor#getSnapshotRevision()}). The frame and the parts in their order hold the values a single
+ * writer would write.
  * <p>
  * A writer of a {@link StateSnapshotBuffer} keeps the constant arrays ({@link #writeConstantBytes}) by reference instead of copying their bytes.
  */
@@ -43,10 +44,6 @@ public final class StateSnapshotWriter {
      */
     private static final int INITIAL_CAPACITY = 256;
     /**
-     * The first capacity of the part table.
-     */
-    private static final int INITIAL_PART_CAPACITY = 32;
-    /**
      * The first capacity of the reserved positions of a part.
      */
     private static final int INITIAL_RESERVED_CAPACITY = 4;
@@ -55,18 +52,25 @@ public final class StateSnapshotWriter {
     private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
     private static final @NotNull VarHandle LONGS = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
 
+    /**
+     * Creates a {@link StateSnapshotWriter} instance with no values that writes the frame of a capture: it records each part at its place in a
+     * part table ({@link #writePart}) instead of writing it; {@link #reset} sets the content of the game it writes.
+     *
+     * @param constants the table that keeps the constant arrays by reference
+     * @param partTable the table the parts are recorded in
+     * @return the created {@link StateSnapshotWriter} instance
+     */
+    static @NotNull StateSnapshotWriter createFrameWriter(@NotNull SnapshotConstants constants, @NotNull SnapshotPartTable partTable) {
+        return new StateSnapshotWriter(constants, partTable);
+    }
+
     private final @Nullable SnapshotConstants constants;
-    private final boolean framed;
+    private final @NotNull SnapshotPartPlacement placement;
 
     private byte @NotNull [] values;
     private int length;
 
     private @Nullable TypeResolver types;
-
-    private @Nullable SnapshotContributor @NotNull [] parts;
-    private long @NotNull [] partRevisions;
-    private int @NotNull [] partOffsets;
-    private int partCount;
 
     private int partDepth;
     private int @NotNull [] reservedPositions;
@@ -77,7 +81,7 @@ public final class StateSnapshotWriter {
      * {@link #reset} sets the content of the game it writes.
      */
     StateSnapshotWriter() {
-        this(null, false);
+        this(null, StateSnapshotWriter::writePartInPlace);
     }
 
     /**
@@ -87,30 +91,20 @@ public final class StateSnapshotWriter {
      * @param constants the table that keeps the constant arrays by reference, or {@code null} to write their bytes
      */
     StateSnapshotWriter(@Nullable SnapshotConstants constants) {
-        this(constants, false);
+        this(constants, StateSnapshotWriter::writePartInPlace);
     }
 
     /**
      * Creates a {@link StateSnapshotWriter} instance with no values; {@link #reset} sets the content of the game it writes.
-     *
-     * @param constants the table that keeps the constant arrays by reference, or {@code null} to write their bytes
-     * @param framed    {@code true} to record each part at its place ({@link #writePart}) instead of writing it, {@code false} to write it in place
      */
-    StateSnapshotWriter(@Nullable SnapshotConstants constants, boolean framed) {
+    private StateSnapshotWriter(@Nullable SnapshotConstants constants, @NotNull SnapshotPartPlacement placement) {
         this.constants = constants;
-        this.framed    = framed;
+        this.placement = placement;
 
         this.values = new byte[INITIAL_CAPACITY];
         this.length = 0;
 
         this.types = null;
-
-        int partCapacity = framed ? INITIAL_PART_CAPACITY : 0;
-
-        this.parts         = new SnapshotContributor[partCapacity];
-        this.partRevisions = new long[partCapacity];
-        this.partOffsets   = new int[partCapacity];
-        this.partCount     = 0;
 
         this.partDepth         = 0;
         this.reservedPositions = new int[INITIAL_RESERVED_CAPACITY];
@@ -137,47 +131,6 @@ public final class StateSnapshotWriter {
     @Nullable SnapshotConstants getConstants() {
         return this.constants;
     }
-
-    /**
-     * @return the number of parts a framed writer recorded since the last reset, {@code 0} for any other writer
-     */
-    int getPartCount() {
-        return this.partCount;
-    }
-
-    /**
-     * Returns a part the framed writer recorded.
-     *
-     * @param index the index of the part, below {@link #getPartCount()}
-     * @return the part
-     * @throws IndexOutOfBoundsException if the index is not below {@link #getPartCount()}
-     */
-    @NotNull SnapshotContributor getPart(int index) {
-        SnapshotContributor part = index < this.partCount ? this.parts[index] : null;
-
-        if (part == null) {
-            throw Exceptions.newIndexOutOfBoundsException("The snapshot writer recorded no part {0} of {1}.", index, this.partCount);
-        }
-
-        return part;
-    }
-
-    /**
-     * @param index the index of the part, below {@link #getPartCount()}
-     * @return the revision of the recorded part when it was recorded
-     */
-    long getPartRevision(int index) {
-        return this.partRevisions[index];
-    }
-
-    /**
-     * @param index the index of the part, below {@link #getPartCount()}
-     * @return the offset in the frame at which the values of the recorded part go
-     */
-    int getPartOffset(int index) {
-        return this.partOffsets[index];
-    }
-
 
     /**
      * Writes an {@code int} value.
@@ -414,7 +367,7 @@ public final class StateSnapshotWriter {
 
     /**
      * Writes a contributor of the game as one part of the capture, with the values of its {@link SnapshotContributor#writeSnapshot}, read back
-     * by {@link StateSnapshotReader#readPart}. The writer of a {@link StateSnapshotBuffer} records the part and its revision at this place
+     * by {@link StateSnapshotReader#readPart}. The frame writer of a {@link StateSnapshotBuffer} records the part and its revision at this place
      * instead, and the buffer writes the part's values on its own ({@link StateSnapshotBuffer#capture}) once the game wrote every value outside
      * its parts, so a part's {@link SnapshotContributor#writeSnapshot} changes no value written outside the parts. A part written from inside
      * another part is written in place.
@@ -430,12 +383,14 @@ public final class StateSnapshotWriter {
 
         this.reservedCount = 0;
 
-        if (this.framed) {
-            this.addPart(part, part.getSnapshotRevision());
+        this.placement.placePart(this, part);
+    }
 
-            return;
-        }
-
+    /**
+     * Writes a part outside every other part in place: the values of its {@link SnapshotContributor#writeSnapshot}, in which a part written
+     * from inside the part is written in place too.
+     */
+    private void writePartInPlace(@NotNull SnapshotContributor part) {
         this.partDepth++;
 
         try {
@@ -455,8 +410,8 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Discards the values, the constant arrays, the part table and the reserved positions written so far and keeps the arrays, for the values
-     * of a whole capture or of its frame.
+     * Discards the values, the constant arrays and the reserved positions written so far and keeps the allocated value and reserved position
+     * arrays, for the values of a whole capture or of its frame; the buffer of a frame writer clears its part table itself.
      *
      * @param types the content of the game the next values are written from
      */
@@ -467,8 +422,8 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Discards the values, the constant arrays, the part table and the reserved positions written so far and keeps the arrays, for the values
-     * of one part ({@link StateSnapshotBuffer#capture}): a part the next values write is written in place.
+     * Discards the values, the constant arrays and the reserved positions written so far and keeps the allocated value and reserved position
+     * arrays, for the values of one part ({@link StateSnapshotBuffer#capture}): a part the next values write is written in place.
      *
      * @param types the content of the game the next values are written from
      */
@@ -508,7 +463,8 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Discards the values, the constant arrays, the part table and the reserved positions written so far and keeps the arrays.
+     * Discards the values, the constant arrays and the reserved positions written so far and keeps the allocated value and reserved position
+     * arrays.
      */
     private void clear(@NotNull TypeResolver types) {
         this.length = 0;
@@ -519,30 +475,7 @@ public final class StateSnapshotWriter {
             this.constants.clear();
         }
 
-        Arrays.fill(this.parts, 0, this.partCount, null);
-
-        this.partCount     = 0;
         this.reservedCount = 0;
-    }
-
-    /**
-     * Adds a part at the end of the values to the part table.
-     */
-    private void addPart(@NotNull SnapshotContributor part, long revision) {
-        int index = this.partCount;
-
-        if (index == this.parts.length) {
-            int capacity = Math.max(INITIAL_PART_CAPACITY, index * 2);
-
-            this.parts         = Arrays.copyOf(this.parts, capacity);
-            this.partRevisions = Arrays.copyOf(this.partRevisions, capacity);
-            this.partOffsets   = Arrays.copyOf(this.partOffsets, capacity);
-        }
-
-        this.parts[index]         = part;
-        this.partRevisions[index] = revision;
-        this.partOffsets[index]   = this.length;
-        this.partCount++;
     }
 
     /**

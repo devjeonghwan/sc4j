@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.profile;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -107,7 +107,7 @@ final class SessionProfileTest {
 
         commands.freeze();
 
-        return SessionFactory.createNetwork(WorkService.createDirect().getRoot(), new PlainDriver(new Simulation(game, local)),
+        return SessionFactory.createNetwork(new DirectWorkService().getRoot(), new PlainDriver(new Simulation(game, local)),
                                             commands, null, local, status);
     }
 
@@ -124,7 +124,7 @@ final class SessionProfileTest {
 
         Assertions.assertTrue(profile.isSessionRunning());
         Assertions.assertTrue(measured.isMeasuring());
-        Assertions.assertSame(measured.getPacerProfile(), pacer.getProfile());
+        Assertions.assertSame(measured.getPacerProfile(), pacer.getObserver());
 
         profile.beginFrame();
         profile.endFrame();
@@ -138,7 +138,7 @@ final class SessionProfileTest {
         Assertions.assertEquals(new SessionProfileSource(status).describe(), report.getNotes().getFirst().getText());
         Assertions.assertFalse(profile.isSessionRunning());
         Assertions.assertFalse(measured.isMeasuring());
-        Assertions.assertNull(pacer.getProfile(), "the pacer is detached");
+        Assertions.assertNull(pacer.getObserver(), "the pacer is detached");
         Assertions.assertNull(measured.end(), "an ended session is not ended again");
 
         profile.startSession();
@@ -162,8 +162,8 @@ final class SessionProfileTest {
         measured.start(createSession(null), second);
         now[0] += TimeUnit.SECONDS.toNanos(SECOND_SECONDS);
 
-        Assertions.assertNull(first.getProfile(), "the pacer measured before is detached");
-        Assertions.assertSame(measured.getPacerProfile(), second.getProfile());
+        Assertions.assertNull(first.getObserver(), "the pacer measured before is detached");
+        Assertions.assertSame(measured.getPacerProfile(), second.getObserver());
 
         ProfileReport report = measured.end();
 

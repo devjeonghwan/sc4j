@@ -134,19 +134,20 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
+     * @return the number of API answers sent as "not modified", for a conditional request whose entity tag still matched
+     */
+    public int getNotModifiedAnswerCount() {
+        return this.notModifiedAnswers.get();
+    }
+
+
+    /**
      * Creates a {@link ReleaseClient} instance for the REST API whose HTTP client runs its tasks on the scenario's blocking lane.
      *
      * @return the created {@link ReleaseClient} instance
      */
     public @NotNull ReleaseClient createClient() {
         return new ReleaseClient(this.getApi(), this.workService.getRoot().getBlocking());
-    }
-
-    /**
-     * @return the number of API answers sent as "not modified", for a conditional request whose entity tag still matched
-     */
-    public int getNotModifiedAnswerCount() {
-        return this.notModifiedAnswers.get();
     }
 
     /**

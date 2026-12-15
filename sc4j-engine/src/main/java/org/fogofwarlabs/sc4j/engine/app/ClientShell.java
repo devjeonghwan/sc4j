@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
-import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -130,7 +129,7 @@ public final class ClientShell implements HostApplication {
         this.input   = input;
 
         this.client         = client;
-        this.presentSection = client.getProfile().addSection(PRESENT_SECTION);
+        this.presentSection = client.getPresentSection();
     }
 
     /**
@@ -145,13 +144,14 @@ public final class ClientShell implements HostApplication {
 
     /**
      * Returns the profile of the application's frames, in which the host measures each pass of its loop as a frame with the
-     * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}).
+     * {@value ClientHost#EVENTS_SECTION} and {@value ClientHost#PACE_SECTION} sections ({@link ClientHost#run}). The host reads it once per
+     * run.
      *
-     * @return the client's profile ({@link SceneClient#getProfile()})
+     * @return the client's profile with its host sections ({@link SceneClient#getHostProfile()})
      */
     @Override
-    public @NotNull Profile getProfile() {
-        return this.client.getProfile();
+    public @NotNull HostProfile getProfile() {
+        return this.client.getHostProfile();
     }
 
 

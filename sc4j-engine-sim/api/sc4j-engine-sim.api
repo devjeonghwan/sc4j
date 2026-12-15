@@ -1444,7 +1444,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<T exte
   public boolean get(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty, org.fogofwarlabs.sc4j.engine.player.Player, T);
   public int get(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T);
   public int getPlayerCount();
-  public void contributePlayerColumnStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int, org.fogofwarlabs.sc4j.engine.player.Player);
+  public void contributePlayerColumnStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>, org.fogofwarlabs.sc4j.engine.player.Player);
   public void set(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty, org.fogofwarlabs.sc4j.engine.player.Player, T, boolean);
   public void set(org.fogofwarlabs.sc4j.engine.content.property.IntProperty, org.fogofwarlabs.sc4j.engine.player.Player, T, int);
 }
@@ -1457,7 +1457,8 @@ public abstract class org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T
   public final int getColumnCount();
   public final int getTypeCount();
   public final int indexOf(T);
-  public final long computeColumnStateHash(int);
+  public final java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getColumnProperties();
+  public final long computeColumnStateHash(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
   public final org.fogofwarlabs.sc4j.engine.column.BooleanColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty);
   public final org.fogofwarlabs.sc4j.engine.column.Column getColumn(org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
   public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<?>);
@@ -1467,10 +1468,8 @@ public abstract class org.fogofwarlabs.sc4j.engine.content.table.PropertyTable<T
   public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.IntProperty);
   public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty<?>);
   public final org.fogofwarlabs.sc4j.engine.column.IntColumn getColumn(org.fogofwarlabs.sc4j.engine.content.property.TypeSetProperty<?>);
-  public final org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?> getColumnProperty(int);
   public final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T> getKind();
-  public final org.fogofwarlabs.sc4j.engine.state.StateScope getColumnScope(int);
-  public final void contributeColumnStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, int);
+  public final void contributeColumnStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>);
   public final void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public final void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public final void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
@@ -1973,7 +1972,6 @@ public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E ex
 }
 
 public final class org.fogofwarlabs.sc4j.engine.entity.pool.EntityIndexColumn extends org.fogofwarlabs.sc4j.engine.column.IntColumn implements org.fogofwarlabs.sc4j.engine.entity.pool.EntityLinkColumn {
-  public boolean canCaptureConcurrently();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.entity.EntityKind<?> getTarget();
   public static org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.entity.pool.EntityIndexColumn> key(java.lang.String, org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, int, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
@@ -4271,7 +4269,7 @@ public final class org.fogofwarlabs.sc4j.engine.profile.CounterStatistics {
   public org.fogofwarlabs.sc4j.engine.profile.ProfileCounter getCounter();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.profile.PacerProfile {
+public final class org.fogofwarlabs.sc4j.engine.profile.PacerProfile implements org.fogofwarlabs.sc4j.engine.session.PacerObserver {
   public boolean runTick(java.util.function.BooleanSupplier);
   public org.fogofwarlabs.sc4j.engine.profile.PacerProfile(org.fogofwarlabs.sc4j.engine.profile.Profile, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
   public org.fogofwarlabs.sc4j.engine.profile.Profile getProfile();
@@ -4287,6 +4285,7 @@ public final class org.fogofwarlabs.sc4j.engine.profile.PacerProfile {
 public final class org.fogofwarlabs.sc4j.engine.profile.Profile {
   public boolean isSessionRunning();
   public boolean removeSource(org.fogofwarlabs.sc4j.engine.profile.ProfileSource);
+  public boolean runFrame(java.util.function.BooleanSupplier);
   public java.lang.String getLoopName();
   public java.time.Duration getReportInterval();
   public java.util.List<org.fogofwarlabs.sc4j.engine.profile.ProfileCounter> getCounters();
@@ -4355,6 +4354,7 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileReport {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.profile.ProfileSection {
+  public boolean measure(java.util.function.BooleanSupplier);
   public java.lang.String getName();
   public java.lang.String toString();
   public long getRecentNanoseconds();
@@ -4362,6 +4362,7 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileSection {
   public void add(long);
   public void begin();
   public void end();
+  public void measure(java.lang.Runnable);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.profile.ProfileSource {
@@ -4406,10 +4407,10 @@ public final class org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource im
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource(org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
   public static final int DESCRIBED_PARTS = 8;
-  public static final java.lang.String AGAIN_COUNTER = "ticks again";
-  public static final java.lang.String AGAIN_SECTION = "again";
   public static final java.lang.String CAPTURE_SECTION = "capture";
   public static final java.lang.String NAME = "timeline";
+  public static final java.lang.String RESIMULATED_TICKS_COUNTER = "resimulated ticks";
+  public static final java.lang.String RESIMULATION_SECTION = "resimulation";
   public static final java.lang.String RESTORE_SECTION = "restore";
   public static final java.lang.String ROLLBACKS_COUNTER = "rollbacks";
   public void sample(org.fogofwarlabs.sc4j.engine.profile.Profile);
@@ -4559,13 +4560,11 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy imp
   public boolean isOverBudget();
   public int getBudgetPercent();
   public int getDelayEvaluations();
-  public int getFramePercent();
   public int getOpeningTarget();
   public int getRecoveryEvaluations();
   public int getRecoveryPercent();
   public int getRollbackTarget();
   public int getWarmUpCaptures();
-  public int getWarmUpRestores();
   public int getWarmUpTicks();
   public long getOpeningMillis();
   public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy();
@@ -4573,11 +4572,9 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy imp
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice chooseInitial(org.fogofwarlabs.sc4j.engine.session.SessionRules);
   public static final int DEFAULT_BUDGET_PERCENT = 50;
   public static final int DEFAULT_DELAY_EVALUATIONS = 3;
-  public static final int DEFAULT_FRAME_PERCENT = 100;
   public static final int DEFAULT_RECOVERY_EVALUATIONS = 3;
   public static final int DEFAULT_RECOVERY_PERCENT = 30;
   public static final int DEFAULT_WARM_UP_CAPTURES = 32;
-  public static final int DEFAULT_WARM_UP_RESTORES = 4;
   public static final int DEFAULT_WARM_UP_TICKS = 96;
   public static final int DELAY_MARGIN = 1;
   public static final int DEPTH_TARGET = 2147483647;
@@ -4586,25 +4583,21 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy imp
   public static final long EVALUATION_MILLIS = 2000l;
   public void setBudgetPercent(int);
   public void setDelayEvaluations(int);
-  public void setFramePercent(int);
   public void setOpening(int, long);
   public void setRecoveryEvaluations(int);
   public void setRecoveryPercent(int);
   public void setRollbackTarget(int);
-  public void setWarmUp(int, int, int);
+  public void setWarmUp(int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rollback.AdaptiveSnapshotInterval {
-  public int choose(org.fogofwarlabs.sc4j.engine.timeline.Timeline, org.fogofwarlabs.sc4j.engine.game.TickRate);
-  public int getFramePercent();
+  public int choose(int, int, org.fogofwarlabs.sc4j.engine.game.TickRate);
   public int getMaximumInterval();
-  public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveSnapshotInterval();
+  public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveSnapshotInterval(org.fogofwarlabs.sc4j.engine.rollback.RollbackCostModel);
   public static final int CHANGE_PERCENT = 10;
-  public static final int DEFAULT_FRAME_PERCENT = 100;
   public static final int DEFAULT_MAXIMUM_INTERVAL = 8;
   public static final int WINDOW_EVALUATIONS = 8;
   public static final long EVALUATION_MILLIS = 2000l;
-  public void setFramePercent(int);
   public void setMaximumInterval(int);
 }
 
@@ -4623,8 +4616,8 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.DelayContext {
   public long getRoundTripMillis();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice getCurrent();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackCostModel getCostModel();
   public org.fogofwarlabs.sc4j.engine.session.SessionRules getRules();
-  public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts getCosts();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy {
@@ -4638,10 +4631,25 @@ public interface org.fogofwarlabs.sc4j.engine.rollback.InputPrediction {
   public static final org.fogofwarlabs.sc4j.engine.rollback.InputPrediction REPEAT_LATEST;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackCostModel {
+  public int getFramePercent();
+  public int getWarmUpRestores();
+  public long computeFrameLimit(long);
+  public long computeRollbackFrame(int, int);
+  public long computeRollbackWork(int, int);
+  public long computeTickWork(int);
+  public long getRestoreNanos();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackCostModel(org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts);
+  public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts getCosts();
+  public static final int DEFAULT_FRAME_PERCENT = 100;
+  public static final int DEFAULT_WARM_UP_RESTORES = 4;
+  public void setFramePercent(int);
+  public void setWarmUpRestores(int);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSession implements org.fogofwarlabs.sc4j.engine.session.NetworkSession {
   public boolean isRestoreChecked();
   public boolean isSettled();
-  public boolean isSnapshotIntervalAdaptive();
   public boolean runTick();
   public boolean update();
   public int getConfirmedTick();
@@ -4654,21 +4662,27 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSession impleme
   public org.fogofwarlabs.sc4j.engine.lockstep.WaitingState getWaitingState();
   public org.fogofwarlabs.sc4j.engine.rollback.AdaptiveSnapshotInterval getAdaptiveSnapshotInterval();
   public org.fogofwarlabs.sc4j.engine.rollback.DelayChoice getChoice();
+  public org.fogofwarlabs.sc4j.engine.rollback.RollbackCostModel getCostModel();
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackSession(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.session.TickInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.session.SessionRoster, org.fogofwarlabs.sc4j.engine.session.SessionRules, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
   public org.fogofwarlabs.sc4j.engine.rollback.RollbackSession(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper, org.fogofwarlabs.sc4j.engine.session.TickInputTransport, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.session.SessionRoster, org.fogofwarlabs.sc4j.engine.session.SessionRules, org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy, org.fogofwarlabs.sc4j.engine.rollback.InputPrediction, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
+  public org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting getSnapshotIntervalSetting();
   public org.fogofwarlabs.sc4j.engine.session.HashExchange getHashExchange();
   public org.fogofwarlabs.sc4j.engine.session.SessionRoster getRoster();
   public org.fogofwarlabs.sc4j.engine.session.SessionRules getRules();
   public org.fogofwarlabs.sc4j.engine.session.SessionStatistics getStatistics();
   public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
-  public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts getCosts();
-  public static final int ADAPTIVE_SNAPSHOT_INTERVAL = 0;
+  public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts findTimelineCosts();
   public void dropWaitingPeers();
   public void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
   public void setCompute(org.fogofwarlabs.sc4j.base.work.ComputeLane);
   public void setResimulationBudget(int);
   public void setRestoreChecked(boolean);
-  public void setSnapshotInterval(int);
+  public void setSnapshotIntervalSetting(org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting);
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting {
+  public static org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting adaptive();
+  public static org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting fixed(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rules.ContentRules {
@@ -5124,6 +5138,11 @@ public interface org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy {
   public static org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy withinLagTicks(int);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.session.PacerObserver {
+  public abstract boolean runTick(java.util.function.BooleanSupplier);
+  public abstract void endUpdate(boolean, long);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.session.Participant {
   public boolean isObserver();
   public java.lang.String toString();
@@ -5303,6 +5322,7 @@ public interface org.fogofwarlabs.sc4j.engine.session.SessionStatus {
   public abstract org.fogofwarlabs.sc4j.engine.session.SessionStatistics getStatistics();
   public abstract void dropWaitingPeers();
   public abstract void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
+  public default org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts findTimelineCosts();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
@@ -5315,8 +5335,8 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public long getOwedMicroseconds();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.game.tick.GameClock getGameClock();
-  public org.fogofwarlabs.sc4j.engine.profile.PacerProfile getProfile();
   public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();
+  public org.fogofwarlabs.sc4j.engine.session.PacerObserver getObserver();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate, int);
   public org.fogofwarlabs.sc4j.engine.session.UntimedTicks getUntimedTicks();
@@ -5328,9 +5348,9 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public void reset();
   public void setGameClock(org.fogofwarlabs.sc4j.engine.game.tick.GameClock);
   public void setMaximumTicksPerUpdate(int);
+  public void setObserver(org.fogofwarlabs.sc4j.engine.session.PacerObserver);
   public void setOwedTimePolicy(org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy);
   public void setPaused(boolean);
-  public void setProfile(org.fogofwarlabs.sc4j.engine.profile.PacerProfile);
   public void setSpeed(int);
   public void setSpeedSteps(java.util.List<java.lang.Integer>);
   public void setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
@@ -5602,12 +5622,20 @@ public final class org.fogofwarlabs.sc4j.engine.state.StateHash {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown {
-  public int getCount();
-  public java.lang.String getName(int);
+  public java.util.List<java.lang.String> findDifferentParts(org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown);
   public java.util.List<java.lang.String> getNames();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown$Part> getParts();
   public long getStateHash();
-  public long getValue(int);
-  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown(long, java.util.List<java.lang.String>, long[]);
+  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown(long, java.util.List<org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown$Part>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown$Part {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public long getHash();
+  public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown$Part(java.lang.String, long);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.state.StateHashContributor {
@@ -5914,8 +5942,6 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public int getConfirmedTick();
   public int getOldestTick();
   public int getPresentTick();
-  public int getResimulatedTicks();
-  public int getRestoreCount();
   public int getRewindDepth();
   public int getSnapshotCaptureCount();
   public int getSnapshotCount();
@@ -5956,8 +5982,6 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
   public int getSnapshotInterval();
   public java.util.List<org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost> getPartCosts();
   public long estimateRestoreNanos();
-  public long getAgainCount();
-  public long getAgainTotalNanos();
   public long getBufferBytes();
   public long getCaptureBytes();
   public long getCaptureCount();
@@ -5965,6 +5989,8 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
   public long getCaptureTotalNanos();
   public long getCreatedBufferCount();
   public long getNewTickCaptureCount();
+  public long getResimulatedTicks();
+  public long getResimulationTotalNanos();
   public long getRestoreCount();
   public long getRestoreNanos();
   public long getRestoreTotalNanos();

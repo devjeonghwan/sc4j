@@ -146,10 +146,7 @@ final class MachineColumnTest {
         Assertions.assertEquals(other.computeSharedStateHashBreakdown().getNames(), parts.getNames());
         Assertions.assertTrue(parts.getNames().contains("content units rank"));
         Assertions.assertFalse(parts.getNames().contains("content units lookup"), "the breakdown names the shared columns only");
-
-        for (int index = 0; index < parts.getCount(); index++) {
-            Assertions.assertEquals(other.computeSharedStateHashBreakdown().getValue(index), parts.getValue(index), parts.getName(index));
-        }
+        Assertions.assertEquals(other.computeSharedStateHashBreakdown().getParts(), parts.getParts());
 
         StateSnapshot snapshot = StateSnapshot.capture(game);
 

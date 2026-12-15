@@ -115,21 +115,18 @@ final class PooledWorkService extends WorkService {
     }
 
     /**
-     * Starts a loop: on its own thread, or for the direct service on the test's steps.
+     * Creates an unstarted {@link ServiceThread} instance for the loop of a scope, which runs a step, then sleeps a period, until it is stopped.
+     * The pooled service runs it on a dedicated thread of its own.
      *
-     * @param loop the loop
+     * @param scope  the scope of the loop
+     * @param spec   the spec of the loop's thread
+     * @param period the sleep after each step
+     * @param loop   the step
+     * @return the created {@link ServiceThread} instance
      */
     @Override
-    void startLoop(@NotNull ServiceThread loop) {
-        loop.start();
-    }
-
-    /**
-     * @return {@code true} if loops run on threads of their own, {@code false} if they run only on the test's steps
-     */
-    @Override
-    boolean hasLoopThreads() {
-        return true;
+    @NotNull ServiceThread createLoop(@NotNull WorkScope scope, @NotNull ThreadSpec spec, @NotNull Duration period, @NotNull ServiceLoop loop) {
+        return new LoopThread(scope, spec, period, loop);
     }
 
     /**

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.profile;
 
+import org.fogofwarlabs.sc4j.engine.session.PacerObserver;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -7,14 +9,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Measures the ticks a {@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer} runs in a {@link Profile}: the {@value #TICKS_SECTION} section
- * times each tick the pacer runs or tries, the {@value #TICKS_RUN_COUNTER} counter counts the ticks that ran, the {@value #BEHIND_COUNTER} counter
- * counts the updates that reached their most ticks with a tick's time still owed, and the {@value #WAITING_COUNTER} counter adds the whole
- * milliseconds from a tick that could not run, such as one whose inputs are missing, to the next tick that ran. A wait counts in the frame that ends
- * it and is no part of a frame's time; the time below a whole millisecond carries over to the next wait. Each update also sets the profile's tick
- * budget ({@link Profile#setTickBudget}) to the duration of the next tick.
+ * Measures the ticks a {@link SimulationPacer} runs in a {@link Profile} as its observer ({@link SimulationPacer#setObserver}): the
+ * {@value #TICKS_SECTION} section times each tick the pacer runs or tries, the {@value #TICKS_RUN_COUNTER} counter counts the ticks that ran,
+ * the {@value #BEHIND_COUNTER} counter counts the updates that reached their most ticks with a tick's time still owed, and the
+ * {@value #WAITING_COUNTER} counter adds the whole milliseconds from a tick that could not run, such as one whose inputs are missing, to the next
+ * tick that ran. A wait counts in the frame that ends it and is no part of a frame's time; the time below a whole millisecond carries over to the
+ * next wait. Each update also sets the profile's tick budget ({@link Profile#setTickBudget}) to the duration of the next tick.
  */
-public final class PacerProfile {
+public final class PacerProfile implements PacerObserver {
     /**
      * The name of the section of the ticks.
      */
@@ -88,23 +90,18 @@ public final class PacerProfile {
 
 
     /**
-     * Runs one tick in the ticks section and counts it if it ran. A tick that could not run starts a wait unless one runs; the next tick that ran
+     * Runs one tick of the pacer and returns what the tick returned.
+     * <p>
+     * Runs the tick in the ticks section and counts it if it ran. A tick that could not run starts a wait unless one runs; the next tick that ran
      * ends the wait at its start and adds the wait's whole milliseconds to the waiting counter.
      *
      * @param tick the tick, which returns {@code true} if it ran and {@code false} if it could not run
      * @return what the tick returned
      */
+    @Override
     public boolean runTick(@NotNull BooleanSupplier tick) {
         long start = this.waitStart == NOT_WAITING ? NOT_WAITING : this.profile.readClock();
-        boolean ran;
-
-        this.ticks.begin();
-
-        try {
-            ran = tick.getAsBoolean();
-        } finally {
-            this.ticks.end();
-        }
+        boolean ran = this.ticks.measure(tick);
 
         if (!ran) {
             if (this.waitStart == NOT_WAITING) {
@@ -129,11 +126,14 @@ public final class PacerProfile {
     }
 
     /**
-     * Ends an update of the pacer: counts it if it fell behind and sets the profile's tick budget.
+     * Ends an update of the pacer that ran ticks.
+     * <p>
+     * Counts the update if it fell behind and sets the profile's tick budget.
      *
      * @param fellBehind      whether the update ran its most ticks with a tick's time still owed
      * @param tickNanoseconds the duration of the next tick in nanoseconds
      */
+    @Override
     public void endUpdate(boolean fellBehind, long tickNanoseconds) {
         if (fellBehind) {
             this.behind.increment();

@@ -24,13 +24,98 @@ import java.util.Objects;
  * Every read is checked: an array must have the length of its target, a count must fit in the bytes left ({@link #readCount}), a reference must
  * name an object of the game, and an optional part must exist on both sides. A failed check or an early end throws an {@link IOException}.
  * <p>
- * The reader reads in place from its array and can be reused ({@link #reset}). A reader of a {@link StateSnapshotBuffer} reads the frame of the
- * capture and switches to the values of each part when the game reads it ({@link #readPart}); each part must read exactly its own values.
+ * The reader reads in place from its array and can be reused ({@link #reset}). A reader of a capture of a {@link StateSnapshotBuffer}
+ * ({@link #createCaptureReader}) reads the frame of the capture and switches to the values of each part when the game reads it
+ * ({@link #readPart}); each part must read exactly its own values.
  */
 public final class StateSnapshotReader {
     private static final @NotNull VarHandle SHORTS = MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.BIG_ENDIAN);
     private static final @NotNull VarHandle INTS = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
     private static final @NotNull VarHandle LONGS = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
+
+    /**
+     * Which parts of the reading game match the parts a capture of a {@link StateSnapshotBuffer} recorded.
+     */
+    enum PartMatch {
+        /**
+         * The reading game is the captured game: a part matches only the recorded object.
+         */
+        SAME_OBJECTS {
+            @Override
+            boolean matches(@NotNull SnapshotContributor recorded, @NotNull SnapshotContributor read) {
+                return recorded == read;
+            }
+        },
+        /**
+         * The reading game is another game of the same definition: a part matches a recorded part of the same class.
+         */
+        SAME_CLASSES {
+            @Override
+            boolean matches(@NotNull SnapshotContributor recorded, @NotNull SnapshotContributor read) {
+                return recorded == read || recorded.getClass() == read.getClass();
+            }
+        };
+
+        /**
+         * Tests whether a part the game reads matches the part the capture recorded at the same place.
+         *
+         * @param recorded the recorded part
+         * @param read     the part the game reads
+         * @return {@code true} if the parts match, {@code false} otherwise
+         */
+        abstract boolean matches(@NotNull SnapshotContributor recorded, @NotNull SnapshotContributor read);
+    }
+
+    /**
+     * The capture of a {@link StateSnapshotBuffer} a reader reads its parts from, with the rule that matches the parts of the reading game.
+     */
+    private static final class Capture {
+        private final @NotNull StateSnapshotBuffer buffer;
+        private final @NotNull PartMatch partMatch;
+
+        /**
+         * Creates a {@link Capture} instance.
+         *
+         * @param buffer    the buffer that holds the capture
+         * @param partMatch which parts of the reading game match the recorded parts
+         */
+        private Capture(@NotNull StateSnapshotBuffer buffer, @NotNull PartMatch partMatch) {
+            this.buffer    = buffer;
+            this.partMatch = partMatch;
+        }
+
+        /**
+         * @return the buffer that holds the capture
+         */
+        private @NotNull StateSnapshotBuffer getBuffer() {
+            return this.buffer;
+        }
+
+        /**
+         * @return which parts of the reading game match the recorded parts
+         */
+        private @NotNull PartMatch getPartMatch() {
+            return this.partMatch;
+        }
+    }
+
+    /**
+     * Creates a {@link StateSnapshotReader} instance over the frame of a capture of a {@link StateSnapshotBuffer}, whose parts {@link #readPart}
+     * reads from the writer of each part's index.
+     *
+     * @param types     the content of the game the capture is read into
+     * @param players   the players of the game, by slot index
+     * @param capture   the buffer that holds the capture
+     * @param partMatch which parts of the game match the recorded parts
+     * @return the created {@link StateSnapshotReader} instance
+     */
+    static @NotNull StateSnapshotReader createCaptureReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players,
+                                                            @NotNull StateSnapshotBuffer capture, @NotNull PartMatch partMatch) {
+        StateSnapshotWriter frame = capture.getFrame();
+        Capture parts = new Capture(capture, partMatch);
+
+        return new StateSnapshotReader(types, players, frame.getBuffer(), 0, frame.getLength(), frame.getConstants(), parts);
+    }
 
     private final @NotNull TypeResolver types;
     private final @NotNull List<@NotNull Player> players;
@@ -40,8 +125,7 @@ public final class StateSnapshotReader {
     private int limit;
     private @Nullable SnapshotConstants constants;
 
-    private @Nullable StateSnapshotBuffer capture;
-    private boolean capturedParts;
+    private final @Nullable Capture capture;
     private int nextPart;
     private int partDepth;
 
@@ -84,6 +168,16 @@ public final class StateSnapshotReader {
     StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players,
                         byte @NotNull [] values, int offset, int length,
                         @Nullable SnapshotConstants constants) {
+        this(types, players, values, offset, length, constants, null);
+    }
+
+    /**
+     * Creates a {@link StateSnapshotReader} instance over values that start at an offset of an array, of a capture of a buffer or not.
+     */
+    private StateSnapshotReader(@NotNull TypeResolver types, @NotNull List<@NotNull Player> players,
+                                byte @NotNull [] values, int offset, int length,
+                                @Nullable SnapshotConstants constants,
+                                @Nullable Capture capture) {
         this.types   = types;
         this.players = players;
 
@@ -92,10 +186,9 @@ public final class StateSnapshotReader {
         this.limit     = Math.addExact(offset, length);
         this.constants = constants;
 
-        this.capture       = null;
-        this.capturedParts = false;
-        this.nextPart      = 0;
-        this.partDepth     = 0;
+        this.capture   = capture;
+        this.nextPart  = 0;
+        this.partDepth = 0;
     }
 
     /**
@@ -109,25 +202,10 @@ public final class StateSnapshotReader {
      * @return {@code true} if every value of the snapshot was read, every part of a capture of a buffer included, {@code false} otherwise
      */
     boolean isFinished() {
-        StateSnapshotBuffer capture = this.capture;
+        Capture capture = this.capture;
 
-        return this.position == this.limit && (capture == null || this.nextPart == capture.getFrame().getPartCount());
+        return this.position == this.limit && (capture == null || this.nextPart == capture.getBuffer().getPartTable().getCount());
     }
-
-    /**
-     * Sets the capture of a {@link StateSnapshotBuffer} whose parts {@link #readPart} reads: the reader reads the frame of the capture, and each
-     * part from the writer of its index.
-     *
-     * @param capture       the buffer that holds the capture
-     * @param capturedParts {@code true} if the game is the captured game, whose parts are the recorded objects, {@code false} if the parts are of the same classes only
-     */
-    void setCapture(@NotNull StateSnapshotBuffer capture, boolean capturedParts) {
-        this.capture       = capture;
-        this.capturedParts = capturedParts;
-        this.nextPart      = 0;
-        this.partDepth     = 0;
-    }
-
 
     /**
      * Reads a contributor of the game written as one part ({@link StateSnapshotWriter#writePart}) back with its
@@ -139,7 +217,7 @@ public final class StateSnapshotReader {
      * @throws IOException if the snapshot ends early or does not fit the part, or a captured part is another part, elsewhere or not read exactly
      */
     public void readPart(@NotNull SnapshotContributor part) throws IOException {
-        StateSnapshotBuffer capture = this.capture;
+        Capture capture = this.capture;
 
         if (capture == null || this.partDepth > 0) {
             part.readSnapshot(this);
@@ -147,27 +225,27 @@ public final class StateSnapshotReader {
             return;
         }
 
-        StateSnapshotWriter frame = capture.getFrame();
+        SnapshotPartTable table = capture.getBuffer().getPartTable();
         int index = this.nextPart;
 
-        if (index >= frame.getPartCount()) {
+        if (index >= table.getCount()) {
             throw Exceptions.newIOException("The game reads the part {0} after the {1} parts of the state snapshot.",
                                             part.getClass().getName(), index);
         }
 
-        SnapshotContributor written = frame.getPart(index);
+        SnapshotContributor written = table.getPart(index);
 
-        if (written != part && (this.capturedParts || written.getClass() != part.getClass())) {
+        if (!capture.getPartMatch().matches(written, part)) {
             throw Exceptions.newIOException("The state snapshot holds the part {0} at {1}, where the game reads the part {2}.",
                                             written.getClass().getName(), index, part.getClass().getName());
         }
 
-        if (this.position != frame.getPartOffset(index)) {
+        if (this.position != table.getOffset(index)) {
             throw Exceptions.newIOException("The game reads the part {0} at {1}, where the state snapshot holds it at {2}.",
-                                            part.getClass().getName(), this.position, frame.getPartOffset(index));
+                                            part.getClass().getName(), this.position, table.getOffset(index));
         }
 
-        StateSnapshotWriter partWriter = capture.getPartWriter(index);
+        StateSnapshotWriter partWriter = capture.getBuffer().getPartWriter(index);
         byte[] frameValues = this.values;
         int framePosition = this.position;
         int frameLimit = this.limit;

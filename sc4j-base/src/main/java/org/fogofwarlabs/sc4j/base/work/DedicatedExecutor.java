@@ -52,7 +52,7 @@ public final class DedicatedExecutor implements Executor, AutoCloseable {
         this.scope = scope;
 
         this.queue  = new LinkedBlockingQueue<>();
-        this.thread = new ServiceThread(scope, spec, this::runTasks);
+        this.thread = new OneShotThread(scope, spec, this::runTasks);
         this.closed = false;
     }
 

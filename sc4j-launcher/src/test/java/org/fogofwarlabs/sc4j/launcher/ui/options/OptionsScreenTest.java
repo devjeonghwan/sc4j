@@ -7,6 +7,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -345,7 +346,7 @@ final class OptionsScreenTest {
 
     @BeforeEach
     void createService() {
-        this.service = WorkService.createDirect();
+        this.service = new DirectWorkService();
     }
 
     @AfterEach

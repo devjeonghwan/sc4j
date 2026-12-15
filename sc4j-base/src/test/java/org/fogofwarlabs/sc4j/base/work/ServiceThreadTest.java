@@ -90,7 +90,7 @@ final class ServiceThreadTest {
 
     @Test
     void step_loops_should_run_one_step_of_each_loop_of_the_direct_service() {
-        try (DirectWorkService direct = WorkService.createDirect()) {
+        try (DirectWorkService direct = new DirectWorkService()) {
             AtomicInteger first = new AtomicInteger();
             AtomicInteger second = new AtomicInteger();
             ServiceThread firstLoop = direct.getRoot().startLoop(ThreadSpec.named("first"), PERIOD, first::incrementAndGet);

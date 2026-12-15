@@ -39,7 +39,7 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
 
         this.playerCount = playerCount;
 
-        for (TypeProperty<?> property : this.getStoredProperties()) {
+        for (TypeProperty<?> property : this.getColumnProperties()) {
             this.copyInitialValues(content, kind, property);
         }
     }
@@ -155,19 +155,20 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
 
 
     /**
-     * Mixes the values of one player in one column into the hash, in index order, as the digest of the table does. The digest stays unchanged.
-     * Allocates nothing.
+     * Mixes the values of one player in the column of a stored property into the hash, in index order, as the digest of the table does. The
+     * digest stays unchanged. Allocates nothing.
      *
-     * @param hash   the hash being computed
-     * @param column the column index ({@link #getColumnProperty})
-     * @param player the player
-     * @throws IndexOutOfBoundsException if the column index is outside the columns or the player's index is outside the players
+     * @param hash     the hash being computed
+     * @param property the stored property ({@link #getColumnProperties()})
+     * @param player   the player
+     * @throws IllegalArgumentException  if the property is not a stored property of the table
+     * @throws IndexOutOfBoundsException if the player's index is outside the players
      */
-    public void contributePlayerColumnStateHash(@NotNull StateHash hash, int column, @NotNull Player player) {
+    public void contributePlayerColumnStateHash(@NotNull StateHash hash, @NotNull TypeProperty<?> property, @NotNull Player player) {
         int typeCount = this.getTypeCount();
         int playerIndex = Objects.checkIndex(player.getIndex(), this.playerCount);
 
-        this.contributeColumnStateHash(hash, column, playerIndex * typeCount, typeCount);
+        this.contributeColumnStateHash(hash, property, playerIndex * typeCount, typeCount);
     }
 
     private int getRow(@NotNull Player player, @NotNull T type) {

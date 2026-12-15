@@ -392,7 +392,7 @@ final class SoundEffectListenerTest {
         journal.play();
 
         Assertions.assertEquals(List.of(CLICK_AT_UNIT, CLICK_AT_UNIT), played, "the tick that runs again plays neither sound twice");
-        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(1, timeline.getCosts().getRestoreCount());
         Assertions.assertEquals(POSITION_CLICKS, journal.getPlayedCount());
         Assertions.assertEquals(POSITION_CLICKS, journal.getSkippedCount());
         Assertions.assertEquals(0, journal.getCancelledCount());

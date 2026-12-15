@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.game;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
-import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -559,7 +559,7 @@ final class NetworkGameTest {
                                                                  room, "host", "");
         PublishedRoom published = hostLobby.publish(new LanRoomDirectory(hostNetwork, clock, identity, List.of()), "Duel");
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostLobby, clock, new ScenarioGames());
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostLobby, clock, new ScenarioGames());
              LanRoomDirectory directory = new LanRoomDirectory(guestNetwork, clock, identity, List.of(hostNetwork.getLocalAddress()))) {
             RoomSearch<InetSocketAddress> search = directory.search();
 
@@ -575,7 +575,7 @@ final class NetworkGameTest {
             RoomJoin<InetSocketAddress> join = directory.join(search.getRooms().getFirst(), "");
             LobbyGuest<InetSocketAddress> guestLobby = new LobbyGuest<>(guestNetwork, join, clock, identity, codec, new MemoryMaps(), "guest");
 
-            try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestLobby, clock,
+            try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestLobby, clock,
                                                                           new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
                     RoomMember local = guestLobby.getLocalMember();
@@ -685,9 +685,9 @@ final class NetworkGameTest {
         ReplacingFactory hostFactory = new ReplacingFactory();
         ReplacingFactory guestFactory = new ReplacingFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames(),
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
                                                                      hostFactory);
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(),
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
                                                                       guestFactory)) {
             Assertions.assertSame(hostSource, host.getStartSource());
             Assertions.assertFalse(host.isStarted(), "a source without a start starts nothing");
@@ -788,9 +788,9 @@ final class NetworkGameTest {
         LateGameFactory hostFactory = new LateGameFactory();
         LateGameFactory guestFactory = new LateGameFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames(),
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
                                                                      hostFactory);
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(),
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
                                                                       guestFactory)) {
             hostFactory.owner  = host;
             guestFactory.owner = guest;
@@ -884,8 +884,8 @@ final class NetworkGameTest {
         FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
         LateGameFactory guestFactory = new LateGameFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames());
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(),
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames());
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
                                                                       guestFactory)) {
             guestFactory.owner = guest;
 
@@ -966,7 +966,7 @@ final class NetworkGameTest {
             for (int number = 0; number < MACHINE_COUNT; number++) {
                 FixedStartSource source = new FixedStartSource(networks.get(number), createStart(setup, rules, roomKey, addresses, number));
 
-                games.add(new NetworkGame<>(WorkService.createDirect().getRoot(), source, clock, new ScenarioGames()));
+                games.add(new NetworkGame<>(new DirectWorkService().getRoot(), source, clock, new ScenarioGames()));
                 games.getLast().poll();
             }
 
@@ -1043,8 +1043,8 @@ final class NetworkGameTest {
         FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
         FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames());
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock,
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames());
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock,
                                                                       new ScenarioGames())) {
             host.poll();
             guest.poll();
@@ -1285,7 +1285,7 @@ final class NetworkGameTest {
         for (int index = 0; index < machineCount; index++) {
             FixedStartSource source = new FixedStartSource(networks.get(index), createStart(setup, rules, roomKey, addresses, index));
 
-            games.add(new NetworkGame<>(WorkService.createDirect().getRoot(), source, clock, new ScenarioGames()));
+            games.add(new NetworkGame<>(new DirectWorkService().getRoot(), source, clock, new ScenarioGames()));
         }
 
         for (NetworkGame<InetSocketAddress> game : games) {

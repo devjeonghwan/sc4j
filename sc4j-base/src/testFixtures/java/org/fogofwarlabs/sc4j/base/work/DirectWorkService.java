@@ -14,7 +14,7 @@ import java.util.List;
  * runs the indexes in order.
  * <p>
  * Scheduled tasks and loops do not run by themselves: {@link #advance} moves the service's clock and runs the scheduled tasks that become due,
- * and {@link #stepLoops()} runs one step of each loop. Dedicated threads ({@link WorkScope#startThread}) and executors
+ * and {@link #stepLoops()} runs one step of each loop; a loop has no thread. Dedicated threads ({@link WorkScope#startThread}) and executors
  * ({@link WorkScope#startExecutor}) are still real threads.
  */
 public final class DirectWorkService extends WorkService {
@@ -36,7 +36,7 @@ public final class DirectWorkService extends WorkService {
 
     private final @NotNull Object lock;
     private final @NotNull List<@NotNull DueWork> due;
-    private final @NotNull List<@NotNull ServiceThread> loops;
+    private final @NotNull List<@NotNull SteppedLoop> loops;
 
     private long clockNanos;
     private long sequence;
@@ -44,7 +44,7 @@ public final class DirectWorkService extends WorkService {
     /**
      * Creates a {@link DirectWorkService} instance with the default stop timeout.
      */
-    DirectWorkService() {
+    public DirectWorkService() {
         super(WorkSettings.builder().setBackgroundThreads(1).setComputeThreads(1).build());
 
         this.lock  = new Object();
@@ -112,7 +112,7 @@ public final class DirectWorkService extends WorkService {
      * interrupted, or whose stop was requested, ends.
      */
     public void stepLoops() {
-        List<ServiceThread> stepped;
+        List<SteppedLoop> stepped;
 
         synchronized (this.lock) {
             this.loops.removeIf(loop -> !loop.isAlive());
@@ -120,8 +120,8 @@ public final class DirectWorkService extends WorkService {
             stepped = List.copyOf(this.loops);
         }
 
-        for (ServiceThread loop : stepped) {
-            loop.stepDirect();
+        for (SteppedLoop loop : stepped) {
+            loop.step();
         }
     }
 
@@ -178,23 +178,29 @@ public final class DirectWorkService extends WorkService {
     }
 
     /**
-     * Starts a loop: on its own thread, or for the direct service on the test's steps.
+     * Creates an unstarted {@link ServiceThread} instance for the loop of a scope, which runs a step, then sleeps a period, until it is stopped.
+     * The direct service runs a step of it each time the test steps the loops ({@link #stepLoops()}) and never sleeps.
      *
-     * @param loop the loop
+     * @param scope  the scope of the loop
+     * @param spec   the spec of the loop's thread
+     * @param period the sleep after each step
+     * @param loop   the step
+     * @return the created {@link ServiceThread} instance
      */
     @Override
-    void startLoop(@NotNull ServiceThread loop) {
-        synchronized (this.lock) {
-            this.loops.add(loop);
-        }
+    @NotNull ServiceThread createLoop(@NotNull WorkScope scope, @NotNull ThreadSpec spec, @NotNull Duration period, @NotNull ServiceLoop loop) {
+        return new SteppedLoop(scope, this, spec.getName(), loop);
     }
 
     /**
-     * @return {@code true} if loops run on threads of their own, {@code false} if they run only on the test's steps
+     * Lists a started loop for the test's steps.
+     *
+     * @param loop the loop
      */
-    @Override
-    boolean hasLoopThreads() {
-        return false;
+    void addLoop(@NotNull SteppedLoop loop) {
+        synchronized (this.lock) {
+            this.loops.add(loop);
+        }
     }
 
     /**

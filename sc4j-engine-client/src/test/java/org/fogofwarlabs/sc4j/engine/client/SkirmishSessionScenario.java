@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client;
 
-import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
@@ -111,7 +111,7 @@ public final class SkirmishSessionScenario {
         Game game = Game.create(this.scenario.createDefinition(this.map).build(), setup);
         Player localPlayer = game.getPlayer(LOCAL_SLOT);
 
-        this.session = SessionFactory.createLocal(WorkService.createDirect().getRoot(), game, this.commands, localPlayer);
+        this.session = SessionFactory.createLocal(new DirectWorkService().getRoot(), game, this.commands, localPlayer);
         this.view    = new StandardGameView.Builder(game).setLocalPlayer(localPlayer)
                                                          .setResourceKinds(this.scenario.getResourceKinds())
                                                          .setTeamColors(TEAM_COLORS)

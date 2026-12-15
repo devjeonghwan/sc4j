@@ -171,7 +171,7 @@ public final class ComputeLane {
     }
 
     /**
-     * @return the number of threads that run the indexes of a call, the caller included; {@code 1} for the direct service
+     * @return the number of threads that run the indexes of a call, the caller included
      */
     public int getParallelism() {
         return this.scope.getService().getComputeParallelism();

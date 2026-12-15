@@ -33,7 +33,7 @@ final class PacerProfileTest {
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS), MAXIMUM_TICKS_PER_UPDATE);
         boolean[] ready = {false};
 
-        pacer.setProfile(pacerProfile);
+        pacer.setObserver(pacerProfile);
         profile.startSession();
 
         profile.beginFrame();
@@ -82,7 +82,7 @@ final class PacerProfileTest {
         SimulationPacer measured = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
         SimulationPacer plain = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
 
-        measured.setProfile(new PacerProfile(new Profile("test", REPORT_INTERVAL), null));
+        measured.setObserver(new PacerProfile(new Profile("test", REPORT_INTERVAL), null));
 
         for (long elapsed = 0; elapsed < ELAPSED_LIMIT_MILLISECONDS; elapsed += ELAPSED_STEP_MILLISECONDS) {
             Assertions.assertEquals(plain.update(elapsed, () -> true), measured.update(elapsed, () -> true));

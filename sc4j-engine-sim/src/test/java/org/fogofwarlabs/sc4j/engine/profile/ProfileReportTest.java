@@ -32,7 +32,8 @@ final class ProfileReportTest {
     private static final int NOTE_WORDS = 60;
 
     private static final @NotNull String GARBAGE_COLLECTIONS = ", gc \\d+ \\(\\d+ ms\\)";
-    private static final @NotNull String NETWORK_NOTE = "tick 233, confirmed 233, rollback 2, 0 rollbacks (0 ticks again), 0 mispredictions, 2 held";
+    private static final @NotNull String NETWORK_NOTE = "tick 233, confirmed 233, rollback 2, 0 rollbacks (0 resimulated ticks), " +
+                                                        "0 mispredictions, 2 held";
     private static final @NotNull String TIMELINE_NOTE = "snapshot every 1 ticks, capture 58 us x 233, restore 120 us x 2, " +
                                                          "simulation 160 us x 235, parts units 21 us, sprites 12 us, images 9 us, " +
                                                          "bullets 3 us, orders 2 us, fog 2 us, paths 1 us, triggers 1 us";
@@ -43,7 +44,8 @@ final class ProfileReportTest {
             "  update   6.9 0.3 132.3   ticks  2.5 0.2 46.1   capture 0.7 0.0 13.7",
             "  draw     4.2 0.5  74.6   world  1.4 0.2 24.9   terrain 0.2 0.1  2.3   scene 0.8 0.1 14.1   scene finish 0.5 0.0 8.5",
             "  overlay  0.0 0.0   0.4   hud    0.0 0.0  0.1   console 2.6 0.3 46.8",
-            "  counts    draw calls 341 (max 18), ticks run 21 (max 2), behind 0, waiting ms 40 (max 40), rollbacks 0, ticks again 0",
+            "  counts    draw calls 341 (max 18), ticks run 21 (max 2), behind 0, waiting ms 40 (max 40), rollbacks 0,",
+            "            resimulated ticks 0",
             "  worst     207.3 ms: update 86.2, console 46.8, ticks 32.4",
             "  graphics  hd textures 956 MB",
             "  network   " + NETWORK_NOTE
@@ -172,7 +174,7 @@ final class ProfileReportTest {
         ProfileCounter waiting = profile.addCounter("waiting ms");
 
         profile.addCounter("rollbacks");
-        profile.addCounter("ticks again");
+        profile.addCounter("resimulated ticks");
         profile.addSource(new FixedSource("graphics", "hd textures 956 MB", "hd textures 956 MB"));
         profile.addSource(new FixedSource("network", NETWORK_NOTE, NETWORK_NOTE));
         profile.addSource(new FixedSource("timeline", null, TIMELINE_NOTE));
@@ -294,12 +296,13 @@ final class ProfileReportTest {
         Assertions.assertNotNull(report);
 
         List<String> lines = splitLines(report);
-        int worstLine = 1;
 
         for (String line : lines.subList(1, lines.size())) {
             Assertions.assertTrue(line.length() <= ProfileReport.LINE_WIDTH, line);
             Assertions.assertEquals(line.stripTrailing(), line, "no trailing spaces");
         }
+
+        int worstLine = 1;
 
         while (!lines.get(worstLine).startsWith("  worst ")) {
             worstLine++;
@@ -307,7 +310,6 @@ final class ProfileReportTest {
 
         List<String> table = lines.subList(1, worstLine);
         List<String> noteLines = lines.subList(worstLine + 1, lines.size());
-        List<String> noteParts = new ArrayList<>();
 
         for (ProfileSection section : sections) {
             Assertions.assertEquals(1, table.stream().filter(line -> line.contains(section.getName() + " ")).count(), section.getName());
@@ -315,6 +317,8 @@ final class ProfileReportTest {
 
         Assertions.assertTrue(table.getFirst().indexOf("avg") < table.getFirst().lastIndexOf("avg"), "the table has more than one column");
         Assertions.assertTrue(noteLines.getFirst().startsWith("  note   "), noteLines.getFirst());
+
+        List<String> noteParts = new ArrayList<>();
 
         // The labels take the width of the longest label, worst, and two spaces on each side.
         for (String line : noteLines) {

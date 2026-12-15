@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.BootstrapState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;
@@ -56,7 +57,7 @@ final class BeaconLinkPanelTest {
 
     @BeforeEach
     void createService() {
-        this.service = WorkService.createDirect();
+        this.service = new DirectWorkService();
     }
 
     @AfterEach

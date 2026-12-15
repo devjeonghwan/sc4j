@@ -340,11 +340,11 @@ public final class WorkLane implements Executor {
     }
 
     /**
-     * Creates a task that runs another and logs its failure.
+     * Creates a {@link Runnable} instance that runs a task and logs its failure.
      *
      * @param label the label of the task
      * @param task  the task
-     * @return the created task
+     * @return the created {@link Runnable} instance
      */
     private @NotNull Runnable createLogged(@NotNull String label, @NotNull Runnable task) {
         return () -> {

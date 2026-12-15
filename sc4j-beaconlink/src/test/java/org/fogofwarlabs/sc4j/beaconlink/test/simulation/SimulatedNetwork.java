@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.simulation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
@@ -498,7 +498,7 @@ public final class SimulatedNetwork {
             return created[0];
         });
         created[0].setClient(new BeaconLinkClient(configuration, this.clock, clientRandom, keyPair, stamp, 0L, identity,
-                                                  KnownNodes.open(listed, null), null, created[0], WorkService.createDirect().getRoot()));
+                                                  KnownNodes.open(listed, null), null, created[0], new DirectWorkService().getRoot()));
 
         return created[0];
     }

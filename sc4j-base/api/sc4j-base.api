@@ -299,12 +299,6 @@ public interface org.fogofwarlabs.sc4j.base.work.DedicatedExecutor$Task<T, E ext
   public abstract T run() throws E;
 }
 
-public final class org.fogofwarlabs.sc4j.base.work.DirectWorkService extends org.fogofwarlabs.sc4j.base.work.WorkService {
-  public java.time.Duration getElapsed();
-  public void advance(java.time.Duration);
-  public void stepLoops();
-}
-
 public final class org.fogofwarlabs.sc4j.base.work.ScheduledWork {
   public boolean isCancelled();
   public java.lang.String getLabel();
@@ -315,15 +309,15 @@ public interface org.fogofwarlabs.sc4j.base.work.ServiceLoop {
   public abstract void step() throws java.lang.Exception;
 }
 
-public final class org.fogofwarlabs.sc4j.base.work.ServiceThread {
-  public boolean isAlive();
-  public boolean isCurrent();
+public abstract class org.fogofwarlabs.sc4j.base.work.ServiceThread {
+  public abstract boolean isAlive();
+  public abstract boolean isCurrent();
+  public abstract boolean join(java.time.Duration) throws java.lang.InterruptedException;
+  public abstract java.lang.String getName();
+  public abstract void join() throws java.lang.InterruptedException;
+  public abstract void stop();
   public boolean isStopRequested();
-  public boolean join(java.time.Duration) throws java.lang.InterruptedException;
-  public java.lang.String getName();
-  public void join() throws java.lang.InterruptedException;
   public void requestStop();
-  public void stop();
 }
 
 public final class org.fogofwarlabs.sc4j.base.work.TaskGroup implements java.lang.AutoCloseable {
@@ -393,7 +387,6 @@ public final class org.fogofwarlabs.sc4j.base.work.WorkScope implements java.lan
 public abstract class org.fogofwarlabs.sc4j.base.work.WorkService implements java.lang.AutoCloseable {
   public org.fogofwarlabs.sc4j.base.work.WorkScope getRoot();
   public org.fogofwarlabs.sc4j.base.work.WorkSettings getSettings();
-  public static org.fogofwarlabs.sc4j.base.work.DirectWorkService createDirect();
   public static org.fogofwarlabs.sc4j.base.work.WorkService create(org.fogofwarlabs.sc4j.base.work.WorkSettings);
   public void close();
 }

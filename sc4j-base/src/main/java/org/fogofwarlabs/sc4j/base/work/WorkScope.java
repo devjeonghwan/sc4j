@@ -142,7 +142,7 @@ public final class WorkScope implements AutoCloseable {
      * @throws IllegalStateException if the scope is closed
      */
     public @NotNull ServiceThread startThread(@NotNull ThreadSpec spec, @NotNull Runnable body) {
-        ServiceThread thread = new ServiceThread(this, spec, body);
+        ServiceThread thread = new OneShotThread(this, spec, body);
 
         this.addThread(thread);
         thread.start();
@@ -152,7 +152,7 @@ public final class WorkScope implements AutoCloseable {
 
     /**
      * Starts a dedicated thread that runs a step, then sleeps a period, until it is stopped. An {@link InterruptedException} of a step ends the
-     * loop; another failure is logged and the loop goes on. For the direct service the loop has no thread and runs on the test's steps.
+     * loop; another failure is logged and the loop goes on.
      *
      * @param spec   the spec of the thread
      * @param period the sleep after each step
@@ -161,10 +161,10 @@ public final class WorkScope implements AutoCloseable {
      * @throws IllegalStateException if the scope is closed
      */
     public @NotNull ServiceThread startLoop(@NotNull ThreadSpec spec, @NotNull Duration period, @NotNull ServiceLoop loop) {
-        ServiceThread thread = new ServiceThread(this, spec, loop, period, this.service.hasLoopThreads());
+        ServiceThread thread = this.service.createLoop(this, spec, period, loop);
 
         this.addThread(thread);
-        this.service.startLoop(thread);
+        thread.start();
 
         return thread;
     }

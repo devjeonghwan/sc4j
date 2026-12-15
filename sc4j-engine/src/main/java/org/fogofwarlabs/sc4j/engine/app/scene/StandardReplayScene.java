@@ -47,7 +47,6 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     private final @NotNull List<@NotNull Player> players;
 
     private @Nullable ReplayPlayer player;
-    private @Nullable GameSession session;
     private boolean restarted;
 
     private int viewedPlayer;
@@ -65,7 +64,6 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
         this.players = new ArrayList<>();
 
         this.player    = null;
-        this.session   = null;
         this.restarted = false;
 
         this.viewedPlayer = 0;
@@ -165,14 +163,6 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
             this.replaceScreen(session, playing.getPacer(), playing::setPaused);
         } else {
             this.openScreen(session, playing.getPacer(), playing::setPaused);
-        }
-
-        GameSession previous = this.session;
-
-        this.session = session;
-
-        if (previous != null) {
-            previous.close();
         }
 
         GameScreen shown = this.getScreen();
@@ -313,22 +303,17 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
      * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
      * failed to open.
      * <p>
-     * Ends the profile's session, then releases the screen, the world and the game menu, then closes the replay's player
-     * ({@link ReplayPlayer#close()}) and the session of the shown game ({@link GameSession#close()}).
+     * Ends the profile's session, then releases the game menu, the screen and the world, then closes the session of the shown game
+     * ({@link GameSession#close()}) and the replay's player ({@link ReplayPlayer#close()}).
      */
     @Override
     public void close() {
         super.close();
 
         ReplayPlayer current = this.player;
-        GameSession shown = this.session;
 
         if (current != null) {
             current.close();
-        }
-
-        if (shown != null) {
-            shown.close();
         }
     }
 }

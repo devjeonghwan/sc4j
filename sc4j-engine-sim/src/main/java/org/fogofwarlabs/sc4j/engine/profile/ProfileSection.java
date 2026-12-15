@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.profile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Measures one named part of the frames of a {@link Profile}, such as the drawing or the ticks. A section's time in a frame is the time between
  * its {@link #begin()} and {@link #end()} calls plus the time added to it ({@link #add}); its self time leaves out the time of the sections that
@@ -84,6 +86,40 @@ public final class ProfileSection {
      */
     public void end() {
         this.profile.endSection(this);
+    }
+
+    /**
+     * Runs work as one measured stretch of the section: {@link #begin()}, the work, then {@link #end()} also if the work fails. Allocates nothing
+     * itself; a caller on a path that runs every frame passes work it created once.
+     *
+     * @param work the work
+     * @throws IllegalStateException if more sections are open than the profile has sections
+     */
+    public void measure(@NotNull Runnable work) {
+        this.begin();
+
+        try {
+            work.run();
+        } finally {
+            this.end();
+        }
+    }
+
+    /**
+     * Runs work that answers as one measured stretch of the section, as {@link #measure(Runnable)} does, and returns its answer.
+     *
+     * @param work the work
+     * @return what the work returned
+     * @throws IllegalStateException if more sections are open than the profile has sections
+     */
+    public boolean measure(@NotNull BooleanSupplier work) {
+        this.begin();
+
+        try {
+            return work.getAsBoolean();
+        } finally {
+            this.end();
+        }
     }
 
     /**

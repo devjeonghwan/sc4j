@@ -70,9 +70,9 @@ final class StateHashPartsTest {
 
         Assertions.assertEquals(STATE_HASH, breakdown.getStateHash());
         Assertions.assertEquals(List.of("first", "second", "known"), breakdown.getNames());
-        Assertions.assertEquals(new StateHash().mix(1).getValue(), breakdown.getValue(0));
-        Assertions.assertEquals(new StateHash().mix(2).mix(3).getValue(), breakdown.getValue(1));
-        Assertions.assertEquals(new StateHash().mix(4).getValue(), breakdown.getValue(2));
+        Assertions.assertEquals(new StateHash().mix(1).getValue(), breakdown.getParts().get(0).getHash());
+        Assertions.assertEquals(new StateHash().mix(2).mix(3).getValue(), breakdown.getParts().get(1).getHash());
+        Assertions.assertEquals(new StateHash().mix(4).getValue(), breakdown.getParts().get(2).getHash());
     }
 
     @Test
@@ -85,8 +85,10 @@ final class StateHashPartsTest {
         full.add("part", part);
 
         Assertions.assertSame(StateScope.MACHINE, full.getScope());
-        Assertions.assertEquals(new StateHash().mix(StateScope.SHARED.ordinal()).getValue(), shared.createBreakdown(STATE_HASH).getValue(0));
-        Assertions.assertEquals(new StateHash().mix(StateScope.MACHINE.ordinal()).getValue(), full.createBreakdown(STATE_HASH).getValue(0));
+        Assertions.assertEquals(new StateHash().mix(StateScope.SHARED.ordinal()).getValue(),
+                                shared.createBreakdown(STATE_HASH).getParts().get(0).getHash());
+        Assertions.assertEquals(new StateHash().mix(StateScope.MACHINE.ordinal()).getValue(),
+                                full.createBreakdown(STATE_HASH).getParts().get(0).getHash());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new StateHashParts(0, StateScope.LOCAL));
     }
 
@@ -103,7 +105,7 @@ final class StateHashPartsTest {
 
         Assertions.assertEquals(List.of("system outer", "system outer value", "system outer nested leaf", "after"), breakdown.getNames());
         Assertions.assertEquals(4, parts.getCount());
-        Assertions.assertEquals(new StateHash().mix(5).mix(7).getValue(), breakdown.getValue(0));
-        Assertions.assertEquals(new StateHash().mix(7).getValue(), breakdown.getValue(2));
+        Assertions.assertEquals(new StateHash().mix(5).mix(7).getValue(), breakdown.getParts().get(0).getHash());
+        Assertions.assertEquals(new StateHash().mix(7).getValue(), breakdown.getParts().get(2).getHash());
     }
 }

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.profile;
 
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,8 +12,9 @@ import java.util.List;
 
 /**
  * Measures one game session in a {@link Profile}: the ticks through a {@link PacerProfile}, the state of a network session
- * ({@link SessionProfileSource}) and the timeline costs of a rollback session ({@link TimelineProfileSource}). {@link #start} attaches them and
- * starts a session of the profile unless one runs; {@link #end()} makes the report of the whole session with them, then detaches them.
+ * ({@link SessionProfileSource}) and the costs of its timeline ({@link SessionStatus#findTimelineCosts()}, {@link TimelineProfileSource}).
+ * {@link #start} attaches them and starts a session of the profile unless one runs; {@link #end()} makes the report of the whole session with
+ * them, then detaches them.
  * <p>
  * A client measures its game session in the client's profile under the update section. A headless loop, such as a network test, measures it in
  * a profile of its own: it begins and ends the profile's frames and runs the ticks through {@link PacerProfile#runTick}. It is used from the
@@ -68,9 +69,9 @@ public final class SessionProfile {
 
     /**
      * Measures a game session: the pacer's ticks, the state of the session's network session ({@link GameSession#getNetworkStatus()}) and
-     * the timeline costs of a rollback session. The pacer and the sources measured before are detached first. Starts a session of the profile
-     * unless one runs, so a game session measured again, such as the new game of a replay restarted for a seek back, goes on in the same
-     * session of the profile.
+     * the costs of its timeline ({@link SessionStatus#findTimelineCosts()}). The pacer and the sources measured before are detached first.
+     * Starts a session of the profile unless one runs, so a game session measured again, such as the new game of a replay restarted for a seek
+     * back, goes on in the same session of the profile.
      *
      * @param session the game session
      * @param pacer   the pacer of the session's ticks, or {@code null} for a loop that runs its ticks through {@link #getPacerProfile()}
@@ -81,15 +82,17 @@ public final class SessionProfile {
         this.detach();
 
         if (pacer != null) {
-            pacer.setProfile(this.pacerProfile);
+            pacer.setObserver(this.pacerProfile);
         }
 
         if (status != null) {
-            this.sources.add(new SessionProfileSource(status));
-        }
+            TimelineCosts costs = status.findTimelineCosts();
 
-        if (status instanceof RollbackSession rollback) {
-            this.sources.add(new TimelineProfileSource(rollback.getCosts(), this.pacerProfile.getTicks()));
+            this.sources.add(new SessionProfileSource(status));
+
+            if (costs != null) {
+                this.sources.add(new TimelineProfileSource(costs, this.pacerProfile.getTicks()));
+            }
         }
 
         for (ProfileSource source : this.sources) {
@@ -129,8 +132,8 @@ public final class SessionProfile {
     public void detach() {
         SimulationPacer current = this.pacer;
 
-        if (current != null && current.getProfile() == this.pacerProfile) {
-            current.setProfile(null);
+        if (current != null && current.getObserver() == this.pacerProfile) {
+            current.setObserver(null);
         }
 
         for (ProfileSource source : this.sources) {

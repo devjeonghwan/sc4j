@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /**
  * Describes the state of a network session in the reports of a {@link Profile}: the tick and the confirmed tick, the input mode and delay,
- * the rollbacks and the ticks run again, the mispredictions and the held ticks so far ({@link SessionStatus#getStatistics()}). It reads the
+ * the rollbacks and the resimulated ticks, the mispredictions and the held ticks so far ({@link SessionStatus#getStatistics()}). It reads the
  * statistics at report time only.
  */
 public final class SessionProfileSource implements ProfileSource {
@@ -47,7 +47,7 @@ public final class SessionProfileSource implements ProfileSource {
     /**
      * Describes the source's state for a report of the report interval: the session's statistics so far.
      *
-     * @return the description, such as {@code "tick 1200, confirmed 1196, rollback 2, 3 rollbacks (14 ticks again), 1 mispredictions, 0 held"}
+     * @return the description, such as {@code "tick 1200, confirmed 1196, rollback 2, 3 rollbacks (14 resimulated ticks), 1 mispredictions, 0 held"}
      */
     @Override
     public @NotNull String describe() {
@@ -55,7 +55,7 @@ public final class SessionProfileSource implements ProfileSource {
 
         return "tick " + statistics.getTick() + ", confirmed " + statistics.getConfirmedTick() + ", " +
                statistics.getInputMode().name().toLowerCase(Locale.ROOT) + " " + statistics.getInputDelay() + ", " +
-               statistics.getRollbackCount() + " rollbacks (" + statistics.getResimulatedTicks() + " ticks again), " +
+               statistics.getRollbackCount() + " rollbacks (" + statistics.getResimulatedTicks() + " resimulated ticks), " +
                statistics.getMispredictionCount() + " mispredictions, " + statistics.getHeldTicks() + " held";
     }
 }

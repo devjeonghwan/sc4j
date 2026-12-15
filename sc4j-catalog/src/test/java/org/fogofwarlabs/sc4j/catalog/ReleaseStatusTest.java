@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.catalog;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
 import org.jetbrains.annotations.NotNull;
@@ -48,7 +48,7 @@ final class ReleaseStatusTest {
     private final @NotNull WorkScope work;
 
     ReleaseStatusTest() {
-        this.work = WorkService.createDirect().getRoot();
+        this.work = new DirectWorkService().getRoot();
     }
 
     @Test

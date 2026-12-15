@@ -179,8 +179,6 @@ public final class Timeline {
     private @Nullable TickInputs running;
 
     private int snapshotCaptureCount;
-    private int restoreCount;
-    private int resimulatedTicks;
 
     /**
      * Creates a {@link Timeline} instance of a game between ticks with {@link #DEFAULT_SNAPSHOT_INTERVAL}. The timeline starts at the game's
@@ -252,8 +250,6 @@ public final class Timeline {
         this.running = null;
 
         this.snapshotCaptureCount = 0;
-        this.restoreCount         = 0;
-        this.resimulatedTicks     = 0;
     }
 
     /**
@@ -470,20 +466,6 @@ public final class Timeline {
         return this.snapshotCaptureCount;
     }
 
-    /**
-     * @return the restores of the game to an earlier tick so far, by a re-simulation or a rewind
-     */
-    public int getRestoreCount() {
-        return this.restoreCount;
-    }
-
-    /**
-     * @return the ticks run again after restores so far
-     */
-    public int getResimulatedTicks() {
-        return this.resimulatedTicks;
-    }
-
 
     /**
      * Tests whether the timeline holds a snapshot of the game before a tick.
@@ -607,7 +589,6 @@ public final class Timeline {
             }
 
             this.runTick();
-            this.resimulatedTicks++;
             remaining--;
         }
 
@@ -640,7 +621,6 @@ public final class Timeline {
 
         while (this.tick < tick) {
             this.runTick();
-            this.resimulatedTicks++;
         }
 
         this.simulation.applyLiveInputs();
@@ -728,7 +708,7 @@ public final class Timeline {
     private void runTick() {
         Game game = this.simulation.getGame();
         int tick = this.tick;
-        boolean again = tick < this.present;
+        boolean resimulated = tick < this.present;
         TickInputs tickInputs = this.inputs[tick & (this.inputs.length - 1)];
 
         if (game.getClock().getTick() != tick) {
@@ -758,7 +738,13 @@ public final class Timeline {
             this.running = null;
         }
 
-        this.costs.addSimulation(System.nanoTime() - start, again);
+        long nanos = System.nanoTime() - start;
+
+        if (resimulated) {
+            this.costs.addResimulation(nanos);
+        } else {
+            this.costs.addSimulation(nanos);
+        }
 
         this.tick    = game.getClock().getTick();
         this.present = Math.max(this.present, this.tick);
@@ -787,7 +773,6 @@ public final class Timeline {
         }
 
         this.costs.addRestore(System.nanoTime() - start);
-        this.restoreCount++;
 
         this.releaseSnapshotsFrom(index + 1);
 

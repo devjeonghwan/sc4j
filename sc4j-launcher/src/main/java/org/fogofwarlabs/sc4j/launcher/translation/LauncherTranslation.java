@@ -56,7 +56,8 @@ public final class LauncherTranslation implements Translator, Closeable {
      *
      * @param files   the translation files of the install
      * @param presets the presets offered for download
-     * @param work    the work scope of the translation service's worker thread and of the downloads' HTTP clients
+     * @param work    the work scope of the translation service's worker thread and of the downloads' HTTP clients, whose blocking lane closes
+     *                replaced services
      */
     public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets, @NotNull WorkScope work) {
         this.files   = files;

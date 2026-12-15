@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
@@ -161,14 +162,14 @@ public interface NetworkGameFactory<A> {
      * @param commands   the command types of the game by id
      * @return the created session
      * @implSpec The session the start's rules name ({@link NetworkGameStart#createNetworkSession}), with {@link #getInputsWrapper()},
-     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotInterval()}, {@link #getDesyncListener()} and
+     *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotIntervalSetting()}, {@link #getDesyncListener()} and
      *         {@link #getDepartureListener()}; the history of {@link #getStateHashHistory()}, if any, is attached to it
      *         ({@link StateHashHistory#attach}).
      */
     default @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<A> start,
                                                   @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands) {
         NetworkSession session = start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands,
-                                                            this.createDelayPolicy(), this.getPrediction(), this.getSnapshotInterval(),
+                                                            this.createDelayPolicy(), this.getPrediction(), this.getSnapshotIntervalSetting(),
                                                             this.getDesyncListener(), this.getDepartureListener());
         StateHashHistory history = this.getStateHashHistory();
 
@@ -196,13 +197,13 @@ public interface NetworkGameFactory<A> {
     }
 
     /**
-     * Returns the ticks between two snapshots of a tick-stamped session's timeline on this machine ({@link RollbackSession#setSnapshotInterval});
-     * each machine chooses its own, and a turn-based session takes none.
+     * Returns how a tick-stamped session's timeline on this machine takes the ticks between two snapshots
+     * ({@link RollbackSession#setSnapshotIntervalSetting}); each machine chooses its own, and a turn-based session takes none.
      *
-     * @return the fixed snapshot interval, at least {@code 1}, or by default {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL} for an interval the session chooses from the measured costs
+     * @return the setting, by default {@link SnapshotIntervalSetting#adaptive()} for an interval the session chooses from the measured costs
      */
-    default int getSnapshotInterval() {
-        return RollbackSession.ADAPTIVE_SNAPSHOT_INTERVAL;
+    default @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
+        return SnapshotIntervalSetting.adaptive();
     }
 
     /**

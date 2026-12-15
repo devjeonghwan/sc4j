@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
@@ -317,8 +318,6 @@ public final class RuntimeSession {
         this.openLog(this.commandLine.getLog(), true);
         LOGGER.info("RUNTIME START: engine {0}, mod {1}", EngineVersion.CURRENT, modJar);
 
-        WorkScope work = this.openWork();
-
         InstallLayout install = this.resolveInstall();
         ClientSetup beaconLinkSetup = this.readBeaconLinkSetup(this.useAccount());
 
@@ -334,6 +333,8 @@ public final class RuntimeSession {
         if (this.logFile == null) {
             this.openLog(files.getLogDirectory(), false);
         }
+
+        WorkScope work = this.openWork();
 
         this.connectLauncherLink(work);
 
@@ -438,7 +439,8 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the work service of the process; a shutdown step closes it after everything opened later.
+     * Creates the work service of the process once the log files are open; a shutdown step closes it after everything opened later and before
+     * the log files.
      *
      * @return the root scope of the process's work service
      */
@@ -529,17 +531,18 @@ public final class RuntimeSession {
      * Creates the run's release status. It reads the latest SC4J release through the launcher link when the session has one, with the SC4J
      * releases as the fallback, else from the SC4J releases.
      *
-     * @param work the scope whose blocking lane runs the check
+     * @param work the scope whose blocking lane runs the check and its HTTP client
      * @return the release status of the run
      */
     private @NotNull ReleaseStatus createReleaseStatus(@NotNull WorkScope work) {
         LauncherLinkClient link = this.launcherLink;
+        WorkLane lane = work.getBlocking();
 
         if (link == null) {
-            return ReleaseStatus.ofRunningVersion(work.getBlocking());
+            return ReleaseStatus.ofRunningVersion(lane);
         }
 
-        return ReleaseStatus.ofReader(Sc4jVersion.CURRENT, new LauncherReleaseReader(link, ReleaseReader.ofSc4jReleases()), work.getBlocking());
+        return ReleaseStatus.ofReader(Sc4jVersion.CURRENT, new LauncherReleaseReader(link, ReleaseReader.ofSc4jReleases(lane)), lane);
     }
 
     /**

@@ -5,6 +5,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,7 +30,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Stands in for GitHub on 127.0.0.1: the REST API's latest release of a repository ({@code /api/repos/<owner>/<name>/releases/latest}) and
  * its list of releases, newest first ({@code /api/repos/<owner>/<name>/releases}), the release files, served through a redirect, and other
- * files such as a mod catalog. A release file answer can be paused halfway until the test resumes it.
+ * files such as a mod catalog. A release file answer can be paused halfway until the test resumes it. Its clients ({@link #createClient()})
+ * run their HTTP tasks on a work service of the scenario, which closes with it.
  */
 public final class ReleaseServerScenario implements AutoCloseable {
     /**
@@ -94,6 +97,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
 
 
     private final @NotNull HttpServer server;
+    private final @NotNull WorkService work;
 
     private final @NotNull Map<@NotNull String, byte @NotNull []> files;
     private final @NotNull Map<@NotNull String, @NotNull String> redirects;
@@ -109,6 +113,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
      */
     private ReleaseServerScenario(@NotNull HttpServer server) {
         this.server = server;
+        this.work   = WorkService.create(WorkSettings.createDefault());
 
         this.files     = new ConcurrentHashMap<>();
         this.redirects = new ConcurrentHashMap<>();
@@ -126,6 +131,15 @@ public final class ReleaseServerScenario implements AutoCloseable {
      */
     public @NotNull URI getApi() {
         return this.resolve(API_PATH);
+    }
+
+    /**
+     * Creates a {@link ReleaseClient} instance for the REST API whose HTTP client runs its tasks on the scenario's blocking lane.
+     *
+     * @return the created {@link ReleaseClient} instance
+     */
+    public @NotNull ReleaseClient createClient() {
+        return new ReleaseClient(this.getApi(), this.work.getRoot().getBlocking());
     }
 
     /**
@@ -328,10 +342,11 @@ public final class ReleaseServerScenario implements AutoCloseable {
     }
 
     /**
-     * Closes this resource, relinquishing any underlying resources: stops the server.
+     * Closes this resource, relinquishing any underlying resources: stops the server and the work service of its clients.
      */
     @Override
     public void close() {
         this.server.stop(0);
+        this.work.close();
     }
 }

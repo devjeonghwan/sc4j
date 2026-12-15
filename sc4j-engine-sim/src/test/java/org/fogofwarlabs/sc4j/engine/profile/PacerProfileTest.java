@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -49,13 +50,15 @@ final class PacerProfileTest {
         Assertions.assertNotNull(report);
         Assertions.assertEquals(MAXIMUM_TICKS_PER_UPDATE, report.findCounter(PacerProfile.TICKS_RUN_COUNTER).getTotal());
         Assertions.assertEquals(1, report.findCounter(PacerProfile.BEHIND_COUNTER).getTotal(), "the update ran its most ticks with time owed");
-        SectionStatistics waiting = report.findSection(PacerProfile.WAITING_SECTION);
+        Assertions.assertEquals(WAIT_MILLISECONDS, report.findCounter(PacerProfile.WAITING_COUNTER).getTotal());
+
         SectionStatistics ticks = report.findSection(PacerProfile.TICKS_SECTION);
 
-        Assertions.assertNotNull(waiting);
         Assertions.assertNotNull(ticks);
-        Assertions.assertEquals(TimeUnit.MILLISECONDS.toNanos(WAIT_MILLISECONDS), waiting.getTotalNanoseconds());
         Assertions.assertEquals(MAXIMUM_TICKS_PER_UPDATE * TICK_WORK_NANOSECONDS, ticks.getTotalNanoseconds());
+        Assertions.assertEquals(MAXIMUM_TICKS_PER_UPDATE * TICK_WORK_NANOSECONDS, report.getTotal().getMaximumNanoseconds(),
+                                "the wait is no part of the frame that ends it");
+        Assertions.assertEquals(Set.of(pacerProfile.getTicks()), report.getWorstFrameSections().keySet(), "the wait is no section of a frame");
         Assertions.assertSame(update, pacerProfile.getTicks().getParent());
         Assertions.assertEquals(TimeUnit.MILLISECONDS.toNanos(TICK_MILLISECONDS), profile.getTickBudgetNanoseconds());
     }

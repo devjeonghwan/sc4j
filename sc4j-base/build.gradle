@@ -25,13 +25,15 @@ def writeSc4jVersion = tasks.register('writeSc4jVersion') {
 }
 sourceSets.main.resources.srcDir(writeSc4jVersion)
 
-// The main sources of every engine module, which the thread creation check reads (org.fogofwarlabs.sc4j.base.work.ThreadCreationTest).
-def engineMainSources = fileTree(rootDir) {
+// The main and harness sources of every engine module, which the thread creation check reads
+// (org.fogofwarlabs.sc4j.base.work.ThreadCreationTest).
+def engineSources = fileTree(rootDir) {
     include '*/src/main/java/**/*.java', 'mods/*/src/main/java/**/*.java', 'tools/*/src/main/java/**/*.java'
+    include '*/src/harness/java/**/*.java', 'mods/*/src/harness/java/**/*.java', 'tools/*/src/harness/java/**/*.java'
 }
 
 tasks.withType(Test).configureEach {
     systemProperty 'sc4j.version', version.toString()
     systemProperty 'sc4j.sourceRoot', rootDir.absolutePath
-    inputs.files(engineMainSources).withPropertyName('engineMainSources').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(engineSources).withPropertyName('engineSources').withPathSensitivity(PathSensitivity.RELATIVE)
 }

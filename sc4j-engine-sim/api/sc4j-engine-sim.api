@@ -4275,12 +4275,12 @@ public final class org.fogofwarlabs.sc4j.engine.profile.PacerProfile {
   public boolean runTick(java.util.function.BooleanSupplier);
   public org.fogofwarlabs.sc4j.engine.profile.PacerProfile(org.fogofwarlabs.sc4j.engine.profile.Profile, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
   public org.fogofwarlabs.sc4j.engine.profile.Profile getProfile();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileCounter getWaiting();
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getTicks();
-  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getWaiting();
   public static final java.lang.String BEHIND_COUNTER = "behind";
   public static final java.lang.String TICKS_RUN_COUNTER = "ticks run";
   public static final java.lang.String TICKS_SECTION = "ticks";
-  public static final java.lang.String WAITING_SECTION = "waiting";
+  public static final java.lang.String WAITING_COUNTER = "waiting ms";
   public void endUpdate(boolean, long);
 }
 
@@ -5329,8 +5329,8 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog imple
   public org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog(org.fogofwarlabs.sc4j.base.work.WorkScope, long, long);
   public static final long DEFAULT_CHECK_MILLISECONDS = 1000l;
   public static final long DEFAULT_STALL_MILLISECONDS = 5000l;
-  public synchronized void close();
   public void begin(long);
+  public void close();
   public void end();
   public void setStallListener(java.lang.Runnable);
 }

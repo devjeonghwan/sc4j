@@ -46,10 +46,10 @@ public final class ProfileCommands {
                                         .item("first", "the covered time, the frames and those whose work took longer than the budget")
                                         .item("total", "the time of the whole frame")
                                         .item("sections", "the parts of a frame, each under the part it runs in")
-                                        .item("counts", "the ticks run, the updates that fell behind and other counts")
+                                        .item("counts", "the ticks run, the updates that fell behind, the time waited for a tick and other counts")
                                         .item("gc", "the garbage collections and their time")
                                         .item("worst", "the longest frame and the parts that took most of it")
-                                        .item("last", "the state of the game's network session, if any")
+                                        .item("notes", "one line from each source, such as the game's network session or the timeline costs, if any")
                                         .availability("any time; reports are made while a game or a replay runs.")
                                         .example("/perf"));
     }

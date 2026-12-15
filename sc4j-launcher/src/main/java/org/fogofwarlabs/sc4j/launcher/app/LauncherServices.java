@@ -137,7 +137,7 @@ public final class LauncherServices implements Closeable {
                             @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession, @NotNull Runnable playChatSound,
                             @Nullable LauncherLinkHost launcherLink, @NotNull LauncherTranslation translation, @NotNull LauncherNodeRunner nodeRunner,
                             @NotNull WorkService work) {
-        ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API);
+        ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API, work.getRoot().getBlocking());
 
         this.install = install;
         this.version = version;

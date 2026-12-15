@@ -2283,7 +2283,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabiliti
   public int getMaximumViewportWidth();
   public java.lang.String getDescription();
   public java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage> getShaderLanguages();
-  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities(java.lang.String, int, int, int, int, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat>, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage>);
+  public long getVideoMemory();
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities(java.lang.String, int, int, int, int, long, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat>, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage>);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice {

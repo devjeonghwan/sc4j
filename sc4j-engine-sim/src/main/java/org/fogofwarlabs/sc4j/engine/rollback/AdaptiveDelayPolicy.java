@@ -521,11 +521,11 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         this.changeSimulationCount = simulationCount;
 
         if (this.overBudget) {
-            LOGGER.info("ROLLBACK: over budget at tick {0}: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work, budget, frame,
-                        frameLimit);
+            LOGGER.info("ROLLBACK: over budget at tick {0}, delay mode: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work, budget,
+                        frame, frameLimit);
         } else {
-            LOGGER.info("ROLLBACK: within budget at tick {0}: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work, recovery, frame,
-                        frameLimit);
+            LOGGER.info("ROLLBACK: within budget at tick {0}, rollback mode: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work,
+                        recovery, frame, frameLimit);
         }
     }
 

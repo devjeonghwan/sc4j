@@ -93,7 +93,7 @@ public final class ProfileReport {
      * @param sections                      the statistics of the sections that took time, in the profile's order, copied
      * @param counters                      the statistics of the counters, copied
      * @param worstFrameNanoseconds         the time of the longest frame in nanoseconds
-     * @param worstFrameSections            the self times of the sections in the longest frame, longest first, copied
+     * @param worstFrameSections            the self times of the sections in the longest frame, copied without order
      * @param garbageCollections            the garbage collections in the covered time
      * @param garbageCollectionMilliseconds the time of the garbage collections in milliseconds
      * @param notes                         the descriptions of the profile's sources, copied

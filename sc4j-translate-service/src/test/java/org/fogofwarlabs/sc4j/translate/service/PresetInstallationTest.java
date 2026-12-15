@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.translate.service;
 
 import com.sun.net.httpserver.HttpServer;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.jetbrains.annotations.NotNull;
@@ -37,6 +39,7 @@ final class PresetInstallationTest {
     private @NotNull Map<@NotNull String, byte @NotNull []> served;
     private @NotNull AtomicInteger requests;
     private @NotNull HttpServer server;
+    private @NotNull WorkService work;
 
     @TempDir
     Path folder;
@@ -46,6 +49,7 @@ final class PresetInstallationTest {
         this.served   = new ConcurrentHashMap<>();
         this.requests = new AtomicInteger();
         this.server   = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        this.work     = WorkService.create(WorkSettings.createDefault());
 
         this.server.createContext("/", exchange -> {
             byte[] contents = this.served.get(exchange.getRequestURI().getPath());
@@ -70,6 +74,7 @@ final class PresetInstallationTest {
     @AfterEach
     void stopServer() {
         this.server.stop(0);
+        this.work.close();
     }
 
     @Test
@@ -140,7 +145,8 @@ final class PresetInstallationTest {
         first.install((installed, total) -> {
         });
 
-        PresetInstallation second = new PresetInstallation(first.getPreset(), first.getFolder().resolveSibling("other"));
+        PresetInstallation second = new PresetInstallation(first.getPreset(), first.getFolder().resolveSibling("other"),
+                                                           this.work.getRoot().getBlocking());
         List<long[]> progress = new ArrayList<>();
 
         second.install((installed, total) -> progress.add(new long[]{installed, total}));
@@ -221,6 +227,6 @@ final class PresetInstallationTest {
     private @NotNull PresetInstallation createInstallation(@NotNull List<@NotNull PresetFile> files) {
         FakeTranslationPreset preset = new FakeTranslationPreset(files, LARGE_INPUT_LIMIT);
 
-        return new PresetInstallation(preset, TranslationFiles.of(this.folder).getPresetDirectory(preset.getId()));
+        return new PresetInstallation(preset, TranslationFiles.of(this.folder).getPresetDirectory(preset.getId()), this.work.getRoot().getBlocking());
     }
 }

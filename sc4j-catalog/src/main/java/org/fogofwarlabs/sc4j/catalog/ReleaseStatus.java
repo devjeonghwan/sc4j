@@ -30,11 +30,11 @@ public final class ReleaseStatus {
      * Creates a {@link ReleaseStatus} instance that checks the running SC4J version against the latest SC4J release on GitHub when it is first
      * asked for.
      *
-     * @param lane the lane of the check, such as the blocking lane of the process
+     * @param lane the lane of the check and its HTTP client, such as the blocking lane of the process
      * @return the created {@link ReleaseStatus} instance
      */
     public static @NotNull ReleaseStatus ofRunningVersion(@NotNull WorkLane lane) {
-        return ofReader(Sc4jVersion.CURRENT, ReleaseReader.ofSc4jReleases(), lane);
+        return ofReader(Sc4jVersion.CURRENT, ReleaseReader.ofSc4jReleases(lane), lane);
     }
 
     /**
@@ -44,12 +44,12 @@ public final class ReleaseStatus {
      * @param runningVersion the running version, such as {@code 0.1.3}
      * @param api            the address of the GitHub REST API ({@link ReleaseClient#GITHUB_API})
      * @param repository     the repository whose latest release is checked
-     * @param lane           the lane of the check, such as the blocking lane of the process
+     * @param lane           the lane of the check and its HTTP client, such as the blocking lane of the process
      * @return the created {@link ReleaseStatus} instance
      */
     public static @NotNull ReleaseStatus ofRepository(@NotNull SemanticVersion runningVersion,
                                                       @NotNull URI api, @NotNull ReleaseRepository repository, @NotNull WorkLane lane) {
-        return ofReader(runningVersion, ReleaseReader.ofRepository(api, repository), lane);
+        return ofReader(runningVersion, ReleaseReader.ofRepository(api, repository, lane), lane);
     }
 
     /**

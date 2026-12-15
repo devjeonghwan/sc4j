@@ -3,24 +3,22 @@ package org.fogofwarlabs.sc4j.engine.profile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Measures the ticks a {@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer} runs in a {@link Profile}: the {@value #TICKS_SECTION}
- * section times each tick the pacer runs or tries, the {@value #TICKS_RUN_COUNTER} counter counts the ticks that ran, the
- * {@value #BEHIND_COUNTER} counter counts the updates that reached their most ticks with a tick's time still owed, and the
- * {@value #WAITING_SECTION} section adds the time from a tick that could not run, such as one whose inputs are missing, to the next tick that ran.
- * Each update also sets the profile's tick budget ({@link Profile#setTickBudget}) to the duration of the next tick.
+ * Measures the ticks a {@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer} runs in a {@link Profile}: the {@value #TICKS_SECTION} section
+ * times each tick the pacer runs or tries, the {@value #TICKS_RUN_COUNTER} counter counts the ticks that ran, the {@value #BEHIND_COUNTER} counter
+ * counts the updates that reached their most ticks with a tick's time still owed, and the {@value #WAITING_COUNTER} counter adds the whole
+ * milliseconds from a tick that could not run, such as one whose inputs are missing, to the next tick that ran. A wait counts in the frame that ends
+ * it and is no part of a frame's time; the time below a whole millisecond carries over to the next wait. Each update also sets the profile's tick
+ * budget ({@link Profile#setTickBudget}) to the duration of the next tick.
  */
 public final class PacerProfile {
     /**
      * The name of the section of the ticks.
      */
     public static final @NotNull String TICKS_SECTION = "ticks";
-    /**
-     * The name of the section of the waits for a tick that could not run.
-     */
-    public static final @NotNull String WAITING_SECTION = "waiting";
     /**
      * The name of the counter of the ticks that ran.
      */
@@ -29,17 +27,23 @@ public final class PacerProfile {
      * The name of the counter of the updates that fell behind.
      */
     public static final @NotNull String BEHIND_COUNTER = "behind";
+    /**
+     * The name of the counter of the milliseconds of the waits for a tick that could not run.
+     */
+    public static final @NotNull String WAITING_COUNTER = "waiting ms";
 
     private static final long NOT_WAITING = Long.MIN_VALUE;
+    private static final long NANOSECONDS_PER_MILLISECOND = TimeUnit.MILLISECONDS.toNanos(1);
 
     private final @NotNull Profile profile;
 
     private final @NotNull ProfileSection ticks;
-    private final @NotNull ProfileSection waiting;
     private final @NotNull ProfileCounter ticksRun;
     private final @NotNull ProfileCounter behind;
+    private final @NotNull ProfileCounter waiting;
 
     private long waitStart;
+    private long waitRemainder;
 
     /**
      * Creates a {@link PacerProfile} instance and adds its sections and counters to a profile, or takes the ones of the same names.
@@ -53,11 +57,12 @@ public final class PacerProfile {
         this.profile = profile;
 
         this.ticks    = profile.addSection(TICKS_SECTION, parent);
-        this.waiting  = profile.addSection(WAITING_SECTION);
         this.ticksRun = profile.addCounter(TICKS_RUN_COUNTER);
         this.behind   = profile.addCounter(BEHIND_COUNTER);
+        this.waiting  = profile.addCounter(WAITING_COUNTER);
 
-        this.waitStart = NOT_WAITING;
+        this.waitStart     = NOT_WAITING;
+        this.waitRemainder = 0L;
     }
 
     /**
@@ -75,16 +80,16 @@ public final class PacerProfile {
     }
 
     /**
-     * @return the section of the waits for a tick that could not run
+     * @return the counter of the milliseconds of the waits for a tick that could not run
      */
-    public @NotNull ProfileSection getWaiting() {
+    public @NotNull ProfileCounter getWaiting() {
         return this.waiting;
     }
 
 
     /**
      * Runs one tick in the ticks section and counts it if it ran. A tick that could not run starts a wait unless one runs; the next tick that ran
-     * ends the wait at its start and adds the wait's time to the waiting section.
+     * ends the wait at its start and adds the wait's whole milliseconds to the waiting counter.
      *
      * @param tick runs one tick: {@code true} if it ran, {@code false} if it could not run
      * @return what the tick returned
@@ -112,8 +117,12 @@ public final class PacerProfile {
         this.ticksRun.increment();
 
         if (this.waitStart != NOT_WAITING) {
-            this.waiting.add(start - this.waitStart);
-            this.waitStart = NOT_WAITING;
+            long waited = this.waitRemainder + Math.max(0L, start - this.waitStart);
+
+            this.waiting.add(waited / NANOSECONDS_PER_MILLISECOND);
+
+            this.waitStart     = NOT_WAITING;
+            this.waitRemainder = waited % NANOSECONDS_PER_MILLISECOND;
         }
 
         return true;

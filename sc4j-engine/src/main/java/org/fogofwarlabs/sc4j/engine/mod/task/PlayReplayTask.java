@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.mod.task;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.profile.PacerProfile;
+import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -19,8 +21,9 @@ import java.util.Set;
  * {@code --replay} by its format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}) and plays it to its end with the
  * forward-only player the replay creates ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates
  * from the replay's setup ({@link ModPlaybackGames#createGame}), keeping the shared state hash after every tick
- * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the recording differs. A mod with games or with
- * playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
+ * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the recording differs. Each tick is one frame of a
+ * profile of its own ({@link PacerProfile}), which logs a report of each report interval ({@link Profile#DEFAULT_REPORT_INTERVAL}) and one of
+ * the whole playback. A mod with games or with playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
  * {@snippet lang = "text":
  * --tick-hashes <file>   writes the shared state hash after every tick, one hexadecimal number per line
  * --outcome <file>       writes the ticks and every player's outcome
@@ -48,6 +51,21 @@ public final class PlayReplayTask implements HeadlessTask {
             return replay.createPlayer(games, ReplayPlayer.FORWARD_ONLY);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The replay {0} is of a map the mod does not have: {1}", file, replay.getSetup().getMap().getName());
+        }
+    }
+
+    /**
+     * Runs the next tick of a player as one frame of a profile.
+     *
+     * @return {@code true} if a tick ran, {@code false} at the end of the replay
+     */
+    private static boolean runProfiledTick(@NotNull Profile profile, @NotNull PacerProfile ticks, @NotNull ReplayPlayer player) {
+        profile.beginFrame();
+
+        try {
+            return ticks.runTick(player::runTick);
+        } finally {
+            profile.endFrame();
         }
     }
 
@@ -99,10 +117,16 @@ public final class PlayReplayTask implements HeadlessTask {
 
             try (ReplayPlayer player = createPlayer(games, replay, file)) {
                 Simulation simulation = player.getSimulation();
+                Profile profile = new Profile(NAME, Profile.DEFAULT_REPORT_INTERVAL);
+                PacerProfile ticks = new PacerProfile(profile, null);
 
-                while (player.runTick()) {
+                profile.startSession();
+
+                while (runProfiledTick(profile, ticks, player)) {
                     tickHashes.add(simulation.computeSharedTickHash());
                 }
+
+                profile.endSession();
 
                 TaskOutputUtils.writeTickHashes(arguments.findPath(TICK_HASHES_OPTION), tickHashes);
                 TaskOutputUtils.writeOutcome(arguments.findPath(OUTCOME_OPTION), simulation.getGame());

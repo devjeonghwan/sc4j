@@ -180,13 +180,18 @@ public final class SimulationWatchdog implements AutoCloseable {
      * Stops the watchdog loop; later ticks are not watched.
      */
     @Override
-    public synchronized void close() {
-        this.started = true;
+    public void close() {
+        ServiceThread stopped;
 
-        if (this.watchdog != null) {
-            this.watchdog.stop();
+        synchronized (this) {
+            stopped = this.watchdog;
+
+            this.started  = true;
+            this.watchdog = null;
         }
 
-        this.watchdog = null;
+        if (stopped != null) {
+            stopped.stop();
+        }
     }
 }

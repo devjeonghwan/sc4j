@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
-import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
@@ -18,11 +18,10 @@ import java.util.Locale;
 
 /**
  * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run settings,
- * the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator, the work scope
- * the run's scope opens in, the parent class loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client
- * platform of a windowed launch. Every part but the
- * install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the client platform the caller
- * chooses, for example the runtime's desktop platform.
+ * the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator, the work scope the
+ * run's scope opens in, the parent class loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client platform
+ * of a windowed launch. Every part but the install and the client platform has a default, so a test or a tool sets only what it needs; a windowed
+ * launch needs the client platform the caller chooses, for example the runtime's desktop platform.
  */
 public final class ModHostOptions {
     /**

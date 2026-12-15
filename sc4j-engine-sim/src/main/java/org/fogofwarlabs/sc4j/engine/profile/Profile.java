@@ -25,9 +25,10 @@ import java.util.function.LongSupplier;
  * budget ({@link #setTickBudget}) without one.
  * <p>
  * While a session runs ({@link #startSession()} to {@link #endSession()}) the profile folds each frame into the report interval and the session;
- * when the interval is over it logs one {@code PROFILE} line ({@link ProfileReport#format()}) if the interval had frames, and the session's end
- * logs one {@code SESSION PROFILE} line. Outside a session no report is made; the moving averages ({@link ProfileSection#getRecentNanoseconds()},
- * {@link #getRecentFrameNanoseconds()}) follow every frame. The garbage collections are read once per report.
+ * when the interval is over it logs the report as one {@code PROFILE} message of several lines ({@link ProfileReport#format()}) if the interval
+ * had frames, and the session's end logs one {@code SESSION PROFILE} message. Outside a session no report is made; the moving averages
+ * ({@link ProfileSection#getRecentNanoseconds()}, {@link #getRecentFrameNanoseconds()}) follow every frame. The garbage collections are read
+ * once per report.
  * <p>
  * A profile holds at most {@value #MAXIMUM_SECTIONS} sections and {@value #MAXIMUM_COUNTERS} counters. Measuring a frame allocates nothing. It
  * is used from the thread of its loop, the one that begins its frames, except {@link #getLastReport()}, which any thread may read.
@@ -520,13 +521,13 @@ public final class Profile {
         }
 
         long now = this.clock.getAsLong();
-        List<String> notes = new ArrayList<>();
+        List<ProfileNote> notes = new ArrayList<>();
 
         for (ProfileSource source : this.sources) {
             String note = source.describeSession();
 
             if (note != null) {
-                notes.add(note);
+                notes.add(new ProfileNote(source.getName(), note));
             }
         }
 
@@ -547,13 +548,13 @@ public final class Profile {
      * Makes the report of the report interval, logs it if the interval had frames and starts the next interval.
      */
     private void closeWindow(long now) {
-        List<String> notes = new ArrayList<>();
+        List<ProfileNote> notes = new ArrayList<>();
 
         for (ProfileSource source : this.sources) {
             String note = source.describe();
 
             if (note != null) {
-                notes.add(note);
+                notes.add(new ProfileNote(source.getName(), note));
             }
         }
 

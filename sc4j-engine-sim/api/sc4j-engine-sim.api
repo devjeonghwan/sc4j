@@ -4323,6 +4323,13 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileCounter {
   public void increment();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.profile.ProfileNote {
+  public java.lang.String getName();
+  public java.lang.String getText();
+  public java.lang.String toString();
+  public java.util.List<java.lang.String> getLines();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.profile.ProfileReport {
   public boolean isSession();
   public double getSeconds();
@@ -4332,8 +4339,8 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileReport {
   public java.lang.String getLoopName();
   public java.lang.String toString();
   public java.util.List<java.lang.String> formatLines();
-  public java.util.List<java.lang.String> getNotes();
   public java.util.List<org.fogofwarlabs.sc4j.engine.profile.CounterStatistics> getCounters();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.profile.ProfileNote> getNotes();
   public java.util.List<org.fogofwarlabs.sc4j.engine.profile.SectionStatistics> getSections();
   public java.util.Map<org.fogofwarlabs.sc4j.engine.profile.ProfileSection, java.lang.Long> getWorstFrameSections();
   public long getBudgetNanoseconds();
@@ -4343,6 +4350,7 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileReport {
   public org.fogofwarlabs.sc4j.engine.profile.CounterStatistics findCounter(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.profile.SectionStatistics findSection(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.profile.SectionStatistics getTotal();
+  public static final int LINE_WIDTH = 120;
   public static final int REPORTED_PERCENTILE = 95;
 }
 
@@ -4357,6 +4365,7 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileSection {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.profile.ProfileSource {
+  public abstract java.lang.String getName();
   public default java.lang.String describe();
   public default java.lang.String describeSession();
   public default void sample(org.fogofwarlabs.sc4j.engine.profile.Profile);
@@ -4386,17 +4395,21 @@ public final class org.fogofwarlabs.sc4j.engine.profile.SessionProfile {
 
 public final class org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource implements org.fogofwarlabs.sc4j.engine.profile.ProfileSource {
   public java.lang.String describe();
+  public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource(org.fogofwarlabs.sc4j.engine.session.SessionStatus);
   public org.fogofwarlabs.sc4j.engine.session.SessionStatus getStatus();
+  public static final java.lang.String NAME = "network";
 }
 
 public final class org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource implements org.fogofwarlabs.sc4j.engine.profile.ProfileSource {
   public java.lang.String describeSession();
+  public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource(org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
   public static final int DESCRIBED_PARTS = 8;
   public static final java.lang.String AGAIN_COUNTER = "ticks again";
   public static final java.lang.String AGAIN_SECTION = "again";
   public static final java.lang.String CAPTURE_SECTION = "capture";
+  public static final java.lang.String NAME = "timeline";
   public static final java.lang.String RESTORE_SECTION = "restore";
   public static final java.lang.String ROLLBACKS_COUNTER = "rollbacks";
   public void sample(org.fogofwarlabs.sc4j.engine.profile.Profile);

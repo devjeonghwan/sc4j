@@ -166,7 +166,7 @@ final class ProfileWindow {
      * @return the created {@link ProfileReport} instance
      */
     @NotNull ProfileReport createReport(@NotNull Profile profile, boolean session, long now, long budgetNanoseconds,
-                                        long garbageCollections, long garbageCollectionMilliseconds, @NotNull List<@NotNull String> notes) {
+                                        long garbageCollections, long garbageCollectionMilliseconds, @NotNull List<@NotNull ProfileNote> notes) {
         List<SectionStatistics> sections = new ArrayList<>();
         List<CounterStatistics> counters = new ArrayList<>();
         Map<ProfileSection, Long> worstSections = new LinkedHashMap<>();

@@ -61,6 +61,15 @@ final class ProfileTest {
         }
 
         /**
+         * @return the name of the source in the reports
+         */
+        @Override
+        public @NotNull String getName() {
+            return "note";
+        }
+
+
+        /**
          * Counts the frame.
          *
          * @param profile the profile whose frame ends
@@ -309,14 +318,20 @@ final class ProfileTest {
         Assertions.assertNull(report.findSection("idle"), "a section without time is left out");
         Assertions.assertNotNull(idle);
         Assertions.assertEquals(3, report.findCounter("ticks run").getTotal());
-        Assertions.assertEquals(List.of("session note"), report.getNotes());
+        Assertions.assertEquals(1, report.getNotes().size());
+        Assertions.assertEquals("note", report.getNotes().getFirst().getName());
+        Assertions.assertEquals("session note", report.getNotes().getFirst().getText());
 
-        String line = report.format();
+        List<String> lines = List.of(report.format().split(System.lineSeparator()));
 
-        Assertions.assertTrue(line.startsWith("test session 0.0 s, 3 frames, no budget; total 2.0/2.0/2.0; update 2.0/2.0/2.0; ticks run 3"), line);
-        Assertions.assertTrue(line.contains("worst 2.0 ms: update 2.0"), line);
-        Assertions.assertTrue(line.endsWith("; session note"), line);
+        Assertions.assertTrue(lines.getFirst().startsWith("test session 0.0 s, 3 frames, no budget, gc "), lines.getFirst());
+        Assertions.assertEquals(List.of("  ms    avg p95 max          avg p95 max",
+                                        "  total 2.0 2.0 2.0   update 2.0 2.0 2.0",
+                                        "  counts  ticks run 3",
+                                        "  worst   2.0 ms: update 2.0",
+                                        "  note    session note"), lines.subList(1, lines.size()));
         Assertions.assertEquals("update 2.0/2.0/2.0", report.formatLines().get(2));
+        Assertions.assertEquals("note session note", report.formatLines().getLast());
         Assertions.assertSame(report, profile.getLastReport());
         Assertions.assertEquals(3, source.samples, "the source is sampled at the end of every frame");
     }

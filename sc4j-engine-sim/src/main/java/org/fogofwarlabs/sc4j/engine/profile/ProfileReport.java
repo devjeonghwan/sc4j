@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,19 +14,98 @@ import java.util.Map;
  * the whole frame, of each section that took time and of each counter, the worst frame with the sections that took most of it, the garbage
  * collections and the descriptions of the profile's sources. It is immutable.
  * <p>
- * Its text ({@link #format()}, {@link #formatLines()}) gives each time as the average, the {@value #REPORTED_PERCENTILE}th percentile and the
- * largest time per frame in milliseconds, for example {@code update 2.0/3.1/8.0}.
+ * Its text gives each time as the average, the {@value #REPORTED_PERCENTILE}th percentile and the largest time per frame in milliseconds: the
+ * lines for a console ({@link #formatLines()}) as {@code update 2.0/3.1/8.0}, the block for the log ({@link #format()}) as a table with a
+ * column for each of the three.
  */
 public final class ProfileReport {
     /**
      * The percentile the text gives for each time.
      */
     public static final int REPORTED_PERCENTILE = 95;
+    /**
+     * The most characters of a line of the block for the log ({@link #format()}) after its first line.
+     */
+    public static final int LINE_WIDTH = 120;
 
     private static final int WORST_FRAME_SECTIONS = 3;
     private static final double NANOSECONDS_PER_MILLISECOND = 1_000_000.0;
     private static final double NANOSECONDS_PER_SECOND = 1_000_000_000.0;
+
     private static final @NotNull String INDENT = "  ";
+    private static final @NotNull String LABEL_GAP = "  ";
+    private static final @NotNull String COLUMN_GAP = "   ";
+    private static final @NotNull String ITEM_SEPARATOR = ", ";
+
+    private static final @NotNull String TIME_UNIT = "ms";
+    private static final @NotNull String AVERAGE_HEADER = "avg";
+    private static final @NotNull String PERCENTILE_HEADER = "p" + REPORTED_PERCENTILE;
+    private static final @NotNull String MAXIMUM_HEADER = "max";
+
+    private static final @NotNull String COUNTERS_LABEL = "counts";
+    private static final @NotNull String WORST_FRAME_LABEL = "worst";
+
+    /**
+     * Holds the texts of one cell of the time table: a name with the average, the {@value #REPORTED_PERCENTILE}th percentile and the largest
+     * time, or the header of a column.
+     */
+    private static final class TimeCell {
+        private final @NotNull String name;
+        private final @NotNull String average;
+        private final @NotNull String percentile;
+        private final @NotNull String maximum;
+
+        private TimeCell(@NotNull String name, @NotNull String average, @NotNull String percentile, @NotNull String maximum) {
+            this.name       = name;
+            this.average    = average;
+            this.percentile = percentile;
+            this.maximum    = maximum;
+        }
+
+        private TimeCell(@NotNull SectionStatistics statistics) {
+            this(statistics.getName(), formatMilliseconds(statistics.getAverageNanoseconds()),
+                 formatMilliseconds(statistics.getPercentileNanoseconds(REPORTED_PERCENTILE)),
+                 formatMilliseconds(statistics.getMaximumNanoseconds()));
+        }
+    }
+
+    /**
+     * Holds the widths of one column of the time table and lays out its cells: the name left-aligned, each time right-aligned.
+     */
+    private static final class TimeColumn {
+        private int nameWidth;
+        private int averageWidth;
+        private int percentileWidth;
+        private int maximumWidth;
+
+        private TimeColumn() {
+            this.nameWidth       = 0;
+            this.averageWidth    = 0;
+            this.percentileWidth = 0;
+            this.maximumWidth    = 0;
+        }
+
+        /**
+         * Widens the column to hold a cell.
+         */
+        private void fit(@NotNull TimeCell cell) {
+            this.nameWidth       = Math.max(this.nameWidth, cell.name.length());
+            this.averageWidth    = Math.max(this.averageWidth, cell.average.length());
+            this.percentileWidth = Math.max(this.percentileWidth, cell.percentile.length());
+            this.maximumWidth    = Math.max(this.maximumWidth, cell.maximum.length());
+        }
+
+        /**
+         * Appends a cell in the widths of the column.
+         */
+        private void append(@NotNull StringBuilder line, @NotNull TimeCell cell) {
+            line.append(cell.name).append(" ".repeat(this.nameWidth - cell.name.length()));
+
+            appendRightAligned(line, cell.average, this.averageWidth);
+            appendRightAligned(line, cell.percentile, this.percentileWidth);
+            appendRightAligned(line, cell.maximum, this.maximumWidth);
+        }
+    }
 
     /**
      * Formats a time in milliseconds with one decimal.
@@ -59,6 +139,162 @@ public final class ProfileReport {
         return depth;
     }
 
+    /**
+     * Finds the section of the whole frame that holds a section.
+     *
+     * @return the section itself for a section of the whole frame, {@code null} for none
+     */
+    private static @Nullable ProfileSection findRoot(@Nullable ProfileSection section) {
+        ProfileSection root = section;
+
+        while (root != null && root.getParent() != null) {
+            root = root.getParent();
+        }
+
+        return root;
+    }
+
+    private static void appendRightAligned(@NotNull StringBuilder line, @NotNull String text, int width) {
+        line.append(' ').append(" ".repeat(width - text.length())).append(text);
+    }
+
+    /**
+     * Arranges the groups of cells of the time table in rows of at most a number of columns. A group goes on in the current row if it fits
+     * whole in the rest of it, else it starts a new row; a group longer than a row goes on in the next rows.
+     */
+    private static @NotNull List<@NotNull List<@NotNull TimeCell>> arrangeTimeRows(@NotNull List<@NotNull List<@NotNull TimeCell>> groups,
+                                                                                   int columns) {
+        List<List<TimeCell>> rows = new ArrayList<>();
+        List<TimeCell> row = new ArrayList<>();
+
+        for (List<TimeCell> group : groups) {
+            if (!row.isEmpty() && row.size() + group.size() > columns) {
+                rows.add(row);
+
+                row = new ArrayList<>();
+            }
+
+            for (TimeCell cell : group) {
+                if (row.size() == columns) {
+                    rows.add(row);
+
+                    row = new ArrayList<>();
+                }
+
+                row.add(cell);
+            }
+        }
+
+        if (!row.isEmpty()) {
+            rows.add(row);
+        }
+
+        return rows;
+    }
+
+    /**
+     * Lays out the rows of the time table as lines: a line with the header of each column, then a line per row.
+     */
+    private static @NotNull List<@NotNull String> layOutTimeTable(@NotNull List<@NotNull List<@NotNull TimeCell>> rows) {
+        List<TimeCell> header = new ArrayList<>();
+        List<TimeColumn> widths = new ArrayList<>();
+        List<String> lines = new ArrayList<>();
+
+        for (List<TimeCell> row : rows) {
+            while (header.size() < row.size()) {
+                TimeCell cell = new TimeCell(header.isEmpty() ? TIME_UNIT : "", AVERAGE_HEADER, PERCENTILE_HEADER, MAXIMUM_HEADER);
+                TimeColumn column = new TimeColumn();
+
+                column.fit(cell);
+                header.add(cell);
+                widths.add(column);
+            }
+
+            for (int column = 0; column < row.size(); column++) {
+                widths.get(column).fit(row.get(column));
+            }
+        }
+
+        lines.add(formatTimeRow(header, widths));
+
+        for (List<TimeCell> row : rows) {
+            lines.add(formatTimeRow(row, widths));
+        }
+
+        return lines;
+    }
+
+    private static @NotNull String formatTimeRow(@NotNull List<@NotNull TimeCell> cells, @NotNull List<@NotNull TimeColumn> widths) {
+        StringBuilder line = new StringBuilder(INDENT);
+
+        for (int column = 0; column < cells.size(); column++) {
+            if (column > 0) {
+                line.append(COLUMN_GAP);
+            }
+
+            widths.get(column).append(line, cells.get(column));
+        }
+
+        return line.toString();
+    }
+
+    /**
+     * Adds lines under a label: the first text after the label, each further text and each part of a text longer than the line width
+     * ({@link #wrapText}) in a line of its own under the first.
+     */
+    private static void addLabeledLines(@NotNull List<@NotNull String> lines, @NotNull String label, int labelWidth,
+                                        @NotNull List<@NotNull String> texts) {
+        String prefix = INDENT + label + " ".repeat(labelWidth - label.length()) + LABEL_GAP;
+        String continuation = " ".repeat(prefix.length());
+        int first = lines.size();
+
+        for (String text : texts) {
+            for (String part : wrapText(text, LINE_WIDTH - prefix.length())) {
+                lines.add(((lines.size() == first ? prefix : continuation) + part).stripTrailing());
+            }
+        }
+    }
+
+    /**
+     * Breaks a text into parts of at most a width: after the last item separator {@code ", "} that fits, else at the last space that fits, else
+     * at the first space. A part without such a break stays longer than the width.
+     */
+    private static @NotNull List<@NotNull String> wrapText(@NotNull String text, int width) {
+        List<String> parts = new ArrayList<>();
+        String rest = text;
+
+        while (rest.length() > width) {
+            int separator = rest.lastIndexOf(ITEM_SEPARATOR, width - 1);
+            int end;
+            int next;
+
+            if (separator > 0) {
+                end  = separator + 1;
+                next = separator + ITEM_SEPARATOR.length();
+            } else {
+                int space = rest.lastIndexOf(' ', width);
+
+                if (space <= 0) {
+                    space = rest.indexOf(' ', Math.max(width, 1));
+                }
+
+                if (space < 0) {
+                    break;
+                }
+
+                end  = space;
+                next = space + 1;
+            }
+
+            parts.add(rest.substring(0, end));
+            rest = rest.substring(next);
+        }
+
+        parts.add(rest);
+
+        return parts;
+    }
+
 
     private final @NotNull String loopName;
     private final boolean session;
@@ -78,7 +314,7 @@ public final class ProfileReport {
     private final long garbageCollections;
     private final long garbageCollectionMilliseconds;
 
-    private final @NotNull List<@NotNull String> notes;
+    private final @NotNull List<@NotNull ProfileNote> notes;
 
     /**
      * Creates a {@link ProfileReport} instance.
@@ -104,7 +340,7 @@ public final class ProfileReport {
                   @NotNull List<@NotNull CounterStatistics> counters,
                   long worstFrameNanoseconds, @NotNull Map<@NotNull ProfileSection, @NotNull Long> worstFrameSections,
                   long garbageCollections, long garbageCollectionMilliseconds,
-                  @NotNull List<@NotNull String> notes) {
+                  @NotNull List<@NotNull ProfileNote> notes) {
         this.loopName = loopName;
         this.session  = session;
 
@@ -250,16 +486,17 @@ public final class ProfileReport {
     }
 
     /**
-     * @return the descriptions of the profile's sources ({@link ProfileSource#describe()})
+     * @return the descriptions of the profile's sources ({@link ProfileSource#describe()}) in the profile's order
      */
-    public @NotNull List<@NotNull String> getNotes() {
+    public @NotNull List<@NotNull ProfileNote> getNotes() {
         return this.notes;
     }
 
 
     /**
      * Formats the report as lines for a console: the covered time and frames with the budget, the whole frame, one line per section indented
-     * under its parent, the counters, the garbage collections, the worst frame and the descriptions of the sources.
+     * under its parent, the counters, the garbage collections, the worst frame and the description of each source after the source's name,
+     * its further lines indented.
      *
      * @return the lines
      */
@@ -280,48 +517,107 @@ public final class ProfileReport {
         lines.add(this.formatGarbageCollections());
 
         if (this.frames > 0) {
-            lines.add(this.formatWorstFrame());
+            lines.add(WORST_FRAME_LABEL + " " + this.formatWorstFrame());
         }
 
-        lines.addAll(this.notes);
+        for (ProfileNote note : this.notes) {
+            List<String> noteLines = note.getLines();
+
+            lines.add(note.getName() + " " + noteLines.getFirst());
+
+            for (String line : noteLines.subList(1, noteLines.size())) {
+                lines.add(INDENT + line);
+            }
+        }
 
         return lines;
     }
 
     /**
-     * Formats the report as one line for the log, the parts of {@link #formatLines()} separated by {@code "; "} and the sections by
-     * {@code ", "}.
+     * Formats the report as a block of lines for the log, joined by the line separator ({@link System#lineSeparator()}). The first line holds
+     * the covered time and frames with the budget and the garbage collections. A table follows with the average, the
+     * {@value #REPORTED_PERCENTILE}th percentile and the largest time in milliseconds of the whole frame and of each section, in as many columns
+     * as fit in {@value #LINE_WIDTH} characters: first the whole frame and the sections of the whole frame without a measured section inside
+     * them, then each other section of the whole frame with the sections inside it in the profile's order, starting a new row unless it fits
+     * whole in the rest of the current row. Then one labeled line each for the counters and the worst frame and the lines of the description of
+     * each source, labeled with the source's name; a line longer than {@value #LINE_WIDTH} characters goes on in the next line after an item
+     * separator {@code ", "} or a space.
      *
-     * @return the line
+     * @return the lines joined by the line separator
      */
     public @NotNull String format() {
-        List<String> parts = new ArrayList<>();
-        List<String> shownSections = new ArrayList<>();
-
-        for (SectionStatistics statistics : this.sections) {
-            shownSections.add(String.valueOf(statistics));
-        }
-
-        parts.add(this.formatHeader());
-        parts.add("total " + formatTimes(this.total));
-
-        if (!shownSections.isEmpty()) {
-            parts.add(String.join(", ", shownSections));
-        }
-
-        if (!this.counters.isEmpty()) {
-            parts.add(this.formatCounters());
-        }
-
-        parts.add(this.formatGarbageCollections());
+        List<String> lines = new ArrayList<>();
+        int labelWidth = this.counters.isEmpty() ? 0 : COUNTERS_LABEL.length();
 
         if (this.frames > 0) {
-            parts.add(this.formatWorstFrame());
+            labelWidth = Math.max(labelWidth, WORST_FRAME_LABEL.length());
         }
 
-        parts.addAll(this.notes);
+        for (ProfileNote note : this.notes) {
+            labelWidth = Math.max(labelWidth, note.getName().length());
+        }
 
-        return String.join("; ", parts);
+        lines.add(this.formatHeader() + ITEM_SEPARATOR + this.formatGarbageCollections());
+
+        this.addTimeTable(lines);
+
+        if (!this.counters.isEmpty()) {
+            addLabeledLines(lines, COUNTERS_LABEL, labelWidth, List.of(this.formatCounters()));
+        }
+
+        if (this.frames > 0) {
+            addLabeledLines(lines, WORST_FRAME_LABEL, labelWidth, List.of(this.formatWorstFrame()));
+        }
+
+        for (ProfileNote note : this.notes) {
+            addLabeledLines(lines, note.getName(), labelWidth, note.getLines());
+        }
+
+        return String.join(System.lineSeparator(), lines);
+    }
+
+    private void addTimeTable(@NotNull List<@NotNull String> lines) {
+        List<List<TimeCell>> groups = this.groupTimeCells();
+        List<String> table = layOutTimeTable(arrangeTimeRows(groups, 1 + this.sections.size()));
+
+        for (int columns = this.sections.size(); columns > 0 && table.getFirst().length() > LINE_WIDTH; columns--) {
+            table = layOutTimeTable(arrangeTimeRows(groups, columns));
+        }
+
+        lines.addAll(table);
+    }
+
+    /**
+     * Groups the cells of the time table: the whole frame with the sections of the whole frame that have no measured section inside them, then
+     * each other section of the whole frame with the measured sections inside it, in the profile's order.
+     */
+    private @NotNull List<@NotNull List<@NotNull TimeCell>> groupTimeCells() {
+        Map<ProfileSection, List<SectionStatistics>> branches = new LinkedHashMap<>();
+        List<TimeCell> frame = new ArrayList<>();
+        List<List<TimeCell>> groups = new ArrayList<>();
+
+        for (SectionStatistics statistics : this.sections) {
+            branches.computeIfAbsent(findRoot(statistics.getSection()), root -> new ArrayList<>()).add(statistics);
+        }
+
+        frame.add(new TimeCell(this.total));
+        groups.add(frame);
+
+        for (Map.Entry<ProfileSection, List<SectionStatistics>> branch : branches.entrySet()) {
+            List<TimeCell> cells = new ArrayList<>();
+
+            for (SectionStatistics statistics : branch.getValue()) {
+                cells.add(new TimeCell(statistics));
+            }
+
+            if (cells.size() == 1 && branch.getValue().getFirst().getSection() == branch.getKey()) {
+                frame.add(cells.getFirst());
+            } else {
+                groups.add(cells);
+            }
+        }
+
+        return groups;
     }
 
     private @NotNull String formatHeader() {
@@ -340,7 +636,7 @@ public final class ProfileReport {
             shown.add(String.valueOf(statistics));
         }
 
-        return String.join(", ", shown);
+        return String.join(ITEM_SEPARATOR, shown);
     }
 
     private @NotNull String formatGarbageCollections() {
@@ -349,7 +645,7 @@ public final class ProfileReport {
 
     private @NotNull String formatWorstFrame() {
         List<Map.Entry<ProfileSection, Long>> entries = new ArrayList<>(this.worstFrameSections.entrySet());
-        StringBuilder line = new StringBuilder("worst " + formatMilliseconds(this.worstFrameNanoseconds) + " ms");
+        StringBuilder line = new StringBuilder(formatMilliseconds(this.worstFrameNanoseconds) + " ms");
 
         entries.sort(Map.Entry.<ProfileSection, Long>comparingByValue().reversed());
 
@@ -363,7 +659,7 @@ public final class ProfileReport {
     }
 
     /**
-     * @return the report as one line ({@link #format()})
+     * @return the report as the block for the log ({@link #format()})
      */
     @Override
     public @NotNull String toString() {

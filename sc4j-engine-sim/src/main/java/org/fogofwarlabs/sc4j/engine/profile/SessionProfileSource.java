@@ -13,6 +13,11 @@ import java.util.Locale;
  * statistics at report time only.
  */
 public final class SessionProfileSource implements ProfileSource {
+    /**
+     * The name of the source in the reports.
+     */
+    public static final @NotNull String NAME = "network";
+
     private final @NotNull SessionStatus status;
 
     /**
@@ -29,6 +34,14 @@ public final class SessionProfileSource implements ProfileSource {
      */
     public @NotNull SessionStatus getStatus() {
         return this.status;
+    }
+
+    /**
+     * @return the name of the source in the reports, {@value #NAME}
+     */
+    @Override
+    public @NotNull String getName() {
+        return NAME;
     }
 
 

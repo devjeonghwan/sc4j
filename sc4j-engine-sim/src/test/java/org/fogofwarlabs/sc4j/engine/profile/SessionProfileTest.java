@@ -132,7 +132,9 @@ final class SessionProfileTest {
 
         Assertions.assertNotNull(report);
         Assertions.assertTrue(report.isSession());
-        Assertions.assertEquals(List.of(new SessionProfileSource(status).describe()), report.getNotes());
+        Assertions.assertEquals(1, report.getNotes().size());
+        Assertions.assertEquals(SessionProfileSource.NAME, report.getNotes().getFirst().getName());
+        Assertions.assertEquals(new SessionProfileSource(status).describe(), report.getNotes().getFirst().getText());
         Assertions.assertFalse(profile.isSessionRunning());
         Assertions.assertFalse(measured.isMeasuring());
         Assertions.assertNull(pacer.getProfile(), "the pacer is detached");

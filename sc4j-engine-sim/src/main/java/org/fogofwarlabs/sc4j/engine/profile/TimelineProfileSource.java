@@ -18,6 +18,10 @@ import java.util.List;
  */
 public final class TimelineProfileSource implements ProfileSource {
     /**
+     * The name of the source in the reports.
+     */
+    public static final @NotNull String NAME = "timeline";
+    /**
      * The name of the section of the snapshot captures.
      */
     public static final @NotNull String CAPTURE_SECTION = "capture";
@@ -91,6 +95,15 @@ public final class TimelineProfileSource implements ProfileSource {
         this.restoreCount = costs.getRestoreCount();
         this.againCount   = costs.getAgainCount();
     }
+
+    /**
+     * @return the name of the source in the reports, {@value #NAME}
+     */
+    @Override
+    public @NotNull String getName() {
+        return NAME;
+    }
+
 
     /**
      * Adds the capture, restore and run-again times and counts since the last frame to the sections and counters.

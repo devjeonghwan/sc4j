@@ -47,6 +47,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     private final @NotNull List<@NotNull Player> players;
 
     private @Nullable ReplayPlayer player;
+    private @Nullable GameSession session;
     private boolean restarted;
 
     private int viewedPlayer;
@@ -64,6 +65,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
         this.players = new ArrayList<>();
 
         this.player    = null;
+        this.session   = null;
         this.restarted = false;
 
         this.viewedPlayer = 0;
@@ -141,7 +143,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
 
     /**
      * Shows the playback's game: the players the viewer follows, the pacing at the game's speed, the screen of its replay session with the replay
-     * panel, and the followed player; a shown game's screen is replaced, keeping the camera.
+     * panel, and the followed player; a shown game's screen is replaced, keeping the camera, and its session is closed.
      *
      * @param playing   the replay's player
      * @param replacing {@code true} to replace the screen of a shown game, {@code false} to open the first screen
@@ -149,7 +151,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     private void showGame(@NotNull ReplayPlayer playing, boolean replacing) {
         StandardClient standard = this.getStandard();
         Game game = playing.getSimulation().getGame();
-        GameSession session = SessionFactory.createReplay(playing, standard.getGames().getCommands());
+        GameSession session = SessionFactory.createReplay(standard.getClient().getWork(), playing, standard.getGames().getCommands());
+        GameSession previous = this.session;
 
         this.players.clear();
 
@@ -163,6 +166,12 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
             this.replaceScreen(session, playing.getPacer(), playing::setPaused);
         } else {
             this.openScreen(session, playing.getPacer(), playing::setPaused);
+        }
+
+        this.session = session;
+
+        if (previous != null) {
+            previous.close();
         }
 
         GameScreen shown = this.getScreen();
@@ -303,16 +312,22 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
      * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
      * failed to open.
      * <p>
-     * Releases the screen, the world and the game menu, then closes the replay's player ({@link ReplayPlayer#close()}).
+     * Releases the screen, the world and the game menu, then closes the replay's player ({@link ReplayPlayer#close()}) and the session of the
+     * shown game ({@link GameSession#close()}).
      */
     @Override
     public void close() {
         super.close();
 
         ReplayPlayer current = this.player;
+        GameSession shown = this.session;
 
         if (current != null) {
             current.close();
+        }
+
+        if (shown != null) {
+            shown.close();
         }
     }
 }

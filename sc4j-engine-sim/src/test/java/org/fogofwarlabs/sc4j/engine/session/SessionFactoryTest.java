@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -61,12 +63,13 @@ final class SessionFactoryTest {
         CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
         Player player = game.getPlayer(0);
         CommandSink outgoing = local;
+        WorkScope work = WorkService.createDirect().getRoot();
 
         commands.freeze();
 
-        GameSession localSession = SessionFactory.createLocal(driver, commands, player, local);
-        GameSession replay = SessionFactory.createReplay(driver, commands);
-        GameSession network = SessionFactory.createNetwork(driver, commands, null, outgoing, null);
+        GameSession localSession = SessionFactory.createLocal(work, driver, commands, player, local);
+        GameSession replay = SessionFactory.createReplay(work, driver, commands);
+        GameSession network = SessionFactory.createNetwork(work, driver, commands, null, outgoing, null);
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, localSession.getKind());
         Assertions.assertSame(local, localSession.getCommandSink());
@@ -87,5 +90,23 @@ final class SessionFactoryTest {
         }
 
         Assertions.assertEquals(TICK_LIMIT, game.getClock().getTick(), "the session runs as the driver says");
+    }
+
+    @Test
+    void close_should_close_the_work_scope_of_the_session_only() {
+        Game game = createGame();
+        LocalInputs local = new LocalInputs();
+        CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
+        WorkScope work = WorkService.createDirect().getRoot();
+
+        commands.freeze();
+
+        GameSession session = SessionFactory.createLocal(work, game, commands, game.getPlayer(0), local, local);
+
+        session.close();
+
+        Assertions.assertEquals("process/game", session.getWork().getName());
+        Assertions.assertTrue(session.getWork().isClosed());
+        Assertions.assertFalse(work.isClosed());
     }
 }

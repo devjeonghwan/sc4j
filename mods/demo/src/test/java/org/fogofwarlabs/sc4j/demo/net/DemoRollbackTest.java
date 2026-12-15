@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.demo.net;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -234,9 +235,9 @@ final class DemoRollbackTest {
             EngineReplayFormat format = new EngineReplayFormat(identity, orders.getCommands(), scenario.getContent().createSetupCodec());
 
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                                                    format, NetworkClock.SYSTEM);
+                                                                    format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot());
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(joinerSettings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM)) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot())) {
                 Runnable poll = () -> {
                     try {
                         host.poll();
@@ -306,9 +307,9 @@ final class DemoRollbackTest {
 
             try (DemoLobby<LinkParticipant> host = DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
                                                                   DemoNetworkSettings.ROOM_CAPACITY, DemoNetworkSettings.DEFAULT_TURN_RATE, "",
-                                                                  format, lobbyClock);
+                                                                  format, lobbyClock, WorkService.createDirect().getRoot());
                  DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games, "joiner", "",
-                                                                    format, lobbyClock)) {
+                                                                    format, lobbyClock, WorkService.createDirect().getRoot())) {
                 ClientScenario.PollAction pollRooms = () -> {
                     host.poll();
                     joiner.poll();

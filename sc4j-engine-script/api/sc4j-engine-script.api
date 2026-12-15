@@ -288,9 +288,10 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason extend
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptRuntime implements java.lang.AutoCloseable {
   public boolean isPrecompiled();
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.engine.script.ScriptMachine createMachine(org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings);
-  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open() throws java.io.IOException;
-  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open(java.nio.file.Path) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open(java.nio.file.Path, org.fogofwarlabs.sc4j.base.work.WorkScope) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRuntime open(org.fogofwarlabs.sc4j.base.work.WorkScope) throws java.io.IOException;
   public void close();
 }
 
@@ -323,7 +324,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector
   public int start(int) throws java.io.IOException;
   public java.lang.String getFrontendUrl();
   public java.lang.String getName();
-  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget findTarget();
   public static final java.lang.String HOST = "127.0.0.1";
   public void detach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.launcher.translation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.Translation;
 import org.fogofwarlabs.sc4j.translate.TranslationRequest;
@@ -45,6 +46,8 @@ public final class LauncherTranslation implements Translator, Closeable {
     private @Nullable String chosenPreset;
     private @NotNull TranslationDevice device;
 
+    private final @NotNull WorkScope work;
+
     private volatile @Nullable TranslationService service;
 
     private boolean closed;
@@ -54,8 +57,9 @@ public final class LauncherTranslation implements Translator, Closeable {
      *
      * @param files   the translation files of the install
      * @param presets the presets offered for download
+     * @param work    the work scope of the translation service's worker thread
      */
-    public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets) {
+    public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets, @NotNull WorkScope work) {
         this.files   = files;
         this.presets = List.copyOf(presets);
 
@@ -65,6 +69,7 @@ public final class LauncherTranslation implements Translator, Closeable {
         this.chosenPreset = null;
         this.device       = TranslationDevice.AUTOMATIC;
 
+        this.work    = work;
         this.service = null;
 
         this.closed = false;
@@ -261,7 +266,7 @@ public final class LauncherTranslation implements Translator, Closeable {
             return;
         }
 
-        this.service = wanted == null ? null : new TranslationService(wanted, new TranslationModelOptions(this.device), this.files);
+        this.service = wanted == null ? null : new TranslationService(wanted, new TranslationModelOptions(this.device), this.files, this.work);
 
         LOGGER.info("TRANSLATION: {0}", wanted == null ? "none" : wanted.getId() + ", device " + this.device);
 

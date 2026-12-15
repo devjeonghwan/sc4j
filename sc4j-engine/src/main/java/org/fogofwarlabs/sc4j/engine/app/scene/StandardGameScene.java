@@ -84,7 +84,8 @@ public final class StandardGameScene extends SessionScene {
      * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
-     * Creates the game and its local session with the replay recorder, and the screen with the look's command card.
+     * Creates the game and its local session with the replay recorder, and the screen with the look's command card. The session of an earlier
+     * open is closed.
      *
      * @param context the client's shared services
      */
@@ -93,16 +94,22 @@ public final class StandardGameScene extends SessionScene {
         StandardClient standard = this.getStandard();
         Game created = standard.getGames().createGame(this.setup);
         Player person = created.getPlayer(findPersonSlot(this.setup));
-        GameSession started = SessionFactory.createLocal(created, standard.getGames().getCommands(), person);
+        GameSession started = SessionFactory.createLocal(context.getWork(), created, standard.getGames().getCommands(), person);
         GameRecording startedRecording = standard.createRecording(RecordingStart.of(created));
 
         if (startedRecording != null) {
             started.getSimulation().setRecorder(startedRecording);
         }
 
+        GameSession previous = this.session;
+
         this.game      = created;
         this.session   = started;
         this.recording = startedRecording;
+
+        if (previous != null) {
+            previous.close();
+        }
 
         this.pacer.setGameClock(created.getClock());
         this.openScreen(started, this.pacer, this.pacer::setPaused);
@@ -193,6 +200,25 @@ public final class StandardGameScene extends SessionScene {
     @Override
     protected void onLeft() {
         this.storeReplay();
+    }
+
+    /**
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
+     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
+     * failed to open.
+     * <p>
+     * Releases the screen, the world and the game menu, then closes the game's session ({@link GameSession#close()}).
+     */
+    @Override
+    public void close() {
+        super.close();
+
+        GameSession current = this.session;
+
+        if (current != null) {
+            current.close();
+        }
     }
 
     private void storeReplay() {

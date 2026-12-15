@@ -7,6 +7,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
@@ -44,6 +45,8 @@ final class OptionsScreenTest {
     private static final @NotNull String VERSION = "1.1.0";
     private static final @NotNull String NEWER_VERSION = "1.2.0";
     private static final @NotNull String SOURCE = "owner/sc4j";
+
+    private static final @NotNull WorkService WORK = WorkService.createDirect();
 
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
@@ -318,9 +321,10 @@ final class OptionsScreenTest {
                                                        @NotNull PingActions actions, @NotNull UpdateView view,
                                                        @NotNull List<@NotNull TranslationPreset> presets) {
         InstallLayout install = InstallLayout.of(directory);
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), presets);
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), presets, WORK.getRoot());
+        LauncherNodeRunner runner = new LauncherNodeRunner(install, WORK.getRoot());
 
-        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, new LauncherNodeRunner(install), translation, actions);
+        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, runner, translation, actions);
     }
 
     private static @NotNull ComboBox<?> findModelChoice(@NotNull Node root, @NotNull LauncherTexts texts) {
@@ -440,13 +444,13 @@ final class OptionsScreenTest {
     void high_performance_gpu_switch_shows_where_the_graphics_preference_exists_and_reports_changes(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
         InstallLayout install = InstallLayout.of(directory);
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), List.of());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), List.of(), WORK.getRoot());
 
         LauncherFxScenario.run(() -> {
             PingActions actions = new PingActions();
             UpdateView view = createUpdateView(texts);
             GridPane root = new OptionsScreen(createShell(texts, directory), texts, null, false, true, true, view, NODES, null,
-                                              new LauncherNodeRunner(install), translation, actions).getRoot();
+                                              new LauncherNodeRunner(install, WORK.getRoot()), translation, actions).getRoot();
             GridPane hidden = createScreen(texts, directory, new PingActions()).getRoot();
             List<Node> fields = ((Parent) root.lookup(FORM_SELECTOR)).getChildrenUnmodifiable();
             CheckBox gpu = (CheckBox) fields.get(3).lookup(CHECK_BOX_SELECTOR);

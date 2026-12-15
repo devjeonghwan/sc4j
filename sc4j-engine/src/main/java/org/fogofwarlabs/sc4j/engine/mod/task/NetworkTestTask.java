@@ -206,12 +206,12 @@ public final class NetworkTestTask implements HeadlessTask {
             LobbyHost<A> hostLobby = new LobbyHost<>(hostNetwork, clock, run.getIdentity(), games.getSetupCodec(), games.getLobbyMaps(),
                                                      new TaskRoomRules(games), room, HOST_NAME, NO_PASSWORD);
 
-            host = new NetworkGame<>(hostLobby, clock, games);
+            host = new NetworkGame<>(run.getContext().getWork(), hostLobby, clock, games);
 
             LobbyGuest<A> guestLobby = new LobbyGuest<>(guestNetwork, RoomJoin.direct(hostAddress, NO_PASSWORD), clock, run.getIdentity(),
                                                         games.getSetupCodec(), games.getLobbyMaps(), GUEST_NAME);
 
-            guest = new NetworkGame<>(guestLobby, clock, games);
+            guest = new NetworkGame<>(run.getContext().getWork(), guestLobby, clock, games);
 
             startGame(host, hostLobby, guest, guestLobby, seed);
             waitForStart(host, hostLobby, guest, guestLobby);

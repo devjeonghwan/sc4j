@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.game;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
@@ -81,6 +82,7 @@ public final class NetworkGame<A> implements Closeable {
 
     private static final @NotNull Logger LOGGER = Logger.of(NetworkGame.class);
 
+    private final @NotNull WorkScope work;
     private final @NotNull GameStartSource<A> source;
     private final @NotNull NetworkClock clock;
     private final @NotNull GameSource games;
@@ -110,24 +112,27 @@ public final class NetworkGame<A> implements Closeable {
     /**
      * Creates a {@link NetworkGame} instance from the source of its start with the engine defaults ({@link NetworkGameFactory#defaults()}).
      *
+     * @param work   the parent of the game session's work scope, such as the client's scope
      * @param source the source of the start, such as the room's lobby of a host or a guest, whose network and source the game owns and closes
      * @param clock  the clock of the transport's resends and timeouts and of the departure time
      * @param games  the source of the game of the start's setup and its command types, such as the mod's games
      */
-    public NetworkGame(@NotNull GameStartSource<A> source, @NotNull NetworkClock clock, @NotNull GameSource games) {
-        this(source, clock, games, NetworkGameFactory.defaults());
+    public NetworkGame(@NotNull WorkScope work, @NotNull GameStartSource<A> source, @NotNull NetworkClock clock, @NotNull GameSource games) {
+        this(work, source, clock, games, NetworkGameFactory.defaults());
     }
 
     /**
      * Creates a {@link NetworkGame} instance from the source of its start.
      *
+     * @param work    the parent of the game session's work scope, such as the client's scope
      * @param source  the source of the start, such as the room's lobby of a host or a guest, whose network and source the game owns and closes
      * @param clock   the clock of the transport's resends and timeouts and of the departure time
      * @param games   the source of the game of the start's setup and its command types, such as the mod's games
      * @param factory the creator of the game's transport, simulation, session and recorder, with their links, timing and extension points
      */
-    public NetworkGame(@NotNull GameStartSource<A> source, @NotNull NetworkClock clock, @NotNull GameSource games,
+    public NetworkGame(@NotNull WorkScope work, @NotNull GameStartSource<A> source, @NotNull NetworkClock clock, @NotNull GameSource games,
                        @NotNull NetworkGameFactory<A> factory) {
+        this.work    = work;
         this.source  = source;
         this.clock   = clock;
         this.games   = games;
@@ -456,7 +461,7 @@ public final class NetworkGame<A> implements Closeable {
 
         this.game           = created;
         this.networkSession = createdSession;
-        this.session        = SessionFactory.createNetwork(createdSession, this.games.getCommands(), started.findLocalPlayer(created));
+        this.session        = SessionFactory.createNetwork(this.work, createdSession, this.games.getCommands(), started.findLocalPlayer(created));
         this.recorder       = createdRecorder;
         this.pacer          = this.factory.createPacer(created);
 
@@ -641,8 +646,9 @@ public final class NetworkGame<A> implements Closeable {
 
     /**
      * Closes the game: the messages (the other machines are told), the source (a guest leaves the room before the start), the other
-     * participants of a started game, which the network disconnects ({@link PeerReachability#disconnect}), and the network with its ports. A
-     * part that cannot be closed or disconnected is logged and ignored; calling it again does nothing.
+     * participants of a started game, which the network disconnects ({@link PeerReachability#disconnect}), the network with its ports, and the
+     * game's session ({@link GameSession#close()}). A part that cannot be closed or disconnected is logged and ignored; calling it again does
+     * nothing.
      */
     @Override
     public void close() {
@@ -656,8 +662,17 @@ public final class NetworkGame<A> implements Closeable {
                 this::closeMessages,
                 this.source::close,
                 this::disconnectParticipants,
-                this.source.getNetwork()::close
+                this.source.getNetwork()::close,
+                this::closeSession
         );
+    }
+
+    private void closeSession() {
+        GameSession current = this.session;
+
+        if (current != null) {
+            current.close();
+        }
     }
 
     private void closeMessages() throws IOException {

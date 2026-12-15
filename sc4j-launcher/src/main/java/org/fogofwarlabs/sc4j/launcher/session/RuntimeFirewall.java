@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.jetbrains.annotations.NotNull;
@@ -27,13 +28,15 @@ public final class RuntimeFirewall {
     private static final @NotNull String THREAD_NAME = "sc4j-launcher-firewall";
 
     /**
-     * Creates a {@link RuntimeFirewall} instance for a Java program with the operating system's firewall ({@link InboundFirewall#createDefault()}).
+     * Creates a {@link RuntimeFirewall} instance for a Java program with the operating system's firewall
+     * ({@link InboundFirewall#createDefault(WorkLane)}).
      *
      * @param program the Java program the launcher starts games with, an absolute path
+     * @param lane    the lane that reads the output of the firewall's commands
      * @return the created {@link RuntimeFirewall} instance, or {@link #UNCHECKED} when the program is the launcher's own executable
      */
-    public static @NotNull RuntimeFirewall create(@NotNull Path program) {
-        return create(InboundFirewall.createDefault(), program, InboundFirewall.findCurrentProgram());
+    public static @NotNull RuntimeFirewall create(@NotNull Path program, @NotNull WorkLane lane) {
+        return create(InboundFirewall.createDefault(lane), program, InboundFirewall.findCurrentProgram());
     }
 
     /**

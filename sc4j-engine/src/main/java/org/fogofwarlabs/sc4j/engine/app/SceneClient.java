@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist;
@@ -75,11 +76,15 @@ import java.util.function.LongSupplier;
  * positions of the input events are converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the
  * pointer pictures at the whole number nearest the scale.
  * <p>
+ * The client owns a work scope under the run's ({@link #getWork()}): the tasks and threads of its scenes, which end after the last scene closes,
+ * before the window and its shared graphics contexts are destroyed.
+ * <p>
  * The {@link ClientShell} runs it on a window of a client platform; an offscreen run (a test, a screenshot) drives the same frames on an
  * {@link ImageCanvas} of the {@link HeadlessPlatform}.
  */
 public final class SceneClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
+    private static final @NotNull String WORK_SCOPE_NAME = "client";
 
     private static final int BACKGROUND_COLOR = 0x000000FF;
 
@@ -414,6 +419,7 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
     private final @NotNull LaunchRequest request;
+    private final @NotNull WorkScope work;
 
     private final @NotNull ClientDisplay display;
     private final boolean ownsDisplay;
@@ -498,6 +504,7 @@ public final class SceneClient implements AutoCloseable {
         this.platform = platform;
         this.run      = run;
         this.request  = request;
+        this.work     = run.getContext().getWork().openChild(WORK_SCOPE_NAME);
 
         this.display     = display;
         this.ownsDisplay = ownsDisplay;
@@ -562,6 +569,16 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull ModRun getRun() {
         return this.run;
+    }
+
+    /**
+     * Returns the work scope of the client: the tasks and threads of its scenes, such as loads, which end when the client closes, after its
+     * scenes. A game session's scope is its child.
+     *
+     * @return the work scope of the client
+     */
+    public @NotNull WorkScope getWork() {
+        return this.work;
     }
 
     /**
@@ -1135,8 +1152,8 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then stops the music and closes its player, stops following the bound volumes and the run's settings, and closes an offscreen
-     * display the client made.
+     * every scene, then the client's work scope, then stops the music and closes its player, stops following the bound volumes and the run's
+     * settings, and closes an offscreen display the client made.
      */
     @Override
     public void close() {
@@ -1148,6 +1165,7 @@ public final class SceneClient implements AutoCloseable {
                 () -> this.inputMethod.setEnabled(false),
                 this.layers::close,
                 this.scenes::close,
+                this.work::close,
                 this.music::close,
                 this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)

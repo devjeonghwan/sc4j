@@ -351,7 +351,7 @@ public final class DemoGameScene implements ClientScene {
         } else {
             created          = this.demo.getGames().createGame(this.setup);
             person           = created.getPlayer(DemoGames.FIRST_SLOT);
-            session          = SessionFactory.createLocal(created, this.demo.getGames().getCommands(), person);
+            session          = SessionFactory.createLocal(this.demo.getClient().getWork(), created, this.demo.getGames().getCommands(), person);
             startedRecording = this.demo.getReplayFormat().createRecording(RecordingStart.of(created), CHECKPOINT_INTERVAL);
             startedPacer     = new SimulationPacer(created.getClock().getTickRate());
 
@@ -425,10 +425,16 @@ public final class DemoGameScene implements ClientScene {
             startedScreen.getCommands().register(whisperCommand);
         }
 
+        GameSession previous = this.session;
+
         this.game      = created;
         this.session   = session;
         this.recording = startedRecording;
         this.pacer     = startedPacer;
+
+        if (previous != null && previous != session && networkRoom == null) {
+            previous.close();
+        }
 
         this.screen        = startedScreen;
         this.notifications = person == null ? null : new DemoNotifications(this.demo, startedScreen, person, startedScreen.getView(),
@@ -757,18 +763,22 @@ public final class DemoGameScene implements ClientScene {
      * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
      * Releases the screen's pictures and a network game, which this machine leaves; it answers the other machine until the departure is
-     * complete ({@link NetworkGame#finish()}) before it closes the room.
+     * complete ({@link NetworkGame#finish()}) before it closes the room, which closes the game's session. The session of a local game is
+     * closed ({@link GameSession#close()}).
      */
     @Override
     public void close() {
         DemoGameScreen shown = this.screen;
         DemoLobby<?> networkRoom = this.room;
+        GameSession current = this.session;
 
         this.screen = null;
 
         if (networkRoom != null) {
             networkRoom.getNetworkGame().finish();
             networkRoom.close();
+        } else if (current != null) {
+            current.close();
         }
 
         if (shown != null) {

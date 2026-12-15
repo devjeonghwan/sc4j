@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,6 +32,7 @@ public final class LauncherNodeRunner implements Closeable {
 
     private final @NotNull InstallLayout install;
     private final @NotNull NodeSettingsFile settingsFile;
+    private final @NotNull WorkScope work;
 
     private final @NotNull ScheduledExecutorService retries;
 
@@ -46,10 +48,12 @@ public final class LauncherNodeRunner implements Closeable {
      * Creates a {@link LauncherNodeRunner} instance. The node starts with {@link #start()}.
      *
      * @param install the install
+     * @param work    the work scope of the node's port mapping
      */
-    public LauncherNodeRunner(@NotNull InstallLayout install) {
+    public LauncherNodeRunner(@NotNull InstallLayout install, @NotNull WorkScope work) {
         this.install      = install;
         this.settingsFile = NodeSettingsFile.of(install);
+        this.work         = work;
 
         this.retries = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(THREAD_NAME).daemon().factory());
 
@@ -143,7 +147,7 @@ public final class LauncherNodeRunner implements Closeable {
 
     private void startNode() {
         try {
-            LauncherNode started = LauncherNode.start(this.install, this.settings);
+            LauncherNode started = LauncherNode.start(this.install, this.settings, this.work);
 
             this.node          = started;
             this.heldElsewhere = started == null;

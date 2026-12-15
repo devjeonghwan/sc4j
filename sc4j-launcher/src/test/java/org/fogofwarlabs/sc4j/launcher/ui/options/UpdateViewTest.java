@@ -8,6 +8,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
@@ -42,6 +43,8 @@ final class UpdateViewTest {
     private static final @NotNull String NEWER_VERSION = "1.2.0";
     private static final @NotNull String SOURCE = "owner/sc4j";
     private static final @NotNull String PROBLEM = "timeout";
+
+    private static final @NotNull WorkService WORK = WorkService.createDirect();
 
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
@@ -174,10 +177,11 @@ final class UpdateViewTest {
         }, () -> {
         }, () -> {
         });
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(),
+                                                                  WORK.getRoot());
+        LauncherNodeRunner runner = new LauncherNodeRunner(install, WORK.getRoot());
 
-        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, new LauncherNodeRunner(install), translation,
-                                 new NoActions()).getRoot();
+        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, runner, translation, new NoActions()).getRoot();
     }
 
     private static void layOut(@NotNull GridPane root) {

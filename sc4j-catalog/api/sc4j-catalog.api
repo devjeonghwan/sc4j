@@ -34,9 +34,9 @@ public final class org.fogofwarlabs.sc4j.catalog.ReleaseStatus {
   public org.fogofwarlabs.sc4j.base.version.SemanticVersion getRunningVersion();
   public org.fogofwarlabs.sc4j.catalog.ReleaseState getState();
   public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus of(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseState, org.fogofwarlabs.sc4j.base.version.SemanticVersion);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofReader(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseReader);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRepository(org.fogofwarlabs.sc4j.base.version.SemanticVersion, java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository);
-  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRunningVersion();
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofReader(org.fogofwarlabs.sc4j.base.version.SemanticVersion, org.fogofwarlabs.sc4j.catalog.ReleaseReader, org.fogofwarlabs.sc4j.base.work.WorkLane);
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRepository(org.fogofwarlabs.sc4j.base.version.SemanticVersion, java.net.URI, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, org.fogofwarlabs.sc4j.base.work.WorkLane);
+  public static org.fogofwarlabs.sc4j.catalog.ReleaseStatus ofRunningVersion(org.fogofwarlabs.sc4j.base.work.WorkLane);
 }
 
 public final class org.fogofwarlabs.sc4j.catalog.github.Release {

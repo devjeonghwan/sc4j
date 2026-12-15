@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
@@ -67,12 +68,14 @@ public final class LauncherNode implements Closeable {
      *
      * @param install  the install
      * @param settings the node's settings
+     * @param work     the work scope of the node's port mapping
      * @return the started node, or {@code null} if another launcher of the install holds the node
      * @throws IOException if the lock file or the key cannot be read or written, or the socket cannot be opened
      */
-    public static @Nullable LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings) throws IOException {
+    public static @Nullable LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings,
+                                               @NotNull WorkScope work) throws IOException {
         return start(install, settings, EVERY_IPV4_INTERFACE, new PeerConfiguration.Builder(), ProtocolClock.SYSTEM,
-                     PortMappingConfiguration.createDefault());
+                     PortMappingConfiguration.createDefault(), work);
     }
 
     /**
@@ -84,12 +87,13 @@ public final class LauncherNode implements Closeable {
      * @param configuration the node's limits and timings; the role sets its leaf-only flag
      * @param clock         the protocol clock
      * @param portMapping   how the node's port is mapped in the automatic role with port mapping on, or {@code null} to map nothing
+     * @param work          the work scope of the node's port mapping
      * @return the started node, or {@code null} if another launcher of the install holds the node
      * @throws IOException if the lock file or the key cannot be read or written, or the socket cannot be opened
      */
     public static @Nullable LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings, @NotNull InetAddress host,
                                                @NotNull PeerConfiguration.Builder configuration, @NotNull ProtocolClock clock,
-                                               @Nullable PortMappingConfiguration portMapping) throws IOException {
+                                               @Nullable PortMappingConfiguration portMapping, @NotNull WorkScope work) throws IOException {
         BeaconLinkFiles files = install.getBeaconLinkFiles();
 
         Files.createDirectories(files.getDirectory());
@@ -152,7 +156,7 @@ public final class LauncherNode implements Closeable {
         }
 
         if (portMapping != null && settings.getRole() == NodeRole.AUTOMATIC && settings.isPortMapping()) {
-            node.portMapper = PortMapper.start(node.localAddress.getPort(), portMapping);
+            node.portMapper = PortMapper.start(node.localAddress.getPort(), portMapping, work);
         }
 
         node.thread.start();

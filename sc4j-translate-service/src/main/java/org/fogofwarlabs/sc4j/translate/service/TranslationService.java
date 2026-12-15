@@ -4,6 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ServiceThread;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkPriority;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.*;
 import org.fogofwarlabs.sc4j.translate.service.model.*;
@@ -19,7 +23,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Translates with the models of one preset on one worker thread of low priority. Requests wait in a queue,
+ * Translates with the models of one preset on one dedicated worker thread of the lowest priority, a thread of the work scope it is created
+ * with. Requests wait in a queue,
  * {@link TranslationPriority#INTERACTIVE} before {@link TranslationPriority#BACKGROUND}, each priority in arrival order. The models are loaded
  * when a request first needs them and closed after the idle time without requests; a model that fails to load is tried again after the idle
  * time.
@@ -52,7 +57,7 @@ public final class TranslationService implements Translator, AutoCloseable {
     public static final int MAXIMUM_BATCH_RUNS = 16;
 
     private static final @NotNull Logger LOGGER = Logger.of(TranslationService.class);
-    private static final @NotNull String WORKER_NAME = "SC4J translation";
+    private static final @NotNull String WORKER_NAME = "translation";
     private static final long CLOSE_WAIT_MILLIS = 10_000L;
     private static final @NotNull String SPACE = " ";
     private static final char KEY_SEPARATOR = '\u0000';
@@ -230,7 +235,7 @@ public final class TranslationService implements Translator, AutoCloseable {
 
     private final @NotNull PriorityBlockingQueue<@NotNull Task> queue;
     private final @NotNull AtomicLong sequence;
-    private final @NotNull Thread worker;
+    private final @NotNull ServiceThread worker;
 
     private volatile boolean closed;
 
@@ -252,9 +257,12 @@ public final class TranslationService implements Translator, AutoCloseable {
      * @param preset  the preset
      * @param options the options the preset creates its translation model with
      * @param files   the translation files of the install
+     * @param work    the work scope of the worker thread
+     * @throws IllegalStateException if the work scope is closed
      */
-    public TranslationService(@NotNull TranslationPreset preset, @NotNull TranslationModelOptions options, @NotNull TranslationFiles files) {
-        this(preset, options, files.getPresetDirectory(preset.getId()), files.getCacheDirectory(), IDLE_TIME);
+    public TranslationService(@NotNull TranslationPreset preset, @NotNull TranslationModelOptions options, @NotNull TranslationFiles files,
+                              @NotNull WorkScope work) {
+        this(preset, options, files.getPresetDirectory(preset.getId()), files.getCacheDirectory(), IDLE_TIME, work);
     }
 
     /**
@@ -265,9 +273,11 @@ public final class TranslationService implements Translator, AutoCloseable {
      * @param presetFolder the folder of the preset's installed files
      * @param cacheFolder  the folder of the disk cache, or {@code null} to keep translations in memory only
      * @param idleTime     the time without requests after which the models are closed
+     * @param work         the work scope of the worker thread
+     * @throws IllegalStateException if the work scope is closed
      */
     public TranslationService(@NotNull TranslationPreset preset, @NotNull TranslationModelOptions options,
-                              @NotNull Path presetFolder, @Nullable Path cacheFolder, @NotNull Duration idleTime) {
+                              @NotNull Path presetFolder, @Nullable Path cacheFolder, @NotNull Duration idleTime, @NotNull WorkScope work) {
         this.preset       = preset;
         this.options      = options;
         this.presetFolder = presetFolder;
@@ -277,7 +287,6 @@ public final class TranslationService implements Translator, AutoCloseable {
 
         this.queue    = new PriorityBlockingQueue<>(16, Comparator.comparingInt(Task::getOrder).thenComparingLong(task -> task.sequence));
         this.sequence = new AtomicLong();
-        this.worker   = new Thread(this::runWorker, WORKER_NAME);
 
         this.closed = false;
 
@@ -289,9 +298,7 @@ public final class TranslationService implements Translator, AutoCloseable {
         this.identifierFailedNanos = 0L;
         this.lastRequestNanos      = System.nanoTime();
 
-        this.worker.setDaemon(true);
-        this.worker.setPriority(Thread.MIN_PRIORITY);
-        this.worker.start();
+        this.worker = work.startThread(ThreadSpec.named(WORKER_NAME).withPriority(WorkPriority.MINIMUM), this::runWorker);
     }
 
     /**
@@ -708,7 +715,7 @@ public final class TranslationService implements Translator, AutoCloseable {
         this.queue.add(new Task(null, new CompletableFuture<>(), this.sequence.getAndIncrement()));
 
         try {
-            this.worker.join(CLOSE_WAIT_MILLIS);
+            this.worker.join(Duration.ofMillis(CLOSE_WAIT_MILLIS));
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }

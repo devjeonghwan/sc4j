@@ -8,8 +8,8 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public int runDueTicks(long);
   public int runDueTicks(long, java.util.function.BooleanSupplier);
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
-  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource);
-  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource, org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A>);
+  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource);
+  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource, org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A>);
   public org.fogofwarlabs.sc4j.engine.net.game.PeerMessages<A> getMessages();
   public org.fogofwarlabs.sc4j.engine.net.game.StartBarrier getStartBarrier();
   public org.fogofwarlabs.sc4j.engine.net.lobby.GameStartSource<A> getStartSource();

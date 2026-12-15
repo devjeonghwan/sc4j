@@ -217,6 +217,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.input.InputHandler> getInputHandlers();
   public long getTime();
   public long readInputTime();
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.engine.app.ClientDisplay getDisplay();
   public org.fogofwarlabs.sc4j.engine.app.SceneClient(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.app.ClientDisplay, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
   public org.fogofwarlabs.sc4j.engine.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer);
@@ -515,6 +516,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardGameScene exte
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardGameScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getPacer();
+  public void close();
   public void open(java.lang.Object) throws java.io.IOException;
   public void open(org.fogofwarlabs.sc4j.engine.app.SceneClient);
 }
@@ -629,8 +631,9 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModContext {
   public java.util.List<java.lang.String> getArguments();
   public java.util.Locale getLocale();
   public org.fogofwarlabs.sc4j.base.log.Logger getLogger();
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.engine.map.storage.MapFolders createMapFolders();
-  public org.fogofwarlabs.sc4j.engine.mod.ModContext(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.install.ModFiles, java.util.Locale, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.base.log.Logger, org.fogofwarlabs.sc4j.translate.Translator);
+  public org.fogofwarlabs.sc4j.engine.mod.ModContext(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.install.ModFiles, java.util.Locale, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.base.log.Logger, org.fogofwarlabs.sc4j.translate.Translator, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.install.ModFiles getFiles();
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getSettings();
@@ -753,6 +756,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public java.lang.ClassLoader getParentClassLoader();
   public java.util.List<java.lang.String> getArguments();
   public java.util.Locale getLocale();
+  public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.catalog.ReleaseStatus getReleaseStatus();
   public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform getClientPlatform();
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory getBeaconLinkFactory();
@@ -780,6 +784,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder 
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setReleaseStatus(org.fogofwarlabs.sc4j.catalog.ReleaseStatus);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setSettings(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTranslator(org.fogofwarlabs.sc4j.translate.Translator);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setWork(org.fogofwarlabs.sc4j.base.work.WorkScope);
 }
 
 public abstract class org.fogofwarlabs.sc4j.engine.mod.host.ModSource {

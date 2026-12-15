@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -17,8 +18,16 @@ import org.jetbrains.annotations.Nullable;
  * player's commands. The {@link SessionFactory} creates sessions.
  * <p>
  * The caller runs the game with {@link #runTick} at the pace it chooses, for example through a {@link SimulationPacer}.
+ * <p>
+ * The session owns the work scope of the game ({@link #getWork()}): the work started for the game runs in it and ends when the session
+ * closes ({@link #close()}), at the end of the game.
  */
-public final class GameSession {
+public final class GameSession implements AutoCloseable {
+    /**
+     * The name of the game's work scope under its parent scope.
+     */
+    public static final @NotNull String WORK_SCOPE_NAME = "game";
+
     /**
      * Says where a session's commands come from.
      */
@@ -38,6 +47,7 @@ public final class GameSession {
     }
 
     private final @NotNull Kind kind;
+    private final @NotNull WorkScope work;
 
     private final @NotNull SimulationDriver driver;
     private final @NotNull CommandRegistry<? extends CommandType<?>> commands;
@@ -51,6 +61,7 @@ public final class GameSession {
      * Creates a {@link GameSession} instance.
      *
      * @param kind          where the session's commands come from
+     * @param work          the work scope of the game, which the session closes
      * @param driver        the driver of the game's simulation
      * @param commands      the command types of the game by id
      * @param localPlayer   the player of the person at this machine, or {@code null} for a session without local player
@@ -58,12 +69,14 @@ public final class GameSession {
      * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
      */
     GameSession(@NotNull Kind kind,
+                @NotNull WorkScope work,
                 @NotNull SimulationDriver driver,
                 @NotNull CommandRegistry<? extends CommandType<?>> commands,
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
                 @Nullable SessionStatus networkStatus) {
         this.kind = kind;
+        this.work = work;
 
         this.driver   = driver;
         this.commands = commands;
@@ -79,6 +92,15 @@ public final class GameSession {
      */
     public @NotNull Kind getKind() {
         return this.kind;
+    }
+
+    /**
+     * Returns the work scope of the game: tasks and threads that belong to this game, which end when the session closes.
+     *
+     * @return the work scope of the game
+     */
+    public @NotNull WorkScope getWork() {
+        return this.work;
     }
 
     /**
@@ -138,5 +160,15 @@ public final class GameSession {
      */
     public boolean runTick() {
         return this.driver.runTick();
+    }
+
+
+    /**
+     * Ends the session's work: closes the game's work scope, which stops the tasks and threads started for the game. Closing again does
+     * nothing.
+     */
+    @Override
+    public void close() {
+        this.work.close();
     }
 }

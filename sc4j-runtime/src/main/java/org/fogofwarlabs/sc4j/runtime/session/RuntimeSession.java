@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
@@ -71,6 +74,7 @@ import java.util.function.Supplier;
  */
 public final class RuntimeSession {
     private static final @NotNull Logger LOGGER = Logger.of(RuntimeSession.class);
+    private static final @NotNull String BEACON_LINK_SCOPE_NAME = "beaconlink";
 
     /**
      * Parses the command line and runs the session it describes; {@code --help} prints the usage.
@@ -313,6 +317,8 @@ public final class RuntimeSession {
         this.openLog(this.commandLine.getLog(), true);
         LOGGER.info("RUNTIME START: engine {0}, mod {1}", EngineVersion.CURRENT, modJar);
 
+        WorkScope work = this.openWork();
+
         InstallLayout install = this.resolveInstall();
         ClientSetup beaconLinkSetup = this.readBeaconLinkSetup(this.useAccount());
 
@@ -329,7 +335,7 @@ public final class RuntimeSession {
             this.openLog(files.getLogDirectory(), false);
         }
 
-        this.connectLauncherLink();
+        this.connectLauncherLink(work);
 
         String toolId = this.commandLine.getTool();
         Locale language = this.commandLine.getLanguage();
@@ -337,12 +343,13 @@ public final class RuntimeSession {
                                                .setFiles(files)
                                                .setLocale(language != null ? language : Locale.getDefault())
                                                .setArguments(toolId == null ? this.commandLine.getModArguments() : List.of())
-                                               .setTranslator(this.openTranslator(install))
+                                               .setTranslator(this.openTranslator(install, work))
+                                               .setWork(work)
                                                .setParentClassLoader(this.modParent)
                                                .setBeaconLinkFactory(beaconLinkSetup == null
                                                                      ? null
-                                                                     : identity -> this.createBeaconLink(beaconLinkSetup, identity))
-                                               .setReleaseStatus(toolId == null ? this.createReleaseStatus() : null)
+                                                                     : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
+                                               .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
                                                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder()))
                                                .build();
         ModHost host = openHost(source, options);
@@ -431,10 +438,29 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the run's Beacon.Link for the run's identity; a shutdown step closes it after the host.
+     * Creates the work service of the process; a shutdown step closes it after everything opened later.
+     *
+     * @return the root scope of the process's work service
      */
-    private @NotNull BeaconLink createBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity) {
-        ClientBeaconLink beaconLink = ClientBeaconLink.create(setup, ParticipantIdentity.of(identity), this.commandLine.isPortMapping());
+    private @NotNull WorkScope openWork() {
+        WorkService service = WorkService.create(WorkSettings.createDefault());
+
+        this.shutdownSteps.push(service::close);
+
+        return service.getRoot();
+    }
+
+    /**
+     * Creates the run's Beacon.Link for the run's identity in a child scope of the process's work; a shutdown step closes it after the host,
+     * then the scope.
+     */
+    private @NotNull BeaconLink createBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity, @NotNull WorkScope work) {
+        WorkScope beaconLinkWork = work.openChild(BEACON_LINK_SCOPE_NAME);
+
+        this.shutdownSteps.push(beaconLinkWork::close);
+
+        ClientBeaconLink beaconLink = ClientBeaconLink.create(setup, ParticipantIdentity.of(identity), this.commandLine.isPortMapping(),
+                                                              beaconLinkWork);
 
         this.shutdownSteps.push(beaconLink::close);
 
@@ -468,7 +494,7 @@ public final class RuntimeSession {
      * Connects to the launcher's link that the command line names, with the token of the environment; a link that cannot be connected is
      * logged and the session goes on without it.
      */
-    private void connectLauncherLink() {
+    private void connectLauncherLink(@NotNull WorkScope work) {
         Path socket = this.commandLine.getLauncherLink();
 
         if (socket == null) {
@@ -486,7 +512,7 @@ public final class RuntimeSession {
         LauncherLinkClient client;
 
         try {
-            client = LauncherLinkClient.connect(LauncherLinkAddress.of(socket, tokenText), Sc4jVersion.CURRENT.toString());
+            client = LauncherLinkClient.connect(LauncherLinkAddress.of(socket, tokenText), Sc4jVersion.CURRENT.toString(), work);
         } catch (IllegalArgumentException | LauncherLinkException exception) {
             LOGGER.warning("LAUNCHER LINK: none, {0}", exception.getMessage());
 
@@ -503,16 +529,17 @@ public final class RuntimeSession {
      * Creates the run's release status. It reads the latest SC4J release through the launcher link when the session has one, with the SC4J
      * releases as the fallback, else from the SC4J releases.
      *
+     * @param work the scope whose blocking lane runs the check
      * @return the release status of the run
      */
-    private @NotNull ReleaseStatus createReleaseStatus() {
+    private @NotNull ReleaseStatus createReleaseStatus(@NotNull WorkScope work) {
         LauncherLinkClient link = this.launcherLink;
 
         if (link == null) {
-            return ReleaseStatus.ofRunningVersion();
+            return ReleaseStatus.ofRunningVersion(work.getBlocking());
         }
 
-        return ReleaseStatus.ofReader(Sc4jVersion.CURRENT, new LauncherReleaseReader(link, ReleaseReader.ofSc4jReleases()));
+        return ReleaseStatus.ofReader(Sc4jVersion.CURRENT, new LauncherReleaseReader(link, ReleaseReader.ofSc4jReleases()), work.getBlocking());
     }
 
     /**
@@ -521,15 +548,16 @@ public final class RuntimeSession {
      * unavailable translator. A shutdown step closes the translator.
      *
      * @param install the install, whose translation files hold the presets
+     * @param work    the work scope of a local service's worker thread
      * @return the translator of the run
      * @throws SessionFailure if the command line names an unknown device
      */
-    private @NotNull Translator openTranslator(@NotNull InstallLayout install) throws SessionFailure {
+    private @NotNull Translator openTranslator(@NotNull InstallLayout install, @NotNull WorkScope work) throws SessionFailure {
         String presetId = this.commandLine.getTranslationPreset();
         TranslationPreset preset = presetId == null ? null : TranslationPresetUtils.findPreset(presetId);
         TranslationFiles translationFiles = install.getTranslationFiles();
         TranslationModelOptions options = new TranslationModelOptions(this.readTranslationDevice());
-        Supplier<TranslationService> localFactory = preset == null ? null : () -> new TranslationService(preset, options, translationFiles);
+        Supplier<TranslationService> localFactory = preset == null ? null : () -> new TranslationService(preset, options, translationFiles, work);
         LauncherLinkClient link = this.launcherLink;
 
         if (presetId != null && preset == null) {

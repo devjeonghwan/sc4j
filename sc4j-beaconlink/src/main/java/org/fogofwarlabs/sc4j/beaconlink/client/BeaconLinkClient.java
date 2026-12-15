@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelDatagramUtils;
@@ -138,6 +139,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private final @NotNull ByteBuffer receiveBuffer;
 
     private final @Nullable ClientSetup setup;
+    private final @NotNull WorkScope work;
 
     private final @NotNull CoordinateEstimator coordinates;
 
@@ -173,13 +175,15 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @param knownNodes    the run's seeds and the shared learned peers, which the session records what it finds into
      * @param setup         the run's setup, which keeps the friends, or {@code null} to keep them in memory only
      * @param endpoint      the datagram endpoint; the session closes it
+     * @param work          the work scope of the session's port mapping and firewall checks
      * @throws IllegalArgumentException if the display name is too long or the participant identity does not fit a fingerprint
+     * @throws IllegalStateException    if the work scope is closed
      */
     public BeaconLinkClient(@NotNull ClientConfiguration configuration, @NotNull ProtocolClock clock, @NotNull RandomGenerator random,
                             @NotNull IdentityKeyPair keyPair, @NotNull PlayerStamp stamp, long connection,
                             @NotNull ParticipantIdentity identity,
                             @NotNull KnownNodes knownNodes, @Nullable ClientSetup setup,
-                            @NotNull DatagramEndpoint endpoint) {
+                            @NotNull DatagramEndpoint endpoint, @NotNull WorkScope work) {
         if (!stamp.getKey().equals(keyPair.getPublicKey())) {
             throw Exceptions.newIllegalArgumentException("The stamp {0} is not of the key {1}.", stamp, keyPair.getPublicKey());
         }
@@ -203,6 +207,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         this.receiveBuffer = ByteBuffer.allocate(Envelope.MAXIMUM_DATAGRAM_LENGTH + 1);
 
         this.setup = setup;
+        this.work  = work;
 
         this.coordinates = new CoordinateEstimator(random);
 
@@ -357,6 +362,13 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      */
     @NotNull ClientConfiguration getConfiguration() {
         return this.configuration;
+    }
+
+    /**
+     * @return the work scope of the session's port mapping and firewall checks
+     */
+    @NotNull WorkScope getWork() {
+        return this.work;
     }
 
     /**

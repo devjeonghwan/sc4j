@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.BootstrapState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -40,6 +41,8 @@ final class BeaconLinkPanelTest {
     private static final int OBSERVED_PORT = 50_001;
     private static final int LIVE_PEERS = 3;
     private static final int LEARNED_PEERS = 2;
+
+    private static final @NotNull WorkService WORK = WorkService.createDirect();
 
     private static final @NotNull String LABEL_SELECTOR = ".label";
     private static final long FX_TIMEOUT_SECONDS = 30;
@@ -98,7 +101,8 @@ final class BeaconLinkPanelTest {
 
         Platform.runLater(() -> {
             try {
-                BeaconLinkPanel panel = new BeaconLinkPanel(texts, new LauncherNodeRunner(InstallLayout.of(directory)), new VBox());
+                LauncherNodeRunner runner = new LauncherNodeRunner(InstallLayout.of(directory), WORK.getRoot());
+                BeaconLinkPanel panel = new BeaconLinkPanel(texts, runner, new VBox());
                 List<String> shown = new ArrayList<>();
 
                 panel.showStatus(status, heldElsewhere, null);

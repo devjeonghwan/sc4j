@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.launcher.peer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
@@ -32,6 +34,7 @@ import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -70,6 +73,8 @@ final class LauncherNodeTest {
     private static final long CHECK_MILLIS = 10L;
     private static final long TEST_SECONDS = 180L;
     private static final long STEP_MILLIS = 250L;
+
+    private static final @NotNull WorkService WORK = WorkService.create(WorkSettings.createDefault());
     private static final long STEPPED_WAIT_MILLIS = 300_000L;
     private static final int BUFFER_LENGTH = Envelope.MAXIMUM_DATAGRAM_LENGTH + 1;
     private static final @NotNull String CHANNEL = "General";
@@ -379,7 +384,7 @@ final class LauncherNodeTest {
 
     private static @NotNull LauncherNode start(@NotNull InstallLayout install, @NotNull NodeSettings settings,
                                                @NotNull PeerConfiguration.Builder configuration, @NotNull ProtocolClock clock) throws IOException {
-        LauncherNode node = LauncherNode.start(install, settings, LOOPBACK, configuration, clock, null);
+        LauncherNode node = LauncherNode.start(install, settings, LOOPBACK, configuration, clock, null, WORK.getRoot());
 
         if (node == null) {
             throw Exceptions.newAssertionError("Another launcher holds the node of {0}.", install.getRoot());
@@ -440,7 +445,7 @@ final class LauncherNodeTest {
         PeerConfiguration peerConfiguration = ClientScenario.createNodeBuilder().setLeafOnly(true).build();
 
         return new ClientBeaconLink(setup, ClientScenario.createParticipant("1.0.0"), configuration, peerConfiguration,
-                                    new InetSocketAddress(LOOPBACK, 0), clock);
+                                    new InetSocketAddress(LOOPBACK, 0), clock, WORK.getRoot());
     }
 
     private static boolean isRegistered(@NotNull BeaconLinkSession session) {
@@ -489,6 +494,11 @@ final class LauncherNodeTest {
         Assertions.assertEquals(List.of(host.getParticipant()), hosts, "the other player lists the host's room");
 
         room.withdraw();
+    }
+
+    @AfterAll
+    static void closeWork() {
+        WORK.close();
     }
 
     @Test
@@ -585,7 +595,7 @@ final class LauncherNodeTest {
         try (LauncherNode first = start(install, settings, createConfiguration())) {
             key = first.getKey();
 
-            Assertions.assertNull(LauncherNode.start(install, settings, LOOPBACK, createConfiguration(), ProtocolClock.SYSTEM, null),
+            Assertions.assertNull(LauncherNode.start(install, settings, LOOPBACK, createConfiguration(), ProtocolClock.SYSTEM, null, WORK.getRoot()),
                                   "a second launcher of the install does not take the node");
         }
 
@@ -605,7 +615,7 @@ final class LauncherNodeTest {
             NodeSettings automatic = new NodeSettings(NodeRole.AUTOMATIC, findFreePort());
 
             try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve("automatic")), automatic, LOOPBACK, createConfiguration(),
-                                                        ProtocolClock.SYSTEM, gateway.createConfiguration().build())) {
+                                                        ProtocolClock.SYSTEM, gateway.createConfiguration().build(), WORK.getRoot())) {
                 Assertions.assertNotNull(node);
 
                 await(() -> !gateway.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(), "the router maps the node's port");
@@ -625,7 +635,8 @@ final class LauncherNodeTest {
 
             for (NodeSettings settings : unmapped) {
                 try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve(settings.getRole().getName())), settings, LOOPBACK,
-                                                            createConfiguration(), ProtocolClock.SYSTEM, gateway.createConfiguration().build())) {
+                                                            createConfiguration(), ProtocolClock.SYSTEM, gateway.createConfiguration().build(),
+                                                            WORK.getRoot())) {
                     Assertions.assertNotNull(node);
 
                     Thread.sleep(QUIET_MILLIS);

@@ -2406,7 +2406,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.ShaderSource {
   public org.fogofwarlabs.sc4j.engine.client.render.ShaderSource(org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage, java.lang.String, java.lang.String);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext extends java.lang.AutoCloseable {
+public interface org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext extends org.fogofwarlabs.sc4j.base.work.ThreadBinding,java.lang.AutoCloseable {
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getDevice();
   public abstract void attach();
   public abstract void close();

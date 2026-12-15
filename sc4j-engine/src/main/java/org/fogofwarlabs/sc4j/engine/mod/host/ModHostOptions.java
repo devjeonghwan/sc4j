@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
@@ -17,8 +18,9 @@ import java.util.Locale;
 
 /**
  * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run settings,
- * the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator, the parent class
- * loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client platform of a windowed launch. Every part but the
+ * the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator, the work scope
+ * the run's scope opens in, the parent class loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client
+ * platform of a windowed launch. Every part but the
  * install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the client platform the caller
  * chooses, for example the runtime's desktop platform.
  */
@@ -50,6 +52,7 @@ public final class ModHostOptions {
         private @NotNull List<@NotNull String> arguments;
 
         private @NotNull Translator translator;
+        private @Nullable WorkScope work;
 
         private @NotNull ClassLoader parentClassLoader;
 
@@ -60,8 +63,8 @@ public final class ModHostOptions {
 
         /**
          * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
-         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, the class loader of the
-         * engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
+         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, a work service of the host's
+         * own, the class loader of the engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
          *
          * @param install the install
          */
@@ -75,6 +78,7 @@ public final class ModHostOptions {
             this.arguments = List.of();
 
             this.translator = Translator.unavailable();
+            this.work       = null;
 
             this.parentClassLoader = ModHost.class.getClassLoader();
 
@@ -181,6 +185,19 @@ public final class ModHostOptions {
         }
 
         /**
+         * Sets the work scope the run's scope opens in ({@link org.fogofwarlabs.sc4j.engine.mod.ModContext#getWork()}), for example the root of
+         * the process's work service; the caller closes it after the host is closed.
+         *
+         * @param work the parent scope, or {@code null} for a work service the host creates and closes itself
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setWork(@Nullable WorkScope work) {
+            this.work = work;
+
+            return this;
+        }
+
+        /**
          * Sets the run's release status, which the mod finds in its services
          * ({@link org.fogofwarlabs.sc4j.engine.mod.ModServices#findReleaseStatus()}).
          *
@@ -235,6 +252,7 @@ public final class ModHostOptions {
     private final @NotNull List<@NotNull String> arguments;
 
     private final @NotNull Translator translator;
+    private final @Nullable WorkScope work;
 
     private final @NotNull ClassLoader parentClassLoader;
 
@@ -258,6 +276,7 @@ public final class ModHostOptions {
         this.arguments = builder.arguments;
 
         this.translator = builder.translator;
+        this.work       = builder.work;
 
         this.parentClassLoader = builder.parentClassLoader;
 
@@ -314,6 +333,13 @@ public final class ModHostOptions {
      */
     public @NotNull Translator getTranslator() {
         return this.translator;
+    }
+
+    /**
+     * @return the work scope the run's scope opens in, or {@code null} for a work service the host creates and closes itself
+     */
+    public @Nullable WorkScope getWork() {
+        return this.work;
     }
 
     /**

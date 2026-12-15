@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
@@ -37,7 +39,7 @@ import java.util.function.Function;
 /**
  * Holds the long-lived services of the launcher: the host actions (opening web addresses and folders, the chat sound), the session opener,
  * the launcher's link to the started runtimes, the translation, the Beacon.Link node, the install files, the launcher updater, the release
- * service, the mod installer, the mod index, the graphics preference and the background executor.
+ * service, the mod installer, the mod index, the graphics preference, the background executor and the launcher's work service.
  * <p>
  * The services are created once at launcher start and closed in reverse order ({@link #close}). The background executor runs on daemon
  * threads.
@@ -61,15 +63,17 @@ public final class LauncherServices implements Closeable {
     public static @NotNull LauncherServices open(@NotNull InstallLayout install, @NotNull String version,
                                                  @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
                                                  @NotNull Runnable playChatSound, @NotNull Executor publisher) {
+        WorkService work = WorkService.create(WorkSettings.createDefault());
         LauncherLinkHost link = LauncherLinkHost.open(install, Sc4jVersion.CURRENT.toString());
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets());
-        LauncherNodeRunner nodeRunner = new LauncherNodeRunner(install);
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(),
+                                                                  work.getRoot());
+        LauncherNodeRunner nodeRunner = new LauncherNodeRunner(install, work.getRoot());
 
         nodeRunner.start();
 
         return new LauncherServices(install, version, showDocument, openFolder,
-                                    account -> LauncherSession.open(install, account, version, publisher), playChatSound,
-                                    link, translation, nodeRunner);
+                                    account -> LauncherSession.open(install, account, version, publisher, work.getRoot()), playChatSound,
+                                    link, translation, nodeRunner, work);
     }
 
     private static @NotNull ScheduledExecutorService createBackgroundExecutor() {
@@ -111,6 +115,7 @@ public final class LauncherServices implements Closeable {
     private final @NotNull GraphicsPreference graphicsPreference;
 
     private final @NotNull ScheduledExecutorService backgroundExecutor;
+    private final @NotNull WorkService work;
 
     /**
      * Creates a {@link LauncherServices} instance from opened services and registers the translation and the release service on the launcher's
@@ -125,11 +130,13 @@ public final class LauncherServices implements Closeable {
      * @param launcherLink  the launcher's link that the started runtimes connect to, or {@code null} if the launcher has none
      * @param translation   the launcher's translation
      * @param nodeRunner    the launcher's Beacon.Link node
+     * @param work          the launcher's work service, which the given services run their work in
      */
     public LauncherServices(@NotNull InstallLayout install, @NotNull String version,
                             @NotNull Consumer<@NotNull String> showDocument, @NotNull Consumer<@NotNull Path> openFolder,
                             @NotNull Function<@NotNull Account, @NotNull LauncherSessionView> openSession, @NotNull Runnable playChatSound,
-                            @Nullable LauncherLinkHost launcherLink, @NotNull LauncherTranslation translation, @NotNull LauncherNodeRunner nodeRunner) {
+                            @Nullable LauncherLinkHost launcherLink, @NotNull LauncherTranslation translation, @NotNull LauncherNodeRunner nodeRunner,
+                            @NotNull WorkService work) {
         ReleaseClient releaseClient = new ReleaseClient(ReleaseClient.GITHUB_API);
 
         this.install = install;
@@ -158,6 +165,7 @@ public final class LauncherServices implements Closeable {
         this.graphicsPreference = GraphicsPreference.createDefault();
 
         this.backgroundExecutor = createBackgroundExecutor();
+        this.work               = work;
 
         if (launcherLink != null) {
             launcherLink.register(TranslationLinkService.SERVICE_NAME, new TranslationLinkService(translation));
@@ -302,7 +310,8 @@ public final class LauncherServices implements Closeable {
 
 
     /**
-     * Closes the services in reverse order: the background executor, the Beacon.Link node, the translation and the launcher's link.
+     * Closes the services in reverse order: the background executor, the Beacon.Link node, the translation, the launcher's link and the work
+     * service.
      */
     @Override
     public void close() {
@@ -316,7 +325,8 @@ public final class LauncherServices implements Closeable {
                     if (link != null) {
                         link.close();
                     }
-                }
+                },
+                this.work::close
         );
     }
 }

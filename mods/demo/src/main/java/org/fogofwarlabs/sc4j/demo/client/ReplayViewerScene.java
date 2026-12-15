@@ -66,6 +66,7 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     private final @NotNull Path file;
 
     private @Nullable ReplayPlayer player;
+    private @Nullable GameSession session;
     private @Nullable DemoGameScreen screen;
 
     private final @NotNull List<@NotNull Player> players;
@@ -86,8 +87,9 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
         this.file = file;
 
-        this.player = null;
-        this.screen = null;
+        this.player  = null;
+        this.session = null;
+        this.screen  = null;
 
         this.players      = new ArrayList<>();
         this.viewedPlayer = 0;
@@ -145,8 +147,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Reads the replay through the replay format that recognizes it, creates its player at the replay's start of a new game in a replay
-     * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music; the player of an
-     * earlier open is closed.
+     * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music; the player and the
+     * session of an earlier open are closed.
      *
      * @param context the client's shared services
      * @throws IOException if the replay or its tileset cannot be read, no replay format plays it, the demo lacks its map or its start does not restore
@@ -165,18 +167,24 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
         }
 
         Game created = playing.getSimulation().getGame();
-        GameSession session = SessionFactory.createReplay(playing, this.demo.getGames().getCommands());
+        GameSession session = SessionFactory.createReplay(this.demo.getClient().getWork(), playing, this.demo.getGames().getCommands());
         DemoGameScreen shown = new DemoGameScreen(this.demo, session, map, created.getPlayer(DemoGames.FIRST_SLOT));
 
         playing.getPacer().setGameClock(created.getClock());
 
         ReplayPlayer previous = this.player;
+        GameSession previousSession = this.session;
 
-        this.player = playing;
-        this.screen = shown;
+        this.player  = playing;
+        this.session = session;
+        this.screen  = shown;
 
         if (previous != null) {
             previous.close();
+        }
+
+        if (previousSession != null) {
+            previousSession.close();
         }
 
         this.players.clear();
@@ -351,12 +359,14 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
      * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
-     * Releases the screen's pictures and closes the replay's player ({@link ReplayPlayer#close()}).
+     * Releases the screen's pictures and closes the replay's player ({@link ReplayPlayer#close()}) and its session
+     * ({@link GameSession#close()}).
      */
     @Override
     public void close() {
         DemoGameScreen shown = this.screen;
         ReplayPlayer playing = this.player;
+        GameSession current = this.session;
 
         this.screen = null;
 
@@ -368,6 +378,10 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
         if (playing != null) {
             playing.close();
+        }
+
+        if (current != null) {
+            current.close();
         }
     }
 }

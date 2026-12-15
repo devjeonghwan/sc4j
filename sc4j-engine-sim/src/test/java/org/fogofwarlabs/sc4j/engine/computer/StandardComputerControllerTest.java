@@ -104,7 +104,7 @@ final class StandardComputerControllerTest {
 
     @Test
     void computer_players_build_an_economy_and_send_an_attack_wave() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.NEUTRAL, 1, 1, null))
                 .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 2, 2, this.scenario.getRaiders()))
@@ -161,7 +161,7 @@ final class StandardComputerControllerTest {
 
     @Test
     void a_game_replaces_a_strategy_of_the_default_controller() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();
@@ -194,7 +194,7 @@ final class StandardComputerControllerTest {
 
     @Test
     void can_snapshot_should_require_every_strategy_to_write_its_state() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("open field", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
                 .build();

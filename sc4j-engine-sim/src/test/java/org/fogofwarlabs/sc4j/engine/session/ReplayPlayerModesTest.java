@@ -282,7 +282,7 @@ final class ReplayPlayerModesTest {
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_PAUSED))
                 .addTickPhase(new CountingPhase(PhaseSchedule.RUNNING_AND_SETUP))
                 .build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .build();
 

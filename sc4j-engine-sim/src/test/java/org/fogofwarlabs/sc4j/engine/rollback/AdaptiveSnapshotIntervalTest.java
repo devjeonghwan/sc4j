@@ -96,7 +96,7 @@ final class AdaptiveSnapshotIntervalTest {
     private static @NotNull Game createGame() {
         GameDefinition definition = new GameDefinition.Builder().setTickRate(TICK_RATE).build();
 
-        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", new byte[0])).build());
+        return Game.create(definition, new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build());
     }
 
     @Test

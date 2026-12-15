@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -14,7 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * takes part. A call from a compute thread runs inline, so nested calls never wait for each other.
  * <p>
  * The order of the results is the index order, never the order of completion. Every index runs unless a lower index failed; after every
- * running index ended, the failure of the lowest index is rethrown, so the reported failure is the same for any parallelism.
+ * running index ended, the failure of the lowest index is rethrown, so the reported failure is the same for any parallelism. A call returns
+ * only once every index ended, and everything the indexes wrote is then visible to the caller.
  */
 public final class ComputeLane {
     /**
@@ -186,7 +188,8 @@ public final class ComputeLane {
 
 
     /**
-     * Runs the work of each index from {@code 0} to {@code count - 1} and waits until every index ended.
+     * Runs the work of each index from {@code 0} to {@code count - 1} and waits until every index ended. The indexes of a helper the compute
+     * pool refuses run on the other threads of the call, the caller included.
      *
      * @param count the number of indexes
      * @param task  the work of an index
@@ -206,8 +209,12 @@ public final class ComputeLane {
         IndexRun<E> run = new IndexRun<>(count, task);
         int helpers = service.isComputeThread() ? 0 : Math.min(service.getComputeParallelism(), count) - 1;
 
-        for (int helper = 0; helper < helpers; helper++) {
-            service.executeCompute(run::work);
+        try {
+            for (int helper = 0; helper < helpers; helper++) {
+                service.executeCompute(run::work);
+            }
+        } catch (RejectedExecutionException exception) {
+            // The indexes of the refused helpers run on the threads that already take indexes, the caller included.
         }
 
         run.work();

@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -28,10 +32,13 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Tests captures and checked, unchecked and shared-only restores of a state snapshot buffer, the copy of unchanged parts from a reference
- * capture, the constant arrays a capture keeps by reference, and the parts a capture writes apart from its frame.
+ * capture, the constant arrays a capture keeps by reference, the parts a capture writes apart from its frame, and captures whose batches of parts
+ * run through a pooled compute lane.
  */
 final class StateSnapshotBufferTest {
     private static final int CAPTURED_COUNT = 3;
@@ -53,18 +60,27 @@ final class StateSnapshotBufferTest {
     private static final int NESTED_MARK = 23;
     private static final int PART_VALUES = 3;
 
+    private static final int COMPUTE_THREADS = 4;
+    private static final int LANE_CAPTURES = 32;
+    private static final int LANE_TICKS = 3;
+    private static final int MEETING_PARTS = 2;
+    private static final long MEETING_SECONDS = 10L;
+
     private static final @NotNull SystemKey<CounterSystem> KEY = SystemKey.of("counter", CounterSystem.class);
     private static final @NotNull SystemKey<InterfaceSystem> INTERFACE_KEY = SystemKey.of("interface", InterfaceSystem.class);
     private static final @NotNull SystemKey<TableSystem> TABLE_KEY = SystemKey.of("table", TableSystem.class);
     private static final @NotNull SystemKey<ArchiveSystem> ARCHIVE_KEY = SystemKey.of("archive", ArchiveSystem.class);
     private static final @NotNull SystemKey<NestingSystem> NESTING_KEY = SystemKey.of("nesting", NestingSystem.class);
     private static final @NotNull SystemKey<FailingSystem> LOW_KEY = SystemKey.of("low", FailingSystem.class);
+    private static final @NotNull SystemKey<FailingSystem> MIDDLE_KEY = SystemKey.of("middle", FailingSystem.class);
     private static final @NotNull SystemKey<FailingSystem> HIGH_KEY = SystemKey.of("high", FailingSystem.class);
     private static final @NotNull SystemKey<ForeignPositionSystem> FOREIGN_KEY = SystemKey.of("foreign", ForeignPositionSystem.class);
     private static final @NotNull SystemKey<ValuesSystem> VALUES_KEY = SystemKey.of("values", ValuesSystem.class);
     private static final @NotNull SystemKey<SharedValueSystem> BEFORE_KEY = SystemKey.of("before", SharedValueSystem.class);
     private static final @NotNull SystemKey<RefreshingSystem> REFRESHING_KEY = SystemKey.of("refreshing", RefreshingSystem.class);
     private static final @NotNull SystemKey<SharedValueSystem> AFTER_KEY = SystemKey.of("after", SharedValueSystem.class);
+    private static final @NotNull SystemKey<MeetingSystem> FIRST_MEETING_KEY = SystemKey.of("first-meeting", MeetingSystem.class);
+    private static final @NotNull SystemKey<MeetingSystem> SECOND_MEETING_KEY = SystemKey.of("second-meeting", MeetingSystem.class);
 
     private static final @NotNull ColumnKey<IntColumn> ALERT = ColumnKey.ofInt("alert", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.MACHINE);
     private static final @NotNull ColumnKey<IntColumn> HOVER = ColumnKey.ofInt("hover", 0, ColumnReset.ON_ALLOCATE).withScope(StateScope.LOCAL);
@@ -308,6 +324,56 @@ final class StateSnapshotBufferTest {
         @Override
         public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
             reader.readInt();
+        }
+    }
+
+    /**
+     * Can be written concurrently; with a meeting set, its write waits until every part of the meeting started its write, and writes whether
+     * they all came. Keeps the thread of its last write.
+     */
+    private static final class MeetingSystem implements GameSystem, SnapshotContributor {
+        @Nullable CountDownLatch meeting;
+        @Nullable Thread thread;
+
+        MeetingSystem() {
+            this.meeting = null;
+            this.thread  = null;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+        }
+
+        @Override
+        public boolean canCaptureConcurrently() {
+            return true;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            CountDownLatch current = this.meeting;
+            boolean met = true;
+
+            this.thread = Thread.currentThread();
+
+            if (current != null) {
+                current.countDown();
+
+                try {
+                    met = current.await(MEETING_SECONDS, TimeUnit.SECONDS);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+
+                    met = false;
+                }
+            }
+
+            writer.writeBoolean(met);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            reader.readBoolean();
         }
     }
 
@@ -603,6 +669,10 @@ final class StateSnapshotBufferTest {
         GameDefinition definition = scenario.createDefinition().useSystem(INTERFACE_KEY, context -> new InterfaceSystem()).build();
 
         return Game.create(definition, scenario.createSetup(LockstepGameScenario.SEED));
+    }
+
+    private static @NotNull WorkService createPooledService() {
+        return WorkService.create(WorkSettings.builder().setComputeThreads(COMPUTE_THREADS).build());
     }
 
     private static @NotNull Game createGame() {
@@ -1055,5 +1125,147 @@ final class StateSnapshotBufferTest {
         subject.order = ReadOrder.FRAME_LATE;
 
         Assertions.assertThrows(IOException.class, () -> buffer.restore(subject, false), "a part is read at another place of the frame");
+    }
+
+
+    @Test
+    void capture_through_a_pooled_compute_lane_holds_the_values_of_a_single_writer() throws IOException {
+        LockstepGameScenario scenario = new LockstepGameScenario();
+        GameSetup setup = scenario.createSetup(LockstepGameScenario.SEED);
+        Game game = scenario.createGame(setup);
+        Game restored = scenario.createGame(setup);
+        Simulation simulation = new Simulation(game);
+        ListedParts listener = new ListedParts();
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+        StateSnapshotBuffer copy = new StateSnapshotBuffer();
+
+        try (WorkService service = createPooledService()) {
+            ComputeLane lane = service.getRoot().getCompute();
+
+            for (int capture = 0; capture < LANE_CAPTURES; capture++) {
+                for (int tick = 0; tick < LANE_TICKS; tick++) {
+                    simulation.tick();
+                }
+
+                listener.indices.clear();
+                listener.threads.clear();
+                buffer.capture(game, true, null, listener, lane);
+
+                byte[] contiguous = toWireBytes(StateSnapshot.capture(game));
+
+                Assertions.assertArrayEquals(contiguous, toWireBytes(buffer), "the capture through the lane holds the values of one writer");
+                Assertions.assertEquals(game.computeStateHash(), buffer.getStateHash());
+
+                for (int index = 0; index < listener.indices.size(); index++) {
+                    Assertions.assertEquals(index, listener.indices.get(index), "the listener hears the parts in part order");
+                    Assertions.assertSame(Thread.currentThread(), listener.threads.get(index), "the listener runs on the capturing thread");
+                }
+
+                copy.capture(game, true, buffer, null, lane);
+
+                Assertions.assertArrayEquals(contiguous, toWireBytes(copy), "a capture with a reference through the lane holds the same values");
+
+                buffer.restore(restored, true);
+
+                Assertions.assertEquals(game.computeStateHash(), restored.computeStateHash());
+                Assertions.assertArrayEquals(contiguous, toWireBytes(StateSnapshot.capture(restored)), "the restored game holds the captured state");
+            }
+        }
+    }
+
+    @Test
+    void capture_through_the_lane_of_a_closed_scope_writes_the_parts_on_the_capturing_thread() throws IOException {
+        LockstepGameScenario scenario = new LockstepGameScenario();
+        Game game = scenario.createGame(scenario.createSetup(LockstepGameScenario.SEED));
+        Simulation simulation = new Simulation(game);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+        StateSnapshotBuffer copy = new StateSnapshotBuffer();
+
+        for (int tick = 0; tick < LANE_TICKS; tick++) {
+            simulation.tick();
+        }
+
+        try (WorkService service = createPooledService()) {
+            WorkScope scope = service.getRoot().openChild("game");
+            ComputeLane lane = scope.getCompute();
+
+            scope.close();
+
+            buffer.capture(game, true, null, null, lane);
+            copy.capture(game, true, buffer, null, lane);
+        }
+
+        byte[] contiguous = toWireBytes(StateSnapshot.capture(game));
+
+        Assertions.assertArrayEquals(contiguous, toWireBytes(buffer), "the capture holds the values of one writer");
+        Assertions.assertArrayEquals(contiguous, toWireBytes(copy), "a capture with a reference holds the same values");
+    }
+
+    @Test
+    void capture_through_a_pooled_compute_lane_writes_the_parts_of_a_batch_at_once() throws IOException {
+        Game game = createSystemGame(new GameDefinition.Builder()
+                                             .useSystem(FIRST_MEETING_KEY, context -> new MeetingSystem())
+                                             .useSystem(SECOND_MEETING_KEY, context -> new MeetingSystem()));
+        MeetingSystem first = game.getSystem(FIRST_MEETING_KEY);
+        MeetingSystem second = game.getSystem(SECOND_MEETING_KEY);
+        CountDownLatch meeting = new CountDownLatch(MEETING_PARTS);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        first.meeting  = meeting;
+        second.meeting = meeting;
+
+        try (WorkService service = createPooledService()) {
+            buffer.capture(game, true, null, null, service.getRoot().getCompute());
+        }
+
+        Assertions.assertNotNull(first.thread);
+        Assertions.assertNotSame(first.thread, second.thread, "the parts of the batch ran at once on two threads");
+
+        first.meeting  = null;
+        second.meeting = null;
+
+        Assertions.assertArrayEquals(toWireBytes(StateSnapshot.capture(game)), toWireBytes(buffer), "both parts met");
+    }
+
+    @Test
+    void capture_through_a_pooled_compute_lane_throws_the_failure_of_the_lowest_part_index() {
+        Game game = createSystemGame(new GameDefinition.Builder()
+                                             .useSystem(LOW_KEY, context -> new FailingSystem(true))
+                                             .useSystem(MIDDLE_KEY, context -> new FailingSystem(true))
+                                             .useSystem(HIGH_KEY, context -> new FailingSystem(false)));
+        FailingSystem low = game.getSystem(LOW_KEY);
+        FailingSystem middle = game.getSystem(MIDDLE_KEY);
+        FailingSystem high = game.getSystem(HIGH_KEY);
+        StateSnapshotBuffer buffer = new StateSnapshotBuffer();
+
+        try (WorkService service = createPooledService()) {
+            ComputeLane lane = service.getRoot().getCompute();
+
+            for (int capture = 0; capture < LANE_CAPTURES; capture++) {
+                low.failure    = new IllegalStateException("low");
+                middle.failure = new IllegalStateException("middle");
+                high.failure   = new IllegalStateException("high");
+
+                IllegalStateException thrown = Assertions.assertThrows(IllegalStateException.class,
+                                                                       () -> buffer.capture(game, true, null, null, lane));
+
+                Assertions.assertSame(low.failure, thrown, "the lowest part index fails first on any thread");
+                Assertions.assertEquals(List.of(middle.failure, high.failure), List.of(thrown.getSuppressed()), "the other failures in part order");
+                Assertions.assertFalse(buffer.isCaptured(), "a failed capture leaves no capture");
+            }
+
+            Assertions.assertEquals(LANE_CAPTURES, middle.writes, "every part of the batch is written though a lower part failed");
+
+            low.failure  = null;
+            high.failure = null;
+
+            Assertions.assertSame(middle.failure, Assertions.assertThrows(IllegalStateException.class,
+                                                                          () -> buffer.capture(game, true, null, null, lane)));
+
+            middle.failure = null;
+            buffer.capture(game, true, null, null, lane);
+
+            Assertions.assertTrue(buffer.isCaptured());
+        }
     }
 }

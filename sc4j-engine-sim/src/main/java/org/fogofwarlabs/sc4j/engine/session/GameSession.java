@@ -20,7 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * The caller runs the game with {@link #runTick} at the pace it chooses, for example through a {@link SimulationPacer}.
  * <p>
  * The session owns the work scope of the game ({@link #getWork()}): the work started for the game runs in it and ends when the session
- * closes ({@link #close()}), at the end of the game.
+ * closes ({@link #close()}), at the end of the game. The driver runs its data-parallel work, such as the captures of its timeline, on the
+ * scope's compute lane while the session is open ({@link SimulationDriver#setCompute}).
  */
 public final class GameSession implements AutoCloseable {
     /**
@@ -85,6 +86,8 @@ public final class GameSession implements AutoCloseable {
         this.commandSink = commandSink;
 
         this.networkStatus = networkStatus;
+
+        driver.setCompute(work.getCompute());
     }
 
     /**
@@ -164,11 +167,12 @@ public final class GameSession implements AutoCloseable {
 
 
     /**
-     * Ends the session's work: closes the game's work scope, which stops the tasks and threads started for the game. Closing again does
-     * nothing.
+     * Ends the session's work: clears the driver's compute lane and closes the game's work scope, which stops the tasks and threads started for
+     * the game. Closing again does nothing.
      */
     @Override
     public void close() {
+        this.driver.setCompute(null);
         this.work.close();
     }
 }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +22,10 @@ import java.util.Arrays;
  * ({@link StateSnapshotReader#readPart}). The parts are written in part order: a part that cannot be written concurrently
  * ({@link SnapshotContributor#canCaptureConcurrently()}) is written alone, after every part before it and before every part after it, and the
  * other parts between two such parts are written as one batch. If parts fail, the failure of the lowest part index is thrown.
+ * <p>
+ * A capture may name a compute lane: a batch of two or more parts then runs through the lane ({@link ComputeLane#forEachIndex}), each part on
+ * any thread of the lane, the capturing thread included. Without a lane, for a batch of one part and when the lane's scope is closed, the parts
+ * run in part order on the capturing thread. Either way the capture holds the same values.
  * <p>
  * A capture may name a reference capture of the same game: a part whose revision did not change since then is copied from it
  * ({@link SnapshotContributor#getSnapshotRevision()}).
@@ -189,6 +194,25 @@ public final class StateSnapshotBuffer {
      */
     public void capture(@NotNull SnapshotSubject game, boolean hashed,
                         @Nullable StateSnapshotBuffer reference, @Nullable SnapshotPartListener listener) {
+        this.capture(game, hashed, reference, listener, null);
+    }
+
+    /**
+     * Captures the state of a game between two ticks into the buffer, replacing the previous capture, as the capture without compute lane does,
+     * and writes each batch of two or more parts that can be written concurrently through a compute lane. The listener still learns of the
+     * parts in part order on the calling thread, once every part is in the capture.
+     * <p>
+     * A failed capture leaves the buffer without capture.
+     *
+     * @param game      the game
+     * @param hashed    {@code true} to keep the state hash, {@code false} to compute none
+     * @param reference an earlier capture of the game, or {@code null} to let every part write its values
+     * @param listener  the listener of the shared parts, or {@code null} for none
+     * @param compute   the compute lane of the batches, or {@code null} to write every part on the calling thread
+     * @throws IllegalStateException if a part of the game cannot write its state or the scratch slot of a pool is held
+     */
+    public void capture(@NotNull SnapshotSubject game, boolean hashed, @Nullable StateSnapshotBuffer reference,
+                        @Nullable SnapshotPartListener listener, @Nullable ComputeLane compute) {
         StateSnapshotBuffer source = reference != null && reference != this && reference.captured && reference.subject == game ? reference : null;
         TypeResolver types = game.getTypes();
 
@@ -202,7 +226,7 @@ public final class StateSnapshotBuffer {
         int partCount = this.frame.getPartCount();
         int sharedSize = this.frame.getLength();
 
-        this.writeParts(types, source);
+        this.writeParts(types, source, compute);
 
         for (int index = 0; index < partCount; index++) {
             sharedSize += this.segments[index].getLength();
@@ -338,50 +362,69 @@ public final class StateSnapshotBuffer {
      * can be written concurrently are written in batches through {@link #writeConcurrentParts}; each other part is written alone, once the
      * batch before it is written. Throws the failure of the lowest part index, if any.
      */
-    private void writeParts(@NotNull TypeResolver types, @Nullable StateSnapshotBuffer reference) {
+    private void writeParts(@NotNull TypeResolver types, @Nullable StateSnapshotBuffer reference, @Nullable ComputeLane compute) {
         int partCount = this.frame.getPartCount();
         int batchStart = 0;
         int concurrentCount = 0;
 
         this.ensurePartCapacity(partCount);
 
-        for (int index = 0; index < partCount; index++) {
-            SnapshotContributor part = this.frame.getPart(index);
-            StateSnapshotWriter source = findCopySource(reference, index, part, this.frame.getPartRevision(index));
+        Arrays.fill(this.partFailures, 0, partCount, null);
 
-            this.segments[index].resetPart(types);
-            this.copySources[index] = source;
+        try {
+            for (int index = 0; index < partCount; index++) {
+                SnapshotContributor part = this.frame.getPart(index);
+                StateSnapshotWriter source = findCopySource(reference, index, part, this.frame.getPartRevision(index));
 
-            if (source != null || part.canCaptureConcurrently()) {
-                this.concurrentParts[concurrentCount] = index;
-                concurrentCount++;
-            } else {
-                this.writeConcurrentParts(batchStart, concurrentCount);
-                this.writePart(index);
+                this.segments[index].resetPart(types);
+                this.copySources[index] = source;
 
-                batchStart = concurrentCount;
+                if (source != null || part.canCaptureConcurrently()) {
+                    this.concurrentParts[concurrentCount] = index;
+                    concurrentCount++;
+                } else {
+                    this.writeConcurrentParts(batchStart, concurrentCount, compute);
+                    this.writePart(index);
+
+                    batchStart = concurrentCount;
+                }
             }
+
+            this.writeConcurrentParts(batchStart, concurrentCount, compute);
+        } finally {
+            Arrays.fill(this.copySources, 0, partCount, null);
         }
-
-        this.writeConcurrentParts(batchStart, concurrentCount);
-
-        Arrays.fill(this.copySources, 0, partCount, null);
 
         this.throwFirstFailure(partCount);
     }
 
     /**
-     * Writes one batch of the parts listed in the concurrent parts, from a start position to an end position in the list. Runs them in index
-     * order on the calling thread.
+     * Writes one batch of the parts listed in the concurrent parts, from a start position to an end position in the list. With a compute lane,
+     * a batch of two or more parts runs through it: each part on any thread of the lane, the calling thread included. The lane returns once every
+     * part ended, and its join makes what each part kept at its own index (its writer, time, copy flag and failure) visible to the calling thread.
+     * Without a lane, for a batch of one part and when the lane's scope is closed, the parts run in index order on the calling thread.
      */
-    private void writeConcurrentParts(int start, int end) {
+    private void writeConcurrentParts(int start, int end, @Nullable ComputeLane compute) {
+        int count = end - start;
+
+        if (compute != null && count >= 2) {
+            try {
+                compute.forEachIndex(count, position -> this.writePart(this.concurrentParts[start + position]));
+
+                return;
+            } catch (IllegalStateException exception) {
+                // The lane's scope is closed: the lane ran no part, as a part never throws.
+            }
+        }
+
         for (int position = start; position < end; position++) {
             this.writePart(this.concurrentParts[position]);
         }
     }
 
     /**
-     * Writes one recorded part into its writer, reset for the part, or copies it from its copy source, and keeps its time and any failure.
+     * Writes one recorded part into its writer, reset for the part, or copies it from its copy source, and keeps its time and any failure. Touches
+     * only the entries of the part's index, so the parts of a batch can be written on different threads; it never throws.
      */
     private void writePart(int index) {
         StateSnapshotWriter segment = this.segments[index];

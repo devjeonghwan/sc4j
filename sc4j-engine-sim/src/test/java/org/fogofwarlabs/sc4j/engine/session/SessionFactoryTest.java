@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -21,18 +23,25 @@ final class SessionFactoryTest {
     private static final int TICK_LIMIT = 3;
 
     /**
-     * A game's own driver: runs ticks up to a limit of its own.
+     * A game's own driver: runs ticks up to a limit of its own and keeps the compute lane it gets.
      */
     private static final class LimitedDriver implements SimulationDriver {
         private final @NotNull Simulation simulation;
+        private @Nullable ComputeLane compute;
 
         private LimitedDriver(@NotNull Simulation simulation) {
             this.simulation = simulation;
+            this.compute    = null;
         }
 
         @Override
         public @NotNull Simulation getSimulation() {
             return this.simulation;
+        }
+
+        @Override
+        public void setCompute(@Nullable ComputeLane compute) {
+            this.compute = compute;
         }
 
         @Override
@@ -108,5 +117,23 @@ final class SessionFactoryTest {
         Assertions.assertEquals("process/game", session.getWork().getName());
         Assertions.assertTrue(session.getWork().isClosed());
         Assertions.assertFalse(work.isClosed());
+    }
+
+    @Test
+    void session_should_give_its_driver_the_compute_lane_of_its_work_scope_while_open() {
+        Game game = createGame();
+        LocalInputs local = new LocalInputs();
+        LimitedDriver driver = new LimitedDriver(new Simulation(game, local));
+        CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
+
+        commands.freeze();
+
+        GameSession session = SessionFactory.createLocal(WorkService.createDirect().getRoot(), driver, commands, game.getPlayer(0), local);
+
+        Assertions.assertSame(session.getWork().getCompute(), driver.compute);
+
+        session.close();
+
+        Assertions.assertNull(driver.compute, "the closed session clears the lane");
     }
 }

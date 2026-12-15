@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
@@ -37,6 +38,9 @@ import java.util.ArrayDeque;
  *     <li>{@link #truncate} drops the ticks after the game's tick ({@link Simulation#dropCourse}).</li>
  * </ul>
  * A capture copies the parts whose revision did not change from the newest kept snapshot ({@link SnapshotContributor#getSnapshotRevision()}).
+ * With a compute lane ({@link #setCompute}), a capture writes its batches of parts that can be written concurrently through the lane
+ * ({@link StateSnapshotBuffer#capture(SnapshotSubject, boolean, StateSnapshotBuffer, SnapshotPartListener, ComputeLane)}); the buffers stay the
+ * timeline's own.
  * The timeline measures its captures, restores, simulation and snapshot bytes in its {@link TimelineCosts}. A re-simulation or a rewind ends
  * with {@link Simulation#applyLiveInputs}. The simulation's {@link TickListener}s and {@link TickEffects} journal follow every run and restore.
  * <p>
@@ -147,6 +151,7 @@ public final class Timeline {
     private boolean restoreChecked;
     private int captureSampleTicks;
     private int captureSamplePercent;
+    private volatile @Nullable ComputeLane compute;
 
     private final @NotNull Simulation simulation;
     private final @NotNull TimelineCosts costs;
@@ -218,6 +223,7 @@ public final class Timeline {
         this.restoreChecked       = false;
         this.captureSampleTicks   = NO_CAPTURE_SAMPLES;
         this.captureSamplePercent = NO_CAPTURE_SAMPLE_PERCENT;
+        this.compute              = null;
 
         this.simulation = simulation;
         this.costs      = new TimelineCosts(this);
@@ -378,6 +384,22 @@ public final class Timeline {
         }
 
         this.captureSamplePercent = percent;
+    }
+
+    /**
+     * @return the compute lane that writes the parts of the captures, or {@code null} if they are written on the calling thread
+     */
+    public @Nullable ComputeLane findCompute() {
+        return this.compute;
+    }
+
+    /**
+     * Sets the compute lane that writes the batches of parts of the next captures that can be written concurrently.
+     *
+     * @param compute the compute lane, or {@code null} to write every part on the calling thread
+     */
+    public void setCompute(@Nullable ComputeLane compute) {
+        this.compute = compute;
     }
 
     /**
@@ -860,7 +882,7 @@ public final class Timeline {
         StateSnapshotBuffer reference = this.snapshotCount > 0 ? this.requireSnapshot(this.snapshotCount - 1) : null;
         long start = System.nanoTime();
 
-        buffer.capture(game, this.restoreChecked, reference, this.partCosts);
+        buffer.capture(game, this.restoreChecked, reference, this.partCosts, this.compute);
 
         long nanos = System.nanoTime() - start;
 

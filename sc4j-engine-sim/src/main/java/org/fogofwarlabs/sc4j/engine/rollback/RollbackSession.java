@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
@@ -439,6 +440,19 @@ public final class RollbackSession implements NetworkSession {
      */
     public void setRestoreChecked(boolean restoreChecked) {
         this.timeline.setRestoreChecked(restoreChecked);
+    }
+
+    /**
+     * Sets the compute lane of the driver's data-parallel work, such as the captures of its timeline. The game session that holds the driver
+     * sets the lane of its work scope and clears it when it closes.
+     * <p>
+     * The session's timeline writes its captures through the lane ({@link Timeline#setCompute}).
+     *
+     * @param compute the compute lane, or {@code null} to run that work on the calling thread
+     */
+    @Override
+    public void setCompute(@Nullable ComputeLane compute) {
+        this.timeline.setCompute(compute);
     }
 
     /**

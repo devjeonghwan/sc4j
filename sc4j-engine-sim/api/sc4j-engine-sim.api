@@ -4652,6 +4652,7 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSession impleme
   public static final int ADAPTIVE_SNAPSHOT_INTERVAL = 0;
   public void dropWaitingPeers();
   public void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
+  public void setCompute(org.fogofwarlabs.sc4j.base.work.ComputeLane);
   public void setResimulationBudget(int);
   public void setRestoreChecked(boolean);
   public void setSnapshotInterval(int);
@@ -5172,6 +5173,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements 
   public void removeListener(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener);
   public void requestSeek(int) throws java.io.IOException;
   public void seek(int) throws java.io.IOException;
+  public void setCompute(org.fogofwarlabs.sc4j.base.work.ComputeLane);
   public void setPaused(boolean);
   public void setSeekBackMode(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$SeekBackMode);
   public void setSeekBudget(long);
@@ -5427,6 +5429,7 @@ public final class org.fogofwarlabs.sc4j.engine.simulation.Simulation {
 public interface org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver {
   public abstract boolean runTick();
   public abstract org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
+  public default void setCompute(org.fogofwarlabs.sc4j.base.work.ComputeLane);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.simulation.TickEffect {
@@ -5721,6 +5724,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuff
   public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer();
   public void capture(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean);
   public void capture(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean, org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer, org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotPartListener);
+  public void capture(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean, org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer, org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotPartListener, org.fogofwarlabs.sc4j.base.work.ComputeLane);
   public void restore(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean) throws java.io.IOException;
   public void restoreShared(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean) throws java.io.IOException;
 }
@@ -5906,6 +5910,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public int getTick();
   public long getSnapshotByteLimit();
   public long getSnapshotHash(int);
+  public org.fogofwarlabs.sc4j.base.work.ComputeLane findCompute();
   public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline(org.fogofwarlabs.sc4j.engine.game.Game, int);
@@ -5923,6 +5928,7 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.Timeline {
   public void rewind(int);
   public void setCaptureSamplePercent(int);
   public void setCaptureSampleTicks(int);
+  public void setCompute(org.fogofwarlabs.sc4j.base.work.ComputeLane);
   public void setInputs(int, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public void setRestoreChecked(boolean);
   public void setRewindDepth(int);

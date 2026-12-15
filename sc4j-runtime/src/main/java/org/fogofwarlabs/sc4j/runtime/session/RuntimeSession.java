@@ -455,6 +455,11 @@ public final class RuntimeSession {
     /**
      * Creates the run's Beacon.Link for the run's identity in a child scope of the process's work; a shutdown step closes it after the host,
      * then the scope.
+     *
+     * @param setup    the Beacon.Link client setup of the run
+     * @param identity the run's identity
+     * @param work     the work scope whose child scope runs the Beacon.Link
+     * @return the created Beacon.Link
      */
     private @NotNull BeaconLink createBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity, @NotNull WorkScope work) {
         WorkScope beaconLinkWork = work.openChild(BEACON_LINK_SCOPE_NAME);
@@ -495,6 +500,8 @@ public final class RuntimeSession {
     /**
      * Connects to the launcher's link that the command line names, with the token of the environment; a link that cannot be connected is
      * logged and the session goes on without it.
+     *
+     * @param work the work scope whose blocking lane reads the launcher link's frames
      */
     private void connectLauncherLink(@NotNull WorkScope work) {
         Path socket = this.commandLine.getLauncherLink();

@@ -421,8 +421,7 @@ final class UpnpClient implements MappingClient {
      * @param location      the URL of the device's description
      * @param lane          the lane of the HTTP client's tasks
      */
-    private UpnpClient(@NotNull PortMappingConfiguration configuration, @NotNull GatewayRoute gateway, @NotNull URI location,
-                       @NotNull WorkLane lane) {
+    private UpnpClient(@NotNull PortMappingConfiguration configuration, @NotNull GatewayRoute gateway, @NotNull URI location, @NotNull WorkLane lane) {
         HttpClient.Builder http = HttpClient.newBuilder()
                                             .executor(lane)
                                             .version(HttpClient.Version.HTTP_1_1)

@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.base.work;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -20,12 +19,14 @@ final class WorkScopeTest {
     private static final @NotNull Duration STOP_TIMEOUT = Duration.ofSeconds(2);
     private static final @NotNull Duration RUN_TIME = Duration.ofMillis(200);
     private static final long WAIT_SECONDS = 5L;
+    private static final int BACKGROUND_THREADS = 2;
+    private static final int COMPUTE_THREADS = 2;
 
-    private @NotNull WorkService service;
+    private final @NotNull WorkService service;
 
-    @BeforeEach
-    void createService() {
-        this.service = WorkService.create(WorkSettings.builder().setBackgroundThreads(2).setComputeThreads(2).setStopTimeout(STOP_TIMEOUT).build());
+    WorkScopeTest() {
+        this.service = WorkService.create(WorkSettings.builder().setBackgroundThreads(BACKGROUND_THREADS).setComputeThreads(COMPUTE_THREADS)
+                                                                .setStopTimeout(STOP_TIMEOUT).build());
     }
 
     @AfterEach
@@ -144,7 +145,7 @@ final class WorkScopeTest {
     }
 
     @Test
-    void submit_should_throw_when_the_scope_is_closed() {
+    void closed_scope_refuses_tasks_children_and_threads() {
         WorkScope scope = this.service.getRoot().openChild("closed");
 
         scope.close();

@@ -15,7 +15,7 @@ final class ColumnKeyTest {
     private static final @NotNull ColumnKey<IntColumn> MARK = ColumnKey.ofInt("mark", DEFAULT_MARK, ColumnReset.ON_ALLOCATE);
 
     @Test
-    void with_local_scope_should_return_the_one_local_key_of_the_same_column() {
+    void with_scope_should_return_the_one_local_key_of_the_same_column() {
         ColumnKey<IntColumn> local = MARK.withScope(StateScope.LOCAL);
         IntColumn column = local.createColumn(LENGTH);
 
@@ -34,7 +34,7 @@ final class ColumnKeyTest {
     }
 
     @Test
-    void with_machine_scope_should_return_the_one_machine_key_of_the_same_column() {
+    void with_scope_should_return_the_one_machine_key_of_the_same_column() {
         ColumnKey<IntColumn> machine = MARK.withScope(StateScope.MACHINE);
         ColumnKey<IntColumn> local = MARK.withScope(StateScope.LOCAL);
         IntColumn column = machine.createColumn(LENGTH);

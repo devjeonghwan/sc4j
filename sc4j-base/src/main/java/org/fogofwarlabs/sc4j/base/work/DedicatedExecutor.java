@@ -82,7 +82,6 @@ public final class DedicatedExecutor implements Executor, AutoCloseable {
      * @throws E                     if the task throws a checked failure
      * @throws IllegalStateException if the executor is closed
      */
-    @SuppressWarnings("unchecked")
     public <T, E extends Exception> T call(@NotNull Task<T, E> task) throws E {
         if (this.isCurrentThread()) {
             return task.run();
@@ -109,17 +108,7 @@ public final class DedicatedExecutor implements Executor, AutoCloseable {
                 }
             }
         } catch (ExecutionException exception) {
-            Throwable cause = exception.getCause();
-
-            if (cause instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-
-            if (cause instanceof Error error) {
-                throw error;
-            }
-
-            throw (E) cause;
+            throw WorkService.<E>rethrowUnchecked(exception.getCause());
         } finally {
             if (interrupted) {
                 Thread.currentThread().interrupt();

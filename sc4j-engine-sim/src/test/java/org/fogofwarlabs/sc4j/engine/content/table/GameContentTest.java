@@ -46,11 +46,7 @@ final class GameContentTest {
     private static final @NotNull IntProperty LOOKUP = new IntProperty("lookup", 0, StateScope.MACHINE);
 
     private static long hash(@NotNull GameContent content) {
-        StateHash hash = new StateHash();
-
-        content.contributeStateHash(hash, StateScope.MACHINE);
-
-        return hash.getValue();
+        return hash(content, StateScope.MACHINE);
     }
 
     private static long hash(@NotNull GameContent content, @NotNull StateScope scope) {
@@ -240,7 +236,7 @@ final class GameContentTest {
     }
 
     @Test
-    void column_state_hash_is_the_column_hashed_alone_after_every_write() {
+    void compute_column_state_hash_should_hash_the_column_alone_after_every_write() {
         GameContent content = GameContent.create(this.registry.build(), PLAYER_COUNT);
         TypeTable<UnitType> units = content.getTable(UnitType.KIND);
         int column = findColumn(units, GROUP);

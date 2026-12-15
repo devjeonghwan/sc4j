@@ -81,6 +81,21 @@ final class SimulationTickHashTest {
             this.stateHashes = new ArrayList<>();
         }
 
+        /**
+         * @return the tick hashes taken, before and after the command at each command point
+         */
+        private @NotNull List<Long> getHashes() {
+            return this.hashes;
+        }
+
+        /**
+         * @return the shared state hashes taken with each tick hash
+         */
+        private @NotNull List<Long> getStateHashes() {
+            return this.stateHashes;
+        }
+
+
         @Override
         public void submitInputs(@NotNull Game game, int tick, @NotNull CommandSink sink) {
             this.hashes.add(this.simulation.computeSharedTickHash());
@@ -105,7 +120,7 @@ final class SimulationTickHashTest {
     }
 
     @Test
-    void a_prepared_tick_should_keep_its_first_shared_hash_up_to_its_command_point() {
+    void a_prepared_tick_keeps_its_first_shared_hash_up_to_its_command_point() {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         EntityAllocator<ColumnMarker> markers = game.claimAllocator(MARKER_KIND);
@@ -129,7 +144,7 @@ final class SimulationTickHashTest {
     }
 
     @Test
-    void the_first_command_of_a_tick_should_drop_its_shared_hash() {
+    void the_first_command_of_a_tick_drops_its_shared_hash() {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         HashingInputs inputs = new HashingInputs(simulation, new MarkerType(game.claimAllocator(MARKER_KIND)));
@@ -141,13 +156,13 @@ final class SimulationTickHashTest {
 
         simulation.tick();
 
-        Assertions.assertEquals(inputs.stateHashes, inputs.hashes, "each hash is the hash of the state it is taken at");
-        Assertions.assertEquals(prepared, inputs.hashes.getFirst(), "the command point returns the prepared hash");
-        Assertions.assertNotEquals(inputs.hashes.getFirst(), inputs.hashes.getLast());
+        Assertions.assertEquals(inputs.getStateHashes(), inputs.getHashes(), "each hash is the hash of the state it is taken at");
+        Assertions.assertEquals(prepared, inputs.getHashes().getFirst(), "the command point returns the prepared hash");
+        Assertions.assertNotEquals(inputs.getHashes().getFirst(), inputs.getHashes().getLast());
     }
 
     @Test
-    void a_restore_should_drop_the_shared_hash_of_the_prepared_tick() throws IOException {
+    void a_restore_drops_the_shared_hash_of_the_prepared_tick() throws IOException {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         EntityAllocator<ColumnMarker> markers = game.claimAllocator(MARKER_KIND);
@@ -166,7 +181,7 @@ final class SimulationTickHashTest {
     }
 
     @Test
-    void the_hash_point_listener_should_hear_the_hash_ticks_and_take_the_breakdown_of_the_tick() {
+    void the_hash_point_listener_hears_the_hash_ticks_and_takes_the_breakdown_of_the_tick() {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         EntityAllocator<ColumnMarker> markers = game.claimAllocator(MARKER_KIND);
@@ -201,7 +216,7 @@ final class SimulationTickHashTest {
     }
 
     @Test
-    void the_hash_listener_should_hear_the_full_state_hash_of_each_hash_tick() {
+    void the_hash_listener_hears_the_full_state_hash_of_each_hash_tick() {
         Game game = createGame();
         Simulation simulation = new Simulation(game);
         List<Long> hashes = new ArrayList<>();

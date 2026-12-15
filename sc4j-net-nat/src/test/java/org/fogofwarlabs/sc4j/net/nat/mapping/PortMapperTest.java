@@ -385,7 +385,8 @@ final class PortMapperTest {
             device.addConflictPort(DYNAMIC_PORT_MINIMUM);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(), this.service.getRoot())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 int port = awaitMapping(mapper).getExternalAddress().getPort();
 
                 Assertions.assertNotEquals(DYNAMIC_PORT_MINIMUM, port);
@@ -403,7 +404,8 @@ final class PortMapperTest {
             device.setReservedPort(RESERVED_PORT);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(), this.service.getRoot())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 Assertions.assertEquals(RESERVED_PORT, awaitMapping(mapper).getExternalAddress().getPort());
                 Assertions.assertEquals(1, device.getCalls("AddAnyPortMapping").size());
             }
@@ -419,7 +421,8 @@ final class PortMapperTest {
             device.setPermanentOnly(true);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(), this.service.getRoot())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 Assertions.assertTrue(awaitMapping(mapper).isPermanent());
                 Thread.sleep(QUIET_MILLIS);
                 Assertions.assertEquals(2, device.getCalls("AddPortMapping").size(), "a permanent mapping is not renewed");
@@ -446,7 +449,8 @@ final class PortMapperTest {
             device.addEntry(freePort + 2, freePort + 2, "192.168.1.20", PortMappingConfiguration.DEFAULT_DESCRIPTION);
 
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(), this.service.getRoot())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 awaitMapping(mapper);
 
                 Assertions.assertEquals(List.of(held.getLocalPort(), freePort + 1, freePort + 2, DYNAMIC_PORT_MINIMUM), device.getExternalPorts(),
@@ -460,7 +464,8 @@ final class PortMapperTest {
         try (GatewayScenario gateway = GatewayScenario.open(EXTERNAL);
              UpnpDeviceScenario device = UpnpDeviceScenario.open(EXTERNAL, UpnpDeviceScenario.VERSION_1_SERVICE)) {
             try (PortMapper mapper = PortMapper.start(DYNAMIC_PORT_MINIMUM,
-                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(), this.service.getRoot())) {
+                                                      gateway.createConfiguration().setSearchAddress(device.getSearchAddress()).build(),
+                                                      this.service.getRoot())) {
                 Assertions.assertEquals(MappingProtocol.PCP, awaitMapping(mapper).getProtocol());
             }
 

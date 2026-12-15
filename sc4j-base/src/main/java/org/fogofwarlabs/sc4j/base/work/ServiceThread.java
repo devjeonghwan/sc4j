@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.base.work;
 
-import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -240,11 +239,7 @@ public final class ServiceThread {
         } catch (InterruptedException exception) {
             return false;
         } catch (Exception exception) {
-            LOGGER.warning("WORK: {0} step failed: {1}", this.name, exception);
-
-            if (LOGGER.isEnabled(LogLevel.DEBUG)) {
-                LOGGER.exception(LogLevel.DEBUG, exception, "WORK: {0} step failed", this.name);
-            }
+            WorkService.logFailure(this.name + " step failed", exception);
         }
 
         return true;

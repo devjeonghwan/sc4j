@@ -8,7 +8,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -67,14 +66,26 @@ public final class StateHashHistory {
         }
     }
 
+    /**
+     * Holds a captured breakdown that waits for the hash of its tick; a free capture has the tick {@link #NO_TICK} and no breakdown.
+     */
+    private static final class Capture {
+        private int tick;
+        private @Nullable StateHashBreakdown breakdown;
 
-    private final @NotNull Entry @NotNull [] entries;
+        private Capture() {
+            this.tick      = NO_TICK;
+            this.breakdown = null;
+        }
+    }
+
+
+    private final @Nullable Entry @NotNull [] entries;
     private int entryCount;
     private int nextEntry;
     private int recordedTick;
 
-    private final int @NotNull [] capturedTicks;
-    private final @Nullable StateHashBreakdown @NotNull [] capturedBreakdowns;
+    private final @NotNull Capture @NotNull [] captures;
     private int nextCapture;
 
     /**
@@ -93,11 +104,12 @@ public final class StateHashHistory {
         this.nextEntry    = 0;
         this.recordedTick = NO_TICK;
 
-        this.capturedTicks      = new int[capacity];
-        this.capturedBreakdowns = new StateHashBreakdown[capacity];
-        this.nextCapture        = 0;
+        this.captures    = new Capture[capacity];
+        this.nextCapture = 0;
 
-        Arrays.fill(this.capturedTicks, NO_TICK);
+        for (int index = 0; index < capacity; index++) {
+            this.captures[index] = new Capture();
+        }
     }
 
     /**
@@ -148,15 +160,15 @@ public final class StateHashHistory {
             return;
         }
 
-        int index = this.findCapture(tick);
+        Capture capture = this.findCapture(tick);
 
-        if (index < 0) {
-            index            = this.nextCapture;
-            this.nextCapture = (this.nextCapture + 1) % this.capturedTicks.length;
+        if (capture == null) {
+            capture          = this.captures[this.nextCapture];
+            this.nextCapture = (this.nextCapture + 1) % this.captures.length;
         }
 
-        this.capturedTicks[index]      = tick;
-        this.capturedBreakdowns[index] = breakdown.get();
+        capture.tick      = tick;
+        capture.breakdown = breakdown.get();
     }
 
     /**
@@ -175,14 +187,14 @@ public final class StateHashHistory {
      * Records the local state hash of a tick as {@link #record(Game, int, long)} does, with the breakdown of the current state at the current tick.
      */
     private void record(int currentTick, int tick, long hash, @NotNull Supplier<@NotNull StateHashBreakdown> currentBreakdown) {
-        int index = this.findCapture(tick);
+        Capture capture = this.findCapture(tick);
         StateHashBreakdown breakdown = null;
 
-        if (index >= 0) {
-            breakdown = this.capturedBreakdowns[index];
+        if (capture != null) {
+            breakdown = capture.breakdown;
 
-            this.capturedTicks[index]      = NO_TICK;
-            this.capturedBreakdowns[index] = null;
+            capture.tick      = NO_TICK;
+            capture.breakdown = null;
         } else if (currentTick == tick) {
             breakdown = currentBreakdown.get();
         }
@@ -195,15 +207,15 @@ public final class StateHashHistory {
     }
 
     /**
-     * Returns the index of the capture of a tick, or {@code -1} if the tick has none.
+     * Returns the capture of a tick, or {@code null} if the tick has none.
      */
-    private int findCapture(int tick) {
-        for (int index = 0; index < this.capturedTicks.length; index++) {
-            if (this.capturedTicks[index] == tick) {
-                return index;
+    private @Nullable Capture findCapture(int tick) {
+        for (Capture capture : this.captures) {
+            if (capture.tick == tick) {
+                return capture;
             }
         }
 
-        return -1;
+        return null;
     }
 }

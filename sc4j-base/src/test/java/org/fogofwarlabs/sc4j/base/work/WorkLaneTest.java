@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -21,15 +20,15 @@ final class WorkLaneTest {
     private static final int TASK_COUNT = 24;
     private static final int PERMITS = 2;
     private static final int BACKGROUND_THREADS = 4;
+    private static final int COMPUTE_THREADS = 2;
     private static final long WAIT_SECONDS = 10L;
     private static final @NotNull Duration TASK_TIME = Duration.ofMillis(2);
     private static final @NotNull Duration PERIOD = Duration.ofMillis(100);
 
-    private @NotNull WorkService service;
+    private final @NotNull WorkService service;
 
-    @BeforeEach
-    void createService() {
-        this.service = WorkService.create(WorkSettings.builder().setBackgroundThreads(BACKGROUND_THREADS).setComputeThreads(2).build());
+    WorkLaneTest() {
+        this.service = WorkService.create(WorkSettings.builder().setBackgroundThreads(BACKGROUND_THREADS).setComputeThreads(COMPUTE_THREADS).build());
     }
 
     @AfterEach
@@ -50,7 +49,7 @@ final class WorkLaneTest {
     }
 
     @Test
-    void execute_should_name_the_blocking_thread_by_the_label() throws Exception {
+    void supply_should_name_the_blocking_thread_by_the_label() throws Exception {
         CompletableFuture<String> name = this.service.getRoot().getBlocking().supply("firewall-check", () -> Thread.currentThread().getName());
 
         Assertions.assertEquals("firewall-check", name.get(WAIT_SECONDS, TimeUnit.SECONDS));

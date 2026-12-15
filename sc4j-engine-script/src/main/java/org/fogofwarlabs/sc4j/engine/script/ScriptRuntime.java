@@ -181,9 +181,7 @@ public final class ScriptRuntime implements AutoCloseable {
     }
 
     /**
-     * Returns the work scope of the runtime: each machine's dedicated thread and the inspector's work run in it.
-     *
-     * @return the work scope of the runtime
+     * @return the work scope of the runtime, in which each machine's dedicated thread and the inspector's work run
      */
     public @NotNull WorkScope getWork() {
         return this.work;

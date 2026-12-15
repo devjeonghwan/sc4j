@@ -214,7 +214,7 @@ public final class DemoLobby<A> implements Closeable {
 
             lobby.publish(new LanRoomDirectory(network, clock, identity, List.of(settings.getHostAddress())), roomName);
 
-            return new DemoLobby<>(work, lobby, clock, games, new DemoGameFactory<>(settings, clock, format), rules);
+            return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(settings, clock, format), rules);
         } catch (IOException | RuntimeException exception) {
             network.close();
 
@@ -260,7 +260,7 @@ public final class DemoLobby<A> implements Closeable {
             throw exception;
         }
 
-        return new DemoLobby<>(work, lobby, clock, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), rules);
+        return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), rules);
     }
 
     /**
@@ -287,7 +287,7 @@ public final class DemoLobby<A> implements Closeable {
             LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(hostAddress, ""), clock, identity,
                                                                    games.getContent().createSetupCodec(), games.getMaps(), name);
 
-            return new DemoLobby<>(work, lobby, clock, games, new DemoGameFactory<>(settings, clock, format), null);
+            return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(settings, clock, format), null);
         } catch (RuntimeException exception) {
             network.close();
 
@@ -322,7 +322,7 @@ public final class DemoLobby<A> implements Closeable {
         LobbyGuest<LinkParticipant> lobby = new LobbyGuest<>(network, join, clock, identity,
                                                              games.getContent().createSetupCodec(), games.getMaps(), name);
 
-        return new DemoLobby<>(work, lobby, clock, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), null);
+        return new DemoLobby<>(lobby, clock, work, games, new DemoGameFactory<>(DemoNetworkSettings.ANY_PORTS, clock, format), null);
     }
 
 
@@ -333,7 +333,7 @@ public final class DemoLobby<A> implements Closeable {
 
     private boolean closed;
 
-    private DemoLobby(@NotNull WorkScope work, @NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull DemoGames games,
+    private DemoLobby(@NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull WorkScope work, @NotNull DemoGames games,
                       @NotNull DemoGameFactory<A> factory, @Nullable DemoRoomRules rules) {
         this.lobby   = lobby;
         this.game    = new NetworkGame<>(work, lobby, clock, games, factory);

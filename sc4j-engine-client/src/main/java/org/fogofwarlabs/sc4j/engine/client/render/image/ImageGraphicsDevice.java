@@ -22,7 +22,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
     private static final @NotNull String DESCRIPTION = "SC4J software device";
     private static final int MAXIMUM_TEXTURE_SIZE = 16384;
     /**
-     * The dedicated video memory the device reports: none.
+     * The video memory the device reports: none.
      */
     private static final long VIDEO_MEMORY = 0;
 

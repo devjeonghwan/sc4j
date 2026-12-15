@@ -51,7 +51,7 @@ final class ProfileTest {
     }
 
     /**
-     * Describes a fixed text in every report.
+     * Counts the sampled frames for the interval reports and describes a fixed text for the session.
      */
     private static final class NoteSource implements ProfileSource {
         private int samples;
@@ -80,7 +80,7 @@ final class ProfileTest {
         }
 
         /**
-         * @return the number of sampled frames
+         * @return the text with the number of sampled frames
          */
         @Override
         public @Nullable String describe() {
@@ -88,7 +88,7 @@ final class ProfileTest {
         }
 
         /**
-         * @return the session description
+         * @return the fixed description of a session
          */
         @Override
         public @Nullable String describeSession() {

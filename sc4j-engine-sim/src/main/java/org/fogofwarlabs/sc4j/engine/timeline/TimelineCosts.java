@@ -14,7 +14,8 @@ import java.util.List;
  * of the game's state ({@link SnapshotPartCost}). A time not measured yet is {@link #UNKNOWN}.
  * <p>
  * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}. The totals sum every measured time since the timeline was
- * created, the simulation of ticks run again apart; a profile reads their changes ({@code TimelineProfileSource}).
+ * created, the simulation of ticks run again apart; a profile reads their changes
+ * ({@link org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource}).
  */
 public final class TimelineCosts {
     /**

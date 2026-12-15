@@ -548,9 +548,9 @@ public final class SceneClient implements AutoCloseable {
         this.inputHandlers = new CopyOnWriteArrayList<>();
         this.scriptRoute   = new ScriptRoute();
 
-        // The engine's sections in the order of a frame.
         this.profile = new Profile(PROFILE_LOOP_NAME, Profile.DEFAULT_REPORT_INTERVAL);
 
+        // The engine's sections in the order of a frame.
         this.profile.addSection(ClientHost.EVENTS_SECTION);
 
         this.updateSection = this.profile.addSection(UPDATE_SECTION);
@@ -1014,10 +1014,10 @@ public final class SceneClient implements AutoCloseable {
      * @throws IOException if a scene cannot read a resource it draws or the frame of a {@code shot} step cannot be saved
      */
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
-        UiSurface current;
-
         this.time         = time;
         this.frameSkipped = false;
+
+        UiSurface current;
 
         this.updateSection.begin();
 

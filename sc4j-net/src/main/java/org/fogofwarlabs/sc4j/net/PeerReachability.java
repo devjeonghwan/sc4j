@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface PeerReachability<A> {
     /**
-     * The round trip time of a peer to which none was measured.
+     * The round trip time of a peer whose round trip was not measured.
      */
     long UNKNOWN_ROUND_TRIP = -1L;
 

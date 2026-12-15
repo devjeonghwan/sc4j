@@ -59,7 +59,7 @@ public final class SessionProfile {
     }
 
     /**
-     * @return {@code true} if a session is measured since the last {@link #start}, {@code false} after {@link #end()} or {@link #detach()}
+     * @return {@code true} if {@link #start} ran with no {@link #end()} or {@link #detach()} since, {@code false} otherwise
      */
     public boolean isMeasuring() {
         return this.measuring;

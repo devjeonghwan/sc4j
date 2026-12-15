@@ -43,12 +43,49 @@ public abstract sealed class WorkService implements AutoCloseable permits Pooled
         return new DirectWorkService();
     }
 
+    /**
+     * Logs the failure of a task as a warning, and its stack trace at debug level.
+     *
+     * @param label     the label of the task
+     * @param scope     the scope of the task
+     * @param throwable the failure
+     */
     static void logFailure(@NotNull String label, @NotNull WorkScope scope, @NotNull Throwable throwable) {
-        LOGGER.warning("WORK: {0} failed in {1}: {2}", label, scope.getName(), throwable);
+        WorkService.logFailure(label + " failed in " + scope.getName(), throwable);
+    }
+
+    /**
+     * Logs a failure as a warning, and its stack trace at debug level.
+     *
+     * @param what      what failed, such as {@code "thread sc4j-timer ended"}
+     * @param throwable the failure
+     */
+    static void logFailure(@NotNull String what, @NotNull Throwable throwable) {
+        LOGGER.warning("WORK: {0}: {1}", what, throwable);
 
         if (LOGGER.isEnabled(LogLevel.DEBUG)) {
-            LOGGER.exception(LogLevel.DEBUG, throwable, "WORK: {0} failed", label);
+            LOGGER.exception(LogLevel.DEBUG, throwable, "WORK: {0}", what);
         }
+    }
+
+    /**
+     * Rethrows a {@link RuntimeException} or an {@link Error} as is and returns any other failure as the checked type, for the caller to throw.
+     *
+     * @param failure the failure of a task
+     * @param <E>     the type of the checked failure
+     * @return the failure as the checked type
+     */
+    @SuppressWarnings("unchecked")
+    static <E extends Exception> @NotNull E rethrowUnchecked(@NotNull Throwable failure) {
+        if (failure instanceof RuntimeException runtimeException) {
+            throw runtimeException;
+        }
+
+        if (failure instanceof Error error) {
+            throw error;
+        }
+
+        return (E) failure;
     }
 
 
@@ -102,7 +139,7 @@ public abstract sealed class WorkService implements AutoCloseable permits Pooled
     abstract void schedule(@NotNull ScheduledWork work, @NotNull Duration delay);
 
     /**
-     * @return the threads that run the slices of a compute call, the caller included
+     * @return the number of threads that run the slices of a compute call, the caller included
      */
     abstract int getComputeParallelism();
 
@@ -156,13 +193,9 @@ public abstract sealed class WorkService implements AutoCloseable permits Pooled
             builder.stackSize(spec.getStackSize());
         }
 
-        return builder.uncaughtExceptionHandler((thread, throwable) -> {
-            LOGGER.warning("WORK: thread {0} ended: {1}", thread.getName(), throwable);
+        builder.uncaughtExceptionHandler((thread, throwable) -> WorkService.logFailure("thread " + thread.getName() + " ended", throwable));
 
-            if (LOGGER.isEnabled(LogLevel.DEBUG)) {
-                LOGGER.exception(LogLevel.DEBUG, throwable, "WORK: thread {0} ended", thread.getName());
-            }
-        }).unstarted(body);
+        return builder.unstarted(body);
     }
 
 

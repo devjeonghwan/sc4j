@@ -40,9 +40,9 @@ import java.util.ArrayDeque;
  * A capture copies the parts whose revision did not change from the newest kept snapshot ({@link SnapshotContributor#getSnapshotRevision()}).
  * With a compute lane ({@link #setCompute}), a capture writes its batches of parts that can be written concurrently through the lane
  * ({@link StateSnapshotBuffer#capture(SnapshotSubject, boolean, StateSnapshotBuffer, SnapshotPartListener, ComputeLane)}); the buffers stay the
- * timeline's own.
- * The timeline measures its captures, restores, simulation and snapshot bytes in its {@link TimelineCosts}. A re-simulation or a rewind ends
- * with {@link Simulation#applyLiveInputs}. The simulation's {@link TickListener}s and {@link TickEffects} journal follow every run and restore.
+ * timeline's own. The timeline measures its captures, restores, simulation and snapshot bytes in its {@link TimelineCosts}. A re-simulation or
+ * a rewind ends with {@link Simulation#applyLiveInputs}. The simulation's {@link TickListener}s and {@link TickEffects} journal follow every
+ * run and restore.
  * <p>
  * With a snapshot byte limit ({@link #setSnapshotByteLimit}), the timeline thins its snapshots past the limit: it releases the snapshot
  * between the oldest and the newest one whose neighbours lie closest together relative to its age, so older snapshots lie further apart. The
@@ -57,8 +57,8 @@ import java.util.ArrayDeque;
  * time ({@link GameClock#getTickRate()}) of the ticks since the last capture reaches the capture time divided by that share, so the samples
  * take at most that share of the tick time. The capture time is the shorter of the last capture's time and the average capture time.
  * <p>
- * {@link #warmUpRestores} restores the game's present state a number of times, unmeasured, so that the first rollbacks run the code of a restore
- * compiled.
+ * {@link #warmUpRestores} restores the game's present state a number of times, unmeasured, so that the code of a restore is compiled before the
+ * first rollback.
  * <p>
  * A timeline of a game that cannot snapshot ({@link Game#canSnapshot()}) works only while the inputs of every tick are final before it runs;
  * a capture fails with an {@link IllegalStateException} that names the system that cannot snapshot.
@@ -117,6 +117,9 @@ public final class Timeline {
      */
     private static final int INITIAL_CAPACITY = 16;
 
+    /**
+     * The percent of the whole tick time.
+     */
     private static final long PERCENT = 100L;
 
     /**
@@ -155,7 +158,7 @@ public final class Timeline {
 
     private final @NotNull Simulation simulation;
     private final @NotNull TimelineCosts costs;
-    private final @NotNull SnapshotPartListener partCosts;
+    private final @NotNull SnapshotPartListener partCostListener;
 
     private @Nullable TickInputs @NotNull [] inputs;
 
@@ -164,6 +167,7 @@ public final class Timeline {
     private int snapshotStart;
     private int snapshotCount;
     private final @NotNull ArrayDeque<@NotNull StateSnapshotBuffer> spareBuffers;
+
     private int capturedTick;
     private long capturedNanos;
 
@@ -225,9 +229,9 @@ public final class Timeline {
         this.captureSamplePercent = NO_CAPTURE_SAMPLE_PERCENT;
         this.compute              = null;
 
-        this.simulation = simulation;
-        this.costs      = new TimelineCosts(this);
-        this.partCosts  = this.costs::addPart;
+        this.simulation       = simulation;
+        this.costs            = new TimelineCosts(this);
+        this.partCostListener = this.costs::addPart;
 
         this.inputs = new TickInputs[INITIAL_CAPACITY];
 
@@ -236,6 +240,7 @@ public final class Timeline {
         this.snapshotStart = 0;
         this.snapshotCount = 0;
         this.spareBuffers  = new ArrayDeque<>();
+
         this.capturedTick  = game.getClock().getTick();
         this.capturedNanos = TimelineCosts.UNKNOWN;
 
@@ -338,7 +343,7 @@ public final class Timeline {
     }
 
     /**
-     * @return the ticks after the last capture at which a run of a tick that captures no snapshot measures a capture, {@link #NO_CAPTURE_SAMPLES} unless set
+     * @return the ticks after the last capture at which a capture sample runs, {@link #NO_CAPTURE_SAMPLES} unless set
      */
     public int getCaptureSampleTicks() {
         return this.captureSampleTicks;
@@ -660,7 +665,7 @@ public final class Timeline {
 
     /**
      * Measures a capture of the game into a spare buffer as a capture sample does ({@link #setCaptureSampleTicks}) and restores the capture a
-     * number of times, so that the first rollbacks run the code of a restore compiled. Each restore brings the game back to the state it has,
+     * number of times, so that the code of a restore is compiled before the first rollback. Each restore brings the game back to the state it has,
      * without state hash check ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}). The simulation's listeners are not called, the
      * costs do not measure the restores, and the snapshots and ticks of the timeline stay.
      *
@@ -827,7 +832,7 @@ public final class Timeline {
 
         this.snapshots[slot] = snapshot;
 
-        this.measureCapture(snapshot, game, tick);
+        this.measureCapture(game, tick, snapshot);
 
         this.snapshotTicks[slot] = tick;
         this.snapshotCount++;
@@ -868,7 +873,7 @@ public final class Timeline {
             this.costs.addBuffer(buffer.getCapacity());
         }
 
-        this.measureCapture(buffer, game, tick);
+        this.measureCapture(game, tick, buffer);
 
         this.spareBuffers.addFirst(buffer);
     }
@@ -877,12 +882,12 @@ public final class Timeline {
      * Captures the game before a tick into a buffer with the newest kept snapshot as the reference, and adds the capture's time and bytes to
      * the costs.
      */
-    private void measureCapture(@NotNull StateSnapshotBuffer buffer, @NotNull Game game, int tick) {
+    private void measureCapture(@NotNull Game game, int tick, @NotNull StateSnapshotBuffer buffer) {
         int capacity = buffer.getCapacity();
         StateSnapshotBuffer reference = this.snapshotCount > 0 ? this.requireSnapshot(this.snapshotCount - 1) : null;
         long start = System.nanoTime();
 
-        buffer.capture(game, this.restoreChecked, reference, this.partCosts, this.compute);
+        buffer.capture(game, this.restoreChecked, reference, this.partCostListener, this.compute);
 
         long nanos = System.nanoTime() - start;
 

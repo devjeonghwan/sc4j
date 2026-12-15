@@ -612,27 +612,22 @@ final class StateSnapshotBufferTest {
     }
 
     private static @NotNull Game createTableGame() {
-        GameDefinition definition = new GameDefinition.Builder()
-                .useSystem(KEY, context -> new CounterSystem())
-                .useSystem(TABLE_KEY, context -> new TableSystem())
-                .build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .build();
-
-        return Game.create(definition, setup);
+        return createSystemGame(new GameDefinition.Builder()
+                                        .useSystem(KEY, context -> new CounterSystem())
+                                        .useSystem(TABLE_KEY, context -> new TableSystem()));
     }
 
     private static @NotNull Game createArchiveGame() {
-        GameDefinition definition = new GameDefinition.Builder()
-                .useSystem(KEY, context -> new CounterSystem())
-                .useSystem(ARCHIVE_KEY, context -> new ArchiveSystem())
-                .build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .build();
+        return createSystemGame(new GameDefinition.Builder()
+                                        .useSystem(KEY, context -> new CounterSystem())
+                                        .useSystem(ARCHIVE_KEY, context -> new ArchiveSystem()));
+    }
 
-        return Game.create(definition, setup);
+    private static @NotNull Game createRefreshingGame() {
+        return createSystemGame(new GameDefinition.Builder()
+                                        .useSystem(BEFORE_KEY, context -> new SharedValueSystem())
+                                        .useSystem(REFRESHING_KEY, context -> new RefreshingSystem())
+                                        .useSystem(AFTER_KEY, context -> new SharedValueSystem()));
     }
 
     private static @NotNull Game createSystemGame(@NotNull GameDefinition.Builder builder) {
@@ -641,6 +636,21 @@ final class StateSnapshotBufferTest {
                 .build();
 
         return Game.create(builder.build(), setup);
+    }
+
+    private static @NotNull Game createSkirmishGame() throws IOException {
+        LockstepGameScenario scenario = new LockstepGameScenario();
+        GameDefinition definition = scenario.createDefinition().useSystem(INTERFACE_KEY, context -> new InterfaceSystem()).build();
+
+        return Game.create(definition, scenario.createSetup(LockstepGameScenario.SEED));
+    }
+
+    private static @NotNull Game createGame() {
+        return createSystemGame(new GameDefinition.Builder().useSystem(KEY, context -> new CounterSystem()));
+    }
+
+    private static @NotNull WorkService createPooledService() {
+        return WorkService.create(WorkSettings.builder().setComputeThreads(COMPUTE_THREADS).build());
     }
 
     private static byte @NotNull [] toWireBytes(@NotNull StateSnapshotBuffer buffer) throws IOException {
@@ -655,33 +665,6 @@ final class StateSnapshotBufferTest {
         }
 
         return bytes.toByteArray();
-    }
-
-    private static @NotNull Game createRefreshingGame() {
-        return createSystemGame(new GameDefinition.Builder()
-                                        .useSystem(BEFORE_KEY, context -> new SharedValueSystem())
-                                        .useSystem(REFRESHING_KEY, context -> new RefreshingSystem())
-                                        .useSystem(AFTER_KEY, context -> new SharedValueSystem()));
-    }
-
-    private static @NotNull Game createSkirmishGame() throws IOException {
-        LockstepGameScenario scenario = new LockstepGameScenario();
-        GameDefinition definition = scenario.createDefinition().useSystem(INTERFACE_KEY, context -> new InterfaceSystem()).build();
-
-        return Game.create(definition, scenario.createSetup(LockstepGameScenario.SEED));
-    }
-
-    private static @NotNull WorkService createPooledService() {
-        return WorkService.create(WorkSettings.builder().setComputeThreads(COMPUTE_THREADS).build());
-    }
-
-    private static @NotNull Game createGame() {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(KEY, context -> new CounterSystem()).build();
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .build();
-
-        return Game.create(definition, setup);
     }
 
     @Test
@@ -1018,7 +1001,7 @@ final class StateSnapshotBufferTest {
 
         Assertions.assertArrayEquals(contiguous, toWireBytes(second), "a copied part holds the values it writes");
 
-        nesting.mark = 0;
+        nesting.mark           = 0;
         nesting.nested.archive = new byte[0];
         second.restore(game, true);
 
@@ -1259,8 +1242,9 @@ final class StateSnapshotBufferTest {
             low.failure  = null;
             high.failure = null;
 
-            Assertions.assertSame(middle.failure, Assertions.assertThrows(IllegalStateException.class,
-                                                                          () -> buffer.capture(game, true, null, null, lane)));
+            IllegalStateException thrown = Assertions.assertThrows(IllegalStateException.class, () -> buffer.capture(game, true, null, null, lane));
+
+            Assertions.assertSame(middle.failure, thrown);
 
             middle.failure = null;
             buffer.capture(game, true, null, null, lane);

@@ -208,7 +208,8 @@ public final class StandardGameScene extends SessionScene {
      * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
      * failed to open.
      * <p>
-     * Releases the screen, the world and the game menu, then closes the game's session ({@link GameSession#close()}).
+     * Ends the profile's session, then releases the screen, the world and the game menu, then closes the game's session
+     * ({@link GameSession#close()}).
      */
     @Override
     public void close() {

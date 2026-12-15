@@ -271,7 +271,8 @@ final class DemoTickRateTest {
                 policy    = fixed;
             }
 
-            GameSession session = SessionFactory.createNetwork(WorkService.createDirect().getRoot(), network, orders.getCommands(), peerPlayers.get(peer.getNumber()));
+            GameSession session = SessionFactory.createNetwork(WorkService.createDirect().getRoot(), network,
+                                                               orders.getCommands(), peerPlayers.get(peer.getNumber()));
             GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
             Assertions.assertEquals(DemoRules.TICK_RATE, game.getClock().getTickRate(), "the game starts at the demo's tick rate");

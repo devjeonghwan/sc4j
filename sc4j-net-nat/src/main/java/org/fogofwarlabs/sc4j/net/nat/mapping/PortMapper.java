@@ -218,8 +218,6 @@ public final class PortMapper implements Closeable {
     private final @NotNull PortMappingConfiguration configuration;
     private final @NotNull WorkScope work;
 
-    private final @NotNull ServiceThread thread;
-
     private final @NotNull List<@NotNull HeldMapping> held;
     private final @NotNull List<@NotNull HeldMapping> unused;
     private @Nullable HeldMapping kept;
@@ -233,6 +231,8 @@ public final class PortMapper implements Closeable {
     private boolean established;
 
     private boolean closed;
+
+    private final @NotNull ServiceThread thread;
 
     private PortMapper(int internalPort, @NotNull PortMappingConfiguration configuration, @NotNull WorkScope work) {
         this.internalPort  = internalPort;

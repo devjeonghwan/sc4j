@@ -81,7 +81,7 @@ public final class ThreadSpec {
 
 
     /**
-     * Creates a copy of the spec with another priority.
+     * Creates a {@link ThreadSpec} instance with the values of this spec and another priority.
      *
      * @param priority the thread's priority
      * @return the created {@link ThreadSpec} instance
@@ -91,7 +91,7 @@ public final class ThreadSpec {
     }
 
     /**
-     * Creates a copy of the spec with another stack size.
+     * Creates a {@link ThreadSpec} instance with the values of this spec and another stack size.
      *
      * @param stackSize the thread's stack size in bytes, {@link #DEFAULT_STACK_SIZE} for the Java runtime's choice
      * @return the created {@link ThreadSpec} instance
@@ -106,7 +106,7 @@ public final class ThreadSpec {
     }
 
     /**
-     * Creates a copy of the spec with the state bound to the thread.
+     * Creates a {@link ThreadSpec} instance with the values of this spec and the state bound to the thread.
      *
      * @param binding the state the work service attaches on the thread before its body and detaches after it
      * @return the created {@link ThreadSpec} instance
@@ -116,7 +116,8 @@ public final class ThreadSpec {
     }
 
     /**
-     * Creates a copy of the spec whose threads get the suffix {@code -N}, numbered from {@code 1} per name in the work service.
+     * Creates a {@link ThreadSpec} instance with the values of this spec and numbered threads: each gets the suffix {@code -N}, numbered from
+     * {@code 1} per name in the work service.
      *
      * @return the created {@link ThreadSpec} instance
      */

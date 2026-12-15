@@ -39,7 +39,7 @@ public interface SnapshotContributor {
 
     /**
      * Tests whether a part of a composite can be written concurrently: a snapshot contributor answers {@link #canCaptureConcurrently()}, and
-     * any other part writes nothing.
+     * any other part can, as it writes nothing.
      *
      * @param part the part, such as a running trigger, a computer controller or a plugin
      * @return {@code true} if the part can be written concurrently with other parts, {@code false} otherwise

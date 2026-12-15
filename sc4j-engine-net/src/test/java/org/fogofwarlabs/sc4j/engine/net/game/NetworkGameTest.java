@@ -41,7 +41,7 @@ import java.util.*;
 
 /**
  * Tests the headless network game on in-memory local networks with a manual clock: finding and joining a room, the start, the same state hash
- * every tick, factories that replace the layers or give the game late, and leaves with complete departures.
+ * every tick, factories that replace the layers or give the game late, the pacing of the new ticks and leaves with complete departures.
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
@@ -491,6 +491,8 @@ final class NetworkGameTest {
     /**
      * Runs frames of paced games: before each frame the clock advances by {@value #FRAME_MILLIS} ms and each game runs the ticks due after it.
      *
+     * @param clock the clock of the games' networks
+     * @param games the paced games
      * @param ticks the paced ticks whose time the frames take
      */
     private static void runPacedFrames(@NotNull ManualNetworkClock clock, @NotNull List<@NotNull NetworkGame<InetSocketAddress>> games, int ticks) {
@@ -506,6 +508,8 @@ final class NetworkGameTest {
     /**
      * Runs one round of paced games: the clock advances by one paced tick and each game runs the ticks due after it.
      *
+     * @param clock the clock of the games' networks
+     * @param games the paced games
      * @return the new ticks each game ran, in the games' order
      */
     private static int @NotNull [] runPacedRound(@NotNull ManualNetworkClock clock, @NotNull List<@NotNull NetworkGame<InetSocketAddress>> games) {
@@ -571,7 +575,8 @@ final class NetworkGameTest {
             RoomJoin<InetSocketAddress> join = directory.join(search.getRooms().getFirst(), "");
             LobbyGuest<InetSocketAddress> guestLobby = new LobbyGuest<>(guestNetwork, join, clock, identity, codec, new MemoryMaps(), "guest");
 
-            try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestLobby, clock, new ScenarioGames())) {
+            try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestLobby, clock,
+                                                                          new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
                     RoomMember local = guestLobby.getLocalMember();
 
@@ -680,8 +685,10 @@ final class NetworkGameTest {
         ReplacingFactory hostFactory = new ReplacingFactory();
         ReplacingFactory guestFactory = new ReplacingFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames(), hostFactory);
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(), guestFactory)) {
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames(),
+                                                                     hostFactory);
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(),
+                                                                      guestFactory)) {
             Assertions.assertSame(hostSource, host.getStartSource());
             Assertions.assertFalse(host.isStarted(), "a source without a start starts nothing");
 
@@ -781,8 +788,10 @@ final class NetworkGameTest {
         LateGameFactory hostFactory = new LateGameFactory();
         LateGameFactory guestFactory = new LateGameFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames(), hostFactory);
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(), guestFactory)) {
+        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames(),
+                                                                     hostFactory);
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(),
+                                                                      guestFactory)) {
             hostFactory.owner  = host;
             guestFactory.owner = guest;
 
@@ -876,7 +885,8 @@ final class NetworkGameTest {
         LateGameFactory guestFactory = new LateGameFactory();
 
         try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames());
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(), guestFactory)) {
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames(),
+                                                                      guestFactory)) {
             guestFactory.owner = guest;
 
             host.poll();
@@ -1034,7 +1044,8 @@ final class NetworkGameTest {
         FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
 
         try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(WorkService.createDirect().getRoot(), hostSource, clock, new ScenarioGames());
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock, new ScenarioGames())) {
+             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(WorkService.createDirect().getRoot(), guestSource, clock,
+                                                                      new ScenarioGames())) {
             host.poll();
             guest.poll();
 
@@ -1248,6 +1259,12 @@ final class NetworkGameTest {
     /**
      * Opens the network games of machines that play one game on an in-memory network: the first machine plays the scout's slot, the others
      * observe. Each game is created and its clock set to {@value #PACED_TICK_MILLIS} ms ticks.
+     *
+     * @param machineCount the machines that play the game
+     * @param rules        the rules of the game's session
+     * @param clock        the clock of the games' networks
+     * @return the opened network games, in machine order
+     * @throws IOException if a machine's network cannot be opened
      */
     private @NotNull List<@NotNull NetworkGame<InetSocketAddress>> openPacedGames(int machineCount, @NotNull SessionRules rules,
                                                                                   @NotNull ManualNetworkClock clock) throws IOException {

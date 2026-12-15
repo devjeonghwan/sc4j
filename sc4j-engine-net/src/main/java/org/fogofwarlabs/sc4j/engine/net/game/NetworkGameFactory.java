@@ -162,7 +162,8 @@ public interface NetworkGameFactory<A> {
      * @return the created session
      * @implSpec The session the start's rules name ({@link NetworkGameStart#createNetworkSession}), with {@link #getInputsWrapper()},
      *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotInterval()}, {@link #getDesyncListener()} and
-     *         {@link #getDepartureListener()}, with {@link #getStateHashHistory()} attached ({@link StateHashHistory#attach}).
+     *         {@link #getDepartureListener()}; the history of {@link #getStateHashHistory()}, if any, is attached to it
+     *         ({@link StateHashHistory#attach}).
      */
     default @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<A> start,
                                                   @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands) {

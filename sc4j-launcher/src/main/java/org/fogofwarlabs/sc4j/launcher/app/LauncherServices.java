@@ -65,8 +65,7 @@ public final class LauncherServices implements Closeable {
                                                  @NotNull Runnable playChatSound, @NotNull Executor publisher) {
         WorkService work = WorkService.create(WorkSettings.createDefault());
         LauncherLinkHost link = LauncherLinkHost.open(install, Sc4jVersion.CURRENT.toString());
-        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(),
-                                                                  work.getRoot());
+        LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(), work.getRoot());
         LauncherNodeRunner nodeRunner = new LauncherNodeRunner(install, work.getRoot());
 
         nodeRunner.start();

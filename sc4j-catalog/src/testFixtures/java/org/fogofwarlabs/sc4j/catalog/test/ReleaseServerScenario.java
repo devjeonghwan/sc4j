@@ -97,7 +97,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
 
 
     private final @NotNull HttpServer server;
-    private final @NotNull WorkService work;
+    private final @NotNull WorkService workService;
 
     private final @NotNull Map<@NotNull String, byte @NotNull []> files;
     private final @NotNull Map<@NotNull String, @NotNull String> redirects;
@@ -112,8 +112,8 @@ public final class ReleaseServerScenario implements AutoCloseable {
      * @param server the bound server
      */
     private ReleaseServerScenario(@NotNull HttpServer server) {
-        this.server = server;
-        this.work   = WorkService.create(WorkSettings.createDefault());
+        this.server      = server;
+        this.workService = WorkService.create(WorkSettings.createDefault());
 
         this.files     = new ConcurrentHashMap<>();
         this.redirects = new ConcurrentHashMap<>();
@@ -139,7 +139,7 @@ public final class ReleaseServerScenario implements AutoCloseable {
      * @return the created {@link ReleaseClient} instance
      */
     public @NotNull ReleaseClient createClient() {
-        return new ReleaseClient(this.getApi(), this.work.getRoot().getBlocking());
+        return new ReleaseClient(this.getApi(), this.workService.getRoot().getBlocking());
     }
 
     /**
@@ -347,6 +347,6 @@ public final class ReleaseServerScenario implements AutoCloseable {
     @Override
     public void close() {
         this.server.stop(0);
-        this.work.close();
+        this.workService.close();
     }
 }

@@ -84,7 +84,7 @@ public final class Simulation {
 
     private @Nullable TickRecorder recorder;
     private @NotNull HashSchedule hashSchedule;
-    private @Nullable HashPointListener hashListener;
+    private @Nullable HashPointListener hashPointListener;
 
     private boolean tickHashOpen;
     private int hashedTick;
@@ -129,9 +129,9 @@ public final class Simulation {
         this.commandPoint = this::applyInputs;
         this.tickHash     = this::computeSharedTickHash;
 
-        this.recorder     = null;
-        this.hashSchedule = HashSchedule.NONE;
-        this.hashListener = null;
+        this.recorder          = null;
+        this.hashSchedule      = HashSchedule.NONE;
+        this.hashPointListener = null;
 
         this.tickHashOpen   = false;
         this.hashedTick     = NO_HASHED_TICK;
@@ -259,8 +259,8 @@ public final class Simulation {
      * @param schedule the ticks whose hash point the listener hears
      */
     public void setHashPointListener(@Nullable HashPointListener listener, @NotNull HashSchedule schedule) {
-        this.hashListener = listener;
-        this.hashSchedule = schedule;
+        this.hashPointListener = listener;
+        this.hashSchedule      = schedule;
     }
 
     /**
@@ -515,7 +515,7 @@ public final class Simulation {
     private void runTick(boolean record) {
         Game current = this.game;
         int tick = current.getClock().getTick();
-        HashPointListener listener = this.hashListener;
+        HashPointListener listener = this.hashPointListener;
 
         this.prepareTick();
 

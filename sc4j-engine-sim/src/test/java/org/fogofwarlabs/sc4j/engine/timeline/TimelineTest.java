@@ -153,7 +153,7 @@ final class TimelineTest {
     }
 
     /**
-     * Takes at least {@link #SLOW_CAPTURE_NANOS} to write its snapshot, with a revision that increases at every write.
+     * Takes at least {@link #SLOW_CAPTURE_NANOS} to write its snapshot, with a revision that increases at every write and every read.
      */
     private static final class SlowCaptureSystem implements GameSystem, SnapshotContributor {
         private long revision;

@@ -236,13 +236,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         PeerReachability<A> reachability = this.network.getReachability();
 
         if (peer.getNumber() == LobbyHost.HOST_PEER_NUMBER) {
-            if (current == null) {
-                return PeerReachability.UNKNOWN_ROUND_TRIP;
-            }
-
-            long measured = reachability.getRoundTripMillis(current.getRemote());
-
-            return measured == PeerReachability.UNKNOWN_ROUND_TRIP ? current.getRoundTripMillis() : measured;
+            return current == null ? PeerReachability.UNKNOWN_ROUND_TRIP : current.getRoundTripMillis(reachability);
         }
 
         A address = this.meshAddresses.get(peer);

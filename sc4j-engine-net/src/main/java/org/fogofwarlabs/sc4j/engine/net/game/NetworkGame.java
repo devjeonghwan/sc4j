@@ -628,14 +628,6 @@ public final class NetworkGame<A> implements Closeable {
         );
     }
 
-    private void closeSession() {
-        GameSession current = this.session;
-
-        if (current != null) {
-            current.close();
-        }
-    }
-
     private void closeMessages() throws IOException {
         PeerMessages<A> current = this.messages;
 
@@ -661,6 +653,14 @@ public final class NetworkGame<A> implements Closeable {
             if (route.getPeer() != started.getLocalPeer()) {
                 reachability.disconnect(route.getAddress());
             }
+        }
+    }
+
+    private void closeSession() {
+        GameSession current = this.session;
+
+        if (current != null) {
+            current.close();
         }
     }
 }

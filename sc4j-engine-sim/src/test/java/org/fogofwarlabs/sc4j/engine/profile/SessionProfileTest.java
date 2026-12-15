@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.profile;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -64,7 +65,7 @@ final class SessionProfileTest {
 
         @Override
         public @NotNull SessionRoster getRoster() {
-            throw new UnsupportedOperationException();
+            throw Exceptions.newUnsupportedOperationException("A fixed status has no roster.");
         }
 
         @Override
@@ -106,8 +107,8 @@ final class SessionProfileTest {
 
         commands.freeze();
 
-        return SessionFactory.createNetwork(WorkService.createDirect().getRoot(), new PlainDriver(new Simulation(game, local)), commands, null, local,
-                                            status);
+        return SessionFactory.createNetwork(WorkService.createDirect().getRoot(), new PlainDriver(new Simulation(game, local)),
+                                            commands, null, local, status);
     }
 
     @Test
@@ -115,9 +116,9 @@ final class SessionProfileTest {
         Profile profile = new Profile("test", Duration.ofSeconds(100), () -> 0L);
         SessionProfile measured = new SessionProfile(profile, null);
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
-        SessionStatus status = new FixedStatus(new SessionStatistics(12, 10, 2, InputMode.DELAY, 3, 14, 1, 0,
-                                                                     SessionStatistics.UNKNOWN, SessionStatistics.UNKNOWN,
-                                                                     SessionStatistics.UNKNOWN));
+        SessionStatistics statistics = new SessionStatistics(12, 10, 2, InputMode.DELAY, 3, 14, 1, 0,
+                                                             SessionStatistics.UNKNOWN, SessionStatistics.UNKNOWN, SessionStatistics.UNKNOWN);
+        SessionStatus status = new FixedStatus(statistics);
 
         measured.start(createSession(status), pacer);
 

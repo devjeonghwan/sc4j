@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
@@ -129,10 +129,20 @@ public final class LauncherSessionScenario implements AutoCloseable {
         }
 
         WorkService service = WorkService.create(WorkSettings.createDefault());
-        LauncherNode started = LauncherNode.start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), LOOPBACK,
-                                                  ClientScenario.createNodeBuilder(), ProtocolClock.SYSTEM, null, service.getRoot());
+        LauncherNode started;
 
-        Assertions.assertNotNull(started, "the node's install has no other launcher");
+        try {
+            started = LauncherNode.start(InstallLayout.of(directory), new NodeSettings(NodeRole.AUTOMATIC, port), LOOPBACK,
+                                         ClientScenario.createNodeBuilder(), ProtocolClock.SYSTEM, null, service.getRoot());
+
+            Assertions.assertNotNull(started, "the node's install has no other launcher");
+        } catch (IOException | RuntimeException | AssertionError exception) {
+            IgnoreException.execute(
+                    service::close
+            );
+
+            throw exception;
+        }
 
         this.work  = service;
         this.node  = started;
@@ -182,13 +192,6 @@ public final class LauncherSessionScenario implements AutoCloseable {
         Path beaconLinkDirectory = account.getDirectory().getParent().getParent();
 
         return ClientSetup.of(account, this.seeds, beaconLinkDirectory.resolve(PeerStore.FILE_NAME));
-    }
-
-    /**
-     * @return the root scope of the scenario's work service
-     */
-    public @NotNull WorkScope getWork() {
-        return this.work.getRoot();
     }
 
     /**

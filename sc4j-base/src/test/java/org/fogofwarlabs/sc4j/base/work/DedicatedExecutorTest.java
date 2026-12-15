@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -17,10 +16,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class DedicatedExecutorTest {
     private static final long STACK_SIZE = 64L * 1024 * 1024;
 
-    private @NotNull WorkService service;
+    private final @NotNull WorkService service;
 
-    @BeforeEach
-    void createService() {
+    DedicatedExecutorTest() {
         this.service = WorkService.create(WorkSettings.createDefault());
     }
 

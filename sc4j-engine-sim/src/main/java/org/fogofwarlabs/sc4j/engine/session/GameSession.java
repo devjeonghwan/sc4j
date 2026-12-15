@@ -98,9 +98,7 @@ public final class GameSession implements AutoCloseable {
     }
 
     /**
-     * Returns the work scope of the game: tasks and threads that belong to this game, which end when the session closes.
-     *
-     * @return the work scope of the game
+     * @return the work scope of the game: the tasks and threads that belong to the game, which end when the session closes
      */
     public @NotNull WorkScope getWork() {
         return this.work;

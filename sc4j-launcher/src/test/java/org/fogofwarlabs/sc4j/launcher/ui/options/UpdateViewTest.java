@@ -24,8 +24,10 @@ import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationDevice;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -43,8 +45,6 @@ final class UpdateViewTest {
     private static final @NotNull String NEWER_VERSION = "1.2.0";
     private static final @NotNull String SOURCE = "owner/sc4j";
     private static final @NotNull String PROBLEM = "timeout";
-
-    private static final @NotNull WorkService WORK = WorkService.createDirect();
 
     private static final double SCENE_WIDTH = 1280;
     private static final double SCENE_HEIGHT = 800;
@@ -171,22 +171,34 @@ final class UpdateViewTest {
         });
     }
 
-    private static @NotNull GridPane createRoot(@NotNull LauncherTexts texts, @NotNull UpdateView view, @NotNull Path directory) {
+    private static void layOut(@NotNull GridPane root) {
+        root.applyCss();
+        root.layout();
+    }
+
+    private @NotNull WorkService service;
+
+    @BeforeEach
+    void createService() {
+        this.service = WorkService.createDirect();
+    }
+
+    @AfterEach
+    void closeService() {
+        this.service.close();
+    }
+
+    private @NotNull GridPane createRoot(@NotNull LauncherTexts texts, @NotNull UpdateView view, @NotNull Path directory) {
         InstallLayout install = InstallLayout.of(directory);
         LauncherShell shell = new LauncherShell(texts, install, 1, section -> {
         }, () -> {
         }, () -> {
         });
         LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), TranslationPresetUtils.getPresets(),
-                                                                  WORK.getRoot());
-        LauncherNodeRunner runner = new LauncherNodeRunner(install, WORK.getRoot());
+                                                                  this.service.getRoot());
+        LauncherNodeRunner runner = new LauncherNodeRunner(install, this.service.getRoot());
 
         return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, runner, translation, new NoActions()).getRoot();
-    }
-
-    private static void layOut(@NotNull GridPane root) {
-        root.applyCss();
-        root.layout();
     }
 
     @Test
@@ -196,7 +208,7 @@ final class UpdateViewTest {
 
         LauncherFxScenario.run(() -> {
             UpdateView view = createView(texts, checked);
-            GridPane root = createRoot(texts, view, directory);
+            GridPane root = this.createRoot(texts, view, directory);
             Button check = view.getCheckButton();
             String failed = texts.format("update.failed", PROBLEM);
             Button update;
@@ -243,7 +255,7 @@ final class UpdateViewTest {
 
         LauncherFxScenario.run(() -> {
             UpdateView view = createView(texts, new ArrayList<>());
-            GridPane root = createRoot(texts, view, directory);
+            GridPane root = this.createRoot(texts, view, directory);
             String available = texts.format("update.status", texts.format("update.available", NEWER_VERSION));
             Bounds version;
             Bounds result;

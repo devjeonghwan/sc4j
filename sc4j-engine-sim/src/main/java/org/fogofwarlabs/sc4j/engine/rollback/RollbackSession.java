@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.rollback;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -35,9 +35,9 @@ import java.util.function.LongSupplier;
  * as departures. A game that cannot snapshot ({@link Game#canSnapshot()}) runs in {@link InputMode#DELAY} only.
  * <p>
  * The timeline captures a snapshot every {@link #getSnapshotInterval()} ticks and keeps snapshots for the rules' rollback depth
- * ({@link Timeline#setRewindDepth}). Unless the interval is fixed ({@link #setSnapshotInterval}), the session chooses it from the measured
- * costs ({@link AdaptiveSnapshotInterval}) as its new ticks run in either input mode, starting at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}.
- * If the rules allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture after a few ticks without one
+ * ({@link Timeline#setRewindDepth}). Unless the interval is fixed ({@link #setSnapshotInterval}), the session chooses it from the measured costs
+ * ({@link AdaptiveSnapshotInterval}) as its new ticks run in either input mode, starting at {@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}. If the rules
+ * allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture after a few ticks without one
  * ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run confirmed; the samples take at most a small
  * share of the tick time ({@link Timeline#setCaptureSamplePercent}). It restores the game's start state a few times
  * ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of a restore compiled. A rollback restores without a state hash check
@@ -144,8 +144,8 @@ public final class RollbackSession implements NetworkSession {
 
     private int resimulationBudget;
 
-    private final @NotNull AdaptiveSnapshotInterval adaptiveInterval;
-    private boolean intervalAdaptive;
+    private final @NotNull AdaptiveSnapshotInterval adaptiveSnapshotInterval;
+    private boolean snapshotIntervalAdaptive;
 
     private @Nullable TickInputSlot recordingSlot;
     private int preparedTick;
@@ -250,8 +250,8 @@ public final class RollbackSession implements NetworkSession {
 
         this.resimulationBudget = rollbackTicks;
 
-        this.adaptiveInterval = new AdaptiveSnapshotInterval();
-        this.intervalAdaptive = true;
+        this.adaptiveSnapshotInterval = new AdaptiveSnapshotInterval();
+        this.snapshotIntervalAdaptive = true;
 
         this.recordingSlot = null;
         this.preparedTick  = NOT_PREPARED;
@@ -391,17 +391,17 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return {@code true} if the session chooses its snapshot interval ({@link AdaptiveSnapshotInterval}), {@code false} if the interval is fixed
+     * @return {@code true} if the session chooses its snapshot interval ({@link AdaptiveSnapshotInterval}), {@code false} otherwise
      */
     public boolean isSnapshotIntervalAdaptive() {
-        return this.intervalAdaptive;
+        return this.snapshotIntervalAdaptive;
     }
 
     /**
      * @return the chooser of the snapshot interval while the interval is not fixed
      */
     public @NotNull AdaptiveSnapshotInterval getAdaptiveSnapshotInterval() {
-        return this.adaptiveInterval;
+        return this.adaptiveSnapshotInterval;
     }
 
     /**
@@ -414,7 +414,7 @@ public final class RollbackSession implements NetworkSession {
      */
     public void setSnapshotInterval(int snapshotInterval) {
         if (snapshotInterval == ADAPTIVE_SNAPSHOT_INTERVAL) {
-            this.intervalAdaptive = true;
+            this.snapshotIntervalAdaptive = true;
 
             return;
         }
@@ -422,7 +422,7 @@ public final class RollbackSession implements NetworkSession {
         this.timeline.setSnapshotInterval(snapshotInterval);
         this.applySnapshotInterval(snapshotInterval);
 
-        this.intervalAdaptive = false;
+        this.snapshotIntervalAdaptive = false;
     }
 
     /**
@@ -575,12 +575,12 @@ public final class RollbackSession implements NetworkSession {
      * Lets the chooser of an adaptive snapshot interval take the timeline's measurements and applies a changed interval.
      */
     private void adaptSnapshotInterval() {
-        if (!this.intervalAdaptive) {
+        if (!this.snapshotIntervalAdaptive) {
             return;
         }
 
         int current = this.timeline.getSnapshotInterval();
-        int chosen = this.adaptiveInterval.choose(this.timeline, this.clock.getTickRate());
+        int chosen = this.adaptiveSnapshotInterval.choose(this.timeline, this.clock.getTickRate());
 
         if (chosen == current) {
             return;

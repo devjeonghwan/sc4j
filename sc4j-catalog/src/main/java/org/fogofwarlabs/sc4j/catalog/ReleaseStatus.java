@@ -145,14 +145,14 @@ public final class ReleaseStatus {
 
     private void startCheck() {
         ReleaseReader reader = this.reader;
-        WorkLane checkLane = this.lane;
+        WorkLane lane = this.lane;
 
-        if (reader == null || checkLane == null || !this.started.compareAndSet(false, true)) {
+        if (reader == null || lane == null || !this.started.compareAndSet(false, true)) {
             return;
         }
 
         try {
-            checkLane.execute(CHECK_LABEL, () -> this.readLatestRelease(reader));
+            lane.execute(CHECK_LABEL, () -> this.readLatestRelease(reader));
         } catch (IllegalStateException exception) {
             this.state = ReleaseState.UNKNOWN;
         }

@@ -44,7 +44,7 @@ final class ProcessCommandRunner implements CommandRunner {
     public @NotNull CommandResult run(@NotNull List<@NotNull String> command, long timeoutMillis) throws IOException {
         Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        CompletableFuture<Object> reader;
+        CompletableFuture<Void> reader;
 
         try {
             reader = this.lane.submit(OUTPUT_LABEL, () -> {

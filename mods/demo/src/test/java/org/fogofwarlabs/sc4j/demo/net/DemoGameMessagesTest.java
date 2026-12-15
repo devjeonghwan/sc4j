@@ -98,7 +98,8 @@ final class DemoGameMessagesTest {
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
                                                                     format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot());
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot())) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM,
+                                                                      WorkService.createDirect().getRoot())) {
                 Machines machines = new Machines(host, joiner);
 
                 waitUntil(() -> {

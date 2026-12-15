@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.time.Duration;
 
 /**
- * Holds the sizes and timeouts of a work service: the threads of the background pool, the threads of the compute pool (the caller of a compute
- * call also takes part) and the time a scope waits at its close for the work that still runs.
+ * Holds the sizes and timeouts of a work service: the number of threads of the background pool, the number of threads of the compute pool
+ * (the caller of a compute call also takes part) and the time a scope waits at its close for the work that still runs.
  */
 public final class WorkSettings {
     /**
@@ -41,7 +41,7 @@ public final class WorkSettings {
         }
 
         /**
-         * Sets the threads of the background pool.
+         * Sets the number of threads of the background pool.
          *
          * @param backgroundThreads the thread count, at least {@code 1}
          * @return this instance for chaining
@@ -58,7 +58,7 @@ public final class WorkSettings {
         }
 
         /**
-         * Sets the threads of the compute pool; the caller of a compute call also takes part.
+         * Sets the number of threads of the compute pool; the caller of a compute call also takes part.
          *
          * @param computeThreads the thread count, at least {@code 1}
          * @return this instance for chaining
@@ -135,14 +135,14 @@ public final class WorkSettings {
     }
 
     /**
-     * @return the threads of the background pool
+     * @return the number of threads of the background pool
      */
     public int getBackgroundThreads() {
         return this.backgroundThreads;
     }
 
     /**
-     * @return the threads of the compute pool, without the caller of a compute call
+     * @return the number of threads of the compute pool, without the caller of a compute call
      */
     public int getComputeThreads() {
         return this.computeThreads;

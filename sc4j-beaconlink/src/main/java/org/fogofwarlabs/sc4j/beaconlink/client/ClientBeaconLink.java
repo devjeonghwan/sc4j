@@ -75,8 +75,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      */
     public static @NotNull ClientBeaconLink createWithoutPeer(@NotNull ClientSetup setup, @NotNull ParticipantIdentity identity,
                                                               @NotNull WorkScope work) {
-        ClientConfiguration configuration = new ClientConfiguration.Builder().setFirewall(InboundFirewall.createDefault(work.getBlocking()))
-                                                                             .build();
+        ClientConfiguration configuration = new ClientConfiguration.Builder().setFirewall(InboundFirewall.createDefault(work.getBlocking())).build();
 
         return new ClientBeaconLink(setup, identity, configuration, null, new InetSocketAddress(0), ProtocolClock.SYSTEM, work);
     }

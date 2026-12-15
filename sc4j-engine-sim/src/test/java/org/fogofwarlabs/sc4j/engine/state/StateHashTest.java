@@ -17,7 +17,7 @@ final class StateHashTest {
     }
 
     @Test
-    void part_hash_should_hash_the_values_mixed_since_the_part_started() {
+    void the_part_hash_covers_the_values_mixed_since_the_part_started() {
         StateHash hash = new StateHash().mix(5).mixLong(7L);
 
         Assertions.assertEquals(hash.getValue(), hash.getPartValue());
@@ -65,7 +65,7 @@ final class StateHashTest {
     }
 
     @Test
-    void mix_longs_booleans_and_bytes_should_fold_their_values_as_mix_ints_does() {
+    void long_boolean_and_byte_ranges_fold_as_int_ranges_do() {
         long expectedLongs = new StateHash().mix(2)
                                             .mixLong(new StateHash().mixLong(0x0123456789abcdefL).getValue())
                                             .mixLong(new StateHash().mixLong(-2L).getValue())
@@ -81,7 +81,7 @@ final class StateHashTest {
     }
 
     @Test
-    void lanes_should_take_the_parts_in_turn_and_finish_into_the_hash() {
+    void lanes_take_the_parts_in_turn_and_finish_into_the_hash() {
         StateHash hash = new StateHash().mix(5);
 
         hash.startLanes();

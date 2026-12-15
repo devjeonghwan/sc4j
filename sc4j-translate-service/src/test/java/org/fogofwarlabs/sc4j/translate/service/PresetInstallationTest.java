@@ -39,6 +39,7 @@ final class PresetInstallationTest {
     private @NotNull Map<@NotNull String, byte @NotNull []> served;
     private @NotNull AtomicInteger requests;
     private @NotNull HttpServer server;
+
     private @NotNull WorkService work;
 
     @TempDir

@@ -122,7 +122,7 @@ public final class StateSnapshot {
     }
 
     /**
-     * Reads the local section of a capture whose constant arrays a table keeps into a game.
+     * Reads the local section of a snapshot into a game, with the table of the constant arrays its values name.
      *
      * @param game      the game
      * @param values    the array that holds the values of the local section
@@ -142,7 +142,7 @@ public final class StateSnapshot {
     }
 
     /**
-     * Creates a reader of values for a game, with its content and players.
+     * Creates a {@link StateSnapshotReader} instance for a game, with its content and players.
      *
      * @param game      the game the values are read into
      * @param values    the array that holds the values
@@ -151,7 +151,8 @@ public final class StateSnapshot {
      * @param constants the table of the constant arrays the values name, or {@code null} if the values hold their bytes
      * @return the created {@link StateSnapshotReader} instance
      */
-    static @NotNull StateSnapshotReader createReader(@NotNull SnapshotSubject game, byte @NotNull [] values, int offset, int length,
+    static @NotNull StateSnapshotReader createReader(@NotNull SnapshotSubject game,
+                                                     byte @NotNull [] values, int offset, int length,
                                                      @Nullable SnapshotConstants constants) {
         List<Player> players = new ArrayList<>(game.getPlayerCount());
 

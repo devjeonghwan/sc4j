@@ -14,6 +14,7 @@ import java.util.concurrent.Executor;
  */
 final class TaskFuture<T> extends CompletableFuture<T> {
     private final @NotNull WorkLane lane;
+
     private volatile @Nullable ScopeTask task;
 
     /**
@@ -23,6 +24,7 @@ final class TaskFuture<T> extends CompletableFuture<T> {
      */
     TaskFuture(@NotNull WorkLane lane) {
         this.lane = lane;
+
         this.task = null;
     }
 
@@ -73,10 +75,10 @@ final class TaskFuture<T> extends CompletableFuture<T> {
     }
 
     /**
-     * Creates a dependent stage that runs its asynchronous steps on the lane of the future.
+     * Creates a {@link TaskFuture} instance of a dependent stage that runs its asynchronous steps on the lane of the future.
      *
      * @param <U> the type of the stage's result
-     * @return the created stage
+     * @return the created {@link TaskFuture} instance
      */
     @Override
     public <U> @NotNull CompletableFuture<U> newIncompleteFuture() {

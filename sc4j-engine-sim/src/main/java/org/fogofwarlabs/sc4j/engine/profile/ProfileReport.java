@@ -63,7 +63,8 @@ public final class ProfileReport {
         }
 
         private TimeCell(@NotNull SectionStatistics statistics) {
-            this(statistics.getName(), formatMilliseconds(statistics.getAverageNanoseconds()),
+            this(statistics.getName(),
+                 formatMilliseconds(statistics.getAverageNanoseconds()),
                  formatMilliseconds(statistics.getPercentileNanoseconds(REPORTED_PERCENTILE)),
                  formatMilliseconds(statistics.getMaximumNanoseconds()));
         }
@@ -142,7 +143,8 @@ public final class ProfileReport {
     /**
      * Finds the section of the whole frame that holds a section.
      *
-     * @return the section itself for a section of the whole frame, {@code null} for none
+     * @param section the section, or {@code null} for none
+     * @return the section of the whole frame, the section itself for a section of the whole frame, {@code null} for none
      */
     private static @Nullable ProfileSection findRoot(@Nullable ProfileSection section) {
         ProfileSection root = section;
@@ -242,7 +244,8 @@ public final class ProfileReport {
      * Adds lines under a label: the first text after the label, each further text and each part of a text longer than the line width
      * ({@link #wrapText}) in a line of its own under the first.
      */
-    private static void addLabeledLines(@NotNull List<@NotNull String> lines, @NotNull String label, int labelWidth,
+    private static void addLabeledLines(@NotNull List<@NotNull String> lines,
+                                        @NotNull String label, int labelWidth,
                                         @NotNull List<@NotNull String> texts) {
         String prefix = INDENT + label + " ".repeat(labelWidth - label.length()) + LABEL_GAP;
         String continuation = " ".repeat(prefix.length());
@@ -370,7 +373,7 @@ public final class ProfileReport {
     }
 
     /**
-     * @return {@code true} for the report of a whole session, {@code false} for one report interval
+     * @return {@code true} if the report covers a whole session, {@code false} otherwise
      */
     public boolean isSession() {
         return this.session;
@@ -625,8 +628,8 @@ public final class ProfileReport {
                         ? "budget " + formatMilliseconds(this.budgetNanoseconds) + " ms, " + this.framesOverBudget + " over"
                         : "no budget";
 
-        return String.format(Locale.ROOT, "%s%s %.1f s, %d frames, %s", this.loopName, this.session ? " session" : "", this.getSeconds(),
-                             this.frames, budget);
+        return String.format(Locale.ROOT, "%s%s %.1f s, %d frames, %s",
+                             this.loopName, this.session ? " session" : "", this.getSeconds(), this.frames, budget);
     }
 
     private @NotNull String formatCounters() {
@@ -652,7 +655,7 @@ public final class ProfileReport {
         for (int index = 0; index < Math.min(entries.size(), WORST_FRAME_SECTIONS); index++) {
             Map.Entry<ProfileSection, Long> entry = entries.get(index);
 
-            line.append(index == 0 ? ": " : ", ").append(entry.getKey().getName()).append(' ').append(formatMilliseconds(entry.getValue()));
+            line.append(index == 0 ? ": " : ITEM_SEPARATOR).append(entry.getKey().getName()).append(' ').append(formatMilliseconds(entry.getValue()));
         }
 
         return line.toString();

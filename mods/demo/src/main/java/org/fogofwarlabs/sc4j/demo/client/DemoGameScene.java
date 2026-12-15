@@ -320,8 +320,9 @@ public final class DemoGameScene implements ClientScene {
      * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
-     * Creates the game and its local session with the recording of the demo's replay format (a network game brings its own), and the screen with
-     * its command card and commands, and plays the game music.
+     * Creates the game and its local session with the recording of the demo's replay format and a pacer at the speed of the options (a network
+     * game brings its own), and the screen with its command card and commands, starts measuring the game in the client's profile and plays the
+     * game music; the local session of an earlier open is closed.
      *
      * @param context the client's shared services
      * @throws IOException if the map's tileset cannot be read
@@ -402,9 +403,9 @@ public final class DemoGameScene implements ClientScene {
             waitingDialog.setPeerNames(peer -> findMemberName(members, peer));
         }
 
-        String durations = SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS;
-
         startedPacer.setSpeedSteps(SPEEDS);
+
+        String durations = SetTickRateCommandType.MINIMUM_MILLISECONDS + " to " + SetTickRateCommandType.MAXIMUM_MILLISECONDS;
 
         new SessionCommands(startedPacer, this.network == null ? startedPacer::setPaused : null, this::leave).register(startedScreen.getCommands());
         new ProfileCommands(context.getProfile()).register(startedScreen.getCommands());
@@ -544,11 +545,11 @@ public final class DemoGameScene implements ClientScene {
     public void draw(@NotNull Canvas surface) throws IOException {
         Game current = this.requireGame();
         String time = GameTimeUtils.format(current.getClock().getGameTime(), current.getDefinition().getTickRate());
-        SimulationPacer ticks = this.requirePacer();
-        int speed = ticks.getSpeed();
+        SimulationPacer runningPacer = this.requirePacer();
+        int speed = runningPacer.getSpeed();
         DemoLobby<?> networkRoom = this.room;
         String waiting = networkRoom != null && !networkRoom.isEveryoneReady() ? "  " + WAITING_FOR_PLAYERS : "";
-        String status = time + (speed > SimulationPacer.NORMAL_SPEED ? "  x" + speed : "") + (ticks.isPaused() ? "  Paused" : "") + waiting;
+        String status = time + (speed > SimulationPacer.NORMAL_SPEED ? "  x" + speed : "") + (runningPacer.isPaused() ? "  Paused" : "") + waiting;
 
         this.requireScreen().draw(surface, status);
     }
@@ -763,8 +764,8 @@ public final class DemoGameScene implements ClientScene {
         return current;
     }
 
-    private @NotNull SimulationPacer requirePacer() {
-        SimulationPacer current = this.pacer;
+    private @NotNull GameSession requireSession() {
+        GameSession current = this.session;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The game scene is not open.");
@@ -773,8 +774,8 @@ public final class DemoGameScene implements ClientScene {
         return current;
     }
 
-    private @NotNull GameSession requireSession() {
-        GameSession current = this.session;
+    private @NotNull SimulationPacer requirePacer() {
+        SimulationPacer current = this.pacer;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The game scene is not open.");
@@ -815,14 +816,16 @@ public final class DemoGameScene implements ClientScene {
         if (networkRoom != null) {
             networkRoom.getNetworkGame().finish();
             networkRoom.close();
-        } else if (current != null) {
-            current.close();
         }
 
         if (shown != null) {
             IgnoreException.execute(
                     shown::close
             );
+        }
+
+        if (networkRoom == null && current != null) {
+            current.close();
         }
     }
 }

@@ -190,7 +190,8 @@ final class OverlayNetworkGameTest {
         private boolean closed;
 
         private Machine(@NotNull GameStartSource<LinkParticipant> source) {
-            this.game   = new NetworkGame<>(WorkService.createDirect().getRoot(), source, OverlayNetworkGameTest.this.clock, new NoGames(), new NoGameFactory());
+            this.game   = new NetworkGame<>(WorkService.createDirect().getRoot(), source, OverlayNetworkGameTest.this.clock, new NoGames(),
+                                            new NoGameFactory());
             this.action = this.game::poll;
 
             this.closed = false;

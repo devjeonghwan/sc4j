@@ -234,7 +234,6 @@ public final class TranslationService implements Translator, AutoCloseable {
 
     private final @NotNull PriorityBlockingQueue<@NotNull Task> queue;
     private final @NotNull AtomicLong sequence;
-    private final @NotNull ServiceThread worker;
 
     private volatile boolean closed;
 
@@ -248,6 +247,8 @@ public final class TranslationService implements Translator, AutoCloseable {
     private long modelFailedNanos;
     private long identifierFailedNanos;
     private long lastRequestNanos;
+
+    private final @NotNull ServiceThread worker;
 
     /**
      * Creates a {@link TranslationService} instance for a preset installed in the translation files of an install, with a disk cache there

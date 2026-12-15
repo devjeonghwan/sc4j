@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.profile;
 import org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost;
 import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,9 +47,9 @@ public final class TimelineProfileSource implements ProfileSource {
 
     private static final long NANOSECONDS_PER_MICROSECOND = 1000L;
 
-    private static void appendCost(@NotNull StringBuilder text, @NotNull String name, long averageNanos, long count) {
-        if (averageNanos != TimelineCosts.UNKNOWN && count > 0) {
-            text.append(", ").append(name).append(' ').append(averageNanos / NANOSECONDS_PER_MICROSECOND).append(" us x ").append(count);
+    private static void appendCost(@NotNull StringBuilder text, @NotNull String name, long averageNanoseconds, long count) {
+        if (averageNanoseconds != TimelineCosts.UNKNOWN && count > 0) {
+            text.append(", ").append(name).append(' ').append(averageNanoseconds / NANOSECONDS_PER_MICROSECOND).append(" us x ").append(count);
         }
     }
 
@@ -63,9 +62,9 @@ public final class TimelineProfileSource implements ProfileSource {
     private final @NotNull ProfileCounter rollbacks;
     private final @NotNull ProfileCounter ticksAgain;
 
-    private long captureNanos;
-    private long restoreNanos;
-    private long againNanos;
+    private long captureNanoseconds;
+    private long restoreNanoseconds;
+    private long againNanoseconds;
     private long restoreCount;
     private long againCount;
 
@@ -89,11 +88,11 @@ public final class TimelineProfileSource implements ProfileSource {
         this.rollbacks  = profile.addCounter(ROLLBACKS_COUNTER);
         this.ticksAgain = profile.addCounter(AGAIN_COUNTER);
 
-        this.captureNanos = costs.getCaptureTotalNanos();
-        this.restoreNanos = costs.getRestoreTotalNanos();
-        this.againNanos   = costs.getAgainTotalNanos();
-        this.restoreCount = costs.getRestoreCount();
-        this.againCount   = costs.getAgainCount();
+        this.captureNanoseconds = costs.getCaptureTotalNanos();
+        this.restoreNanoseconds = costs.getRestoreTotalNanos();
+        this.againNanoseconds   = costs.getAgainTotalNanos();
+        this.restoreCount       = costs.getRestoreCount();
+        this.againCount         = costs.getAgainCount();
     }
 
     /**
@@ -112,34 +111,33 @@ public final class TimelineProfileSource implements ProfileSource {
      */
     @Override
     public void sample(@NotNull Profile profile) {
-        long capturedNanos = this.costs.getCaptureTotalNanos();
-        long restoredNanos = this.costs.getRestoreTotalNanos();
-        long ranAgainNanos = this.costs.getAgainTotalNanos();
+        long capturedNanoseconds = this.costs.getCaptureTotalNanos();
+        long restoredNanoseconds = this.costs.getRestoreTotalNanos();
+        long ranAgainNanoseconds = this.costs.getAgainTotalNanos();
         long restoredCount = this.costs.getRestoreCount();
         long ranAgainCount = this.costs.getAgainCount();
 
-        this.capture.add(capturedNanos - this.captureNanos);
-        this.restore.add(restoredNanos - this.restoreNanos);
-        this.again.add(ranAgainNanos - this.againNanos);
+        this.capture.add(capturedNanoseconds - this.captureNanoseconds);
+        this.restore.add(restoredNanoseconds - this.restoreNanoseconds);
+        this.again.add(ranAgainNanoseconds - this.againNanoseconds);
         this.rollbacks.add(restoredCount - this.restoreCount);
         this.ticksAgain.add(ranAgainCount - this.againCount);
 
-        this.captureNanos = capturedNanos;
-        this.restoreNanos = restoredNanos;
-        this.againNanos   = ranAgainNanos;
-        this.restoreCount = restoredCount;
-        this.againCount   = ranAgainCount;
+        this.captureNanoseconds = capturedNanoseconds;
+        this.restoreNanoseconds = restoredNanoseconds;
+        this.againNanoseconds   = ranAgainNanoseconds;
+        this.restoreCount       = restoredCount;
+        this.againCount         = ranAgainCount;
     }
 
     /**
-     * Describes the timeline's snapshot interval, average capture, restore and simulation times with their counts and the parts whose captures
-     * take longest; costs never measured are left out.
+     * Describes the source's state for the report of a whole session: the timeline's snapshot interval, the average capture, restore and
+     * simulation times with their counts and the parts whose captures take longest; costs never measured are left out.
      *
      * @return the description
      */
     @Override
-    public @Nullable String describeSession() {
-        List<String> parts = new ArrayList<>();
+    public @NotNull String describeSession() {
         StringBuilder text = new StringBuilder("snapshot every " + this.costs.getSnapshotInterval() + " ticks");
 
         appendCost(text, "capture", this.costs.getCaptureNanos(), this.costs.getCaptureCount());
@@ -147,6 +145,7 @@ public final class TimelineProfileSource implements ProfileSource {
         appendCost(text, "simulation", this.costs.getSimulationNanos(), this.costs.getSimulationCount());
 
         List<SnapshotPartCost> sorted = new ArrayList<>(this.costs.getPartCosts());
+        List<String> parts = new ArrayList<>();
 
         sorted.sort(Comparator.comparingLong(SnapshotPartCost::getCaptureNanos).reversed());
 

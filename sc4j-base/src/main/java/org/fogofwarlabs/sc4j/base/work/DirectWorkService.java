@@ -37,6 +37,7 @@ public final class DirectWorkService extends WorkService {
     private final @NotNull Object lock;
     private final @NotNull List<@NotNull DueWork> due;
     private final @NotNull List<@NotNull ServiceThread> loops;
+
     private long clockNanos;
     private long sequence;
 
@@ -46,9 +47,10 @@ public final class DirectWorkService extends WorkService {
     DirectWorkService() {
         super(WorkSettings.builder().setBackgroundThreads(1).setComputeThreads(1).build());
 
-        this.lock       = new Object();
-        this.due        = new ArrayList<>();
-        this.loops      = new ArrayList<>();
+        this.lock  = new Object();
+        this.due   = new ArrayList<>();
+        this.loops = new ArrayList<>();
+
         this.clockNanos = 0L;
         this.sequence   = 0L;
     }
@@ -124,11 +126,24 @@ public final class DirectWorkService extends WorkService {
     }
 
 
+    /**
+     * Runs a task on a pool. The direct service runs it on the calling thread.
+     *
+     * @param kind  the pool
+     * @param label the label of the task, the name of its thread on the blocking pool
+     * @param task  the task
+     */
     @Override
     void dispatch(@NotNull LaneKind kind, @NotNull String label, @NotNull Runnable task) {
         task.run();
     }
 
+    /**
+     * Hands a scheduled task to the timer. The direct service keeps it until {@link #advance} moves the clock past its due time.
+     *
+     * @param work  the scheduled task
+     * @param delay the time until the task runs
+     */
     @Override
     void schedule(@NotNull ScheduledWork work, @NotNull Duration delay) {
         synchronized (this.lock) {
@@ -136,21 +151,37 @@ public final class DirectWorkService extends WorkService {
         }
     }
 
+    /**
+     * @return the number of threads that run the slices of a compute call, the caller included
+     */
     @Override
     int getComputeParallelism() {
         return 1;
     }
 
+    /**
+     * Runs a helper of a compute call on the compute pool. The direct service runs it on the calling thread.
+     *
+     * @param helper the helper
+     */
     @Override
     void executeCompute(@NotNull Runnable helper) {
         helper.run();
     }
 
+    /**
+     * @return {@code true} if the calling thread is a thread of the compute pool, {@code false} otherwise
+     */
     @Override
     boolean isComputeThread() {
         return false;
     }
 
+    /**
+     * Starts a loop: on its own thread, or for the direct service on the test's steps.
+     *
+     * @param loop the loop
+     */
     @Override
     void startLoop(@NotNull ServiceThread loop) {
         synchronized (this.lock) {
@@ -158,11 +189,17 @@ public final class DirectWorkService extends WorkService {
         }
     }
 
+    /**
+     * @return {@code true} if loops run on threads of their own, {@code false} if they run only on the test's steps
+     */
     @Override
     boolean hasLoopThreads() {
         return false;
     }
 
+    /**
+     * Shuts the pools down after the root scope closed. The direct service drops its scheduled tasks and loops.
+     */
     @Override
     void closePools() {
         synchronized (this.lock) {

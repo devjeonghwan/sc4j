@@ -16,11 +16,12 @@ import java.util.List;
 final class ProfileCommandsTest {
     private static final int PAGE_LINES = 40;
     private static final long FRAME_NANOSECONDS = 4_000_000L;
+    private static final @NotNull Duration REPORT_INTERVAL = Duration.ofSeconds(10);
 
     @Test
     void perf_shows_the_last_report_once_a_session_made_one() {
         long[] now = {0L};
-        Profile profile = new Profile("client", Duration.ofSeconds(10), () -> now[0]);
+        Profile profile = new Profile("client", REPORT_INTERVAL, () -> now[0]);
         ProfileSection draw = profile.addSection("draw");
         ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
 
@@ -45,11 +46,11 @@ final class ProfileCommandsTest {
     void the_help_of_perf_explains_the_report_lines() {
         ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
 
-        new ProfileCommands(new Profile("client", Duration.ofSeconds(10))).register(registry);
+        new ProfileCommands(new Profile("client", REPORT_INTERVAL)).register(registry);
 
         String help = String.join(" ", registry.runPaged("/help perf"));
 
-        Assertions.assertTrue(help.contains("one every 10 seconds"), help);
+        Assertions.assertTrue(help.contains("one every " + REPORT_INTERVAL.toSeconds() + " seconds"), help);
         Assertions.assertTrue(help.contains("Report lines:"), help);
         Assertions.assertTrue(help.contains("/perf"), help);
     }

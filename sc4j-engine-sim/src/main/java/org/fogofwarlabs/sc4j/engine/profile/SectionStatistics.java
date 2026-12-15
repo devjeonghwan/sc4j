@@ -109,7 +109,7 @@ public final class SectionStatistics {
     }
 
     /**
-     * @return the name of the section with its average, 95th percentile and largest time per frame in milliseconds
+     * @return the name with the average, {@value ProfileReport#REPORTED_PERCENTILE}th percentile and largest time per frame in milliseconds
      */
     @Override
     public @NotNull String toString() {

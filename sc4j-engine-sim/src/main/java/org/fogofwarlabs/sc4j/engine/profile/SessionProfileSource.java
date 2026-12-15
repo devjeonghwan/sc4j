@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.profile;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatistics;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -46,12 +45,12 @@ public final class SessionProfileSource implements ProfileSource {
 
 
     /**
-     * Describes the session's statistics so far.
+     * Describes the source's state for a report of the report interval: the session's statistics so far.
      *
      * @return the description, such as {@code "tick 1200, confirmed 1196, rollback 2, 3 rollbacks (14 ticks again), 1 mispredictions, 0 held"}
      */
     @Override
-    public @Nullable String describe() {
+    public @NotNull String describe() {
         SessionStatistics statistics = this.status.getStatistics();
 
         return "tick " + statistics.getTick() + ", confirmed " + statistics.getConfirmedTick() + ", " +

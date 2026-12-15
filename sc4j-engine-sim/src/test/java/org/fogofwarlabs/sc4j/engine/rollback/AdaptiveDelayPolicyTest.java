@@ -516,7 +516,7 @@ final class AdaptiveDelayPolicyTest {
     }
 
     @Test
-    void the_interval_of_the_chooser_keeps_or_returns_to_rollback_mode_where_the_previous_interval_does_not_fit() {
+    void the_chosen_interval_keeps_or_returns_to_rollback_mode_where_the_previous_interval_does_not_fit() {
         AdaptiveDelayPolicy policy = new AdaptiveDelayPolicy();
         AdaptiveSnapshotInterval chooser = new AdaptiveSnapshotInterval();
         SessionRules rules = createRollbackRules();

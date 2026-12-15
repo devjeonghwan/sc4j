@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests that a {@link SimulationPacer} runs the ticks due at its tick rate, speed and owed time policy.
+ * Tests that a {@link SimulationPacer} runs the ticks due at its tick rate, speed, owed time policy and untimed ticks.
  */
 final class SimulationPacerTest {
     private static final int NOMINAL_MILLISECONDS = 50;
@@ -33,6 +33,42 @@ final class SimulationPacerTest {
     private static final int THIRTY_TICKS_PER_SECOND = 30;
     private static final long SECOND_MILLISECONDS = 1000L;
     private static final int SECOND_COUNT = 3;
+
+    /**
+     * Says that the next tick is untimed while the test switches it on.
+     */
+    private static final class SwitchedUntimedTicks implements UntimedTicks {
+        private final int ticksPerUpdate;
+
+        private boolean untimed;
+
+        /**
+         * Creates a {@link SwitchedUntimedTicks} instance with timed ticks.
+         *
+         * @param ticksPerUpdate the most untimed ticks one update runs
+         */
+        private SwitchedUntimedTicks(int ticksPerUpdate) {
+            this.ticksPerUpdate = ticksPerUpdate;
+
+            this.untimed = false;
+        }
+
+        /**
+         * @return {@code true} if the game's next tick takes no time, {@code false} if it takes the time of the pacer's tick rate
+         */
+        @Override
+        public boolean isNextTickUntimed() {
+            return this.untimed;
+        }
+
+        /**
+         * @return the most untimed ticks one update runs at normal speed, at least {@code 1}; at a higher speed the most is that many times the speed
+         */
+        @Override
+        public int getTicksPerUpdate() {
+            return this.ticksPerUpdate;
+        }
+    }
 
     @Test
     void a_tick_at_sixty_ticks_per_second_uses_its_share_of_the_period_in_microseconds() {
@@ -278,41 +314,5 @@ final class SimulationPacerTest {
         Assertions.assertEquals(0, pacer.getOwedMicroseconds());
         Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS - 1, () -> true));
         Assertions.assertThrows(IllegalArgumentException.class, () -> pacer.setMaximumTicksPerUpdate(0));
-    }
-
-    /**
-     * Says that the next tick is untimed while the test switches it on.
-     */
-    private static final class SwitchedUntimedTicks implements UntimedTicks {
-        private final int ticksPerUpdate;
-
-        private boolean untimed;
-
-        /**
-         * Creates a {@link SwitchedUntimedTicks} instance with timed ticks.
-         *
-         * @param ticksPerUpdate the most untimed ticks one update runs
-         */
-        private SwitchedUntimedTicks(int ticksPerUpdate) {
-            this.ticksPerUpdate = ticksPerUpdate;
-
-            this.untimed = false;
-        }
-
-        /**
-         * @return {@code true} if the game's next tick takes no time, {@code false} if it takes the time of the pacer's tick rate
-         */
-        @Override
-        public boolean isNextTickUntimed() {
-            return this.untimed;
-        }
-
-        /**
-         * @return the most untimed ticks one update runs at normal speed, at least {@code 1}; at a higher speed the most is that many times the speed
-         */
-        @Override
-        public int getTicksPerUpdate() {
-            return this.ticksPerUpdate;
-        }
     }
 }

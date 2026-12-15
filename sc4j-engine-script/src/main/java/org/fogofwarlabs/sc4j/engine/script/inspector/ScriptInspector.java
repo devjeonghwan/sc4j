@@ -43,7 +43,6 @@ public final class ScriptInspector {
     static final @NotNull String FRONTEND_URL = "devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws=";
 
     private static final @NotNull Logger LOGGER = Logger.of(ScriptInspector.class);
-    private static final @NotNull String WORK_SCOPE_NAME = "devtools";
 
     private static final @NotNull String ERROR_CLASS = "Error";
     private static final @NotNull Pattern ERROR_NAME = Pattern.compile("[A-Za-z_$][\\w$]*");
@@ -72,7 +71,6 @@ public final class ScriptInspector {
     private final @NotNull InspectorDebugger debugger;
 
     private volatile @Nullable InspectorServer server;
-    private @Nullable WorkScope serverWork;
     private volatile @Nullable InspectedTarget inspected;
 
     private int nextContextId;
@@ -94,9 +92,8 @@ public final class ScriptInspector {
         this.logObjects = new InspectorObjects();
         this.debugger   = new InspectorDebugger(this);
 
-        this.server     = null;
-        this.serverWork = null;
-        this.inspected  = null;
+        this.server    = null;
+        this.inspected = null;
 
         this.nextContextId = 1;
     }
@@ -207,19 +204,9 @@ public final class ScriptInspector {
                 return current.getPort();
             }
 
-            WorkScope opened = this.work.openChild(WORK_SCOPE_NAME);
-            InspectorServer started;
+            InspectorServer started = InspectorServer.start(this, port, UUID.randomUUID().toString(), this.work);
 
-            try {
-                started = InspectorServer.start(this, port, UUID.randomUUID().toString(), opened.getBlocking());
-            } catch (IOException | RuntimeException exception) {
-                opened.close();
-
-                throw exception;
-            }
-
-            this.server     = started;
-            this.serverWork = opened;
+            this.server = started;
 
             LOGGER.info("DEVTOOLS CONSOLE: {0}", this.getFrontendUrl());
 
@@ -228,25 +215,23 @@ public final class ScriptInspector {
     }
 
     /**
-     * Stops the server and closes its sessions and the server's work scope; the inspector leaves the attached target, whose pause resumes.
+     * Stops the server: stops listening, closes its sessions, leaves the attached target, whose pause resumes, then closes the server's work
+     * scope.
      */
     public void stop() {
-        WorkScope stopped;
+        InspectorServer stopped;
 
         synchronized (this.lock) {
-            InspectorServer current = this.server;
+            stopped = this.server;
 
-            if (current == null) {
+            if (stopped == null) {
                 return;
             }
 
-            stopped = this.serverWork;
+            this.server    = null;
+            this.inspected = null;
 
-            this.server     = null;
-            this.serverWork = null;
-            this.inspected  = null;
-
-            current.close();
+            stopped.stopListening();
 
             for (InspectorSession session : this.sessions) {
                 session.close();
@@ -257,10 +242,7 @@ public final class ScriptInspector {
         }
 
         this.debugger.detach();
-
-        if (stopped != null) {
-            stopped.close();
-        }
+        stopped.close();
     }
 
     /**

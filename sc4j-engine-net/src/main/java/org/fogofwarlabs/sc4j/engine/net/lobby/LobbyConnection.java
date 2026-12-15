@@ -38,9 +38,19 @@ final class LobbyConnection<A> {
     }
 
     /**
-     * @return the round trip time the connection measured in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} before a measurement
+     * Returns the round trip time to the other end: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or the one
+     * the connection measured on a network that measures none.
+     *
+     * @param reachability the reachability of the connection's network
+     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} before a measurement
      */
-    long getRoundTripMillis() {
+    long getRoundTripMillis(@NotNull PeerReachability<A> reachability) {
+        long measured = reachability.getRoundTripMillis(this.stream.getRemote());
+
+        if (measured != PeerReachability.UNKNOWN_ROUND_TRIP) {
+            return measured;
+        }
+
         RoundTripEstimator roundTrip = this.stream.getRoundTrip();
 
         return roundTrip.isMeasured() ? roundTrip.getRoundTripMillis() : PeerReachability.UNKNOWN_ROUND_TRIP;

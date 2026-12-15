@@ -140,7 +140,7 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * @return the fixed ticks between two snapshots of this machine's tick-stamped games, or {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL} unless set
+     * @return the ticks between two snapshots of this machine's tick-stamped games, {@link RollbackSession#ADAPTIVE_SNAPSHOT_INTERVAL} unless set
      */
     public int getSnapshotInterval() {
         return this.snapshotInterval;

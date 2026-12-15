@@ -147,8 +147,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      * <p>
      * Reads the replay through the replay format that recognizes it, creates its player at the replay's start of a new game in a replay
-     * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music; the player and the
-     * session of an earlier open are closed.
+     * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music; the session and the
+     * player of an earlier open are closed.
      *
      * @param context the client's shared services
      * @throws IOException if the replay or its tileset cannot be read, no replay format plays it, the demo lacks its map or its start does not restore
@@ -172,19 +172,19 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
 
         playing.getPacer().setGameClock(created.getClock());
 
-        ReplayPlayer previous = this.player;
+        ReplayPlayer previousPlayer = this.player;
         GameSession previousSession = this.session;
 
         this.player  = playing;
         this.session = session;
         this.screen  = shown;
 
-        if (previous != null) {
-            previous.close();
-        }
-
         if (previousSession != null) {
             previousSession.close();
+        }
+
+        if (previousPlayer != null) {
+            previousPlayer.close();
         }
 
         this.players.clear();
@@ -359,8 +359,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
      * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
      * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      * <p>
-     * Releases the screen's pictures and closes the replay's player ({@link ReplayPlayer#close()}) and its session
-     * ({@link GameSession#close()}).
+     * Releases the screen's pictures and closes the replay's session ({@link GameSession#close()}) and its player
+     * ({@link ReplayPlayer#close()}).
      */
     @Override
     public void close() {
@@ -376,12 +376,12 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
             );
         }
 
-        if (playing != null) {
-            playing.close();
-        }
-
         if (current != null) {
             current.close();
+        }
+
+        if (playing != null) {
+            playing.close();
         }
     }
 }

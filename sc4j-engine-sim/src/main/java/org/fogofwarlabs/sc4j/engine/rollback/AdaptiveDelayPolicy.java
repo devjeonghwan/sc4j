@@ -36,11 +36,11 @@ import java.util.concurrent.TimeUnit;
  * The work of one rollback is a restore and the re-simulation of the predicted ticks plus half the snapshot interval less one tick, the expected
  * ticks between the snapshot a rollback restores and its dirty tick, each re-simulated tick with its share of a capture. The rollback frame counts
  * the whole interval less one tick, the most such ticks. A tick's share of a capture is the capture time divided by the snapshot interval. The
- * captures per tick are the captures before new ticks ({@link TimelineCosts#getNewTickCaptureCount()}) and the rollbacks per tick the restores
- * of the timeline ({@link TimelineCosts#getRestoreCount()}), each per tick since the previous choice in rollback mode; in delay mode, which
- * captures and restores nothing, the rates of the last such span stay. The captures per tick count only for the snapshot interval they were
- * measured with, only from a span of at least that interval in ticks with the interval unchanged, and only up to the predicted ticks of that
- * span; otherwise a tick's share of a capture replaces them. The restore time is the measured average ({@link TimelineCosts#getRestoreNanos()}) once the warm-up restores were
+ * captures per tick are the captures before new ticks ({@link TimelineCosts#getNewTickCaptureCount()}) and the rollbacks per tick the restores of the
+ * timeline ({@link TimelineCosts#getRestoreCount()}), each per tick since the previous choice in rollback mode; in delay mode, which captures and
+ * restores nothing, the rates of the last such span stay. The captures per tick count only for the snapshot interval they were measured with, only
+ * from a span of at least that interval in ticks with the interval unchanged, and only up to the predicted ticks of that span; otherwise a tick's
+ * share of a capture replaces them. The restore time is the measured average ({@link TimelineCosts#getRestoreNanos()}) once the warm-up restores were
  * measured since the game started, before that the estimate from the captures ({@link TimelineCosts#estimateRestoreNanos()}).
  * <p>
  * After {@link #setDelayEvaluations delay evaluations} in a row with the work over the budget or the frame over the limit, the policy is over
@@ -138,6 +138,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     private int spanPredictedTicks;
     private long spanCaptureCount;
     private long spanRestoreCount;
+
     private long rateRestores;
     private long rateTicks;
     private long rateCaptures;
@@ -175,6 +176,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         this.spanPredictedTicks = 0;
         this.spanCaptureCount   = 0L;
         this.spanRestoreCount   = 0L;
+
         this.rateRestores       = 0L;
         this.rateTicks          = 0L;
         this.rateCaptures       = 0L;
@@ -383,7 +385,7 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
     }
 
     /**
-     * @return {@code true} if the rollback work or frame stayed over its limit for the delay evaluations and has not recovered since, so the policy chooses delay mode, {@code false} otherwise
+     * @return {@code true} if the rollback work or frame stayed over its limit for the delay evaluations in a row and has not recovered since, so the policy keeps delay mode, {@code false} otherwise
      */
     public boolean isOverBudget() {
         return this.overBudget;
@@ -521,11 +523,11 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
         this.changeSimulationCount = simulationCount;
 
         if (this.overBudget) {
-            LOGGER.info("ROLLBACK: over budget at tick {0}, delay mode: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work, budget,
-                        frame, frameLimit);
+            LOGGER.info("ROLLBACK: over budget at tick {0}, delay mode: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.",
+                        tick, work, budget, frame, frameLimit);
         } else {
-            LOGGER.info("ROLLBACK: within budget at tick {0}, rollback mode: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.", tick, work,
-                        recovery, frame, frameLimit);
+            LOGGER.info("ROLLBACK: within budget at tick {0}, rollback mode: work {1} ns per tick of {2} ns, frame {3} ns of {4} ns.",
+                        tick, work, recovery, frame, frameLimit);
         }
     }
 

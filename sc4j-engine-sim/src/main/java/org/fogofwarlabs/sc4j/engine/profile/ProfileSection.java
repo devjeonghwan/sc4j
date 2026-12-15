@@ -46,6 +46,13 @@ public final class ProfileSection {
     }
 
     /**
+     * @return the moving average of the section's time per frame in nanoseconds, over all frames of the profile, also outside sessions
+     */
+    public long getRecentNanoseconds() {
+        return this.profile.getRecentNanoseconds(this);
+    }
+
+    /**
      * @return the profile the section belongs to
      */
     @NotNull Profile getProfile() {
@@ -57,13 +64,6 @@ public final class ProfileSection {
      */
     int getIndex() {
         return this.index;
-    }
-
-    /**
-     * @return the moving average of the section's time per frame in nanoseconds, over all frames of the profile, also outside sessions
-     */
-    public long getRecentNanoseconds() {
-        return this.profile.getRecentNanoseconds(this);
     }
 
 

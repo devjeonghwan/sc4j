@@ -107,6 +107,13 @@ public final class WorkScope implements AutoCloseable {
         return this.closed;
     }
 
+    /**
+     * @return the work service of the scope
+     */
+    @NotNull WorkService getService() {
+        return this.service;
+    }
+
 
     /**
      * Opens a child scope, which the close of this scope closes.
@@ -182,13 +189,6 @@ public final class WorkScope implements AutoCloseable {
         return executor;
     }
 
-
-    /**
-     * @return the work service of the scope
-     */
-    @NotNull WorkService getService() {
-        return this.service;
-    }
 
     /**
      * Throws unless the scope is open.
@@ -291,8 +291,7 @@ public final class WorkScope implements AutoCloseable {
     }
 
     /**
-     * Waits up to the stop timeout for the running tasks, dedicated threads and executor threads; the work of the calling thread is not waited
-     * for.
+     * Waits up to the stop timeout for the running tasks, dedicated threads and executor threads, except the work of the calling thread.
      *
      * @param openTasks     the tasks listed at the close
      * @param openThreads   the dedicated threads listed at the close
@@ -300,8 +299,10 @@ public final class WorkScope implements AutoCloseable {
      * @param deadline      the end of the wait, in {@link System#nanoTime()}
      * @return the names of the work that still runs after the wait
      */
-    private @NotNull List<@NotNull String> awaitWork(@NotNull List<@NotNull ScopeTask> openTasks, @NotNull List<@NotNull ServiceThread> openThreads,
-                                                      @NotNull List<@NotNull DedicatedExecutor> openExecutors, long deadline) {
+    private @NotNull List<@NotNull String> awaitWork(@NotNull List<@NotNull ScopeTask> openTasks,
+                                                     @NotNull List<@NotNull ServiceThread> openThreads,
+                                                     @NotNull List<@NotNull DedicatedExecutor> openExecutors,
+                                                     long deadline) {
         List<String> running = new ArrayList<>();
         boolean interrupted = false;
 
@@ -354,10 +355,6 @@ public final class WorkScope implements AutoCloseable {
     @Override
     public void close() {
         List<WorkScope> openChildren;
-        List<ScopeTask> openTasks;
-        List<ScheduledWork> openScheduled;
-        List<ServiceThread> openThreads;
-        List<DedicatedExecutor> openExecutors;
 
         synchronized (this.lock) {
             if (this.closed) {
@@ -372,6 +369,11 @@ public final class WorkScope implements AutoCloseable {
         for (WorkScope child : openChildren.reversed()) {
             child.close();
         }
+
+        List<ScopeTask> openTasks;
+        List<ScheduledWork> openScheduled;
+        List<ServiceThread> openThreads;
+        List<DedicatedExecutor> openExecutors;
 
         synchronized (this.lock) {
             openTasks     = new ArrayList<>(this.tasks);

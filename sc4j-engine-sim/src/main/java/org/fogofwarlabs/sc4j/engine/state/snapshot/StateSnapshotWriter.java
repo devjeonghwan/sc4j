@@ -178,6 +178,7 @@ public final class StateSnapshotWriter {
         return this.partOffsets[index];
     }
 
+
     /**
      * Writes an {@code int} value.
      *
@@ -212,9 +213,10 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Writes an {@code int} value whose value is set later ({@link #setReservedInt}), such as the count of values written after it.
+     * Writes an {@code int} value whose value is set later ({@link #setReservedInt}), such as the count of values written after it. The value
+     * is set within the part that reserved it, or outside every part until the next part starts.
      *
-     * @return the position of the value, which {@link #setReservedInt} takes within the part that reserved it, or outside every part until the next part starts
+     * @return the position of the value, for {@link #setReservedInt}
      */
     public int reserveInt() {
         int offset = this.reserve(Integer.BYTES);
@@ -453,7 +455,8 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Discards the values and the part table written so far and keeps the arrays, for the values of a whole capture or of its frame.
+     * Discards the values, the constant arrays, the part table and the reserved positions written so far and keeps the arrays, for the values
+     * of a whole capture or of its frame.
      *
      * @param types the content of the game the next values are written from
      */
@@ -464,8 +467,8 @@ public final class StateSnapshotWriter {
     }
 
     /**
-     * Discards the values written so far and keeps the array, for the values of one part ({@link StateSnapshotBuffer#capture}): a part the next
-     * values write is written in place.
+     * Discards the values, the constant arrays, the part table and the reserved positions written so far and keeps the arrays, for the values
+     * of one part ({@link StateSnapshotBuffer#capture}): a part the next values write is written in place.
      *
      * @param types the content of the game the next values are written from
      */

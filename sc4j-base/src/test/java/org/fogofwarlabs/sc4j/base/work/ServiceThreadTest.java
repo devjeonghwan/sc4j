@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -22,10 +21,9 @@ final class ServiceThreadTest {
     private static final @NotNull Duration WAIT = Duration.ofSeconds(10);
     private static final int STEPS = 5;
 
-    private @NotNull WorkService service;
+    private final @NotNull WorkService service;
 
-    @BeforeEach
-    void createService() {
+    ServiceThreadTest() {
         this.service = WorkService.create(WorkSettings.createDefault());
     }
 
@@ -92,20 +90,21 @@ final class ServiceThreadTest {
 
     @Test
     void step_loops_should_run_one_step_of_each_loop_of_the_direct_service() {
-        DirectWorkService direct = WorkService.createDirect();
-        AtomicInteger first = new AtomicInteger();
-        AtomicInteger second = new AtomicInteger();
-        ServiceThread firstLoop = direct.getRoot().startLoop(ThreadSpec.named("first"), PERIOD, first::incrementAndGet);
+        try (DirectWorkService direct = WorkService.createDirect()) {
+            AtomicInteger first = new AtomicInteger();
+            AtomicInteger second = new AtomicInteger();
+            ServiceThread firstLoop = direct.getRoot().startLoop(ThreadSpec.named("first"), PERIOD, first::incrementAndGet);
 
-        direct.getRoot().startLoop(ThreadSpec.named("second"), PERIOD, second::incrementAndGet);
+            direct.getRoot().startLoop(ThreadSpec.named("second"), PERIOD, second::incrementAndGet);
 
-        direct.stepLoops();
-        direct.stepLoops();
-        firstLoop.stop();
-        direct.stepLoops();
+            direct.stepLoops();
+            direct.stepLoops();
+            firstLoop.stop();
+            direct.stepLoops();
 
-        Assertions.assertEquals(2, first.get());
-        Assertions.assertEquals(3, second.get());
-        Assertions.assertFalse(firstLoop.isAlive());
+            Assertions.assertEquals(2, first.get());
+            Assertions.assertEquals(3, second.get());
+            Assertions.assertFalse(firstLoop.isAlive());
+        }
     }
 }

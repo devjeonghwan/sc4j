@@ -82,7 +82,8 @@ import java.util.Map;
  */
 public final class Game implements SnapshotSubject {
     /**
-     * The parts of the shared state hash breakdown before the pools, the terrain included ({@link #computeSharedStateHashBreakdown()}).
+     * The number of state hash parts before the pools, the terrain included: clock, random, content, relations, outcome and terrain
+     * ({@link #computeSharedStateHashBreakdown()}).
      */
     private static final int FIXED_HASH_PART_COUNT = 6;
 
@@ -216,6 +217,13 @@ public final class Game implements SnapshotSubject {
         private final @NotNull StateHashContributor contributor;
         private final @NotNull StateScope scope;
 
+        /**
+         * Creates a {@link HashedSystem} instance.
+         *
+         * @param name        the name of the system's state hash part
+         * @param contributor the system
+         * @param scope       the scope of the system's state hash part
+         */
         HashedSystem(@NotNull String name, @NotNull StateHashContributor contributor, @NotNull StateScope scope) {
             this.name        = name;
             this.contributor = contributor;
@@ -247,7 +255,7 @@ public final class Game implements SnapshotSubject {
             game.systems.attach(game);
             game.hooks.attach(game);
 
-            game.machineState = game.hasMachineScope() || game.content.hasMachineState() || HashedSystem.hasMachineState(game.hashedSystems);
+            game.machineState = game.hasMachinePoolState() || game.content.hasMachineState() || HashedSystem.hasMachineState(game.hashedSystems);
 
             game.runInitializers();
         } catch (RuntimeException | Error failure) {
@@ -353,7 +361,6 @@ public final class Game implements SnapshotSubject {
     private final @NotNull EntityAllocator<?> @NotNull [] allocators;
     private final boolean @NotNull [] claimed;
     private final @NotNull StateScope @NotNull [] poolScopes;
-    private final boolean @NotNull [] localPools;
     private boolean machineState;
 
     private final @NotNull SystemSet systems;
@@ -422,14 +429,12 @@ public final class Game implements SnapshotSubject {
         this.allocators = new EntityAllocator<?>[this.kinds.length];
         this.claimed    = new boolean[this.kinds.length];
         this.poolScopes = new StateScope[this.kinds.length];
-        this.localPools = new boolean[this.kinds.length];
 
         SystemContext layoutContext = this.systems.createContext(setup, this.map);
 
         for (int index = 0; index < this.kinds.length; index++) {
             this.allocators[index] = this.createAllocator(this.kinds[index], columns.getColumns(index), layoutContext);
             this.poolScopes[index] = definition.getPoolScope(this.kinds[index]);
-            this.localPools[index] = this.poolScopes[index] == StateScope.LOCAL;
         }
 
         this.machineState = false;
@@ -558,7 +563,7 @@ public final class Game implements SnapshotSubject {
      * Checks whether a pool has the {@link StateScope#MACHINE} scope or a shared pool holds machine state: a {@link StateScope#MACHINE} column
      * or an entity that holds it ({@link EntityPool#hasMachineState()}).
      */
-    private boolean hasMachineScope() {
+    private boolean hasMachinePoolState() {
         for (int kindIndex = 0; kindIndex < this.allocators.length; kindIndex++) {
             if (this.poolScopes[kindIndex] == StateScope.MACHINE) {
                 return true;
@@ -594,8 +599,8 @@ public final class Game implements SnapshotSubject {
 
                 if (targetScope.compareTo(scope) > 0) {
                     throw Exceptions.newIllegalArgumentException("The {0} column {1} of the {2} pool of {3} refers to the {4} pool of {5}.",
-                                                                 scope, table.getKey(index), poolScope, this.kinds[kindIndex], targetScope,
-                                                                 column.getTarget());
+                                                                 scope, table.getKey(index), poolScope, this.kinds[kindIndex],
+                                                                 targetScope, column.getTarget());
                 }
 
                 if (column instanceof EntityRefColumn<?> reference) {
@@ -1072,6 +1077,18 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column or an entity that holds machine state
+     * in a shared pool ({@link EntityPool#hasMachineState()}), a {@link StateScope#MACHINE} column of a content table
+     * ({@link GameContent#hasMachineState()}), a {@link StateScope#MACHINE} system or a shared system that holds machine state
+     * ({@link StateHashContributor#hasMachineState()}). The game checks once, after its systems and hooks are attached.
+     *
+     * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} otherwise
+     */
+    public boolean hasMachineState() {
+        return this.machineState;
+    }
+
+    /**
      * Computes the state hash of the state.
      * <p>
      * Mixes the parts in the order of the class description and allocates nothing.
@@ -1092,6 +1109,70 @@ public final class Game implements SnapshotSubject {
      */
     public long computeSharedStateHash() {
         return this.computeStateHash(StateScope.SHARED);
+    }
+
+    /**
+     * Computes a state hash in a pass of a scope: {@link StateScope#SHARED} for the shared state hash, {@link StateScope#MACHINE} for the full
+     * one. The pass mixes the pools and systems of the scope or an earlier one, each part as the pass holds it. The shared state hash, and the
+     * full one of a game without machine state, keeps the hash of each part alone, taken in the same pass, for the breakdown
+     * ({@link #computeSharedStateHashBreakdown(long)}).
+     */
+    private long computeStateHash(@NotNull StateScope scope) {
+        StateHash hash = this.stateHash.reset();
+        boolean kept = scope == StateScope.SHARED || !this.machineState;
+        int part = 0;
+
+        this.clock.contributeStateHash(hash, scope);
+        part = this.endHashPart(hash, kept, part);
+        this.random.contributeStateHash(hash, scope);
+        part = this.endHashPart(hash, kept, part);
+        this.content.contributeStateHash(hash, scope);
+        part = this.endHashPart(hash, kept, part);
+        this.relations.contributeStateHash(hash, scope);
+        part = this.endHashPart(hash, kept, part);
+        this.outcome.contributeStateHash(hash, scope);
+        part = this.endHashPart(hash, kept, part);
+
+        if (this.terrain != null) {
+            this.terrain.contributeStateHash(hash, scope);
+            part = this.endHashPart(hash, kept, part);
+        }
+
+        for (int index = 0; index < this.allocators.length; index++) {
+            if (this.poolScopes[index].compareTo(scope) <= 0) {
+                this.allocators[index].getPool().contributeStateHash(hash, scope);
+                part = this.endHashPart(hash, kept, part);
+            }
+        }
+
+        for (HashedSystem system : this.hashedSystems) {
+            if (system.scope.compareTo(scope) <= 0) {
+                system.contributor.contributeStateHash(hash, scope);
+                part = this.endHashPart(hash, kept, part);
+            }
+        }
+
+        if (kept) {
+            this.sharedHashPartsHash = hash.getValue();
+            this.sharedHashPartsKept = true;
+        }
+
+        return hash.getValue();
+    }
+
+    /**
+     * Ends one part of a state hash pass, keeping the hash of the part alone if the pass keeps its parts. Starts the hash of the next part.
+     *
+     * @return the index of the next part
+     */
+    private int endHashPart(@NotNull StateHash hash, boolean kept, int part) {
+        if (kept) {
+            this.sharedHashParts[part] = hash.getPartValue();
+        }
+
+        hash.startPart();
+
+        return part + 1;
     }
 
     /**
@@ -1245,8 +1326,8 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Counts the most content parts of a state hash breakdown without the parts of each player: each type and player table of the kinds, and
-     * each column of those tables.
+     * Counts the largest number of content parts of a state hash breakdown without the parts of each player: each type and player table of
+     * the kinds, and each column of those tables.
      */
     private int countContentHashParts(@NotNull List<@NotNull ContentKind<?>> kinds) {
         int count = 0;
@@ -1298,82 +1379,6 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column or an entity that holds machine state
-     * in a shared pool ({@link EntityPool#hasMachineState()}), a {@link StateScope#MACHINE} column of a content table
-     * ({@link GameContent#hasMachineState()}), a {@link StateScope#MACHINE} system or a shared system that holds machine state
-     * ({@link StateHashContributor#hasMachineState()}). The game checks once, after its systems and hooks are attached.
-     *
-     * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} otherwise
-     */
-    public boolean hasMachineState() {
-        return this.machineState;
-    }
-
-    /**
-     * Computes a state hash in a pass of a scope: {@link StateScope#SHARED} for the shared state hash, {@link StateScope#MACHINE} for the full
-     * one. The pass mixes the pools and systems of the scope or an earlier one, each part as the pass holds it. The shared state hash, and the
-     * full one of a game without machine state, keeps the hash of each part alone, taken in the same pass, for the breakdown
-     * ({@link #computeSharedStateHashBreakdown(long)}).
-     */
-    private long computeStateHash(@NotNull StateScope scope) {
-        StateHash hash = this.stateHash.reset();
-        boolean kept = scope == StateScope.SHARED || !this.machineState;
-        int part = 0;
-
-        this.clock.contributeStateHash(hash, scope);
-        part = this.endHashPart(hash, kept, part);
-        this.random.contributeStateHash(hash, scope);
-        part = this.endHashPart(hash, kept, part);
-        this.content.contributeStateHash(hash, scope);
-        part = this.endHashPart(hash, kept, part);
-        this.relations.contributeStateHash(hash, scope);
-        part = this.endHashPart(hash, kept, part);
-        this.outcome.contributeStateHash(hash, scope);
-        part = this.endHashPart(hash, kept, part);
-
-        if (this.terrain != null) {
-            this.terrain.contributeStateHash(hash, scope);
-            part = this.endHashPart(hash, kept, part);
-        }
-
-        for (int index = 0; index < this.allocators.length; index++) {
-            if (this.poolScopes[index].compareTo(scope) <= 0) {
-                this.allocators[index].getPool().contributeStateHash(hash, scope);
-                part = this.endHashPart(hash, kept, part);
-            }
-        }
-
-        for (HashedSystem system : this.hashedSystems) {
-            if (system.scope.compareTo(scope) <= 0) {
-                system.contributor.contributeStateHash(hash, scope);
-                part = this.endHashPart(hash, kept, part);
-            }
-        }
-
-        if (kept) {
-            this.sharedHashPartsHash = hash.getValue();
-            this.sharedHashPartsKept = true;
-        }
-
-        return hash.getValue();
-    }
-
-    /**
-     * Ends one part of a state hash pass, keeping the hash of the part alone if the pass keeps its parts. Starts the hash of the next part.
-     *
-     * @return the index of the next part
-     */
-    private int endHashPart(@NotNull StateHash hash, boolean kept, int part) {
-        if (kept) {
-            this.sharedHashParts[part] = hash.getPartValue();
-        }
-
-        hash.startPart();
-
-        return part + 1;
-    }
-
-    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the parts of the game in the order of the class description.
@@ -1398,7 +1403,7 @@ public final class Game implements SnapshotSubject {
         }
 
         for (int index = 0; index < this.allocators.length; index++) {
-            if (!this.localPools[index]) {
+            if (this.poolScopes[index] != StateScope.LOCAL) {
                 writer.writePart(this.allocators[index]);
             }
         }
@@ -1437,7 +1442,7 @@ public final class Game implements SnapshotSubject {
         }
 
         for (int index = 0; index < this.allocators.length; index++) {
-            if (!this.localPools[index]) {
+            if (this.poolScopes[index] != StateScope.LOCAL) {
                 reader.readPart(this.allocators[index]);
             }
         }

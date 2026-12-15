@@ -110,7 +110,7 @@ final class ProfileReportTest {
         /**
          * Keeps an INFO line.
          *
-         * @param level the level of the line
+         * @param level the message level
          * @param line  the formatted line without its terminator
          */
         @Override

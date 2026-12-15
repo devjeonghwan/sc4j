@@ -110,11 +110,7 @@ final class ThreadCreationTest {
 
                 index = stop;
             } else if (current == '"' || current == '\'') {
-                int end = index + 1;
-
-                while (end < source.length() && source.charAt(end) != current) {
-                    end += source.charAt(end) == '\\' ? 2 : 1;
-                }
+                int end = findLiteralEnd(source, index);
 
                 code.append(source, index, Math.min(end + 1, source.length()));
                 index = end + 1;
@@ -128,9 +124,13 @@ final class ThreadCreationTest {
     }
 
     /**
-     * Returns the index of the closing quote of the string or character literal that starts at an index, or the end of the code.
+     * Finds the closing quote of the string or character literal that starts at an index.
+     *
+     * @param code  the code
+     * @param index the index of the opening quote
+     * @return the index of the closing quote, or the length of the code for an unclosed literal
      */
-    private static int skipLiteral(@NotNull String code, int index) {
+    private static int findLiteralEnd(@NotNull String code, int index) {
         char quote = code.charAt(index);
         int end = index + 1;
 
@@ -157,7 +157,7 @@ final class ThreadCreationTest {
             char current = code.charAt(index);
 
             if (current == '"' || current == '\'') {
-                index = skipLiteral(code, index);
+                index = findLiteralEnd(code, index);
                 empty = false;
             } else if (current == '(' || current == '[' || current == '{') {
                 depth++;
@@ -179,8 +179,12 @@ final class ThreadCreationTest {
     }
 
     /**
-     * Returns the index of the semicolon that ends the statement going on at an index, or of the parenthesis, bracket or brace that closes
+     * Finds the end of the statement going on at an index: the semicolon that ends it, or the parenthesis, bracket or brace that closes
      * around it, skipping nested ones and literals.
+     *
+     * @param code the code without comments
+     * @param from the index in the statement
+     * @return the index of the end, or the length of the code for none
      */
     private static int findStatementEnd(@NotNull String code, int from) {
         int depth = 0;
@@ -189,7 +193,7 @@ final class ThreadCreationTest {
             char current = code.charAt(index);
 
             if (current == '"' || current == '\'') {
-                index = skipLiteral(code, index);
+                index = findLiteralEnd(code, index);
             } else if (current == '(' || current == '[' || current == '{') {
                 depth++;
             } else if (current == ')' || current == ']' || current == '}') {
@@ -222,6 +226,10 @@ final class ThreadCreationTest {
 
     /**
      * Adds the futures a pattern finds that are given fewer than two arguments, without an executor.
+     *
+     * @param found   the findings to add to
+     * @param code    the code without comments
+     * @param pattern the future pattern
      */
     private static void addAsyncFutures(@NotNull List<@NotNull String> found, @NotNull String code, @NotNull Pattern pattern) {
         Matcher matcher = pattern.matcher(code);

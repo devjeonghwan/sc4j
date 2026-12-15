@@ -161,6 +161,9 @@ public abstract class SessionScene implements ClientScene {
      * Measures a session in the client's profile: the pacer's ticks under the update section, the network session's state and a rollback
      * session's timeline costs ({@link SessionProfile}). Starts a session of the profile unless one runs, so a replaced screen goes on in the
      * same session.
+     *
+     * @param session the session
+     * @param pacer   the pacer of the session's ticks
      */
     private void startProfile(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
         SessionProfile measured = this.sessionProfile;

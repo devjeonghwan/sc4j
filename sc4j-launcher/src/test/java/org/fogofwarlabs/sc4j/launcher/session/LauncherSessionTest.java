@@ -327,9 +327,8 @@ final class LauncherSessionTest {
         Account account = LauncherSessionScenario.createAccount(directory, "Alone");
         // The account's install lists no node and has learned none.
         ClientSetup setup = ClientSetup.of(account, List.of(), null);
-        LauncherSession session = LauncherSession.start(account, ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0"),
-                                                                                                           this.service.getRoot()),
-                                                        RuntimeFirewall.UNCHECKED, Runnable::run);
+        ClientBeaconLink link = ClientBeaconLink.createWithoutPeer(setup, LauncherSession.createIdentity("1.0.0"), this.service.getRoot());
+        LauncherSession session = LauncherSession.start(account, link, RuntimeFirewall.UNCHECKED, Runnable::run);
 
         try {
             LauncherSessionScenario.await(() -> session.getSelf().getFailure() == SessionFailure.NO_NODES, "the session finds no node");

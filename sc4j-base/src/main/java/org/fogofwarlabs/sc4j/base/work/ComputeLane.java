@@ -143,7 +143,6 @@ public final class ComputeLane {
          *
          * @throws E if the lowest failed index threw a checked failure
          */
-        @SuppressWarnings("unchecked")
         private void rethrow() throws E {
             Throwable thrown;
 
@@ -155,15 +154,7 @@ public final class ComputeLane {
                 return;
             }
 
-            if (thrown instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-
-            if (thrown instanceof Error error) {
-                throw error;
-            }
-
-            throw (E) thrown;
+            throw WorkService.<E>rethrowUnchecked(thrown);
         }
     }
 
@@ -180,7 +171,7 @@ public final class ComputeLane {
     }
 
     /**
-     * @return the threads that run the indexes of a call, the caller included; {@code 1} for the direct service
+     * @return the number of threads that run the indexes of a call, the caller included; {@code 1} for the direct service
      */
     public int getParallelism() {
         return this.scope.getService().getComputeParallelism();

@@ -72,8 +72,8 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Reads the dedicated video memory of the current context's device: the dedicated memory of {@code GL_NVX_gpu_memory_info}, else the free
-     * texture memory of {@code GL_ATI_meminfo}.
+     * Reads the video memory the driver reports for the current context's device: the dedicated memory of {@code GL_NVX_gpu_memory_info}, else
+     * the free texture memory of {@code GL_ATI_meminfo}.
      *
      * @return the video memory in bytes, {@code 0} if neither extension reports it
      */

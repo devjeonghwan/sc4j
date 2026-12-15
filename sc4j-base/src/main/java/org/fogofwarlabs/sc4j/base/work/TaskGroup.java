@@ -10,7 +10,7 @@ import java.util.concurrent.*;
 
 /**
  * Forks tasks on a {@link WorkLane} that are waited for together ({@link #join}); its close cancels the forked tasks that have not ended,
- * with an interrupt on the blocking lane. A small structured fan-out, such as the searches of a port mapping.
+ * with an interrupt on the blocking lane.
  */
 public final class TaskGroup implements AutoCloseable {
     private final @NotNull WorkLane lane;

@@ -120,7 +120,8 @@ final class ProfileWindow {
      * @param counterCount the counters of the profile
      * @param overBudget   whether the frame's work took longer than the budget
      */
-    void addFrame(long @NotNull [] inclusive, long @NotNull [] self, int sectionCount, long total, long @NotNull [] counts, int counterCount,
+    void addFrame(long @NotNull [] inclusive, long @NotNull [] self, int sectionCount, long total,
+                  long @NotNull [] counts, int counterCount,
                   boolean overBudget) {
         for (int index = 0; index < sectionCount; index++) {
             this.addTime(index, inclusive[index], self[index]);
@@ -154,7 +155,7 @@ final class ProfileWindow {
     }
 
     /**
-     * Creates the report of the window.
+     * Creates a {@link ProfileReport} instance of the frames folded in.
      *
      * @param profile                       the profile whose sections and counters the window holds
      * @param session                       whether the window covers a whole session
@@ -165,8 +166,10 @@ final class ProfileWindow {
      * @param notes                         the descriptions of the profile's sources
      * @return the created {@link ProfileReport} instance
      */
-    @NotNull ProfileReport createReport(@NotNull Profile profile, boolean session, long now, long budgetNanoseconds,
-                                        long garbageCollections, long garbageCollectionMilliseconds, @NotNull List<@NotNull ProfileNote> notes) {
+    @NotNull ProfileReport createReport(@NotNull Profile profile, boolean session,
+                                        long now, long budgetNanoseconds,
+                                        long garbageCollections, long garbageCollectionMilliseconds,
+                                        @NotNull List<@NotNull ProfileNote> notes) {
         List<SectionStatistics> sections = new ArrayList<>();
         List<CounterStatistics> counters = new ArrayList<>();
         Map<ProfileSection, Long> worstSections = new LinkedHashMap<>();

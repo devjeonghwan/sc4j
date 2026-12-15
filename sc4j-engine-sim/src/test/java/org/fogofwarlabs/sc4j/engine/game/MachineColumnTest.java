@@ -22,9 +22,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the machine columns of a shared pool and of a content table and the scope check of the link columns: the shared state hash and its
- * breakdown leave a machine column out, the full state hash and the snapshot hold it, and a link column may not refer to a pool whose scope
- * comes later than the column's.
+ * Tests the machine columns of a shared pool and of a content table and the scope checks of the content properties and the link columns: the
+ * shared state hash and its breakdown leave a machine column out, the full state hash and the snapshot hold it, a content property is shared by
+ * default and refuses the local scope, and a link column may not refer to a pool whose scope comes later than the column's.
  */
 final class MachineColumnTest {
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
@@ -170,7 +170,7 @@ final class MachineColumnTest {
     }
 
     @Test
-    void a_content_property_should_be_shared_by_default_and_refuse_the_local_scope() {
+    void a_content_property_is_shared_by_default_and_refuses_the_local_scope() {
         Assertions.assertEquals(StateScope.SHARED, RANK.getScope());
         Assertions.assertEquals(StateScope.SHARED, new BooleanProperty("flag", false).getScope());
         Assertions.assertEquals(StateScope.MACHINE, LOOKUP.getScope());

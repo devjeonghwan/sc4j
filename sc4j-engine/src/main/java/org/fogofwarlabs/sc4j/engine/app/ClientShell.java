@@ -181,6 +181,7 @@ public final class ClientShell implements HostApplication {
         int limit = this.display.getAppliedFrameLimit();
 
         this.client.getProfile().setBudget(limit > 0 ? TimeUnit.SECONDS.toNanos(1) / limit : 0L);
+
         this.input.refreshSurfaceSize();
         this.updateDisplayScale();
 

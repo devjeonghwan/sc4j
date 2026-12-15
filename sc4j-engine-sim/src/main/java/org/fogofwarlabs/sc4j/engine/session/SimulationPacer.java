@@ -438,6 +438,8 @@ public final class SimulationPacer {
     /**
      * Ends an update at the profile if one measures the ticks.
      *
+     * @param ran    the ticks that ran
+     * @param behind whether the update ran its most ticks with a tick's time still owed
      * @return the ticks that ran
      */
     private int endUpdate(int ran, boolean behind) {

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 /**
@@ -295,6 +296,7 @@ public final class Profile {
         return this.recentNanoseconds[section.getIndex()];
     }
 
+
     /**
      * Finds a section by its name.
      *
@@ -310,7 +312,6 @@ public final class Profile {
 
         return null;
     }
-
 
     /**
      * Adds a section of the whole frame, or returns the one of the same name.
@@ -471,12 +472,12 @@ public final class Profile {
 
         ProfileSection idle = this.idleSection;
         long work = idle == null ? total : total - this.frameInclusive[idle.getIndex()];
-        long budget = this.budgetNanoseconds > 0 ? this.budgetNanoseconds : this.tickBudgetNanoseconds;
+        long budget = this.getEffectiveBudget();
         boolean overBudget = budget > 0 && work > budget;
+        int counterCount = this.counters.size();
 
-        this.window.addFrame(this.frameInclusive, this.frameSelf, this.sectionCount, total, this.frameCounts, this.counters.size(), overBudget);
-        this.sessionWindow.addFrame(this.frameInclusive, this.frameSelf, this.sectionCount, total, this.frameCounts, this.counters.size(),
-                                    overBudget);
+        this.window.addFrame(this.frameInclusive, this.frameSelf, this.sectionCount, total, this.frameCounts, counterCount, overBudget);
+        this.sessionWindow.addFrame(this.frameInclusive, this.frameSelf, this.sectionCount, total, this.frameCounts, counterCount, overBudget);
 
         if (now - this.window.getStartNanoseconds() >= this.reportIntervalNanoseconds) {
             this.closeWindow(now);
@@ -521,20 +522,12 @@ public final class Profile {
         }
 
         long now = this.clock.getAsLong();
-        List<ProfileNote> notes = new ArrayList<>();
-
-        for (ProfileSource source : this.sources) {
-            String note = source.describeSession();
-
-            if (note != null) {
-                notes.add(new ProfileNote(source.getName(), note));
-            }
-        }
+        List<ProfileNote> notes = this.collectNotes(ProfileSource::describeSession);
 
         this.readGarbageCollections();
 
-        ProfileReport report = this.sessionWindow.createReport(this, true, now, this.getEffectiveBudget(), this.garbageCollections,
-                                                               this.garbageCollectionMilliseconds, notes);
+        ProfileReport report = this.sessionWindow.createReport(this, true, now, this.getEffectiveBudget(),
+                                                               this.garbageCollections, this.garbageCollectionMilliseconds, notes);
 
         this.sessionRunning = false;
         this.lastReport     = report;
@@ -542,51 +535,6 @@ public final class Profile {
         LOGGER.info("SESSION PROFILE: {0}", report.format());
 
         return report;
-    }
-
-    /**
-     * Makes the report of the report interval, logs it if the interval had frames and starts the next interval.
-     */
-    private void closeWindow(long now) {
-        List<ProfileNote> notes = new ArrayList<>();
-
-        for (ProfileSource source : this.sources) {
-            String note = source.describe();
-
-            if (note != null) {
-                notes.add(new ProfileNote(source.getName(), note));
-            }
-        }
-
-        this.readGarbageCollections();
-
-        if (this.window.getFrames() > 0) {
-            ProfileReport report = this.window.createReport(this, false, now, this.getEffectiveBudget(), this.garbageCollections,
-                                                            this.garbageCollectionMilliseconds, notes);
-
-            this.lastReport = report;
-
-            LOGGER.info("PROFILE: {0}", report.format());
-        }
-
-        this.window.reset(now, this.garbageCollections, this.garbageCollectionMilliseconds);
-    }
-
-    private long getEffectiveBudget() {
-        return this.budgetNanoseconds > 0 ? this.budgetNanoseconds : this.tickBudgetNanoseconds;
-    }
-
-    private void readGarbageCollections() {
-        long count = 0L;
-        long milliseconds = 0L;
-
-        for (GarbageCollectorMXBean collector : this.collectors) {
-            count += Math.max(0L, collector.getCollectionCount());
-            milliseconds += Math.max(0L, collector.getCollectionTime());
-        }
-
-        this.garbageCollections            = count;
-        this.garbageCollectionMilliseconds = milliseconds;
     }
 
     /**
@@ -673,5 +621,59 @@ public final class Profile {
         if (amount > 0) {
             this.frameCounts[counter.getIndex()] += amount;
         }
+    }
+
+    /**
+     * Makes the report of the report interval, logs it if the interval had frames and starts the next interval.
+     */
+    private void closeWindow(long now) {
+        List<ProfileNote> notes = this.collectNotes(ProfileSource::describe);
+
+        this.readGarbageCollections();
+
+        if (this.window.getFrames() > 0) {
+            ProfileReport report = this.window.createReport(this, false, now, this.getEffectiveBudget(),
+                                                            this.garbageCollections, this.garbageCollectionMilliseconds, notes);
+
+            this.lastReport = report;
+
+            LOGGER.info("PROFILE: {0}", report.format());
+        }
+
+        this.window.reset(now, this.garbageCollections, this.garbageCollectionMilliseconds);
+    }
+
+    /**
+     * Returns the notes of the sources that describe something, in the order the sources were added.
+     */
+    private @NotNull List<@NotNull ProfileNote> collectNotes(@NotNull Function<@NotNull ProfileSource, @Nullable String> description) {
+        List<ProfileNote> notes = new ArrayList<>();
+
+        for (ProfileSource source : this.sources) {
+            String note = description.apply(source);
+
+            if (note != null) {
+                notes.add(new ProfileNote(source.getName(), note));
+            }
+        }
+
+        return notes;
+    }
+
+    private long getEffectiveBudget() {
+        return this.budgetNanoseconds > 0 ? this.budgetNanoseconds : this.tickBudgetNanoseconds;
+    }
+
+    private void readGarbageCollections() {
+        long count = 0L;
+        long milliseconds = 0L;
+
+        for (GarbageCollectorMXBean collector : this.collectors) {
+            count += Math.max(0L, collector.getCollectionCount());
+            milliseconds += Math.max(0L, collector.getCollectionTime());
+        }
+
+        this.garbageCollections            = count;
+        this.garbageCollectionMilliseconds = milliseconds;
     }
 }

@@ -181,7 +181,7 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
-         * @return {@code true} if the session was closed ({@link #close()}): it carries nothing more, {@code false} otherwise
+         * @return {@code true} if the session was closed ({@link #close()}) and carries nothing more, {@code false} otherwise
          */
         @Override
         public boolean isClosed() {

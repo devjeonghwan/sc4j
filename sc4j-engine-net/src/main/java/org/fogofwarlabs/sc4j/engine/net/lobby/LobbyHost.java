@@ -325,13 +325,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     public long getRoundTripMillis(@NotNull LockstepPeer peer) {
         Guest<A> guest = this.findGuest(peer);
 
-        if (guest == null) {
-            return PeerReachability.UNKNOWN_ROUND_TRIP;
-        }
-
-        long measured = this.network.getReachability().getRoundTripMillis(guest.connection.getRemote());
-
-        return measured == PeerReachability.UNKNOWN_ROUND_TRIP ? guest.connection.getRoundTripMillis() : measured;
+        return guest == null ? PeerReachability.UNKNOWN_ROUND_TRIP : guest.connection.getRoundTripMillis(this.network.getReachability());
     }
 
 

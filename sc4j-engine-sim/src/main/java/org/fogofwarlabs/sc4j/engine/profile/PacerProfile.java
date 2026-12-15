@@ -91,7 +91,7 @@ public final class PacerProfile {
      * Runs one tick in the ticks section and counts it if it ran. A tick that could not run starts a wait unless one runs; the next tick that ran
      * ends the wait at its start and adds the wait's whole milliseconds to the waiting counter.
      *
-     * @param tick runs one tick: {@code true} if it ran, {@code false} if it could not run
+     * @param tick the tick, which returns {@code true} if it ran and {@code false} if it could not run
      * @return what the tick returned
      */
     public boolean runTick(@NotNull BooleanSupplier tick) {

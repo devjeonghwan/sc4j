@@ -201,7 +201,8 @@ final class ClientBeaconLinkTest {
         Account account = createAccount(folder, "Alice", IdentityKeyPair.generate(new SecureRandom()));
         ClientBeaconLink link = new ClientBeaconLink(createSetup(folder, account, List.of(ClientScenario.listed(listed))),
                                                      ClientScenario.createParticipant("1.0.0"), this.scenario.getConfiguration(),
-                                                     new InetSocketAddress(ClientScenario.LOOPBACK, 0), this.scenario.getClock(), this.scenario.getWork());
+                                                     new InetSocketAddress(ClientScenario.LOOPBACK, 0),
+                                                     this.scenario.getClock(), this.scenario.getWork());
 
         try (Stream<Path> files = Files.list(folder)) {
             Assertions.assertEquals(List.of(account.getDirectory().getParent()), files.toList(), "creating the link writes nothing");

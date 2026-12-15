@@ -51,7 +51,7 @@ public interface BeaconLinkSession extends Closeable {
     @Nullable LinkFailure getFailure();
 
     /**
-     * @return {@code true} if the session was closed ({@link #close()}): it carries nothing more, {@code false} otherwise
+     * @return {@code true} if the session was closed ({@link #close()}) and carries nothing more, {@code false} otherwise
      */
     boolean isClosed();
 

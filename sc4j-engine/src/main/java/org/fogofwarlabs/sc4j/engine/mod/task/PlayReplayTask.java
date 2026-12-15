@@ -57,6 +57,9 @@ public final class PlayReplayTask implements HeadlessTask {
     /**
      * Runs the next tick of a player as one frame of a profile.
      *
+     * @param profile the profile of the playback
+     * @param ticks   the measure of the ticks within the profile
+     * @param player  the player of the replay
      * @return {@code true} if a tick ran, {@code false} at the end of the replay
      */
     private static boolean runProfiledTick(@NotNull Profile profile, @NotNull PacerProfile ticks, @NotNull ReplayPlayer player) {

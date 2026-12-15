@@ -71,6 +71,13 @@ final class ScopeTask implements Runnable {
     }
 
     /**
+     * @return {@code true} if the task ended or was cancelled before it started, {@code false} otherwise
+     */
+    boolean isEnded() {
+        return this.ended.getCount() == 0;
+    }
+
+    /**
      * Sets the future that the task completes and that a cancel of the task cancels.
      *
      * @param future the future
@@ -146,13 +153,6 @@ final class ScopeTask implements Runnable {
      */
     boolean await(long nanoseconds) throws InterruptedException {
         return this.ended.await(nanoseconds, TimeUnit.NANOSECONDS);
-    }
-
-    /**
-     * @return {@code true} if the task ended or was cancelled before it started, {@code false} otherwise
-     */
-    boolean isEnded() {
-        return this.ended.getCount() == 0;
     }
 
     private void end() {

@@ -132,7 +132,8 @@ final class LauncherLinkServerTest {
             LauncherLinkAddress wrongToken = LauncherLinkAddress.create(socket);
 
             Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(wrongToken, VERSION, this.service.getRoot()));
-            Assertions.assertThrows(LauncherLinkException.class, () -> LauncherLinkClient.connect(server.getAddress(), OTHER_VERSION, this.service.getRoot()));
+            Assertions.assertThrows(LauncherLinkException.class,
+                                    () -> LauncherLinkClient.connect(server.getAddress(), OTHER_VERSION, this.service.getRoot()));
 
             try (LauncherLinkClient client = LauncherLinkClient.connect(server.getAddress(), VERSION, this.service.getRoot())) {
                 Assertions.assertFalse(client.isClosed(), "the right token and version are accepted");

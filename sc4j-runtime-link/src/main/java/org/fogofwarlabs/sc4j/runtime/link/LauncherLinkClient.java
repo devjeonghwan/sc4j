@@ -48,8 +48,7 @@ public final class LauncherLinkClient implements Closeable {
      * @throws LauncherLinkException if the socket cannot be connected, the server refuses or does not answer the hello, or the wait is interrupted
      * @throws IllegalStateException if the work scope is closed
      */
-    public static @NotNull LauncherLinkClient connect(@NotNull LauncherLinkAddress address, @NotNull String version,
-                                                      @NotNull WorkScope work) throws LauncherLinkException {
+    public static @NotNull LauncherLinkClient connect(@NotNull LauncherLinkAddress address, @NotNull String version, @NotNull WorkScope work) throws LauncherLinkException {
         SocketChannel channel = null;
 
         try {

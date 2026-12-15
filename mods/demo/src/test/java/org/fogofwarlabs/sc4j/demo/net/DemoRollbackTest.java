@@ -237,7 +237,8 @@ final class DemoRollbackTest {
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
                                                                     format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot());
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(joinerSettings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot())) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM,
+                                                                      WorkService.createDirect().getRoot())) {
                 Runnable poll = () -> {
                     try {
                         host.poll();

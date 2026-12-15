@@ -104,14 +104,14 @@ public final class AdaptiveSnapshotInterval {
     private int maximumInterval;
     private int framePercent;
 
-    private int spanPresent;
+    private int spanTick;
     private long spanCaptures;
     private long spanRestores;
-    private long spanResimulated;
+    private long spanResimulatedTicks;
 
     private double captures;
     private double restores;
-    private double resimulated;
+    private double resimulatedTicks;
     private int evaluations;
 
     /**
@@ -121,10 +121,10 @@ public final class AdaptiveSnapshotInterval {
         this.maximumInterval = DEFAULT_MAXIMUM_INTERVAL;
         this.framePercent    = DEFAULT_FRAME_PERCENT;
 
-        this.spanPresent     = NOT_STARTED;
-        this.spanCaptures    = 0L;
-        this.spanRestores    = 0L;
-        this.spanResimulated = 0L;
+        this.spanTick             = NOT_STARTED;
+        this.spanCaptures         = 0L;
+        this.spanRestores         = 0L;
+        this.spanResimulatedTicks = 0L;
 
         this.resetCounts();
     }
@@ -166,7 +166,7 @@ public final class AdaptiveSnapshotInterval {
      */
     public void setFramePercent(int framePercent) {
         if (framePercent < 1) {
-            throw Exceptions.newIllegalArgumentException("Invalid frame share: {0}", framePercent);
+            throw Exceptions.newIllegalArgumentException("Invalid frame share: {0} %", framePercent);
         }
 
         this.framePercent = framePercent;
@@ -185,7 +185,7 @@ public final class AdaptiveSnapshotInterval {
         int current = timeline.getSnapshotInterval();
         int present = timeline.getPresentTick();
 
-        if (this.spanPresent == NOT_STARTED) {
+        if (this.spanTick == NOT_STARTED) {
             this.startSpan(timeline);
 
             return current;
@@ -193,12 +193,13 @@ public final class AdaptiveSnapshotInterval {
 
         long evaluationTicks = Math.max(1L, tickRate.toTicks(TimeUnit.MILLISECONDS.toMicros(EVALUATION_MILLIS)));
 
-        if (present - this.spanPresent < evaluationTicks) {
+        if (present - this.spanTick < evaluationTicks) {
             return current;
         }
 
-        this.count(timeline.getSnapshotCaptureCount() - this.spanCaptures, timeline.getRestoreCount() - this.spanRestores,
-                   timeline.getResimulatedTicks() - this.spanResimulated);
+        this.count(timeline.getSnapshotCaptureCount() - this.spanCaptures,
+                   timeline.getRestoreCount() - this.spanRestores,
+                   timeline.getResimulatedTicks() - this.spanResimulatedTicks);
         this.startSpan(timeline);
 
         TimelineCosts costs = timeline.getCosts();
@@ -209,8 +210,8 @@ public final class AdaptiveSnapshotInterval {
 
         long restoreNanos = costs.getRestoreNanos() != TimelineCosts.UNKNOWN ? costs.getRestoreNanos() : Math.max(0L, costs.estimateRestoreNanos());
         int aheadTicks = Math.max(0, present - timeline.getConfirmedTick());
-        int chosen = this.chooseInterval(current, costs.getCaptureNanos(), costs.getSimulationNanos(), restoreNanos, aheadTicks,
-                                         tickRate.toNanoseconds(1L));
+        int chosen = this.chooseInterval(current, costs.getCaptureNanos(), costs.getSimulationNanos(), restoreNanos,
+                                         aheadTicks, tickRate.toNanoseconds(1L));
 
         if (chosen != current) {
             this.resetCounts();
@@ -222,21 +223,21 @@ public final class AdaptiveSnapshotInterval {
     /**
      * Adds the measurements of one span to the counts, halving the counts first every {@value #WINDOW_EVALUATIONS} evaluations.
      *
-     * @param captures    the snapshot captures of the span
-     * @param restores    the restores of the span
-     * @param resimulated the re-simulated ticks of the span
+     * @param captures         the snapshot captures of the span
+     * @param restores         the restores of the span
+     * @param resimulatedTicks the re-simulated ticks of the span
      */
-    void count(long captures, long restores, long resimulated) {
+    void count(long captures, long restores, long resimulatedTicks) {
         if (this.evaluations == WINDOW_EVALUATIONS) {
             this.captures /= 2.0;
             this.restores /= 2.0;
-            this.resimulated /= 2.0;
+            this.resimulatedTicks /= 2.0;
             this.evaluations = 0;
         }
 
         this.captures += captures;
         this.restores += restores;
-        this.resimulated += resimulated;
+        this.resimulatedTicks += resimulatedTicks;
         this.evaluations++;
     }
 
@@ -255,7 +256,7 @@ public final class AdaptiveSnapshotInterval {
         double predictedTicks = aheadTicks;
 
         if (this.restores > 0.0) {
-            predictedTicks = Math.max(predictedTicks, this.resimulated / this.restores - (current - 1) / 2.0);
+            predictedTicks = Math.max(predictedTicks, this.resimulatedTicks / this.restores - (current - 1) / 2.0);
         }
 
         double frameLimit = tickNanos * (this.framePercent / PERCENT);
@@ -301,28 +302,28 @@ public final class AdaptiveSnapshotInterval {
      */
     private double computeTime(int interval, int current, long captureNanos, long simulationNanos) {
         double captureTime = this.captures * current / interval * captureNanos;
-        double resimulatedTicks = Math.max(0.0, this.resimulated + this.restores * (interval - current) / 2.0);
+        double expectedTicks = Math.max(0.0, this.resimulatedTicks + this.restores * (interval - current) / 2.0);
 
-        return captureTime + resimulatedTicks * simulationNanos;
+        return captureTime + expectedTicks * simulationNanos;
     }
 
     /**
      * Starts a span at the timeline's present tick and counts.
      */
     private void startSpan(@NotNull Timeline timeline) {
-        this.spanPresent     = timeline.getPresentTick();
-        this.spanCaptures    = timeline.getSnapshotCaptureCount();
-        this.spanRestores    = timeline.getRestoreCount();
-        this.spanResimulated = timeline.getResimulatedTicks();
+        this.spanTick             = timeline.getPresentTick();
+        this.spanCaptures         = timeline.getSnapshotCaptureCount();
+        this.spanRestores         = timeline.getRestoreCount();
+        this.spanResimulatedTicks = timeline.getResimulatedTicks();
     }
 
     /**
      * Drops the counts, which hold the measurements under another interval.
      */
     private void resetCounts() {
-        this.captures    = 0.0;
-        this.restores    = 0.0;
-        this.resimulated = 0.0;
-        this.evaluations = 0;
+        this.captures         = 0.0;
+        this.restores         = 0.0;
+        this.resimulatedTicks = 0.0;
+        this.evaluations      = 0;
     }
 }

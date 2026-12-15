@@ -14,6 +14,7 @@ final class PooledWorkService extends WorkService {
     private static final @NotNull String BACKGROUND_THREAD_PREFIX = "sc4j-background-";
     private static final @NotNull String COMPUTE_THREAD_PREFIX = "sc4j-compute-";
     private static final @NotNull String TIMER_THREAD_NAME = "sc4j-timer";
+
     /**
      * The time an idle background thread stays before it ends.
      */
@@ -61,6 +62,13 @@ final class PooledWorkService extends WorkService {
         this.timer.setRemoveOnCancelPolicy(true);
     }
 
+    /**
+     * Runs a task on a pool.
+     *
+     * @param kind  the pool
+     * @param label the label of the task, the name of its thread on the blocking pool
+     * @param task  the task
+     */
     @Override
     void dispatch(@NotNull LaneKind kind, @NotNull String label, @NotNull Runnable task) {
         switch (kind) {
@@ -69,36 +77,64 @@ final class PooledWorkService extends WorkService {
         }
     }
 
+    /**
+     * Hands a scheduled task to the timer.
+     *
+     * @param work  the scheduled task
+     * @param delay the time until the task runs
+     */
     @Override
     void schedule(@NotNull ScheduledWork work, @NotNull Duration delay) {
         work.setTimer(this.timer.schedule(work::fire, delay.toNanos(), TimeUnit.NANOSECONDS));
     }
 
+    /**
+     * @return the number of threads that run the slices of a compute call, the caller included
+     */
     @Override
     int getComputeParallelism() {
         return this.compute.getParallelism() + 1;
     }
 
+    /**
+     * Runs a helper of a compute call on the compute pool.
+     *
+     * @param helper the helper
+     */
     @Override
     void executeCompute(@NotNull Runnable helper) {
         this.compute.execute(helper);
     }
 
+    /**
+     * @return {@code true} if the calling thread is a thread of the compute pool, {@code false} otherwise
+     */
     @Override
     boolean isComputeThread() {
         return Thread.currentThread() instanceof ComputeThread thread && thread.getPool() == this.compute;
     }
 
+    /**
+     * Starts a loop: on its own thread, or for the direct service on the test's steps.
+     *
+     * @param loop the loop
+     */
     @Override
     void startLoop(@NotNull ServiceThread loop) {
         loop.start();
     }
 
+    /**
+     * @return {@code true} if loops run on threads of their own, {@code false} if they run only on the test's steps
+     */
     @Override
     boolean hasLoopThreads() {
         return true;
     }
 
+    /**
+     * Shuts the pools down after the root scope closed.
+     */
     @Override
     void closePools() {
         this.timer.shutdownNow();

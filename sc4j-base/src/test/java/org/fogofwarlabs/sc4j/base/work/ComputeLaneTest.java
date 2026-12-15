@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -18,10 +17,12 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class ComputeLaneTest {
     private static final int COMPUTE_THREADS = 4;
+
     private static final int INDEX_COUNT = 1_000;
     private static final int REPEATS = 20;
     private static final int FIRST_FAILING_INDEX = 137;
     private static final int SECOND_FAILING_INDEX = 731;
+
     private static final int NESTED_COUNT = 8;
 
     private static @NotNull List<Long> computeSquares(@NotNull ComputeLane lane) {
@@ -29,10 +30,9 @@ final class ComputeLaneTest {
     }
 
 
-    private @NotNull WorkService service;
+    private final @NotNull WorkService service;
 
-    @BeforeEach
-    void createService() {
+    ComputeLaneTest() {
         this.service = WorkService.create(WorkSettings.builder().setComputeThreads(COMPUTE_THREADS).build());
     }
 
@@ -44,11 +44,14 @@ final class ComputeLaneTest {
     @Test
     void map_should_give_the_results_in_index_order_for_any_parallelism() {
         ComputeLane parallel = this.service.getRoot().getCompute();
-        ComputeLane direct = WorkService.createDirect().getRoot().getCompute();
 
-        Assertions.assertEquals(COMPUTE_THREADS + 1, parallel.getParallelism());
-        Assertions.assertEquals(1, direct.getParallelism());
-        Assertions.assertEquals(computeSquares(direct), computeSquares(parallel));
+        try (DirectWorkService directService = WorkService.createDirect()) {
+            ComputeLane direct = directService.getRoot().getCompute();
+
+            Assertions.assertEquals(COMPUTE_THREADS + 1, parallel.getParallelism());
+            Assertions.assertEquals(1, direct.getParallelism());
+            Assertions.assertEquals(computeSquares(direct), computeSquares(parallel));
+        }
     }
 
     @Test

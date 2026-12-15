@@ -362,7 +362,8 @@ final class DemoLockstepTest {
 
             try {
                 rooms.add(DemoLobby.host(hostClient, identity, games, "host", DemoLobby.createRoomName("host"), map,
-                                         joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock, WorkService.createDirect().getRoot()));
+                                         joinerTypes.length + 1, DemoNetworkSettings.DEFAULT_TURN_RATE, "", format, lobbyClock,
+                                         WorkService.createDirect().getRoot()));
 
                 ClientScenario.PollAction pollRooms = () -> {
                     for (DemoLobby<LinkParticipant> room : rooms) {
@@ -375,7 +376,8 @@ final class DemoLockstepTest {
                 for (NatType joinerType : joinerTypes) {
                     BeaconLinkClient joinerClient = openLinkClient(link, node, joinerType, identity);
                     DemoLobby<LinkParticipant> joiner = DemoLobby.join(joinerClient, findLinkRoom(link, joinerClient), identity, games,
-                                                                       "joiner " + rooms.size(), "", format, lobbyClock, WorkService.createDirect().getRoot());
+                                                                       "joiner " + rooms.size(), "", format, lobbyClock,
+                                                                       WorkService.createDirect().getRoot());
 
                     rooms.add(joiner);
 
@@ -532,8 +534,8 @@ final class DemoLockstepTest {
                 LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getContent().getOrders().getCommands(),
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
                                                                null, null);
-                GameSession session = SessionFactory.createNetwork(WorkService.createDirect().getRoot(), lockstep, scenario.getContent().getOrders().getCommands(),
-                                                                   peerPlayers.get(peer.getNumber()));
+                GameSession session = SessionFactory.createNetwork(WorkService.createDirect().getRoot(), lockstep,
+                                                                   scenario.getContent().getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
                 GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recording);
@@ -571,7 +573,8 @@ final class DemoLockstepTest {
                 LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), content.getOrders().getCommands(),
                                                                SessionRoster.of(peers, peerPlayers, peer), DemoNetworkSettings.ANY_PORTS.getSchedule(),
                                                                null, null);
-                GameSession session = SessionFactory.createNetwork(WorkService.createDirect().getRoot(), lockstep, content.getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
+                GameSession session = SessionFactory.createNetwork(WorkService.createDirect().getRoot(), lockstep,
+                                                                   content.getOrders().getCommands(), peerPlayers.get(peer.getNumber()));
                 GameRecording recording = format.createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
 
                 session.getSimulation().setRecorder(recording);
@@ -626,7 +629,8 @@ final class DemoLockstepTest {
             try (DemoLobby<InetSocketAddress> host = DemoLobby.host(settings, identity, games, "host", DemoLobby.createRoomName("host"), map,
                                                                     format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot());
                  DemoLobby<InetSocketAddress> joiner = DemoLobby.join(settings, identity, games, "joiner",
-                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM, WorkService.createDirect().getRoot())) {
+                                                                      host.getNetwork().getLocalAddress(), format, NetworkClock.SYSTEM,
+                                                                      WorkService.createDirect().getRoot())) {
                 Runnable poll = () -> {
                     try {
                         host.poll();

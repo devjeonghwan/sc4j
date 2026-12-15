@@ -344,6 +344,118 @@ final class GameTest {
         }
     }
 
+    private static @NotNull Game createGame(long seed) {
+        GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT)
+                                                                     .addColumn(Unit.KIND, ENERGY)
+                                                                     .addColumn(Unit.KIND, LIVES)
+                                                                     .useSystem(WANDER, context -> new WanderSystem(context.getSetup()))
+                                                                     .addTickPhase(WANDER);
+
+        for (UnitType type : UNIT_TYPES) {
+            builder.getContent().register(type);
+        }
+
+        return Game.create(builder.build(), createSetup(seed));
+    }
+
+    /**
+     * Creates a game with a machine column of a player table, a machine pool and a machine system that names the parts of its hash.
+     */
+    private static @NotNull Game createMachineBreakdownGame() {
+        GameDefinition.Builder builder = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
+                                                                     .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
+                                                                     .setPoolScope(MARKER_KIND, StateScope.MACHINE)
+                                                                     .useSystem(PAIR, context -> new PairSystem())
+                                                                     .setSystemScope(PAIR, StateScope.MACHINE);
+
+        builder.getContent().addPlayerProperty(UnitType.KIND, LOOKUP);
+
+        for (UnitType type : UNIT_TYPES) {
+            builder.getContent().register(type);
+        }
+
+        return Game.create(builder.build(), createSetup(SEED));
+    }
+
+    private static @NotNull Game createCountingGame() {
+        GameDefinition definition = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem())
+                                                                .addTickPhase(COUNTING)
+                                                                .build();
+
+        return Game.create(definition, createSetup(SEED));
+    }
+
+    /**
+     * Creates the definition of a counting game with a pool of markers, whose pool and counting system have the machine scope or are shared.
+     */
+    private static @NotNull GameDefinition createMarkedDefinition(boolean machine) {
+        return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
+                                           .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
+                                           .setPoolScope(MARKER_KIND, machine ? StateScope.MACHINE : StateScope.SHARED)
+                                           .useSystem(COUNTING, context -> new CountingSystem())
+                                           .setSystemScope(COUNTING, machine ? StateScope.MACHINE : StateScope.SHARED)
+                                           .addTickPhase(COUNTING)
+                                           .build();
+    }
+
+    private static @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown first, @NotNull StateHashBreakdown second) {
+        Assertions.assertEquals(first.getNames(), second.getNames());
+
+        List<String> different = new ArrayList<>();
+
+        for (int index = 0; index < first.getCount(); index++) {
+            if (first.getValue(index) != second.getValue(index)) {
+                different.add(first.getName(index));
+            }
+        }
+
+        return different;
+    }
+
+    private static long hashAlone(@NotNull StateHashContributor contributor) {
+        StateHash hash = new StateHash();
+
+        contributor.contributeStateHash(hash, StateScope.SHARED);
+
+        return hash.getValue();
+    }
+
+    private static long findPart(@NotNull StateHashBreakdown breakdown, @NotNull String name) {
+        return breakdown.getValue(breakdown.getNames().indexOf(name));
+    }
+
+    private static @NotNull GameSetup createSetup(long seed) {
+        return new GameSetup.Builder(new MapReference("empty", new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                .setSeed(seed)
+                .build();
+    }
+
+    private static long @NotNull [] runTicks(@NotNull Game game, int count) {
+        Simulation simulation = new Simulation(game);
+        long[] hashes = new long[count];
+
+        for (int index = 0; index < count; index++) {
+            simulation.tick();
+
+            hashes[index] = game.computeStateHash();
+        }
+
+        return hashes;
+    }
+
+    private static void drawOutsideFrames(@NotNull DeterministicRandom random) {
+        boolean previous = random.setActive(true);
+
+        for (int draw = 0; draw < 10; draw++) {
+            random.next();
+        }
+
+        random.setActive(previous);
+    }
+
     @Test
     void engine_only_game_hash_is_stable_across_two_runs() {
         Game first = createGame(SEED);
@@ -650,7 +762,7 @@ final class GameTest {
     }
 
     @Test
-    void system_scope_should_refuse_a_system_that_is_not_registered() {
+    void set_system_scope_should_refuse_a_system_that_is_not_registered() {
         GameDefinition.Builder builder = new GameDefinition.Builder();
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, StateScope.MACHINE));
@@ -662,7 +774,7 @@ final class GameTest {
     }
 
     @Test
-    void system_scope_should_refuse_the_local_scope() {
+    void set_system_scope_should_refuse_the_local_scope() {
         GameDefinition.Builder builder = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem());
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setSystemScope(COUNTING, StateScope.LOCAL));
@@ -774,117 +886,5 @@ final class GameTest {
         Assertions.assertSame(game.getPlayer(2), game.getPlayer(2));
         Assertions.assertEquals(1, game.getPlayer(1).getIndex());
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> game.getPlayer(3));
-    }
-
-    private static @NotNull Game createGame(long seed) {
-        GameDefinition.Builder builder = new GameDefinition.Builder().setPoolCapacity(Unit.KIND, UNIT_LIMIT)
-                                                                     .addColumn(Unit.KIND, ENERGY)
-                                                                     .addColumn(Unit.KIND, LIVES)
-                                                                     .useSystem(WANDER, context -> new WanderSystem(context.getSetup()))
-                                                                     .addTickPhase(WANDER);
-
-        for (UnitType type : UNIT_TYPES) {
-            builder.getContent().register(type);
-        }
-
-        return Game.create(builder.build(), createSetup(seed));
-    }
-
-    /**
-     * Creates a game with a machine column of a player table, a machine pool and a machine system that names the parts of its hash.
-     */
-    private static @NotNull Game createMachineBreakdownGame() {
-        GameDefinition.Builder builder = new GameDefinition.Builder().addEntityKind(MARKER_KIND)
-                                                                     .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
-                                                                     .setPoolScope(MARKER_KIND, StateScope.MACHINE)
-                                                                     .useSystem(PAIR, context -> new PairSystem())
-                                                                     .setSystemScope(PAIR, StateScope.MACHINE);
-
-        builder.getContent().addPlayerProperty(UnitType.KIND, LOOKUP);
-
-        for (UnitType type : UNIT_TYPES) {
-            builder.getContent().register(type);
-        }
-
-        return Game.create(builder.build(), createSetup(SEED));
-    }
-
-    private static @NotNull Game createCountingGame() {
-        GameDefinition definition = new GameDefinition.Builder().useSystem(COUNTING, context -> new CountingSystem())
-                                                                .addTickPhase(COUNTING)
-                                                                .build();
-
-        return Game.create(definition, createSetup(SEED));
-    }
-
-    /**
-     * Creates the definition of a counting game with a pool of markers, whose pool and counting system have the machine scope or are shared.
-     */
-    private static @NotNull GameDefinition createMarkedDefinition(boolean machine) {
-        return new GameDefinition.Builder().addEntityKind(MARKER_KIND)
-                                           .setPoolCapacity(MARKER_KIND, MARKER_CAPACITY)
-                                           .setPoolScope(MARKER_KIND, machine ? StateScope.MACHINE : StateScope.SHARED)
-                                           .useSystem(COUNTING, context -> new CountingSystem())
-                                           .setSystemScope(COUNTING, machine ? StateScope.MACHINE : StateScope.SHARED)
-                                           .addTickPhase(COUNTING)
-                                           .build();
-    }
-
-    private static @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown first, @NotNull StateHashBreakdown second) {
-        List<String> different = new ArrayList<>();
-
-        Assertions.assertEquals(first.getNames(), second.getNames());
-
-        for (int index = 0; index < first.getCount(); index++) {
-            if (first.getValue(index) != second.getValue(index)) {
-                different.add(first.getName(index));
-            }
-        }
-
-        return different;
-    }
-
-    private static long hashAlone(@NotNull StateHashContributor contributor) {
-        StateHash hash = new StateHash();
-
-        contributor.contributeStateHash(hash, StateScope.SHARED);
-
-        return hash.getValue();
-    }
-
-    private static long findPart(@NotNull StateHashBreakdown breakdown, @NotNull String name) {
-        return breakdown.getValue(breakdown.getNames().indexOf(name));
-    }
-
-    private static @NotNull GameSetup createSetup(long seed) {
-        return new GameSetup.Builder(new MapReference("empty", new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
-                .setSeed(seed)
-                .build();
-    }
-
-    private static long @NotNull [] runTicks(@NotNull Game game, int count) {
-        Simulation simulation = new Simulation(game);
-        long[] hashes = new long[count];
-
-        for (int index = 0; index < count; index++) {
-            simulation.tick();
-
-            hashes[index] = game.computeStateHash();
-        }
-
-        return hashes;
-    }
-
-    private static void drawOutsideFrames(@NotNull DeterministicRandom random) {
-        boolean previous = random.setActive(true);
-
-        for (int draw = 0; draw < 10; draw++) {
-            random.next();
-        }
-
-        random.setActive(previous);
     }
 }

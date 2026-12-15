@@ -100,13 +100,7 @@ public final class StateHash {
      * @throws IllegalStateException if no lanes are started
      */
     public @NotNull StateHash getLane(int position) {
-        StateHash[] started = this.lanes;
-
-        if (started == null || !this.lanesStarted) {
-            throw Exceptions.newIllegalStateException("The state hash has no started lanes.");
-        }
-
-        return started[position & LANE_MASK];
+        return this.requireStartedLanes()[position & LANE_MASK];
     }
 
 
@@ -369,11 +363,7 @@ public final class StateHash {
      * @throws IllegalStateException if no lanes are started
      */
     public @NotNull StateHash finishLanes() {
-        StateHash[] started = this.lanes;
-
-        if (started == null || !this.lanesStarted) {
-            throw Exceptions.newIllegalStateException("The state hash has no started lanes.");
-        }
+        StateHash[] started = this.requireStartedLanes();
 
         this.lanesStarted = false;
 
@@ -419,5 +409,18 @@ public final class StateHash {
         this.mixLong(lane2);
 
         return this.mixLong(lane3);
+    }
+
+    /**
+     * Returns the lane hashes started with {@link #startLanes()} and not finished; throws an {@link IllegalStateException} without them.
+     */
+    private @NotNull StateHash @NotNull [] requireStartedLanes() {
+        StateHash[] started = this.lanes;
+
+        if (started == null || !this.lanesStarted) {
+            throw Exceptions.newIllegalStateException("The state hash has no started lanes.");
+        }
+
+        return started;
     }
 }

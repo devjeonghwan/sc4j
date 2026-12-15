@@ -112,7 +112,7 @@ public final class StateHashParts {
     }
 
     /**
-     * Creates the breakdown of the added parts.
+     * Creates a {@link StateHashBreakdown} instance of the added parts.
      *
      * @param stateHash the state hash of all parts
      * @return the created {@link StateHashBreakdown} instance

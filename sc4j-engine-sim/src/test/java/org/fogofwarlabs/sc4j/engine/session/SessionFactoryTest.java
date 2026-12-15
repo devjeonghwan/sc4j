@@ -27,11 +27,13 @@ final class SessionFactoryTest {
      */
     private static final class LimitedDriver implements SimulationDriver {
         private final @NotNull Simulation simulation;
+
         private @Nullable ComputeLane compute;
 
         private LimitedDriver(@NotNull Simulation simulation) {
             this.simulation = simulation;
-            this.compute    = null;
+
+            this.compute = null;
         }
 
         @Override
@@ -120,7 +122,7 @@ final class SessionFactoryTest {
     }
 
     @Test
-    void session_should_give_its_driver_the_compute_lane_of_its_work_scope_while_open() {
+    void a_session_gives_its_driver_the_compute_lane_of_its_work_scope_while_open() {
         Game game = createGame();
         LocalInputs local = new LocalInputs();
         LimitedDriver driver = new LimitedDriver(new Simulation(game, local));

@@ -16,6 +16,7 @@ public final class ProfileCommands {
         return report == null ? NO_REPORT : String.join(ConsoleReplyPager.LINE_FEED, report.formatLines());
     }
 
+
     private final @NotNull Profile profile;
 
     /**
@@ -27,21 +28,21 @@ public final class ProfileCommands {
         this.profile = profile;
     }
 
+
     /**
      * Registers the profile command.
      *
      * @param registry the registry of the client's commands
      */
     public void register(@NotNull ConsoleCommandRegistry registry) {
-        Profile shown = this.profile;
-        long seconds = shown.getReportInterval().toSeconds();
+        long seconds = this.profile.getReportInterval().toSeconds();
 
         registry.register(ConsoleCommand.of("/perf", "", "show the last frame time report")
                                         .describe("Shows the last report of the frame times: one every " + seconds + " seconds while a game " +
                                                   "or a replay runs, and one of the whole game when it ends. Times are the average, the " +
                                                   ProfileReport.REPORTED_PERCENTILE + "th percentile and the largest time of a frame in " +
                                                   "milliseconds.")
-                                        .whenEmpty("show the last report", arguments -> describeReport(shown))
+                                        .whenEmpty("show the last report", arguments -> describeReport(this.profile))
                                         .section("Report lines:")
                                         .item("first", "the covered time, the frames and those whose work took longer than the budget")
                                         .item("total", "the time of the whole frame")

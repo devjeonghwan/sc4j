@@ -200,8 +200,8 @@ final class InspectorSession {
      * @param targetId   the id of the inspector's target
      * @param lane       the lane of the session's writer
      */
-    InspectorSession(@NotNull ScriptInspector inspector, @NotNull Socket socket, @NotNull WebSocketConnection connection, @NotNull String targetId,
-                     @NotNull WorkLane lane) {
+    InspectorSession(@NotNull ScriptInspector inspector, @NotNull Socket socket, @NotNull WebSocketConnection connection,
+                     @NotNull String targetId, @NotNull WorkLane lane) {
         this.inspector = inspector;
 
         this.socket     = socket;

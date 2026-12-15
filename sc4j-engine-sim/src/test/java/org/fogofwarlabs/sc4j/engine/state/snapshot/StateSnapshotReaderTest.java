@@ -9,7 +9,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that the state snapshot reader reads back what the writer wrote and refuses lengths, counts and presences that do not fit.
+ * Tests that the state snapshot reader reads back what the writer wrote, including byte ranges, reserved values and kept constant arrays, and
+ * refuses lengths, ranges, counts, presences and constant arrays that do not fit.
  */
 final class StateSnapshotReaderTest {
     private static final short @NotNull [] SHORTS = {0, -1, Short.MIN_VALUE, Short.MAX_VALUE, 0x1234};

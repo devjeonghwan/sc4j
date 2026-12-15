@@ -300,7 +300,17 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      * @throws IllegalArgumentException if the property is not a stored property of the table
      */
     public final @NotNull Column getColumn(@NotNull TypeProperty<?> property) {
-        return this.columns[this.requireColumnIndex(property)];
+        int propertyIndex = property.getIndex();
+
+        if (propertyIndex >= 0 && propertyIndex < this.columnIndices.length) {
+            int columnIndex = this.columnIndices[propertyIndex];
+
+            if (columnIndex != NO_COLUMN && this.properties[columnIndex] == property) {
+                return this.columns[columnIndex];
+            }
+        }
+
+        throw Exceptions.newIllegalArgumentException("The property {0} has no column in the {1} table.", property, this.kind);
     }
 
     /**
@@ -504,25 +514,6 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
      */
     final <V> void initialize(@NotNull TypeProperty<V> property, int row, @Nullable V value) {
         property.writeValue(this.getColumn(property), row, value, this.content);
-    }
-
-    /**
-     * Returns the column index of a stored property.
-     *
-     * @throws IllegalArgumentException if the property is not a stored property of the table
-     */
-    private int requireColumnIndex(@NotNull TypeProperty<?> property) {
-        int propertyIndex = property.getIndex();
-
-        if (propertyIndex >= 0 && propertyIndex < this.columnIndices.length) {
-            int columnIndex = this.columnIndices[propertyIndex];
-
-            if (columnIndex != NO_COLUMN && this.properties[columnIndex] == property) {
-                return columnIndex;
-            }
-        }
-
-        throw Exceptions.newIllegalArgumentException("The property {0} has no column in the {1} table.", property, this.kind);
     }
 
     /**

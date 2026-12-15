@@ -35,18 +35,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LauncherTranslation implements Translator, Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherTranslation.class);
 
-    private static final @NotNull String CLOSE_THREAD_NAME = "launcher-translation-close";
+    private static final @NotNull String CLOSE_LABEL = "launcher-translation-close";
 
     private final @NotNull TranslationFiles files;
     private final @NotNull List<@NotNull TranslationPreset> presets;
+    private final @NotNull WorkScope work;
 
     private final @NotNull Map<@NotNull String, @NotNull PresetInstallation> installations;
     private final @NotNull Map<@NotNull String, @NotNull PresetDownload> downloads;
 
     private @Nullable String chosenPreset;
     private @NotNull TranslationDevice device;
-
-    private final @NotNull WorkScope work;
 
     private volatile @Nullable TranslationService service;
 
@@ -62,6 +61,7 @@ public final class LauncherTranslation implements Translator, Closeable {
     public LauncherTranslation(@NotNull TranslationFiles files, @NotNull List<@NotNull TranslationPreset> presets, @NotNull WorkScope work) {
         this.files   = files;
         this.presets = List.copyOf(presets);
+        this.work    = work;
 
         this.installations = new LinkedHashMap<>();
         this.downloads     = new ConcurrentHashMap<>();
@@ -69,7 +69,6 @@ public final class LauncherTranslation implements Translator, Closeable {
         this.chosenPreset = null;
         this.device       = TranslationDevice.AUTOMATIC;
 
-        this.work    = work;
         this.service = null;
 
         this.closed = false;
@@ -253,7 +252,7 @@ public final class LauncherTranslation implements Translator, Closeable {
      * Starts the service of the chosen preset on the chosen device if the preset is installed and not being downloaded, and closes the service
      * of another preset or device.
      *
-     * @param waitForClose whether a replaced service is closed on this thread, else on a thread of its own
+     * @param waitForClose whether a replaced service is closed on this thread, else as a task of the work scope
      */
     private synchronized void updateService(boolean waitForClose) {
         TranslationPreset chosen = this.chosenPreset == null || this.closed ? null : this.findPreset(this.chosenPreset);
@@ -277,10 +276,7 @@ public final class LauncherTranslation implements Translator, Closeable {
         if (waitForClose) {
             current.close();
         } else {
-            Thread closer = new Thread(current::close, CLOSE_THREAD_NAME);
-
-            closer.setDaemon(true);
-            closer.start();
+            this.work.getBlocking().execute(CLOSE_LABEL, current::close);
         }
     }
 

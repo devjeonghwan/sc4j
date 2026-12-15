@@ -37,6 +37,108 @@ import java.util.Arrays;
  */
 public final class StateSnapshotBuffer {
     /**
+     * Holds one part of the capture: the writer of its values, which every capture reuses, and what its last write left. A part written on a
+     * compute thread changes only its own slot.
+     */
+    private static final class PartSlot {
+        private final @NotNull StateSnapshotWriter writer;
+
+        private @Nullable StateSnapshotWriter copySource;
+        private long nanos;
+        private boolean copied;
+        private @Nullable Throwable failure;
+
+        private PartSlot() {
+            this.writer = new StateSnapshotWriter(new SnapshotConstants());
+
+            this.copySource = null;
+            this.nanos      = 0L;
+            this.copied     = false;
+            this.failure    = null;
+        }
+
+        /**
+         * @return the writer of the part's values
+         */
+        private @NotNull StateSnapshotWriter getWriter() {
+            return this.writer;
+        }
+
+        /**
+         * @return the time the last write of the part took, in nanoseconds
+         */
+        private long getNanos() {
+            return this.nanos;
+        }
+
+        /**
+         * @return {@code true} if the last write copied the part from a reference capture, {@code false} otherwise
+         */
+        private boolean isCopied() {
+            return this.copied;
+        }
+
+
+        /**
+         * Resets the writer for a part and clears the kept failure. The next write copies the part from the copy source, or lets the part write
+         * its values if there is none.
+         *
+         * @param types      the content of the game the next values are written from
+         * @param copySource the writer of the part in the reference capture, or {@code null} if the part is to be written
+         */
+        private void reset(@NotNull TypeResolver types, @Nullable StateSnapshotWriter copySource) {
+            this.writer.resetPart(types);
+
+            this.copySource = copySource;
+            this.failure    = null;
+        }
+
+        /**
+         * Clears the copy source once the parts of the capture are written.
+         */
+        private void clearCopySource() {
+            this.copySource = null;
+        }
+
+        /**
+         * Writes the part into the writer, or copies it from the copy source, and keeps the time and any failure. Changes only this slot, so the
+         * parts of a batch can be written on different threads; it never throws.
+         *
+         * @param part the recorded part
+         */
+        private void write(@NotNull SnapshotContributor part) {
+            StateSnapshotWriter source = this.copySource;
+            long start = System.nanoTime();
+
+            try {
+                if (source != null) {
+                    this.writer.copyPart(source);
+                } else {
+                    part.writeSnapshot(this.writer);
+                }
+            } catch (Throwable failure) {
+                this.failure = failure;
+            }
+
+            this.nanos  = System.nanoTime() - start;
+            this.copied = source != null;
+        }
+
+        /**
+         * Returns the failure of the last write and clears it.
+         *
+         * @return the failure of the last write, or {@code null} if it wrote the part
+         */
+        private @Nullable Throwable takeFailure() {
+            Throwable failure = this.failure;
+
+            this.failure = null;
+
+            return failure;
+        }
+    }
+
+    /**
      * Returns the writer of a part in the reference capture if it holds the part at the same index with the same tracked revision.
      *
      * @return the writer of the part in the reference capture, or {@code null} if the part is to be written
@@ -53,7 +155,7 @@ public final class StateSnapshotBuffer {
             return null;
         }
 
-        return reference.segments[index];
+        return reference.slots[index].getWriter();
     }
 
     /**
@@ -70,14 +172,10 @@ public final class StateSnapshotBuffer {
     }
 
     private final @NotNull StateSnapshotWriter frame;
-    private @NotNull StateSnapshotWriter @NotNull [] segments;
+    private @NotNull PartSlot @NotNull [] slots;
     private final @NotNull StateSnapshotWriter local;
 
-    private @Nullable StateSnapshotWriter @NotNull [] copySources;
     private int @NotNull [] concurrentParts;
-    private long @NotNull [] partNanos;
-    private boolean @NotNull [] partCopied;
-    private @Nullable Throwable @NotNull [] partFailures;
 
     private @Nullable SnapshotSubject subject;
     private boolean captured;
@@ -92,15 +190,11 @@ public final class StateSnapshotBuffer {
      * Creates a {@link StateSnapshotBuffer} instance without capture.
      */
     public StateSnapshotBuffer() {
-        this.frame    = new StateSnapshotWriter(new SnapshotConstants(), true);
-        this.segments = new StateSnapshotWriter[0];
-        this.local    = new StateSnapshotWriter(new SnapshotConstants());
+        this.frame = new StateSnapshotWriter(new SnapshotConstants(), true);
+        this.slots = new PartSlot[0];
+        this.local = new StateSnapshotWriter(new SnapshotConstants());
 
-        this.copySources     = new StateSnapshotWriter[0];
         this.concurrentParts = new int[0];
-        this.partNanos       = new long[0];
-        this.partCopied      = new boolean[0];
-        this.partFailures    = new Throwable[0];
 
         this.subject  = null;
         this.captured = false;
@@ -160,11 +254,28 @@ public final class StateSnapshotBuffer {
     public int getCapacity() {
         int capacity = this.frame.getBuffer().length + this.local.getBuffer().length;
 
-        for (StateSnapshotWriter segment : this.segments) {
-            capacity += segment.getBuffer().length;
+        for (PartSlot slot : this.slots) {
+            capacity += slot.getWriter().getBuffer().length;
         }
 
         return capacity;
+    }
+
+    /**
+     * @return the framed writer of the capture, which recorded the parts and the offsets they go at
+     */
+    @NotNull StateSnapshotWriter getFrame() {
+        return this.frame;
+    }
+
+    /**
+     * Returns the writer that holds the values of a part of the capture.
+     *
+     * @param index the index of the part in the capture's part order
+     * @return the writer of the part
+     */
+    @NotNull StateSnapshotWriter getPartWriter(int index) {
+        return this.slots[index].getWriter();
     }
 
 
@@ -211,8 +322,8 @@ public final class StateSnapshotBuffer {
      * @param compute   the compute lane of the batches, or {@code null} to write every part on the calling thread
      * @throws IllegalStateException if a part of the game cannot write its state or the scratch slot of a pool is held
      */
-    public void capture(@NotNull SnapshotSubject game, boolean hashed, @Nullable StateSnapshotBuffer reference,
-                        @Nullable SnapshotPartListener listener, @Nullable ComputeLane compute) {
+    public void capture(@NotNull SnapshotSubject game, boolean hashed,
+                        @Nullable StateSnapshotBuffer reference, @Nullable SnapshotPartListener listener, @Nullable ComputeLane compute) {
         StateSnapshotBuffer source = reference != null && reference != this && reference.captured && reference.subject == game ? reference : null;
         TypeResolver types = game.getTypes();
 
@@ -229,14 +340,14 @@ public final class StateSnapshotBuffer {
         this.writeParts(types, source, compute);
 
         for (int index = 0; index < partCount; index++) {
-            sharedSize += this.segments[index].getLength();
+            sharedSize += this.slots[index].getWriter().getLength();
         }
 
         if (listener != null) {
             for (int index = 0; index < partCount; index++) {
-                StateSnapshotWriter segment = this.segments[index];
+                PartSlot slot = this.slots[index];
 
-                listener.onPartWritten(index, this.frame.getPart(index), segment.getLength(), this.partNanos[index], this.partCopied[index]);
+                listener.onPartWritten(index, this.frame.getPart(index), slot.getWriter().getLength(), slot.getNanos(), slot.isCopied());
             }
         }
 
@@ -294,7 +405,7 @@ public final class StateSnapshotBuffer {
         StateSnapshotWriter frameWriter = this.frame;
         StateSnapshotReader reader = StateSnapshot.createReader(game, frameWriter.getBuffer(), 0, frameWriter.getLength(), frameWriter.getConstants());
 
-        reader.setSegments(frameWriter, this.segments, game == this.subject);
+        reader.setCapture(this, game == this.subject);
 
         StateSnapshot.readValues(game, reader);
 
@@ -332,9 +443,9 @@ public final class StateSnapshotBuffer {
         int length = frameConstants.getInlineLength(0, frameWriter.getLength());
 
         for (int index = 0; index < partCount; index++) {
-            StateSnapshotWriter segment = this.segments[index];
+            StateSnapshotWriter partWriter = this.slots[index].getWriter();
 
-            length += requireConstants(segment).getInlineLength(0, segment.getLength());
+            length += requireConstants(partWriter).getInlineLength(0, partWriter.getLength());
         }
 
         byte[] values = new byte[length];
@@ -342,11 +453,11 @@ public final class StateSnapshotBuffer {
         int written = 0;
 
         for (int index = 0; index < partCount; index++) {
-            StateSnapshotWriter segment = this.segments[index];
+            StateSnapshotWriter partWriter = this.slots[index].getWriter();
             int offset = frameWriter.getPartOffset(index);
 
             written  = frameConstants.writeInline(frameValues, position, offset, values, written);
-            written  = requireConstants(segment).writeInline(segment.getBuffer(), 0, segment.getLength(), values, written);
+            written  = requireConstants(partWriter).writeInline(partWriter.getBuffer(), 0, partWriter.getLength(), values, written);
             position = offset;
         }
 
@@ -369,15 +480,12 @@ public final class StateSnapshotBuffer {
 
         this.ensurePartCapacity(partCount);
 
-        Arrays.fill(this.partFailures, 0, partCount, null);
-
         try {
             for (int index = 0; index < partCount; index++) {
                 SnapshotContributor part = this.frame.getPart(index);
                 StateSnapshotWriter source = findCopySource(reference, index, part, this.frame.getPartRevision(index));
 
-                this.segments[index].resetPart(types);
-                this.copySources[index] = source;
+                this.slots[index].reset(types, source);
 
                 if (source != null || part.canCaptureConcurrently()) {
                     this.concurrentParts[concurrentCount] = index;
@@ -392,7 +500,9 @@ public final class StateSnapshotBuffer {
 
             this.writeConcurrentParts(batchStart, concurrentCount, compute);
         } finally {
-            Arrays.fill(this.copySources, 0, partCount, null);
+            for (int index = 0; index < partCount; index++) {
+                this.slots[index].clearCopySource();
+            }
         }
 
         this.throwFirstFailure(partCount);
@@ -401,7 +511,7 @@ public final class StateSnapshotBuffer {
     /**
      * Writes one batch of the parts listed in the concurrent parts, from a start position to an end position in the list. With a compute lane,
      * a batch of two or more parts runs through it: each part on any thread of the lane, the calling thread included. The lane returns once every
-     * part ended, and its join makes what each part kept at its own index (its writer, time, copy flag and failure) visible to the calling thread.
+     * part ended, and its join makes what each part kept in its own slot (its writer, time, copy flag and failure) visible to the calling thread.
      * Without a lane, for a batch of one part and when the lane's scope is closed, the parts run in index order on the calling thread.
      */
     private void writeConcurrentParts(int start, int end, @Nullable ComputeLane compute) {
@@ -423,26 +533,10 @@ public final class StateSnapshotBuffer {
     }
 
     /**
-     * Writes one recorded part into its writer, reset for the part, or copies it from its copy source, and keeps its time and any failure. Touches
-     * only the entries of the part's index, so the parts of a batch can be written on different threads; it never throws.
+     * Writes one recorded part into the writer of its slot, or copies it from its copy source ({@link PartSlot#write}); it never throws.
      */
     private void writePart(int index) {
-        StateSnapshotWriter segment = this.segments[index];
-        StateSnapshotWriter source = this.copySources[index];
-        long start = System.nanoTime();
-
-        try {
-            if (source != null) {
-                segment.copyPart(source);
-            } else {
-                this.frame.getPart(index).writeSnapshot(segment);
-            }
-        } catch (Throwable failure) {
-            this.partFailures[index] = failure;
-        }
-
-        this.partNanos[index]  = System.nanoTime() - start;
-        this.partCopied[index] = source != null;
+        this.slots[index].write(this.frame.getPart(index));
     }
 
     /**
@@ -454,11 +548,9 @@ public final class StateSnapshotBuffer {
         int firstIndex = 0;
 
         for (int index = 0; index < partCount; index++) {
-            Throwable failure = this.partFailures[index];
+            Throwable failure = this.slots[index].takeFailure();
 
             if (failure != null) {
-                this.partFailures[index] = null;
-
                 if (first == null) {
                     first      = failure;
                     firstIndex = index;
@@ -482,10 +574,10 @@ public final class StateSnapshotBuffer {
     }
 
     /**
-     * Grows the part arrays to hold a number of parts.
+     * Grows the part slots and the list of concurrent parts to hold a number of parts.
      */
     private void ensurePartCapacity(int partCount) {
-        int previousCapacity = this.segments.length;
+        int previousCapacity = this.slots.length;
 
         if (partCount <= previousCapacity) {
             return;
@@ -493,15 +585,11 @@ public final class StateSnapshotBuffer {
 
         int capacity = Math.max(partCount, previousCapacity * 2);
 
-        this.segments        = Arrays.copyOf(this.segments, capacity);
-        this.copySources     = Arrays.copyOf(this.copySources, capacity);
+        this.slots           = Arrays.copyOf(this.slots, capacity);
         this.concurrentParts = Arrays.copyOf(this.concurrentParts, capacity);
-        this.partNanos       = Arrays.copyOf(this.partNanos, capacity);
-        this.partCopied      = Arrays.copyOf(this.partCopied, capacity);
-        this.partFailures    = Arrays.copyOf(this.partFailures, capacity);
 
         for (int index = previousCapacity; index < capacity; index++) {
-            this.segments[index] = new StateSnapshotWriter(new SnapshotConstants());
+            this.slots[index] = new PartSlot();
         }
     }
 }

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -22,7 +23,7 @@ final class SnapshotConstants {
      */
     private static final int INITIAL_CAPACITY = 4;
 
-    private byte @NotNull [] @NotNull [] arrays;
+    private byte @NotNull [] @Nullable [] arrays;
     private int @NotNull [] offsets;
     private int count;
 

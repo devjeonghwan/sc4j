@@ -30,11 +30,13 @@ public final class WorkLane implements Executor {
      */
     private static final class Limiter {
         private final int permits;
+
         private final @NotNull Queue<@NotNull Runnable> waiting;
         private int running;
 
         private Limiter(int permits) {
             this.permits = permits;
+
             this.waiting = new ArrayDeque<>();
             this.running = 0;
         }
@@ -115,8 +117,10 @@ public final class WorkLane implements Executor {
     }
 
     /**
-     * @return the most tasks of the lane that run at a time: the threads of the background pool, or the limit of a view when it is smaller;
-     *         {@link Integer#MAX_VALUE} for the blocking lane
+     * Returns the most tasks of the lane that run at a time: the limit of a view if smaller, else the number of threads of the background
+     * pool, or {@link Integer#MAX_VALUE} for the blocking lane.
+     *
+     * @return the most tasks of the lane that run at a time
      */
     public int getParallelism() {
         Limiter currentLimiter = this.limiter;
@@ -233,7 +237,8 @@ public final class WorkLane implements Executor {
      * @throws IllegalStateException    if the scope is closed
      * @throws IllegalArgumentException if the first delay is negative or the delay between runs is not positive
      */
-    public @NotNull ScheduledWork scheduleRepeating(@NotNull String label, @NotNull Duration initialDelay, @NotNull Duration delay,
+    public @NotNull ScheduledWork scheduleRepeating(@NotNull String label,
+                                                    @NotNull Duration initialDelay, @NotNull Duration delay,
                                                     @NotNull Runnable task) {
         if (initialDelay.isNegative() || delay.isNegative() || delay.isZero()) {
             throw Exceptions.newIllegalArgumentException("Invalid delays: first {0}, then {1}", initialDelay, delay);
@@ -258,7 +263,7 @@ public final class WorkLane implements Executor {
      * @param name    the name of the view, the label of the tasks given without one
      * @param permits the most tasks that run at a time, at least {@code 1}
      * @return the created {@link WorkLane} instance
-     * @throws IllegalArgumentException if the number is less than {@code 1}
+     * @throws IllegalArgumentException if the limit is less than {@code 1}
      */
     public @NotNull WorkLane createLimited(@NotNull String name, int permits) {
         if (permits < 1) {
@@ -334,6 +339,13 @@ public final class WorkLane implements Executor {
         }
     }
 
+    /**
+     * Creates a task that runs another and logs its failure.
+     *
+     * @param label the label of the task
+     * @param task  the task
+     * @return the created task
+     */
     private @NotNull Runnable createLogged(@NotNull String label, @NotNull Runnable task) {
         return () -> {
             try {

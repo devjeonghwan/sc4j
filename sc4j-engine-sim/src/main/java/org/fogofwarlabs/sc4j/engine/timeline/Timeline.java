@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
@@ -115,14 +113,7 @@ public final class Timeline {
      */
     private static final int INITIAL_CAPACITY = 16;
 
-    /**
-     * The captures between two DEBUG reports of the costs of the parts.
-     */
-    private static final int PART_COST_LOG_CAPTURES = 1024;
-
     private static final long PERCENT = 100L;
-
-    private static final @NotNull Logger LOGGER = Logger.of(Timeline.class);
 
     /**
      * Hands over the commands of the running tick to the timeline's simulation.
@@ -749,6 +740,7 @@ public final class Timeline {
     private void runTick() {
         Game game = this.simulation.getGame();
         int tick = this.tick;
+        boolean again = tick < this.present;
         TickInputs tickInputs = this.inputs[tick & (this.inputs.length - 1)];
 
         if (game.getClock().getTick() != tick) {
@@ -778,7 +770,7 @@ public final class Timeline {
             this.running = null;
         }
 
-        this.costs.addSimulation(System.nanoTime() - start);
+        this.costs.addSimulation(System.nanoTime() - start, again);
 
         this.tick    = game.getClock().getTick();
         this.present = Math.max(this.present, this.tick);
@@ -797,7 +789,6 @@ public final class Timeline {
             throw Exceptions.newIllegalStateException("The timeline holds no snapshot at or before tick {0}.", target);
         }
 
-        int tick = this.getSnapshotTick(index);
         StateSnapshotBuffer snapshot = this.requireSnapshot(index);
         long start = System.nanoTime();
 
@@ -809,7 +800,6 @@ public final class Timeline {
 
         this.costs.addRestore(System.nanoTime() - start);
         this.restoreCount++;
-        LOGGER.debug("TIMELINE: back to tick {0}, {1} ticks run again.", tick, this.present - tick);
 
         this.releaseSnapshotsFrom(index + 1);
 
@@ -833,7 +823,6 @@ public final class Timeline {
 
     /**
      * Captures the game before a tick into the next slot of the snapshot ring, using a spare buffer if one exists, and thins the snapshots.
-     * Every {@value #PART_COST_LOG_CAPTURES} captures the part costs are logged at DEBUG.
      */
     private void capture(@NotNull Game game, int tick) {
         if (this.snapshotCount == this.snapshots.length) {
@@ -864,10 +853,6 @@ public final class Timeline {
 
         if (tick == this.present) {
             this.costs.addNewTickCapture();
-        }
-
-        if (this.costs.getCaptureCount() % PART_COST_LOG_CAPTURES == 0 && LOGGER.isEnabled(LogLevel.DEBUG)) {
-            LOGGER.debug("TIMELINE: part costs after {0} captures: {1}", this.costs.getCaptureCount(), this.costs.getPartCosts());
         }
 
         this.thinSnapshots();

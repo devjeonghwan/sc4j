@@ -23,7 +23,6 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public org.fogofwarlabs.sc4j.engine.simulation.TickRecorder getRecorder();
   public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
   public static final long DEPARTURE_MILLIS = 2000l;
-  public static final long STATISTICS_INTERVAL_MILLIS = 1000l;
   public void close();
   public void finish();
   public void leave();

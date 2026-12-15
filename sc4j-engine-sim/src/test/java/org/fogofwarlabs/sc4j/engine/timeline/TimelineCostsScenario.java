@@ -36,7 +36,7 @@ public final class TimelineCostsScenario {
     public static void addMeasurements(@NotNull TimelineCosts costs, long captureNanos, long simulationNanos, int count) {
         for (int index = 0; index < count; index++) {
             costs.addCapture(captureNanos, 0L);
-            costs.addSimulation(simulationNanos);
+            costs.addSimulation(simulationNanos, false);
         }
     }
 

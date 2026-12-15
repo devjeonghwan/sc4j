@@ -4241,6 +4241,144 @@ public final class org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType 
   public void write(org.fogofwarlabs.sc4j.engine.production.TrainUnitCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.profile.CounterStatistics {
+  public java.lang.String toString();
+  public long getMaximum();
+  public long getTotal();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileCounter getCounter();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.PacerProfile {
+  public boolean runTick(java.util.function.BooleanSupplier);
+  public org.fogofwarlabs.sc4j.engine.profile.PacerProfile(org.fogofwarlabs.sc4j.engine.profile.Profile, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
+  public org.fogofwarlabs.sc4j.engine.profile.Profile getProfile();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getTicks();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getWaiting();
+  public static final java.lang.String BEHIND_COUNTER = "behind";
+  public static final java.lang.String TICKS_RUN_COUNTER = "ticks run";
+  public static final java.lang.String TICKS_SECTION = "ticks";
+  public static final java.lang.String WAITING_SECTION = "waiting";
+  public void endUpdate(boolean, long);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.Profile {
+  public boolean isSessionRunning();
+  public boolean removeSource(org.fogofwarlabs.sc4j.engine.profile.ProfileSource);
+  public java.lang.String getLoopName();
+  public java.time.Duration getReportInterval();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.profile.ProfileCounter> getCounters();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.profile.ProfileSection> getSections();
+  public long getBudgetNanoseconds();
+  public long getRecentFrameNanoseconds();
+  public long getTickBudgetNanoseconds();
+  public org.fogofwarlabs.sc4j.engine.profile.Profile(java.lang.String, java.time.Duration);
+  public org.fogofwarlabs.sc4j.engine.profile.Profile(java.lang.String, java.time.Duration, java.util.function.LongSupplier);
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileCounter addCounter(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileReport endSession();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileReport getLastReport();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection addSection(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection addSection(java.lang.String, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection findSection(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getIdleSection();
+  public static final int MAXIMUM_COUNTERS = 32;
+  public static final int MAXIMUM_SECTIONS = 32;
+  public static final java.time.Duration DEFAULT_REPORT_INTERVAL;
+  public void addSource(org.fogofwarlabs.sc4j.engine.profile.ProfileSource);
+  public void beginFrame();
+  public void cancelFrame();
+  public void endFrame();
+  public void setBudget(long);
+  public void setIdleSection(org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
+  public void setTickBudget(long);
+  public void startSession();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.ProfileCounter {
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public void add(long);
+  public void increment();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.ProfileReport {
+  public boolean isSession();
+  public double getSeconds();
+  public int getFrames();
+  public int getFramesOverBudget();
+  public java.lang.String format();
+  public java.lang.String getLoopName();
+  public java.lang.String toString();
+  public java.util.List<java.lang.String> formatLines();
+  public java.util.List<java.lang.String> getNotes();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.profile.CounterStatistics> getCounters();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.profile.SectionStatistics> getSections();
+  public java.util.Map<org.fogofwarlabs.sc4j.engine.profile.ProfileSection, java.lang.Long> getWorstFrameSections();
+  public long getBudgetNanoseconds();
+  public long getGarbageCollectionMilliseconds();
+  public long getGarbageCollections();
+  public long getWorstFrameNanoseconds();
+  public org.fogofwarlabs.sc4j.engine.profile.CounterStatistics findCounter(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.profile.SectionStatistics findSection(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.profile.SectionStatistics getTotal();
+  public static final int REPORTED_PERCENTILE = 95;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.ProfileSection {
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public long getRecentNanoseconds();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getParent();
+  public void add(long);
+  public void begin();
+  public void end();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.profile.ProfileSource {
+  public default java.lang.String describe();
+  public default java.lang.String describeSession();
+  public default void sample(org.fogofwarlabs.sc4j.engine.profile.Profile);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.SectionStatistics {
+  public int getFrames();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public long getAverageNanoseconds();
+  public long getAverageSelfNanoseconds();
+  public long getMaximumNanoseconds();
+  public long getPercentileNanoseconds(int);
+  public long getTotalNanoseconds();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getSection();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.SessionProfile {
+  public boolean isMeasuring();
+  public org.fogofwarlabs.sc4j.engine.profile.PacerProfile getPacerProfile();
+  public org.fogofwarlabs.sc4j.engine.profile.Profile getProfile();
+  public org.fogofwarlabs.sc4j.engine.profile.ProfileReport end();
+  public org.fogofwarlabs.sc4j.engine.profile.SessionProfile(org.fogofwarlabs.sc4j.engine.profile.Profile, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
+  public void detach();
+  public void start(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource implements org.fogofwarlabs.sc4j.engine.profile.ProfileSource {
+  public java.lang.String describe();
+  public org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource(org.fogofwarlabs.sc4j.engine.session.SessionStatus);
+  public org.fogofwarlabs.sc4j.engine.session.SessionStatus getStatus();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource implements org.fogofwarlabs.sc4j.engine.profile.ProfileSource {
+  public java.lang.String describeSession();
+  public org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource(org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts, org.fogofwarlabs.sc4j.engine.profile.ProfileSection);
+  public static final int DESCRIBED_PARTS = 8;
+  public static final java.lang.String AGAIN_COUNTER = "ticks again";
+  public static final java.lang.String AGAIN_SECTION = "again";
+  public static final java.lang.String CAPTURE_SECTION = "capture";
+  public static final java.lang.String RESTORE_SECTION = "restore";
+  public static final java.lang.String ROLLBACKS_COUNTER = "rollbacks";
+  public void sample(org.fogofwarlabs.sc4j.engine.profile.Profile);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles implements org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getActiveCount();
@@ -5135,6 +5273,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public long getOwedMicroseconds();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.game.tick.GameClock getGameClock();
+  public org.fogofwarlabs.sc4j.engine.profile.PacerProfile getProfile();
   public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate, int);
@@ -5149,6 +5288,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public void setMaximumTicksPerUpdate(int);
   public void setOwedTimePolicy(org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy);
   public void setPaused(boolean);
+  public void setProfile(org.fogofwarlabs.sc4j.engine.profile.PacerProfile);
   public void setSpeed(int);
   public void setSpeedSteps(java.util.List<java.lang.Integer>);
   public void setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
@@ -5766,16 +5906,21 @@ public final class org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts {
   public int getSnapshotInterval();
   public java.util.List<org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost> getPartCosts();
   public long estimateRestoreNanos();
+  public long getAgainCount();
+  public long getAgainTotalNanos();
   public long getBufferBytes();
   public long getCaptureBytes();
   public long getCaptureCount();
   public long getCaptureNanos();
+  public long getCaptureTotalNanos();
   public long getCreatedBufferCount();
   public long getNewTickCaptureCount();
   public long getRestoreCount();
   public long getRestoreNanos();
+  public long getRestoreTotalNanos();
   public long getSimulationCount();
   public long getSimulationNanos();
+  public long getSimulationTotalNanos();
   public long getSnapshotBytes();
   public static final int AVERAGE_WEIGHT = 8;
   public static final long UNKNOWN = -1l;

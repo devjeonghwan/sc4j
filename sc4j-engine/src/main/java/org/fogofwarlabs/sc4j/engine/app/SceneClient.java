@@ -24,6 +24,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.profile.Profile;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -75,10 +77,30 @@ import java.util.function.LongSupplier;
  * positions of the input events are converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the
  * pointer pictures at the whole number nearest the scale.
  * <p>
+ * The client's frame profile ({@link #getProfile()}, loop {@value #PROFILE_LOOP_NAME}) holds the engine sections in this order:
+ * {@value ClientHost#EVENTS_SECTION}, {@value #UPDATE_SECTION} (the input script, the scene switch and the updates of the music and the
+ * scenes), {@value #DRAW_SECTION} (the renderer's passes, the scene and the layers), {@value ClientShell#PRESENT_SECTION} and
+ * {@value ClientHost#PACE_SECTION}. A mod adds its own sections under them once at its start, for example its world drawing under
+ * {@link #getDrawSection()}. A scene that shows a game starts a session of the profile and ends it when the game ends
+ * ({@link Profile#startSession()}, {@link Profile#endSession()}); the client's close ends a session still running.
+ * <p>
  * The {@link ClientShell} runs it on a window of a client platform; an offscreen run (a test, a screenshot) drives the same frames on an
  * {@link ImageCanvas} of the {@link HeadlessPlatform}.
  */
 public final class SceneClient implements AutoCloseable {
+    /**
+     * The name of the client's loop in its profile's reports.
+     */
+    public static final @NotNull String PROFILE_LOOP_NAME = "client";
+    /**
+     * The name of the profile section of a frame's update.
+     */
+    public static final @NotNull String UPDATE_SECTION = "update";
+    /**
+     * The name of the profile section of a frame's drawing.
+     */
+    public static final @NotNull String DRAW_SECTION = "draw";
+
     private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
 
     private static final int BACKGROUND_COLOR = 0x000000FF;
@@ -431,6 +453,10 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull List<@NotNull InputHandler> inputHandlers;
     private final @NotNull ScriptRoute scriptRoute;
 
+    private final @NotNull Profile profile;
+    private final @NotNull ProfileSection updateSection;
+    private final @NotNull ProfileSection drawSection;
+
     private final @NotNull MusicPlaylist music;
     private final @NotNull SettingVolume soundVolume;
     private final @NotNull SettingVolume musicVolume;
@@ -514,6 +540,17 @@ public final class SceneClient implements AutoCloseable {
         this.doublePresses = new DoublePressDetector();
         this.inputHandlers = new CopyOnWriteArrayList<>();
         this.scriptRoute   = new ScriptRoute();
+
+        // The engine's sections in the order of a frame.
+        this.profile = new Profile(PROFILE_LOOP_NAME, Profile.DEFAULT_REPORT_INTERVAL);
+
+        this.profile.addSection(ClientHost.EVENTS_SECTION);
+
+        this.updateSection = this.profile.addSection(UPDATE_SECTION);
+        this.drawSection   = this.profile.addSection(DRAW_SECTION);
+
+        this.profile.addSection(ClientShell.PRESENT_SECTION);
+        this.profile.addSection(ClientHost.PACE_SECTION);
 
         this.music       = new MusicPlaylist(audio);
         this.soundVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
@@ -674,6 +711,27 @@ public final class SceneClient implements AutoCloseable {
      */
     public void setInputClock(@NotNull LongSupplier inputClock) {
         this.inputClock = inputClock;
+    }
+
+    /**
+     * @return the profile of the client's frames, in which the host, the shell and the client measure the engine sections
+     */
+    public @NotNull Profile getProfile() {
+        return this.profile;
+    }
+
+    /**
+     * @return the profile section of a frame's update, the parent of a mod's sections of its update
+     */
+    public @NotNull ProfileSection getUpdateSection() {
+        return this.updateSection;
+    }
+
+    /**
+     * @return the profile section of a frame's drawing, the parent of a mod's sections of its drawing
+     */
+    public @NotNull ProfileSection getDrawSection() {
+        return this.drawSection;
     }
 
     /**
@@ -939,22 +997,31 @@ public final class SceneClient implements AutoCloseable {
      * @throws IOException if a scene cannot read a resource it draws or the frame of a {@code shot} step cannot be saved
      */
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
+        UiSurface current;
+
         this.time         = time;
         this.frameSkipped = false;
 
-        this.advanceInputScript(framebufferWidth, framebufferHeight);
+        this.updateSection.begin();
 
-        this.cursor.setScale(this.displayScale.getWholeScale());
-        this.scenes.applyPendingScene(time);
+        try {
+            this.advanceInputScript(framebufferWidth, framebufferHeight);
 
-        ClientScene scene = this.scenes.getScene();
-        UiSurface current = this.placeSurface(framebufferWidth, framebufferHeight);
+            this.cursor.setScale(this.displayScale.getWholeScale());
+            this.scenes.applyPendingScene(time);
 
-        this.display.setFrameContext(scene != null ? scene.getFrameContext() : FrameContext.MENU);
+            ClientScene scene = this.scenes.getScene();
 
-        this.music.update(time);
-        this.scenes.update(time);
-        this.updateTextInput();
+            current = this.placeSurface(framebufferWidth, framebufferHeight);
+
+            this.display.setFrameContext(scene != null ? scene.getFrameContext() : FrameContext.MENU);
+
+            this.music.update(time);
+            this.scenes.update(time);
+            this.updateTextInput();
+        } finally {
+            this.updateSection.end();
+        }
 
         if (this.frameSkipped && !this.quitRequested) {
             this.saveChangedSettings();
@@ -1059,23 +1126,29 @@ public final class SceneClient implements AutoCloseable {
         ClientScene scene = this.scenes.getScene();
         FrameRenderer renderer = scene != null ? scene.findFrameRenderer() : null;
 
-        this.layers.place(this.width, this.height);
-
-        if (renderer != null) {
-            renderer.render(this.device, current);
-        }
-
-        this.canvas.begin(current);
-
-        if (renderer == null) {
-            this.canvas.fillRectangle(0, 0, this.width, this.height, BACKGROUND_COLOR);
-        }
+        this.drawSection.begin();
 
         try {
-            this.scenes.draw(this.canvas);
-            this.layers.draw(this.canvas);
+            this.layers.place(this.width, this.height);
+
+            if (renderer != null) {
+                renderer.render(this.device, current);
+            }
+
+            this.canvas.begin(current);
+
+            if (renderer == null) {
+                this.canvas.fillRectangle(0, 0, this.width, this.height, BACKGROUND_COLOR);
+            }
+
+            try {
+                this.scenes.draw(this.canvas);
+                this.layers.draw(this.canvas);
+            } finally {
+                this.canvas.end();
+            }
         } finally {
-            this.canvas.end();
+            this.drawSection.end();
         }
     }
 
@@ -1135,8 +1208,8 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then stops the music and closes its player, stops following the bound volumes and the run's settings, and closes an offscreen
-     * display the client made.
+     * every scene, then ends a session of the profile still running, then stops the music and closes its player, stops following the bound
+     * volumes and the run's settings, and closes an offscreen display the client made.
      */
     @Override
     public void close() {
@@ -1148,6 +1221,7 @@ public final class SceneClient implements AutoCloseable {
                 () -> this.inputMethod.setEnabled(false),
                 this.layers::close,
                 this.scenes::close,
+                this.profile::endSession,
                 this.music::close,
                 this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)

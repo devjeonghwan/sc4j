@@ -12,15 +12,12 @@ import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
-import org.fogofwarlabs.sc4j.engine.timeline.SnapshotPartCost;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.LongSupplier;
 
@@ -44,7 +41,7 @@ import java.util.function.LongSupplier;
  * share of the tick time ({@link Timeline#setCaptureSamplePercent}). It restores the game's start state a few times
  * ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of a restore compiled. A rollback restores without a state hash check
  * unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state hashes are the shared ones
- * ({@link Simulation#computeSharedTickHash()}). Leaving the session logs the measured costs with the snapshot parts of the longest capture time.
+ * ({@link Simulation#computeSharedTickHash()}). The measured costs are read through {@link #getCosts()}.
  * <p>
  * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
  * and a tick listener writes nothing the snapshot or the state hash covers.
@@ -80,10 +77,6 @@ public final class RollbackSession implements NetworkSession {
      * The restores of the present state at the session's start that compile the code of a restore before the first rollback.
      */
     private static final int RESTORE_WARM_UP = 16;
-    /**
-     * The snapshot parts of the longest capture time that the leave logs.
-     */
-    private static final int LOGGED_PART_COSTS = 8;
 
     private static final @NotNull Logger LOGGER = Logger.of(RollbackSession.class);
 
@@ -543,7 +536,7 @@ public final class RollbackSession implements NetworkSession {
     /**
      * Leaves the session through its transport ({@link LockstepTransport#leave}).
      * <p>
-     * The session runs no further tick. The first leave logs the measured costs with the snapshot parts of the longest capture time.
+     * The session runs no further tick.
      *
      * @param reason the departure reason, such as {@link DepartureReason#LEAVE}
      */
@@ -552,7 +545,6 @@ public final class RollbackSession implements NetworkSession {
         if (!this.left) {
             this.left = true;
 
-            this.logCosts();
             this.transport.leave(reason);
         }
     }
@@ -563,22 +555,6 @@ public final class RollbackSession implements NetworkSession {
     @Override
     public void dropWaitingPeers() {
         this.transport.dropWaitingPeers();
-    }
-
-    /**
-     * Logs the timeline's average capture, restore and simulation times with their counts, and the costs of the
-     * {@value #LOGGED_PART_COSTS} snapshot parts of the longest average capture time.
-     */
-    private void logCosts() {
-        TimelineCosts costs = this.timeline.getCosts();
-        List<SnapshotPartCost> parts = new ArrayList<>(costs.getPartCosts());
-
-        parts.sort(Comparator.comparingLong(SnapshotPartCost::getCaptureNanos).reversed());
-
-        LOGGER.info("ROLLBACK: {0} costs at tick {1}: capture {2} ns x {3} ({4} B), restore {5} ns x {6}, simulation {7} ns x {8}; parts: {9}.",
-                    this.roster.getLocal().getPeer(), this.timeline.getTick(), costs.getCaptureNanos(), costs.getCaptureCount(),
-                    costs.getCaptureBytes(), costs.getRestoreNanos(), this.timeline.getRestoreCount(), costs.getSimulationNanos(),
-                    costs.getSimulationCount(), parts.subList(0, Math.min(parts.size(), LOGGED_PART_COSTS)));
     }
 
     /**
@@ -596,11 +572,7 @@ public final class RollbackSession implements NetworkSession {
             return;
         }
 
-        TimelineCosts costs = this.timeline.getCosts();
-
-        LOGGER.info("ROLLBACK: snapshot interval {0} instead of {1} at tick {2}; capture {3} ns, simulation {4} ns, {5} restores so far.",
-                    chosen, current, this.timeline.getPresentTick(), costs.getCaptureNanos(), costs.getSimulationNanos(),
-                    this.timeline.getRestoreCount());
+        LOGGER.debug("ROLLBACK: snapshot interval {0} instead of {1} at tick {2}.", chosen, current, this.timeline.getPresentTick());
 
         this.timeline.setSnapshotInterval(chosen);
         this.applySnapshotInterval(chosen);

@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.base.log.LogSink;
-import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
@@ -32,7 +30,6 @@ import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -40,12 +37,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Tests the headless network game on in-memory local networks with a manual clock: finding and joining a room, the start, the same state hash
- * every tick, statistics logs, factories that replace the layers or give the game late, and leaves with complete departures.
+ * every tick, factories that replace the layers or give the game late, and leaves with complete departures.
  */
 final class NetworkGameTest {
     private static final int DIGEST_LENGTH = 32;
@@ -81,11 +76,6 @@ final class NetworkGameTest {
     private static final int SETTLING_TICKS = 100;
     private static final int SETTLED_TICKS = 200;
     private static final int IN_STEP_TICKS = 1;
-
-    private static final @NotNull Pattern STATISTICS_LINE = Pattern.compile(
-            "NetworkGame - NETWORK GAME: Peer (\\d+) at tick (\\d+), confirmed (\\d+), (\\w+) (\\d+), (\\d+) rollbacks, (\\d+) ticks run again, " +
-            "(\\d+) mispredictions, (\\d+) held ticks\\."
-    );
 
     /**
      * Holds the maps of one machine in memory.
@@ -489,38 +479,6 @@ final class NetworkGameTest {
         return Objects.requireNonNull(game.getNetworkSession()).getDepartures().size();
     }
 
-    private static void assertStatisticsLine(@NotNull String line, @NotNull LockstepPeer peer, @NotNull SessionStatistics statistics) {
-        Matcher matcher = STATISTICS_LINE.matcher(line);
-
-        Assertions.assertTrue(matcher.find(), line);
-        Assertions.assertEquals(peer.getNumber(), Integer.parseInt(matcher.group(1)), line);
-        Assertions.assertEquals(statistics.getTick(), Integer.parseInt(matcher.group(2)), line);
-        Assertions.assertEquals(statistics.getConfirmedTick(), Integer.parseInt(matcher.group(3)), line);
-        Assertions.assertEquals(statistics.getInputMode().name(), matcher.group(4), line);
-        Assertions.assertEquals(statistics.getInputDelay(), Integer.parseInt(matcher.group(5)), line);
-        Assertions.assertEquals(statistics.getRollbackCount(), Integer.parseInt(matcher.group(6)), line);
-        Assertions.assertEquals(statistics.getResimulatedTicks(), Integer.parseInt(matcher.group(7)), line);
-        Assertions.assertEquals(statistics.getMispredictionCount(), Integer.parseInt(matcher.group(8)), line);
-        Assertions.assertEquals(statistics.getHeldTicks(), Integer.parseInt(matcher.group(9)), line);
-    }
-
-    private static void assertStatisticsIntervals(@NotNull List<@NotNull String> lines, @NotNull List<@NotNull Long> times, long startMillis) {
-        Map<String, Long> previousTimes = new HashMap<>();
-
-        for (int index = 0; index < lines.size(); index++) {
-            String line = lines.get(index);
-            long time = times.get(index);
-            Matcher matcher = STATISTICS_LINE.matcher(line);
-
-            Assertions.assertTrue(matcher.find(), line);
-
-            long previous = previousTimes.getOrDefault(matcher.group(1), startMillis);
-
-            Assertions.assertTrue(time - previous >= NetworkGame.STATISTICS_INTERVAL_MILLIS, "at most one log a second: " + line);
-            previousTimes.put(matcher.group(1), time);
-        }
-    }
-
     private static int getTick(@NotNull NetworkGame<InetSocketAddress> game) {
         return Objects.requireNonNull(game.getNetworkSession()).getSimulation().getTick();
     }
@@ -570,21 +528,8 @@ final class NetworkGameTest {
 
     private final @NotNull LockstepGameScenario scenario;
 
-    private @Nullable LogSink statisticsSink;
-
     NetworkGameTest() {
         this.scenario = new LockstepGameScenario();
-
-        this.statisticsSink = null;
-    }
-
-    @AfterEach
-    void detachStatisticsSink() {
-        LogSink attached = this.statisticsSink;
-
-        if (attached != null) {
-            Logging.removeSink(attached);
-        }
     }
 
     @Test
@@ -601,19 +546,7 @@ final class NetworkGameTest {
         LanNetwork hostNetwork = new LanNetwork(memory.open());
         LanNetwork guestNetwork = new LanNetwork(memory.open());
 
-        List<String> statisticsLines = new ArrayList<>();
-        List<Long> statisticsTimes = new ArrayList<>();
-
         hostMaps.addMap(map, mapContents);
-
-        this.statisticsSink = (level, line) -> {
-            if (STATISTICS_LINE.matcher(line).find()) {
-                statisticsLines.add(line);
-                statisticsTimes.add(clock.getMillis());
-            }
-        };
-
-        Logging.addSink(this.statisticsSink);
 
         RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, 0, SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
                                           SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
@@ -654,8 +587,6 @@ final class NetworkGameTest {
 
                 Assertions.assertTrue(hostLobby.isReadyToStart());
                 Assertions.assertNull(host.getGame());
-
-                long startMillis = clock.getMillis();
 
                 host.start(LockstepGameScenario.SEED);
 
@@ -716,27 +647,6 @@ final class NetworkGameTest {
                 Assertions.assertNull(guest.getLocalPlayer(), "the guest observes");
                 Assertions.assertNotNull(host.getLocalPlayer());
 
-                host.poll();
-                guest.poll();
-
-                int loggedCount = statisticsLines.size();
-
-                host.poll();
-                guest.poll();
-
-                Assertions.assertEquals(loggedCount, statisticsLines.size(), "no second log within a second");
-
-                clock.advance(NetworkGame.STATISTICS_INTERVAL_MILLIS);
-                host.poll();
-                guest.poll();
-
-                Assertions.assertEquals(loggedCount + 2, statisticsLines.size(), "one log per machine once a second passed");
-                assertStatisticsLine(statisticsLines.get(loggedCount), hostMessages.getLocalPeer(),
-                                     Objects.requireNonNull(host.getNetworkSession()).getStatistics());
-                assertStatisticsLine(statisticsLines.get(loggedCount + 1), guestMessages.getLocalPeer(),
-                                     Objects.requireNonNull(guest.getNetworkSession()).getStatistics());
-                assertStatisticsIntervals(statisticsLines, statisticsTimes, startMillis);
-
                 host.leave();
                 guest.leave();
 
@@ -750,14 +660,6 @@ final class NetworkGameTest {
                 Assertions.assertTrue(hostMessages.isDeparted(guestPeer), "the guest's departure leaves the messages");
                 Assertions.assertTrue(host.isFinished() && guest.isFinished());
                 Assertions.assertFalse(host.runTick(), "a machine that left runs no tick");
-
-                int leftCount = statisticsLines.size();
-
-                clock.advance(NetworkGame.STATISTICS_INTERVAL_MILLIS);
-                host.poll();
-                guest.poll();
-
-                Assertions.assertEquals(leftCount, statisticsLines.size(), "a machine that left logs no statistics");
             }
         }
     }

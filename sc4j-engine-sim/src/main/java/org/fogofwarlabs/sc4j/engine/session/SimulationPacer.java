@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.session;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
+import org.fogofwarlabs.sc4j.engine.profile.PacerProfile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,6 +23,9 @@ import java.util.function.BooleanSupplier;
  * ({@link #setUntimedTicks}): an update whose next tick is untimed runs a fixed number of ticks regardless of the time. An unpaced pacer
  * ({@link #setUnpaced}) runs ticks regardless of the time, still bound by the most ticks per update. A tick the game holds back uses its time
  * without running ({@link #skipTick}). {@link #increaseSpeed} and {@link #decreaseSpeed} step through the speed steps ({@link #setSpeedSteps}).
+ * <p>
+ * A pacer with a {@link PacerProfile} ({@link #setProfile}) runs each tick through it, which times the ticks and the waits for a tick that
+ * could not run and counts the updates that fell behind; the profile only measures and never changes which ticks run.
  * <p>
  * The pacer is not thread-safe.
  */
@@ -65,6 +69,8 @@ public final class SimulationPacer {
     private long owedMicroseconds;
     private int periodTick;
 
+    private @Nullable PacerProfile profile;
+
     /**
      * Creates a {@link SimulationPacer} instance at normal speed with {@value #DEFAULT_MAXIMUM_TICKS_PER_UPDATE} ticks per update at most and
      * the default {@link OwedTimePolicy#ONE_TICK}.
@@ -99,6 +105,8 @@ public final class SimulationPacer {
 
         this.owedMicroseconds = 0L;
         this.periodTick       = 0;
+
+        this.profile = null;
     }
 
     /**
@@ -321,6 +329,23 @@ public final class SimulationPacer {
     }
 
     /**
+     * @return the profile that measures the pacer's ticks, or {@code null} if they are not measured
+     */
+    public @Nullable PacerProfile getProfile() {
+        return this.profile;
+    }
+
+    /**
+     * Sets the profile that measures the pacer's ticks: each tick of an update runs through it ({@link PacerProfile#runTick}) and each update
+     * that runs ticks ends at it ({@link PacerProfile#endUpdate}).
+     *
+     * @param profile the profile, or {@code null} to stop measuring
+     */
+    public void setProfile(@Nullable PacerProfile profile) {
+        this.profile = profile;
+    }
+
+    /**
      * Returns the time the next tick uses, its share of the current tick rate's period, in whole microseconds.
      */
     private long getTickMicroseconds() {
@@ -359,15 +384,15 @@ public final class SimulationPacer {
         int ran = 0;
 
         if (this.unpaced) {
-            while (ran < limit && tick.getAsBoolean()) {
+            while (ran < limit && this.runTick(tick)) {
                 ran++;
             }
 
-            return ran;
+            return this.endUpdate(ran, false);
         }
 
         if (untimed != null && untimed.isNextTickUntimed()) {
-            return this.runUntimedTicks(untimed, tick);
+            return this.endUpdate(this.runUntimedTicks(untimed, tick), false);
         }
 
         long tickMicroseconds = this.getTickMicroseconds();
@@ -377,7 +402,7 @@ public final class SimulationPacer {
         this.owedMicroseconds = this.owedTimePolicy.limitBeforeTicks(this.owedMicroseconds, tickMicroseconds);
 
         while (ran < limit && this.owedMicroseconds >= tickMicroseconds && (untimed == null || !untimed.isNextTickUntimed())) {
-            if (!tick.getAsBoolean()) {
+            if (!this.runTick(tick)) {
                 stopped = true;
 
                 break;
@@ -394,7 +419,33 @@ public final class SimulationPacer {
             tickMicroseconds = this.getTickMicroseconds();
         }
 
+        boolean behind = !stopped && ran == limit && this.owedMicroseconds >= tickMicroseconds;
+
         this.owedMicroseconds = this.owedTimePolicy.limitAfterTicks(this.owedMicroseconds, tickMicroseconds, stopped);
+
+        return this.endUpdate(ran, behind);
+    }
+
+    /**
+     * Runs one tick, through the profile if one measures the ticks.
+     */
+    private boolean runTick(@NotNull BooleanSupplier tick) {
+        PacerProfile current = this.profile;
+
+        return current == null ? tick.getAsBoolean() : current.runTick(tick);
+    }
+
+    /**
+     * Ends an update at the profile if one measures the ticks.
+     *
+     * @return the ticks that ran
+     */
+    private int endUpdate(int ran, boolean behind) {
+        PacerProfile current = this.profile;
+
+        if (current != null) {
+            current.endUpdate(behind, TimeUnit.MICROSECONDS.toNanos(this.getTickMicroseconds()));
+        }
 
         return ran;
     }
@@ -414,7 +465,7 @@ public final class SimulationPacer {
 
         this.owedMicroseconds = 0L;
 
-        while (ran < limit && untimed.isNextTickUntimed() && tick.getAsBoolean()) {
+        while (ran < limit && untimed.isNextTickUntimed() && this.runTick(tick)) {
             ran++;
 
             if (followed != null) {

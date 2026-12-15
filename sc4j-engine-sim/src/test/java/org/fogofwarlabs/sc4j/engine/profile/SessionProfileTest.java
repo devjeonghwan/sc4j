@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.profile;
 
+import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
@@ -105,7 +106,8 @@ final class SessionProfileTest {
 
         commands.freeze();
 
-        return SessionFactory.createNetwork(new PlainDriver(new Simulation(game, local)), commands, null, local, status);
+        return SessionFactory.createNetwork(WorkService.createDirect().getRoot(), new PlainDriver(new Simulation(game, local)), commands, null, local,
+                                            status);
     }
 
     @Test

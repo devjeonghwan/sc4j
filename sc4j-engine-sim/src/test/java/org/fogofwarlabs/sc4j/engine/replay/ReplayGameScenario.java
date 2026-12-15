@@ -142,7 +142,7 @@ public final class ReplayGameScenario {
     public @NotNull GameSetup createSetup(long seed) {
         String name = this.map.getName();
 
-        return new GameSetup.Builder(new MapReference(name, this.mapContents))
+        return new GameSetup.Builder(new MapReference(name, this.mapContents.length, this.mapContents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

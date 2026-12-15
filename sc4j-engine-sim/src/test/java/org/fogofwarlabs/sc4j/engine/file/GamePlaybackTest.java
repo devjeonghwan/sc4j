@@ -109,8 +109,8 @@ final class GamePlaybackTest {
 
         @Override
         public @NotNull GameSetup getSetup() {
-            return new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                                                                                .build();
+            return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                                                                                    .build();
         }
 
         @Override

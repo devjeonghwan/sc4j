@@ -101,7 +101,7 @@ public final class SkirmishSessionScenario {
         this.commands.register(this.orders);
         this.commands.freeze();
 
-        GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents))
+        GameSetup setup = new GameSetup.Builder(new MapReference(this.map.getName(), contents.length, contents))
                 .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
                 .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.scenario.getRaiders()))
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))

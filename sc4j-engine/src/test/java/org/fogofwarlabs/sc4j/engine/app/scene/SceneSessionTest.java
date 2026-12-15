@@ -28,7 +28,7 @@ final class SceneSessionTest {
     private static final int TICK_MILLISECONDS = 10;
 
     private static @NotNull GameSession createSession(@NotNull WorkScope parent) {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0]))
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .build();
         Game game = Game.create(new GameDefinition.Builder().build(), setup);

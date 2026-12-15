@@ -232,7 +232,7 @@ final class ScriptGameSnapshotTest {
     private static @NotNull Game createGame(@NotNull ScriptMachine machine) {
         GameDefinition definition = new GameDefinition.Builder().useSystem(KEY, context -> new BeaconScriptSystem(machine)).build();
         PlayerSlot player = new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null);
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", new byte[0])).addPlayer(player).build();
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).addPlayer(player).build();
 
         return Game.create(definition, setup);
     }

@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.profile;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Accumulates the frames of a {@link Profile} over one report interval or one session: per section and for the whole frame the sum, the self
@@ -148,7 +144,7 @@ final class ProfileWindow {
     }
 
     private void addTime(int index, long nanoseconds, long selfNanoseconds) {
-        this.sums[index] += nanoseconds;
+        this.sums[index] +=     nanoseconds;
         this.selfSums[index] += selfNanoseconds;
         this.maximums[index] = Math.max(this.maximums[index], nanoseconds);
         this.histograms[index][ProfileHistogramUtils.toBucket(nanoseconds)]++;

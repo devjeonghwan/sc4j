@@ -148,7 +148,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
         this.policy    = policy;
         this.growth    = growth;
 
-        this.capacity           = capacity;
+        this.capacity = capacity;
         // The array holds only objects of the factory, all of type E.
         this.entities           = (E[]) new Entity[capacity];
         this.concurrentEntities = true;

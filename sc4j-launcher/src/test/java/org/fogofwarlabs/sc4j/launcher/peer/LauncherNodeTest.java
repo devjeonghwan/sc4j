@@ -34,11 +34,7 @@ import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.Closeable;
@@ -476,7 +472,7 @@ final class LauncherNodeTest {
      * third peer of the self-tests of the nodes started after it.
      */
     private @NotNull LauncherNode startHelper(@NotNull InstallLayout install, @NotNull LauncherNode seed) throws IOException,
-                                                                                                            InterruptedException {
+                                                                                                                 InterruptedException {
         writeSeeds(install.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
         LauncherNode helper = this.start(install, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createSharedHostConfiguration());

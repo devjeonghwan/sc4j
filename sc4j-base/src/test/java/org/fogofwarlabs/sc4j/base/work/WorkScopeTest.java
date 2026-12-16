@@ -26,7 +26,7 @@ final class WorkScopeTest {
 
     WorkScopeTest() {
         this.service = WorkService.create(WorkSettings.builder().setBackgroundThreads(BACKGROUND_THREADS).setComputeThreads(COMPUTE_THREADS)
-                                                                .setStopTimeout(STOP_TIMEOUT).build());
+                                                      .setStopTimeout(STOP_TIMEOUT).build());
     }
 
     @AfterEach

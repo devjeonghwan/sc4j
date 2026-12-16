@@ -18,11 +18,7 @@ import org.fogofwarlabs.sc4j.launcher.peer.NodeSettings;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.net.InetAddress;

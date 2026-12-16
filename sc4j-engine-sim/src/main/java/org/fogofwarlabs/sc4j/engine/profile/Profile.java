@@ -622,7 +622,7 @@ public final class Profile {
         ProfileSection parent = section.getParent();
 
         this.frameInclusive[section.getIndex()] += nanoseconds;
-        this.frameSelf[section.getIndex()] += nanoseconds;
+        this.frameSelf[section.getIndex()] +=      nanoseconds;
 
         if (parent != null) {
             this.frameSelf[parent.getIndex()] -= nanoseconds;

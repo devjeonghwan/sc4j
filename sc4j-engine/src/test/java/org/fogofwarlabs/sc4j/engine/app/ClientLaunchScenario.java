@@ -9,7 +9,9 @@ import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.map.MapSource;
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
@@ -148,6 +150,26 @@ public final class ClientLaunchScenario {
      */
     public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull Mod mod) throws ModException, IOException {
         return open(MANIFEST, folder, mod);
+    }
+
+    /**
+     * Boots the given mod under the manifest of the small test mod, installed in the given folder, with a run's Beacon.Link.
+     *
+     * @param folder     the folder of the test install
+     * @param mod        the mod
+     * @param beaconLink creates the run's Beacon.Link
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull Mod mod,
+                                            ModHostOptions.@NotNull BeaconLinkFactory beaconLink) throws ModException, IOException {
+        try {
+            return ModHost.open(InstanceModSource.of(ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)), mod),
+                                TestModHost.createOptions(folder).setBeaconLinkFactory(beaconLink).build());
+        } catch (ManifestException | SettingValuesException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
+        }
     }
 
     /**

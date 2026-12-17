@@ -836,7 +836,7 @@ private static void copySeeds(ModContext context) throws IOException {
   - `true`를 돌려주는 처리기는 이벤트를 가져가 경로를 끝냅니다: 뒤의 처리기, 레이어, 레이어 드래그, 씬은 보지 못합니다.
   - `false`를 돌려주는 처리기는 입력을 따라가기만 합니다. 예를 들어 포인터와 버튼 상태, 클라이언트 전체 단축키, 게임이 기록하는 키 상태입니다.
   - 처리기는 지울 때까지 씬 전환을 넘어 남습니다.
-- 게임이 있고 클라이언트가 없는 모드는 엔진 기본 클라이언트(`StandardClientFactory`, `engine.app.scene`)를 받습니다: `ClientLook`의 모습을 가진 메인 메뉴, 스커미시 설정, 게임, 리플레이, 옵션 씬과 세션 커맨드 `/speed`, `/pause`, `/resume`, `/leave`(`SessionCommands`). 첫 리플레이 형식으로 리플레이를 기록하고, 재생할 수 있는 모든 리플레이 형식을 재생합니다.
+- 게임이 있고 클라이언트가 없는 모드는 엔진 기본 클라이언트(`StandardClientFactory`, `engine.app.scene`)를 받습니다: `ClientLook`의 모습을 가진 메인 메뉴, 스커미시 설정, 게임, 리플레이, 옵션 씬, 로컬 네트워크(`LanScene`)와 Beacon.Link(`LinkScene`)의 방 목록과 그 방(`RoomScene`), 그리고 세션 커맨드 `/speed`, `/pause`, `/resume`, `/leave`(`SessionCommands`). 첫 리플레이 형식으로 리플레이를 기록하고, 재생할 수 있는 모든 리플레이 형식을 재생합니다. `--join` 실행은 그 주소의 방에서 시작하거나, 노드에 닿은 첫 검색이 Beacon.Link 방을 찾으면 그 방에 참가하는 `LinkScene`에서 시작합니다.
 
 #### 2.5.2 화면 표시와 오디오
 
@@ -2039,7 +2039,7 @@ registration.registerTool("maps", (run, arguments) -> {
 실행이 주는 것:
 
 - `ModRun`은 실행이 받는 것입니다: 컨텍스트, 정체성, 게임 정의, 게임(`findGames()`, `findPlaybackGames()`), 리소스 제공자, 형식, 옵션, 서비스(`getServices().findBeaconLink()`).
-- `LaunchRequest`는 시작할 것입니다: 태스크(`getTask()`), 요청된 리플레이(`getReplay()`, 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`getJoin()`, 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`), 클라이언트 실행 옵션의 값(`getOptions()`).
+- `LaunchRequest`는 시작할 것입니다: 태스크(`getTask()`), 요청된 리플레이(`getReplay()`, 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`getJoin()`, 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`, 방 id는 `JoinTarget.ofBeaconLinkRoom`이 찾은 방에서 만듦), 클라이언트 실행 옵션의 값(`getOptions()`).
 
 릴리즈 상태:
 

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
+import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
@@ -38,12 +39,11 @@ import java.util.List;
 /**
  * Shows the engine default scene of the games on a local network, built in code: the local player's name ({@link StandardClient#getMemberName()}),
  * the map of a hosted room among the mod's maps, the rooms of the network ({@link RoomList} over a {@link LanRoomDirectory}) with their maps and
- * members, an address to join and a status line. Join joins the typed address ({@link JoinTarget#parse}), or the selected room without one;
- * Host, turned off for a mod without maps, hosts a room of the chosen map ({@link ModRoomRules}, one member per room slot, the default turn
- * rate) and publishes it. Each shows the room in a {@link RoomScene}, which returns to this scene when it is left. Refresh searches the rooms
- * again at once, or opens the room list again after its network failed, and Back returns to the main menu. The list follows the network while
- * the scene is open; the status line shows why a join or a host failed, why the room list's network failed and when a search could ask no
- * address.
+ * members, an address to join and a status line. Join joins the typed address ({@link JoinTarget#parse}), or the selected room without one; Host,
+ * turned off for a mod without maps, hosts a room of the chosen map ({@link ModGames#createRoomRules}, one member per room slot, the default turn
+ * rate) and publishes it. Each shows the room in a {@link RoomScene}, which returns to this scene when it is left. Refresh searches the rooms again
+ * at once, or opens the room list again after its network failed, and Back returns to the main menu. The list follows the network while the scene is
+ * open; the status line shows why a join or a host failed, why the room list's network failed and when a search could ask no address.
  * <p>
  * A hosted room's network binds the host address, by default every interface at {@link LanNetwork#DEFAULT_PORT}; the room list and a joined
  * room's network bind any free port of the host address's interface, a joined room's network the loopback interface for a loopback address. With
@@ -266,9 +266,10 @@ public final class LanScene implements ClientScene {
     }
 
     /**
-     * Hosts a room of the mod's games on a map at the host address and publishes it in the network's room directory: one member per room slot
-     * ({@link ModRoomRules#createRoom(MapReference, SessionRules)}), the default turn rate, which the published room carries, and the local
-     * player's name as the host's and the room's name.
+     * Hosts a room of the mod's games on a map at the host address and publishes it in the network's room directory: the room rules of the mod's
+     * games ({@link ModGames#createRoomRules}, whose room publishes its turn rate), one member per room slot
+     * ({@link ModRoomRules#createRoom(MapReference, SessionRules)}), the default turn rate, and the local player's name as the host's and the
+     * room's name.
      *
      * @param map the room's map, one of the mod's
      * @return the created {@link RoomScene} instance of the room, which returns to this scene when it is left
@@ -277,11 +278,8 @@ public final class LanScene implements ClientScene {
      * @throws IllegalStateException    if the room cannot be published
      */
     public @NotNull RoomScene host(@NotNull MapReference map) throws IOException {
-        ModRoomRules rules = new ModRoomRules(this.standard.getGames());
+        ModRoomRules rules = this.standard.getGames().createRoomRules(this.settings);
         String name = this.standard.getMemberName();
-
-        rules.setModData(this.settings.createTurnRateData());
-
         RoomState room = rules.createRoom(map, this.settings.createTurnBasedRules(this.settings.getDefaultTurnRate()));
         LanNetwork network = LanNetwork.open(this.hostAddress);
         LanRoomDirectory published;

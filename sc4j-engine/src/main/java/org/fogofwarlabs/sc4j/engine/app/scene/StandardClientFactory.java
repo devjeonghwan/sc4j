@@ -16,8 +16,9 @@ import java.net.InetSocketAddress;
 /**
  * Creates the engine default client of a mod's games: the shared services in the look of a {@link LookFactory} ({@link StandardLook} by
  * default), the {@link StandardMenuScene} as the client's retained scene, and the menu as the first scene, the {@link StandardReplayScene} of
- * a replay launch, or the {@link RoomScene} of a launch that joins a room at a network address ({@link LanScene#join}), which returns to the
- * {@link LanScene} when it is left.
+ * a replay launch, the {@link RoomScene} of a launch that joins a room at a network address ({@link LanScene#join}), which returns to the
+ * {@link LanScene} when it is left, or the {@link LinkScene} of a launch that joins a Beacon.Link room, which joins the room once a search
+ * finds it.
  */
 public final class StandardClientFactory implements ClientFactory {
     /**
@@ -58,15 +59,15 @@ public final class StandardClientFactory implements ClientFactory {
      *
      * @param client the client the scene runs on
      * @return the created {@link ClientScene} instance, not opened yet
-     * @throws ModException if the mod refuses the launch request, the look cannot be created or the room of a join launch cannot be joined
+     * @throws ModException if the mod refuses the launch, the look cannot be created, an address join fails or the run has no Beacon.Link for a Beacon.Link join
      */
     @Override
     public @NotNull ClientScene createFirstScene(@NotNull SceneClient client) throws ModException {
         JoinTarget join = client.getLaunchRequest().getJoin();
         InetSocketAddress joinAddress = join == null ? null : join.findAddress();
 
-        if (join != null && joinAddress == null) {
-            throw ModException.create("The engine default client joins rooms at a network address, not {0}.", join);
+        if (join != null && joinAddress == null && client.getRun().getServices().findBeaconLink() == null) {
+            throw ModException.create("The engine default client joins {0} over Beacon.Link, which the run does not have.", join);
         }
 
         StandardClient standard = new StandardClient(client, client.getRun().requireGames(), this.lookFactory.createLook(client));
@@ -81,6 +82,10 @@ public final class StandardClientFactory implements ClientFactory {
             } catch (IOException | UncheckedIOException | IllegalStateException exception) {
                 throw ModException.create(exception, "The engine default client cannot join {0}: {1}", join, LanScene.describe(exception));
             }
+        }
+
+        if (join != null) {
+            return new LinkScene(standard, join);
         }
 
         return replay != null ? new StandardReplayScene(standard, replay.getFile()) : menu;

@@ -836,7 +836,7 @@ Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/cli
   - A handler that returns `true` takes the event and ends its route: no later handler, layer, layer drag or scene sees it.
   - One that returns `false` only follows the input, for example the pointer and button state, client-wide hotkeys or the key states a game records.
   - The handlers stay across scene switches until they are removed.
-- A mod with games and no client gets the engine default client (`StandardClientFactory`, `engine.app.scene`): main menu, skirmish setup, game, replay and options scenes in the look of a `ClientLook`, with the session commands `/speed`, `/pause`, `/resume` and `/leave` (`SessionCommands`). It records replays in the first replay format and plays any replay format that plays back.
+- A mod with games and no client gets the engine default client (`StandardClientFactory`, `engine.app.scene`): main menu, skirmish setup, game, replay and options scenes, the room lists of the local network (`LanScene`) and of Beacon.Link (`LinkScene`) with their rooms (`RoomScene`), in the look of a `ClientLook`, with the session commands `/speed`, `/pause`, `/resume` and `/leave` (`SessionCommands`). It records replays in the first replay format and plays any replay format that plays back. A `--join` launch starts in the room at the address, or in `LinkScene`, which joins the Beacon.Link room if the first search that reaches a node finds it.
 
 #### 2.5.2 Display and audio
 
@@ -2039,7 +2039,7 @@ The mod host:
 What the run gives:
 
 - `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `findPlaybackGames()`), resource provider, formats, options and services (`getServices().findBeaconLink()`).
-- `LaunchRequest` is what to start: the task (`getTask()`), the requested replay (`getReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`getJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`), and the values of the client's launch options (`getOptions()`).
+- `LaunchRequest` is what to start: the task (`getTask()`), the requested replay (`getReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`getJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`, whose id `JoinTarget.ofBeaconLinkRoom` makes from a found room), and the values of the client's launch options (`getOptions()`).
 
 Release status:
 

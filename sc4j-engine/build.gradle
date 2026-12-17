@@ -31,4 +31,6 @@ dependencies {
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     testImplementation testFixtures(project(':sc4j-mod-manifest'))
+    // The skirmish content and maps of the default game and replay scene tests (org.fogofwarlabs.sc4j.engine.game.SkirmishScenario).
+    testImplementation testFixtures(project(':sc4j-engine-sim'))
 }

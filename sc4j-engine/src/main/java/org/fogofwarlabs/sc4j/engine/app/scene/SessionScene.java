@@ -6,7 +6,10 @@ import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ScrollSpeedBinding;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
+import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
@@ -26,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource;
 import org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,7 +40,9 @@ import java.util.List;
  * Shows a session on the engine {@link GameScreen}, the common part of the default game and replay scenes: the screen in the look's world
  * ({@link ClientLook#createWorld}) with the console of messages and typed lines and a status line at the top right in the HUD's message display
  * ({@link MessagePanel}), the screen's and the session's slash commands ({@link SessionCommands}), the elapsed time of each update and the game menu
- * (Escape or F10) with resume and leave. A line starting with {@code /} runs a command, any other line shows as a message.
+ * (Escape or F10) with resume and leave. A line starting with {@code /} runs a command, any other line shows as a message. The camera's scroll
+ * speed follows the scroll speed of the run's engine settings ({@link EngineSettings#SCROLL_SPEED}, {@link ScrollSpeedBinding}) while the screen
+ * is open.
  * <p>
  * The scene owns the session it shows and measures it in the client's profile ({@link SceneClient#getProfile()}) through a {@link SceneSession}:
  * the first screen starts a session of the profile, the pacer's ticks run through a {@link PacerProfile} under the update section, a network
@@ -65,6 +71,7 @@ public abstract class SessionScene implements ClientScene {
 
     private @Nullable GameScreen screen;
     private @Nullable GameWorld world;
+    private @Nullable ScrollSpeedBinding scrollSpeed;
     private @Nullable Console console;
     private @Nullable UiLayer menu;
 
@@ -82,10 +89,11 @@ public abstract class SessionScene implements ClientScene {
 
         this.sceneSession = new SceneSession(standard.getClient());
 
-        this.screen  = null;
-        this.world   = null;
-        this.console = null;
-        this.menu    = null;
+        this.screen      = null;
+        this.world       = null;
+        this.scrollSpeed = null;
+        this.console     = null;
+        this.menu        = null;
 
         this.lastTime = -1;
         this.centered = false;
@@ -136,14 +144,17 @@ public abstract class SessionScene implements ClientScene {
 
 
     /**
-     * Opens the screen of a session: the view, the look's world and command card, the console and the commands. The scene owns the session
-     * and measures it ({@link SceneSession#open}); the session it showed before, if another one, is closed.
+     * Opens the screen of a session: the view, the look's world and command card, the console, the commands and the camera's scroll speed. The
+     * screen, the world and the scroll speed binding shown before are closed. The scene owns the session and measures it
+     * ({@link SceneSession#open}); the session it showed before, if another one, is closed.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
      * @param pause   pauses the session, or {@code null} for a session this machine does not pace alone
      */
     protected final void openScreen(@NotNull GameSession session, @NotNull SimulationPacer pacer, SessionCommands.@Nullable Pause pause) {
+        this.closeScreen();
+
         StandardClient services = this.standard;
         SceneClient client = services.getClient();
         ClientLook look = services.getLook();
@@ -163,6 +174,10 @@ public abstract class SessionScene implements ClientScene {
         this.world   = shownWorld;
         this.console = shownConsole;
 
+        if (shown.getCameraDriver() instanceof StandardCameraDriver driver && driver.getScrollRate() instanceof ContinuousScrollRate rate) {
+            this.scrollSpeed = new ScrollSpeedBinding(client.getRun().getContext().getSettings(), EngineSettings.SCROLL_SPEED, rate);
+        }
+
         shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
         shown.getHud().setMessageDisplay(new MessagePanel(shownConsole, look.getFont()));
         shown.getPlacement().setGhost(shownWorld.findGhost());
@@ -176,8 +191,8 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Replaces the open screen by one over the session's game, such as the new game of a replay restarted for a seek back: closes the screen
-     * and the world, opens them again ({@link #openScreen}), which closes the session shown before, and keeps the camera's place and zoom.
+     * Replaces the open screen by one over the session's game, such as the new game of a replay restarted for a seek back: opens the screen
+     * again ({@link #openScreen}), which closes the screen, the world and the session shown before, and keeps the camera's place and zoom.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -192,7 +207,6 @@ public abstract class SessionScene implements ClientScene {
         float cameraX = camera.getX();
         float cameraY = camera.getY();
 
-        this.closeScreen();
         this.openScreen(session, pacer, pause);
 
         if (!this.centered) {
@@ -432,7 +446,7 @@ public abstract class SessionScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Ends the profile's session, then releases the game menu, the screen and the world, then closes the session
+     * Ends the profile's session, then releases the game menu, the scroll speed binding, the screen and the world, then closes the session
      * ({@link SceneSession#close()}).
      */
     @Override
@@ -446,9 +460,15 @@ public abstract class SessionScene implements ClientScene {
     private void closeScreen() {
         GameScreen shown = this.screen;
         GameWorld shownWorld = this.world;
+        ScrollSpeedBinding shownScrollSpeed = this.scrollSpeed;
 
-        this.screen = null;
-        this.world  = null;
+        this.screen      = null;
+        this.world       = null;
+        this.scrollSpeed = null;
+
+        if (shownScrollSpeed != null) {
+            shownScrollSpeed.close();
+        }
 
         if (shown != null) {
             IgnoreException.execute(

@@ -31,12 +31,14 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_DISPLAY_MODE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_FRAME_LIMIT;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_FULLSCREEN;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_GAME_SPEED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_INTERFACE_SIZE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_MUSIC;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_NO_LIMIT;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_OFF;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_ON;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_PERCENT;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_SCROLL_SPEED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_SOUND;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_TITLE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_VSYNC;
@@ -103,6 +105,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.ClientDisplay implements jav
   public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getVsync();
   public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getVsyncOverride();
   public static org.fogofwarlabs.sc4j.engine.app.ClientDisplay createOffscreen(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, int, int);
+  public static org.fogofwarlabs.sc4j.engine.client.host.DisplayMode toDisplayMode(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode toVsyncMode(java.lang.String);
   public void close();
   public void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode);
   public void setFrameContext(org.fogofwarlabs.sc4j.engine.app.FrameContext);
@@ -258,6 +262,14 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public void setUserScale(float);
   public void skipFrame();
   public void start(org.fogofwarlabs.sc4j.engine.app.ClientFactory) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.ScrollSpeedBinding implements java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.engine.app.ScrollSpeedBinding(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>, org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate);
+  public org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate getRate();
+  public org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> getSpeedKey();
+  public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getValues();
+  public void close();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.SettingVolume implements org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource {
@@ -579,7 +591,19 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene impl
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup {
+  public static final int CANCEL_ID = 11;
+  public static final int DISPLAY_MODE_ID = 103;
+  public static final int FRAME_LIMIT_ID = 105;
+  public static final int GAME_SPEED_ID = 106;
+  public static final int INTERFACE_SIZE_ID = 102;
+  public static final int MUSIC_ID = 101;
+  public static final int OK_ID = 10;
+  public static final int SCROLL_SPEED_ID = 107;
+  public static final int SOUND_ID = 100;
+  public static final int VSYNC_ID = 104;
+  public static final java.util.List<java.lang.Integer> FRAME_LIMITS;
   public static final java.util.List<java.lang.Integer> INTERFACE_SIZES;
+  public static final java.util.List<java.lang.Integer> SCROLL_SPEEDS;
   public static final java.util.List<java.lang.Integer> VOLUMES;
   public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer open(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
 }

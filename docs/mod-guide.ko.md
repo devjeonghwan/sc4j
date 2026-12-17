@@ -1646,12 +1646,12 @@ community.joinChannel("my-mod").say("Hello");
 
 ```java
 Path dataFolder = context.getSettings().get(SettingKey.of("dataFolder", Path.class));
-IntegerSetting scrollSpeed = new IntegerSetting("scrollSpeed", LocalizedText.of(Map.of("en", "Scroll speed (%)")), null, false, 100, null, 50, 200);
+IntegerSetting cameraShake = new IntegerSetting("cameraShake", LocalizedText.of(Map.of("en", "Camera shake (%)")), null, false, 100, null, 0, 100);
 
-registration.registerOptions(SettingsSchema.of(List.of(scrollSpeed)));
+registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 ```
 
-결과: 런처는 데이터 폴더용 폴더 선택기를 보여 주고, 정할 때까지 모드를 `WARNING`으로 둡니다. 실행은 폴더를 읽고, 스크롤 속도는 저장 폴더의 `options.json`에 보관됩니다(`ModRun.getOptions()`).
+결과: 런처는 데이터 폴더용 폴더 선택기를 보여 주고, 정할 때까지 모드를 `WARNING`으로 둡니다. 실행은 폴더를 읽고, 화면 흔들림은 저장 폴더의 `options.json`에 보관됩니다(`ModRun.getOptions()`).
 
 데모: [`sc4j-mod.json`](../mods/demo/src/main/resources/sc4j-mod.json), [`DemoOptions`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoOptions.java)(`DemoOptions.SCHEMA`).
 
@@ -1695,7 +1695,7 @@ registration.registerOptions(SettingsSchema.of(List.of(scrollSpeed)));
 
 #### 2.11.4 엔진 설정
 
-- 엔진 설정은 모든 모드에서 모드의 설정 뒤에 옵니다(`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `soundVolume`, `musicVolume`. `ModManifest.getRunSettings()`).
+- 엔진 설정은 모든 모드에서 모드의 설정 뒤에 옵니다(`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`. `ModManifest.getRunSettings()`).
 - 매니페스트는 그 키를 쓸 수 없습니다.
 - 런처는 매니페스트가 `engineSettings`에 나열한 엔진 설정을 보여 주며(`ModManifest.getLauncherSettings()`), 모드의 `engineDefaults`가 그 기본값을 대신합니다([4.1절](#41-매니페스트-필드)).
 - 실행은 타입이 있는 키로 읽습니다: `get(EngineSettings.UI_SCALE)`.

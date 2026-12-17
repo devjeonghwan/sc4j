@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.nodes;
+package org.fogofwarlabs.sc4j.launcher.nodelist;
 
 /**
  * Lists the outcomes of pinging one node ({@link NodePinger}).

@@ -15,7 +15,7 @@ import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.launch.GraphicsPreference;
 import org.fogofwarlabs.sc4j.launcher.launch.LauncherLinkHost;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeRunner;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSession;
 import org.fogofwarlabs.sc4j.launcher.session.LauncherSessionView;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettingsFile;

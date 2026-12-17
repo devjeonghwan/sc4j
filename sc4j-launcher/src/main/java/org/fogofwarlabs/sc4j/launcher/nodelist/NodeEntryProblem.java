@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.nodes;
+package org.fogofwarlabs.sc4j.launcher.nodelist;
 
 /**
  * Lists the reasons the node editor's fields do not make an entry that can be added to or replaced in the node list.

@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.launcher.app.LauncherServices;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherUpdates;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePingResult;
 import org.fogofwarlabs.sc4j.launcher.settings.LauncherSettings;
 import org.fogofwarlabs.sc4j.launcher.ui.options.OptionsScreen;
 import org.fogofwarlabs.sc4j.launcher.ui.options.UpdateView;

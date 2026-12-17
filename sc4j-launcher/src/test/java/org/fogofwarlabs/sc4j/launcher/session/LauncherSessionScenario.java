@@ -20,9 +20,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNode;
-import org.fogofwarlabs.sc4j.launcher.peer.NodeRole;
-import org.fogofwarlabs.sc4j.launcher.peer.NodeSettings;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNode;
+import org.fogofwarlabs.sc4j.launcher.node.NodeRole;
+import org.fogofwarlabs.sc4j.launcher.node.NodeSettings;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 

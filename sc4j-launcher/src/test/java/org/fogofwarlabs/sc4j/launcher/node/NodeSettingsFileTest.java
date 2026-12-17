@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.peer;
+package org.fogofwarlabs.sc4j.launcher.node;
 
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.jetbrains.annotations.NotNull;

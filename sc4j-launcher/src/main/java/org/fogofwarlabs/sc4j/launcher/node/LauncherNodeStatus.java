@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.peer;
+package org.fogofwarlabs.sc4j.launcher.node;
 
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.BootstrapState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;

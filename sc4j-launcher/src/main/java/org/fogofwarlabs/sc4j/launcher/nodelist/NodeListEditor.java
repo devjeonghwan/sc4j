@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.nodes;
+package org.fogofwarlabs.sc4j.launcher.nodelist;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;

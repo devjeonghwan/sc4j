@@ -307,7 +307,7 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the longest registration lifetime the node grants, in seconds.
+         * Sets the longest registration lifetime the peer grants, in seconds.
          *
          * @param maximumRegistrationSeconds the value
          * @return this instance for chaining
@@ -1404,7 +1404,7 @@ public final class PeerConfiguration {
     }
 
     /**
-     * @return the longest registration lifetime the node grants, in seconds
+     * @return the longest registration lifetime the peer grants, in seconds
      */
     public int getMaximumRegistrationSeconds() {
         return this.maximumRegistrationSeconds;

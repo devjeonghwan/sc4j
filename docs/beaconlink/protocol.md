@@ -308,7 +308,7 @@ Classes: `PeerRouting`, `RoutingTable`, `PeerLookup`, `PeerBootstrap`, `KnownNod
 - The seeds and the 32 best learned peers are greeted together; the first answer connects.
 - Seeds: the seed rule of an install, a headless node's `--peer` options, a game's `--seeds` and `--seed`.
 - Best learned peers (`peers.json`): most recent success first, then longest known, at most 2 per /24 before the others.
-- The routing table's full peers are merged into `peers.json` every 5 minutes and at stop. A game's Beacon.Link session records the nodes that register it, its embedded peer's full peers and the nodes its listed nodes report.
+- The routing table's full peers are merged into `peers.json` every 5 minutes and at stop. A game's Beacon.Link session records the nodes that register it, its embedded peer's full peers and the peers its listed nodes report.
 - A learned peer is dropped after 3 starts in a row tried without answer, when another key answers at its address, or 30 days after its last success.
 
 ## Reachability self-test

@@ -1628,7 +1628,7 @@ Other parts:
 - `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat.
 - `CommunityText` names the community texts by text key (`community.*`, `getTranslationKey()`) and reads them from its catalog (`community.properties`, `_ko`, `_zh`; English for other languages).
 - Community screens use the room filter `RoomFilter` (`engine.app.lobby`, `sc4j-engine`), the widgets `ChatLogBox` and `TableBox` (`engine.client.ui`, `sc4j-engine-client`) and the hosted map list `RecentMaps` (`engine.map.storage`, `sc4j-engine-sim`).
-- Wire: [protocol reference](beaconlink/protocol.md); public peers: [operator guide](beaconlink/operator.md).
+- Wire: [protocol reference](beaconlink/protocol.md); running a node: [operator guide](beaconlink/operator.md).
 
 ### 2.11 Expose settings
 

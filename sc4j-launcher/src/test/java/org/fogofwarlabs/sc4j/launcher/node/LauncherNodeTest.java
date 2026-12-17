@@ -406,9 +406,9 @@ final class LauncherNodeTest {
     }
 
     /**
-     * Checks whether a session learned every node of the keys, from its nodes' node lists or as full peers of its embedded peer.
+     * Checks whether a session learned every peer of the keys, from its nodes' PEERS answers or as full peers of its embedded peer.
      */
-    private static boolean hasLearnedNodes(@NotNull BeaconLinkClient session, @NotNull List<@NotNull IdentityKey> keys) {
+    private static boolean hasLearnedPeers(@NotNull BeaconLinkClient session, @NotNull List<@NotNull IdentityKey> keys) {
         MeshPeer peer = session.getPeer();
         List<IdentityKey> proved = peer == null ? List.of() : peer.getFullPeerEndpoints().stream().map(NodeEndpoint::getKey).toList();
 
@@ -695,7 +695,7 @@ final class LauncherNodeTest {
 
     @Test
     @Timeout(TEST_SECONDS)
-    void a_first_start_without_seeds_reports_that_no_peer_is_known(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
+    void a_first_start_without_seeds_reports_that_no_node_is_known(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
         try (LauncherNode node = this.startAutomatic(InstallLayout.of(directory))) {
             await(() -> node.getStatus().getBootstrapState() == BootstrapState.NO_NODES_KNOWN, "the start reports that it knows no node");
 
@@ -759,7 +759,7 @@ final class LauncherNodeTest {
                         clock.advanceUntil(sessions, () -> isRegisteredAt(aliceSession, seedAddress) && isRegisteredAt(bobSession, seedAddress),
                                            "both players register at the seed");
                         assertFindsRoom(clock, sessions, aliceSession, bobSession);
-                        clock.advanceUntil(sessions, () -> hasLearnedNodes(aliceSession, launcherNodes) && hasLearnedNodes(bobSession, launcherNodes),
+                        clock.advanceUntil(sessions, () -> hasLearnedPeers(aliceSession, launcherNodes) && hasLearnedPeers(bobSession, launcherNodes),
                                            "both players learn the launcher nodes");
                         aliceSession.close();
                         bobSession.close();

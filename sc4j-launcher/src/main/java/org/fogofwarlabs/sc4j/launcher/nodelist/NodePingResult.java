@@ -8,7 +8,7 @@ import java.net.InetSocketAddress;
 
 /**
  * Holds the outcome of pinging one node: the status and, for an answer ({@link NodePingStatus#REACHABLE}), the round trip time, the
- * address the node observed for the ping and the node software version.
+ * address the node observed for the ping and the node's software version.
  */
 public final class NodePingResult {
     /**
@@ -40,7 +40,7 @@ public final class NodePingResult {
      * @param status          the outcome
      * @param roundTripMillis the round trip time of the answered ping in milliseconds, or {@link #NO_ROUND_TRIP}
      * @param observedAddress the address the node observed for the ping, or {@code null} without an answer
-     * @param software        the node software version, or {@code null} without an answer
+     * @param software        the node's software version, or {@code null} without an answer
      */
     NodePingResult(@NotNull ConfiguredNode node, @NotNull NodePingStatus status,
                    long roundTripMillis, @Nullable InetSocketAddress observedAddress, @Nullable String software) {
@@ -81,7 +81,7 @@ public final class NodePingResult {
     }
 
     /**
-     * @return the node software version, or {@code null} without an answer
+     * @return the node's software version, or {@code null} without an answer
      */
     public @Nullable String getSoftware() {
         return this.software;

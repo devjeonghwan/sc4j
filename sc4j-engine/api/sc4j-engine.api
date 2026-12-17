@@ -22,6 +22,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_REPLAYS;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_START;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MESSAGE;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText NO;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText NOTICE_BUILT;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText NOTICE_READY;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText NOTICE_UNDER_ATTACK;
@@ -78,6 +79,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText STATUS_PAUSED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText STATUS_SPEED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText VERSUS;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText YES;
   public static org.fogofwarlabs.sc4j.engine.app.AppText valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.app.AppText[] values();
 }
@@ -447,6 +449,20 @@ public interface org.fogofwarlabs.sc4j.engine.app.scene.GameWorld extends java.l
   public default org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost findGhost();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerBuilder {
+  public <W extends org.fogofwarlabs.sc4j.engine.client.ui.Widget> W addWidget(W, int);
+  public org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerBuilder(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, boolean, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerBuilder(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, boolean, java.lang.String, int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Button addButton(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.ComboBox addList(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Label addText(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Label addValue(java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.TableBox addTable(int, float[], java.util.List<java.lang.String>, boolean);
+  public org.fogofwarlabs.sc4j.engine.client.ui.TextInput addInput(java.lang.String, int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer build();
+  public static final int DEFAULT_WIDTH = 420;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerUtils {
   public static final int FIRST_BUTTON_ID = 10;
   public static final int FIRST_LIST_ID = 100;
@@ -582,6 +598,11 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup {
   public static final java.util.List<java.lang.Integer> INTERFACE_SIZES;
   public static final java.util.List<java.lang.Integer> VOLUMES;
   public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer open(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardPrompt {
+  public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer openInput(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, java.lang.String, java.lang.String, int, java.util.function.Consumer<java.lang.String>);
+  public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer openQuestion(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, java.lang.String, java.lang.String, java.lang.Runnable);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene extends org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implements org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer,org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener {

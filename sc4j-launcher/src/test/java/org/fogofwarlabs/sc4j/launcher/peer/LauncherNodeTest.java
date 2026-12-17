@@ -410,7 +410,7 @@ final class LauncherNodeTest {
      */
     private static boolean hasLearnedNodes(@NotNull BeaconLinkClient session, @NotNull List<@NotNull IdentityKey> keys) {
         MeshPeer peer = session.getPeer();
-        List<IdentityKey> proved = peer == null ? List.of() : peer.getKnownNodes().stream().map(NodeEndpoint::getKey).toList();
+        List<IdentityKey> proved = peer == null ? List.of() : peer.getFullPeerEndpoints().stream().map(NodeEndpoint::getKey).toList();
 
         return hasKnownNodes(session, keys) || proved.containsAll(keys);
     }
@@ -697,12 +697,12 @@ final class LauncherNodeTest {
     @Timeout(TEST_SECONDS)
     void a_first_start_without_seeds_reports_that_no_peer_is_known(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
         try (LauncherNode node = this.startAutomatic(InstallLayout.of(directory))) {
-            await(() -> node.getStatus().getBootstrapState() == BootstrapState.NO_PEERS_KNOWN, "the start reports that it knows no peer");
+            await(() -> node.getStatus().getBootstrapState() == BootstrapState.NO_NODES_KNOWN, "the start reports that it knows no node");
 
             LauncherNodeStatus status = node.getStatus();
 
             Assertions.assertEquals(Reachability.NOT_VERIFIED, status.getReachability());
-            Assertions.assertEquals(0, status.getLivePeerCount());
+            Assertions.assertEquals(0, status.getLiveNodeCount());
             Assertions.assertNull(status.getObservedAddress());
         }
     }

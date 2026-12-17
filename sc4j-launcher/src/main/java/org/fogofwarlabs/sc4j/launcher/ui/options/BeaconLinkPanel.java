@@ -30,8 +30,8 @@ import java.util.List;
  * Shows the Beacon.Link panel of the Settings screen: the node setting ("Help other players connect", the automatic role, with a short help
  * text), the port mapping setting (the router opens the ports of the node and of the games) and the node's UDP port, applied with Apply,
  * which restarts the launcher's node, and the node's status, refreshed every second while the panel is shown: how far it joined the network
- * and its peer counts, in the automatic role also its reachability from the Internet and its local and external addresses, or that another
- * launcher runs the node. Keys are automatic and never shown; the Peers button shows and hides the node list.
+ * and its node counts, in the automatic role also its reachability from the Internet and its local and external addresses, or that another
+ * launcher runs the node. Keys are automatic and never shown; the Nodes button shows and hides the node list.
  */
 final class BeaconLinkPanel {
     private static final @NotNull Duration REFRESH_INTERVAL = Duration.seconds(1);
@@ -52,8 +52,8 @@ final class BeaconLinkPanel {
         return switch (state) {
             case CONNECTED -> Tone.SUCCESS;
             case CONNECTING -> Tone.ACCENT;
-            case NO_PEERS_KNOWN -> Tone.WARNING;
-            case NO_PEER_REACHABLE -> Tone.DANGER;
+            case NO_NODES_KNOWN -> Tone.WARNING;
+            case NO_NODE_REACHABLE -> Tone.DANGER;
         };
     }
 
@@ -78,7 +78,7 @@ final class BeaconLinkPanel {
     private final @NotNull Label state;
     private final @NotNull Label reachability;
     private final @NotNull Label addresses;
-    private final @NotNull Label peers;
+    private final @NotNull Label nodes;
 
     private final @NotNull Button advancedToggle;
     private final @NotNull VBox root;
@@ -90,7 +90,7 @@ final class BeaconLinkPanel {
      *
      * @param texts    the launcher texts of the display language
      * @param runner   the launcher's node
-     * @param advanced the node list panel that the Peers button shows and hides; hidden at first
+     * @param advanced the node list panel that the Nodes button shows and hides; hidden at first
      */
     BeaconLinkPanel(@NotNull LauncherTexts texts, @NotNull LauncherNodeRunner runner, @NotNull Node advanced) {
         NodeSettings saved = runner.getSettings();
@@ -112,7 +112,7 @@ final class BeaconLinkPanel {
         this.state        = LabelUtils.createParagraph("", "list-title");
         this.reachability = LabelUtils.createParagraph("", "text-caption");
         this.addresses    = LabelUtils.createLabel("", "text-caption", "text-mono");
-        this.peers        = LabelUtils.createLabel("", "text-caption");
+        this.nodes        = LabelUtils.createLabel("", "text-caption");
 
         this.advancedToggle = ButtonUtils.createSmallButton(texts.get("beaconlink.advanced.show"), ButtonRole.SECONDARY);
 
@@ -127,7 +127,7 @@ final class BeaconLinkPanel {
         portRow = LayoutUtils.createRow(Spacing.M, LabelUtils.createLabel(texts.get("beaconlink.port"), "field-label"), this.port, apply);
         portRow.setAlignment(Pos.CENTER_LEFT);
         settings = LayoutUtils.createColumn(Spacing.S, this.helping, help, this.mapping, portRow);
-        status   = LayoutUtils.createColumn(Spacing.XS, this.state, this.reachability, this.addresses, this.peers);
+        status   = LayoutUtils.createColumn(Spacing.XS, this.state, this.reachability, this.addresses, this.nodes);
 
         this.root = PanelUtils.createPanel(texts.get("beaconlink.title"),
                                            PanelUtils.createPanelBody(settings, this.message, status),
@@ -184,7 +184,7 @@ final class BeaconLinkPanel {
     }
 
     /**
-     * Shows a state of the launcher's node: how far it joined the network and its peer counts, and in the automatic role also its
+     * Shows a state of the launcher's node: how far it joined the network and its node counts, and in the automatic role also its
      * reachability and its addresses; or that another launcher runs the node, or why it does not run.
      *
      * @param status        the node's state, or {@code null} if the node does not run in this launcher
@@ -201,7 +201,7 @@ final class BeaconLinkPanel {
 
             setShown(this.reachability, false);
             setShown(this.addresses, false);
-            setShown(this.peers, false);
+            setShown(this.nodes, false);
 
             return;
         }
@@ -209,8 +209,8 @@ final class BeaconLinkPanel {
         boolean automatic = status.getSettings().getRole() == NodeRole.AUTOMATIC;
 
         setText(this.state, this.texts.describeBootstrapState(status.getBootstrapState()), getTone(status.getBootstrapState()));
-        this.peers.setText(this.texts.format("beaconlink.peers", status.getLivePeerCount(), status.getLearnedPeerCount()));
-        setShown(this.peers, true);
+        this.nodes.setText(this.texts.format("beaconlink.nodes", status.getLiveNodeCount(), status.getLearnedPeerCount()));
+        setShown(this.nodes, true);
         setShown(this.reachability, automatic);
         setShown(this.addresses, automatic);
 

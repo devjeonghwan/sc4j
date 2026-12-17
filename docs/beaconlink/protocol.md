@@ -87,6 +87,8 @@ A protected body is encrypted with AES-256-GCM under the key PBKDF2 derives from
 
 ## Roles
 
+A node is a running SC4J program in the network: the launcher's node or a headless node. A peer is a participant as the protocol sees it, or the other end of a connection: peer key, full peer, learned peers.
+
 | Role | Definition |
 |---|---|
 | full peer | Its self-test proved that strangers reach its socket. Only full peers enter routing tables, `PEERS` answers, the storing peers of topics and `peers.json`; they store topic announcements and form the topic meshes. |
@@ -95,9 +97,9 @@ A protected body is encrypted with AES-256-GCM under the key PBKDF2 derives from
 | home node | A peer where a client connection registered (`REGISTER`; up to 3, the client's first registered nodes). Reports the observed address, takes part in the client's topics, pushes their records, and relays signals and whispers to its registered connections. |
 | participant | One connection of a player in a room. Game traffic flows only on channels between participants. |
 
-| Process | Peer |
+| Process | Runs |
 |---|---|
-| game | Its Beacon.Link session is a client of its seeds and learned nodes, with an embedded leaf on the same socket. |
+| game | Its Beacon.Link session is a client of its seeds and learned peers, with an embedded leaf on the same socket. |
 | launcher | The computer's long-lived node on its own socket: the first launcher of an install holds `node.lock` and runs it with `peer.key`; another launcher takes it over after the first closes. |
 | headless node | A node on its own socket (`PeerSocket`, `PeerBootstrap.run`). |
 
@@ -265,7 +267,7 @@ Class: `MessageKind`. Code `11` is not used.
 - **Connections** (`RegistrationStore`): one registration per (key, connection number), at most 8 live per key. A further connection gets `TOO_MANY_CONNECTIONS` (an expired one yields first), so a crashed session's place frees within 300 s. The same connection at a new address moves; a connection that registers at the address of another connection of its key replaces it (one address is one socket). Lifetime `0` from the registered address removes only that connection.
 - A request that needs a registration is taken from the address of any registered connection of its sender key and acts for that connection: a published room must name it (`INVALID` otherwise), subscriptions are per connection, and a signal or whisper names its target connection, which alone gets it.
 - `REGISTER` carries the connection start. A node that holds a sign-out of the key ([Community](#community)) refuses with `SIGNED_OUT` every connection that started before the sign-out's timestamp, except the kept one; it removes such registrations, and drops them all when it takes the sign-out in. The client then registers nowhere again.
-- **More nodes**: a client asks its nodes for more nodes with a padded `FIND_PEERS` of a random target (no card) and records them in the shared peers file ([Files](#files)). It asks every node once after its first registration, and a listed node again while it knows fewer than 8 learned peers: 30 s after the last answer, the interval doubling, at most 8 times per session.
+- **More peers**: a client asks its nodes for more peers with a padded `FIND_PEERS` of a random target (no card) and records them in the shared peers file ([Files](#files)). It asks every node once after its first registration, and a listed node again while it knows fewer than 8 learned peers: 30 s after the last answer, the interval doubling, at most 8 times per session.
 - **Connectivity** (`LinkConnectivity`, `BeaconLinkSession.getConnectivity()`): the client compares the public addresses its registered nodes observed; local network and loopback addresses are not compared.
 
 | Value | When |

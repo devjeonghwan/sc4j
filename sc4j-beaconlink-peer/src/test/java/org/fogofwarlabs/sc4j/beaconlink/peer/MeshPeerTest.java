@@ -630,7 +630,7 @@ final class MeshPeerTest {
             node.receive(attacker.getEncoder().encodeReply(answer, guess & REQUEST_NUMBER_MASK), seed);
         }
 
-        for (NodeEndpoint live : node.getPeer().getLiveNodes()) {
+        for (NodeEndpoint live : node.getPeer().getLivePeers()) {
             Assertions.assertFalse(live.getAddress().equals(seed) && live.getKey().equals(attacker.getKey()),
                                    "the attacker's key is proved at the seed's address");
         }

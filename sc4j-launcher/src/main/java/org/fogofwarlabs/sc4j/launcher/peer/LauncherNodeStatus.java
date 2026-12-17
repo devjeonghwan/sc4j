@@ -9,7 +9,7 @@ import java.net.InetSocketAddress;
 
 /**
  * Holds a snapshot of the launcher's node: its settings, its local address, its observed address, the result of its reachability self-test,
- * its network join state and its peer counts. Instances are immutable.
+ * its network join state and its node counts. Instances are immutable.
  */
 public final class LauncherNodeStatus {
     private final @NotNull NodeSettings settings;
@@ -20,7 +20,7 @@ public final class LauncherNodeStatus {
     private final @NotNull Reachability reachability;
     private final @NotNull BootstrapState bootstrapState;
 
-    private final int livePeerCount;
+    private final int liveNodeCount;
     private final int learnedPeerCount;
 
     /**
@@ -31,11 +31,11 @@ public final class LauncherNodeStatus {
      * @param observedAddress  the node's address as another peer observed it, or {@code null} if not known yet
      * @param reachability     the result of the reachability self-test so far
      * @param bootstrapState   the node's network join state
-     * @param livePeerCount    the number of live peers
+     * @param liveNodeCount    the number of live nodes
      * @param learnedPeerCount the number of learned peers kept for later starts
      */
     public LauncherNodeStatus(@NotNull NodeSettings settings, @NotNull InetSocketAddress localAddress, @Nullable InetSocketAddress observedAddress,
-                              @NotNull Reachability reachability, @NotNull BootstrapState bootstrapState, int livePeerCount, int learnedPeerCount) {
+                              @NotNull Reachability reachability, @NotNull BootstrapState bootstrapState, int liveNodeCount, int learnedPeerCount) {
         this.settings = settings;
 
         this.localAddress    = localAddress;
@@ -44,7 +44,7 @@ public final class LauncherNodeStatus {
         this.reachability   = reachability;
         this.bootstrapState = bootstrapState;
 
-        this.livePeerCount    = livePeerCount;
+        this.liveNodeCount    = liveNodeCount;
         this.learnedPeerCount = learnedPeerCount;
     }
 
@@ -84,10 +84,10 @@ public final class LauncherNodeStatus {
     }
 
     /**
-     * @return the number of live peers
+     * @return the number of live nodes
      */
-    public int getLivePeerCount() {
-        return this.livePeerCount;
+    public int getLiveNodeCount() {
+        return this.liveNodeCount;
     }
 
     /**

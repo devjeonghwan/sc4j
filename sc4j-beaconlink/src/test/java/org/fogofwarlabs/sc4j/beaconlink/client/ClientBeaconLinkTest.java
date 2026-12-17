@@ -45,8 +45,8 @@ import java.util.stream.Stream;
 
 /**
  * Tests the runtime's Beacon.Link entry with the account, seed nodes and peers file of a run: creating it writes nothing; a session plays with the
- * chosen account's key, learns the federated nodes into the shared peers file and contacts them in the next session; learned nodes are
- * dropped after three starts without an answer; a session that knows few nodes asks its node again; the game and the launcher's peer learn
+ * chosen account's key, learns the federated nodes into the shared peers file and contacts them in the next session; learned peers are
+ * dropped after three starts without an answer; a session that knows few nodes asks its node again; the game and the launcher's node learn
  * into one peers file; one open session at a time runs the embedded leaf peer with an in-memory key made for the run; two accounts of one
  * computer see each other's rooms, presence, status and lines; a line refused for a lost registration reaches the channel after the next
  * registration; one account on two computers is registered by both connections at one node; an account's ignore list hides a player in every
@@ -70,7 +70,7 @@ final class ClientBeaconLinkTest {
     private static final long QUIET_MILLIS = 5_000L;
 
     /**
-     * The most learned nodes a session contacts.
+     * The most learned peers a session contacts.
      */
     private static final int LEARNED_CAPACITY = 16;
     private static final int STAMP_DIFFICULTY = ClientScenario.STAMP_DIFFICULTY;
@@ -209,7 +209,7 @@ final class ClientBeaconLinkTest {
         }
 
         listed.getPeer().addSeed(seed.getLocalAddress());
-        this.scenario.advanceUntil(() -> listed.getPeer().getLiveNodes().size() == 1, FEDERATION_MILLIS, "the nodes federate");
+        this.scenario.advanceUntil(() -> listed.getPeer().getLivePeers().size() == 1, FEDERATION_MILLIS, "the nodes federate");
 
         BeaconLinkClient first = link.open();
 
@@ -244,7 +244,7 @@ final class ClientBeaconLinkTest {
         SecureRandom random = new SecureRandom();
 
         listed.getPeer().addSeed(seed.getLocalAddress());
-        this.scenario.advanceUntil(() -> listed.getPeer().getLiveNodes().size() == 1, FEDERATION_MILLIS, "the nodes federate");
+        this.scenario.advanceUntil(() -> listed.getPeer().getLivePeers().size() == 1, FEDERATION_MILLIS, "the nodes federate");
 
         // Earlier sessions filled every learned slot with nodes that answered once and never again.
         for (int count = 0; count < LEARNED_CAPACITY; count++) {

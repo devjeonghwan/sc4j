@@ -746,7 +746,7 @@ public final class LauncherSession implements LauncherSessionView {
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer
      * called. The account's other connections stay open, and a running game goes on.
      * <p>
-     * It waits for the session's thread, which publishes a presence that expires within seconds, unregisters, merges the learned nodes into the
+     * It waits for the session's thread, which publishes a presence that expires within seconds, unregisters, merges the learned peers into the
      * shared peers file and releases the account. Closing a closed session does nothing.
      */
     @Override

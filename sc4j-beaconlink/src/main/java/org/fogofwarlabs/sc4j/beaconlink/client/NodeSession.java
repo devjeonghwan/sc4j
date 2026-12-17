@@ -27,7 +27,7 @@ import java.util.List;
  * that holds the most connections of the account refuses the session, which tries again after the retry time. A node that holds a sign-out
  * of the account that ends this connection refuses it for good: the session is signed out ({@link BeaconLinkClient#signOut}).
  * <p>
- * A configured node of the run hands the client the nodes it reports; a learned node does not. Every node is asked once after its first registration;
+ * A configured node of the run hands the client the nodes it reports; a learned peer does not. Every node is asked once after its first registration;
  * a configured node is asked again while the client knows few learned peers ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms
  * after its last answer, the interval doubling every time, at most {@value #MAXIMUM_NODE_LISTS} times in a session.
  */

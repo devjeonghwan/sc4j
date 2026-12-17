@@ -20,11 +20,11 @@ dependencies {
     // The emulator's endpoints are datagram endpoints of the network layer driven by the protocol clock.
     testFixturesApi project(':sc4j-beaconlink-api')
     testFixturesApi project(':sc4j-beaconlink-protocol')
-    // The scenario runs real peers and the clients of this module on the manual protocol clock.
+    // The scenario runs real nodes and the clients of this module on the manual protocol clock.
     testFixturesApi project(':sc4j-beaconlink-peer')
     testFixturesApi testFixtures(project(':sc4j-beaconlink-protocol'))
 
-    // Real peers started in the test JVM on 127.0.0.1, and the manual protocol clock.
+    // Real nodes started in the test JVM on 127.0.0.1, and the manual protocol clock.
     testImplementation project(':sc4j-beaconlink-peer')
     testImplementation testFixtures(project(':sc4j-beaconlink-protocol'))
     // The engine's lobby and lockstep transport over the overlay (OverlayLobbyTest).

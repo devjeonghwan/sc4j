@@ -87,7 +87,7 @@ A protected body is encrypted with AES-256-GCM under the key PBKDF2 derives from
 
 ## Roles
 
-A node is a running SC4J program in the network: the launcher's node or a headless node. A peer is a participant as the protocol sees it, or the other end of a connection: peer key, full peer, learned peers.
+A node is a running SC4J program in the network as the user sees it: the launcher's node, a headless node, an entry of the node list. A peer is a participant as the protocol sees it (a node, or a game's embedded peer), or the other end of a connection: peer key, full peer, learned peers.
 
 | Role | Definition |
 |---|---|

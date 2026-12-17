@@ -12,8 +12,8 @@ import java.util.Objects;
 
 /**
  * Describes one node of a node list: its host and port as listed ({@code host:port}, an IPv6 host in brackets) and, optionally, the key
- * the node must answer with. A node of the launcher's list may pin its key; a node learned from another node always carries the key that
- * node reported.
+ * the node must answer with. A node of the launcher's list may pin its key; a learned peer always carries the key the node that named it
+ * reported.
  */
 public final class ConfiguredNode {
     /**

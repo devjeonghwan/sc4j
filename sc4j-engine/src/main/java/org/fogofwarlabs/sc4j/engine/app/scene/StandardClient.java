@@ -2,12 +2,15 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
@@ -17,8 +20,9 @@ import java.io.IOException;
 
 /**
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
- * engine texts of the run's locale and the main menu the scenes return to. It records a game's replay in the run's first replay format
- * ({@link GameFileFormat#createRecording}) and stores it in the mod's replay folder. The main menu owns it and closes it when the client ends.
+ * engine texts of the run's locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}). It
+ * records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording}) and stores it in the mod's replay folder.
+ * The main menu owns it and closes it when the client ends.
  */
 public final class StandardClient implements AutoCloseable {
     /**
@@ -94,6 +98,19 @@ public final class StandardClient implements AutoCloseable {
         this.client.getScenes().setRetainedScene(menu);
     }
 
+
+    /**
+     * Returns the shown name of a player slot: the look's name of its faction ({@link ClientLook#getNames()}), or {@code Player} and the slot
+     * index plus one for a slot without faction.
+     *
+     * @param slot the player slot
+     * @return the shown name
+     */
+    public @NotNull String getPlayerName(@NotNull PlayerSlot slot) {
+        Faction faction = slot.getFaction();
+
+        return faction != null ? this.look.getNames().getName(faction) : this.texts.format(AppText.PLAYER, slot.getSlotIndex() + 1);
+    }
 
     /**
      * Shows the main menu again, for a scene that is left; without a menu the client ends.

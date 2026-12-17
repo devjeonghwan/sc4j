@@ -488,6 +488,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   protected final void openScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer, org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause);
   protected final void replaceScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer, org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause);
   protected org.fogofwarlabs.sc4j.engine.app.scene.SessionScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
+  protected org.fogofwarlabs.sc4j.engine.player.Player findStartPlayer();
   protected void onLeft();
   protected void onMenuOpened(boolean);
   protected void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
@@ -500,6 +501,9 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardClient getStandard();
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen getScreen();
   public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
+  public static final int LEAVE_ID = 12;
+  public static final int OPTIONS_ID = 11;
+  public static final int RESUME_ID = 10;
   public static final long MESSAGE_FADE_MILLISECONDS = 2000l;
   public static final long MESSAGE_SHOWN_MILLISECONDS = 10000l;
   public void addMessage(java.lang.String);
@@ -525,6 +529,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.SkirmishSetupScene imp
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardClient implements java.lang.AutoCloseable {
+  public java.lang.String getPlayerName(org.fogofwarlabs.sc4j.engine.game.PlayerSlot);
   public java.lang.String storeReplay(org.fogofwarlabs.sc4j.engine.file.GameRecording, long);
   public org.fogofwarlabs.sc4j.engine.app.AppTexts getTexts();
   public org.fogofwarlabs.sc4j.engine.app.SceneClient getClient();
@@ -607,6 +612,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardPrompt {
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene extends org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implements org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer,org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$Listener {
   protected java.lang.String describeStatus();
+  protected org.fogofwarlabs.sc4j.engine.player.Player findStartPlayer();
   protected void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   protected void updateSession(long);
   public java.lang.String getViewedPlayerName();

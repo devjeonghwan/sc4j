@@ -1,6 +1,20 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity;
+import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
+import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
+import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
+import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
+import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerStore;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
+import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
@@ -24,24 +38,30 @@ import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Runs one machine of a local network game offscreen on 127.0.0.1: boots a test mod that registers the skirmish factions and games on the Twin
- * Rocks map, whose lobby maps are the maps of a folder that holds Twin Rocks or starts empty, and opens an offscreen client of a launch request
- * with the shared services of the default scenes under a look of one font.
+ * Runs one machine of a network game offscreen on 127.0.0.1: boots a test mod that registers the skirmish factions and games on the Twin Rocks
+ * map, whose lobby maps are the maps of a folder that holds Twin Rocks or starts empty, and opens an offscreen client of a launch request with
+ * the shared services of the default scenes under a look of one font. A machine may have a run's Beacon.Link of one node on 127.0.0.1 and an
+ * account of its own, whose stamp has the test difficulty ({@link ClientScenario#STAMP_DIFFICULTY}), and which tries a node that stopped
+ * answering again after {@value #NODE_RETRY_MILLIS} ms.
  */
 final class LanClientScenario implements AutoCloseable {
     /**
@@ -51,10 +71,12 @@ final class LanClientScenario implements AutoCloseable {
 
     private static final long FRAME_MILLIS = 16L;
     private static final long WAIT_SECONDS = 60L;
+    private static final long NODE_RETRY_MILLIS = 500L;
     private static final float HALF = 0.5f;
 
     private static final @NotNull String MAP_FILE = "twin-rocks.json";
     private static final @NotNull String MAP_EXTENSION = ".json";
+    private static final @NotNull String BEACON_LINK_FOLDER = "beaconlink";
 
     /**
      * Plays the skirmish games on Twin Rocks: the wardens in the first slot, the raiders in the second and the map's neutral slots, the
@@ -131,6 +153,19 @@ final class LanClientScenario implements AutoCloseable {
     }
 
     /**
+     * Polls a part of the test between rounds of frames.
+     */
+    @FunctionalInterface
+    interface Poll {
+        /**
+         * Polls the part once.
+         *
+         * @throws IOException if a socket fails
+         */
+        void poll() throws IOException;
+    }
+
+    /**
      * Registers the skirmish factions and the skirmish games.
      */
     private static final class SkirmishMod implements Mod {
@@ -166,21 +201,48 @@ final class LanClientScenario implements AutoCloseable {
      */
     static void runUntil(@NotNull String goal, @NotNull BooleanSupplier condition,
                          @NotNull LanClientScenario @NotNull ... machines) throws IOException {
+        runUntil(goal, condition, () -> {
+        }, machines);
+    }
+
+    /**
+     * Runs frames of every machine, each round followed by a poll, for example the poll of a Beacon.Link node, until a condition holds, at most
+     * {@value #WAIT_SECONDS} seconds, and fails if it does not.
+     *
+     * @param goal      what the condition stands for, for the failure message
+     * @param condition the condition
+     * @param poll      the poll after each round of frames
+     * @param machines  the machines
+     * @throws IOException if a frame cannot be drawn or the poll fails
+     */
+    static void runUntil(@NotNull String goal, @NotNull BooleanSupplier condition, @NotNull Poll poll,
+                         @NotNull LanClientScenario @NotNull ... machines) throws IOException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
             for (LanClientScenario machine : machines) {
                 machine.runFrame();
             }
+
+            poll.poll();
         }
 
         Assertions.assertTrue(condition.getAsBoolean(), "the machines did not get there in time: " + goal);
+    }
+
+    private static @NotNull Account createAccount(@NotNull Path storage, @NotNull String accountName) throws IOException {
+        Path folder = Files.createDirectories(storage.resolve(BEACON_LINK_FOLDER));
+        IdentityKeyPair keyPair = IdentityKeyPair.generate(new SecureRandom());
+
+        return AccountStore.of(folder).create(keyPair, PlayerStamp.solve(keyPair.getPublicKey(), accountName, ClientScenario.STAMP_DIFFICULTY),
+                                              ClientScenario.STAMP_DIFFICULTY, 0L);
     }
 
 
     private final @NotNull SkirmishScenario content;
     private final @NotNull SkirmishGames games;
 
+    private final @NotNull List<@NotNull ClientBeaconLink> beaconLinks;
     private final @NotNull ModHost host;
     private final @NotNull BitmapFont font;
     private final @NotNull SceneClient client;
@@ -210,6 +272,22 @@ final class LanClientScenario implements AutoCloseable {
      * @throws ModException if the mod cannot be booted
      */
     LanClientScenario(@NotNull Path storage, boolean mapHeld, @NotNull LaunchRequest request) throws IOException, ModException {
+        this(storage, mapHeld, request, null, "");
+    }
+
+    /**
+     * Creates a {@link LanClientScenario} instance whose run may have a Beacon.Link of one node and an account.
+     *
+     * @param storage     the folder of the test install, whose {@code maps} folder holds the machine's maps
+     * @param mapHeld     whether the machine holds Twin Rocks
+     * @param request     the launch request of the client
+     * @param node        the address of the node of the run's Beacon.Link, or {@code null} for a run without Beacon.Link
+     * @param accountName the name of the run's account, ignored without a node
+     * @throws IOException  if the map cannot be read, a folder cannot be created or the account cannot be written
+     * @throws ModException if the mod cannot be booted
+     */
+    LanClientScenario(@NotNull Path storage, boolean mapHeld, @NotNull LaunchRequest request, @Nullable InetSocketAddress node,
+                      @NotNull String accountName) throws IOException, ModException {
         SkirmishScenario skirmish = new SkirmishScenario();
         SkirmishGames created = new SkirmishGames(skirmish, storage.resolve("maps"), mapHeld);
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
@@ -217,12 +295,33 @@ final class LanClientScenario implements AutoCloseable {
         this.content = skirmish;
         this.games   = created;
 
-        this.host     = ClientLaunchScenario.openHost(storage, new SkirmishMod(created));
+        this.beaconLinks = new ArrayList<>();
+
+        if (node == null) {
+            this.host = ClientLaunchScenario.openHost(storage, new SkirmishMod(created));
+        } else {
+            ClientSetup setup = ClientSetup.of(createAccount(storage, accountName),
+                                               List.of(ConfiguredNode.parse(LOOPBACK + ":" + node.getPort(), null)),
+                                               storage.resolve(BEACON_LINK_FOLDER).resolve(PeerStore.FILE_NAME));
+
+            this.host = ClientLaunchScenario.openHost(storage, new SkirmishMod(created), identity -> this.openBeaconLink(setup, identity));
+        }
+
         this.font     = ClientLaunchScenario.createFont(canvas);
         this.client   = new SceneClient(this.host.getRun(), request, canvas, new AudioMixer(new SilentAudioDevice(System::currentTimeMillis)));
         this.standard = new StandardClient(this.client, created, new StandardClientScenario.FontLook(this.font));
 
         this.time = 0L;
+    }
+
+    private @NotNull BeaconLink openBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity) {
+        ClientConfiguration configuration = new ClientConfiguration.Builder().setRetryMillis(NODE_RETRY_MILLIS).build();
+        ClientBeaconLink link = new ClientBeaconLink(setup, ParticipantIdentity.of(identity), configuration,
+                                                     new InetSocketAddress(LOOPBACK, 0), ProtocolClock.SYSTEM, new DirectWorkService().getRoot());
+
+        this.beaconLinks.add(link);
+
+        return link;
     }
 
     /**
@@ -352,7 +451,7 @@ final class LanClientScenario implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: closes the shared services of the default scenes, the client, the font and the mod's host.
+     * Disposes resources: closes the shared services of the default scenes, the client, the font, the mod's host and the run's Beacon.Link.
      */
     @Override
     public void close() {
@@ -362,5 +461,11 @@ final class LanClientScenario implements AutoCloseable {
                 this.font::close,
                 this.host::close
         );
+
+        for (ClientBeaconLink link : this.beaconLinks) {
+            IgnoreException.execute(
+                    link::close
+            );
+        }
     }
 }

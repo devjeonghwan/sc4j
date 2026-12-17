@@ -30,7 +30,29 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText LAN_ROOM;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText LAN_SEARCH_FAILED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText LAN_TITLE;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_ACCESS;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_CONNECTED;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_CONNECTING;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_FULL;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_HOST_TITLE;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_NO_NAME;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_NO_PASSWORD;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_NO_SESSION;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_OPEN;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_PASSWORD;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_PRIVATE;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_PUBLIC;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_RESTRICTED;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_ROOM_CLOSED;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_ROOM_GONE;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_ROOM_NAME;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_SEARCH;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_STARTED;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_TITLE;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_TURN_RATE;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_UNAVAILABLE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText LIST_SEPARATOR;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_BEACON_LINK;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_LOAD;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_NETWORK;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_OPTIONS;
@@ -538,6 +560,49 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.LanScene implements or
   public void update(long);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.app.scene.LinkScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene {
+  public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public boolean isTakingText();
+  public int getMinimumHeight();
+  public int getMinimumWidth();
+  public java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>> getShownRooms();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork getNetwork();
+  public org.fogofwarlabs.sc4j.engine.app.scene.LinkScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
+  public org.fogofwarlabs.sc4j.engine.app.scene.LinkScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.mod.JoinTarget);
+  public org.fogofwarlabs.sc4j.engine.app.scene.RoomScene host(java.lang.String, org.fogofwarlabs.sc4j.engine.game.MapReference, int, java.lang.String) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.app.scene.RoomScene join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getPopup();
+  public static final int ACCESS_ID = 102;
+  public static final int BACK_ID = 13;
+  public static final int CANCEL_ID = 11;
+  public static final int CLOSED_ROOMS_ID = 102;
+  public static final int CREATE_ID = 10;
+  public static final int CREATE_STATUS_ID = 4;
+  public static final int HOST_ID = 11;
+  public static final int JOIN_ID = 10;
+  public static final int LATENCY_ID = 100;
+  public static final int MAP_ID = 100;
+  public static final int NODES_ID = 4;
+  public static final int PASSWORD_ID = 3;
+  public static final int PLAYERS_ID = 101;
+  public static final int REFRESH_ID = 12;
+  public static final int ROOMS_ID = 2;
+  public static final int ROOM_NAME_ID = 2;
+  public static final int SEARCH_ID = 5;
+  public static final int STATUS_ID = 3;
+  public static final int TURN_RATE_ID = 101;
+  public static final java.lang.String RECENT_MAPS_FILE = "recent-maps.txt";
+  public static final java.util.List<java.lang.Integer> PLAYER_COUNTS;
+  public static final long SEARCH_INTERVAL_MILLIS = 5000l;
+  public void close();
+  public void draw(java.lang.Object) throws java.io.IOException;
+  public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
+  public void open(java.lang.Object) throws java.io.IOException;
+  public void open(org.fogofwarlabs.sc4j.engine.app.SceneClient);
+  public void update(long);
+}
+
 public abstract class org.fogofwarlabs.sc4j.engine.app.scene.LocalGameScene extends org.fogofwarlabs.sc4j.engine.app.scene.SessionScene {
   protected abstract org.fogofwarlabs.sc4j.engine.session.GameSession createSession(org.fogofwarlabs.sc4j.engine.app.SceneClient, org.fogofwarlabs.sc4j.engine.game.Game);
   protected abstract void onDecided(org.fogofwarlabs.sc4j.engine.game.Game, java.lang.String);
@@ -778,11 +843,12 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene impl
   public int getMinimumWidth();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
+  public static final int BEACON_LINK_ID = 13;
   public static final int LOAD_ID = 11;
   public static final int NETWORK_ID = 12;
-  public static final int OPTIONS_ID = 14;
-  public static final int QUIT_ID = 15;
-  public static final int REPLAYS_ID = 13;
+  public static final int OPTIONS_ID = 15;
+  public static final int QUIT_ID = 16;
+  public static final int REPLAYS_ID = 14;
   public static final int START_ID = 10;
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
@@ -870,6 +936,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.JoinTarget {
+  public boolean isBeaconLinkRoom(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>);
   public java.lang.String findBeaconLinkRoom();
   public java.lang.String toString();
   public java.net.InetSocketAddress findAddress();
@@ -877,6 +944,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.JoinTarget {
   public static final java.lang.String LOOPBACK_HOST = "127.0.0.1";
   public static org.fogofwarlabs.sc4j.engine.mod.JoinTarget ofAddress(java.net.InetSocketAddress);
   public static org.fogofwarlabs.sc4j.engine.mod.JoinTarget ofBeaconLinkRoom(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.mod.JoinTarget ofBeaconLinkRoom(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>);
   public static org.fogofwarlabs.sc4j.engine.mod.JoinTarget parse(java.lang.String);
 }
 

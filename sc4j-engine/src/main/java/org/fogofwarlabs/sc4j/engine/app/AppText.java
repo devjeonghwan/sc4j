@@ -6,11 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Names the texts of the engine's application scenes by their text key: the list of stored games, the menus, the skirmish setup, the
- * options, the outcome, the game and replay screens, the notifications, the labels of the default command card, the prompts, and the local
- * network and room scenes. The texts are in the application catalog of this package ({@code app.properties} in English, one file per other
- * language); a text with {@code {0}}, {@code {1}}, ... takes its values ({@link AppTexts#format}). A scene reads the texts of the run's locale
- * from {@link AppTexts}.
+ * Names the texts of the engine's application scenes by their text key: the list of stored games, the menus, the skirmish setup, the options, the
+ * outcome, the game and replay screens, the notifications, the labels of the default command card, the prompts, and the local network, Beacon.Link
+ * and room scenes. The texts are in the application catalog of this package ({@code app.properties} in English, one file per other language); a text
+ * with {@code {0}}, {@code {1}}, ... takes its values ({@link AppTexts#format}). A scene reads the texts of the run's locale from {@link AppTexts}.
  */
 public enum AppText implements TranslatedText {
     /**
@@ -96,7 +95,7 @@ public enum AppText implements TranslatedText {
      */
     MENU_REPLAYS,
     /**
-     * The label of the main menu's network button.
+     * The label of the main menu's local network button.
      */
     MENU_NETWORK,
     /**
@@ -506,7 +505,96 @@ public enum AppText implements TranslatedText {
     /**
      * The status of a room whose game started.
      */
-    ROOM_STARTED;
+    ROOM_STARTED,
+
+    /**
+     * The label of the main menu's Beacon.Link button.
+     */
+    MENU_BEACON_LINK,
+    /**
+     * The title of the scene of the Beacon.Link rooms.
+     */
+    LINK_TITLE,
+    /**
+     * The node line of a run without Beacon.Link.
+     */
+    LINK_UNAVAILABLE,
+    /**
+     * The node line of a Beacon.Link session that cannot be opened: {@code {0}} is the reason.
+     */
+    LINK_NO_SESSION,
+    /**
+     * The node line while no node registered the session.
+     */
+    LINK_CONNECTING,
+    /**
+     * The node line of a registered session: {@code {0}} is the number of registered nodes, {@code {1}} the number of nodes.
+     */
+    LINK_CONNECTED,
+    /**
+     * The note of a network on which direct connections will likely fail.
+     */
+    LINK_RESTRICTED,
+    /**
+     * The label of the room filter's search text.
+     */
+    LINK_SEARCH,
+    /**
+     * The label and the column header of a room's turn rate.
+     */
+    LINK_TURN_RATE,
+    /**
+     * The state of a room that can be joined.
+     */
+    LINK_OPEN,
+    /**
+     * The state of a room that asks for a password, and the choice of a private room.
+     */
+    LINK_PRIVATE,
+    /**
+     * The choice of a public room.
+     */
+    LINK_PUBLIC,
+    /**
+     * The state of a full room.
+     */
+    LINK_FULL,
+    /**
+     * The state of a room whose game started.
+     */
+    LINK_STARTED,
+    /**
+     * The title of the popup that hosts a room.
+     */
+    LINK_HOST_TITLE,
+    /**
+     * The label of the room name.
+     */
+    LINK_ROOM_NAME,
+    /**
+     * The label of the choice of a public or private room.
+     */
+    LINK_ACCESS,
+    /**
+     * The label of a room's password.
+     */
+    LINK_PASSWORD,
+    /**
+     * The status of a room to host without a name.
+     */
+    LINK_NO_NAME,
+    /**
+     * The status of a private room to host without a password.
+     */
+    LINK_NO_PASSWORD,
+    /**
+     * The status of a chosen room that cannot be joined.
+     */
+    LINK_ROOM_CLOSED,
+    /**
+     * The status of a launch room that a search did not find.
+     */
+    LINK_ROOM_GONE;
 
     private static final @NotNull String KEY_PREFIX = "app.";
 

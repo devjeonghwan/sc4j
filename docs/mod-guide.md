@@ -1130,7 +1130,7 @@ Scenes:
 - Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back (`/seek`).
 - Options (`StandardOptionsPopup`): the engine settings sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
-- Beacon.Link: a room list next to the local network one.
+- Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
 - Notifications (`StandardNotifications`): unit ready, construction done and under attack, with the look's sounds.
 
 Own client:

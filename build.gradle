@@ -480,6 +480,41 @@ configure(subprojects.findAll { module -> module.projectDir.parentFile == file('
     }
 }
 
+// The determinism check of the example mod (tools/determinism-check): runtime JVMs play the same games of the example jar on Crossing with one
+// seed through the engine's headless tasks. Two local runs; a host and a guest on 127.0.0.1, whose local orders must change the game; the
+// host's replay played back; the same network game over Beacon.Link with a node on 127.0.0.1 in the check's JVM; and a tick-stamped game
+// that allows rollback over jittery game and message links with its replay played back. Their per-tick state hashes, outcomes and replays must
+// be equal. The runtime JVMs run the runtime's class path. Report: build/determinism/determinism-report.txt.
+def determinismModProject = ':mods:example'
+def determinismTool = configurations.create('determinismTool') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+def determinismRuntime = configurations.create('determinismRuntime') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+dependencies.add('determinismTool', dependencies.project(path: ':tools:determinism-check'))
+dependencies.add('determinismRuntime', dependencies.project(path: ':sc4j-runtime'))
+tasks.register('determinismCheck', JavaExec) {
+    description = 'Plays the same games of the example mod in runtime JVMs, local, over the network and as replays, and compares their state ' +
+                  'hashes.'
+    group = 'verification'
+    dependsOn determinismModProject + ':jar'
+    classpath = determinismTool
+    mainClass = 'org.fogofwarlabs.sc4j.tools.determinism.DeterminismCheck'
+    def modJar = { project(determinismModProject).tasks.named('jar', Jar).get().archiveFile.get().asFile }
+    def workFolder = layout.buildDirectory.dir('determinism')
+    inputs.files(determinismRuntime)
+    inputs.files({ modJar() })
+    outputs.dir(workFolder)
+    argumentProviders.add(
+        {
+            [determinismRuntime.asPath, modJar().absolutePath, workFolder.get().asFile.absolutePath, '20261108', 'Crossing']
+        } as CommandLineArgumentProvider
+    )
+}
+
 // Runs the runtime of the development install with the mod jar mods/<id>.jar, the id from the Gradle property sc4j.mod (default demo):
 // gradlew runDevInstall [-Psc4j.mod=<id>]. It opens the client window unless the arguments end the run first.
 tasks.register('runDevInstall', JavaExec) {

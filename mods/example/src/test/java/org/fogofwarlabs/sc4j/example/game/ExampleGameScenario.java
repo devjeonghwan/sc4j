@@ -150,6 +150,7 @@ public final class ExampleGameScenario implements Closeable {
 
     private final @NotNull ExampleContent content;
     private final @NotNull ExampleMaps maps;
+    private final @NotNull GameDefinition definition;
     private final @NotNull ExampleGames games;
 
     /**
@@ -166,7 +167,8 @@ public final class ExampleGameScenario implements Closeable {
 
         new ExampleRules(this.content, this.maps).define(builder);
 
-        this.games = new ExampleGames(builder.build(), this.content, this.maps);
+        this.definition = builder.build();
+        this.games      = new ExampleGames(this.definition, this.content, this.maps);
     }
 
     /**
@@ -174,6 +176,20 @@ public final class ExampleGameScenario implements Closeable {
      */
     public @NotNull ExampleContent getContent() {
         return this.content;
+    }
+
+    /**
+     * @return the example's maps
+     */
+    public @NotNull ExampleMaps getMaps() {
+        return this.maps;
+    }
+
+    /**
+     * @return the game definition of the example
+     */
+    public @NotNull GameDefinition getDefinition() {
+        return this.definition;
     }
 
     /**

@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
@@ -341,7 +342,7 @@ public final class ModHost implements AutoCloseable {
         List<HeadlessTask> defaults = List.of();
 
         if (run.findGames() != null) {
-            defaults = List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask());
+            defaults = List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask(), new NetworkGameTask());
         } else if (run.findPlaybackGames() != null) {
             defaults = List.of(new PlayReplayTask());
         }

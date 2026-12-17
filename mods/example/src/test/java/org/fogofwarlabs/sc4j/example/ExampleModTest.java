@@ -5,9 +5,12 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.fogofwarlabs.sc4j.engine.mod.host.JarModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
+import org.fogofwarlabs.sc4j.engine.mod.test.NetworkGameTaskScenario;
+import org.fogofwarlabs.sc4j.engine.mod.test.NetworkGameTaskScenario.TaskOutput;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.example.map.ExampleMaps;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -28,7 +31,8 @@ import java.util.List;
 /**
  * Tests the example booted by the engine's mod host on the engine's headless tasks: its jar plays a computer game to its end and records its
  * replay, a run of that replay reproduces the state hash of every tick and the outcome, two machines in one process play the same network
- * game, its tool lists its maps, and it refuses an unknown map and a damaged replay.
+ * game, two runtimes of its jar play one network game with the same state hashes, outcome and replay, which plays back to those hashes, its
+ * tool lists its maps, and it refuses an unknown map and a damaged replay.
  */
 final class ExampleModTest {
     private static final @NotNull String SEED = "20261217";
@@ -65,7 +69,8 @@ final class ExampleModTest {
 
         try (ModHost host = openJar(directory, SimulateTask.SEED_OPTION, SEED, SimulateTask.TICK_HASHES_OPTION, liveHashes.toString(),
                                     SimulateTask.OUTCOME_OPTION, liveOutcome.toString(), SimulateTask.RECORD_OPTION, replay.toString())) {
-            Assertions.assertTrue(host.getTaskNames().containsAll(List.of(SimulateTask.NAME, PlayReplayTask.NAME, NetworkTestTask.NAME)));
+            Assertions.assertTrue(host.getTaskNames().containsAll(List.of(SimulateTask.NAME, PlayReplayTask.NAME, NetworkTestTask.NAME,
+                                                                          NetworkGameTask.NAME)));
             host.launch(createTask(SimulateTask.NAME));
         }
 
@@ -99,6 +104,35 @@ final class ExampleModTest {
         }
 
         Assertions.assertEquals(Integer.parseInt(NETWORK_TICKS), Files.readAllLines(hashes).size());
+    }
+
+    @Test
+    void two_runtimes_of_the_jar_play_one_network_game_whose_replay_plays_back(@TempDir @NotNull Path directory) throws Exception {
+        NetworkGameTaskScenario scenario = new NetworkGameTaskScenario(ExampleModTest::openJar);
+        List<TaskOutput> machines = scenario.playNetworkGame(directory, NetworkGameTask.SEED_OPTION, SEED,
+                                                             NetworkGameTask.TICKS_OPTION, NETWORK_TICKS);
+        TaskOutput host = machines.getFirst();
+        TaskOutput guest = machines.getLast();
+        byte[] replay = host.getReplay();
+        Path replayFile = directory.resolve("network-game.sc4r");
+        Path replayHashes = directory.resolve("network-replay-hashes.txt");
+
+        Assertions.assertEquals(Integer.parseInt(NETWORK_TICKS), host.getTickHashes().size(), "the host runs every tick");
+        Assertions.assertEquals(host.getTickHashes(), guest.getTickHashes(), "both runtimes reach the same state after every tick");
+        Assertions.assertEquals(host.getOutcome(), guest.getOutcome());
+        Assertions.assertNotNull(replay, "the host writes its replay");
+        Assertions.assertArrayEquals(replay, guest.getReplay(), "both runtimes write the same replay");
+
+        Files.write(replayFile, replay);
+
+        try (ModHost runtime = openJar(directory.resolve("replay"), PlayReplayTask.TICK_HASHES_OPTION, replayHashes.toString())) {
+            ReplayRequest request = ReplayRequest.find(replayFile, runtime.getRun().getReplayFormats());
+
+            Assertions.assertNotNull(request, "the example reads the network game's replay");
+            runtime.launch(new LaunchRequest.Builder().setTask(PlayReplayTask.NAME).setReplay(request).build());
+        }
+
+        Assertions.assertEquals(host.getTickHashes(), Files.readAllLines(replayHashes), "the replay plays the network game back");
     }
 
     @Test

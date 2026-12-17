@@ -500,7 +500,6 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.CommandCardUtils {
   public static org.fogofwarlabs.sc4j.engine.app.scene.CommandCardSetup create(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, java.util.Locale, org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys);
   public static org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys createHotkeys();
   public static org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts createOrderTexts(org.fogofwarlabs.sc4j.engine.rules.StandardOrders, org.fogofwarlabs.sc4j.engine.app.AppTexts);
-  public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders findStandardOrders(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.app.scene.GameWorld extends java.lang.AutoCloseable {
@@ -930,6 +929,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModGames extends org.fogofwarl
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.game.MapReference, long);
   public abstract org.fogofwarlabs.sc4j.engine.game.GameSetupCodec getSetupCodec();
   public abstract org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps getLobbyMaps();
+  public default org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules createRoomRules(org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory extends org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames$Factory {
@@ -1099,6 +1099,31 @@ public class org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules extends org.fogo
   public org.fogofwarlabs.sc4j.engine.net.room.RoomModData getModData();
   public void setMemberKind(org.fogofwarlabs.sc4j.engine.game.ControllerKind);
   public void setModData(org.fogofwarlabs.sc4j.engine.net.room.RoomModData);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
+  public java.lang.String getName();
+  public org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask();
+  public static final int DEFAULT_ROLLBACK_TICKS = 2000;
+  public static final int DEFAULT_TICKS = 0;
+  public static final int DEFAULT_TICK_LIMIT = 100000;
+  public static final int JITTER_LOSS_PERCENT = 5;
+  public static final int ORDER_TICK = 240;
+  public static final java.lang.String BEACON_LINK_HOST_FLAG = "--beaconlink-host";
+  public static final java.lang.String BEACON_LINK_JOIN_FLAG = "--beaconlink-join";
+  public static final java.lang.String HOST_OPTION = "--host";
+  public static final java.lang.String JITTER_OPTION = "--jitter";
+  public static final java.lang.String MAP_OPTION = "--map";
+  public static final java.lang.String NAME = "network-game";
+  public static final java.lang.String OUTCOME_OPTION = "--outcome";
+  public static final java.lang.String REPLAY_BASE_NAME = "last-network-game";
+  public static final java.lang.String ROLLBACK_FLAG = "--rollback";
+  public static final java.lang.String SEED_OPTION = "--seed";
+  public static final java.lang.String TICKS_OPTION = "--ticks";
+  public static final java.lang.String TICK_HASHES_OPTION = "--tick-hashes";
+  public static final long DEFAULT_SEED = 1l;
+  public static final long TIMEOUT_MILLIS = 60000l;
+  public void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {

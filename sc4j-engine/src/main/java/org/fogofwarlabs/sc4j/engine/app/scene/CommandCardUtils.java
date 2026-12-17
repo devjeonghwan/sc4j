@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
@@ -33,33 +32,6 @@ import java.util.Locale;
  * command card.
  */
 public final class CommandCardUtils {
-    /**
-     * The name of the order type whose namespace holds the standard order types of a content.
-     */
-    private static final @NotNull String MOVE_ORDER = "move";
-
-    /**
-     * Finds the standard order types of a game's content: the order types of the standard names in the namespace of its {@code move} order.
-     *
-     * @param game the game
-     * @return the standard order types, or {@code null} if the content lacks one of them
-     */
-    public static @Nullable StandardOrders findStandardOrders(@NotNull Game game) {
-        for (OrderType type : game.getContentDefinition().getTypes(OrderType.KIND).getTypes()) {
-            if (!type.getId().getName().equals(MOVE_ORDER)) {
-                continue;
-            }
-
-            try {
-                return StandardOrders.find(game.getContentDefinition(), type.getId().getNamespace());
-            } catch (IllegalArgumentException exception) {
-                return null;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * Creates the hotkeys of the default command card: the rally key {@code R} and no content hotkeys.
      *
@@ -125,7 +97,7 @@ public final class CommandCardUtils {
      */
     public static @Nullable CommandCardSetup create(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                     @NotNull ContentNames names, @NotNull Locale locale, @NotNull CommandHotkeys hotkeys) {
-        StandardOrders orders = findStandardOrders(game);
+        StandardOrders orders = StandardOrders.find(game.getContentDefinition());
 
         if (orders == null ||
             !(commands.find(StandardCommands.ORDER_ID) instanceof IssueOrderCommandType order) ||

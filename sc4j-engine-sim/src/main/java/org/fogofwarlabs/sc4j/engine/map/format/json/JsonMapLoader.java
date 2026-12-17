@@ -30,7 +30,7 @@ import java.util.Set;
 /**
  * Reads maps of the engine JSON map format into the engine map model with {@link StandardMapData} as its extension
  * ({@link StandardMapData#KEY}); the engine default {@link MapLoader}. A map names types by content id ({@code namespace:name}, such as
- * {@code "demo:gold-mine"}) and properties by name, resolved against a content schema.
+ * {@code "example:ore-field"}) and properties by name, resolved against a content schema.
  * {@snippet :
  * MapModel map = new JsonMapLoader(definition.getContent()).load(file);
  *}
@@ -60,7 +60,7 @@ import java.util.Set;
  *     as in a pack's content file ({@link PackContentReader}); each value replaces the property's initial
  *     value.</li>
  *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
- *     per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li>
+ *     per-player property names to values, such as {@code "units": {"example:north-archer": {"available": false}}}.</li>
  *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
  *     {@code conditions} and {@code actions}. A condition or action names its {@code type} among the loader's {@link JsonTriggerTypes}
  *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFields}).</li>

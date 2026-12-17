@@ -754,7 +754,7 @@ final class MeshPeerTest {
 
     private @NotNull RoomAdvertisement createRoom(@NotNull IdentityKeyPair host, long number, long sequence, long lifetimeMillis,
                                                   @NotNull ModFingerprint fingerprint) {
-        AdvertisedRoomBody description = new AdvertisedRoomBody(fingerprint, "Room " + number, "Ashen Ford", 1, CAPACITY);
+        AdvertisedRoomBody description = new AdvertisedRoomBody(fingerprint, "Room " + number, "Crossing", 1, CAPACITY);
         long expiry = this.scenario.getClock().getEpochMillis() + lifetimeMillis;
 
         return RoomAdvertisement.signPublication(host, PeerScenario.DEFAULT_CONNECTION, TOPIC, number, sequence, expiry, description, List.of(), null);

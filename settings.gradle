@@ -54,8 +54,6 @@ include 'sc4j-translate'
 include 'sc4j-translate-service'
 include 'sc4j-translate-link'
 
-// The demo, a mod made only of the engine: one module in mods/demo/ (project :mods:demo).
-include ':mods:demo'
 // The example, a mod on the engine's standard systems and its default client: one module in mods/example/ (project :mods:example).
 include ':mods:example'
 // The example of a mod with its own client: one module in mods/example-client/ (project :mods:example-client).

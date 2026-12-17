@@ -9,18 +9,10 @@ Third-party material
 The repository and its distributions carry the following third-party material. Each entry names its licence and where its full
 licence text lives.
 
-Art and models
---------------
-
-KayKit Character Pack: Adventures 1.0 and KayKit Medieval Hexagon Pack 1.0 by Kay Lousberg; Poly Haven textures
-(rendered into the pictures of the demo mod jar)
-  CC0 1.0 Universal (public domain dedication).
-  Sources and licence references: mods/demo/THIRD-PARTY.md (carried in demo.jar).
-
 Fonts
 -----
 
-The repository and its distributions ship no third-party font. The demo font is drawn for the project (mods/demo/src/assets/svg/fonts).
+The repository and its distributions ship no third-party font.
 
 Libraries in the distributions
 ------------------------------
@@ -144,9 +136,6 @@ Build and test tools (not in the distributions)
 -----------------------------------------------
 
 Gradle Wrapper (gradle/wrapper/gradle-wrapper.jar)
-  Apache License 2.0 (LICENSE of this repository holds the text).
-
-Apache Batik 1.19 (build of the demo's assets only)
   Apache License 2.0 (LICENSE of this repository holds the text).
 
 JUnit 5 (tests only)

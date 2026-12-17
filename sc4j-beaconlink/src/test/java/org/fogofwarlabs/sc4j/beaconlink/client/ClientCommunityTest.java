@@ -81,7 +81,7 @@ final class ClientCommunityTest {
 
     private static final @NotNull String CHANNEL = "General";
     private static final @NotNull String WHISPER_TEXT = "meet me in the room at nine";
-    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Crossing", 1, 4);
     private static final @Nullable NatType @NotNull [] NAT_MIX = {null, NatType.PORT_RESTRICTED, NatType.ADDRESS_RESTRICTED, NatType.SYMMETRIC};
 
     private static final @NotNull ParticipantIdentity GAME = ClientScenario.createParticipant("1.0.0");

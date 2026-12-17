@@ -386,14 +386,15 @@ def installContents = copySpec {
 }
 // The start files and the start scripts of an install, executable on Unix.
 def executableInstallFiles = ['**/bin/*', 'SC4J', 'SC4J.command']
-def installModProjects = [':mods:demo']
-def installModJars = { installModProjects.collect { path -> project(path).tasks.named('jar') } }
-// The mods of the development install only: the mods above and the example mods of the repository, which the user package does not ship.
-def developmentModProjects = installModProjects + [':mods:example', ':mods:example-client']
+// The mods the user package ships: none.
+def packageModProjects = []
+def packageModJars = { packageModProjects.collect { path -> project(path).tasks.named('jar') } }
+// The mods of the development install: the mods above and the example mods of the repository, which the user package does not ship.
+def developmentModProjects = packageModProjects + [':mods:example', ':mods:example-client']
 def developmentModJars = { developmentModProjects.collect { path -> project(path).tasks.named('jar') } }
-// The list launcher/package-mods.txt of the shipped mod jars (installModProjects), one file name per line: a launcher update replaces, adds
-// and removes only these.
-def packageModNames = providers.provider { installModProjects.collect { path -> project(path).tasks.named('jar', Jar).get().archiveFileName.get() } }
+// The list launcher/package-mods.txt of the shipped mod jars (packageModProjects), one file name per line, empty when the package ships no
+// mod: a launcher update replaces, adds and removes only these, so it removes the jars an older package shipped.
+def packageModNames = providers.provider { packageModProjects.collect { path -> project(path).tasks.named('jar', Jar).get().archiveFileName.get() } }
 def packageModList = tasks.register('writePackageModList') {
     description = 'Writes the list of the mod jars an install ships, build/package-mods/package-mods.txt.'
     group = 'distribution'
@@ -406,10 +407,11 @@ def packageModList = tasks.register('writePackageModList') {
 }
 
 // The development install build/dev-install of the repository: the programs of an install and the development mods above. userdata/, the
-// caches and the other jars of mods/ (those a mod's installMod copies in) are kept between builds.
+// caches and the other jars of mods/ (those a mod's installMod copies in) are kept between builds. The jars the previous
+// launcher/package-mods.txt names and this build does not ship are removed, as a launcher update removes them.
 def developmentInstall = layout.buildDirectory.dir('dev-install')
 def devInstall = tasks.register('devInstall', Sync) {
-    description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/demo.jar, mods/example.jar and ' +
+    description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/example.jar and ' +
                   'mods/example-client.jar.'
     group = 'distribution'
     into developmentInstall
@@ -428,6 +430,16 @@ def devInstall = tasks.register('devInstall', Sync) {
             unix('rwxr-xr-x')
         }
     }
+    // Removes the mod jars the previous launcher/package-mods.txt names; the sync copies those this build ships again.
+    doFirst {
+        def previousList = developmentInstall.get().file('launcher/package-mods.txt').asFile
+
+        if (previousList.isFile()) {
+            previousList.readLines('UTF-8').collect { name -> name.strip() }.findAll { name -> !name.isEmpty() }.each { name ->
+                java.nio.file.Files.deleteIfExists(developmentInstall.get().file('mods/' + name).asFile.toPath())
+            }
+        }
+    }
     doLast {
         checkDistributionLicenses(developmentInstall.get().asFile)
     }
@@ -443,10 +455,22 @@ subprojects { module ->
     }
 }
 
-// No file of a mod in mods/ names another game, its factions or its publisher (the pattern below). The demo keeps its own check until it is
-// removed. "check" (and so "build") runs it.
+// The checks of the root build: "check" runs the determinism check below and the name check of every mod, and "build" runs "check". The
+// modules have their own "check" and "build".
+def rootCheck = tasks.register('check') {
+    description = 'Runs the determinism check of the example mod and the name check of every mod.'
+    group = 'verification'
+    dependsOn 'determinismCheck'
+}
+tasks.register('build') {
+    description = 'Runs the checks of the root build.'
+    group = 'build'
+    dependsOn rootCheck
+}
+
+// No file of a mod in mods/ names another game, its factions or its publisher (the pattern below). "check" (and so "build") runs it.
 def otherGameNamePattern = ~/(?i)\b(star\s*craft|sc\s*:\s*r|terran|zerg|protoss|brood\s*war|blizzard|war\s*craft|battle\.net)\b/
-configure(subprojects.findAll { module -> module.projectDir.parentFile == file('mods') && module.name != 'demo' }) { module ->
+configure(subprojects.findAll { module -> module.projectDir.parentFile == file('mods') }) { module ->
     def modFiles = module.fileTree(module.projectDir) {
         include '**/*.java', '**/*.gradle', '**/*.json', '**/*.properties', '**/*.txt', '**/*.md', '**/*.svg'
         exclude 'build/**'
@@ -477,6 +501,9 @@ configure(subprojects.findAll { module -> module.projectDir.parentFile == file('
         module.tasks.named('check') {
             dependsOn checkOtherGameNames
         }
+    }
+    rootCheck.configure {
+        dependsOn checkOtherGameNames
     }
 }
 
@@ -515,14 +542,14 @@ tasks.register('determinismCheck', JavaExec) {
     )
 }
 
-// Runs the runtime of the development install with the mod jar mods/<id>.jar, the id from the Gradle property sc4j.mod (default demo):
+// Runs the runtime of the development install with the mod jar mods/<id>.jar, the id from the Gradle property sc4j.mod (default example):
 // gradlew runDevInstall [-Psc4j.mod=<id>]. It opens the client window unless the arguments end the run first.
 tasks.register('runDevInstall', JavaExec) {
-    description = 'Runs the runtime of the development install with the mod named by the Gradle property sc4j.mod (default demo).'
+    description = 'Runs the runtime of the development install with the mod named by the Gradle property sc4j.mod (default example).'
     group = 'application'
     dependsOn devInstall
     def runtimeDirectory = developmentInstall.map { directory -> directory.dir('runtime').asFile }
-    def modJar = developmentInstall.get().file('mods/' + providers.gradleProperty('sc4j.mod').getOrElse('demo') + '.jar').asFile
+    def modJar = developmentInstall.get().file('mods/' + providers.gradleProperty('sc4j.mod').getOrElse('example') + '.jar').asFile
     classpath = files({ fileTree(new File(runtimeDirectory.get(), 'lib')) { include '*.jar' } })
     mainClass = 'org.fogofwarlabs.sc4j.runtime.RuntimeMain'
     args '--install', developmentInstall.get().asFile.absolutePath, '--mod', modJar.absolutePath
@@ -729,10 +756,10 @@ def createWindowsProgram = tasks.register('createWindowsProgram', Exec) {
 }
 
 // The user package build/distributions/SC4J-<version>-<platform>.zip (PACKAGE_PLATFORM, the platform of this build): one folder
-// SC4J-<version> with the programs of an install and the jars of the mods above in mods/ and the Java runtime that the start scripts and
-// SC4J.exe use (java/); on Windows also SC4J.exe and SC4J-cli.exe with app/. It holds no userdata/ and no cache file: a fresh install makes
-// them at its first start. It holds the empty JVM temporary folder of the launcher (launcher/.cache/tmp), which the JVM of SC4J.exe expects
-// at its start. On macOS a Mach-O file without a valid signature gets an ad-hoc one.
+// SC4J-<version> with the programs of an install, the jars of the mods above in mods/ (an empty folder when it ships none) and the Java
+// runtime that the start scripts and SC4J.exe use (java/); on Windows also SC4J.exe and SC4J-cli.exe with app/. It holds no userdata/ and no
+// cache file: a fresh install makes them at its first start. It holds the empty JVM temporary folder of the launcher (launcher/.cache/tmp),
+// which the JVM of SC4J.exe expects at its start. On macOS a Mach-O file without a valid signature gets an ad-hoc one.
 // The package is staged in build/user-package first, where the licence check runs, and zipped without file times in a fixed order, so that
 // the same sources give the same zip.
 def userPackageName = 'SC4J-' + version
@@ -776,7 +803,7 @@ def stageUserPackage = tasks.register('stageUserPackage', Sync) {
     group = 'distribution'
     into layout.buildDirectory.dir('user-package/' + userPackageName)
     with installContents
-    from(installModJars) { into 'mods' }
+    from(packageModJars) { into 'mods' }
     from(packageModList) { into 'launcher' }
     from(createJavaRuntime) { into 'java' }
     if (platformOperatingSystem == 'windows') {
@@ -785,9 +812,10 @@ def stageUserPackage = tasks.register('stageUserPackage', Sync) {
     inputs.property('launcherTemporaryFolder', launcherTemporaryFolder)
     dependsOn checkJavaRuntimeModules
     doLast {
-        def temporaryFolder = new File(destinationDir, launcherTemporaryFolder.get())
-        if (!temporaryFolder.isDirectory() && !temporaryFolder.mkdirs()) {
-            throw new GradleException('Cannot create the folder ' + temporaryFolder + '.')
+        [new File(destinationDir, launcherTemporaryFolder.get()), new File(destinationDir, 'mods')].each { folder ->
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new GradleException('Cannot create the folder ' + folder + '.')
+            }
         }
         checkDistributionLicenses(destinationDir)
         if (platformOperatingSystem == 'macos') {

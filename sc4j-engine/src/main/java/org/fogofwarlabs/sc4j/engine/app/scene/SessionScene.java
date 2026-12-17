@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.ScrollSpeedBinding;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
@@ -39,8 +40,7 @@ import org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource;
 import org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,9 +55,10 @@ import java.util.List;
  * shows as a message.
  * <p>
  * The camera starts on the first resource depot of the start player ({@link #findStartPlayer}), by default the local player, of any player for a
- * scene without start player, or else on the middle of the map, and scrolls at the normal scroll speed. The HUD's feedback plays the look's
- * sounds ({@link ClientLook#play}): a click for a HUD button, a selection sound for the units the player selects, and a refusal sound with the
- * message line of a refused action or of a producer of the local player that starts waiting.
+ * scene without start player, or else on the middle of the map. Its scroll speed follows the scroll speed of the run's engine settings
+ * ({@link EngineSettings#SCROLL_SPEED}, {@link ScrollSpeedBinding}) while the screen is open, so a change in the options applies at once. The
+ * HUD's feedback plays the look's sounds ({@link ClientLook#play}): a click for a HUD button, a selection sound for the units the player selects,
+ * and a refusal sound with the message line of a refused action or of a producer of the local player that starts waiting.
  * <p>
  * The scene owns the session it shows and measures it in the client's profile ({@link SceneClient#getProfile()}) through a {@link SceneSession}:
  * the first screen starts a session of the profile, the pacer's ticks run through a {@link PacerProfile} under the update section, a network
@@ -92,9 +93,6 @@ public abstract class SessionScene implements ClientScene {
     private static final int MESSAGE_LINES = 8;
 
     private static final float HALF = 2;
-
-    private static final int PERCENT = 100;
-    private static final int NORMAL_SCROLL_SPEED = 100;
 
     /**
      * Plays the look's click, selection and refusal sounds and shows the message line of a refusal or of a producer that starts waiting.
@@ -202,11 +200,10 @@ public abstract class SessionScene implements ClientScene {
     private final @NotNull StandardClient standard;
 
     private final @NotNull SceneSession sceneSession;
-    private final @NotNull ContinuousScrollRate scrollRate;
-    private final SettingValues.@NotNull Listener settingsListener;
 
     private @Nullable GameScreen screen;
     private @Nullable GameWorld world;
+    private @Nullable ScrollSpeedBinding scrollSpeed;
     private @Nullable Console console;
     private @Nullable UiLayer menu;
     private @Nullable UiLayer options;
@@ -223,15 +220,14 @@ public abstract class SessionScene implements ClientScene {
     protected SessionScene(@NotNull StandardClient standard) {
         this.standard = standard;
 
-        this.sceneSession     = new SceneSession(standard.getClient());
-        this.scrollRate       = new ContinuousScrollRate();
-        this.settingsListener = this::applySetting;
+        this.sceneSession = new SceneSession(standard.getClient());
 
-        this.screen  = null;
-        this.world   = null;
-        this.console = null;
-        this.menu    = null;
-        this.options = null;
+        this.screen      = null;
+        this.world       = null;
+        this.scrollSpeed = null;
+        this.console     = null;
+        this.menu        = null;
+        this.options     = null;
 
         this.lastTime = -1;
         this.centered = false;
@@ -282,36 +278,40 @@ public abstract class SessionScene implements ClientScene {
 
 
     /**
-     * Opens the screen of a session: the view, the look's world, the camera at the normal scroll speed, the console, the HUD's feedback and the
-     * commands. The scene owns the session and measures it ({@link SceneSession#open}); the session it showed before, if
-     * another one, is closed.
+     * Opens the screen of a session: the view, the look's world, the camera with its scroll speed binding, the console, the HUD's feedback and
+     * the commands. The screen, the world and the scroll speed binding shown before are closed. The scene owns the session and measures it
+     * ({@link SceneSession#open}); the session it showed before, if another one, is closed.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
      * @param pause   pauses the session, or {@code null} for a session this machine does not pace alone
      */
     protected final void openScreen(@NotNull GameSession session, @NotNull SimulationPacer pacer, SessionCommands.@Nullable Pause pause) {
+        this.closeScreen();
+
         StandardClient services = this.standard;
         SceneClient client = services.getClient();
         ClientLook look = services.getLook();
         Game game = session.getGame();
         GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).build();
         GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
+        ContinuousScrollRate scrollRate = new ContinuousScrollRate();
         GameScreen shown = new GameScreen.Builder(session, view, client.getCanvas(), client.getLayers(), look.getFont(), shownWorld.getProjection(),
                                                   look.getNames(), client.getRun().getContext().getLocale())
                 .setTerrainColors(shownWorld.getTerrainColors())
                 .setTerrainLayer(shownWorld.getTerrainLayer())
                 .setUnitLayer(shownWorld.getUnitLayer())
-                .setCameraDriver(context -> new StandardCameraDriver(context.getCamera(), this.scrollRate,
+                .setCameraDriver(context -> new StandardCameraDriver(context.getCamera(), scrollRate,
                                                                      StandardCameraDriver.createDefaultBindings()))
                 .build();
         ConsoleCommandRegistry commands = new ConsoleCommandRegistry(PAGE_LINES);
         Console shownConsole = new Console(commands, this::addMessage, MESSAGE_LINES);
         TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
 
-        this.screen  = shown;
-        this.world   = shownWorld;
-        this.console = shownConsole;
+        this.screen      = shown;
+        this.world       = shownWorld;
+        this.scrollSpeed = new ScrollSpeedBinding(client.getRun().getContext().getSettings(), EngineSettings.SCROLL_SPEED, scrollRate);
+        this.console     = shownConsole;
 
         shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
         shown.getHud().setMessageDisplay(new MessagePanel(shownConsole, look.getFont()));
@@ -323,20 +323,12 @@ public abstract class SessionScene implements ClientScene {
         new ProfileCommands(client.getProfile()).register(commands);
         this.registerCommands(commands);
 
-        SettingValues settings = client.getRun().getContext().getSettings();
-
-        this.applyScrollSpeed();
-
-        // A screen opened again over an open one keeps one listener.
-        settings.removeListener(this.settingsListener);
-        settings.addListener(this.settingsListener);
-
         this.sceneSession.open(session, pacer);
     }
 
     /**
-     * Replaces the open screen by one over the session's game, such as the new game of a replay restarted for a seek back: closes the screen
-     * and the world, opens them again ({@link #openScreen}), which closes the session shown before, and keeps the camera's place and zoom.
+     * Replaces the open screen by one over the session's game, such as the new game of a replay restarted for a seek back: opens the screen
+     * again ({@link #openScreen}), which closes the screen, the world and the session shown before, and keeps the camera's place and zoom.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -351,7 +343,6 @@ public abstract class SessionScene implements ClientScene {
         float cameraX = camera.getX();
         float cameraY = camera.getY();
 
-        this.closeScreen();
         this.openScreen(session, pacer, pause);
 
         if (!this.centered) {
@@ -521,8 +512,7 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Opens the game menu over the session: resume closes it, options opens the options over it, leave leaves the session. Closing the menu
-     * also closes its options. The press the
-     * screen's HUD holds ends as a cancel; the menu takes its release.
+     * also closes its options. The press the screen's HUD holds ends as a cancel; the menu takes its release.
      */
     private void openMenu() {
         StandardClient services = this.standard;
@@ -563,30 +553,6 @@ public abstract class SessionScene implements ClientScene {
 
         this.standard.closePopup(shown);
         this.onMenuOpened(false);
-    }
-
-    private void applySetting(@NotNull SettingKey<?> key) {
-        this.applyScrollSpeed();
-    }
-
-    /**
-     * Sets the camera's key and edge scroll speeds to the scroll speed {@link #readScrollSpeed} returns.
-     */
-    private void applyScrollSpeed() {
-        int speed = this.readScrollSpeed();
-
-        this.scrollRate.setKeySpeed(ContinuousScrollRate.DEFAULT_KEY_SPEED * speed / PERCENT);
-        this.scrollRate.setEdgeSpeed(ContinuousScrollRate.DEFAULT_EDGE_SPEED * speed / PERCENT);
-    }
-
-    /**
-     * Reads the camera's scroll speed in percent of the engine default. It returns the normal speed; it is the one place the scene reads the
-     * speed, and {@link #applyScrollSpeed} applies it again on every change of the run's settings.
-     *
-     * @return the scroll speed in percent
-     */
-    private int readScrollSpeed() {
-        return NORMAL_SCROLL_SPEED;
     }
 
     /**
@@ -636,8 +602,8 @@ public abstract class SessionScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Ends the profile's session, then releases the game menu with its options, the screen and the world, then closes the session
-     * ({@link SceneSession#close()}).
+     * Ends the profile's session, then releases the game menu with its options, the scroll speed binding, the screen and the world, then closes
+     * the session ({@link SceneSession#close()}).
      */
     @Override
     public void close() {
@@ -650,11 +616,15 @@ public abstract class SessionScene implements ClientScene {
     private void closeScreen() {
         GameScreen shown = this.screen;
         GameWorld shownWorld = this.world;
+        ScrollSpeedBinding shownScrollSpeed = this.scrollSpeed;
 
-        this.screen = null;
-        this.world  = null;
+        this.screen      = null;
+        this.world       = null;
+        this.scrollSpeed = null;
 
-        this.standard.getClient().getRun().getContext().getSettings().removeListener(this.settingsListener);
+        if (shownScrollSpeed != null) {
+            shownScrollSpeed.close();
+        }
 
         if (shown != null) {
             IgnoreException.execute(

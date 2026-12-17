@@ -4,11 +4,8 @@ import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -81,17 +78,12 @@ final class StandardPromptTest {
     }
 
     private static void check(@NotNull Path storage, @NotNull PromptCheck check) throws IOException, ModException {
-        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        try (StandardClientScenario scenario = new StandardClientScenario(storage)) {
+            SceneClient client = scenario.getClient();
+            SkirmishSetupScene scene = new SkirmishSetupScene(scenario.getStandard());
 
-        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
-             BitmapFont font = ClientLaunchScenario.createFont(canvas);
-             SceneClient client = ClientLaunchScenario.createClient(host, canvas);
-             StandardClient standard = StandardClientScenario.createMapless(client, font)) {
-            SkirmishSetupScene scene = new SkirmishSetupScene(standard);
-
-            client.start(started -> scene);
-            client.runFrame(0, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-            check.run(client, standard);
+            scenario.start(scene);
+            check.run(client, scenario.getStandard());
 
             Assertions.assertSame(scene, client.getScenes().getScene());
             Assertions.assertNull(client.getScenes().getPendingScene());

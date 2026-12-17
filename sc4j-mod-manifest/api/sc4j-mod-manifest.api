@@ -164,8 +164,10 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.EngineSettings {
   public static final java.util.List<java.lang.String> WINDOW_MODE_OPTIONS;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> DOUBLE_PRESS_INTERVAL;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> GAME_FRAME_LIMIT;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> GAME_SPEED;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> MENU_FRAME_LIMIT;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> MUSIC_VOLUME;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> SCROLL_SPEED;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> SOUND_VOLUME;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> UI_SCALE;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> WINDOW_HEIGHT;

@@ -14,16 +14,17 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Plays a local game of the local player against the computer players of the setup: the engine default game scene. The game runs its ticks
- * through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the speed, records its replay
- * ({@link StandardClient#createRecording}) and stores it when the game ends or is left. The HUD's queue region holds the engine
- * {@link ProductionQueuePanel}, whose slots cancel their entries. The game menu pauses the game while it is open; {@code /speed},
- * {@code /pause}, {@code /resume} and {@code /leave} are the session commands. When the game is decided the outcome shows as a message and the
- * scene returns to the main menu on the next leave.
+ * through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the speed, which starts at the
+ * game speed of the run's engine settings ({@link EngineSettings#GAME_SPEED}). It records its replay ({@link StandardClient#createRecording})
+ * and stores it when the game ends or is left. The HUD's queue region holds the engine {@link ProductionQueuePanel}, whose slots cancel their
+ * entries. The game menu pauses the game while it is open; {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session
+ * commands. When the game is decided the outcome shows as a message and the scene returns to the main menu on the next leave.
  */
 public final class StandardGameScene extends SessionScene {
     private static int findPersonSlot(@NotNull GameSetup setup) {
@@ -84,8 +85,9 @@ public final class StandardGameScene extends SessionScene {
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Creates the game and its local session with the replay recorder, and the screen with the look's command card and the production queue
-     * panel, whose slots cancel through the command card's cancel action. The session of an earlier open is closed.
+     * Creates the game and its local session with the replay recorder, sets the game speed of the run's engine settings, and creates the screen
+     * with the look's command card and the production queue panel, whose slots cancel through the command card's cancel action. The session of
+     * an earlier open is closed.
      *
      * @param context the client's shared services
      */
@@ -105,6 +107,7 @@ public final class StandardGameScene extends SessionScene {
         this.recording = startedRecording;
 
         this.pacer.setGameClock(created.getClock());
+        this.pacer.setSpeed(context.getRun().getContext().getSettings().get(EngineSettings.GAME_SPEED));
         this.openScreen(started, this.pacer, this.pacer::setPaused);
 
         GameScreen screen = this.getScreen();

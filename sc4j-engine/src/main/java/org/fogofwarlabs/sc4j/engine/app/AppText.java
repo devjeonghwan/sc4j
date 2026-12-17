@@ -182,6 +182,14 @@ public enum AppText implements TranslatedText {
      */
     OPTIONS_FRAME_LIMIT,
     /**
+     * The label of the game speed a local game starts at.
+     */
+    OPTIONS_GAME_SPEED,
+    /**
+     * The label of the camera's scroll speed.
+     */
+    OPTIONS_SCROLL_SPEED,
+    /**
      * A switched off choice, for example a volume of zero.
      */
     OPTIONS_OFF,
@@ -256,7 +264,7 @@ public enum AppText implements TranslatedText {
      */
     REPLAY_MISSED,
     /**
-     * The game speed in the status line: {@code x{0}}.
+     * A game speed, in the status line and the options: {@code x{0}}.
      */
     STATUS_SPEED,
     /**

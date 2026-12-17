@@ -1646,12 +1646,12 @@ Goal: settings the player sets in the launcher before the run, and options the m
 
 ```java
 Path dataFolder = context.getSettings().get(SettingKey.of("dataFolder", Path.class));
-IntegerSetting scrollSpeed = new IntegerSetting("scrollSpeed", LocalizedText.of(Map.of("en", "Scroll speed (%)")), null, false, 100, null, 50, 200);
+IntegerSetting cameraShake = new IntegerSetting("cameraShake", LocalizedText.of(Map.of("en", "Camera shake (%)")), null, false, 100, null, 0, 100);
 
-registration.registerOptions(SettingsSchema.of(List.of(scrollSpeed)));
+registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 ```
 
-Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the scroll speed is kept in `options.json` of the storage (`ModRun.getOptions()`).
+Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the camera shake is kept in `options.json` of the storage (`ModRun.getOptions()`).
 
 Demo: [`sc4j-mod.json`](../mods/demo/src/main/resources/sc4j-mod.json), [`DemoOptions`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoOptions.java) (`DemoOptions.SCHEMA`).
 
@@ -1695,7 +1695,7 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 #### 2.11.4 Engine settings
 
-- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `soundVolume`, `musicVolume`; `ModManifest.getRunSettings()`).
+- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`; `ModManifest.getRunSettings()`).
 - A manifest may not use their keys.
 - The launcher shows the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
 - The run reads them by typed key: `get(EngineSettings.UI_SCALE)`.

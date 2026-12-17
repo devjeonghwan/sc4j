@@ -50,6 +50,28 @@ public final class ClientDisplay implements AutoCloseable {
         return new ClientDisplay(window, settings, host);
     }
 
+    /**
+     * Converts a value of the display mode engine setting ({@link EngineSettings#WINDOW_MODE}) to its display mode.
+     *
+     * @param value the setting value, one of {@link EngineSettings#WINDOW_MODE_OPTIONS}
+     * @return the display mode
+     * @throws IllegalArgumentException if the value names no display mode
+     */
+    public static @NotNull DisplayMode toDisplayMode(@NotNull String value) {
+        return DisplayMode.valueOf(value.toUpperCase(Locale.ROOT));
+    }
+
+    /**
+     * Converts a value of the vertical sync engine setting ({@link EngineSettings#VSYNC}) to its vertical sync.
+     *
+     * @param value the setting value, one of {@link EngineSettings#VSYNC_OPTIONS}
+     * @return the vertical sync
+     * @throws IllegalArgumentException if the value names no vertical sync
+     */
+    public static @NotNull VsyncMode toVsyncMode(@NotNull String value) {
+        return VsyncMode.valueOf(value.toUpperCase(Locale.ROOT));
+    }
+
     private static @NotNull String toSettingValue(@NotNull Enum<?> value) {
         return value.name().toLowerCase(Locale.ROOT);
     }
@@ -108,7 +130,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @return how the window occupies the screen
      */
     public @NotNull DisplayMode getDisplayMode() {
-        return DisplayMode.valueOf(this.settings.get(EngineSettings.WINDOW_MODE).toUpperCase(Locale.ROOT));
+        return toDisplayMode(this.settings.get(EngineSettings.WINDOW_MODE));
     }
 
     /**
@@ -158,7 +180,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @return how the presented frames wait for the display by the saved settings
      */
     public @NotNull VsyncMode getVsync() {
-        return VsyncMode.valueOf(this.settings.get(EngineSettings.VSYNC).toUpperCase(Locale.ROOT));
+        return toVsyncMode(this.settings.get(EngineSettings.VSYNC));
     }
 
     /**

@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * without requirement system gets it without declared requirements, which checks only the actions' own conditions
  * ({@link RequirementAction#getBaseCondition}).
  * <p>
- * Determinism contract: a check reads the game state, changes nothing, draws no random value and allocates nothing.
+ * Determinism contract: a check reads the simulation state, changes nothing, draws no random value and allocates nothing.
  */
 public interface RequirementSystem extends GameSystem {
     /**

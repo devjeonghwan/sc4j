@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Declares the style keys of the engine HUD widgets with the engine's plain default look. A game's HUD theme sets these keys, per faction
+ * Declares the style keys of the engine HUD widgets with the engine's plain default look. A mod's HUD theme sets these keys, per faction
  * through a {@link ThemeTable}.
  */
 public final class HudStyles {

@@ -11,7 +11,7 @@ import java.io.IOException;
 /**
  * Shows one dialog of the demo's pack as a popup over the current screen: a modal layer on the client's layer stack, centred over the screen,
  * which the theme dims ({@link DemoSkin#MODAL_BACKDROP_COLOR}) and which keeps updating under it. The popup takes every input while it is open
- * and needs its dialog's size with a margin; the client draws a smaller window at a lower scale instead of cutting the dialog. Its owner fills
+ * and needs its dialog's size with a margin; the client draws a smaller window at a lower scale and does not cut the dialog. Its owner fills
  * its widgets after it opened and binds their handlers in its controller ({@link #getController}); {@link #close()} closes it.
  * <p>
  * The {@value #PROMPT} dialog asks one question: a title ({@link #TITLE_ID}), a line of text ({@link #TEXT_ID}), an input ({@link #INPUT_ID})

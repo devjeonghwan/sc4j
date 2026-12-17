@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Represents the record of the mods installed from releases, {@code userdata/mod-sources.json}:
+ * Reads and writes the record of the mods installed from releases, {@code userdata/mod-sources.json}:
  * {@snippet lang = "json":
  * {
  *   "format": 1,

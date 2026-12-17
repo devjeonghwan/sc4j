@@ -13,12 +13,12 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds one order of a unit's queue in the pool of queued orders of the {@link StandardOrderSystem}: its type, its target point and the slots of
- * its neighbours in the queue. The target unit and the operand are columns of the pool. Only the order system reads and links queued orders.
+ * Holds one order of a unit's queue in the pool of queued orders of the {@link StandardOrderSystem}: its type, its target point and the pool slots
+ * of its neighbours in the queue. The target unit and the operand are columns of the pool. Only the order system reads and links queued orders.
  */
 final class QueuedOrder extends Entity {
     /**
-     * The slot index of no queued order.
+     * The pool slot index of no queued order.
      */
     static final int NONE = 0;
 
@@ -32,7 +32,7 @@ final class QueuedOrder extends Entity {
     /**
      * Creates a {@link QueuedOrder} instance for one pool slot, without type, targeted at {@code (0, 0)}, not linked.
      *
-     * @param index the slot index, {@code 1} up to the pool capacity
+     * @param index the pool slot index, {@code 1} up to the pool capacity
      */
     QueuedOrder(int index) {
         super(index);

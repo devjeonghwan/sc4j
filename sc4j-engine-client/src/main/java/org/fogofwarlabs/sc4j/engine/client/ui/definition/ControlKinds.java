@@ -34,11 +34,11 @@ public final class ControlKinds {
     public static final @NotNull ControlKind OPTION_BUTTON = new ControlKind("option-button", List.of(ControlProperties.GROUP),
                                                                              ControlKinds::createOptionButton);
     /**
-     * A list of entries to select from, in rows of the builder's row height.
+     * A list of entries to select from, in rows of the theme's row height.
      */
     public static final @NotNull ControlKind LIST_BOX = new ControlKind("list-box", List.of(), (definition, builder) -> new ListBox());
     /**
-     * A closed list that opens to select an entry, in rows of the builder's row height.
+     * A closed list that opens to select an entry, in rows of the theme's row height.
      */
     public static final @NotNull ControlKind COMBO_BOX = new ControlKind("combo-box", List.of(), (definition, builder) -> new ComboBox());
     /**

@@ -11,7 +11,7 @@ import java.security.SecureRandom;
 
 /**
  * Tests the replay guard: a nonce is accepted once per sender inside the window, timestamps outside the window are refused, a full cache
- * refuses new messages instead of forgetting, one source cannot take more than its share, and entries leave the cache two windows after
+ * refuses new messages and keeps the old ones, one source cannot take more than its share, and entries leave the cache two windows after
  * they were accepted.
  */
 final class ReplayGuardTest {

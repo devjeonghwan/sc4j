@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Lays out the pool of one entity kind per game ({@link GameDefinition.Builder#setPoolLayout}): it creates the entity factory and the slot policy
- * of each game's pool in place of those of the definition, for a game whose own memory rules fix the order of its slots. The factory and the
+ * of each game's pool in place of those of the definition, for a game whose rules fix the order of its slots. The factory and the
  * policy may keep per-game state. The layout also fixes the index base of the pool's entities ({@link #getIndexBase()}) and how the pool grows
  * ({@link #createGrowth}).
  * <p>
@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
  * {@link #createPolicy} and {@link #createGrowth} once each, then {@link #onPoolCreated} with the created pool. The calls of one game get the same
  * context; per-game state they share lives in a system of that game ({@link SystemContext#require}).
  * <p>
- * Determinism contract: what the layout creates depends only on the context. It draws no random value and reads no game state; a growth it
+ * Determinism contract: what the layout creates depends only on the context. It draws no random value and reads no simulation state; a growth it
  * creates may read the state of a system of its game when the pool grows.
  *
  * @param <E> the entity type of the kind

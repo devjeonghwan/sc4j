@@ -249,10 +249,10 @@ public final class ReachabilityCheck {
     }
 
     /**
-     * Handles a dial-back message whose signature and replay check passed: a requester's padded request (forwarded to a third known peer), a
-     * forwarded request of a known helper (answered with a probe) or a helper's answer to this peer's request. Dropped are a requester's
-     * request that is not padded or whose card has no valid proof, a forwarded request that does not come from a known peer at its address,
-     * and a reply that answers no waiting dial-back.
+     * Handles a dial-back message whose signature and replay check passed: a requester's padded request (forwarded to a third known peer, or
+     * refused without an observed address when this peer knows no third peer), a forwarded request of a known helper (answered with a probe)
+     * or a helper's answer to this peer's request. Dropped are a requester's request that is not padded or whose card has no valid proof, a
+     * forwarded request that does not come from a known peer at its address, and a reply that answers no waiting dial-back.
      *
      * @param envelope  the message
      * @param source    the observed source address

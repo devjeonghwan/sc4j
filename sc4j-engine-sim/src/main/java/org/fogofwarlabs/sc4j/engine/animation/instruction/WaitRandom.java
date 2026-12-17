@@ -46,11 +46,11 @@ public final class WaitRandom extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Draws the wait, sets it and pauses the program.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

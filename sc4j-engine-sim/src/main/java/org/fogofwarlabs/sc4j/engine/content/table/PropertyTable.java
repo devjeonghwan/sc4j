@@ -413,7 +413,7 @@ public abstract sealed class PropertyTable<T extends ContentType> implements Sta
     }
 
     /**
-     * Computes the hash of the column of a stored property alone: every value in index order mixed into a new hash, as
+     * Computes the hash of the column of a stored property alone: every value in index order mixed into a reset hash, as
      * {@link #contributeColumnStateHash} mixes them. The hash is kept until the column is written; recomputing the digest of the table keeps the
      * hash of each column it mixes too. Allocates nothing.
      *

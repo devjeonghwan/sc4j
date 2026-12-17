@@ -17,9 +17,9 @@ import java.util.List;
  * {@link #receive} takes the participants' turns in execution order, the local participant's own turns ({@link #addLocalTurn}) included. Lost,
  * duplicated and reordered messages change only when a turn arrives, never which turns a receive returns.
  * <p>
- * A participant that announced its departure ({@link #takeDepartureNotice}) is no longer awaited after its last turn; its departure is
- * reported at that receive ({@link #takeDepartures()}). An awaited participant is dropped by the waiting state's {@link WaitingTimes} or on a
- * person's request. The remaining participants agree the drop: every machine runs the dropped participant's turns up to the same turn and
+ * A participant that announced its departure ({@link #takeDepartureNotice}) is not awaited past its last turn; its departure is reported at
+ * the first receive without its turn ({@link #takeDepartures()}). An awaited participant is dropped by the waiting state's {@link WaitingTimes}
+ * or on a person's request. The remaining participants agree the drop: every machine runs the dropped participant's turns up to the same turn and
  * reports its departure at the same receive. The dropped participant learns it from the reports ({@link #isLocalDropped()}).
  * <p>
  * Determinism contract: the turns of one receive are the same on every machine, in the same order. The clock times passed in only decide

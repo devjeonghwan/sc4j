@@ -51,7 +51,7 @@ public final class SnapshotPartCost {
     }
 
     /**
-     * @return the bytes the part took at the last capture
+     * @return the number of bytes the part took at the last capture
      */
     public int getBytes() {
         return this.bytes;
@@ -72,14 +72,14 @@ public final class SnapshotPartCost {
     }
 
     /**
-     * @return the captures at which the part wrote its values
+     * @return the number of captures at which the part wrote its values
      */
     public long getWriteCount() {
         return this.writeCount;
     }
 
     /**
-     * @return the captures that copied the part from an earlier capture
+     * @return the number of captures that copied the part from an earlier capture
      */
     public long getCopyCount() {
         return this.copyCount;
@@ -89,7 +89,7 @@ public final class SnapshotPartCost {
     /**
      * Adds the measured capture of the part.
      *
-     * @param bytes  the bytes the part took
+     * @param bytes  the number of bytes the part took
      * @param nanos  the time of the part's capture in nanoseconds
      * @param copied {@code true} if the part was copied from an earlier capture, {@code false} if it wrote its values
      */

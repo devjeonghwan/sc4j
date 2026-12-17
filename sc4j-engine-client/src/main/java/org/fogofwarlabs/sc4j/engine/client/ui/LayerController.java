@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Attaches behaviour to the widgets of one {@link UiLayer} ({@link UiLayer#getController}).
+ * Attaches behavior to the widgets of one {@link UiLayer} ({@link UiLayer#getController}).
  * <p>
  * A {@link Binding} selects a widget ({@link #bind(Widget)}), widgets by id ({@link #bind(int)}) or by name ({@link #bind(String)}), or every
  * widget of the layer ({@link #bindAll}), and holds the handlers of their activations, value changes ({@link Widget#reportChanged}) and hovers.

@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Tells whom the all-turns barrier of a lockstep transport awaits ({@link LockstepTransport#getWaitingState()}): the awaited and overdue
  * participants, their connection states and, per overdue participant, the time until a person may drop it and until it is dropped
- * automatically. The engine standard is {@link WaitingPeers}.
+ * automatically. The engine default is {@link WaitingPeers}.
  * <p>
  * The countdowns follow the state's {@link WaitPolicy}; the default is {@link WaitPolicy#NEVER_HOLDS}.
  * <p>
@@ -38,8 +38,7 @@ public interface WaitingState {
      * Returns the time until a person may drop a participant ({@link #requestDrop}).
      *
      * @param peer an awaited participant
-     * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue or a person may not
-     *         drop it
+     * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue or a person may not drop it
      */
     long getDropRequestCountdownMillis(@NotNull LockstepPeer peer);
 
@@ -47,8 +46,7 @@ public interface WaitingState {
      * Returns the time until a participant is dropped automatically.
      *
      * @param peer an awaited participant
-     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or is not dropped automatically in
-     *         its current connection state
+     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or is not dropped automatically in its current connection state
      */
     long getDropCountdownMillis(@NotNull LockstepPeer peer);
 

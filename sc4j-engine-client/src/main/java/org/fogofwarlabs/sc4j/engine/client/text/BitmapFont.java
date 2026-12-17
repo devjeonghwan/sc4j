@@ -27,8 +27,9 @@ import java.util.List;
  * pixels give the coverage; {@link PixelFormat#INDEXED_8} pixels other than {@code 0} are fully covered. The kerning is a number of font units
  * added to the advance of every glyph with pixels while the style's kerning is on.
  * <p>
- * Detail faces are the same font at a whole multiple of its line height. Measuring uses the font's own face. Drawing uses the smallest detail
- * face whose multiple is at least the canvas's {@link Canvas#getPixelScale} times the style's scale, else the largest one, at the font's size.
+ * Detail faces are the same font at a whole multiple of its line height. Measuring uses the font's own face. Drawing uses the font's own face
+ * while the canvas's {@link Canvas#getPixelScale} times the style's scale is at most {@code 1}. Above that, it uses the smallest detail face
+ * whose multiple reaches that product, else the largest one, at the font's size. A glyph the detail face lacks draws from the font's own face.
  */
 public final class BitmapFont implements Font, AutoCloseable {
     /**

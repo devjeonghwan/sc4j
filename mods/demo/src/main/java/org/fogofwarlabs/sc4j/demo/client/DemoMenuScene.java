@@ -20,11 +20,11 @@ import java.io.IOException;
  * of the demo's skin (by default the menu background), and takes the input; the pointer shows the arrow cursor and the menu music plays. A subclass
  * fills the dialog's controls and binds their handlers in the dialog's controller when it opens, and may draw over the screen, for example the
  * factions' emblems. The scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a
- * smaller window at a lower scale instead of cutting the dialog.
+ * smaller window at a lower scale and does not cut the dialog.
  */
 public abstract class DemoMenuScene implements ClientScene {
     /**
-     * The largest side of an emblem drawn beside the dialog.
+     * The largest side of an emblem drawn beside the dialog, in pixels.
      */
     protected static final float EMBLEM_SIZE = 160;
     private static final float EMBLEM_MARGIN = 16;

@@ -33,20 +33,20 @@ import java.util.random.RandomGenerator;
  * it enters the routing table (if its bucket and the network limits allow, otherwise the bucket's replacement cache); a leaf is kept among
  * the known peers outside the table (bounded), where the reachability self-test (and the topic layer while the table is empty) finds it;
  * a full peer without room waits in the replacement cache of its bucket only. Only the routing table is answered to {@code FIND_PEERS} and
- * remembered across runs, so tables and node lists hold full peers only.
+ * remembered across runs, so routing tables and learned peer lists hold full peers only.
  * <p>
  * Every answer to a hello or a lookup request of the peer is a sample of the peer's network coordinate: the answer carries the answering
  * peer's coordinate (in its card, or beside the named peers), and the time since the request was sent is the round trip time.
  * <p>
  * Who leaves: a table peer that left {@link PeerConfiguration#getMaximumFailures()} requests unanswered in a row (lookup requests, and the
- * hellos it gets after a refresh interval of silence), and the newest cached peer of its bucket takes its place; a peer outside the table
- * that was not heard from for the dead-peer time.
+ * hellos it gets after a refresh interval of silence), and the newest cached peer of its bucket that keeps the network limits takes its
+ * place; a peer outside the table that was not heard from for the dead-peer time.
  * <p>
  * The peer joins with a lookup of its own ID once its table holds a peer and its first reachability self-test settled: a peer that sent to
  * another peer cannot take that peer's probe as a proof. It looks itself up again when its self-test proves it reachable (its lookup
  * requests then carry the reachable flag, and the peers it asks take it into their tables), and refreshes the table with a lookup of a
  * random ID in a random used bucket every refresh interval; while the table holds fewer peers than one bucket, it looks itself up again
- * every few rounds instead.
+ * every six rounds instead.
  */
 public final class PeerRouting {
     private static final @NotNull Logger LOGGER = Logger.of(PeerRouting.class);

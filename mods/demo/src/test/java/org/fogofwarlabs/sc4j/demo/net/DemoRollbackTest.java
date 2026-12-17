@@ -48,7 +48,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Tests the demo's tick-stamped network games: two machines that start a game allowing rollback from the demo's lobby, over UDP on 127.0.0.1
- * through a link with latency, jitter and loss with the joiner capturing a snapshot only every few ticks, and over Beacon.Link on 127.0.0.1
+ * through a link with latency, jitter and loss with the guest capturing a snapshot only every few ticks, and over Beacon.Link on 127.0.0.1
  * behind emulated NATs, play the same confirmed ticks (the same state hash after every tick), record the same replay, which plays back to the
  * same state hashes, and detect no desync.
  */

@@ -365,7 +365,7 @@ public final class SimulationPacer {
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds, a negative time counts as none
      * @param tick                runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
-     * @return the ticks that ran
+     * @return the number of ticks that ran
      */
     public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
         GameClock followed = this.gameClock;
@@ -437,9 +437,9 @@ public final class SimulationPacer {
     /**
      * Ends an update at the observer if one observes the ticks.
      *
-     * @param ran    the ticks that ran
+     * @param ran    the number of ticks that ran
      * @param behind whether the update ran its most ticks with a tick's time still owed
-     * @return the ticks that ran
+     * @return the number of ticks that ran
      */
     private int endUpdate(int ran, boolean behind) {
         PacerObserver current = this.observer;
@@ -457,7 +457,7 @@ public final class SimulationPacer {
      *
      * @param untimed what says when the next tick takes no time
      * @param tick    runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
-     * @return the ticks that ran
+     * @return the number of ticks that ran
      */
     private int runUntimedTicks(@NotNull UntimedTicks untimed, @NotNull BooleanSupplier tick) {
         GameClock followed = this.gameClock;

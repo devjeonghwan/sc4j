@@ -446,8 +446,9 @@ public final class SettingsSchema {
 
     /**
      * Reads the defaults a manifest gives the settings of this schema, such as {@code engineDefaults}: an object of setting keys and default
-     * values in the settings value file's form. Each default is converted with its setting and must pass the
-     * setting's checks. Every problem is reported; a setting keeps its own default where the object gives none or an invalid one.
+     * values in the settings value file's form. Each default is converted with its setting and must pass the setting's checks; a path default
+     * of a {@code directory} or {@code file} setting is not checked, as it may name a path that does not exist yet. Every problem is reported;
+     * a setting keeps its own default where the object gives none or an invalid one.
      *
      * @param defaults the object of defaults by setting key, or {@code null} when the manifest gives none
      * @return the schema with the read defaults, in the same order

@@ -50,7 +50,7 @@ public final class WaveData {
 
     /**
      * Creates a {@link WaveData} instance from mono or stereo 8-bit, 16-bit or 24-bit PCM in a RIFF WAVE container. 24-bit samples are reduced to
-     * {@code 16} bits. Chunks are read in order up to the first {@code data} chunk after the {@code fmt } chunk.
+     * {@code 16} bits. The samples are those of the first {@code data} chunk; the {@code fmt } chunk may come before or after it.
      *
      * @param contents the complete file
      * @return the created {@link WaveData} instance

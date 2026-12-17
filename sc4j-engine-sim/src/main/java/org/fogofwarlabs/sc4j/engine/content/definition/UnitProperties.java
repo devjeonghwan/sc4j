@@ -26,7 +26,7 @@ public final class UnitProperties {
     public static final @NotNull ReferenceProperty<MovementLayer> MOVEMENT_LAYER = new ReferenceProperty<>("movementLayer", MovementLayer.KIND,
                                                                                                            MovementLayer.GROUND);
     /**
-     * The maximum hit points, in the hit point unit of the mod.
+     * The maximum hit points.
      */
     public static final @NotNull IntProperty HIT_POINTS = new IntProperty("hitPoints");
     /**
@@ -34,7 +34,7 @@ public final class UnitProperties {
      */
     public static final @NotNull IntProperty ARMOR = new IntProperty("armor");
     /**
-     * The sight range, in the distance unit of the mod.
+     * The sight range, in world units.
      */
     public static final @NotNull IntProperty SIGHT_RANGE = new IntProperty("sightRange");
     /**
@@ -92,7 +92,7 @@ public final class UnitProperties {
      */
     public static final @NotNull ReferenceProperty<VisualType> VISUAL = new ReferenceProperty<>("visual", VisualType.KIND);
     /**
-     * The ticks a unit of the type that died stays dying, playing its death, before its slot is freed; {@code 0} by default, freed at once.
+     * The ticks a unit of the type that died stays dying, playing its death, before its pool slot is freed; {@code 0} by default, freed at once.
      */
     public static final @NotNull IntProperty DYING_TIME = new IntProperty("dyingTime");
     /**

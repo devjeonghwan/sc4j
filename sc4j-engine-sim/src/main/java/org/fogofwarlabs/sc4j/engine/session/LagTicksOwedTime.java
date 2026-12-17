@@ -13,7 +13,7 @@ final class LagTicksOwedTime implements OwedTimePolicy {
     /**
      * Creates a {@link LagTicksOwedTime} instance.
      *
-     * @param lagTicks the tick durations of owed time beyond one tick duration that the schedule keeps, at least {@code 0}
+     * @param lagTicks the tick durations of owed time beyond one tick duration that the pacer keeps, at least {@code 0}
      * @throws IllegalArgumentException if the lag limit is negative
      */
     LagTicksOwedTime(int lagTicks) {

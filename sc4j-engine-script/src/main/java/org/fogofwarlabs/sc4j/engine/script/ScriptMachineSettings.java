@@ -24,8 +24,8 @@ public final class ScriptMachineSettings {
     /**
      * Builds {@link ScriptMachineSettings} instances. The defaults: a memory limit of {@value #DEFAULT_MEMORY_LIMIT} bytes, a clock at
      * 1970-01-01T00:00:00Z, the machine's own random generator, a recovery point before every call, and the release build. Machines that must
-     * agree, such as those of the peers of one game, use the same settings: the same seed, a clock and a random generator derived from the game
-     * state, and the same build.
+     * agree, such as those of the participants of one game, use the same settings: the same seed, a clock and a random generator derived from
+     * the simulation state, and the same build.
      */
     public static final class Builder {
         private final long seed;
@@ -88,8 +88,8 @@ public final class ScriptMachineSettings {
         /**
          * Sets the random generator of {@code Math.random()}, whose state its owner keeps, such as the generator of a game, which the game's
          * state snapshots and state hash hold. Each {@code Math.random()} takes the high bits of as many draws as make 52 bits, two of the
-         * engine's standard generator; a draw that the generator refuses, such as one outside its active range, traps the calling code.
-         * Without one the machine draws from its own active generator, the engine's standard {@link PcgRandom} seeded with the seed, whose state
+         * engine default generator; a draw that the generator refuses, such as one while it is inactive, traps the calling code.
+         * Without one the machine draws from its own active generator, the engine default {@link PcgRandom} seeded with the seed, whose state
          * the machine's snapshots, state snapshot and state hash hold.
          *
          * @param random the random generator, or {@code null} for the machine's own
@@ -103,7 +103,7 @@ public final class ScriptMachineSettings {
 
         /**
          * Sets whether the machine marks its recovery point before every call from outside ({@link ScriptMachine#markRecoveryPoint()}), so that
-         * a trap returns it to the state before the call. An owner that marks its own points, such as one per game tick, turns it off and
+         * a trap returns it to the state before the call. An owner that marks its own points, such as one per tick, turns it off and
          * saves the copy of the memory per call.
          *
          * @param recoveryPointPerCall {@code true} to mark a recovery point before every call

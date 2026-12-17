@@ -20,9 +20,10 @@ import java.util.function.Function;
  * ({@link SessionStatus#getWaitingState()}). It is shown while the waiting state's countdown runs ({@link #isWaiting}).
  * <p>
  * The dialog shows a title, one row per overdue participant with its name and seconds ({@link #getCountdownSeconds(LockstepPeer)}) and a drop
- * button. The names come from {@link #setPeerNames}, by default {@link HudText#WAITING_PLAYER} of the participant's player. The drop button is
- * enabled while a person may drop an overdue participant ({@link WaitingState#canRequestDrop}) and drops those participants
- * ({@link SessionStatus#dropWaitingPeers()}). The host lays the dialog out around a point at each frame ({@link #placeAt}).
+ * button. The names come from {@link #setPeerNames}, by default {@link HudText#WAITING_PLAYER} of the participant's player, or
+ * {@link HudText#WAITING_OBSERVER} for an observer. The drop button is enabled while a person may drop an overdue participant
+ * ({@link WaitingState#canRequestDrop}) and drops those participants ({@link SessionStatus#dropWaitingPeers()}). The host lays the dialog out
+ * around a point at each frame ({@link #placeAt}).
  * <p>
  * The dialog draws in the theme's {@link HudStyles#DIALOG} box. A row's seconds until a person may drop it are in {@link HudStyles#STAT_COLOR},
  * its seconds until it is dropped by itself in {@link HudStyles#REFUSAL_COLOR}.

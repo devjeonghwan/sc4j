@@ -5,7 +5,7 @@ package org.fogofwarlabs.sc4j.beaconlink.protocol.message;
  */
 public enum ReplayCheck {
     /**
-     * The message is new; its nonce is now remembered.
+     * The message is new; the guard remembers its nonce.
      */
     ACCEPTED,
     /**

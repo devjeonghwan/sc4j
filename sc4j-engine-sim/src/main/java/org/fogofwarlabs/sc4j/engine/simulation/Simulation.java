@@ -421,7 +421,7 @@ public final class Simulation {
      * ({@link TickRecorder#recordSessionCommand}). Does nothing without a recorder.
      *
      * @param <C>     the command class
-     * @param player  the player of the member the command comes from, or {@code null} for a member that plays none or the session itself
+     * @param player  the player of the participant the command comes from, or {@code null} for an observer or the session itself
      * @param type    the command type, whose codec encodes the command
      * @param command the command
      */
@@ -466,7 +466,7 @@ public final class Simulation {
      * Confirms the ticks below a count, which no restore reaches: the effect journal, the per-tick machine inputs and the local action journal
      * drop their data of these ticks.
      *
-     * @param ticks the ticks confirmed so far; a count lower than the current one changes nothing
+     * @param ticks the number of ticks confirmed so far; a count lower than the current one changes nothing
      */
     public void confirm(int ticks) {
         Game current = this.game;
@@ -479,7 +479,7 @@ public final class Simulation {
     /**
      * Confirms only the effects of the ticks below a count ({@link TickEffects#confirm}). The per-tick machine inputs and the local actions stay.
      *
-     * @param ticks the ticks whose effects are confirmed; a count lower than the current one changes nothing
+     * @param ticks the number of ticks whose effects are confirmed; a count lower than the current one changes nothing
      */
     public void confirmEffects(int ticks) {
         this.effects.confirm(ticks);
@@ -499,7 +499,7 @@ public final class Simulation {
 
     /**
      * Drops the course from the game's tick on, after a restore: the frontier moves back to the tick, the per-tick machine inputs drop their
-     * frames from the tick on, the local action journal drops its pending actions and the effect journal drops its waiting effects.
+     * values from the tick on, the local action journal drops its pending actions and the effect journal drops its waiting effects.
      */
     public void dropCourse() {
         Game current = this.game;

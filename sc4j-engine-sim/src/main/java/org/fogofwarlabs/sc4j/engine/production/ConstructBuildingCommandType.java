@@ -26,9 +26,10 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the worker (eight bytes, {@link EntityRef#encode()}), the building type
- * index (two bytes) and the site's center (four bytes each). Executing a command does nothing for a freed or reused worker slot or a type index
- * outside the content. Otherwise it orders the construction through {@link PlayerActions#build}, which refuses a unit the issuing player does
- * not own and what {@link ConstructionSystem#checkConstruction(Unit, UnitType)} does not allow. The cost is paid when the building is placed.
+ * index (two bytes) and the site's center (four bytes each). Executing a command does nothing for a worker whose pool slot is freed or reused
+ * or for a type index outside the content. Otherwise it orders the construction through {@link PlayerActions#build}, which refuses a unit the
+ * issuing player does not own and what {@link ConstructionSystem#checkConstruction(Unit, UnitType)} does not allow. The cost is paid when the
+ * building is placed.
  * <p>
  * Determinism contract: executing a command changes only the worker's orders and construction state, through the game's player actions.
  */

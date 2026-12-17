@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the standard weapon effects: a fire instruction fires the mount's weapon at the order target once per cooldown, and does nothing
+ * Tests the engine default weapon effects: a fire instruction fires the mount's weapon at the order target once per cooldown, and does nothing
  * without a target or mount.
  */
 final class StandardWeaponEffectsTest {
@@ -152,8 +152,8 @@ final class StandardWeaponEffectsTest {
     }
 
     /**
-     * Creates a skirmish game on an open map whose content adds the fire set to the animation library, with the standard animation system and
-     * the standard weapon effects. The animation system runs no tick phase: the test updates the animations.
+     * Creates a skirmish game on an open map whose content adds the fire set to the animation library, with the engine default animation system
+     * and the engine default weapon effects. The animation system runs no tick phase: the test updates the animations.
      */
     private @NotNull Game createGame() {
         AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, new StandardWeaponEffects()).build();

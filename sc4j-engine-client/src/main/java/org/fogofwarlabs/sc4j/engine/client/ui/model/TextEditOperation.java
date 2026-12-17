@@ -26,7 +26,7 @@ public enum TextEditOperation {
      */
     PASTE,
     /**
-     * Restores the previous edit.
+     * Restores the text before the last change.
      */
     UNDO,
     /**

@@ -26,8 +26,8 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the unit
- * type index (two bytes). Executing a command does nothing for a freed or reused producer slot or a unit type index outside the content.
- * Otherwise it queues the type through {@link PlayerActions#train}, which refuses a unit the issuing player does not own, what the
+ * type index (two bytes). Executing a command does nothing for a producer whose pool slot is freed or reused or for a unit type index outside
+ * the content. Otherwise it queues the type through {@link PlayerActions#train}, which refuses a unit the issuing player does not own, what the
  * requirements do not allow, a full queue and a cost the player cannot pay.
  * <p>
  * Determinism contract: executing a command changes only the producer's queue and the owner's resources, through the game's player actions.

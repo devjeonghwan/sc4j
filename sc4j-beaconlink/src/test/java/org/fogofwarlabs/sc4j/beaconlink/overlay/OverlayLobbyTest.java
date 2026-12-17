@@ -37,12 +37,12 @@ import java.util.SplittableRandom;
 
 /**
  * Tests the engine's room lobby over the Beacon.Link overlay on 127.0.0.1 behind emulated NATs: the host publishes its room in the
- * Beacon.Link room directory, which accepts the joiners into the overlay, three members whose symmetric pair has no direct path hold
- * channels to each other through the host, a joiner without the map receives it over the transfer port, the host starts only once the
+ * Beacon.Link room directory, which accepts the guests into the overlay, three members whose symmetric pair has no direct path hold
+ * channels to each other through the host, a guest without the map receives it over the transfer port, the host starts only once the
  * members are ready and connected, every member's start names the same session and participants, and the lockstep transports of the start
  * carry the same turns in the same order at every member, also when two members are connections of one account; a join the host refuses
  * ends with its reason, a join of a pair that cannot connect ends with the failure, and the host's room admission keeps its member cap: a
- * joiner past it finds its channel closed.
+ * guest past it finds its channel closed.
  */
 final class OverlayLobbyTest {
     private static final @NotNull SessionIdentity IDENTITY = ClientScenario.createIdentity("1.0.0");
@@ -291,7 +291,7 @@ final class OverlayLobbyTest {
     }
 
     /**
-     * Plays a game of three members over the overlay: the host's room is the lobby, both joiners receive the map, every member gets ready,
+     * Plays a game of three members over the overlay: the host's room is the lobby, both guests receive the map, every member gets ready,
      * the start reaches everybody with the same session and participants, and the lockstep transports carry every turn to every member.
      */
     private void playGame(@NotNull BeaconLinkClient host, @NotNull BeaconLinkClient first, @NotNull BeaconLinkClient second) throws IOException {

@@ -87,8 +87,8 @@ final class GameTerrainTest {
     }
 
     /**
-     * Changes much of the terrain in one step: a band of the tiles, a creep rectangle, single elevations and every buildable tile of a column,
-     * shifted by the step and the variant.
+     * Changes much of the terrain in one step: a row of the tile layer, a column of a test layer, one elevation and, every fifth step, the whole
+     * tile layer; the values shift with the step and the variant.
      */
     private static void changeTerrain(@NotNull GameTerrain terrain, int step, int variant) {
         int columnCount = terrain.getTileGrid().getColumnCount();

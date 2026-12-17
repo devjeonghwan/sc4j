@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), watch a replay (the
- * engine's list of stored games, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. The client keeps it open
+ * engine's list of stored replays, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. The client keeps it open
  * while the other scenes show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
  */
 public final class StandardMenuScene implements ClientScene, GameFileListScene.Listener {

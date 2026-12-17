@@ -55,7 +55,8 @@ public interface ClientLook extends AutoCloseable {
     }
 
     /**
-     * Creates how a game screen commands. The default is the engine command card of a game of the standard ruleset ({@link CommandCardUtils}).
+     * Creates how a game screen commands. The default is the engine command card of a game of the
+     * {@link org.fogofwarlabs.sc4j.engine.rules.StandardRuleset} ({@link CommandCardUtils}).
      *
      * @param game   the game
      * @param games  the mod's games, with their command types

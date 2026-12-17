@@ -22,7 +22,8 @@ public final class TextSplitter {
     private static final @NotNull Set<@NotNull String> UNSPACED_LANGUAGES = Set.of("ja", "zh", "yue", "th", "lo", "km", "my");
 
     /**
-     * Splits a text into sentences whose token counts fit the limit. The pieces keep the text's characters in order, white space included.
+     * Splits a text into pieces whose token counts fit the limit: its sentences, and the words or characters of a sentence that does not
+     * fit. The pieces keep the text's characters in order, white space included.
      *
      * @param text          the text
      * @param language      the language of the text, which decides the sentence and word boundaries

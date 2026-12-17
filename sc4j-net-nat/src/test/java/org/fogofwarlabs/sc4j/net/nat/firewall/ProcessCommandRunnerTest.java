@@ -14,8 +14,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the process command runner with the running Java executable: the output of a command, and the failure when the scope of its lane is
- * closed.
+ * Tests the process command runner with the running Java executable: the exit code and output of a command, and the failure when the scope
+ * of its lane is closed.
  */
 final class ProcessCommandRunnerTest {
     private static final @NotNull Path JAVA = Path.of(System.getProperty("java.home"), "bin", "java");

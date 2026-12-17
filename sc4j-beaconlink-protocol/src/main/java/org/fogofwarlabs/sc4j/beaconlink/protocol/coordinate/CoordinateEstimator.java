@@ -24,9 +24,9 @@ import java.util.random.RandomGenerator;
  * <p>
  * A settled coordinate takes no sample whose measured and estimated times differ by more than the factor {@value #OUTLIER_FACTOR} (an
  * outlier, which the caller counts against the remote host). Of a run of outliers it takes every {@value #MAXIMUM_OUTLIER_RUN}th, which raises
- * the error until the coordinate is no longer settled when the host itself moved.
+ * the error until the coordinate leaves the settled state when the host itself moved.
  * <p>
- * One host has one estimator: a session and the peer that shares its socket feed the same one. Not thread-safe.
+ * One host has one estimator: a Beacon.Link session and the embedded peer that shares its socket feed the same one. Not thread-safe.
  */
 public final class CoordinateEstimator {
     /**
@@ -169,7 +169,7 @@ public final class CoordinateEstimator {
      * @param remoteKey       the other host's key
      * @param remote          the other host's report
      * @param roundTripMillis the measured round trip time, in milliseconds
-     * @param nowMillis       the current time
+     * @param nowMillis       the current time, in milliseconds
      * @return {@link CoordinateSample#TAKEN} if the sample moved the coordinate, otherwise why it was not used
      */
     public @NotNull CoordinateSample update(@NotNull IdentityKey remoteKey, @NotNull CoordinateReport remote, long roundTripMillis, long nowMillis) {

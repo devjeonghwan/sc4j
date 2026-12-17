@@ -54,7 +54,7 @@ final class ActorCheckUtils {
      *
      * @param issuer the issuer with the local player and the selection
      * @param check  the check of the action
-     * @return the refused verdict, or {@code null} if a selected unit may run the action or the player has no selected unit
+     * @return the refused verdict, or {@code null} if a selected unit may run the action, the issuer has no player or the player has no selected unit
      */
     static @Nullable ActionVerdict findRefusal(@NotNull CommandIssuer issuer, @NotNull ActorCheck check) {
         Player player = issuer.getPlayer();

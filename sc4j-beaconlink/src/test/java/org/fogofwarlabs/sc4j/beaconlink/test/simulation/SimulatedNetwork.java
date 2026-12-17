@@ -504,7 +504,7 @@ public final class SimulatedNetwork {
     }
 
     /**
-     * Stops a host without a word: it neither receives nor sends from now on, as a peer whose process ends or whose machine goes off.
+     * Stops a host without a word: it neither receives nor sends afterwards, as a peer whose process ends or whose machine goes off.
      *
      * @param address the host's public address
      */

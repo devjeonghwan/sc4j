@@ -14,8 +14,8 @@ import java.security.MessageDigest;
 
 /**
  * Proves the password of a private room without sending it. The host of a private room publishes the public half of a join key pair it made
- * for the room. A joiner agrees an X25519 secret between its offer's ephemeral key and that join key, and sends in its offer HMAC-SHA256 with
- * that secret as key over a domain text, the host key, the room number (four bytes), the joiner key and the password's UTF-8 bytes. The host
+ * for the room. A guest agrees an X25519 secret between its offer's ephemeral key and that join key, and sends in its offer HMAC-SHA256 with
+ * that secret as key over a domain text, the host key, the room number (four bytes), the guest key and the password's UTF-8 bytes. The host
  * agrees the same secret from the join key's private half and the offer's ephemeral key and compares.
  * <p>
  * Relaying nodes know neither the secret nor the password and cannot test passwords against the proof. A proof fits one offer only, because
@@ -31,13 +31,13 @@ public final class JoinProofUtils {
     private static final @NotNull String MAC = "HmacSHA256";
 
     /**
-     * Creates a joiner's proof of a password.
+     * Creates a guest's proof of a password.
      *
-     * @param ephemeral  the joiner's ephemeral key pair of the offer
+     * @param ephemeral  the guest's ephemeral key pair of the offer
      * @param joinKey    the room's join key from its advertisement
      * @param host       the host's key
      * @param roomNumber the room number
-     * @param joiner     the joiner's key
+     * @param joiner     the guest's key
      * @param password   the password
      * @return the proof, or {@code null} if the join key is not a valid X25519 key
      */
@@ -49,13 +49,13 @@ public final class JoinProofUtils {
     }
 
     /**
-     * Checks a joiner's proof of a password.
+     * Checks a guest's proof of a password.
      *
      * @param joinKeyPair  the room's join key pair
-     * @param ephemeralKey the ephemeral key of the joiner's offer
+     * @param ephemeralKey the ephemeral key of the guest's offer
      * @param host         the host's key
      * @param roomNumber   the room number
-     * @param joiner       the joiner's key
+     * @param joiner       the guest's key
      * @param password     the room's password
      * @param proof        the proof of the offer, or {@code null} if it carries none
      * @return {@code true} if the proof is the password's, {@code false} otherwise

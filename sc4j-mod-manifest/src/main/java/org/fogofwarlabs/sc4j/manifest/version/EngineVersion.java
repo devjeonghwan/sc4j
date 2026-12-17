@@ -85,7 +85,7 @@ public final class EngineVersion {
      * Checks whether a runtime of this version can run a mod built for a version: the major versions are equal and, at major version {@code 0},
      * the minor versions are equal or, from {@code 1.0} on, the required minor version is not higher than this one.
      *
-     * @param required the engine version the mod is built for
+     * @param required the engine API version the mod is built for
      * @return {@code true} if a runtime of this version can run the mod, {@code false} otherwise
      */
     public boolean supports(@NotNull EngineVersion required) {

@@ -110,7 +110,7 @@ final class BarrierPeer {
 
     /**
      * Drops the participant: its last turn is agreed from the drop reports, unless it announced its departure and every turn before it
-     * arrived. The turns held now are the local drop count.
+     * arrived. The turns held at the drop are this machine's drop count.
      */
     void drop(int participantCount) {
         PeerDeparture known = this.departure;

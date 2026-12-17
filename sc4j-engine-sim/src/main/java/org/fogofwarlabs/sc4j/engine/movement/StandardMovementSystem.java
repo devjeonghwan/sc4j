@@ -50,7 +50,7 @@ import org.jetbrains.annotations.Nullable;
  * The motion step of a tick tracks a followed unit's position, follows the path, calculates the step, commits it, turns the unit and relocates
  * a moved unit in the game's spatial index.
  * <p>
- * Determinism contract: the motion step runs once per running tick for every unit of the pool in slot order, draws no random value and
+ * Determinism contract: the motion step runs once per running tick for every unit of the pool in pool order, draws no random value and
  * allocates nothing. The operations change only the given unit and its path and allocate nothing. The motion state and the followed units are
  * columns of the unit pool, part of its hash and snapshot.
  */
@@ -192,7 +192,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
      * Sets the point a unit moves to; the motion starts in its next update.
      * <p>
      * The unit stops following, the destination, the waypoint and the direction target become the point, the ordered flag is set, the braking
-     * flag cleared and the unit is no longer immovable.
+     * flag is cleared and pushing moves the unit again ({@link MotionState#isImmovable}).
      *
      * @param unit the unit
      * @param x    the x coordinate of the destination
@@ -402,7 +402,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Runs the motion step of every unit of the pool in slot order.
+     * Runs the motion step of every unit of the pool in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -463,7 +463,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
     }
 
     /**
-     * Brings the path of a ground unit that is away from its destination up to date and heads the unit to the path's current waypoint; a unit
+     * Brings the path of a unit that is away from its destination up to date and heads the unit to the path's current waypoint; a unit
      * whose destination cannot be reached stops.
      */
     private void followPath(@NotNull MotionState state, @NotNull Unit unit, @NotNull PathfindingSystem attachedPathfinding) {

@@ -58,8 +58,8 @@ import java.util.List;
  * and keeps the rest of its path; if the waypoint is blocked or in another component, it searches the whole path again.
  * <p>
  * A path update depends only on the terrain, the structures, the unit's position and size, the destination and the searches before it in the
- * same tick; nothing draws a random value or allocates after attach. The paths are unit columns, part of the unit pool's hash and snapshot; the
- * clearance is derived and read again after a snapshot is read.
+ * same tick; nothing draws a random value, and nothing allocates after attach except when the unit pool's capacity changes. The paths are unit
+ * columns, part of the unit pool's hash and snapshot; the clearance is derived and read again after a snapshot is read.
  */
 public final class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor, TerrainChangeListener {
     /**

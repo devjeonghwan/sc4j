@@ -22,13 +22,13 @@ import java.util.List;
  * Advertises a room, signed by its host: a record of the room's mod topic, which peers store and gossip unchanged, checking only its topic,
  * signature and expiry. A newer sequence of the same {@link RoomKey} replaces an older one; a withdrawal is an advertisement with the
  * withdrawn flag, kept until its expiry; an older advertisement does not replace it. Members of the topic name the advertisement by its
- * {@link RecordId}. The advertisement names the host's home peers, the peers the host is registered at; a joiner registered elsewhere
+ * {@link RecordId}. The advertisement names the host's home nodes, the nodes the host is registered at; a guest registered elsewhere
  * registers there too to signal the host. A publication carries the host's settled network coordinate, if any, from which a searcher
  * estimates its round trip time to the host.
  * <p>
  * On the wire: the flags (one byte, bit 0 withdrawn, the other bits zero), the {@link TopicKey} of the mod topic, the host key, the host's
  * connection number (eight bytes), the room number and the sequence (unsigned 32-bit), the expiry (epoch milliseconds, 64-bit), the
- * {@link AdvertisedRoomBody}, the host's home peers ({@link HomePeerListUtils}), the host's optional {@link NetworkCoordinate} (flag and
+ * {@link AdvertisedRoomBody}, the host's home nodes ({@link HomePeerListUtils}), the host's optional {@link NetworkCoordinate} (flag and
  * coordinate) and the Ed25519 signature of the host over a domain prefix and every byte before the signature. At most
  * {@value #MAXIMUM_ENCODED_LENGTH} bytes.
  */
@@ -39,7 +39,7 @@ public final class RoomAdvertisement extends TopicRecord {
     public static final long MAXIMUM_SEQUENCE = 0xffffffffL;
     /**
      * The largest length of an advertisement's wire form: 447 bytes of room fields and signature, the room flags with a join key, the mod
-     * data with its length byte, the home peers and the coordinate.
+     * data with its length byte, the home nodes and the coordinate.
      */
     public static final int MAXIMUM_ENCODED_LENGTH = 447 + 1 + AdvertisedRoomBody.JOIN_KEY_LENGTH + 1 + AdvertisedRoomBody.MAXIMUM_MOD_DATA_LENGTH +
                                                      HomePeerListUtils.MAXIMUM_ENCODED_LENGTH + NetworkCoordinate.MAXIMUM_OPTIONAL_LENGTH;
@@ -57,10 +57,10 @@ public final class RoomAdvertisement extends TopicRecord {
      * @param sequence     the sequence, higher than every earlier advertisement of the room
      * @param expiryMillis the epoch millisecond at which the advertisement expires
      * @param description  the room's description
-     * @param homePeers    the peers the host is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homePeers    the home nodes the host is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
      * @param coordinate   the host's settled network coordinate, or {@code null} if it has none yet
      * @return the created {@link RoomAdvertisement} instance
-     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home peers
+     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home nodes
      */
     public static @NotNull RoomAdvertisement signPublication(@NotNull IdentityKeyPair host, long connection, @NotNull TopicKey topic, long number,
                                                              long sequence, long expiryMillis, @NotNull AdvertisedRoomBody description,
@@ -78,9 +78,9 @@ public final class RoomAdvertisement extends TopicRecord {
      * @param sequence     the sequence, higher than every earlier advertisement of the room
      * @param expiryMillis the epoch millisecond until which peers keep the withdrawal
      * @param description  the room's last description
-     * @param homePeers    the peers the host is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homePeers    the home nodes the host is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
      * @return the created {@link RoomAdvertisement} instance
-     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home peers
+     * @throws IllegalArgumentException if the number or the sequence is out of range, or there are too many home nodes
      */
     public static @NotNull RoomAdvertisement signWithdrawal(@NotNull IdentityKeyPair host, long connection, @NotNull TopicKey topic, long number,
                                                             long sequence, long expiryMillis, @NotNull AdvertisedRoomBody description,
@@ -250,7 +250,7 @@ public final class RoomAdvertisement extends TopicRecord {
     }
 
     /**
-     * @return the peers the host was registered at when it signed the advertisement, unmodifiable
+     * @return the home nodes the host was registered at when it signed the advertisement, unmodifiable
      */
     public @NotNull List<@NotNull NodeEndpoint> getHomePeers() {
         return this.homePeers;

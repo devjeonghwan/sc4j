@@ -124,7 +124,7 @@ public final class TransferDownload<A> {
     }
 
     /**
-     * @return {@code true} if the download ended: complete, failed or canceled; {@code false} otherwise
+     * @return {@code true} if the download ended: complete, failed or cancelled; {@code false} otherwise
      */
     public boolean isDone() {
         return this.state == TransferState.COMPLETE || this.state == TransferState.FAILED || this.state == TransferState.CANCELED;
@@ -355,7 +355,7 @@ public final class TransferDownload<A> {
     }
 
     /**
-     * Ends the download because the peer refused or canceled it, the payload is too large, the peer went silent, the sink failed or the service
+     * Ends the download because the peer refused or cancelled it, the payload is too large, the peer went silent, the sink failed or the service
      * closed.
      *
      * @param reason    why the download failed

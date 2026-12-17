@@ -344,7 +344,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Holds a selection that is game state, which the client does not change.
+     * Holds a selection that is simulation state, which the client does not change.
      */
     private static final class GameUnits implements EditableSelection {
         private final @NotNull List<@NotNull Unit> units;
@@ -757,7 +757,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Creates a view that forwards to the standard view but has no placement rules and unit views without facets.
+     * Creates a view that forwards to the engine default view but has no placement rules and unit views without facets.
      */
     private static @NotNull GameView createViewOfItsOwn(@NotNull GameView standard) {
         return forward(GameView.class, standard, (method, arguments) -> switch (method.getName()) {

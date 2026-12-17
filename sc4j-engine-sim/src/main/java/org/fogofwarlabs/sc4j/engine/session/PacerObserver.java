@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.BooleanSupplier;
 
 /**
- * Observes the ticks and updates of a {@link SimulationPacer} ({@link SimulationPacer#setObserver}), such as a measure of the ticks in a
- * profile. An observer only measures and never changes which ticks run.
+ * Observes the ticks and updates of a {@link SimulationPacer} ({@link SimulationPacer#setObserver}), such as a profile that times the
+ * ticks. An observer only measures and never changes which ticks run.
  */
 public interface PacerObserver {
     /**

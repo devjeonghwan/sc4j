@@ -17,15 +17,15 @@ import java.util.Objects;
 
 /**
  * Holds what a player's presence tells: the display name, the mod the player runs (its id, its version and a short digest of the whole mod
- * identity), the status and the away text, the channel the player chats in, the X25519 key whispers to the player are sealed with, the peers
- * the player is registered at and the player's settled network coordinate, if any. One content is signed into a presence record of every
- * topic the player takes part in ({@link PresenceRecord}).
+ * identity), the status and the away text, the channel the player chats in, the X25519 key whispers to the player are sealed with, the home
+ * nodes the player is registered at and the player's settled network coordinate, if any. One content is signed into a presence record of
+ * every topic the player takes part in ({@link PresenceRecord}).
  * <p>
  * On the wire: the display name (at most {@value #MAXIMUM_NAME_LENGTH} UTF-8 bytes), the mod id (at most {@value #MAXIMUM_MOD_ID_LENGTH}),
  * the mod version (at most {@value #MAXIMUM_VERSION_LENGTH}), the identity digest ({@value #IDENTITY_DIGEST_LENGTH} bytes), the status
  * code (one byte), the away text (at most {@value #MAXIMUM_AWAY_TEXT_LENGTH} UTF-8 bytes, empty for none), the channel name (at most
  * {@value TopicKey#MAXIMUM_CHANNEL_NAME_LENGTH} UTF-8 bytes, empty for none), the whisper key ({@value #WHISPER_KEY_LENGTH} bytes), the home
- * peers ({@link HomePeerListUtils}) and the optional {@link NetworkCoordinate} (flag and coordinate).
+ * nodes ({@link HomePeerListUtils}) and the optional {@link NetworkCoordinate} (flag and coordinate).
  */
 public final class PresenceContent {
     /**
@@ -112,9 +112,9 @@ public final class PresenceContent {
      * @param status         the status
      * @param channel        the name of the channel the player chats in, empty for none
      * @param whisperKey     the X25519 public key whispers to the player are sealed with
-     * @param homePeers      the peers the player is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homePeers      the home nodes the player is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
      * @param coordinate     the player's settled network coordinate, or {@code null} if it has none yet
-     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home peers
+     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home nodes
      */
     public PresenceContent(@NotNull String displayName, @NotNull String modId, @NotNull String modVersion, byte @NotNull [] identityDigest,
                            @NotNull PresenceStatus status, @NotNull String channel, byte @NotNull [] whisperKey,
@@ -133,9 +133,9 @@ public final class PresenceContent {
      * @param awayText       the text others see while the player is away, empty for none
      * @param channel        the name of the channel the player chats in, empty for none
      * @param whisperKey     the X25519 public key whispers to the player are sealed with
-     * @param homePeers      the peers the player is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
+     * @param homePeers      the home nodes the player is registered at, at most {@value HomePeerListUtils#MAXIMUM_COUNT}
      * @param coordinate     the player's settled network coordinate, or {@code null} if it has none yet
-     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home peers
+     * @throws IllegalArgumentException if a text is too long, a byte field has the wrong length or there are too many home nodes
      */
     public PresenceContent(@NotNull String displayName, @NotNull String modId, @NotNull String modVersion, byte @NotNull [] identityDigest,
                            @NotNull PresenceStatus status, @NotNull String awayText, @NotNull String channel, byte @NotNull [] whisperKey,
@@ -224,7 +224,7 @@ public final class PresenceContent {
     }
 
     /**
-     * @return the peers the player is registered at, unmodifiable
+     * @return the home nodes the player is registered at, unmodifiable
      */
     public @NotNull List<@NotNull NodeEndpoint> getHomePeers() {
         return this.homePeers;

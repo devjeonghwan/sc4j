@@ -38,7 +38,7 @@ public class IntColumn extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one times the width, or the value count of a content table column
+     * @return the number of values: the width times the number of entries of a pool column, or the value count of a content table column
      */
     @Override
     public int getLength() {
@@ -114,7 +114,7 @@ public class IntColumn extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column to a new pool capacity. The entries both lengths have keep their values, added entries get
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
      * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one

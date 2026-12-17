@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Tests that the content definitions of a standard pack read through the content schema, including a mod's kind and properties, and that broken
- * content files fail.
+ * Tests that the content definitions of an engine standard data pack read through the content schema, including a mod's kind and properties,
+ * and that broken content files fail.
  */
 final class PackContentReaderTest {
     private static final @NotNull String RESOURCE_ROOT = "packs/valley";

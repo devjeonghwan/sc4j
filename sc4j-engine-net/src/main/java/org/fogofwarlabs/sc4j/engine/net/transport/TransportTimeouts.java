@@ -9,15 +9,17 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the timing of a {@link DatagramLockstepTransport} in milliseconds of its {@link NetworkClock}: the resend time and the times of its
  * waiting state ({@link WaitingPeers}). The resend time is the least time a sent turn or notice waits for its acknowledgement; on a path with a
- * longer measured round trip the transport waits longer.
+ * longer measured round trip time the transport waits longer.
+ * <p>
+ * {@link TransportTimeouts} is immutable.
  */
 public final class TransportTimeouts {
     /**
-     * The default least resend interval.
+     * The default resend time in milliseconds.
      */
     public static final long DEFAULT_RESEND_MILLIS = 100L;
     /**
-     * The default timing: the default resend interval and the engine standard waiting times ({@link WaitingTimes#STANDARD}).
+     * The default timing: the default resend time and the engine default waiting times ({@link WaitingTimes#STANDARD}).
      */
     public static final @NotNull TransportTimeouts DEFAULTS = new TransportTimeouts(DEFAULT_RESEND_MILLIS, WaitingTimes.STANDARD);
 
@@ -27,7 +29,7 @@ public final class TransportTimeouts {
     /**
      * Creates a {@link TransportTimeouts} instance.
      *
-     * @param resendMillis the least time a datagram waits for its acknowledgement before it is sent again, at least {@code 1}
+     * @param resendMillis the least time in milliseconds a datagram waits for its acknowledgement before it is sent again, at least {@code 1}
      * @param waitingTimes the times of the transport's waiting state
      * @throws IllegalArgumentException if the resend time is below {@code 1}
      */
@@ -41,7 +43,7 @@ public final class TransportTimeouts {
     }
 
     /**
-     * @return the least time a datagram waits for its acknowledgement before it is sent again
+     * @return the least time in milliseconds a datagram waits for its acknowledgement before it is sent again
      */
     public long getResendMillis() {
         return this.resendMillis;

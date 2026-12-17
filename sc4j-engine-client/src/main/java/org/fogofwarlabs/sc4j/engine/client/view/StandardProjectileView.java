@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Engine default {@link ProjectileView} of one slot of the game's projectile pool. The flight is the slot's pool generation.
+ * Reads one pool slot of the game's projectile pool as the engine default {@link ProjectileView}. The flight is the slot's pool generation.
  */
 final class StandardProjectileView implements ProjectileView {
     private final @NotNull EntityPool<@NotNull Projectile> pool;

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests the history of the local state hashes: each recorded hash keeps the breakdown captured at the last run of its tick.
+ * Tests the history of this machine's state hashes: each recorded hash keeps the breakdown captured at the last run of its tick.
  */
 final class StateHashHistoryTest {
     private static final int HASH_INTERVAL = 4;

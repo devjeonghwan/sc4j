@@ -199,7 +199,7 @@ final class UpnpDeviceScenario implements Closeable {
     }
 
     /**
-     * @return the actions of a name the device received, in order
+     * @return the actions with the given name that the device received, in order
      */
     @NotNull List<@NotNull SoapCall> getCalls(@NotNull String action) {
         return this.getCalls().stream().filter(call -> call.getAction().equals(action)).toList();

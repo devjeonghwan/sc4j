@@ -43,7 +43,7 @@ import java.util.*;
 /**
  * Tests the community part of the client on the in-memory network: chat lines reach every member of a channel once through the members'
  * home nodes, members show their mod, a late member gets a bounded backlog, a forged line and lines over their author's rate are dropped by
- * the relays, a whisper reaches its target sealed from the home peers that carry it, a joiner registered at other nodes
+ * the relays, a whisper reaches its target sealed from the home nodes that carry it, a guest registered at other nodes
  * than a room's host joins through the host's home nodes, a friend of another mod is followed in its player topic, and a player who appears
  * offline leaves the member lists while its rooms still work. Over real nodes on 127.0.0.1: a friend sees a player on several connections
  * merged and never offline while the player moves from the launcher to a game and back, a whisper reaches every connection of its target and

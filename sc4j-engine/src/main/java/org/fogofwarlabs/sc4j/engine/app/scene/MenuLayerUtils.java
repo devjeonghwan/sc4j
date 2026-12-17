@@ -84,7 +84,7 @@ public final class MenuLayerUtils {
      * @param layer     the dialog
      * @param index     the list's index among the dialog's lists
      * @param entries   the shown entries
-     * @param selection the selected entry, {@code -1} for the first
+     * @param selection the index of the selected entry; a negative value selects the first
      */
     public static void fill(@NotNull UiLayer layer, int index, @NotNull List<@NotNull String> entries, int selection) {
         ComboBox box = layer.getController().get(FIRST_LIST_ID + index, ComboBox.class);

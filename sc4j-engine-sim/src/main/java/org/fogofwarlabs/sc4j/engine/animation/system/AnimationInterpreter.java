@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * {@link AnimationLibrary}. A game with its own programs sets its own interpreter ({@link StandardAnimationSystem.Builder#setInterpreter}) and
  * may store raw program values in the same columns ({@link VisualState#setRawProgram}, {@link VisualState#startRaw}).
  * <p>
- * An interpreter changes the visual state and, through the effect services, the game; it draws random values only from the game generator.
+ * An interpreter changes the visual state and, through the effect services, the game; it draws random values only from the game's random generator.
  */
 public interface AnimationInterpreter {
     /**

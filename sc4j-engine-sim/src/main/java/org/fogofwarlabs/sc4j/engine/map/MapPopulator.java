@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
  * {@link StandardMapPopulator}.
  * <p>
  * Determinism contract: the populator spawns through the unit lifecycle of the game ({@link Game#getUnitLifecycle()}) in a fixed order and
- * draws random values only from the game's generator.
+ * draws random values only from the game's random generator.
  */
 @FunctionalInterface
 public interface MapPopulator {

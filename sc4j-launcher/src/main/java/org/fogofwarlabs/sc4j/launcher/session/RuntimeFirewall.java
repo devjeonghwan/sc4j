@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Checks what the computer's firewall does with connections that other computers start to the Java program the launcher starts games with,
+ * Checks what the computer's firewall does with connections that other computers start to the Java program the launcher starts runs with,
  * and asks the user to allow them ({@link InboundFirewall}). The launcher's own executable is checked by its Beacon.Link session; a Java
  * program that is the launcher's own executable, as in a development install, is not checked again here.
  * <p>
@@ -74,7 +74,7 @@ public final class RuntimeFirewall {
      * Creates a {@link RuntimeFirewall} instance for a Java program with the operating system's firewall
      * ({@link InboundFirewall#createDefault(WorkLane)}).
      *
-     * @param program the Java program the launcher starts games with, an absolute path
+     * @param program the Java program the launcher starts runs with, an absolute path
      * @param lane    the lane that runs the checks and the allow request and reads the output of the firewall's commands
      * @return the created {@link RuntimeFirewall} instance, or {@link #UNCHECKED} when the program is the launcher's own executable
      */
@@ -86,7 +86,7 @@ public final class RuntimeFirewall {
      * Creates a {@link RuntimeFirewall} instance for a Java program.
      *
      * @param firewall       the firewall
-     * @param program        the Java program the launcher starts games with, an absolute path
+     * @param program        the Java program the launcher starts runs with, an absolute path
      * @param currentProgram the launcher's own executable, or {@code null} if it is not known
      * @param lane           the lane that runs the checks and the allow request
      * @return the created {@link RuntimeFirewall} instance, or {@link #UNCHECKED} when the program is the launcher's own executable

@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Shows the loading picture of the person's faction while a local game starts: the picture over the whole screen, the faction's emblem and the
+ * Shows the loading picture of the local player's faction while a local game starts: the picture over the whole screen, the faction's emblem and the
  * game's description on a dark band near the bottom. Once it has been drawn, it hands over to the game scene, which creates the game when it
  * opens; the loading picture stays on the screen until the game's first frame.
  */
@@ -40,7 +40,7 @@ public final class LoadingScene implements ClientScene {
      * Creates a {@link LoadingScene} instance.
      *
      * @param demo        the demo's shared services
-     * @param faction     the person's faction, whose loading picture and emblem show
+     * @param faction     the local player's faction, whose loading picture and emblem show
      * @param description the game's description
      * @param game        the scene of the game, shown next
      */

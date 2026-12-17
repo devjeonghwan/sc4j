@@ -44,9 +44,9 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
- * Defines a complete engine game on a game definition: the standard systems in their canonical order with their default numbers, the tick
- * phases, the hooks, the pool capacities, the engine behaviors of the standard order types and the start resources, configured by
- * {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the same position:
+ * Defines a complete engine game on a game definition: the engine default systems in their canonical order with their default numbers, the
+ * tick phases, the hooks, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the start resources,
+ * configured by {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the same position:
  * {@snippet :
  * StandardRuleset ruleset = new StandardRuleset(new StandardRulesetSettings.Builder(StandardOrders.find(schema, "my-mod")).build());
  *
@@ -62,7 +62,7 @@ import java.util.function.BiConsumer;
  * {@link StandardProductionSystem}, {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order),
  * {@link StandardHarvestSystem}, {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the
  * map's regions), {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and
- * projectile visuals, the standard sound, movement and weapon effects). The harvest system is the collision system's
+ * projectile visuals, the engine default sound, movement and weapon effects). The harvest system is the collision system's
  * {@link CollisionSystem#BLOCKING} hook.
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
@@ -170,7 +170,7 @@ public final class StandardRuleset {
     }
 
     /**
-     * Registers the engine behavior of every standard order type, then the settings' registrations.
+     * Registers the engine behaviors of the order types of {@link StandardOrders}, then the settings' registrations.
      *
      * @param game      the game
      * @param behaviors the behavior registry of the game's order system

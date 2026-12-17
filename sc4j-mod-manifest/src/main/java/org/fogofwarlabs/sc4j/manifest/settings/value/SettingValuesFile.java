@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Represents a settings value file, a mod's {@code userdata/mods/<modId>/settings.json} or the shared
+ * Reads and writes a settings value file, a mod's {@code userdata/mods/<modId>/settings.json} or the shared
  * {@code userdata/shared-settings.json}.
  * <p>
  * The file is a JSON object {@code {"format": 1, "values": {"<key>": <value>, ...}}}; each value has its setting's JSON form, such as a path

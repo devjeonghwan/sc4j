@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.test.nat;
 
 /**
- * Lists the NAT behaviours the loopback emulator models: how mappings are created for outgoing datagrams and which incoming datagrams a
+ * Lists the NAT behaviors the loopback emulator models: how mappings are created for outgoing datagrams and which incoming datagrams a
  * mapping lets through.
  */
 public enum NatType {

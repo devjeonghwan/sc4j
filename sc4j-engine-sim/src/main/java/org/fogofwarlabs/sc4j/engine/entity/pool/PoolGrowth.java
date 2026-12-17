@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The pool's columns and entities grow with it; other arrays sized by the capacity follow through a {@link PoolCapacityListener}.
  * <p>
- * Determinism contract: the grown capacity depends only on the current capacity and on game state that the game hashes and snapshots.
+ * Determinism contract: the grown capacity depends only on the current capacity and on simulation state that the game hashes and snapshots.
  */
 @FunctionalInterface
 public interface PoolGrowth {

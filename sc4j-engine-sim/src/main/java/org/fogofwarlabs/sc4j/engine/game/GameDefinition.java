@@ -56,7 +56,7 @@ import java.util.*;
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
  * slot policies, columns, pool scopes and whether their pools have a scratch slot, the maps and how a map is put into a game, the unit bounds,
- * the systems, the hooks, the tick phases, the initializers and the content. Every game of a session is created from the same definition; the
+ * the systems, the hooks, the tick phases, the initializers and the content. Every game of the mod is created from the same definition; the
  * definition is immutable.
  */
 public final class GameDefinition {
@@ -547,7 +547,7 @@ public final class GameDefinition {
         }
 
         /**
-         * Adds a terrain layer of the mod's own, such as creep: every game with a map has the layer in its terrain
+         * Adds a terrain layer of the mod's own, such as a ground cover layer: every game with a map has the layer in its terrain
          * ({@link org.fogofwarlabs.sc4j.engine.terrain.GameTerrain}), with the map's values if the map's terrain has the layer and {@code 0}
          * otherwise. Adding a layer again has no effect.
          *
@@ -956,7 +956,7 @@ public final class GameDefinition {
     }
 
     /**
-     * @return the terrain layers of the mod's own, in the order they were added
+     * @return the terrain layers added with {@link Builder#addTerrainLayer} or {@link Builder#setTerrainStorage}, in the order they were added
      */
     public @NotNull List<@NotNull TerrainLayerKey> getTerrainLayers() {
         return this.terrainLayers;

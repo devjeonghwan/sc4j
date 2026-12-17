@@ -14,8 +14,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Plays one computer player as a composition of four strategies. Implements {@link ComputerController}. A mod registers the computer player
- * system with a factory of this controller ({@link #createFactory}) and may replace any strategy with its own.
+ * Plays one computer player as a composition of four strategies. A mod registers the computer player system with a factory of this
+ * controller ({@link #createFactory}) and may replace any strategy with its own.
  * {@snippet :
  * ComputerSettings settings = new ComputerSettings.Builder(gather, attackMove).build();
  * builder.useSystem(ComputerPlayerSystem.KEY, context -> new StandardComputerPlayerSystem(StandardComputerController.createFactory(settings), 8))

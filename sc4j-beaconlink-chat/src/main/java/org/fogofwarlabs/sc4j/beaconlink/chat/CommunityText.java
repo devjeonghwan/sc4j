@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Names the texts of the Beacon.Link community screens by their translation key: the notice of a run without an account, player states, the
+ * Names the texts of the Beacon.Link community screens by their text key: the notice of a run without an account, player states, the
  * channel chat's notices, errors, input prefix and {@code /help}, the block actions, the room filter's choices and the notice of a join that
  * cannot connect. The texts are in the community catalog of this package ({@code community.properties} in English, one file per other
  * language: Korean, Simplified Chinese); a text with {@code {0}}, {@code {1}}, ... takes its values through {@link #format}.

@@ -17,7 +17,7 @@ import java.util.function.LongSupplier;
  * and a departure notice reach every other participant at once, a drop report at the receiver's next receive. Its {@link PeerTiming} reports
  * the tick a participant set last, at once, and a round trip time of {@code 0}.
  * <p>
- * A participant that left ({@link LockstepTransport#leave}) accepts no further turn. A network with a clock
+ * A participant that left ({@link LockstepTransport#leave}) sends and receives no further turn. A network with a clock
  * ({@link #InMemoryLockstepNetwork(List, LongSupplier, long, long)}) drops a participant the barriers await for the drop time, such as a
  * disconnected one ({@link #disconnect}); without a clock nobody is ever overdue. The network is not thread-safe.
  */

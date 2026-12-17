@@ -344,10 +344,10 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Converts a framebuffer position of the minimap to a world x through the projection.
+     * Converts a position of the layer over the minimap to a world x through the projection.
      *
-     * @param pointerX the framebuffer column
-     * @param pointerY the framebuffer row
+     * @param pointerX the x relative to the layer
+     * @param pointerY the y relative to the layer
      * @return the world x, inside the map
      */
     public int toWorldX(float pointerX, float pointerY) {
@@ -357,10 +357,10 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Converts a framebuffer position of the minimap to a world y through the projection.
+     * Converts a position of the layer over the minimap to a world y through the projection.
      *
-     * @param pointerX the framebuffer column
-     * @param pointerY the framebuffer row
+     * @param pointerX the x relative to the layer
+     * @param pointerY the y relative to the layer
      * @return the world y, inside the map
      */
     public int toWorldY(float pointerX, float pointerY) {
@@ -370,10 +370,10 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Picks the target at a framebuffer position: the map position under it.
+     * Picks the target at a position of the layer: the map position under it.
      *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
+     * @param x the x relative to the layer
+     * @param y the y relative to the layer
      * @return the target, or {@code null} if the position lies outside the minimap
      */
     @Override

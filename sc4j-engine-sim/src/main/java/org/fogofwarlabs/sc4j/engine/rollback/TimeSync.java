@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Balances the speed of a tick-stamped session against the other participants from their reported timing ({@link PeerTiming}). A machine
- * that runs ahead of the slowest other participant by {@value #THRESHOLD} tick or more holds a tick, at most every {@value #SPACING} ticks. The
+ * that runs ahead of the slowest other participant by {@value #THRESHOLD} tick or more holds a tick, at most once every {@value #SPACING} ticks. The
  * advantage is half the difference of both sides' reports. Without timing the session never holds and knows no round trip time.
  */
 final class TimeSync {
@@ -85,9 +85,9 @@ final class TimeSync {
 
 
     /**
-     * Reports the local tick to the other participants.
+     * Reports this machine's tick to the other participants.
      *
-     * @param present the next new tick the local machine runs
+     * @param present the next new tick this machine runs
      */
     void reportTick(int present) {
         PeerTiming peerTiming = this.timing;
@@ -100,7 +100,7 @@ final class TimeSync {
     /**
      * Tests whether the session holds its next new tick, and counts the hold.
      *
-     * @param present the next new tick the local machine runs
+     * @param present the next new tick this machine runs
      * @return {@code true} if the session holds the tick, {@code false} otherwise
      */
     boolean isHolding(int present) {

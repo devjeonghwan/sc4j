@@ -18,10 +18,11 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Indexes the units of the game's unit pool in a uniform grid of square buckets: the engine default {@link SpatialIndex}. A unit lies in the
- * bucket of its position; the buckets cover the world bounds of the game's map ({@link MapModel#getTopology()}), or {@value #DEFAULT_COVERAGE}
- * world units square without a map, and a position outside them lies in the nearest edge bucket. A query scans the buckets its area reaches,
- * widened by the largest extents of the indexed units, and tests the unit bounds there ({@link Game#getUnitBounds()}).
+ * Indexes the units of the game's unit pool in a uniform grid of square buckets: the {@link SpatialIndex} of the standard ruleset
+ * ({@link org.fogofwarlabs.sc4j.engine.rules.StandardRuleset}). A unit lies in the bucket of its position; the buckets cover the world bounds of
+ * the game's map ({@link MapModel#getTopology()}), or {@value #DEFAULT_COVERAGE} world units square without a map, and a position outside them
+ * lies in the nearest edge bucket. A query scans the buckets its area reaches, widened by the largest extents of the indexed units, and tests
+ * the unit bounds there ({@link Game#getUnitBounds()}).
  * {@snippet :
  * builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex());
  *}
@@ -29,8 +30,8 @@ import java.util.Arrays;
  * The index inserts spawned units, removes removed units and reinserts units that change type ({@link UnitLifecycleListener}). It follows the
  * unit pool's capacity ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}).
  * <p>
- * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending slot
- * order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one by the Euclidean distance between
+ * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending pool
+ * slot order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one by the Euclidean distance between
  * the point and the unit's bounds. Queries change no simulation state, draw no random value and allocate nothing. The index contributes nothing
  * to the state hash; the snapshot holds the bucket of every unit.
  */

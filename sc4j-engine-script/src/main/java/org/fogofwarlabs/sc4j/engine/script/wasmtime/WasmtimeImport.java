@@ -63,7 +63,7 @@ public final class WasmtimeImport {
 
 
     /**
-     * Returns the import as {@code module.name(parameters) -> results}.
+     * Returns the import as {@code module.name[parameters] -> [results]}.
      *
      * @return the import as text
      */

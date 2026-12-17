@@ -78,11 +78,11 @@ public interface BeaconLinkSession extends Closeable {
 
     /**
      * Starts publishing a room at every registered node; the session refreshes it until it is withdrawn or the session closes. A room with a
-     * password is private: its advertisement says so, and its host refuses a joiner that does not prove the password
+     * password is private: its advertisement says so, and its host refuses a guest that does not prove the password
      * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries no host name.
      *
      * @param description the room's description; its privacy follows from the password
-     * @param password    the password a joiner must prove, empty for a public room
+     * @param password    the password a guest must prove, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
@@ -121,11 +121,11 @@ public interface BeaconLinkSession extends Closeable {
     }
 
     /**
-     * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the engine version and the
-     * session identity against its own and refuses a joiner that differs ({@link ChannelFailure#JOIN_REFUSED} with
-     * {@link ParticipantChannel#getJoinRefusal()}), a joiner of a private room that does not prove its password
-     * ({@link JoinRefusal#WRONG_PASSWORD}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the session already
-     * has to the host closes first (an open one tells the host), and the host replaces its own.
+     * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the session identity
+     * against its own and refuses a guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#getJoinRefusal()}),
+     * a guest of a private room that does not prove its password ({@link JoinRefusal#WRONG_PASSWORD}), a guest while it holds the most
+     * channels it allows ({@link JoinRefusal#ROOM_FULL}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the
+     * session already has to the host closes first (an open one tells the host), and the host replaces its own.
      *
      * @param room     the room, found by a search
      * @param password the password of a private room, ignored for a public room

@@ -98,7 +98,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link SessionIdentity} instance of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
+     * Creates a {@link SessionIdentity} instance of a test mod version on the scenario's engine API version {@value #ENGINE_VERSION}.
      *
      * @param version the mod version, such as {@code 1.0.0}
      * @return the created {@link SessionIdentity} instance
@@ -108,7 +108,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link SessionIdentity} instance of a test mod version on an engine version.
+     * Creates a {@link SessionIdentity} instance of a test mod version on an engine API version.
      *
      * @param engineVersion the engine API version of the run, such as {@code 0.1}
      * @param version       the mod version, such as {@code 1.0.0}
@@ -119,7 +119,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link SessionIdentity} instance of a version of a test mod with another id on an engine version.
+     * Creates a {@link SessionIdentity} instance of a version of a test mod with another id on an engine API version.
      *
      * @param engineVersion the engine API version of the run, such as {@code 0.1}
      * @param modId         the mod id, such as {@code other-test}
@@ -133,7 +133,7 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link ParticipantIdentity} instance of a run of a test mod version on the scenario's engine version {@value #ENGINE_VERSION}.
+     * Creates a {@link ParticipantIdentity} instance of a run of a test mod version on the scenario's engine API version {@value #ENGINE_VERSION}.
      *
      * @param version the mod version, such as {@code 1.0.0}
      * @return the created {@link ParticipantIdentity} instance

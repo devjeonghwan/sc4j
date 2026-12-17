@@ -24,7 +24,7 @@ import java.util.Map;
  * <p>
  * A change sets one cell ({@link #set}), a rectangle ({@link #fill}), a set of cells ({@link #setCells}) or a whole layer ({@link #fillLayer});
  * {@link #setBuildable}, {@link #setElevation} and {@link #setPassable} change one cell of an engine layer. The listeners hear every change once
- * with the rectangle that holds its cells ({@link #addListener}), and the change count grows by one ({@link #getChangeCount()}, not game
+ * with the rectangle that holds its cells ({@link #addListener}), and the change count grows by one ({@link #getChangeCount()}, not simulation
  * state).
  * <p>
  * A layer is cut into chunks of {@value #CHUNK_CELLS} cells in cell order. A chunk with a changed cell stays listed until a restore. The state

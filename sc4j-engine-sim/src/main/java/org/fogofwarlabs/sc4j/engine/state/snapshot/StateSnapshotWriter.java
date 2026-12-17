@@ -345,6 +345,7 @@ public final class StateSnapshotWriter {
      *
      * @param type the type, or {@code null} for none
      * @throws IllegalArgumentException if the type is not registered in the content of the game
+     * @throws IllegalStateException    if the writer names no content of a game
      */
     public void writeType(@Nullable ContentType type) {
         TypeResolver resolver = this.types;

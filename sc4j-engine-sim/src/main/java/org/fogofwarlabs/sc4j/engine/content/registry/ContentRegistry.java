@@ -24,8 +24,8 @@ import java.util.List;
  * {@link SoundType#KIND}, {@link Faction#KIND}, {@link ResourceKind#KIND}, {@link DamageKind#KIND}, {@link Stat#KIND}, {@link UnitTag#KIND},
  * {@link MovementLayer#KIND}, {@link CapacityKind#KIND}, in this order), their engine properties ({@link UnitProperties} and the other
  * {@code *Properties} classes), the engine per-player properties ({@link PlayerProperties}), the engine stats ({@link Stat#getEngineStats()}),
- * the engine unit tags ({@link UnitTag#getEngineTags()}) and the engine movement layers ({@link MovementLayer#getEngineLayers()}, the air
- * without pathing and collision). Indices follow registration order.
+ * the engine unit tags ({@link UnitTag#getEngineTags()}) and the engine movement layers ({@link MovementLayer#getEngineLayers()},
+ * {@link MovementLayer#AIR} without pathing and collision). Indices follow registration order.
  */
 public final class ContentRegistry implements ContentSchema {
     @SuppressWarnings("unchecked")
@@ -42,8 +42,8 @@ public final class ContentRegistry implements ContentSchema {
     private @Nullable ContentDefinition definition;
 
     /**
-     * Creates a {@link ContentRegistry} instance, open for registrations, with the engine kinds, properties and stats registered and an empty
-     * animation library.
+     * Creates a {@link ContentRegistry} instance, open for registrations, with the engine kinds, properties, stats, unit tags and movement layers
+     * registered and an empty animation library.
      */
     public ContentRegistry() {
         this.kinds      = new ArrayList<>();

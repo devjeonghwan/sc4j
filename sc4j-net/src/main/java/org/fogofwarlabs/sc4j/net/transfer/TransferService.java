@@ -17,7 +17,7 @@ import java.util.*;
 
 /**
  * Transfers payloads between peers over the {@link DatagramLink} of a network: the engine's transfer of large data (maps, replays, mod data)
- * beside the lobby and the lockstep transport, one routine for every network. A peer offers a payload under a key ({@link #offer}); another
+ * beside the lobby and the lockstep transport, the same protocol on every network. A peer offers a payload under a key ({@link #offer}); another
  * peer requests the key ({@link #request}) into a sink, and the offering peer accepts with the payload's size and digest and sends it in
  * chunks that fill a datagram of the link. The requesting side acknowledges the chunks it holds; the sending side keeps a congestion window of
  * chunks in flight with a retransmission timeout from the measured round trip and sends at most the {@link DatagramRate} of each peer in

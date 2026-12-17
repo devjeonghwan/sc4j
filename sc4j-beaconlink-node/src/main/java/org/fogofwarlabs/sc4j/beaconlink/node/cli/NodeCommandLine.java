@@ -170,7 +170,7 @@ public final class NodeCommandLine {
     }
 
     /**
-     * @return {@code true} if {@code --help} was given, {@code false} otherwise
+     * @return {@code true} if {@code --help} or {@code -h} was given, {@code false} otherwise
      */
     public boolean isHelp() {
         return this.help;

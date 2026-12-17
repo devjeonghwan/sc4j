@@ -23,8 +23,8 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}). Executing a
- * command resolves the reference against the game's unit pool and does nothing for a freed or reused slot. Otherwise it cancels the research
- * through {@link PlayerActions#cancelResearch}, which refuses a unit the issuing player does not own.
+ * command resolves the reference against the game's unit pool and does nothing for a producer whose pool slot is freed or reused. Otherwise it
+ * cancels the research through {@link PlayerActions#cancelResearch}, which refuses a unit the issuing player does not own.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.
  */

@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * At every run of a tick the wrapped inputs call the session's {@link TickInputs#prepare} first and the session's
  * {@link TickInputs#submitInputs} exactly once, before the end of the game's command point. What they hand over depends only on the tick, the
- * game state and the session's commands, also when a rollback runs the tick again.
+ * simulation state and the session's commands, also when a rollback runs the tick again.
  * <p>
  * The session records each confirmed tick with the session's commands of that tick; a wrapper that runs them at other ticks keeps its own
  * recording.

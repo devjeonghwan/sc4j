@@ -38,29 +38,34 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
 /**
- * Runs one machine's part of a network game, headless: the network, the source of the start (the room's lobby, {@link GameLobby}, or a game's
- * own {@link GameStartSource}), the start, the game's transport and its session, in the engine's order. Before the start a poll
- * ({@link #poll()}) carries out the network's work and the source's. At the start the game creates, through the mod's
+ * Runs this machine's part of a network game without presentation: the network, the source of the start, the start, the game's transport and
+ * its network session.
+ * <p>
+ * The source of the start is the room's lobby ({@link GameLobby}) or a game's own {@link GameStartSource}. Before the start, a poll
+ * ({@link #poll()}) carries out the work of the network and the source. At the start the network game creates, through the mod's
  * {@link NetworkGameFactory}, the game's transport (by default the engine's lockstep transport on the network's game port), the game's
- * messages on the network's message port ({@link PeerMessages}) and its stages before the first tick ({@link StartBarrier}).
+ * messages on the network's message port ({@link PeerMessages}) and the stages before the first tick ({@link StartBarrier}).
  * <p>
  * The factory then gives this machine's game ({@link NetworkGameFactory#createGame}), by default at once from the start's setup through the
- * {@link GameSource}. In the poll that gets it, the game creates its simulation, its session and its recorder. The session is by default the
- * network session the room's rules name ({@link NetworkGameStart#createNetworkSession}). A game that loads later runs its stages over the
+ * {@link GameSource}. The poll that gets the game creates its simulation, its network session and its recorder. The network session is by
+ * default the one the room's rules name ({@link NetworkGameStart#createNetworkSession}). A game that loads later runs its stages over the
  * messages and the start barrier in the polls before.
  * <p>
- * From then on a tick ({@link #runTick()}) first carries out the network's, the source's, the transport's and the messages' work. A client runs the
- * ticks at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer follows the tick rate
- * the game supplies and runs only new ticks, and a tick the session holds back uses its time; a headless task may run them unpaced by
- * {@link #runTick()}. A participant the session dropped is removed from the messages; one that left departs from them by its own leave, after its
- * last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure. Leaving ({@link #leave(DepartureReason)}) hands
- * this machine's departure and its reason to the session, or to the transport before the game exists, and to the messages; the game keeps answering
- * the others until they acknowledged it, dropped this machine or the departure time passed ({@link #isFinished()}, or {@link #finish()} to wait for
- * it). A network that fails at the leave or after it, such as one that is closed already, ends the departure at once: the leave and the polls do not
- * throw, the game is finished and its polls do nothing more.
+ * A tick ({@link #runTick()}) first carries out the work of the network, the source, the transport and the messages. A client runs the ticks
+ * at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer follows the game's tick
+ * rate and runs only new ticks, and a tick the session holds back uses its time. A headless task may run the ticks unpaced by
+ * {@link #runTick()}.
  * <p>
- * The client and a mod use it the same way: a scene or a headless task polls it from its loop. The game owns the network and the source and
- * closes them, and from the start the connections to the other participants, which it disconnects when it closes. It is not thread-safe.
+ * A participant the session dropped is removed from the messages. A participant that left departs from the messages by its own leave, after
+ * its last messages, or is removed {@value #DEPARTURE_MILLIS} ms after the session took its departure.
+ * <p>
+ * Leaving ({@link #leave(DepartureReason)}) hands this machine's departure and its reason to the session, or to the transport before the game
+ * exists, and to the messages. The network game keeps answering the others until they acknowledged the departure, dropped this machine or the
+ * departure time passed ({@link #isFinished()}, or {@link #finish()} to wait for it). A network that fails at the leave or after it, such as a
+ * closed one, ends the departure at once: the leave and the polls do not throw, the game is finished and its polls do nothing more.
+ * <p>
+ * A client scene or a headless task polls the network game from its loop. The network game owns the network and the source and closes them.
+ * From the start it also owns the connections to the other participants and disconnects them when it closes. It is not thread-safe.
  *
  * @param <A> the type of the network's addresses
  */
@@ -118,7 +123,7 @@ public final class NetworkGame<A> implements Closeable {
      * @param source  the source of the start, such as the room's lobby of a host or a guest, whose network and source the game owns and closes
      * @param clock   the clock of the transport's resends and timeouts and of the departure time
      * @param games   the source of the game of the start's setup and its command types, such as the mod's games
-     * @param factory the creator of the game's transport, simulation, session and recorder, with their links, timing and extension points
+     * @param factory the factory of the game's links, transport timing, transport, simulation, network session, pacer and recorder
      */
     public NetworkGame(@NotNull WorkScope work, @NotNull GameStartSource<A> source, @NotNull NetworkClock clock, @NotNull GameSource games,
                        @NotNull NetworkGameFactory<A> factory) {
@@ -163,7 +168,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return the started game of the room, or {@code null} before the start
+     * @return the start of the game, or {@code null} before the start
      */
     public @Nullable NetworkGameStart<A> getStart() {
         return this.start;
@@ -184,7 +189,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return the network game session, or {@code null} before the game is created
+     * @return this machine's game session, or {@code null} before the game is created
      */
     public @Nullable GameSession getSession() {
         return this.session;
@@ -233,7 +238,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return the player of the person at this machine, or {@code null} for an observer and before the game is created
+     * @return the local player, or {@code null} for an observer and before the game is created
      */
     public @Nullable Player getLocalPlayer() {
         GameSession current = this.session;
@@ -250,11 +255,11 @@ public final class NetworkGame<A> implements Closeable {
 
 
     /**
-     * Carries out the network's, the source's, the transport's and the messages' work; at the start creates the transport, the messages and
-     * the start barrier, and until this machine leaves creates the game, its simulation and its session once the factory gives the game. A
-     * participant the session dropped is removed from the messages, one that left once it departed from them or {@value #DEPARTURE_MILLIS} ms
-     * after the session took its departure. After this machine left, a network that fails ends the departure instead of throwing, and a poll
-     * after that does nothing.
+     * Carries out the work of the network, the source, the transport and the messages. At the start it creates the transport, the messages and
+     * the start barrier. Until this machine leaves, it creates the game, its simulation and its network session once the factory gives the
+     * game. It removes from the messages a participant the session dropped, and a participant that left {@value #DEPARTURE_MILLIS} ms after the
+     * session took its departure unless the participant departed from the messages before. After this machine left, a network failure ends the
+     * departure and the poll does not throw; later polls do nothing.
      *
      * @throws IOException           if the network or the source fails before this machine left
      * @throws IllegalStateException if the game is closed
@@ -280,7 +285,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Carries out the network's, the source's, the transport's and the messages' work, takes the start and creates the game ({@link #poll()}).
+     * Carries out the work of the network, the source, the transport and the messages, takes the start and creates the game ({@link #poll()}).
      */
     private void pollParts() throws IOException {
         NetworkTransport current = this.transport;
@@ -430,10 +435,10 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Runs the game's next tick once the other machines' turns for it arrived: first carries out the network's, the source's and the transport's
-     * work.
+     * Runs the game's next tick if the session lets it run. First carries out the work of the network, the source, the transport and the
+     * messages ({@link #poll()}).
      *
-     * @return {@code true} if the tick ran, {@code false} before the game is created, while a turn is missing or after this machine left
+     * @return {@code true} if a new tick ran, {@code false} before the game is created, after this machine left or while the session holds the tick, such as for a missing turn
      * @throws UncheckedIOException if the network fails
      */
     public boolean runTick() {
@@ -449,8 +454,8 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Runs the new ticks due after some elapsed time through the pacer ({@link #getPacer()}), each by {@link #runTick()}: first carries out the
-     * network's, the source's and the transport's work ({@link #runDueTicks(long, BooleanSupplier)}).
+     * Runs the new ticks due after an elapsed time through the pacer ({@link #getPacer()}), each by {@link #runTick()}, as
+     * {@link #runDueTicks(long, BooleanSupplier)} does.
      *
      * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
      * @return the new ticks that ran
@@ -461,13 +466,14 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Runs the new ticks due after some elapsed time through the pacer ({@link #getPacer()}): first carries out the network's, the source's and
-     * the transport's work, then the pacer runs the ticks its tick rate allows, each through the caller's tick. A tick that cannot run, such as
-     * one whose turns are missing, stops the update and keeps its time as the pacer's {@link OwedTimePolicy} says. A tick the session held
-     * because this machine runs ahead of the others ({@link SessionStatistics#getHeldTicks()}) also stops the update but uses its time
-     * ({@link SimulationPacer#skipTick()}), so the later ticks run one tick duration later and the machines come back in step. The ticks a
-     * rollback runs again run within a new tick or {@link #update()} and are not paced. Before the game is created and after this machine left,
-     * the call runs no tick.
+     * Runs the new ticks due after an elapsed time through the pacer ({@link #getPacer()}). First carries out the work of the network, the
+     * source, the transport and the messages; then the pacer runs the ticks its tick rate allows, each through the caller's tick.
+     * <p>
+     * A tick that cannot run, such as one whose turns are missing, stops the update and keeps its time as the pacer's {@link OwedTimePolicy}
+     * says. A tick the session held because this machine runs ahead of the others ({@link SessionStatistics#getHeldTicks()}) also stops the
+     * update but uses its time ({@link SimulationPacer#skipTick()}), so the later ticks run one tick duration later and the machines come back
+     * in step. The ticks a rollback runs again run within a new tick or {@link #update()} and are not paced. Before the game is created and
+     * after this machine left, the call runs no tick.
      *
      * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
      * @param tick                runs one new tick of this game by {@link #runTick()} with the caller's work around it: {@code true} if it ran, {@code false} if it could not run and the update stops
@@ -495,9 +501,10 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Brings the game up to date without running a new tick ({@link NetworkSession#update}): first carries out the network's work.
+     * Brings the game up to date without running a new tick ({@link NetworkSession#update}). First carries out the work of the network, the
+     * source, the transport and the messages ({@link #poll()}).
      *
-     * @return {@code true} if every tick that ran is final ({@link NetworkSession#isSettled()}), {@code false} otherwise or before the game is created
+     * @return {@code true} if every tick that ran is final ({@link NetworkSession#isSettled()}), {@code false} otherwise, before the game is created or after this machine left
      * @throws UncheckedIOException if the network fails
      */
     public boolean update() {

@@ -584,9 +584,9 @@ public final class ReliableStream<A> {
     }
 
     /**
-     * Closes the stream and tells the remote end, unless it closed the stream or the stream failed. The close goes out once; if it is lost, a
-     * {@link ReliablePort} that does not accept streams answers the remote end's next datagram with another close. Otherwise a remote end that
-     * missed the close fails after its timeout, and one without timeout keeps sending until its owner closes it.
+     * Closes the stream and tells the remote end, unless it closed the stream or the stream failed. The close goes out once; if it is lost, the
+     * {@link ReliablePort} of the stream answers the remote end's next datagram with another close. Without a port, a remote end that missed
+     * the close fails after its timeout, and one without timeout keeps sending until its owner closes it.
      */
     public void close() {
         if (this.isClosed()) {

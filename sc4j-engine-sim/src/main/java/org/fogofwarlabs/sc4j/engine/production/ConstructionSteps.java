@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Performs the steps of the engine worker build order ({@link BuildBehavior}); optional operations of a {@link ConstructionSystem}
+ * Performs the steps of the build order behavior ({@link BuildBehavior}); optional operations of a {@link ConstructionSystem}
  * ({@link ConstructionSystem#findSteps()}).
  * <p>
  * A placement checks the building, then spends its cost, and changes nothing when the check fails. The steps change only the named worker

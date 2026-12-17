@@ -31,7 +31,7 @@ import java.util.*;
  * announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects every other member the host names and reports
  * the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room ({@link #request}).
  * <p>
- * The guest connects the unreachable members again at most once per {@value #MEMBER_RETRY_MILLIS} ms. When a member of a lower participant
+ * The guest connects the unreachable members again at most once per {@value #MEMBER_RETRY_MILLIS} ms. When a member of a lower peer
  * number stays unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, the guest leaves the room ({@link LobbyFailureKind#MEMBER_UNREACHABLE}). A
  * room the host announces without this member ends the lobby ({@link LobbyFailureKind#CONNECTION_LOST}). The host's start gives the session
  * id, the participants' addresses and the setup ({@link NetworkGameStart}); the host is reached at the address the guest joined.
@@ -42,7 +42,7 @@ import java.util.*;
  */
 public final class LobbyGuest<A> implements GameLobby<A> {
     /**
-     * The time a member of a lower participant number may stay unreachable before the guest leaves the room.
+     * The time a member of a lower peer number may stay unreachable before the guest leaves the room.
      */
     public static final long MEMBER_TIMEOUT_MILLIS = 10_000L;
     /**
@@ -155,7 +155,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the room's state at this machine
+     * @return the state of the lobby at this machine
      */
     @Override
     public @NotNull LobbyState getLobbyState() {
@@ -396,7 +396,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * Takes the network addresses of the room's members: connects every other guest (the mesh) and disconnects the ones no longer in the room.
+     * Takes the network addresses of the room's members: connects every other guest (the mesh) and disconnects the guests the host does not name.
      */
     private void takeParticipants(@NotNull List<@NotNull PeerRoute<A>> routes) {
         A local = this.network.getLocalAddress();
@@ -445,7 +445,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
     /**
      * Checks the reach of the other members: connects the unreachable ones again at most once per {@value #MEMBER_RETRY_MILLIS} ms, leaves the
-     * room when a member of a lower participant number stayed unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, and reports the reached ones
+     * room when a member of a lower peer number stayed unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, and reports the reached ones
      * when they change.
      */
     private void checkMesh(@NotNull LobbyConnection<A> current) throws IOException {

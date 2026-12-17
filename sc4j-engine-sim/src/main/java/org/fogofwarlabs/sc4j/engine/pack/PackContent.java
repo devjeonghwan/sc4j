@@ -14,8 +14,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds the content definitions of a standard pack ({@link PackContentReader#read}): the declared types with their definitions, kind by kind
- * in schema order, the declarative requirements of the unit types and the animation library. The types are not registered until
+ * Holds the content definitions of an engine standard data pack ({@link PackContentReader#read}): the declared types with their definitions,
+ * kind by kind in schema order, the declarative requirements of the unit types and the animation library. The types are not registered until
  * {@link #register}.
  */
 public final class PackContent {

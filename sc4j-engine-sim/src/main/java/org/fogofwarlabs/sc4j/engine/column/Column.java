@@ -60,7 +60,7 @@ public abstract class Column {
     public abstract void reset(int index);
 
     /**
-     * Changes the number of entries of a pool column to a new pool capacity. The entries both lengths have keep their values, added entries get
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
      * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
@@ -99,7 +99,7 @@ public abstract class Column {
      * superclass with its own, and answers {@code false} for state that other parts read or change.
      *
      * @return {@code true} if the column can be written concurrently with other parts, {@code false} otherwise
-     * @implSpec {@code false}.
+     * @implSpec Returns {@code false}.
      */
     public boolean canCaptureConcurrently() {
         return false;

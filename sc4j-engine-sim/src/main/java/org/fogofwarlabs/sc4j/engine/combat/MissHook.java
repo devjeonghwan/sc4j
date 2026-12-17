@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Decides whether a weapon hit misses its target ({@link StandardCombatSystem#MISS}), for example a shot from low ground at a unit on high
- * ground. A hook draws random values only from the game's generator.
+ * ground. A hook draws random values only from the game's random generator.
  */
 @FunctionalInterface
 public interface MissHook {

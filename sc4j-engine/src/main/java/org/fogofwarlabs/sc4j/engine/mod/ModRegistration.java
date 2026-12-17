@@ -135,7 +135,7 @@ public interface ModRegistration {
 
     /**
      * Registers a format of the mod's replays: the engine replay format ({@link EngineReplayFormat}) for a mod without its own, or the mod's
-     * own. The mod host creates the format with the run's identity, game definition and resources
+     * own. The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
      * ({@link ModRun#getReplayFormats()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
      * without replay format plays no replay from the command line.
@@ -147,7 +147,7 @@ public interface ModRegistration {
 
     /**
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
-     * own (one per kind of saved game). The mod host creates the format with the run's identity, game definition and resources
+     * own (one per kind of saved game). The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
      * ({@link ModRun#getSaveFormats()}, in registration order).
      *

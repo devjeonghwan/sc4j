@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
  * ({@link GameSource#getCommands()}). A local game runs each tick when asked and confirms it at once. A game with its own driver over its own
  * {@link Simulation} gets a session of any kind around that driver.
  * <p>
- * Each session gets its own work scope, a child of the given parent scope: the client's scope, or the mod run's scope without a client.
+ * Each session gets its own work scope, a child of the given parent scope: the client's scope, or the run's scope without a client.
  */
 public final class SessionFactory {
     /**

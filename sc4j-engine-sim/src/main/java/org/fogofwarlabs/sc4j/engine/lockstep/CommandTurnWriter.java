@@ -9,8 +9,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Queues the local participant's commands into its next outgoing turn of the engine format ({@link CommandTurn}): commands are submitted as a
- * {@link CommandSink}, and {@link #takeTurn()} writes them as the next turn with the latest state hash. A taken turn of up to
+ * Queues the commands of this machine's participant into its next outgoing turn of the engine format ({@link CommandTurn}): commands are
+ * submitted as a {@link CommandSink}, and {@link #takeTurn()} writes them as the next turn with the latest state hash. A taken turn of up to
  * {@value #REUSED_TURN_LENGTH_LIMIT} bytes is written into an array the writer reuses for its next turn of that length.
  */
 public final class CommandTurnWriter implements CommandSink, TurnSource {
@@ -60,7 +60,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
     }
 
     /**
-     * Sets the state hash the next turns carry: the local hash of the latest hash tick.
+     * Sets the state hash the next turns carry: this machine's state hash of the latest hash tick.
      *
      * @param tick the tick the hash belongs to
      * @param hash the state hash after the tick
@@ -76,7 +76,7 @@ public final class CommandTurnWriter implements CommandSink, TurnSource {
      * Submits one command of a player: queues it into the next turn.
      *
      * @param <C>     the command class
-     * @param player  the issuing player, the player the local participant plays
+     * @param player  the issuing player, the player this machine's participant plays
      * @param type    the command type
      * @param command the command
      * @throws IllegalArgumentException if the player is not the local player or the command does not fit the turn

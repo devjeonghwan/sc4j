@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * One screen of a client, such as a menu, a lobby or the game view. A {@link SceneSwitcher} opens it each time it switches to it, updates and draws
- * it every frame while it is current, and closes it when it is left unless it is the retained scene ({@link SceneSwitcher#setRetainedScene}). A
+ * Defines one screen of a client, such as a menu, a lobby or the game view. A {@link SceneSwitcher} opens it each time it switches to it, updates and
+ * draws it every frame while it is current, and closes it when it is left unless it is the retained scene ({@link SceneSwitcher#setRetainedScene}). A
  * covered scene ({@link SceneSwitcher#cover}) stays open but is neither updated nor drawn.
  *
  * @param <C> the type of the client's shared services a scene opens with

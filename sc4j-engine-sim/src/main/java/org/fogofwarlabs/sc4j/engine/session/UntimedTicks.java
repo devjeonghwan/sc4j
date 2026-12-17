@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 /**
- * Says when the next tick of a {@link SimulationPacer} takes no time, which no {@link org.fogofwarlabs.sc4j.engine.game.TickRate} holds: an
- * update whose next tick is untimed runs up to a fixed number of ticks regardless of the elapsed time and keeps no owed time
- * ({@link SimulationPacer#setUntimedTicks}). A game whose ticks may have no duration supplies it with its pacer.
+ * Says whether the next tick of a {@link SimulationPacer} takes no time, a duration no {@link org.fogofwarlabs.sc4j.engine.game.TickRate}
+ * expresses. An update whose next tick is untimed runs up to a fixed number of ticks regardless of the elapsed time and keeps no owed time
+ * ({@link SimulationPacer#setUntimedTicks}). A game whose ticks may have no duration sets it on its pacer.
  */
 public interface UntimedTicks {
     /**

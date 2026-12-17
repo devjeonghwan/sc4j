@@ -276,7 +276,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     }
 
     /**
-     * Reads a replay file for playback.
+     * Reads a replay for playback.
      * <p>
      * The playback is the replay {@link #read} reads.
      *

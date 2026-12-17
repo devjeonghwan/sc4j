@@ -368,7 +368,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Sets the budget of the calls from outside from now on.
+     * Sets the budget of the later calls from outside.
      *
      * @param budget the budget
      * @throws IllegalStateException if the machine is closed or runs a call
@@ -1626,7 +1626,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
     /**
      * Draws the random bits of one {@code Math.random()}: {@value #RANDOM_FRACTION_BITS} bits from the high bits of as many draws of the
-     * generator as they need (two of the engine's standard generator), as the high bits of a {@code long}.
+     * generator as they need (two of the engine default generator), as the high bits of a {@code long}.
      */
     private long nextRandomBits() {
         int outputBits = this.random.getOutputBits();

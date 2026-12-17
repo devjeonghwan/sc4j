@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Collects what a mod registers during {@link Mod#load} until the host closes the registration.
+ * Collects what a mod registers during {@link Mod#load} until the mod host closes the registration.
  */
 final class HostModRegistration implements ModRegistration {
     private static final @NotNull Pattern TASK_NAME_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
@@ -334,7 +334,7 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Registers a format of the mod's replays: the engine replay format ({@link EngineReplayFormat}) for a mod without its own, or the mod's
-     * own. The mod host creates the format with the run's identity, game definition and resources
+     * own. The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
      * ({@link ModRun#getReplayFormats()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
      * without replay format plays no replay from the command line.
@@ -351,7 +351,7 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
-     * own (one per kind of saved game). The mod host creates the format with the run's identity, game definition and resources
+     * own (one per kind of saved game). The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
      * ({@link ModRun#getSaveFormats()}, in registration order).
      *

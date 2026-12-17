@@ -20,7 +20,7 @@ final class OpenAlBuffer implements AudioBuffer {
      * @param device the device, whose context is current
      * @param clip   the samples
      * @return the created {@link OpenAlBuffer} instance
-     * @throws IllegalArgumentException if the clip has more than two channels
+     * @throws IllegalArgumentException if the clip has neither one nor two channels
      * @throws IllegalStateException    if an OpenAL operation fails
      */
     static @NotNull OpenAlBuffer upload(@NotNull OpenAlAudioDevice device, @NotNull SoundClip clip) {

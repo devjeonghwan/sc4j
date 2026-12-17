@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * registration order. Each method has an empty default.
  * <p>
  * Determinism contract: listeners run in subscription order, inside the simulation tick at the caller's point; a listener draws random values
- * only from the game generator with the sources its system documents and allocates nothing.
+ * only from the game's random generator with the sources its system documents and allocates nothing.
  */
 public interface UnitLifecycleListener {
     /**

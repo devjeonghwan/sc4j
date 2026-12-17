@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * of its owner that is nearer to the point and stands still at its destination ({@link MovementSystem#isAtDestination}), or a structure
  * ({@link UnitTag#STRUCTURE}, of any owner) whose bounds hold the point.
  * <p>
- * Determinism contract: the test reads the game state only, draws no random value and allocates nothing; the touching units are searched in
+ * Determinism contract: the test reads the simulation state only, draws no random value and allocates nothing; the touching units are searched in
  * spatial index order.
  */
 public final class GroupArrival {

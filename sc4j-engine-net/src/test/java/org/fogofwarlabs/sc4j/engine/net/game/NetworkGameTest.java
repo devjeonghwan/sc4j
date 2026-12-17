@@ -449,7 +449,7 @@ final class NetworkGameTest {
     }
 
     /**
-     * Creates one machine's start of a room of one member per address in which the host (number {@code 0}) plays the scout's slot and the
+     * Creates one machine's start of a room of one member per address in which the room host (peer number {@code 0}) plays the scout's slot and the
      * guests observe, with the machine's own participants.
      */
     private static @NotNull NetworkGameStart<InetSocketAddress> createStart(@NotNull GameSetup setup, @NotNull SessionRules rules,

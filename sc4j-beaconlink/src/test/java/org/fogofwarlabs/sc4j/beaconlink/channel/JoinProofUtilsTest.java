@@ -10,7 +10,7 @@ import java.security.SecureRandom;
 
 /**
  * Tests the password proof of a private room's join: the host accepts the proof of its password from the offer's ephemeral key and refuses
- * another password, another joiner, another room, another offer's key and a missing proof.
+ * another password, another guest, another room, another offer's key and a missing proof.
  */
 final class JoinProofUtilsTest {
     private static final long ROOM_NUMBER = 42L;

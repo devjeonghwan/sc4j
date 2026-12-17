@@ -15,21 +15,21 @@ import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Trains units in the queue of each producing unit: the units to train, build or morph, one entry after the other. Commands and computer players
- * add and cancel entries through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which pass the request of the
+ * Trains units in the queue of each producing unit: the unit types to make, one entry after the other. Commands and computer players add and
+ * cancel entries through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which pass the request of the
  * action ({@link #enqueueUnit(ActionRequest, Unit, UnitType)}, {@link #cancel(ActionRequest, Unit, int)}). The system's tick phase advances the
  * queues and spawns the units they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem} and
  * rally points the {@link RallyPoints}.
  * <p>
  * Queue slots count from {@code 0}, the entry in progress first. {@link #checkTraining} holds the rules that {@link #enqueueUnit(Unit, UnitType)}
- * applies. A game without production system gets {@link NoProduction}.
+ * applies. A game without a production system gets {@link NoProduction}.
  * <p>
  * Determinism contract: an enqueue checks the entry, then spends its cost, and changes nothing when the check fails; {@link #cancel(Unit, int)}
  * refunds the implementation's documented share; an operation with a preview request changes nothing; the operations draw no random value and
  * allocate nothing. The queries and checks change nothing.
  * <p>
- * The standard implementation is also a {@link TickPhase} that the mod lists by the system's key. A game that runs this step inside the
- * sequence of another system implements the interface alone and calls its implementation from there.
+ * The engine default ({@link StandardProductionSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs
+ * this step inside the sequence of another system implements the interface alone and calls its implementation from there.
  */
 public interface ProductionSystem extends GameSystem {
     /**
@@ -152,7 +152,7 @@ public interface ProductionSystem extends GameSystem {
     @NotNull ActionVerdict checkWaiting(@NotNull Unit producer, @NotNull UnitType type);
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
+     * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -161,7 +161,7 @@ public interface ProductionSystem extends GameSystem {
     @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type);
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue for the request of an action
+     * Adds a unit type to make at the end of a producer's queue for the request of an action
      * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#train}), which has checked that the request's player owns the producer. A preview
      * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the command that
      * carries the request overrides this method.

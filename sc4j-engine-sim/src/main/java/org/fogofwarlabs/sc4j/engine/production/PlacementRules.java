@@ -14,10 +14,10 @@ import org.jetbrains.annotations.Nullable;
  * Positions are world units; the footprint is centered on the site. A check with a viewer counts only the blockers the viewer sees; a check
  * without viewer counts every unit. A check may name the unit that places the building ({@code builder}): a builder that goes to the site or
  * becomes the building does not block its own site, one that stays where it stands does. The rules may also decide by the builder, for
- * example where an add-on lies ({@link #findAttachedFootprint}). A site that a game's own rules refuse gets the game's own verdict
+ * example which footprint comes with the site ({@link #findAttachedFootprint}). A site that a game's own rules refuse gets the game's own verdict
  * ({@link PlacementVerdict#ofRefusal}).
  * <p>
- * Determinism contract: the checks read the game state, change nothing, draw no random value and allocate nothing.
+ * Determinism contract: the checks read the simulation state, change nothing, draw no random value and allocate nothing.
  */
 public interface PlacementRules {
     /**
@@ -61,7 +61,7 @@ public interface PlacementRules {
     @Nullable GridTopology findSiteGrid();
 
     /**
-     * Finds the footprint that comes with a building's site, such as the add-on a building takes beside it.
+     * Finds the second footprint that comes with a building's site ({@link AttachedFootprint}), which may depend on the builder.
      * <p>
      * The default returns {@code null}: no site has an attached footprint.
      *

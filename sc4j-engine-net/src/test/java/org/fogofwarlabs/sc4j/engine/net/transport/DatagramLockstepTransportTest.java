@@ -225,9 +225,9 @@ final class DatagramLockstepTransportTest {
             this.exchangeTurns(transports, records);
         }
 
-        // The fourth peer's next turn reaches only the third, then it falls silent; the third peer's datagrams stop reaching the first, which
-        // drops both. The first peer's report of the third peer's drop reaches the second peer late: the second peer still counts the third one,
-        // which holds one more turn of the fourth peer, while the first peer agrees without it.
+        // The fourth participant's next turn reaches only the third, then it falls silent; the third one's datagrams stop reaching the first,
+        // which drops both. The first one's report of the third one's drop reaches the second one late: the second one still counts the third
+        // one, which holds one more turn of the fourth one, while the first one agrees without it.
         InetSocketAddress first = this.endpoints.get(0).getLocalAddress();
         InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
         LossyDatagramEndpoint last = (LossyDatagramEndpoint) this.endpoints.get(3);
@@ -264,7 +264,7 @@ final class DatagramLockstepTransportTest {
             this.exchangeTurns(transports, records);
         }
 
-        // The third peer leaves; its notice reaches only the first peer, and the second one requests the drop once the third one is overdue.
+        // The third participant leaves; its notice reaches only the first one, and the second one requests the drop once the third one is overdue.
         InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
         LockstepPeer leaver = transports.get(2).getLocalPeer();
 
@@ -303,8 +303,8 @@ final class DatagramLockstepTransportTest {
             this.exchangeTurns(transports, records);
         }
 
-        // The fourth peer's next turn reaches only the third, then it falls silent; the third peer's relays of it are lost, and the third peer
-        // leaves a few rounds after it ran the fourth peer's last turn. The first and second peer remain and neither holds that turn.
+        // The fourth participant's next turn reaches only the third, then it falls silent; the third one's relays of it are lost, and the third
+        // one leaves a few rounds after it ran the fourth one's last turn. The first and second participants remain and neither holds that turn.
         InetSocketAddress first = this.endpoints.get(0).getLocalAddress();
         InetSocketAddress second = this.endpoints.get(1).getLocalAddress();
         LossyDatagramEndpoint last = (LossyDatagramEndpoint) this.endpoints.get(3);

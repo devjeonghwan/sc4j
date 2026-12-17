@@ -44,8 +44,8 @@ import java.util.*;
  * }
  *}
  * <p>
- * No method throws on a file problem: a missing file holds no peer, a damaged file holds no peer with one warning and is written again from
- * this user's knowledge at its next merge, an invalid entry is skipped, and a merge that cannot write keeps the changes for the next one.
+ * No method throws on a file problem: a missing or damaged file keeps this user's view (empty when opened) and the next merge writes the
+ * view back, a damaged file logs a warning, an invalid entry is skipped, and a merge that cannot write keeps the changes for the next one.
  */
 public final class PeerStore {
     /**

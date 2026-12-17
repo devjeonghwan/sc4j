@@ -229,7 +229,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
      * @param format     the texel format
      * @param sampling   the sampling
      * @return the created {@link TextureArray} instance, closed by the caller
-     * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
+     * @throws IllegalArgumentException if a dimension or the layer count is not positive, a dimension is above the device's limit, or the device does not take the format
      */
     @Override
     public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
@@ -275,7 +275,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Creates a {@link RenderTarget} instance without color targets: a framebuffer object.
+     * Creates a {@link RenderTarget} instance without colour targets: a framebuffer object.
      *
      * @return the created {@link RenderTarget} instance, closed by the caller
      */
@@ -410,7 +410,7 @@ public final class GlGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Binds the framebuffer of the running pass (with all its color targets) or canvas drawing (with color target {@code 0}) again, after a
+     * Binds the framebuffer of the running pass (with all its colour targets) or canvas drawing (with colour target {@code 0}) again, after a
      * change of a framebuffer object or a read bound another one.
      */
     void restoreTargetBinding() {

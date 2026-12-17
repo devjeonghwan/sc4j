@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * grid is the terrain's tile grid; a cell check reads the cell's buildability and the blockers over the cell's bounds within the footprint. No
  * site has an attached footprint.
  * <p>
- * Determinism contract: the checks read the game state, draw no random value and allocate nothing.
+ * Determinism contract: the checks read the simulation state, draw no random value and allocate nothing.
  */
 public final class StandardPlacementRules implements PlacementRules {
     /**
@@ -64,7 +64,7 @@ public final class StandardPlacementRules implements PlacementRules {
      * Creates a {@link StandardPlacementRules} instance for a game whose systems exist.
      *
      * @param game the game
-     * @throws IllegalStateException if the game has no movement system or no spatial index
+     * @throws IllegalStateException if the game has no movement system, spatial index or visibility system, or its movement system keeps its own motion model
      */
     public StandardPlacementRules(@NotNull Game game) {
         this.terrain = game.findTerrain();

@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * the node answers {@link ObservedAddressStatus#TOKEN_REQUIRED} with an address token, and the repeated registration with that token
  * registers the sender at its observed address.
  * <p>
- * The connection number tells the node which connection of the player's key registers: a client session keeps one number for all its
+ * The connection number tells the node which connection of the player's key registers: a Beacon.Link session keeps one number for all its
  * registrations. A registration of the same connection from a new address moves it; another connection of the key is registered beside it,
  * up to the node's limit per key ({@link ObservedAddressStatus#TOO_MANY_CONNECTIONS} beyond it). The connection start is the epoch millisecond
  * at which the client made the connection number.

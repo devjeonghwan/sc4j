@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Runs the launcher command {@code tool [<mod id> [<tool id> [<arguments>...]]]}: the command line tools that installed mods declare in their
- * manifests ({@code tools}).
+ * Runs the launcher command {@code tool [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in their manifests
+ * ({@code tools}).
  * <p>
  * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
  * id it runs the tool inside the mod's run in a runtime process of its own ({@link ToolCommandLine}) that shares the standard input, output
@@ -70,8 +70,8 @@ final class ToolCommand {
     }
 
     /**
-     * Lists or runs mod tools. The status is {@code 1} if the mods cannot be listed, the mod has an error or the tool cannot be started, and
-     * {@code 2} for an unknown mod or tool.
+     * Lists or runs mod tools. The status is {@code 1} if the mods cannot be listed, the mod has an error, or the tool cannot be started or is
+     * interrupted, and {@code 2} for an unknown mod or tool.
      *
      * @param install   the install
      * @param arguments the arguments after {@value #COMMAND}

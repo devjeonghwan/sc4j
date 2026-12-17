@@ -93,7 +93,7 @@ final class AccountMenuTest {
         }
 
         /**
-         * Called when the user copies text, the own friend code.
+         * Called when the user copies the account's friend code.
          *
          * @param text the text for the clipboard
          */
@@ -288,7 +288,7 @@ final class AccountMenuTest {
 
             Assertions.assertEquals(List.of(OWN_CODE.getText()), actions.copied);
 
-            // Add friend: a text that is no code, the own code and a known friend are refused; a new code is added.
+            // Add friend: a text that is no code, the account's own code and a known friend are refused; a new code is added.
             addFriend(shell, texts, "Kerrigan#a1b2c3");
 
             Assertions.assertTrue(showsText(friends, texts.get("session.friends.invalid")));
@@ -453,7 +453,7 @@ final class AccountMenuTest {
                 kerriganSession.addFriend(raynorCode);
                 zeratulSession.addFriend(raynorCode);
 
-                // Raynor adds Kerrigan and Zeratul in the Friends panel by their friend codes; Kerrigan shows in the launcher.
+                // The shown account adds the other two accounts in the Friends panel by their friend codes; the first friend shows in the launcher.
                 LauncherFxScenario.run(() -> {
                     openEntry(shell, texts.get("session.menu.friends"));
                     addFriend(shell, texts, kerriganCode.getGroupedText());
@@ -468,7 +468,7 @@ final class AccountMenuTest {
                            showsText(getDialog(shell), texts.get("session.friend.in_launcher"));
                 }, "Raynor's panel shows Kerrigan in the launcher");
 
-                // Kerrigan goes away with a text.
+                // The first friend goes away with a text.
                 kerriganSession.setStatus(SelfStatus.AWAY, AWAY_TEXT);
                 LauncherFxScenario.await(() -> {
                     lay(shell);

@@ -25,8 +25,8 @@ import java.util.List;
 
 /**
  * Tests the death sound of a demo game's worker under a rollback, played through the engine's sound effect listener on the engine's sound
- * channels: when the resimulation drops the death, its sound stops while at least the minimum of it is left and a shorter rest finishes; the
- * resimulation plays no death and keeps the worker.
+ * channels: when the rollback runs the ticks again without the death, its sound stops while at least the minimum of it is left and a shorter
+ * rest finishes; the ticks that run again play no death and keep the worker.
  */
 final class DemoSoundEffectTest {
     private static final long SEED = 20261206L;

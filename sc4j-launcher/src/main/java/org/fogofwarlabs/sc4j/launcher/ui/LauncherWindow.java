@@ -151,7 +151,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when a game started or ended ({@link RunControl#isRunning}).
+         * Called when a run started or ended ({@link RunControl#isRunning}).
          */
         @Override
         public void onRunningChanged() {

@@ -48,8 +48,8 @@ import org.jetbrains.annotations.Nullable;
  * map's topology around it ({@link GridTopology#getRingColumn}), scaled to the unit's size, up to the search distance; without a map it uses a
  * square lattice of the unit's size.
  * <p>
- * The phase separates overlapping units of one movement layer with collision. A unit is pushable when it is placed, can move, is not immovable
- * and is no structure ({@link UnitLayerRules}). For every pushable unit in slot order, the blocking units that overlap it (at most
+ * The phase separates overlapping units of one movement layer with collision. A unit is pushable when it is placed, can move, is not immovable,
+ * has collision and is no structure ({@link UnitLayerRules}). For every pushable unit in pool order, the blocking units that overlap it (at most
  * {@value #MAXIMUM_CONTACTS}) are pushed apart along the axis of the smaller overlap by at most the push distance; idle pairs within
  * {@value #IDLE_OVERLAP_TOLERANCE} world units stay, an idle unit gives way to a moving one, and a moving unit that runs head-on into an obstacle
  * steers around it. A push never carries a unit farther than its top speed from its position at the previous phase end, onto a walk cell its
@@ -57,7 +57,7 @@ import org.jetbrains.annotations.Nullable;
  * through {@link MovementSystem#place}; a pushed idle unit stops ({@link MovementSystem#stop}).
  * <p>
  * Determinism contract: the operations and the phase draw no random value and allocate nothing; candidates are visited in spatial index order,
- * pushed units in slot order. The remembered slides and previous positions are unit columns, part of the unit pool's hash and snapshot.
+ * pushed units in pool order. The remembered slides and previous positions are unit columns, part of the unit pool's hash and snapshot.
  */
 public final class StandardCollisionSystem implements CollisionSystem, TickPhase {
     /**
@@ -369,8 +369,8 @@ public final class StandardCollisionSystem implements CollisionSystem, TickPhase
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Pushes overlapping units apart, every pushable unit in slot order, then keeps every unit's position as the bound of its pushes in the next
-     * tick. A unit farther from its kept position than its top speed allows takes its current position as the bound.
+     * Sets the kept position of a unit farther from it than its top speed allows to the unit's current position. Then pushes overlapping units
+     * apart, every pushable unit in pool order, and keeps every unit's position as the bound of its pushes in the next tick.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached

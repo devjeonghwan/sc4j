@@ -27,7 +27,8 @@ public final class PlayerTable<T extends ContentType> extends PropertyTable<T> {
     private final int playerCount;
 
     /**
-     * Creates a {@link PlayerTable} instance with the initial values of the class description.
+     * Creates a {@link PlayerTable} instance; every player starts at the property default, or at the definition value of the type for a
+     * per-player property registered with initial values.
      *
      * @param content     the content definition
      * @param kind        the kind

@@ -34,7 +34,7 @@ public final class ScriptInspector {
     public static final @NotNull String HOST = "127.0.0.1";
 
     /**
-     * The time a request waits for the host or a pause before it is answered with an error, while the host runs no requests.
+     * The time in nanoseconds a request waits for the host or a pause before it is answered with an error: five seconds.
      */
     static final long TASK_TIMEOUT_NANOSECONDS = 5_000_000_000L;
     /**

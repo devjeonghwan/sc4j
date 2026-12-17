@@ -20,14 +20,14 @@ import org.jetbrains.annotations.Nullable;
  * researched or raises the upgrade level for the producer's owner.
  * <p>
  * {@link #checkResearch} and {@link #checkUpgrade} hold the start rules that {@link #startResearch(Unit, TechType)} and
- * {@link #startUpgrade(Unit, UpgradeType)} apply. A game without research system gets {@link NoResearch}.
+ * {@link #startUpgrade(Unit, UpgradeType)} apply. A game without a research system gets {@link NoResearch}.
  * <p>
  * Determinism contract: a start checks the research, then spends its cost, and changes nothing when the check fails;
  * {@link #cancelResearch(Unit)} refunds the implementation's documented share; an operation with a preview request changes nothing; the
  * operations draw no random value and allocate nothing. The queries and checks change nothing.
  * <p>
- * The standard implementation is also a {@link TickPhase} that the mod lists by the system's key. A game that runs this step inside the
- * sequence of another system implements the interface alone and calls its implementation from there.
+ * The engine default ({@link StandardResearchSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs this
+ * step inside the sequence of another system implements the interface alone and calls its implementation from there.
  */
 public interface ResearchSystem extends GameSystem {
     /**

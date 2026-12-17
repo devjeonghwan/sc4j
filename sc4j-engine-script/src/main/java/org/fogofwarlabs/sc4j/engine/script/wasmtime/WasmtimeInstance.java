@@ -141,6 +141,7 @@ public final class WasmtimeInstance implements AutoCloseable {
      * Sets the fuel of the store; a call traps with {@link WasmtimeException#OUT_OF_FUEL_TRAP_CODE} when it runs out.
      *
      * @param fuel the fuel, not negative
+     * @throws IllegalArgumentException if the fuel is negative
      */
     public void setFuel(long fuel) {
         if (fuel < 0) {

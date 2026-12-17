@@ -16,7 +16,8 @@ import java.util.random.RandomGenerator;
  * <p>
  * A peer's ID is the SHA-256 hash of a domain text, the peer's key and its proof nonce. The proof nonce is valid when the SHA-256 hash of
  * another domain text, the key and the nonce starts with a number of zero bits (the difficulty, {@value #DEFAULT_PROOF_DIFFICULTY} on the
- * network): finding one costs about two to the power of the difficulty hashes, once per peer key. A receiver checks the proof of every peer it learns ({@link #isProofValid}) before it uses the peer's ID.
+ * network): finding one costs about two to the power of the difficulty hashes, once per peer key. A receiver checks the proof of every peer it
+ * learns ({@link #isProofValid}) before it uses the peer's ID.
  * <p>
  * A lookup target is any ID ({@link #createRandom}, or read from a request).
  */

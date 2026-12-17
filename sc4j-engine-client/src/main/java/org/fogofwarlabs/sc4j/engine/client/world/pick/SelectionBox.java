@@ -194,7 +194,7 @@ public final class SelectionBox implements SelectionDrag {
      * unit's kind at once.
      *
      * @param event the event
-     * @return {@code true} if the event pressed the selection, {@code false} otherwise
+     * @return {@code true} if the event is a left press in the world view, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
         if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT ||

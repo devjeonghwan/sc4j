@@ -25,8 +25,8 @@ public enum StateScope {
      */
     MACHINE,
     /**
-     * The part is this machine's own, such as effects only this machine shows: both state hashes and the snapshot leave it out, and a restore
-     * leaves it as it is. The system that owns it carries it in the local section of the snapshot
+     * The part is this machine's own, such as effects only this machine shows: both state hashes and the shared values of the snapshot leave it
+     * out, and a restore of the shared values leaves it as it is. The system that owns it carries it in the local section of the snapshot
      * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor}) or rebuilds it after a restore
      * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}). A system's state hash part has no local scope.
      */

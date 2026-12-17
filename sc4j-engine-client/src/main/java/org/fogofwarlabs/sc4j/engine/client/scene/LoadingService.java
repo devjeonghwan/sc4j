@@ -7,7 +7,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * Runs {@link LoadingTask}s one after another on the render thread in time slices. The client loop calls {@link #advance(long)} once per frame
+ * Runs {@link LoadingTask}s one after another on the render thread in time slices. The client's main loop calls {@link #advance(long)} once per frame
  * while {@link #isLoading()} and draws the loading screen from {@link #getTitle()} and {@link #getProgress()}.
  */
 public final class LoadingService {
@@ -49,7 +49,7 @@ public final class LoadingService {
 
 
     /**
-     * Starts a task, canceling the running and queued ones.
+     * Starts a task, cancelling the running and queued ones.
      *
      * @param task the task
      */

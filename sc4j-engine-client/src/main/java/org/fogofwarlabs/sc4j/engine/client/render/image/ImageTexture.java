@@ -41,7 +41,8 @@ final class ImageTexture implements Texture {
     private static final long TINT_MASK = 0xFFFFFFFFL;
 
     /**
-     * Holds the masked copies of a texture made with one mask, per team colour and tint, and the mask's texels they were made from.
+     * Holds the masked copies of a texture made with one mask, per team colour and tint, and the revision of the mask's texels they were made
+     * from.
      */
     private static final class MaskedImages {
         private final @NotNull Map<@NotNull Long, @NotNull BufferedImage> images;
@@ -216,7 +217,7 @@ final class ImageTexture implements Texture {
     }
 
     /**
-     * Returns the picture drawn into as a color target; the caller calls {@link #invalidate()} after drawing.
+     * Returns the picture drawn into as a colour target; the caller calls {@link #invalidate()} after drawing.
      *
      * @return the picture
      */
@@ -414,7 +415,7 @@ final class ImageTexture implements Texture {
 
 
     /**
-     * Disposes resources: drops the tinted copies; a Java2D picture needs no release. Closing again does nothing.
+     * Disposes resources: drops the tinted, masked and coverage copies; a Java2D picture needs no release. Closing again does nothing.
      */
     @Override
     public void close() {

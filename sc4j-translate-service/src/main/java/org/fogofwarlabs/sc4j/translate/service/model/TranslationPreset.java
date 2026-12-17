@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Describes a downloadable set of models: its id, name, license, files and languages, and creates its models from the folder its files are
+ * Describes a downloadable set of models: its id, name, licence, files and languages, and creates its models from the folder its files are
  * installed in.
  */
 public interface TranslationPreset {
@@ -24,12 +24,12 @@ public interface TranslationPreset {
     @NotNull String getDisplayName();
 
     /**
-     * @return the name of the license of the model files, shown before the download
+     * @return the name of the licence of the model files, shown before the download
      */
     @NotNull String getLicenseName();
 
     /**
-     * @return the address of the license text
+     * @return the address of the licence text
      */
     @NotNull URI getLicenseAddress();
 

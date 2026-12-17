@@ -49,11 +49,10 @@ public interface TerrainStorage {
     void write(int cell, int value);
 
     /**
-     * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
-     * <p>
-     * The default returns {@code false}.
+     * Checks whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
      *
      * @return {@code true} if the terrain leaves the layer out of its state hash and snapshot, {@code false} otherwise
+     * @implSpec Returns {@code false}.
      */
     default boolean isGameState() {
         return false;

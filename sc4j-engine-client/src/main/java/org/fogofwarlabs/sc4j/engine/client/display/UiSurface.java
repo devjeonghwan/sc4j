@@ -158,7 +158,7 @@ public final class UiSurface {
 
     /**
      * Fits the surface to a logical area of at least the given size. Returns this surface if its logical area is large enough on both axes,
-     * otherwise a surface of the same framebuffer at a display scale lowered until the smaller axis fits.
+     * otherwise a surface of the same framebuffer whose user scale is lowered so that the given size fits on both axes.
      *
      * @param width  the logical width needed
      * @param height the logical height needed

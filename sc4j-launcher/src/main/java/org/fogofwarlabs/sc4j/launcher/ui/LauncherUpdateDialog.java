@@ -32,8 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Skip this version, Later and Update.
  * <p>
  * Update downloads the user package with its size and progress, checks it and unpacks it; Cancel stops the work and returns to the offer.
- * Restart starts the updater and closes the launcher; the updater starts the launcher again once the programs are replaced. Restart waits
- * while a game runs. A failed download shows its reason with Retry.
+ * Restart starts the updater and closes the launcher; the updater starts the launcher again once the programs are replaced. While a game
+ * runs, Restart only shows a message. A failed download or unpack shows its reason with Later and Retry.
  */
 public final class LauncherUpdateDialog {
     private final @NotNull LauncherShell shell;

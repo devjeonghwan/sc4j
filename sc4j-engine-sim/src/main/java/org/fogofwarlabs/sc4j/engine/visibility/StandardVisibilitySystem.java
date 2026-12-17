@@ -45,7 +45,7 @@ import java.util.Arrays;
  *}
  * <p>
  * A unit sees the sight range of its type, in world units, after the owner's {@link Stat#SIGHT_RANGE} modifiers. Each tick the phase hides every
- * cell, then reveals the sight of every owned unit, in slot order, to the vision recipients of its owner
+ * cell, then reveals the sight of every owned unit, in pool order, to the vision recipients of its owner
  * ({@link PlayerRelations#getVisionRecipients}). A sight spreads from the unit's cell ring by ring ({@link GridTopology#getRingColumn}): a cell is
  * revealed if its centre lies within the sight range, it lies no higher than the walk cell the unit stands on, and a neighbour of it on an
  * inner ring was revealed by the same sight. The elevation of a cell is the highest elevation of the walk cells whose centres lie in it; terrain
@@ -55,7 +55,7 @@ import java.util.Arrays;
  * recipients of the owner of every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR}) whose sight range reaches the
  * unit's position by Euclidean distance. The relations are read when used.
  * <p>
- * Determinism contract: the phase visits the units in slot order and the cells of a sight in the topology's ring order; the queries read the
+ * Determinism contract: the phase visits the units in pool order and the cells of a sight in the topology's ring order; the queries read the
  * state of the last update. Nothing draws a random value or allocates. The visible, explored and detection bits, one bit per player in the
  * words of a {@link PlayerSet}, are part of the state hash and the snapshot; the detection words follow the capacity of the unit pool
  * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}). The cloaked flags are a unit column.
@@ -280,7 +280,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Checks whether a player detects a cloaked or burrowed unit.
+     * Checks whether a player detects a unit that may be hidden from it, such as a cloaked unit.
      * <p>
      * Detects a cloaked unit for its owner, the players its owner shares its vision with and the players the detectors of the last phase reached.
      *
@@ -403,7 +403,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Hides every cell, reveals the sight of every unit in slot order, then detects every cloaked unit in slot order.
+     * Hides every cell, reveals the sight of every unit in pool order, then detects every cloaked unit in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -432,7 +432,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Mixes this part of the simulation state into the hash, as the pass of a scope holds it.
      * <p>
-     * Mixes the visible words of every cell, the explored words of every cell, then the detection words of every unit slot.
+     * Mixes the visible words of every cell, the explored words of every cell, then the detection words of every pool slot of the unit pool.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -472,7 +472,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the visible and explored words of the cells and the detection words of the unit slots.
+     * Writes the visible and explored words of the cells and the detection words of the pool slots of the unit pool.
      *
      * @param writer the writer of the snapshot
      */
@@ -544,7 +544,7 @@ public final class StandardVisibilitySystem implements VisibilitySystem, StateHa
     }
 
     /**
-     * Resizes the detection words to the unit pool's capacity; added slots are detected by nobody.
+     * Resizes the detection words to the unit pool's capacity; the units of added pool slots are detected by nobody.
      */
     private void resizeDetections(@NotNull EntityPool<?> pool, int previousCapacity) {
         this.detections = Arrays.copyOf(this.detections, Math.multiplyExact(pool.getCapacity() + 1, this.wordCount));

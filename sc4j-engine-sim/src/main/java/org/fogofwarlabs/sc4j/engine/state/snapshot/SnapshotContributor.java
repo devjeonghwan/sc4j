@@ -9,7 +9,8 @@ import java.io.IOException;
  * Represents a part of the simulation state that a state snapshot ({@link StateSnapshot}) holds. It writes every value the later ticks depend on
  * and reads them back into the same part of a game created from the same definition and setup.
  * <p>
- * Every {@link StateHashContributor} is a snapshot contributor too. A part without state between ticks writes nothing.
+ * A {@link StateHashContributor} that is no snapshot contributor keeps its game from taking snapshots ({@link #isSnapshotReady}). A part
+ * without state between ticks writes nothing.
  * <p>
  * Determinism contract: a contributor writes the same values in the same order for the same state, iterates arrays and lists by index, and
  * reads back exactly what it wrote. After {@link #readSnapshot} the part behaves in every later tick as the written part did. Object references

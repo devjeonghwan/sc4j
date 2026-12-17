@@ -27,10 +27,9 @@ import java.util.List;
  * that holds the most connections of the account refuses the session, which tries again after the retry time. A node that holds a sign-out
  * of the account that ends this connection refuses it for good: the session is signed out ({@link BeaconLinkClient#signOut}).
  * <p>
- * A node of the install's list hands the client the nodes it reports; a node the client learned earlier does not. Every node is asked once
- * after its first registration; a node of the install's list is asked again while the client knows few nodes
- * ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms after its last answer, the interval doubling every time, at most
- * {@value #MAXIMUM_NODE_LISTS} times in a session.
+ * A seed of the run hands the client the nodes it reports; a learned node does not. Every node is asked once after its first registration;
+ * a seed is asked again while the client knows few learned peers ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms
+ * after its last answer, the interval doubling every time, at most {@value #MAXIMUM_NODE_LISTS} times in a session.
  */
 final class NodeSession implements LinkNode, RequestOwner {
     private static final @NotNull Logger LOGGER = Logger.of(NodeSession.class);
@@ -73,7 +72,7 @@ final class NodeSession implements LinkNode, RequestOwner {
      * @param client     the client
      * @param configured the node as listed, or as learned with its key
      * @param address    the node's resolved address, or {@code null} if its host cannot be resolved
-     * @param learned    whether the node was learned from a node list instead of listed by the install
+     * @param learned    whether the node is a learned peer or a room host's home node instead of a seed of the run
      * @param nowMillis  the protocol clock time
      */
     NodeSession(@NotNull BeaconLinkClient client, @NotNull ConfiguredNode configured, @Nullable InetSocketAddress address, boolean learned,
@@ -163,7 +162,7 @@ final class NodeSession implements LinkNode, RequestOwner {
     }
 
     /**
-     * @return {@code true} if the node was learned from a node list, {@code false} otherwise (the install lists it)
+     * @return {@code true} if the node is a learned peer or a room host's home node, {@code false} if it is a seed of the run
      */
     boolean isLearned() {
         return this.learned;
@@ -292,7 +291,7 @@ final class NodeSession implements LinkNode, RequestOwner {
     }
 
     /**
-     * Records that the node no longer holds the registration (it answered {@code NOT_REGISTERED}): the session registers again at once.
+     * Records that the node lost the registration (it answered {@code NOT_REGISTERED}): the session registers again at once.
      *
      * @param nowMillis the protocol clock time
      */

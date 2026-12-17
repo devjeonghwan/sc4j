@@ -28,7 +28,7 @@ import java.util.Locale;
  * The install folder comes from {@code --install} or from the launcher's own location ({@code <install>/launcher/lib}, or the development
  * install for a run from the source tree). Without {@code --list} and {@code tool} the launcher window opens. {@code --list} prints the mod
  * list with each mod's status and reasons and exits without opening a window (status {@code 0} if no mod has an error, {@code 1} otherwise).
- * {@code tool} lists or runs the command line tools of the installed mods ({@link ToolCommand}) and exits with the tool's status; every
+ * {@code tool} lists or runs the mod tools of the installed mods ({@link ToolCommand}) and exits with the tool's status; every
  * argument after it belongs to the command.
  */
 public final class LauncherMain {
@@ -110,8 +110,8 @@ public final class LauncherMain {
 
     /**
      * Prints the mod list of an install: one line per jar with its status, id and file, followed by the reasons of a warning or an error. An
-     * empty directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}), and the settings are checked
-     * for the launcher's display language ({@link #findDisplayLocale}).
+     * empty directory setting that declares {@code detect} is detected and saved first ({@link ModCatalog#scan}), and a locale choice setting
+     * takes its default from the launcher's display language ({@link #findDisplayLocale}).
      *
      * @param install the install
      * @param output  the stream that receives the lines

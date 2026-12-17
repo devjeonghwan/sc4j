@@ -48,7 +48,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A producer that leaves the game ({@link UnitLifecycleListener}) loses its research and its spent cost.
  * <p>
- * Determinism contract: the phase visits the producers that are not under construction in unit slot order; the system draws no random value and
+ * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
 public final class StandardResearchSystem implements ResearchSystem, UnitLifecycleListener, TickPhase {
@@ -453,7 +453,7 @@ public final class StandardResearchSystem implements ResearchSystem, UnitLifecyc
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Advances the research of every unit that is not under construction, in unit slot order.
+     * Advances the research of every unit that is not under construction, in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached

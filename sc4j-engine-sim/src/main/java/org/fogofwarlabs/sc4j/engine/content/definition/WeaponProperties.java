@@ -20,7 +20,7 @@ public final class WeaponProperties {
      */
     public static final @NotNull IntProperty DAMAGE = new IntProperty("damage");
     /**
-     * The number of times one hit applies the damage; {@code 1} by default.
+     * The factor one hit multiplies the damage by; {@code 1} by default.
      */
     public static final @NotNull IntProperty DAMAGE_FACTOR = new IntProperty("damageFactor", 1);
     /**

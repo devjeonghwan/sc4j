@@ -11,8 +11,9 @@ import java.util.regex.Pattern;
 
 /**
  * Names one layer of a terrain with the grid its cells lie on and the largest value a cell holds. A game declares its own keys as constants and
- * registers them in its definition ({@code GameDefinition.Builder.addTerrainLayer}). Every terrain has the engine layers {@link #BUILDABILITY},
- * {@link #ELEVATION}, {@link #TILE} and one passability layer per movement layer ({@link #ofPassability}). Keys compare by identity.
+ * registers them in its definition ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#addTerrainLayer}). Every terrain has the
+ * engine layers {@link #BUILDABILITY}, {@link #ELEVATION}, {@link #TILE} and one passability layer per movement layer ({@link #ofPassability}).
+ * Keys compare by identity.
  */
 public final class TerrainLayerKey {
     /**

@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the demo's network screen on its tab of games on this computer: network games of two people on this computer, every socket on the
+ * Shows the demo's network screen on its tab of games on this computer: network games of two players on this computer, every socket on the
  * loopback address. Host opens a room with the first map, Join joins the room selected in the list of rooms or at the typed address, Refresh
  * searches the rooms again (the list shows the rooms of the last complete search, and a new search starts when one completes), the
  * Beacon.Link tab shows the games of the Beacon.Link nodes ({@link BeaconLinkScene}), and Back returns to the main menu. A room shows on

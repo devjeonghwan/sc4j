@@ -89,7 +89,7 @@ public final class DirectorySetting extends SettingDefinition<Path> {
     }
 
     /**
-     * @return the relative paths, with {@code /} separators, of which one must exist in the directory ({@code check.containsAny}), or none
+     * @return the relative paths, with {@code /} separators, of which one must exist in the directory ({@code check.containsAny}); empty for no check
      */
     public @NotNull List<@NotNull String> getAnyContainedPaths() {
         return this.anyContainedPaths;

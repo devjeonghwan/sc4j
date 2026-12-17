@@ -10,8 +10,8 @@ import java.util.List;
 
 /**
  * Keeps the client's writes to the local state of one game between ticks ({@link LocalAction}) and applies them again after a restore undid
- * them. Every write to such local state goes through {@link #run}. Inside a run of a tick and during a replay, an action is applied only;
- * between ticks it is applied and kept with the tick that runs next.
+ * them. Every write to such local state goes through {@link #run}. Inside a run of a tick, a replay of pending actions or another action, an
+ * action is applied only. Between ticks, it is applied and kept with the tick that runs next.
  * <p>
  * The position, the number of actions applied so far, is written to the local section of the game's state snapshots. After a restore, the kept
  * actions from the restored position on are pending and replayed in order before the run of their tick. A drop of the course
@@ -70,14 +70,14 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * @return the kept actions, applied and pending
+     * @return the number of kept actions, applied and pending
      */
     public int getActionCount() {
         return this.entries.size();
     }
 
     /**
-     * @return the kept actions from the position on, not applied yet
+     * @return the number of kept actions from the position on, not applied yet
      */
     public int getPendingCount() {
         return this.entries.size() - this.toEntryIndex(this.position);
@@ -100,7 +100,7 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     /**
      * Sets whether a run of a tick or a setup tick is going on, in which every action is applied only.
      *
-     * @param running whether a run is going on
+     * @param running {@code true} inside a run of a tick or a setup tick, {@code false} between ticks
      */
     @ApiStatus.Internal
     public void setRunning(boolean running) {
@@ -196,9 +196,9 @@ public final class LocalActionJournal implements LocalSnapshotContributor {
     }
 
     /**
-     * Drops the applied actions of the ticks below a count.
+     * Drops the applied actions of the confirmed ticks, the ticks below a count.
      *
-     * @param ticks the ticks confirmed so far
+     * @param ticks the number of ticks confirmed so far
      */
     @ApiStatus.Internal
     public void confirm(int ticks) {

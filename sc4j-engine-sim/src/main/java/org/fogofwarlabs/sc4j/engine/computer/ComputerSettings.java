@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the settings of {@link StandardComputerController} and its default strategies: the orders it gives, the numbers its decisions follow
- * and whether it sees the whole map.
+ * and whether it knows every unit of the map.
  */
 public final class ComputerSettings {
     /**
@@ -36,7 +36,7 @@ public final class ComputerSettings {
     public static final int DEFAULT_MAXIMUM_WAVE_SIZE = 16;
 
     /**
-     * The building search radius in tiles when the mod sets none.
+     * The building search radius in map cells when the mod sets none.
      */
     public static final int DEFAULT_BUILD_RADIUS = 12;
     /**
@@ -174,7 +174,7 @@ public final class ComputerSettings {
         }
 
         /**
-         * Sets the largest distance in tiles from the town hall at which buildings are placed.
+         * Sets the largest distance in map cells from the town hall at which buildings are placed.
          *
          * @param buildRadius the radius, at least {@code 1}
          * @return this instance for chaining
@@ -345,7 +345,7 @@ public final class ComputerSettings {
     }
 
     /**
-     * @return the largest distance in tiles from the town hall at which buildings are placed
+     * @return the largest distance in map cells from the town hall at which buildings are placed
      */
     public int getBuildRadius() {
         return this.buildRadius;

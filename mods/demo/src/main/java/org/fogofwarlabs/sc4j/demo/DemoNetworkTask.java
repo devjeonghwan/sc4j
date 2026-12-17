@@ -51,14 +51,15 @@ import java.util.concurrent.locks.LockSupport;
  * {@link org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask}); this task is the demo's own scenario of two runtimes:
  * <ul>
  *     <li>with {@value #HOST_ARGUMENT} or the runtime's {@code --join}, it plays a network game of two machines on the loopback address: the
- *     host opens a room on any free port and writes its lobby port to the given file, the joiner joins the room at the address
- *     {@code --join} names; each machine's slot is a computer player every machine runs, and the person at each machine sends its first worker
- *     to scout the other start location at tick {@value #NETWORK_ORDER_TICK}, a command that travels with the turns and runs on both
- *     machines at the same tick. Each machine writes the replay in the run's first replay format to {@value #NETWORK_REPLAY_BASE_NAME} with the
- *     format's file name extension in the mod's replay folder ({@link ModRun#writeReplay}, {@link ModFiles#getReplaysDirectory()});</li>
+ *     host opens a room on any free port and writes its lobby port to the given file, the guest joins the room at the address
+ *     {@code --join} names; each machine's player slot is a computer player that every machine runs, and the local player of each machine
+ *     sends its first worker to scout the other start location at tick {@value #NETWORK_ORDER_TICK}, a command that travels with the turns
+ *     and runs on both machines at the same tick. Each machine writes the replay in the run's first replay format to
+ *     {@value #NETWORK_REPLAY_BASE_NAME} with the format's file name extension in the mod's replay folder ({@link ModRun#writeReplay},
+ *     {@link ModFiles#getReplaysDirectory()});</li>
  *     <li>with {@value #BEACON_LINK_HOST_ARGUMENT} or {@value #BEACON_LINK_JOIN_ARGUMENT}, it plays the same network game over Beacon.Link:
  *     both machines open a Beacon.Link session with the nodes of the runtime's command line ({@code --seed host:port}; a node on the loopback
- *     address keeps every socket on it), the host publishes a room, the joiner searches the rooms of the demo until it finds one and joins it;
+ *     address keeps every socket on it), the host publishes a room, the guest searches the rooms of the demo until it finds one and joins it;
  *     the lobby and the game go over the overlay's channels.</li>
  * </ul>
  * <p>
@@ -67,7 +68,7 @@ import java.util.concurrent.locks.LockSupport;
  * as one hexadecimal number per line, and {@value #OUTCOME_ARGUMENT} {@code <file>}, which writes the ticks and every player's outcome
  * ({@link TaskOutputUtils}). {@value #ROLLBACK_ARGUMENT} makes a host start a tick-stamped game that allows rollback
  * ({@link SessionRules#TICK_STAMPED_DEFAULTS}), which every machine plays for {@value #ROLLBACK_TICK_COUNT} ticks (the per-tick hashes are
- * those of the confirmed ticks). {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of it as latency, and
+ * those of the confirmed ticks). {@value #JITTER_ARGUMENT} {@code <milliseconds>} adds that much jitter, half of that as latency, and
  * {@value #JITTER_LOSS_PERCENT}% loss to the game link of a network game on the loopback address.
  */
 public final class DemoNetworkTask implements HeadlessTask {
@@ -134,11 +135,11 @@ public final class DemoNetworkTask implements HeadlessTask {
      */
     public static final int TICK_LIMIT = 100000;
     /**
-     * The tick at which the person at each machine of a network game sends a worker to scout.
+     * The tick at which the local player of each machine of a network game sends a worker to scout.
      */
     public static final int NETWORK_ORDER_TICK = 240;
     /**
-     * The time a network game waits for its room, its turns or its departure before it fails.
+     * The time in milliseconds a network game waits for its room, its turns or its departure before it fails.
      */
     public static final long NETWORK_TIMEOUT_MILLIS = 60000L;
 
@@ -421,7 +422,7 @@ public final class DemoNetworkTask implements HeadlessTask {
     }
 
     /**
-     * Polls the room until it started: every member says it is ready once it has the map (a joiner once the room is full), and the host starts
+     * Polls the room until it started: every member says it is ready once it has the map (a guest once the room is full), and the host starts
      * the game once the room is full and ready, tick-stamped with {@value #ROLLBACK_ARGUMENT}.
      */
     private <A> @NotNull NetworkGameStart<A> waitForStart(@NotNull DemoLobby<A> room, long seed, boolean rollback, long deadline) throws ModException, IOException {
@@ -472,7 +473,7 @@ public final class DemoNetworkTask implements HeadlessTask {
     /**
      * Plays a network game once every machine is ready ({@link DemoLobby#runTick()}): a turn-based game until it is decided or reaches
      * {@value #TICK_LIMIT} ticks, a tick-stamped game for {@value #ROLLBACK_TICK_COUNT} ticks, then waits until every tick that ran is final.
-     * The hashes are those after each tick's latest run, its final run once the session settled. The person's order goes out once the game
+     * The hashes are those after each tick's latest run, its final run once the session settled. The local player's order goes out once the game
      * reached {@value #NETWORK_ORDER_TICK}.
      */
     private void playNetworkTicks(@NotNull DemoLobby<?> lobby, @NotNull Game game, @NotNull GameSession session,
@@ -515,7 +516,7 @@ public final class DemoNetworkTask implements HeadlessTask {
     }
 
     /**
-     * Submits the person's order to send its first worker to the other start location, a command of the next turn.
+     * Submits the local player's order to send its first worker to the other start location, a command of the next turn.
      */
     private void sendScout(@NotNull Game game, @NotNull GameSession session, @NotNull DemoGames games) {
         Player player = session.getLocalPlayer();

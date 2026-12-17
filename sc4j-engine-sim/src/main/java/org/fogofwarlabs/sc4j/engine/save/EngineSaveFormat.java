@@ -18,9 +18,9 @@ import java.io.EOFException;
 import java.io.IOException;
 
 /**
- * Writes and reads the engine save format, the default saved-game {@link GameFileFormat} of a mod without its own: the identity of the saving
- * mod, the game setup ({@link GameSetupCodec}) and the state snapshot of the game ({@link StateSnapshot}). {@link #createSave} saves a
- * running game, {@link #write} writes the file and {@link #read} reads it back; a saved game of another identity is refused
+ * Writes and reads the engine save format, the default saved-game {@link GameFileFormat} of a mod without its own: the session identity of
+ * the saving mod, the game setup ({@link GameSetupCodec}) and the state snapshot of the game ({@link StateSnapshot}). {@link #createSave}
+ * saves a running game, {@link #write} writes the file and {@link #read} reads it back; a saved game of another session identity is refused
  * ({@link SessionIdentityException}).
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
@@ -55,7 +55,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      */
     private static final int FORMAT_VERSION = 1;
     /**
-     * The frame of engine saved games: magic, format version, identity and checksum.
+     * The frame of engine saved games: magic, format version, session identity and checksum.
      */
     private static final @NotNull IdentityFileFrame FRAME = new IdentityFileFrame(MAGIC, FORMAT_VERSION, FORMAT_DESCRIPTION, FILE_KIND);
 
@@ -65,7 +65,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     /**
      * Creates an {@link EngineSaveFormat} instance.
      *
-     * @param identity   the identity of the running mod, recorded in saved games and required when reading
+     * @param identity   the session identity of the running mod, recorded in saved games and required when reading
      * @param setupCodec the codec of the mod's game setups
      */
     public EngineSaveFormat(@NotNull SessionIdentity identity, @NotNull GameSetupCodec setupCodec) {
@@ -98,7 +98,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
 
 
     /**
-     * Saves a game between two ticks: the running mod's identity, the game's setup and its state snapshot.
+     * Saves a game between two ticks: the running mod's session identity, the game's setup and its state snapshot.
      *
      * @param game the game
      * @return the created {@link EngineSave} instance
@@ -136,7 +136,7 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
     }
 
     /**
-     * Reads a saved game of the engine save format saved by the running mod's identity.
+     * Reads a saved game of the engine save format saved by the running mod's session identity.
      *
      * @param contents the file contents
      * @return the created {@link EngineSave} instance

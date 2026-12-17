@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Queues the commands of the local person: commands submitted between ticks ({@link CommandSink}) are handed to the next tick in submission
+ * Queues the commands submitted on this machine: commands submitted between ticks ({@link CommandSink}) are handed to the next tick in submission
  * order ({@link TickInputs}).
  */
 public final class LocalInputs implements CommandSink, TickInputs {

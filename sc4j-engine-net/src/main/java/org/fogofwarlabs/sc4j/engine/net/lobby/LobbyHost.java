@@ -28,7 +28,7 @@ import java.util.List;
  * Hosts a room on a {@link GameNetwork}: the engine's lobby host.
  * <p>
  * A guest whose first lobby message arrives on the network's lobby port ({@link GameNetwork#LOBBY_PORT}) is checked ({@link JoinCheck}) and
- * refused with its {@link JoinRefusal}, or becomes a member with the next participant number in the first open slot, or observes. The host
+ * refused with its {@link JoinRefusal}, or becomes a member with the next peer number in the first open slot, or observes. The host
  * keeps the room ({@link RoomState}): it applies the changes of the guests and its own ({@link #request}) that its {@link RoomRules} allow, as
  * they resolve them, and announces the room to every member after each change. It offers the room's map to the members that miss it
  * ({@link MapExchange}), relays chat lines, removes a member on request ({@link #kick}) and tells every member the network addresses of the
@@ -228,7 +228,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the room's state at this machine
+     * @return the state of the lobby at this machine
      */
     @Override
     public @NotNull LobbyState getLobbyState() {
@@ -789,7 +789,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Keeps the published description up to date with the room, and withdraws it once the room no longer takes joiners.
+     * Keeps the published description up to date with the room, and withdraws it once the room's game started or the lobby closed.
      */
     private void updatePublication() {
         PublishedRoom room = this.published;

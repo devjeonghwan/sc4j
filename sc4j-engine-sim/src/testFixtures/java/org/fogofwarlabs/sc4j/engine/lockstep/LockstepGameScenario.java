@@ -98,7 +98,7 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * One machine: its game, its session and the person's scout order it submits.
+     * One machine: its game, its session and the human player's scout order it submits.
      */
     public final class Machine {
         private final @NotNull Game game;
@@ -206,7 +206,7 @@ public final class LockstepGameScenario {
         }
 
         /**
-         * Runs the next tick if its turns arrived; the person orders the scout once at this machine's order tick.
+         * Runs the next tick if its turns arrived; the human player orders the scout once at this machine's order tick.
          *
          * @return {@code true} if the tick ran, {@code false} otherwise
          */
@@ -332,10 +332,10 @@ public final class LockstepGameScenario {
     }
 
     /**
-     * Submits the person's patrol order of the scout to a sink, if the game has the scout.
+     * Submits the human player's patrol order of the scout to a sink, if the game has the scout.
      *
      * @param game the game
-     * @param sink the sink of the person's commands
+     * @param sink the sink of the human player's commands
      */
     public void submitScoutOrder(@NotNull Game game, @NotNull CommandSink sink) {
         Player player = game.getPlayer(SCOUT_SLOT);
@@ -368,7 +368,7 @@ public final class LockstepGameScenario {
      * @param peer      the machine's participant
      * @param transport the machine's transport, whose participants all play the scout's player
      * @param seed      the seed of the machine's game
-     * @param orderTick the tick at which the person orders the scout
+     * @param orderTick the tick at which the human player orders the scout
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
@@ -386,7 +386,7 @@ public final class LockstepGameScenario {
      *
      * @param game           the machine's game
      * @param sessionFactory creates the machine's session with the listener of its departures
-     * @param orderTick      the tick at which the person orders the scout
+     * @param orderTick      the tick at which the human player orders the scout
      * @return the created {@link Machine} instance
      */
     public @NotNull Machine createMachine(@NotNull Game game,

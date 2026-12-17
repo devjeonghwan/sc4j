@@ -170,8 +170,8 @@ public final class DemoLobby<A> implements Closeable {
     }
 
     /**
-     * Creates a demo room without members: the first and the second slot open (each its own team and color), the turn-based rules of a turn
-     * rate.
+     * Creates a demo room without members: the first and the second room slot open (each its own team and colour), the turn-based rules of a
+     * turn rate.
      *
      * @param map      the room's map
      * @param capacity the members the room takes: the two players, and observers above them
@@ -187,7 +187,7 @@ public final class DemoLobby<A> implements Closeable {
 
     /**
      * Hosts a room on the loopback address: opens the network at the settings' host port, the lobby and the room directory that answers the
-     * joiners' room queries.
+     * guests' room queries.
      *
      * @param settings the network settings
      * @param identity the host's mod identity
@@ -235,7 +235,7 @@ public final class DemoLobby<A> implements Closeable {
      * @param map      the room's map, one of the demo's maps
      * @param capacity the members the room takes: the two players, and observers above them
      * @param turnRate the room's turn rate, one of {@link DemoNetworkSettings#TURN_RATES}
-     * @param password the password a joiner must give, empty for a public room
+     * @param password the password a guest must give, empty for a public room
      * @param format   the replay format of the game's recording
      * @param clock    the clock of the lobby and the game
      * @param work     the parent of the game session's work scope
@@ -500,9 +500,9 @@ public final class DemoLobby<A> implements Closeable {
     }
 
     /**
-     * Starts the game at the host: the setup of the room's map with the members' slots and factions, under the room's rules.
+     * Starts the game at the host: the setup of the room's map with the members' room slots and factions, under the room's rules.
      *
-     * @param kind the controller kind of the members' slots
+     * @param kind the controller kind of the members' player slots
      * @param seed the seed of the game
      * @return the started game
      * @throws IOException           if a message cannot be written
@@ -521,7 +521,7 @@ public final class DemoLobby<A> implements Closeable {
     }
 
     /**
-     * Closes the room: the lobby (a joiner leaves the room) and the network with its ports, over Beacon.Link the session (which withdraws a
+     * Closes the room: the lobby (a guest leaves the room) and the network with its ports, over Beacon.Link the session (which withdraws a
      * published room). A socket that cannot be closed is logged and ignored; closing a closed room does nothing.
      */
     @Override

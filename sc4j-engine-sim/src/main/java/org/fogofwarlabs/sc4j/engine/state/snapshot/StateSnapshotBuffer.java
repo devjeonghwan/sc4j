@@ -383,7 +383,7 @@ public final class StateSnapshotBuffer {
      * @param game    the game
      * @param checked {@code true} to check the restored state against the captured state hash, {@code false} to compute none
      * @throws IOException           if the values do not fit the game, or a checked restore does not reach the captured state hash
-     * @throws IllegalStateException if the buffer holds no capture, a checked capture has no hash, a part cannot read its state or the rebuild changed the hash
+     * @throws IllegalStateException if the buffer holds no capture, a checked restore finds no captured hash, a part cannot read its state or the rebuild changed the hash
      */
     public void restore(@NotNull SnapshotSubject game, boolean checked) throws IOException {
         this.restoreParts(game, checked, true);
@@ -395,7 +395,7 @@ public final class StateSnapshotBuffer {
      * @param game    the game
      * @param checked {@code true} to check the restored state against the captured state hash, {@code false} to compute none
      * @throws IOException           if the values do not fit the game, or a checked restore does not reach the captured state hash
-     * @throws IllegalStateException if the buffer holds no capture, a checked capture has no hash, a part cannot read its state or the rebuild changed the hash
+     * @throws IllegalStateException if the buffer holds no capture, a checked restore finds no captured hash, a part cannot read its state or the rebuild changed the hash
      */
     public void restoreShared(@NotNull SnapshotSubject game, boolean checked) throws IOException {
         this.restoreParts(game, checked, false);

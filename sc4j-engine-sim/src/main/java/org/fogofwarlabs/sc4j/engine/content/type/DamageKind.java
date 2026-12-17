@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.type;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one kind of weapon damage, such as normal or explosive damage. A weapon type names its damage kind.
+ * Identifies one kind of weapon damage, such as piercing or fire damage. A weapon type names its damage kind.
  */
 public final class DamageKind extends ContentType {
     /**

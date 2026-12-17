@@ -55,7 +55,7 @@ import java.util.List;
  */
 public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
     /**
-     * The gap in world units within which a worker gathers and delivers in the standard ruleset.
+     * The gap in world units within which a worker gathers and delivers in {@link org.fogofwarlabs.sc4j.engine.rules.StandardRuleset}.
      */
     public static final int DEFAULT_REACH = 6;
 
@@ -348,6 +348,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
      * @param worker the worker
      * @param target the container or drop-off
      * @return {@code true} if the gap between their bounds is at most the reach, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
      */
     @Override
     public boolean isInReach(@NotNull Unit worker, @NotNull Unit target) {
@@ -371,7 +372,7 @@ public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips,
     /**
      * Finds the steps of a worker's gathering trip this system carries out.
      * <p>
-     * The standard system carries out every step itself.
+     * This system carries out every step itself.
      *
      * @return this system
      */

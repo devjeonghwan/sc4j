@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Presentation of one player: faction, team, colour and controller ({@link GameView#getPlayerView}). Friend and enemy come from
+ * Holds the presentation of one player: faction, team, colour and controller ({@link GameView#getPlayerView}). Friend and enemy come from
  * {@link GameView#getRelations}, not from the team.
  */
 public final class PlayerView {
@@ -57,7 +57,7 @@ public final class PlayerView {
     }
 
     /**
-     * @return the team of the player's setup slot
+     * @return the team of the player slot
      */
     public int getTeam() {
         return this.team;

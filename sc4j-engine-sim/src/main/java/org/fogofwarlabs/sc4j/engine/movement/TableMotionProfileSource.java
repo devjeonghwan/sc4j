@@ -34,9 +34,9 @@ public final class TableMotionProfileSource implements MotionProfileSource {
     }
 
     /**
-     * @param motion the motion state of the object
-     * @param object the moving object
-     * @return the top speed of the object's motion profile, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
+     * @param motion the motion state of the entity
+     * @param object the moving entity
+     * @return the top speed of the entity's motion profile, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
      */
     @Override
     public int getTopSpeed(@NotNull MotionState motion, @NotNull Entity object) {
@@ -46,9 +46,9 @@ public final class TableMotionProfileSource implements MotionProfileSource {
     }
 
     /**
-     * @param motion the motion state of the object
-     * @param object the moving object
-     * @return the acceleration of the object's motion profile, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
+     * @param motion the motion state of the entity
+     * @param object the moving entity
+     * @return the acceleration of the entity's motion profile, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
      */
     @Override
     public int getAcceleration(@NotNull MotionState motion, @NotNull Entity object) {
@@ -58,8 +58,8 @@ public final class TableMotionProfileSource implements MotionProfileSource {
     }
 
     /**
-     * @param motion the motion state of the object
-     * @param object the moving object
+     * @param motion the motion state of the entity
+     * @param object the moving entity
      * @return the stopping distance from top speed, fixed-point with {@link FixedPointUtils#FRACTION_BITS} fraction bits
      */
     @Override
@@ -70,9 +70,9 @@ public final class TableMotionProfileSource implements MotionProfileSource {
     }
 
     /**
-     * @param motion the motion state of the object
-     * @param object the moving object
-     * @return {@code true} if the turn rate of the object grows by one each tick it turns, {@code false} otherwise
+     * @param motion the motion state of the entity
+     * @param object the moving entity
+     * @return {@code true} if the turn rate of the entity grows by one each tick it turns, {@code false} otherwise
      */
     @Override
     public boolean isAcceleratingTurn(@NotNull MotionState motion, @NotNull Entity object) {

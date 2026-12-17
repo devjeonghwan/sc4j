@@ -15,8 +15,8 @@ public final class DetailSet<T> {
     /**
      * Creates a {@link DetailSet} instance of a resource without details.
      *
-     * @param resource the resource
      * @param <T>      the type of the resource
+     * @param resource the resource
      * @return the created {@link DetailSet} instance
      */
     public static <T> @NotNull DetailSet<T> of(@NotNull T resource) {

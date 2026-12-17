@@ -155,7 +155,8 @@ final class InputHistory {
     }
 
     /**
-     * Returns the slot of a tick that ran or is about to run; the slot of a new tick is cleared if its previous tick is recorded.
+     * Returns the slot of a tick that ran or is about to run. The tick the timeline runs next takes over its ring slot, cleared, once the tick the
+     * slot held is recorded.
      *
      * @param tick        the tick
      * @param runningTick the tick the timeline runs next

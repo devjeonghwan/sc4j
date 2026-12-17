@@ -15,15 +15,17 @@ import java.util.List;
  */
 public final class OrderProperties {
     /**
-     * Whether another order may replace the order while it is a unit's current order; a queued order may always follow it.
+     * Whether another order may replace the order while it is a unit's current order; {@code true} by default. A queued order may always
+     * follow it.
      */
     public static final @NotNull BooleanProperty INTERRUPTIBLE = new BooleanProperty("interruptible", true);
     /**
-     * Whether the order may be queued after a unit's orders.
+     * Whether the order may be queued after a unit's orders; {@code true} by default.
      */
     public static final @NotNull BooleanProperty QUEUEABLE = new BooleanProperty("queueable", true);
     /**
-     * What the order is aimed at ({@link OrderTargetKind}); a data file writes the kind by its name, such as {@code "point"}.
+     * What the order is aimed at ({@link OrderTargetKind}); {@link OrderTargetKind#POINT_OR_UNIT} by default. A data file writes the kind by
+     * its name, such as {@code "point"}.
      */
     public static final @NotNull ConstantProperty<OrderTargetKind> TARGET_KIND = new ConstantProperty<>("targetKind", OrderTargetKind.POINT_OR_UNIT,
                                                                                                         OrderTargetKind::readJson);

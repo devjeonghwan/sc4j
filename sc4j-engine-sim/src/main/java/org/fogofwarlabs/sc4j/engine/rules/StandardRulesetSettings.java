@@ -27,7 +27,7 @@ import java.util.function.Function;
  * pool capacities, the motion model of the units, projectiles and animations, the requirements, the numbers of the engine order behaviors, the
  * computer players, the triggers and the start resources. Every setting has a neutral default ({@link Builder}).
  * <p>
- * The numbers of a single standard system, such as the minimum damage of the combat system, are not settings; they are set by registering the
+ * The numbers of a single engine default system, such as the minimum damage of the combat system, are not settings; they are set by registering the
  * system again under its key ({@link StandardRuleset}).
  */
 public final class StandardRulesetSettings {
@@ -65,14 +65,14 @@ public final class StandardRulesetSettings {
     public static final int DEFAULT_DECISION_INTERVAL = 8;
 
     /**
-     * Builds {@link StandardRulesetSettings} instances. The defaults: the standard commands without commands of the mod; pools of
+     * Builds {@link StandardRulesetSettings} instances. The defaults: the engine command types without command types of the mod; pools of
      * {@value #DEFAULT_UNIT_CAPACITY} units, {@value #DEFAULT_QUEUED_ORDER_CAPACITY} queued orders and {@value #DEFAULT_PROJECTILE_CAPACITY}
      * projectiles; a motion model of {@value #DEFAULT_DIRECTION_COUNT} directions without braking rules; a reach of {@value #DEFAULT_BUILD_REACH}
      * world units for building, with the builder staying by its building; moves ending within {@value #DEFAULT_ARRIVAL_DISTANCE} world units, without
      * group arrival; resource search within {@value #DEFAULT_RESOURCE_SEARCH_RANGE} world units; no declared requirements; the default computer
-     * settings of the gather and attack-move orders, deciding every {@value #DEFAULT_DECISION_INTERVAL} ticks; triggers every tick with the standard
-     * timer count, the map's triggers of the engine map format ({@link StandardMapData#getTriggers()}) and no others, which move the map's
-     * locations ({@link StandardMapData#getLocations()}); no start resources and no further behaviors.
+     * settings of the gather and attack-move orders, deciding every {@value #DEFAULT_DECISION_INTERVAL} ticks; triggers every tick with
+     * {@link StandardTriggerSystem#DEFAULT_TIMER_COUNT} timers, the map's triggers of the engine map format ({@link StandardMapData#getTriggers()})
+     * and no others, which move the map's locations ({@link StandardMapData#getLocations()}); no start resources and no further behaviors.
      */
     public static final class Builder {
         private final @NotNull StandardOrders orders;

@@ -41,11 +41,11 @@ import java.util.function.LongSupplier;
  * allow {@link InputMode#ROLLBACK} and the game can snapshot, it also measures a capture after a few ticks without one
  * ({@link Timeline#setCaptureSampleTicks}), so the policy sees current capture costs while the ticks run confirmed; the samples take at most a small
  * share of the tick time ({@link Timeline#setCaptureSamplePercent}). It restores the game's start state a few times
- * ({@link Timeline#warmUpRestores}), so that the first rollbacks run the code of a restore compiled. A rollback restores without a state hash check
- * unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state hashes are the shared ones
+ * ({@link Timeline#warmUpRestores}), so that the code of a restore is compiled before the first rollback. A rollback restores without a state
+ * hash check unless {@link #setRestoreChecked} asks for one. The exchanged and recorded state hashes are the shared ones
  * ({@link Simulation#computeSharedTickHash()}). The measured costs are read through {@link #findTimelineCosts()}.
  * <p>
- * Determinism contract: the session's inputs are the only inputs of the simulation; the game state must be complete in the game's snapshot,
+ * Determinism contract: the session's inputs are the only inputs of the simulation; the simulation state must be complete in the game's snapshot,
  * and a tick listener writes nothing the snapshot or the state hash covers.
  */
 public final class RollbackSession implements NetworkSession {
@@ -54,7 +54,7 @@ public final class RollbackSession implements NetworkSession {
      */
     private static final int SLOT_MARGIN = 2;
     /**
-     * The local state hashes kept beyond those of the delay and the rollback depth.
+     * The state hashes of this machine kept beyond those of the delay and the rollback depth.
      */
     private static final int HASH_HISTORY_MARGIN = 4;
     /**
@@ -756,7 +756,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Records the local state hash of a final tick at every hash tick in the hash exchange.
+     * Records this machine's state hash of a final tick in the hash exchange if the tick is a hash tick.
      */
     private void recordHashPoint(@NotNull TickInputSlot slot) {
         if (this.hashes.isHashTick(slot.getTick())) {

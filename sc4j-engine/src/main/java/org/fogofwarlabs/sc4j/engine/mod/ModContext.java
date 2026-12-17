@@ -40,7 +40,7 @@ public final class ModContext {
      * @param arguments  the mod's own arguments, copied
      * @param logger     the logger of the mod
      * @param translator the translator of the run
-     * @param work       the work scope of the run, which the host closes after the mod
+     * @param work       the work scope of the run, which the mod host closes after the mod
      */
     @ApiStatus.Internal
     public ModContext(@NotNull ModManifest manifest, @NotNull SettingValues settings, @NotNull ModFiles files,

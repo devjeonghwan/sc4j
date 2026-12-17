@@ -50,7 +50,7 @@ import java.util.function.Function;
  *}
  * <p>
  * An issued order is checked by the validator ({@link StandardOrderValidator} by default); an assigned order is not. A replacing order empties
- * the unit's queue and becomes current. A queued order is appended to the queue from the pool of queued orders, whose size is the pool capacity
+ * the unit's queue and becomes current. A queued order is appended to the queue from the pool of queued orders, whose capacity is the pool capacity
  * {@link #QUEUED_ORDERS}. Of a target the system keeps what the order type's {@link OrderProperties#TARGET_KIND} takes:
  * <ul>
  *     <li>{@link OrderTargetKind#NONE}: nothing; the target point is the unit's position;</li>
@@ -67,8 +67,8 @@ import java.util.function.Function;
  * On the unit lifecycle ({@link UnitLifecycleListener}), a completed unit gets its idle order, a unit that changes owner loses its orders and
  * gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
  * <p>
- * As a phase, the system updates every allocated unit in ascending slot order; a unit freed during the phase before its turn is skipped, a unit
- * allocated during the phase in a later slot is updated.
+ * As a phase, the system updates every allocated unit in ascending pool slot order; a unit freed during the phase before its turn is skipped,
+ * a unit allocated during the phase in a later pool slot is updated.
  * <p>
  * Determinism contract: the operations change only the named unit's order columns and the pool of queued orders, in call order; they draw no
  * random value and allocate nothing. A freed queued order is reused first. The order columns are part of the unit pool's hash and snapshot; the
@@ -99,11 +99,11 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private static final @NotNull ColumnKey<IntColumn> ORDER_OPERAND = ColumnKey.ofInt("order.operand", TypeRegistry.NO_INDEX,
                                                                                        ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column of the slot of the first queued order, {@link QueuedOrder#NONE} for an empty queue.
+     * The unit column of the pool slot of the first queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> FIRST_ORDER = ColumnKey.ofInt("order.first-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column of the slot of the last queued order, {@link QueuedOrder#NONE} for an empty queue.
+     * The unit column of the pool slot of the last queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> LAST_ORDER = ColumnKey.ofInt("order.last-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
 
@@ -659,7 +659,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Updates every allocated unit of the pool in ascending slot order.
+     * Updates every allocated unit of the pool in ascending pool slot order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached

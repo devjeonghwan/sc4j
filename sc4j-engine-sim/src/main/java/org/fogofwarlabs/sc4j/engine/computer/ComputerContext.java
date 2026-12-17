@@ -31,10 +31,10 @@ import java.util.List;
  * command ({@link ActionRequest#of}). An order outside the rules of the commands goes through {@link PlayerActions#assignOrder}. The controller
  * creates one context per computer player and refreshes it before every decision ({@link #refresh}).
  * <p>
- * The faction of the player's setup slot names the worker, the town hall and the capacity provider ({@link FactionProperties}). Every other
- * structure type ({@link UnitTag#STRUCTURE}) of the faction is a production building, and every other unit type of the faction with a weapon
- * mount is a fighting unit. The base is the first completed town hall of the player in pool order. The player knows the units it sees
- * ({@link VisibilitySystem#isUnitVisible}), or every unit if {@link ComputerSettings#isOmniscient()}.
+ * The faction of the player's slot names the worker, the town hall and the capacity provider ({@link FactionProperties}). Every other
+ * structure type ({@link UnitTag#STRUCTURE}) of the faction is a production building, and every unit type of the faction that is no structure
+ * and no worker and has a weapon mount is a fighting unit. The base is the first completed town hall of the player in pool order. The player
+ * knows the units it sees ({@link VisibilitySystem#isUnitVisible}), or every unit if {@link ComputerSettings#isOmniscient()}.
  * <p>
  * The context visits units in pool order, draws no random value and allocates nothing after it is created.
  */
@@ -203,7 +203,7 @@ public final class ComputerContext {
     }
 
     /**
-     * @return the faction of the player's setup slot, or {@code null} for a slot without faction
+     * @return the faction of the player's slot, or {@code null} for a slot without faction
      */
     public @Nullable Faction getFaction() {
         return this.faction;

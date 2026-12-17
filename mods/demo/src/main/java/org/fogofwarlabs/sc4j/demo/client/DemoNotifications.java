@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Tells the person what happens to their units, from the game view after each tick: a unit that appears complete is ready, a building
+ * Tells the local player what happens to its units, from the game view after each tick: a unit that appears complete is ready, a building
  * whose construction completes is done, and a unit that loses hit points is under attack (at most once per {@value #ATTACK_INTERVAL} game
  * ticks), which also pings the minimap where the unit stands. Each notification plays its pack sound and shows a message.
  * <p>
@@ -139,7 +139,7 @@ public final class DemoNotifications implements TickListener {
      *
      * @param demo    the demo's shared services
      * @param screen  the screen that shows the messages
-     * @param player  the person's player
+     * @param player  the local player
      * @param view    the view of the game
      * @param effects the journal the notifications play through
      */
@@ -169,7 +169,7 @@ public final class DemoNotifications implements TickListener {
     /**
      * Called after a tick ran, for the first time or again after a restore.
      * <p>
-     * Compares the person's units with the previous tick and notifies what changed.
+     * Compares the local player's units with the previous tick and notifies what changed.
      *
      * @param game the game in its state after the tick
      * @param tick the tick, {@code 0} for the first

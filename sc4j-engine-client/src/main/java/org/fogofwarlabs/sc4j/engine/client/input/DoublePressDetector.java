@@ -6,9 +6,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 
 /**
- * Pairs presses of the left, right and middle buttons at the same pixel within an interval into double presses. The position is shared by the
- * three buttons and the press times are tracked per button; a double press moves that button's time back by one interval, so the next press
- * starts a new pair. Other buttons never double-press and do not change the state.
+ * Pairs presses of the left, right and middle buttons at the same pixel within an interval into double presses. The three buttons share the
+ * last press position and keep their own press times. The press after a double press starts a new pair. Other buttons never double-press and
+ * do not change the state.
  */
 public final class DoublePressDetector {
     /**

@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Records one game into a replay file of the format that created it ({@link GameFileFormat#createRecording}). It is set as the recorder of
+ * Records one game into a replay of the format that created it ({@link GameFileFormat#createRecording}). It is set as the recorder of
  * the game's simulation ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#setRecorder}).
  */
 public interface GameRecording extends TickRecorder {

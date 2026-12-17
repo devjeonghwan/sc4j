@@ -401,9 +401,9 @@ public final class MachineInputRecord {
     }
 
     /**
-     * Drops the frames of the ticks below a count and codes the oldest kept frame again against no frame.
+     * Drops the frames of the confirmed ticks, the ticks below a count, and codes the oldest kept frame again against no frame.
      *
-     * @param ticks the ticks confirmed so far
+     * @param ticks the number of ticks confirmed so far
      */
     @ApiStatus.Internal
     public void confirm(int ticks) {

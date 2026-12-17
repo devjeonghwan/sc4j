@@ -138,7 +138,7 @@ public final class PeerNetworkScenario implements AutoCloseable {
     /**
      * Opens a peer behind a NAT of its own.
      *
-     * @param type          the NAT behaviour
+     * @param type          the NAT behavior
      * @param configuration the peer's limits and timings
      * @return the peer behind its NAT
      * @throws IOException if a socket cannot be bound

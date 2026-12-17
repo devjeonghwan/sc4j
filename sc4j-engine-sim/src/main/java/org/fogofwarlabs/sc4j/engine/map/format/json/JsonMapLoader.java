@@ -133,7 +133,7 @@ public final class JsonMapLoader implements MapLoader {
     private final @NotNull JsonTriggerTypes triggerTypes;
 
     /**
-     * Creates a {@link JsonMapLoader} instance over a content schema with the standard trigger types.
+     * Creates a {@link JsonMapLoader} instance over a content schema with the engine default trigger types.
      *
      * @param schema the content schema, which also resolves the types
      */
@@ -142,7 +142,7 @@ public final class JsonMapLoader implements MapLoader {
     }
 
     /**
-     * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types of a game
+     * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types of a mod
      * ({@link JsonTriggerTypes#createStandardBuilder()}).
      *
      * @param schema       the content schema, which also resolves the types

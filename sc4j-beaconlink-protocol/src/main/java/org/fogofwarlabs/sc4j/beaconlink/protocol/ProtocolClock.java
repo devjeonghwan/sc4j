@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 @FunctionalInterface
 public interface ProtocolClock {
     /**
-     * The clock of the running machine, {@link System#currentTimeMillis()}.
+     * The clock of this machine, {@link System#currentTimeMillis()}.
      */
     @NotNull ProtocolClock SYSTEM = System::currentTimeMillis;
 

@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.scene;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A piece of loading work that {@link LoadingService} advances on the render thread in time slices.
+ * Defines a piece of loading work that {@link LoadingService} advances on the render thread in time slices.
  */
 public interface LoadingTask {
     /**
@@ -12,7 +12,7 @@ public interface LoadingTask {
     @NotNull String getTitle();
 
     /**
-     * @return {@code true} if the task is complete or canceled, {@code false} otherwise
+     * @return {@code true} if the task is complete or cancelled, {@code false} otherwise
      */
     boolean isFinished();
 

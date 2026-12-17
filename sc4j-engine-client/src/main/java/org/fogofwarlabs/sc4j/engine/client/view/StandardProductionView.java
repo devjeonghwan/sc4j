@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Engine default {@link ProductionView}, read through the game's {@link ProductionSystem}.
+ * Reads the production facet of a unit as the engine default {@link ProductionView}, through the game's {@link ProductionSystem}.
  */
 final class StandardProductionView implements ProductionView {
     /**

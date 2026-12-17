@@ -70,7 +70,7 @@ public final class EntityRefColumn<E extends Entity> extends Column implements E
     }
 
     /**
-     * @return the number of values, the pool capacity plus one
+     * @return the number of values, the highest entity index of the pool plus one
      */
     @Override
     public int getLength() {
@@ -143,7 +143,7 @@ public final class EntityRefColumn<E extends Entity> extends Column implements E
     }
 
     /**
-     * Changes the number of entries of a pool column to a new pool capacity. The entries both lengths have keep their values, added entries get
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
      * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one

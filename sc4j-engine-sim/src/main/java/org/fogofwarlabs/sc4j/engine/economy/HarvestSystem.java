@@ -15,8 +15,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Positions are world units.
  * <p>
- * Determinism contract: the queries read the game state only, draw no random value and allocate nothing; a search visits the units in the order
- * its implementation documents.
+ * Determinism contract: the queries read the simulation state only, draw no random value and allocate nothing; a search visits the units in the
+ * order its implementation documents.
  */
 public interface HarvestSystem extends GameSystem {
     /**

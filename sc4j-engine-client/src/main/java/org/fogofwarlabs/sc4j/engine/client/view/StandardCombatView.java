@@ -18,7 +18,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Engine default {@link CombatView}, read through the game's {@link CombatSystem}, the content's damage layers and the unit type table.
+ * Reads the combat facet of a unit as the engine default {@link CombatView}, through the game's {@link CombatSystem}, the content's damage layers
+ * and the unit type table.
  */
 final class StandardCombatView implements CombatView {
     /**

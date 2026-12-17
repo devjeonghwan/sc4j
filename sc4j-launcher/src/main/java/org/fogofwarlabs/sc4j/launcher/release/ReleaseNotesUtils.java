@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 /**
  * Turns the GitHub Markdown of release notes into plain text: headings, quotes, emphasis, code marks, links, images, HTML tags and comments,
- * table rules and horizontal rules lose their markup, list items start with {@code - }, and runs of blank lines become one blank line.
+ * table rules and horizontal rules lose their markup, bullet list items start with {@code - }, and runs of blank lines become one blank line.
  */
 public final class ReleaseNotesUtils {
     private static final @NotNull String LIST_MARK = "- ";

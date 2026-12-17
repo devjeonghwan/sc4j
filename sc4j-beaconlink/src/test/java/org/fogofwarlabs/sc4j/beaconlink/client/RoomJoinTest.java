@@ -26,8 +26,8 @@ import java.util.Objects;
 
 /**
  * Tests joining a Beacon.Link room through emulated NATs on 127.0.0.1: the host's check of the engine version and the mod identity with
- * the refusal reasons, a private room's password, a room the host does not hold, the accepted joiner's channel at the host (at the host's
- * connection that holds the room, while another connection of the host's account is online), a second join of a host the joiner has an open
+ * the refusal reasons, a private room's password, a room the host does not hold, the accepted guest's channel at the host (at the host's
+ * connection that holds the room, while another connection of the host's account is online), a second join of a host the guest has an open
  * channel to, which replaces the channel on both sides, a join signed before the standing join's, which leaves its channel, and the two-person
  * room whose pair cannot connect.
  */
@@ -54,7 +54,7 @@ final class RoomJoinTest {
     private static final long STANDING_JOIN_AGE_MILLIS = 1_000L;
     private static final long LATE_JOIN_AGE_MILLIS = 2_000L;
     /**
-     * The time between an open join and the joiner's next join of the same host.
+     * The time between an open join and the guest's next join of the same host.
      */
     private static final long REJOIN_DELAY_MILLIS = 1_000L;
 
@@ -361,7 +361,7 @@ final class RoomJoinTest {
         try (RawClientScenario joiner = new RawClientScenario(this.scenario)) {
             joiner.register(node, fingerprint);
 
-            // The joiner never answers the host's probes; each accepted join's channel stays connecting.
+            // The guest never answers the host's probes; each accepted join's channel stays connecting.
             joiner.sendSignal(node, target.getHost(), createJoinOffer(target, fingerprint, 1L, random), STANDING_JOIN_AGE_MILLIS);
 
             for (int poll = 0; poll < SETTLE_POLLS; poll++) {

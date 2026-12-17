@@ -35,7 +35,7 @@ public interface InstallationRecords {
     };
 
     /**
-     * Creates a {@link InstallationRecords} instance that reads the records of the running computer: the Windows uninstall entries and
+     * Creates an {@link InstallationRecords} instance that reads the records of the running computer: the Windows uninstall entries and
      * program folders on Windows; the application folders (macOS) and the program folders of the Wine, Proton and similar prefixes at their
      * default places elsewhere.
      *

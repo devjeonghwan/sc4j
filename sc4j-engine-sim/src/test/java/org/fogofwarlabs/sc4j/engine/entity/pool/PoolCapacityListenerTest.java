@@ -38,7 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a pool notifies its capacity listeners after a growth and a capacity-changing restore, and that the standard systems follow the
+ * Tests that a pool notifies its capacity listeners after a growth and a capacity-changing restore, and that the engine default systems follow the
  * changed capacity.
  */
 final class PoolCapacityListenerTest {

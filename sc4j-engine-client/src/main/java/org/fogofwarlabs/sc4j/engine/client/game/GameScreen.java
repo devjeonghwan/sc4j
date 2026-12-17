@@ -48,7 +48,7 @@ import java.util.function.BooleanSupplier;
 /**
  * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen.
  * <p>
- * The screen is composed of parts, each a contract with an engine default that a game replaces through {@link Builder}:
+ * The screen is composed of parts, each a contract with an engine default that a mod replaces through {@link Builder}:
  * <ul>
  *     <li>the {@link CameraDriver} of the {@link Camera}, by default a {@link StandardCameraDriver};</li>
  *     <li>the {@link ScreenSelection}, by default a {@link StandardScreenSelection};</li>
@@ -280,7 +280,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Builds {@link GameScreen} instances.
      * <p>
-     * Every part that the game does not supply is the engine default.
+     * Every part that the mod does not supply is the engine default.
      */
     public static final class Builder {
         private final @NotNull GameSession session;
@@ -528,7 +528,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
 
     /**
-     * Creates a part by the game's factory if set, else by the engine default.
+     * Creates a part by the mod's factory if set, else by the engine default.
      */
     private static <T> @NotNull T create(@NotNull PartContext context, @Nullable PartFactory<T> factory, @NotNull PartFactory<T> standard) {
         return factory != null ? factory.create(context) : standard.create(context);
@@ -855,7 +855,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      *
      * @param capacity the most units, or {@link OrderedSelection#UNBOUNDED_CAPACITY}
      * @throws IllegalArgumentException if the capacity is not positive
-     * @throws IllegalStateException    if the screen has a selection part of the game's own
+     * @throws IllegalStateException    if the screen has a selection part of the mod's own
      */
     public void setSelectionCapacity(int capacity) {
         if (!(this.selection instanceof StandardScreenSelection standard)) {
@@ -1073,7 +1073,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
 
     /**
-     * Registers the screen's console commands, the camera driver's commands.
+     * Registers the screen's slash commands: those of the camera driver.
      *
      * @param registry the registry of the client's commands
      */
@@ -1084,7 +1084,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Updates the screen for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
-     * @param milliseconds the time since the last frame
+     * @param milliseconds the time since the last frame in milliseconds
      */
     public void update(long milliseconds) {
         this.update(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
@@ -1093,10 +1093,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Updates the screen for the time since the last frame and the interface ticks due since.
      * <p>
-     * Runs {@link #playEffects}, {@link #updateParts(long, int)}, {@link #updatePlacement} and {@link #updateCursor} in this order. A game may
+     * Runs {@link #playEffects}, {@link #updateParts(long, int)}, {@link #updatePlacement} and {@link #updateCursor} in this order. A mod may
      * call these steps itself instead.
      *
-     * @param milliseconds   the time since the last frame
+     * @param milliseconds   the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
      * @throws IllegalArgumentException if the number of interface ticks is negative
      */
@@ -1119,7 +1119,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Updates the screen's parts for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
-     * @param milliseconds the time since the last frame
+     * @param milliseconds the time since the last frame in milliseconds
      */
     public void updateParts(long milliseconds) {
         this.updateParts(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
@@ -1132,7 +1132,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * Updates the selection, the camera driver once per interface tick and once for the time, the world view, the minimap, the viewed player,
      * the command card, the notices, the message display and the theme of the theme table.
      *
-     * @param milliseconds   the time since the last frame
+     * @param milliseconds   the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
      * @throws IllegalArgumentException if the number of interface ticks is negative
      */
@@ -1499,7 +1499,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * Disposes resources.
      * <p>
      * Removes the production wait listener and the waiting dialog, and closes the HUD and the colour terrain layer the screen created. A camera
-     * and world layers given by the game stay open.
+     * and world layers given by the mod stay open.
      */
     @Override
     public void close() {

@@ -60,7 +60,7 @@ public final class TopicDirectory {
      *
      * @param maximumTopics  the largest number of topics
      * @param maximumMembers the largest number of members of one topic
-     * @param lifetimeMillis the time an announcement lives
+     * @param lifetimeMillis the time an announcement lives, in milliseconds
      * @param random         the source of the replacement choices
      * @throws IllegalArgumentException if a value is not positive
      */

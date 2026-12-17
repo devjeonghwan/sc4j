@@ -36,7 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * change only the named unit's queue, in call order, draw no random value and allocate nothing. The group form may also change what an
  * implementation documents for the group, in call order, and draws no random value.
  * <p>
- * The standard implementation is also a {@link TickPhase}; a game that runs this step inside its own sequence implements the interface alone.
+ * The engine default implementation is also a {@link TickPhase}; a game that runs this step inside its own sequence implements the interface
+ * alone.
  */
 public interface OrderSystem extends GameSystem {
     /**

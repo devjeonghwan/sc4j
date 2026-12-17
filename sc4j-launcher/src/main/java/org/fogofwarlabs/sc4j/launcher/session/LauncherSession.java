@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Runs the Beacon.Link session of the logged-in account in the launcher: one connection of the account, beside the account's games and
+ * Runs the Beacon.Link session of the logged-in account in the launcher: one connection of the account, beside the account's runs and
  * other devices, that shows the account "in the launcher" ({@link ParticipantIdentity#ofLauncher}) to its friends.
  * <p>
  * Its chat is the engine's channel chat ({@link ChannelChat}), which runs from {@link #openChat} on: it joins the shared channel
@@ -61,9 +61,9 @@ public final class LauncherSession implements LauncherSessionView {
     private static final @NotNull SemanticVersion DEVELOPMENT_VERSION = SemanticVersion.parse("0.0.0-development");
 
     /**
-     * Creates and starts a {@link LauncherSession} instance for an account of an install, with the install's seeds (the user's node list once
-     * saved, else the shipped seed list) and its shared peers file, without an embedded peer. It also checks the firewall for the Java program
-     * the launcher starts games with ({@link RuntimeFirewall}).
+     * Creates and starts a {@link LauncherSession} instance for an account of an install, with the user's node list once saved, else the
+     * shipped seed list, and the install's shared peers file, without an embedded peer. It also checks the firewall for the Java program the
+     * launcher starts runs with ({@link RuntimeFirewall}).
      *
      * @param install         the install
      * @param account         the account
@@ -100,7 +100,7 @@ public final class LauncherSession implements LauncherSessionView {
      *
      * @param account   the account
      * @param link      the account's Beacon.Link, whose sessions run no embedded peer; the session closes it
-     * @param firewall  the firewall check of the Java program the launcher starts games with, which the session starts
+     * @param firewall  the firewall check of the Java program the launcher starts runs with, which the session starts
      * @param publisher runs the publication of new views: the JavaFX thread in the launcher
      * @return the started {@link LauncherSession} instance
      */
@@ -308,7 +308,7 @@ public final class LauncherSession implements LauncherSessionView {
 
 
     /**
-     * Sets the status other players see of the account in this launcher; games of the account keep their own.
+     * Sets the status other players see of the account in this launcher; the account's other connections keep their own.
      *
      * @param status   the status
      * @param awayText the away text, empty for none; ignored unless {@code status} is {@link SelfStatus#AWAY}
@@ -441,7 +441,7 @@ public final class LauncherSession implements LauncherSessionView {
     }
 
     /**
-     * Asks the user to allow connections that other computers start to the launcher and to the Java program it starts games with, through
+     * Asks the user to allow connections that other computers start to the launcher and to the Java program it starts runs with, through
      * the operating system's approval: one request for each of them that the firewall has no rule for or blocks
      * ({@link SelfView#getFirewall()}).
      */
@@ -743,7 +743,7 @@ public final class LauncherSession implements LauncherSessionView {
 
     /**
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer
-     * called. Games of the account keep running.
+     * called. The account's other connections stay open.
      * <p>
      * It waits for the session's thread, which publishes a presence that expires within seconds, unregisters, merges the learned nodes into the
      * shared peers file and releases the account. Closing a closed session does nothing.

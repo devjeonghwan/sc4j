@@ -25,7 +25,7 @@ import java.util.concurrent.TimeoutException;
  * and exits. The updater waits for the launcher's process to end, replaces the programs of the install with those of the package
  * ({@link PackageSwap}) and starts the launcher of the install: the new one, or the old one when the replacement failed and was undone. On
  * Windows the start program {@code SC4J.exe} starts it, or {@code SC4J.bat} in an install without that program. The
- * reason of a failure is written to the update folder's failure file ({@link UpdateFolder#getFailureFile()}), which the launcher shows at
+ * reason for a failure is written to the update folder's failure file ({@link UpdateFolder#getFailureFile()}), which the launcher shows at
  * its next start; the steps are printed on the standard output, which the launcher writes to the update folder's log.
  */
 public final class UpdaterMain {

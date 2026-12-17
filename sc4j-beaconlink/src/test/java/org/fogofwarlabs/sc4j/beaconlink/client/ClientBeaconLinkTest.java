@@ -44,7 +44,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
- * Tests the runtime's Beacon.Link entry with the account, seeds and peers file of a run: creating it writes nothing; a session plays with the
+ * Tests the runtime's Beacon.Link entry with the account, seed nodes and peers file of a run: creating it writes nothing; a session plays with the
  * chosen account's key, learns the federated nodes into the shared peers file and contacts them in the next session; learned nodes are
  * dropped after three starts without an answer; a session that knows few nodes asks its node again; the game and the launcher's peer learn
  * into one peers file; one open session at a time runs the embedded leaf peer with an in-memory key made for the run; two accounts of one
@@ -132,7 +132,7 @@ final class ClientBeaconLinkTest {
     }
 
     /**
-     * Creates the setup of a run started with the seeds and the peers file of a Beacon.Link folder.
+     * Creates the setup of a run started with the seed nodes and the peers file of a Beacon.Link folder.
      */
     private static @NotNull ClientSetup createSetup(@NotNull Path folder, @Nullable Account account, @NotNull List<@NotNull ConfiguredNode> seeds) {
         return ClientSetup.of(account, seeds, folder.resolve(PeerStore.FILE_NAME));
@@ -165,7 +165,7 @@ final class ClientBeaconLinkTest {
     }
 
     /**
-     * Opens a node that checks player stamps of the test difficulty and returns it as the seeds of the runs.
+     * Opens a node that checks player stamps of the test difficulty and returns it as the seed nodes of the runs.
      */
     private @NotNull List<@NotNull ConfiguredNode> openCommunityNode() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeBuilder().setGossipIntervalMillis(GOSSIP_MILLIS).build());

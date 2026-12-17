@@ -7,7 +7,7 @@
  * {@link org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy} decides which free slot the next allocation takes and owns the free list.
  * Callers iterate the used slots read-only; only the owner of a kind allocates and frees, through its
  * {@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator}. A retired slot (a dying unit) is invisible to iteration of the used slots
- * and to references until it is freed.
+ * and to references, and is not allocated again until it is released.
  * <p>
  * An entity that outlives a tick is named by an {@link org.fogofwarlabs.sc4j.engine.entity.EntityRef} or stored in a reference column
  * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn}), which reads a freed entity as {@code null}. Arrays sized by a pool's

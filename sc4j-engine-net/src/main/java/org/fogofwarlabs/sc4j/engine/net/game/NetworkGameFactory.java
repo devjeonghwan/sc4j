@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * receivers of desyncs and departures, the policy of the waiting state's countdown, the pacer of the game's new ticks and the recorder of the
  * game's ticks. Every method has the engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
  * <p>
- * Three methods replace a layer of the engine standard and keep the others:
+ * Three methods replace one layer of the engine defaults and keep the others:
  * <ul>
  *     <li>{@link #createTransport}: the game's transport, by default the engine's {@link DatagramLockstepTransport} on the network's game port
  *     ({@link NetworkGameStart#createTransport}); a game with its own transport (a relay, another protocol) keeps the session, the messages,
@@ -210,7 +210,7 @@ public interface NetworkGameFactory<A> {
     }
 
     /**
-     * @return the history of the session's local state hashes for a desync report, or {@code null} (the default) to keep none
+     * @return the history of this machine's state hashes for a desync report, or {@code null} (the default) to keep none
      */
     default @Nullable StateHashHistory getStateHashHistory() {
         return null;

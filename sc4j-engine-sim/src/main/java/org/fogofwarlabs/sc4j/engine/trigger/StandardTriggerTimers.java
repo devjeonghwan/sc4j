@@ -46,7 +46,7 @@ public final class StandardTriggerTimers implements TriggerTimers, StateHashCont
     /**
      * Returns the time a timer still counts down, in the time unit of the timers.
      * <p>
-     * The standard timers count ticks.
+     * These timers count ticks.
      *
      * @param timer the timer index, {@code 0} up to the count minus one
      * @return the remaining time, {@code 0} for a timer that ran out or was never set

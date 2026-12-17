@@ -77,7 +77,7 @@ public final class ByteColumn extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column to a new pool capacity. The entries both lengths have keep their values, added entries get
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
      * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one

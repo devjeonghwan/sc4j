@@ -12,8 +12,9 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Tests the room key tag over in-memory links: the holders of the key exchange datagrams, a datagram without the tag, with another room's tag,
- * with the tag of another port or changed on the way is dropped, and a tagged link carries the wrapped link's datagrams less the tag.
+ * Tests the room key tag over in-memory links: the holders of the key exchange datagrams; a datagram without the tag, with another room's tag,
+ * with the tag of another port or changed on the way is dropped; a tagged link carries the wrapped link's datagrams less the tag; a key of
+ * another length or a port out of range is refused.
  */
 final class AuthenticatedDatagramLinkTest {
     private static final int RECEIVE_OFFSET = 3;

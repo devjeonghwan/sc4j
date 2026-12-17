@@ -21,7 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Holds what a loaded mod's run is given: the mod's context, the identity computed for the run, the definition of the mod's games and the
+ * Holds what a loaded mod's run is given: the mod's context, the mod identity computed for the run, the definition of the mod's games and the
  * games the engine creates from it, the provider of its resources, the formats of its replays and saved games created with the run's
  * identity, the values of its in-game options, and the services of the run. The mod host creates it once the mod is loaded and hands it to the
  * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}. The first replay format is the one the mod
@@ -171,7 +171,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the formats of the mod's replays in registration order, created with the run's identity; the first is the one the mod records
+     * @return the formats of the mod's replays in registration order, created with the run's mod identity; the first is the one the mod records
      */
     public @NotNull List<@NotNull GameFileFormat<?>> getReplayFormats() {
         return this.replayFormats;
@@ -185,7 +185,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the formats of the mod's saved games in registration order, created with the run's identity
+     * @return the formats of the mod's saved games in registration order, created with the run's mod identity
      */
     public @NotNull List<@NotNull GameFileFormat<?>> getSaveFormats() {
         return this.saveFormats;

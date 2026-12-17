@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link #readNextLoopedFrame()} loops and {@link #readNextFrame()} stops at the end. Timed playback uses {@link #readFrameAt(long)} and the
  * optional signed 16-bit audio of {@link #readAudio(long)}.
  * <p>
- * Opened by {@link VideoDecoder#open}.
+ * {@link VideoDecoder#open} opens a stream; the caller closes it.
  */
 public interface VideoStream extends AutoCloseable {
     /**

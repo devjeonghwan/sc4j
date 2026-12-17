@@ -241,7 +241,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Returns the hit points of a unit at full health: those of its type after its owner's modifiers.
      * <p>
-     * The standard full hit points are the type's {@link UnitProperties#HIT_POINTS} after the owner's {@link Stat#HIT_POINTS} modifiers.
+     * The full hit points are the type's {@link UnitProperties#HIT_POINTS} after the owner's {@link Stat#HIT_POINTS} modifiers.
      *
      * @param unit the unit
      * @return the full hit points with {@link FixedPointUtils#FRACTION_BITS} fraction bits, {@code 0} for a unit without type or owner
@@ -333,8 +333,9 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      * <p>
-     * The standard rule needs another living unit of an owner the owner detects ({@link VisibilitySystem#isDetected}) and a mount of the unit whose
-     * filters select the target and its owner's relation (an enemy unless a filter lists the relations).
+     * The target must be another unit with hit points above {@code 0}, both units must have an owner, the unit's owner must detect the target
+     * ({@link VisibilitySystem#isDetected}), and a mount of the unit must have filters that select the target and its owner's relation (an enemy
+     * unless a filter lists the relations).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -362,7 +363,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Returns the weapon mount a unit attacks a target with.
      * <p>
-     * The standard mount is the first mount of the unit's type whose weapon filter and mount filter select the target's type.
+     * The mount is the first mount of the unit's type whose weapon filter and mount filter select the target's type.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
@@ -377,7 +378,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     /**
      * Finds the target a unit acquires on its own, for example a guarding unit or a unit that moves attacking.
      * <p>
-     * The standard target is the nearest unit the unit can attack ({@link #canAttack}) within its target acquisition range after the
+     * The target is the nearest unit the unit can attack ({@link #canAttack}) within its target acquisition range after the
      * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, in world units, measured to the unit bounds of the game's spatial index; equally near units
      * go in index order ({@link SpatialIndex#findNearest}).
      *
@@ -394,7 +395,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
      * arrives without reaching the target or another system takes the unit over.
      * <p>
-     * The standard pursuit stops a unit that has the target in range ({@link MovementSystem#stop}) and makes it immovable
+     * The pursuit stops a unit that has the target in range ({@link MovementSystem#stop}) and makes it immovable
      * ({@link CollisionSystem#makeImmovable}); otherwise it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it
      * movable again. The pursuit ends for a unit that cannot move (top speed {@code 0}).
      *
@@ -445,7 +446,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
      * range of that weapon; the mount then waits for its weapon's cooldown.
      * <p>
-     * The standard fire launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does.
+     * The mount launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does.
      *
      * @param unit       the attacking unit
      * @param mountIndex the mount index
@@ -459,9 +460,9 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
     }
 
     /**
-     * Deals damage to a unit without armor or damage layers; a unit whose hit points run out dies.
+     * Deals damage to a unit, ignoring armor and damage layers; a unit whose hit points run out dies.
      * <p>
-     * The standard damage has {@link FixedPointUtils#FRACTION_BITS} fraction bits; a living attacker counts the kill, and a unit without hit points
+     * The damage has {@link FixedPointUtils#FRACTION_BITS} fraction bits; a living attacker counts the kill, and a unit without hit points
      * takes none.
      *
      * @param targetUnit   the damaged unit
@@ -478,7 +479,7 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers
      * ({@link DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}.
      * <p>
-     * The standard hit applies the miss hooks, the weapon damage and factor, the splash share, the damage layers, armor, the damage scale hooks and
+     * The hit applies the miss hooks, the weapon damage and factor, the splash share, the damage layers, armor, the damage scale hooks and
      * the minimum damage; without attacker the weapon's table damage counts. A splash weapon hits around the target's position.
      *
      * @param weapon       the weapon
@@ -493,10 +494,10 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
 
     /**
      * Deals the damage of one hit of a weapon at a point: the hit of {@link #dealWeaponDamage} on the target, if there is one, and, for an
-     * implementation with splash damage, the units around the point. The default hits only the target.
+     * implementation with splash damage, the units around the point.
      * <p>
-     * The standard hit asks the miss hooks for a target, then hits the target alone, or with a splash weapon every unit around the point the
-     * splash reaches.
+     * With a target, the miss hooks decide first whether the hit misses. The hit then reaches the target alone, or with a splash weapon also
+     * every unit around the point the splash reaches.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives

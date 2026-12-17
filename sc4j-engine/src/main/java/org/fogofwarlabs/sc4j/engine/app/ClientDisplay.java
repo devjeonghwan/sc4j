@@ -32,8 +32,8 @@ public final class ClientDisplay implements AutoCloseable {
     private static final @NotNull String OFFSCREEN_TITLE = "offscreen";
 
     /**
-     * Creates a {@link ClientDisplay} instance of an offscreen client: a window of a fixed size of the platform's host, never shown, which the
-     * display closes with itself.
+     * Creates a {@link ClientDisplay} instance of an offscreen client: a window of a fixed size on a new host of the platform, never shown. The
+     * display closes that host with itself.
      *
      * @param platform the platform of the offscreen client, for example the {@link HeadlessPlatform}
      * @param settings the run's settings, the engine settings among them
@@ -188,7 +188,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * @return how the presented frames wait for the display now: the override, otherwise the saved vertical sync
+     * @return how the presented frames wait for the display in effect: the override, otherwise the saved vertical sync
      */
     public @NotNull VsyncMode getAppliedVsync() {
         VsyncMode override = this.vsyncOverride;
@@ -284,7 +284,7 @@ public final class ClientDisplay implements AutoCloseable {
     }
 
     /**
-     * Disposes resources: stops following the settings and, for an offscreen display, closes its window.
+     * Disposes resources: stops following the settings and, for an offscreen display, closes the host it created.
      */
     @Override
     public void close() {

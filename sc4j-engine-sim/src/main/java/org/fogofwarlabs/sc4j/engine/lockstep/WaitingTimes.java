@@ -17,23 +17,23 @@ public final class WaitingTimes {
     public static final long NEVER = -1L;
 
     /**
-     * The standard time after which an awaited participant is overdue.
+     * The default time after which an awaited participant is overdue.
      */
     public static final long STANDARD_OVERDUE_MILLIS = 2000L;
     /**
-     * The standard time from which a person may drop a connected participant.
+     * The default time from which a person may drop a connected participant.
      */
     public static final long STANDARD_CONNECTED_DROP_REQUEST_MILLIS = 20000L;
     /**
-     * The standard time after which a {@link ConnectionState#CONNECTING} participant is dropped.
+     * The default time after which a {@link ConnectionState#CONNECTING} participant is dropped.
      */
     public static final long STANDARD_CONNECTING_DROP_MILLIS = 90000L;
     /**
-     * The standard time after which a disconnected participant is dropped.
+     * The default time after which a disconnected participant is dropped.
      */
     public static final long STANDARD_DISCONNECTED_DROP_MILLIS = 60000L;
     /**
-     * The engine standard times. A connected participant is dropped only by a person; a person may drop others at once.
+     * The engine default times. A connected participant is dropped only by a person; a person may drop others at once.
      */
     public static final @NotNull WaitingTimes STANDARD = new WaitingTimes(STANDARD_OVERDUE_MILLIS, 0L, STANDARD_DISCONNECTED_DROP_MILLIS)
             .withDropTimes(ConnectionState.CONNECTED, STANDARD_CONNECTED_DROP_REQUEST_MILLIS, NEVER)

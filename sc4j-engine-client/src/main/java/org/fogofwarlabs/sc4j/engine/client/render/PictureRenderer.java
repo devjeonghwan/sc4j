@@ -117,11 +117,11 @@ public final class PictureRenderer implements AutoCloseable {
     }
 
     /**
-     * Returns the multiple of the picture a picture is drawn from at a size on the canvas of this renderer.
+     * Returns the multiple of the detail picture a picture is drawn from at a scale on the canvas of this renderer.
      *
      * @param picture the picture
      * @param scale   the canvas units per picture pixel of the drawing, {@code 1} at the picture's own size
-     * @return {@code 1} for the picture itself, or the multiple of the picked detail picture
+     * @return {@code 1} for the picture itself or a picture this renderer did not load, else the multiple of the picked detail picture
      */
     public int findDrawnMultiple(@NotNull Picture picture, float scale) {
         DetailSet<Picture> pictureDetails = this.details.get(picture);

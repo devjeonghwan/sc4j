@@ -9,7 +9,7 @@ public enum MovementControl {
      */
     MOTION_PROFILE,
     /**
-     * The object moves by its motion profile but stops at once at its destination.
+     * The object accelerates and turns by its motion profile, does not brake for its stopping distance and stops at once at its destination.
      */
     INSTANT_STOP
 }

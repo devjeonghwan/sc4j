@@ -22,11 +22,11 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}, {@link #cancelConstruction(ActionRequest, Unit)}).
  * <p>
  * The interface covers the state of the constructions (types, buildings, times, costs), their checks and their orders. The build-order steps
- * are optional ({@link #findSteps()}): the engine build order ({@link BuildBehavior}) needs them; a game whose workers build by orders of its
+ * are optional ({@link #findSteps()}): the build order behavior ({@link BuildBehavior}) needs them; a game whose workers build by orders of its
  * own leaves them out.
  * <p>
  * {@link #checkConstruction} decides whether a worker may build a type, with the site's verdict when a site is named. Whether the order checks
- * the site as well is up to the implementation ({@link #isSiteCheckedOnOrder()}). A game without construction system gets
+ * the site as well is up to the implementation ({@link #isSiteCheckedOnOrder()}). A game without a construction system gets
  * {@link NoConstruction}.
  * <p>
  * Positions are world units; a site is the center of the building's footprint.
@@ -35,8 +35,8 @@ import org.jetbrains.annotations.Nullable;
  * {@link #cancelConstruction(Unit)} refunds the implementation's documented share; an operation with a preview request changes nothing; the
  * operations draw no random value and allocate nothing. The queries and checks change nothing.
  * <p>
- * The standard implementation is also a {@link TickPhase} that the mod lists by the system's key. A game that runs this step inside the
- * sequence of another system implements the interface alone and calls its implementation from there.
+ * The engine default ({@link StandardConstructionSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs
+ * this step inside the sequence of another system implements the interface alone and calls its implementation from there.
  */
 public interface ConstructionSystem extends GameSystem {
     /**

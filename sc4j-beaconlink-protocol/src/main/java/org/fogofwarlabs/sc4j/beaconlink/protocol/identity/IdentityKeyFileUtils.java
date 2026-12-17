@@ -11,9 +11,10 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 
 /**
- * Reads and writes the key file of an install ({@code userdata/beaconlink/}) or a node (its state folder): the magic {@code BLKF}, the format
- * version {@value #VERSION}, the {@value IdentityKeyPair#PRIVATE_LENGTH} private key bytes and the {@value IdentityKey#LENGTH} public key
- * bytes. The file is the identity of its owner; it is written once and replaced only atomically.
+ * Reads and writes the key file of an account (its folder below {@code userdata/beaconlink/accounts/}), of the launcher's node
+ * ({@code userdata/beaconlink/peer.key}) or of a headless node (its state folder): the magic {@code BLKF}, the format version
+ * {@value #VERSION}, the {@value IdentityKeyPair#PRIVATE_LENGTH} private key bytes and the {@value IdentityKey#LENGTH} public key bytes. The
+ * file is the identity of its owner; it is written once and replaced only atomically.
  */
 public final class IdentityKeyFileUtils {
     /**

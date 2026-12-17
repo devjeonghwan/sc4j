@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * Holds what the Beacon.Link sessions of one run use, as the run's command line names it and nothing else: the account the player chose
  * ({@link Account}: its key, stamp, shared friend list and shared ignore list, {@link PlayerListStore}s) or none for a guest, the seeds the
- * sessions contact first, and the peers file that every process of the computer shares ({@link PeerStore}). Creating it reads and writes
+ * sessions contact first, and the peers file that every process of this machine shares ({@link PeerStore}). Creating it reads and writes
  * nothing.
  * <p>
  * A run without an account plays as a guest named {@value BeaconLink#GUEST_NAME}: its player key, stamp, friends and ignored players are made

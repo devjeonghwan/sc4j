@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the place of a HUD part the game's own renderer draws. The HUD layer places it through its {@link HudLayout}, finds it under the pointer
- * and, while it is solid, keeps the presses on it from the world and from the widgets under it, but draws nothing. The game's renderer reads the
+ * Holds the place of a HUD part the mod's own renderer draws. The HUD layer places it through its {@link HudLayout}, finds it under the pointer
+ * and, while it is solid, keeps the presses on it from the world and from the widgets under it, but draws nothing. The mod's renderer reads the
  * part's bounds in logical HUD units and {@link #isShown} after the screen's layout step.
  * <p>
  * The area takes the points its {@link HudHitShape} takes ({@link #contains}). An area with a {@link HudPressHandler} takes left presses
@@ -152,7 +152,7 @@ public final class HudArea extends Widget {
     }
 
     /**
-     * Draws the widget itself: nothing, the game's renderer draws the part.
+     * Draws the widget itself: nothing, the mod's renderer draws the part.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -161,6 +161,6 @@ public final class HudArea extends Widget {
      */
     @Override
     protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
-        // The game's renderer draws the part.
+        // The mod's renderer draws the part.
     }
 }

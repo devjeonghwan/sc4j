@@ -160,7 +160,7 @@ final class CombatWeapons implements WeaponFire {
      * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
      * range of that weapon; the mount then waits for its weapon's cooldown.
      * <p>
-     * The standard fire launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does; the mount is ready again after
+     * The mount launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does; the mount is ready again after
      * the weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick.
      *
      * @param unit       the attacking unit

@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * Decides what each player sees: sight of units, explored and visible areas, cloaking and detection. Positions and ranges are world units.
  * <p>
  * Sight changes when {@link #updateSight} or the system's phase runs. The queries read the state of the last update, change nothing, draw no
- * random value and allocate nothing. Players are visited in ascending slot order. The default is {@link OmniscientVisibility}.
+ * random value and allocate nothing. Players are visited in ascending slot index order. The engine default is {@link OmniscientVisibility}.
  * <p>
  * The interface does not require a tick phase; {@link StandardVisibilitySystem} is also a {@link TickPhase}.
  */
@@ -51,7 +51,7 @@ public interface VisibilitySystem extends GameSystem {
     boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit);
 
     /**
-     * Checks whether a player detects a cloaked or burrowed unit.
+     * Checks whether a player detects a unit that may be hidden from it, such as a cloaked unit.
      *
      * @param player the player
      * @param unit   the unit

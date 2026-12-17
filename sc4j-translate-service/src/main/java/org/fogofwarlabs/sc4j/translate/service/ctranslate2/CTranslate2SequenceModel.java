@@ -97,7 +97,8 @@ public final class CTranslate2SequenceModel implements SequenceModel {
      * @param targetPrefixes the tokens each output starts with, such as a target language token, one array per sequence
      * @param maximumLength  the largest number of output tokens of a sequence, the prefix included
      * @return the output tokens of each sequence in the order of the inputs, the prefix included, without the end token
-     * @throws ModelException if the inference fails
+     * @throws ModelException           if the inference fails
+     * @throws IllegalArgumentException if the number of sources differs from the number of target prefixes
      */
     @Override
     public @NotNull String @NotNull [] @NotNull [] generate(@NotNull String @NotNull [] @NotNull [] sources,

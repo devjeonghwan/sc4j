@@ -17,7 +17,7 @@ import java.util.*;
  *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--tool <id>]
  *              [-- <mod, task or tool arguments>]
  *}
- * {@link #parse} reads a process's arguments, {@link #toArguments} writes them in that order. Paths are absolute and normalized.
+ * {@link #parse} reads a process's arguments, {@link #toArguments} writes them back. Paths are absolute and normalized.
  * <p>
  * Every argument after {@code --} belongs to the mod, its task or its tool. For the client of a mod that declares launch options they are
  * those options, added with {@link Builder#addModArguments}: {@code --<key> <value>} each or a declared alias in place of {@code --<key>}, a

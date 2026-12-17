@@ -71,7 +71,7 @@ public final class StandardSoundEffects implements SoundEffects {
     }
 
     /**
-     * @return the tick whose sounds the effects hold
+     * @return the tick whose sounds the effects hold, or {@code -1} before the first sound
      */
     public int getTick() {
         return this.tick;

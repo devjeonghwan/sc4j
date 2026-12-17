@@ -59,8 +59,8 @@ public final class StandardSmartAction implements CommandAction {
      * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; it may refuse the target (for example a place a
      * building cannot stand on), and then it keeps waiting for another.
      * <p>
-     * Submits one order command for each selected unit of the local player that is not a building, and one rally command for each selected
-     * producer of the player.
+     * Submits one order command for each selected unit of the local player that is not a building. When the selection holds a building of
+     * the player, the rally action sets the rally point of the selected producers at the target.
      *
      * @param issuer the issuer: the local player, the selection and the command sink
      * @param target the target the player pointed at, or {@code null} for an action without a target

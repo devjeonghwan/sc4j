@@ -73,7 +73,7 @@ public interface GameFileFormat<S extends GameFileSummary> {
     }
 
     /**
-     * Reads a replay file for playback.
+     * Reads a replay for playback.
      *
      * @param contents the file contents
      * @return the created playback, or {@code null} if the format plays no games back

@@ -39,7 +39,7 @@ public final class NodeListFile {
      */
     public static final @NotNull String FILE_NAME = "nodes.json";
     /**
-     * The node list format this release reads and writes.
+     * The node list format that this class reads and writes.
      */
     public static final int FORMAT = 1;
     /**

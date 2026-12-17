@@ -269,7 +269,7 @@ public final class ColumnTable implements SnapshotContributor {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes every shared and machine column whole, in registration order; the local columns stay out.
+     * Writes the number of shared and machine columns, then each of these columns whole, in registration order; the local columns stay out.
      *
      * @param writer the writer of the snapshot
      */

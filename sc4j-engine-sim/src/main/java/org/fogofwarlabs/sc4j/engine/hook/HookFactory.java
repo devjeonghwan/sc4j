@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Creates one hook for a new game.
  * <p>
- * Determinism contract: the created hook depends only on the setup and the game's systems. The factory draws no random value and calls
+ * Determinism contract: the created hook depends only on the setup, the map and the game's systems. The factory draws no random value and calls
  * nothing on a system; it may pass systems of {@link SystemContext#require} to the hook or return one as the hook. A hook that needs pools
  * or attached systems implements {@link org.fogofwarlabs.sc4j.engine.game.system.GameSystem} and resolves them in its attach.
  *

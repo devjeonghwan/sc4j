@@ -66,8 +66,8 @@ import java.util.ArrayDeque;
  * A tick that fails ({@link Simulation#isFailed()}) stops the timeline at that tick. A rewind or re-simulation that restores a snapshot at or
  * before the failed tick clears the failure.
  * <p>
- * Determinism contract: the game state is complete in the game's snapshot, and the inputs of a tick depend only on the tick and the game. The
- * timeline is not thread-safe.
+ * Determinism contract: the simulation state is complete in the game's snapshot, and the inputs of a tick depend only on the tick and the
+ * game. The timeline is not thread-safe.
  */
 public final class Timeline {
     /**
@@ -432,7 +432,7 @@ public final class Timeline {
     }
 
     /**
-     * @return the ticks whose inputs are final
+     * @return the number of ticks whose inputs are final, the first tick whose inputs may still change
      */
     public int getConfirmedTick() {
         return this.confirmed;
@@ -453,14 +453,14 @@ public final class Timeline {
     }
 
     /**
-     * @return the snapshots the timeline holds
+     * @return the number of snapshots the timeline holds
      */
     public int getSnapshotCount() {
         return this.snapshotCount;
     }
 
     /**
-     * @return the captures of the snapshots the timeline keeps so far, without the capture samples ({@link #setCaptureSampleTicks})
+     * @return the number of snapshot captures so far, without the capture samples ({@link #setCaptureSampleTicks})
      */
     public int getSnapshotCaptureCount() {
         return this.snapshotCaptureCount;
@@ -567,7 +567,7 @@ public final class Timeline {
      * @param budget the most ticks this call runs, at least {@code 1}
      * @return {@code true} if the game reached the present, {@code false} if the re-simulation continues at the next call
      * @throws IllegalArgumentException if the budget is below {@code 1}
-     * @throws IllegalStateException    if the timeline holds no snapshot at or before the dirty tick, or a checked restore fails its local check
+     * @throws IllegalStateException    if the timeline holds no snapshot at or before the dirty tick, or the local state rebuild of a checked restore changes the state hash
      * @throws UncheckedIOException     if a snapshot does not restore or a checked restore misses the snapshot's state hash
      */
     public boolean resimulate(int budget) {
@@ -604,7 +604,7 @@ public final class Timeline {
      *
      * @param tick the tick, from {@link #getOldestTick()} up to {@link #getPresentTick()}
      * @throws IllegalArgumentException if the tick is outside the timeline
-     * @throws IllegalStateException    if the timeline holds no snapshot at or before the restored tick, or a checked restore fails its local check
+     * @throws IllegalStateException    if the timeline holds no snapshot at or before the restored tick, or the local state rebuild of a checked restore changes the state hash
      * @throws UncheckedIOException     if a snapshot does not restore or a checked restore misses the snapshot's state hash
      */
     public void rewind(int tick) {
@@ -630,7 +630,7 @@ public final class Timeline {
      * Makes the inputs of the ticks below a count final. The timeline releases the snapshots that no rewind needs and confirms the ticks that
      * ran with final inputs in the simulation ({@link Simulation#confirm}).
      *
-     * @param ticks the ticks whose inputs are final; a count lower than the current one changes nothing
+     * @param ticks the number of ticks whose inputs are final; a count lower than the current one changes nothing
      */
     public void confirm(int ticks) {
         if (ticks <= this.confirmed) {
@@ -649,8 +649,8 @@ public final class Timeline {
      * without state hash check ({@link StateSnapshotBuffer#restore(SnapshotSubject, boolean)}). The simulation's listeners are not called, the
      * costs do not measure the restores, and the snapshots and ticks of the timeline stay.
      *
-     * @param restores the restores, {@code 0} or more
-     * @throws IllegalArgumentException if the restores are negative
+     * @param restores the number of restores, {@code 0} or more
+     * @throws IllegalArgumentException if the number is negative
      * @throws IllegalStateException    if the game cannot snapshot
      * @throws UncheckedIOException     if the capture does not restore
      */

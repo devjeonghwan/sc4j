@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Each update ends the order when there is no target or the unit cannot attack it ({@link CombatSystem#canAttack}). A target in range is fired
  * at whenever the weapon is ready ({@link CombatSystem#fireWeapon}); a target out of range is pursued ({@link CombatSystem#pursueTarget}), and
- * the order ends when the pursuit ends. When the order ends, the unit is no longer immovable
+ * the order ends when the pursuit ends. When the order ends, the unit's immovable flag is cleared
  * ({@link org.fogofwarlabs.sc4j.engine.movement.MotionState#isImmovable}).
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.

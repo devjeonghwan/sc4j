@@ -9,7 +9,7 @@
  * ({@link org.fogofwarlabs.sc4j.engine.hook.HookRegistry#addSystem}).
  * <p>
  * Determinism contract: the hooks of a point run in registration order as its composition defines; with no hook the system runs its default
- * behavior. A hook holds no simulation state of its own, draws random values only from the game generator, iterates entities in pool order
- * and uses no clock and no floating point. A hook that does nothing leaves the state hash unchanged.
+ * behavior. A hook holds no simulation state of its own, draws random values only from the game's random generator, iterates entities in pool
+ * order and uses no clock and no floating point. A hook that does nothing leaves the state hash unchanged.
  */
 package org.fogofwarlabs.sc4j.engine.hook;

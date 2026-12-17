@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Creates complete units of a unit type for a player, each at the free position nearest to the current centre of a region
- * ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}, {@link TriggerContext#resolveRegion}). A unit without a free position or slot
+ * ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}, {@link TriggerContext#resolveRegion}). A unit without a free position or pool slot
  * is not created. It does nothing when the player selector names no player of the game, and always finishes.
  */
 public final class CreateUnitsAction implements TriggerAction {

@@ -240,8 +240,8 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Writes this part of the simulation state: the pool's capacity, the allocation and retired flags and generations, the free, used and
-     * retired slot lists, every entity in slot order, then the columns. The scratch entity is not written; its column entries are written at
-     * their defaults.
+     * retired slot lists, every entity in slot order, then the columns that are not local. The scratch entity is not written; its column entries
+     * are written at their defaults.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if the scratch slot is held ({@link EntityPool#acquireScratch()})
@@ -252,8 +252,9 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the pool's slot state, every entity and the columns. A
-     * growable pool takes the snapshot's capacity. The scratch slot is released with its column entries at their defaults.
+     * Reads this part of the simulation state back, replacing the current values: the pool's slot state, every entity and the columns that are
+     * not local; the local columns keep their values. A growable pool takes the snapshot's capacity. The scratch slot is released with its column
+     * entries at their defaults, and after a capacity change the capacity listeners are notified.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference

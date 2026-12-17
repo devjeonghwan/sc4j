@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names the keys of a keyboard by their position on a US layout, independent of the platform's key codes. A key the host cannot name is
- * {@link #UNKNOWN}. Typed text arrives as characters ({@link InputEvent.Type#CHARACTER_TYPED}), not as keys.
+ * Names the keys of a keyboard by their position on a US layout, independent of the platform's key codes. A key the client host cannot
+ * name is {@link #UNKNOWN}. Typed text arrives as characters ({@link InputEvent.Type#CHARACTER_TYPED}), not as keys.
  */
 public enum Key {
     /**

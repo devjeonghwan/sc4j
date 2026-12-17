@@ -8,7 +8,7 @@ import java.io.IOException;
 
 /**
  * Writes the host objects of a handle pool ({@link ScriptHandles}) into a state snapshot and reads them back as the objects of the reading
- * game, such as a unit as its slot index.
+ * game, such as an entity as its pool slot.
  *
  * @param <T> the type of the host objects
  */

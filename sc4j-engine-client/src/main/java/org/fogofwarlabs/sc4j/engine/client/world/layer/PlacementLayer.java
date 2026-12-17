@@ -118,7 +118,7 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * @return the footprint that comes with the shown site, such as an add-on, or {@code null} if it has none or none is shown
+     * @return the second footprint that comes with the shown site, or {@code null} if it has none or none is shown
      */
     public @Nullable AttachedFootprint findAttachedFootprint() {
         return this.attached;

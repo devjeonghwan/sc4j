@@ -79,7 +79,8 @@ final class InspectedTarget {
 
 
     /**
-     * Finds the URL of the source map of a script: the comment {@code //# sourceMappingURL=<url>} on its last line that is not blank.
+     * Finds the URL of the source map of a script: the comment {@code //# sourceMappingURL=<url>} or {@code //@ sourceMappingURL=<url>} on its
+     * last line that is not blank, with no space in the URL.
      */
     private static @Nullable String findSourceMapUrl(@NotNull String source) {
         String lastLine = source.substring(source.stripTrailing().lastIndexOf('\n') + 1).strip();

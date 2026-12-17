@@ -18,8 +18,8 @@ import java.util.function.Consumer;
  * ({@link ConsoleCommandRegistry#isCommand}) runs in the registry and its paged reply joins the message lines; any other line goes to the chat
  * handler.
  * <p>
- * With line times ({@link #setLineTimes}) a message line shows fully for its shown time, then fades out over its fade time and is no longer
- * drawn; it stays in {@link #getLines}. {@link #update} passes the time. While the console is open every kept line shows fully. Each drawn
+ * With line times ({@link #setLineTimes}) a message line shows fully for its shown time, then fades out over its fade time and is not drawn
+ * after that; it stays in {@link #getLines}. {@link #update} passes the time. While the console is open every kept line shows fully. Each drawn
  * line stands on a translucent dark backing as wide as its text.
  */
 public final class Console {
@@ -125,8 +125,8 @@ public final class Console {
      * Sets how long a message line shows: fully for a time after it was added, then fading out over another; a shown time of {@code 0} keeps
      * the lines shown.
      *
-     * @param shownMilliseconds the time a line shows fully, {@code 0} for always
-     * @param fadeMilliseconds  the time a line then fades out over
+     * @param shownMilliseconds the time a line shows fully in milliseconds, {@code 0} for always
+     * @param fadeMilliseconds  the time a line then fades out over in milliseconds
      * @throws IllegalArgumentException if a time is negative
      */
     public void setLineTimes(long shownMilliseconds, long fadeMilliseconds) {

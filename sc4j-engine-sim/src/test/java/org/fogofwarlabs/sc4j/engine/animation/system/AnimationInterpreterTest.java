@@ -52,7 +52,7 @@ final class AnimationInterpreterTest {
                                                     SHOW, CALLED_FRAME, PAUSE, 1, RETURN};
 
     /**
-     * The program identity the interpreter keeps in the program column, no index of the animation library.
+     * The program identity the interpreter keeps in the program column, not an index of the animation library.
      */
     private static final int SCRIPT_ID = 0x5C;
     private static final int IDLE_CODE = 0x00;

@@ -14,7 +14,7 @@ final class LagLimitOwedTime implements OwedTimePolicy {
     /**
      * Creates a {@link LagLimitOwedTime} instance.
      *
-     * @param lagLimitMilliseconds the owed time beyond one tick duration that the schedule keeps in milliseconds, at least {@code 0}
+     * @param lagLimitMilliseconds the owed time beyond one tick duration that the pacer keeps in milliseconds, at least {@code 0}
      * @throws IllegalArgumentException if the lag limit is negative
      */
     LagLimitOwedTime(long lagLimitMilliseconds) {

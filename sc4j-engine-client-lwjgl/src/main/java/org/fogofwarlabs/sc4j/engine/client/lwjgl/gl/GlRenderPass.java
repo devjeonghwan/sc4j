@@ -87,7 +87,7 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Sets how the following draws combine with the present colors.
+     * Sets how the following draws combine with the present colours.
      *
      * @param mode the blend mode
      */
@@ -116,11 +116,11 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Sets which channels of a color target the following draws and clears write.
+     * Sets which channels of a colour target the following draws and clears write.
      *
-     * @param colorTarget the color target, {@code 0} for the window
+     * @param colorTarget the colour target, {@code 0} for the window
      * @param mask        the written channels ({@link ColorMask})
-     * @throws IndexOutOfBoundsException if the color target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @throws IndexOutOfBoundsException if the colour target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      */
     @Override
     public void setColorMask(int colorTarget, int mask) {
@@ -173,14 +173,14 @@ final class GlRenderPass implements RenderPass {
 
 
     /**
-     * Fills a color target with a color within the scissor and the color mask.
+     * Fills a colour target with a colour within the scissor and the colour mask.
      *
-     * @param colorTarget the color target, {@code 0} for the window
+     * @param colorTarget the colour target, {@code 0} for the window
      * @param red         the red component, {@code 0} to {@code 1}
      * @param green       the green component
      * @param blue        the blue component
      * @param alpha       the alpha component
-     * @throws IndexOutOfBoundsException if the color target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @throws IndexOutOfBoundsException if the colour target is outside {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      */
     @Override
     public void clear(int colorTarget, float red, float green, float blue, float alpha) {
@@ -250,9 +250,9 @@ final class GlRenderPass implements RenderPass {
     }
 
     /**
-     * Copies a rectangle of a color target into a texture, keeping the target's row order.
+     * Copies a rectangle of a colour target into a texture, keeping the target's row order.
      *
-     * @param colorTarget  the color target read, {@code 0} for the window
+     * @param colorTarget  the colour target read, {@code 0} for the window
      * @param sourceX      the left pixel of the target
      * @param sourceY      the top pixel of the target
      * @param destination  the uncompressed texture of this device written

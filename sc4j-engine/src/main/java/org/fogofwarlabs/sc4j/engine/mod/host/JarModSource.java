@@ -136,12 +136,12 @@ public final class JarModSource extends ModSource {
 
 
     /**
-     * Creates the mod with the class loaders it needs; the host closes the result when the run ends.
+     * Creates the mod with the class loaders it needs; the mod host closes the result when the run ends.
      * <p>
      * Resolves the required mods in the install's mods folder, creates their class loaders (each below the class loaders of its own
      * requirements) and the mod jar's class loader over them, and creates the entry class.
      *
-     * @param options the options of the host: the install with the mods a jar requires, and the parent class loader
+     * @param options the options of the mod host: the install with the mods a jar requires, and the parent class loader
      * @return the created mod with its class loader
      * @throws ModException if a required mod is missing or unusable, or the entry cannot be created
      */
@@ -280,7 +280,7 @@ public final class JarModSource extends ModSource {
     }
 
     /**
-     * Computes the digest of the mod's content for the run's identity.
+     * Computes the digest of the mod's content for the run's mod identity.
      *
      * @return the SHA-256 digest of the jar's content
      * @throws ModException if the jar cannot be read

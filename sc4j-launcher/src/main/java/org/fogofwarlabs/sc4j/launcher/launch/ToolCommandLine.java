@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds the command line that runs a mod tool: the runtime started as for a game ({@link RuntimeCommandLine}), with the mod's files and the
- * tool's id and arguments. The tool runs inside the mod's run:
+ * Builds the command line that runs a mod tool: the runtime program as in {@link RuntimeCommandLine}, with the mod's files and the tool's id
+ * and arguments. The tool runs inside the mod's run:
  * {@snippet lang = "text":
  * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
  *     --install <install> --mod <mod jar>

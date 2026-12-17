@@ -39,11 +39,11 @@ public interface TickRecorder extends CommandSink {
     }
 
     /**
-     * Called for each command of the game's session that the game does not run, such as a chat line or a member's departure.
+     * Called for each command of the game's session that the game does not run, such as a chat line or a participant's departure.
      *
      * @param <C>     the command class
      * @param tick    the tick that ran next when the session took the command
-     * @param player  the player of the member the command comes from, or {@code null} for a member that plays none or the session itself
+     * @param player  the player of the participant the command comes from, or {@code null} for an observer or the session itself
      * @param type    the command type, whose codec encodes the command
      * @param command the command
      * @implSpec Does nothing.

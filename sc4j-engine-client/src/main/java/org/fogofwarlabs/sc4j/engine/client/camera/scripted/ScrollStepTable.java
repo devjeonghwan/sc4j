@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.camera.scripted;
 
 /**
  * Gives the step of a stepped camera scroll in pixels by speed row and step index, for a {@link SteppedScrollRate} and a
- * {@link CameraTargetScroll}. The table has {@link #getSpeedCount()} rows of {@link #getStepCount()} steps each and is read at every tick.
+ * {@link CameraTargetScroll}. The table has {@link #getSpeedCount()} rows of {@link #getStepCount()} steps each and is read at every update.
  */
 public interface ScrollStepTable {
     /**

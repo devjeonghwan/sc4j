@@ -37,12 +37,12 @@ public final class FireWeapon extends AnimationInstruction {
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Fires the weapon through the game's {@link WeaponEffects} and continues at the next position; a game without them fails with an
      * {@link IllegalStateException}.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

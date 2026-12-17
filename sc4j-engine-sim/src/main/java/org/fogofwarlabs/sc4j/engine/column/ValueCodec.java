@@ -31,7 +31,7 @@ public interface ValueCodec<V> {
      * its game ({@link ValueColumn#canCaptureConcurrently()}).
      *
      * @return {@code true} if writing a value reads only the value, {@code false} otherwise
-     * @implSpec {@code false}.
+     * @implSpec Returns {@code false}.
      */
     default boolean canCaptureConcurrently() {
         return false;

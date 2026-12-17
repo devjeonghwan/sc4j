@@ -52,10 +52,9 @@ import java.util.List;
  * asks the routers to map the node's port ({@link PortMapper}); the mapping whose external address equals the address observed by the
  * self-test is kept, and the others are released. In the {@link NodeRole#OFF} role it is leaf-only on a free port and maps nothing.
  * <p>
- * Either way it joins through the install's seeds (the user's node list once saved, otherwise the shipped seed list,
- * {@link KnownNodes#readSeeds}) and the learned peers of the install's shared peers file, which it merges into the file every five minutes
- * and when it stops. Host names are resolved on the node's thread. The node's state is published as a {@link LauncherNodeStatus} after every
- * poll.
+ * Either way it joins through the user's node list once saved, otherwise through the shipped seed list ({@link KnownNodes#readSeeds}), and
+ * through the learned peers of the install's shared peers file, which it merges into the file every five minutes and when it stops. Host
+ * names are resolved on the node's thread. The node's state is published as a {@link LauncherNodeStatus} after every poll.
  */
 public final class LauncherNode implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherNode.class);

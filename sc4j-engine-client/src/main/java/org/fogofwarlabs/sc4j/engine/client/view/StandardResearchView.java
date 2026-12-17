@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Engine default {@link ResearchView}, read through the game's {@link ResearchSystem}.
+ * Reads the research facet of a unit as the engine default {@link ResearchView}, through the game's {@link ResearchSystem}.
  */
 final class StandardResearchView implements ResearchView {
     /**

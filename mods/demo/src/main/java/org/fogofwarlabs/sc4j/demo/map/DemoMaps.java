@@ -102,7 +102,7 @@ public final class DemoMaps implements LobbyMaps, MapSource {
     }
 
     /**
-     * @return the references of the built-in maps in menu order
+     * @return the references of the demo's maps: the built-in maps in menu order, then the maps loaded from the map folders
      */
     public @NotNull List<@NotNull MapReference> getReferences() {
         return this.catalog.getReferences();
@@ -140,8 +140,9 @@ public final class DemoMaps implements LobbyMaps, MapSource {
     }
 
     /**
-     * Opens the file contents of a map for the members that miss it: the lobby reads them while it offers the map and closes the source when
-     * the offer ends.
+     * Opens the file contents of a map for the members that miss it
+     * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The lobby reads them while it offers the map and closes the source when
+     * the offer ends. The contents must have the reference's size and digest; a member's download of other contents fails.
      * <p>
      * A built-in map is sent from memory, any other from its file in the map folders.
      *
@@ -157,7 +158,9 @@ public final class DemoMaps implements LobbyMaps, MapSource {
     }
 
     /**
-     * Creates the receiver a joiner receives a map it misses into.
+     * Creates the receiver a guest receives a missing map into ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The receiver
+     * sets how large a map it takes, holds the bytes received so far, and keeps the map once its download is complete and matches the
+     * reference's size and digest.
      * <p>
      * The map is received into the map folders ({@link FolderLobbyMaps#createReceiver}); once complete it is loaded as a map of the engine
      * format, added to the demo's maps and saved.
@@ -172,11 +175,11 @@ public final class DemoMaps implements LobbyMaps, MapSource {
     }
 
     /**
-     * Returns the reference of a built-in map by its name.
+     * Returns the reference of a map of the demo by its name.
      *
      * @param name the map name, such as {@link #ASHEN_FORD}
      * @return the reference
-     * @throws IllegalArgumentException if no built-in map has the name
+     * @throws IllegalArgumentException if no map of the demo has the name
      */
     public @NotNull MapReference requireReference(@NotNull String name) {
         for (MapReference reference : this.catalog.getReferences()) {
@@ -195,7 +198,7 @@ public final class DemoMaps implements LobbyMaps, MapSource {
      *
      * @param setup the setup of the game
      * @return the map of the setup's map reference
-     * @throws IllegalArgumentException if no built-in map has the setup's name and digest
+     * @throws IllegalArgumentException if no map of the demo has the setup's name and digest
      */
     @Override
     public @NotNull MapModel require(@NotNull GameSetup setup) {
@@ -207,7 +210,7 @@ public final class DemoMaps implements LobbyMaps, MapSource {
      *
      * @param reference the reference, for example of a game setup
      * @return the map of the same name and digest
-     * @throws IllegalArgumentException if no built-in map has the reference's name and digest
+     * @throws IllegalArgumentException if no map of the demo has the reference's name and digest
      */
     public @NotNull MapModel require(@NotNull MapReference reference) {
         return this.catalog.require(reference);

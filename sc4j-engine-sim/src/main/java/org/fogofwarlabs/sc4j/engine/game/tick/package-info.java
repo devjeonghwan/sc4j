@@ -9,8 +9,10 @@
  *     <li>The random generator becomes active.</li>
  *     <li>The command application point: the simulation applies the commands of its {@link org.fogofwarlabs.sc4j.engine.simulation.TickInputs} due at
  *     this tick, the only external input of the simulation.</li>
- *     <li>If the game is not paused, the game time of the {@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock} advances and the running phases
- *     whose period is due at the game time run in list order; if it is paused, only the phases that run while paused run.</li>
+ *     <li>If the tick is not paused, the game time of the {@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock} advances, the running phases
+ *     whose period is due at the game time run in list order and the dying units whose release time is reached free their slots. A tick is
+ *     paused when the game is paused or its driver holds the tick ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#holdTick()}); then
+ *     only the phases that run while paused run.</li>
  *     <li>The tick number of the clock advances.</li>
  *     <li>The random generator becomes inactive, also when a phase throws.</li>
  * </ol>

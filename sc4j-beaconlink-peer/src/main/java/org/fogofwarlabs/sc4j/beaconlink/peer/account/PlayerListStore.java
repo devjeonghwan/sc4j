@@ -33,9 +33,8 @@ import java.util.*;
  * }
  *}
  * <p>
- * No method throws on a file problem: a missing file lists no player, a damaged file lists no player with one warning and is written
- * again from this user's view at its next change, an invalid entry is skipped, and a merge that cannot write keeps the change for the next
- * one.
+ * No method throws on a file problem: a missing or damaged file keeps this user's view (empty when opened) and the next merge writes the
+ * view back, a damaged file logs a warning, an invalid entry is skipped, and a merge that cannot write keeps the change for the next one.
  */
 public final class PlayerListStore {
     /**
@@ -190,8 +189,8 @@ public final class PlayerListStore {
     }
 
     /**
-     * Reads the file again when {@value #RELOAD_INTERVAL_MILLIS} ms passed since the first call or the last read it made; changes that could
-     * not be written yet, and a damaged file, are merged instead.
+     * Reads the file again when {@value #RELOAD_INTERVAL_MILLIS} ms passed since the first call or the last read it made. Changes that could
+     * not be written yet are merged into the file in place of the read, and a missing or damaged file is written again from this user's view.
      *
      * @param nowMillis the current time
      * @return {@code true} if the listed players changed, {@code false} otherwise

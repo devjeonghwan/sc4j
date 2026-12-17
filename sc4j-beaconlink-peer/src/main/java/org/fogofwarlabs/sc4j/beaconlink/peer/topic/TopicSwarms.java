@@ -276,8 +276,8 @@ public final class TopicSwarms {
 
     /**
      * Subscribes a registered client connection to a topic, or renews its subscription: joins the topic if needed; the connection gets every
-     * new record of the topic until the subscription lapses, and with the backlog flag first the presences and the chat backlog the peer
-     * holds.
+     * new record of the topic until the subscription lapses, and with the backlog flag first the presences, the chat backlog and the sign-outs
+     * the peer holds.
      *
      * @param topic      the topic
      * @param key        the client's key

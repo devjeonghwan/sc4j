@@ -65,9 +65,9 @@ import java.util.function.Supplier;
  * The launcher link ({@code --launcher-link}, with the token of {@value LauncherLinkAddress#TOKEN_ENVIRONMENT_VARIABLE}) is optional; a link
  * that cannot be connected is logged and the run goes on without it. The translator works over the launcher link when the run has one, else
  * with a local service of the preset the command line names ({@code --translation-preset}), else answers every request as unavailable. The
- * Beacon.Link is offered when the command line names a seed source; it opens nothing until the mod opens a session, and without an account
- * ({@code --account}) it plays as a guest. The release status reads the latest SC4J release through the launcher link when the run has one
- * ({@link LauncherReleaseReader}), else from the SC4J releases.
+ * Beacon.Link is offered when the command line names a seed source; it opens nothing until the mod opens a Beacon.Link session, and without
+ * an account ({@code --account}) it plays as a guest. The release status reads the latest SC4J release through the launcher link when the
+ * run has one ({@link LauncherReleaseReader}), else from the SC4J releases.
  * <p>
  * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
  * a mod that cannot be loaded or validated, or that refuses the run, with {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod
@@ -78,7 +78,7 @@ public final class RuntimeSession {
     private static final @NotNull String BEACON_LINK_SCOPE_NAME = "beaconlink";
 
     /**
-     * Parses the command line and runs the session it describes; {@code --help} prints the usage.
+     * Parses the command line and runs the mod or the tool it names; {@code --help} prints the usage.
      *
      * @param arguments the process arguments
      * @return the exit code of the run
@@ -94,7 +94,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * Parses the command line and runs the session it describes.
+     * Parses the command line and runs the mod or the tool it names; {@code --help} prints the usage.
      *
      * @param arguments the process arguments
      * @return the exit status of the process: the tool's own status when a tool ran to its end, else the status of the run's exit code
@@ -270,7 +270,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * Runs the session sequence and shuts down what it opened, in reverse order.
+     * Runs the mod or the tool the command line names and shuts down what the run opened, in reverse order.
      *
      * @return the exit code of the run
      */
@@ -453,11 +453,11 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the run's Beacon.Link for the run's identity in a child scope of the process's work; a shutdown step closes it after the host,
-     * then the scope.
+     * Creates the run's Beacon.Link for the mod identity in a child scope of the process's work; a shutdown step closes it after the mod
+     * host, then the scope.
      *
      * @param setup    the Beacon.Link client setup of the run
-     * @param identity the run's identity
+     * @param identity the mod identity of the run
      * @param work     the work scope whose child scope runs the Beacon.Link
      * @return the created Beacon.Link
      */
@@ -499,7 +499,7 @@ public final class RuntimeSession {
 
     /**
      * Connects to the launcher's link that the command line names, with the token of the environment; a link that cannot be connected is
-     * logged and the session goes on without it.
+     * logged and the run goes on without it.
      *
      * @param work the work scope whose blocking lane reads the launcher link's frames
      */
@@ -535,7 +535,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the run's release status. It reads the latest SC4J release through the launcher link when the session has one, with the SC4J
+     * Creates the run's release status. It reads the latest SC4J release through the launcher link when the run has one, with the SC4J
      * releases as the fallback, else from the SC4J releases.
      *
      * @param work the scope whose blocking lane runs the check and its HTTP client
@@ -553,7 +553,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * Opens the mod's translator: a {@link LinkTranslator} over the launcher link when the session has one, with a local service of the
+     * Opens the mod's translator: a {@link LinkTranslator} over the launcher link when the run has one, with a local service of the
      * preset the command line names after the link closes; without a link a local {@link TranslationService} of that preset; else the
      * unavailable translator. A shutdown step closes the translator.
      *

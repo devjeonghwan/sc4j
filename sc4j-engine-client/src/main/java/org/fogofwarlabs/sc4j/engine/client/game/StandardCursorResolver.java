@@ -20,8 +20,8 @@ import org.jetbrains.annotations.Nullable;
  * Finds the cursor context of a game screen's pointer, the engine default {@link CursorResolver}.
  * <p>
  * The checks run in this order: the edge scroll direction outside a selection drag, the minimap (target cursor while an action waits), the
- * other HUD widgets, the building placement, a pending action, and the hovered unit as friend, enemy or neutral. Without pointer position or
- * local player the cursor is normal.
+ * other HUD widgets, the building placement, a pending action, and the hovered unit as friend, enemy or neutral. Without pointer position the
+ * cursor is normal; without local player a hovered unit shows the normal cursor.
  */
 public final class StandardCursorResolver implements CursorResolver {
     private final @NotNull GameView view;

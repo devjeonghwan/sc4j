@@ -37,7 +37,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * Tests the Settings screen offscreen: the two columns and their panels, the peer list and Ping, the translation panel and the
+ * Tests the Settings screen offscreen: the two columns and their panels, the node list and Ping, the translation panel and the
  * high-performance GPU switch.
  */
 final class OptionsScreenTest {
@@ -67,7 +67,7 @@ final class OptionsScreenTest {
                                                                                 ConfiguredNode.of("seed.example.net", NODE_PORT + 1, null));
 
     /**
-     * Records the pinged peers without answering them, the chosen translation presets and devices, the high-performance GPU switch changes
+     * Records the pinged nodes without answering them, the chosen translation presets and devices, the high-performance GPU switch changes
      * and the opened addresses.
      */
     private static final class PingActions implements OptionsScreen.Actions {
@@ -191,7 +191,7 @@ final class OptionsScreenTest {
         }
 
         /**
-         * @return the name of the license of the model files, shown before the download
+         * @return the name of the licence of the model files, shown before the download
          */
         @Override
         public @NotNull String getLicenseName() {
@@ -199,7 +199,7 @@ final class OptionsScreenTest {
         }
 
         /**
-         * @return the address of the license text
+         * @return the address of the licence text
          */
         @Override
         public @NotNull URI getLicenseAddress() {
@@ -245,11 +245,11 @@ final class OptionsScreenTest {
         }
 
         /**
-         * Loads the translation model from the installed files.
+         * Creates a {@link TranslationModel} instance from the installed files.
          *
          * @param folder  the folder holding the preset's files
          * @param options the options of the model, such as its device; the preset applies those its model supports
-         * @return the loaded translation model, which the caller closes
+         * @return the created {@link TranslationModel} instance, which the caller closes
          * @throws ModelException if a file is missing or cannot be loaded
          */
         @Override
@@ -258,10 +258,10 @@ final class OptionsScreenTest {
         }
 
         /**
-         * Loads the language identifier from the installed files.
+         * Creates a {@link LanguageIdentifier} instance from the installed files.
          *
          * @param folder the folder holding the preset's files
-         * @return the loaded language identifier, which the caller closes, or {@code null} when the preset has none
+         * @return the created {@link LanguageIdentifier} instance, which the caller closes, or {@code null} when the preset has none
          */
         @Override
         public @Nullable LanguageIdentifier createLanguageIdentifier(@NotNull Path folder) {
@@ -413,7 +413,7 @@ final class OptionsScreenTest {
                 Assertions.assertTrue(above.getMaxY() <= below.getMinY(), "field " + index + " is under the one before it");
             }
 
-            // The Beacon.Link panel on the right, and the peer list under it once shown.
+            // The Beacon.Link panel on the right, and the node list under it once shown.
             Assertions.assertEquals(List.of(texts.get("beaconlink.title")), listPanelTitles(right));
             Assertions.assertEquals(2, LauncherFxScenario.assertHeaderInsets(root), "Check now and Peers are checked");
 

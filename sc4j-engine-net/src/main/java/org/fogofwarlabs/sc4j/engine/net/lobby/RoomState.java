@@ -408,7 +408,7 @@ public final class RoomState {
     }
 
     /**
-     * Creates the game setup of the room: its map, a player of every slot a member or a computer player plays (with the slot's team, color and
+     * Creates the game setup of the room: its map, a player of every slot a member or a computer player plays (with the slot's team, colour and
      * faction; {@code null} for a slot without faction) and its options.
      *
      * @param seed the seed of the game's random generator

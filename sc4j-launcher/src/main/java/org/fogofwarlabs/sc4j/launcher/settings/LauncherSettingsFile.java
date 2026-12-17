@@ -21,7 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Represents the launcher settings file {@code userdata/launcher.json}:
+ * Reads and writes the launcher settings file {@code userdata/launcher.json}:
  * {@snippet lang = "json":
  * {
  *   "format": 1,
@@ -39,8 +39,8 @@ import java.util.Map;
  * Every field but {@code format} is optional: without {@code language} the launcher follows the operating system's language, without
  * {@code updateRepository} it updates from {@link LauncherSettings#DEFAULT_UPDATE_REPOSITORY}, without {@code skippedVersion} it skips
  * no version, without {@code chatSoundMuted} the chat sound is on, without {@code translationPreset} the chat is not translated, without
- * {@code translationDevice} the translation model runs on the {@code automatic} device, and without {@code highPerformanceGpu} games run on
- * the high-performance GPU.
+ * {@code translationDevice} the translation model runs on the {@code automatic} device, and without {@code highPerformanceGpu} runs use the
+ * high-performance GPU.
  */
 public final class LauncherSettingsFile {
     /**

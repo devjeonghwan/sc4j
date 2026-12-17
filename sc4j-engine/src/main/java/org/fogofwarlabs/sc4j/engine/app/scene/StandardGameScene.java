@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Plays a local game of the person at this machine against the computer players of the setup: the engine default game scene. The game runs its ticks
+ * Plays a local game of the local player against the computer players of the setup: the engine default game scene. The game runs its ticks
  * through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the speed, records its replay
  * ({@link StandardClient#createRecording}) and stores it when the game ends or is left. The game menu pauses the game while it is open;
  * {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. When the game is decided the outcome shows as a
@@ -48,7 +48,7 @@ public final class StandardGameScene extends SessionScene {
      * Creates a {@link StandardGameScene} instance; the game starts when the scene opens.
      *
      * @param standard the shared services of the default scenes
-     * @param setup    the game's setup, the person in its first human slot
+     * @param setup    the game's setup, the local player in its first human slot
      */
     public StandardGameScene(@NotNull StandardClient standard, @NotNull GameSetup setup) {
         super(standard);
@@ -123,7 +123,7 @@ public final class StandardGameScene extends SessionScene {
     /**
      * Runs the session for the time since the last update.
      * <p>
-     * Runs the ticks the time allows at the game speed; once the game is decided, shows the person's outcome and stores the replay.
+     * Runs the ticks the time allows at the game speed; once the game is decided, shows the local player's outcome and stores the replay.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      */

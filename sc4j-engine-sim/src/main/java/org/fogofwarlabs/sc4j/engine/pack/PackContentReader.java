@@ -20,8 +20,8 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Reads the content definitions file of a standard pack into a {@link PackContent}, driven by a content schema: every registered kind is a
- * section and every registered property of the kind a field. The animation kinds and sets form the animation library
+ * Reads the content definitions file of an engine standard data pack into a {@link PackContent}, driven by a content schema: every registered
+ * kind is a section and every registered property of the kind a field. The animation kinds and sets form the animation library
  * ({@link PackAnimationReader}). The package description gives the file format.
  * <p>
  * The reader creates the identities of every section first, so a definition may name a type that comes later in the file. A content id the

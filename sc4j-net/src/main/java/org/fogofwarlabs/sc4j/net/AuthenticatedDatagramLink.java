@@ -15,9 +15,10 @@ import java.security.SecureRandom;
 /**
  * Wraps a datagram link so that only the holders of a room key exchange datagrams over it: every sent datagram gets a tag, the first
  * {@value #TAG_LENGTH} bytes of the HMAC-SHA256 of its bytes under the key, after its last byte; a received datagram whose tag does not match
- * is dropped. The key is {@value #KEY_LENGTH} random bytes that a lobby host draws at the start and sends with the start ({@link #createKey()}).
- * The link of one port of a network tags under the port's own key, the HMAC-SHA256 of the port number (one byte) under the room key
- * ({@link #AuthenticatedDatagramLink(DatagramLink, byte[], int)}), so a datagram tagged for one port is dropped on every other.
+ * is dropped. The key is {@value #KEY_LENGTH} random bytes that the room host draws when it starts the game and sends with the start
+ * ({@link #createKey()}). The link of one port of a network tags under the port's own key, the HMAC-SHA256 of the port number (one byte)
+ * under the room key ({@link #AuthenticatedDatagramLink(DatagramLink, byte[], int)}), so a datagram tagged for one port is dropped on every
+ * other.
  * <p>
  * The tag proves that a datagram comes from a machine that took part in the room's lobby; it does not hide the datagram and does not tell a
  * repeated datagram from the original, which the protocols above ignore as a duplicate. It protects the game and message ports of a network
@@ -93,7 +94,7 @@ public final class AuthenticatedDatagramLink<A> implements DatagramLink<A> {
      * @param link the wrapped link, the network's port, which the wrapper closes
      * @param key  the room key, {@value #KEY_LENGTH} bytes
      * @param port the port number, {@code 0} to {@value DatagramPorts#MAXIMUM_PORT}
-     * @throws IllegalArgumentException if the key is not {@value #KEY_LENGTH} bytes long, the port is out of range or the link carries no datagram with a tag
+     * @throws IllegalArgumentException if the key is not {@value #KEY_LENGTH} bytes long, the port is out of range or the link's datagrams have no room for a tag
      */
     public AuthenticatedDatagramLink(@NotNull DatagramLink<A> link, byte @NotNull [] key, int port) {
         this(link, createPortKey(key, port));
@@ -104,7 +105,7 @@ public final class AuthenticatedDatagramLink<A> implements DatagramLink<A> {
      *
      * @param link the wrapped link, which the wrapper closes
      * @param key  the room key, {@value #KEY_LENGTH} bytes
-     * @throws IllegalArgumentException if the key is not {@value #KEY_LENGTH} bytes long or the link carries no datagram with a tag
+     * @throws IllegalArgumentException if the key is not {@value #KEY_LENGTH} bytes long or the link's datagrams have no room for a tag
      */
     public AuthenticatedDatagramLink(@NotNull DatagramLink<A> link, byte @NotNull [] key) {
         if (key.length != KEY_LENGTH) {

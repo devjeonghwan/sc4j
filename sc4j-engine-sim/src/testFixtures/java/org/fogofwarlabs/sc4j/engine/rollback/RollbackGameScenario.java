@@ -117,7 +117,7 @@ public final class RollbackGameScenario {
     }
 
     /**
-     * One machine: its game, its session and the person's scout orders it submits. The session keeps a snapshot before every tick
+     * One machine: its game, its session and the human player's scout orders it submits. The session keeps a snapshot before every tick
      * ({@link Timeline#DEFAULT_SNAPSHOT_INTERVAL}) unless the test sets another interval, so that its run does not depend on measured times.
      */
     public final class Machine {
@@ -394,7 +394,7 @@ public final class RollbackGameScenario {
      * @param transport  the machine's transport, whose participants all play the scout's player
      * @param rules      the session's rules
      * @param policy     the machine's delay policy
-     * @param orderTicks the ticks at which the person orders the scout
+     * @param orderTicks the ticks at which the human player orders the scout
      * @return the created {@link Machine} instance
      * @throws IOException if the map cannot be read
      */
@@ -418,7 +418,7 @@ public final class RollbackGameScenario {
      * @param wrapper    the wrapper around the session's inputs
      * @param rules      the session's rules
      * @param policy     the machine's delay policy
-     * @param orderTicks the ticks at which the person orders the scout
+     * @param orderTicks the ticks at which the human player orders the scout
      * @return the created {@link Machine} instance
      */
     public @NotNull Machine createMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,

@@ -35,8 +35,8 @@ public final class ProductionWaitListener implements TickListener {
     @FunctionalInterface
     public interface Handler {
         /**
-         * Called once for each producer whose front entry started to wait, at the journal's play step, while the producer is still alive in
-         * its slot.
+         * Called once for each producer whose front entry started to wait, at the journal's play step, while the producer still holds its
+         * pool slot.
          *
          * @param producer the producer
          * @param verdict  the verdict the entry waits on, such as the capacity its owner lacks

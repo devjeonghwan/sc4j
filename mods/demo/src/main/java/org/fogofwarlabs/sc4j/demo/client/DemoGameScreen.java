@@ -45,7 +45,8 @@ import java.util.function.Consumer;
  * followed player's faction in a replay) with the demo's cursors and the engine production queue panel in the console's queue region, the texts
  * of the current orders in the selection panel ({@link #createOrderTexts}), a building that waits for its site drawn as the ghost of its sprite,
  * the engine camera driver scrolling at the speed of the options, and over the world the HUD's message display with the console's latest
- * messages and a status line. The camera starts on the town hall of the shown player.
+ * messages and a status line. The camera starts on the first resource depot of the focus player, of any player without a focus, or on the
+ * map's centre if there is none.
  * <p>
  * A message shows for {@value #MESSAGE_SHOWN_MILLISECONDS} milliseconds and fades out over {@value #MESSAGE_FADE_MILLISECONDS}. A pressed HUD
  * button plays the click sound, units the player selects their selection sound, a refused action and a producer that starts waiting for supply
@@ -200,7 +201,7 @@ public final class DemoGameScreen implements AutoCloseable {
      * @param demo    the demo's shared services
      * @param session the session it shows
      * @param map     the game's map
-     * @param focus   the player whose town hall the camera starts on, or {@code null} for the map's center
+     * @param focus   the player whose resource depot the camera starts on, or {@code null} for the first resource depot of any player
      * @throws IOException if the map's tileset cannot be read
      */
     public DemoGameScreen(@NotNull DemoClient demo, @NotNull GameSession session, @NotNull MapModel map, @Nullable Player focus) throws IOException {

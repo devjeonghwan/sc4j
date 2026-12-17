@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.file.Path;
 
 /**
- * A test mod that refuses every run in {@link #load}, as a mod does for an unsupported installation.
+ * A test mod that refuses every run in {@link #load}, as a mod does for unsupported external data.
  */
 public final class RefusingMod implements Mod {
     /**

@@ -10,13 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads, writes and measures the home peers a signed record names: the peers a player is registered at, through which other players reach
+ * Reads, writes and measures the home nodes a signed record names: the nodes a player is registered at, through which other players reach
  * it (a room's host for a join, a player for a whisper). On the wire: the count (one byte, at most {@value #MAXIMUM_COUNT}) and the entries,
  * each a {@link NodeEndpoint}.
  */
 public final class HomePeerListUtils {
     /**
-     * The largest number of home peers of one record.
+     * The largest number of home nodes of one record.
      */
     public static final int MAXIMUM_COUNT = 3;
     /**
@@ -25,9 +25,9 @@ public final class HomePeerListUtils {
     public static final int MAXIMUM_ENCODED_LENGTH = 1 + MAXIMUM_COUNT * NodeEndpoint.MAXIMUM_ENCODED_LENGTH;
 
     /**
-     * Copies and checks a list of home peers.
+     * Copies and checks a list of home nodes.
      *
-     * @param homePeers the home peers
+     * @param homePeers the home nodes
      * @return an unmodifiable copy of the list
      * @throws IllegalArgumentException if the list has more than {@value #MAXIMUM_COUNT} entries
      */
@@ -43,7 +43,7 @@ public final class HomePeerListUtils {
      * Reads a list: the count and the entries.
      *
      * @param reader the reader
-     * @return the home peers, or {@code null} if the reader failed or the count is too large
+     * @return the home nodes, or {@code null} if the reader failed or the count is too large
      */
     public static @Nullable List<@NotNull NodeEndpoint> read(@NotNull WireReader reader) {
         int count = reader.readUnsigned8();
@@ -75,7 +75,7 @@ public final class HomePeerListUtils {
      * Writes a list: the count and the entries.
      *
      * @param writer    the writer
-     * @param homePeers the home peers, at most {@value #MAXIMUM_COUNT}
+     * @param homePeers the home nodes, at most {@value #MAXIMUM_COUNT}
      */
     public static void write(@NotNull WireWriter writer, @NotNull List<@NotNull NodeEndpoint> homePeers) {
         writer.writeUnsigned8(homePeers.size());

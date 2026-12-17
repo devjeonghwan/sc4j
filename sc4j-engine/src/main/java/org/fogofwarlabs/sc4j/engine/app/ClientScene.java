@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One screen of an engine-only mod's client: a {@link Scene} that opens with the {@link SceneClient} it runs on and draws on its
+ * Defines one screen of an engine-only mod's client: a {@link Scene} that opens with the {@link SceneClient} it runs on and draws on its
  * {@link Canvas}, between the canvas's {@link Canvas#begin} and {@link Canvas#end}.
  * <p>
  * A scene of a fixed size, for example a dialog, states the logical area it needs ({@link #getMinimumWidth}, {@link #getMinimumHeight}); the

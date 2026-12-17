@@ -6,9 +6,9 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Places the HUD in the engine's arrangement: the engine default {@link HudLayout}. The resource display runs along the top at
  * {@link #RESOURCE_BAR_HEIGHT}. The console runs along the bottom at {@link #getConsoleHeight}: its plate over the whole width and on it, apart by
- * {@link #SECTION_GAP}, the minimap at the left at the map's aspect ({@link MinimapDisplay#getMapAspect}) and at most
- * {@link #MINIMAP_WIDTH_SHARE} of the width, the command display at the right in a grid of {@link #COMMAND_COLUMNS} by {@link #COMMAND_ROWS},
- * and between them the selection display and the queue region.
+ * {@link #SECTION_GAP}, the minimap at the left at the map's aspect ({@link MinimapDisplay#getMapAspect}), at least square and at most
+ * {@link #MINIMAP_WIDTH_SHARE} of the console's inner width where that is wider than square, the command display at the right in a grid of
+ * {@link #COMMAND_COLUMNS} by {@link #COMMAND_ROWS}, and between them the selection display and the queue region.
  * <p>
  * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while its part's widget is visible. The
  * command display gets no room while the HUD does not command. The message display covers the free part of the world, {@link #MESSAGE_MARGIN} in

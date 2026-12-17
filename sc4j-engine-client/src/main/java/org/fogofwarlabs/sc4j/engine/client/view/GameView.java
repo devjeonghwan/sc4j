@@ -14,7 +14,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Read-only view of a running game for the client: game time, players and relations, map, units, dying units, projectiles, visibility, resources,
+ * Reads a running game for the client: game time, players and relations, map, units, dying units, projectiles, visibility, resources,
  * capacities and placement rules. The client changes the game only through commands ({@link org.fogofwarlabs.sc4j.engine.command.CommandSink}).
  * <p>
  * Units and players are the game's own {@link Unit} and {@link Player} objects; their state is read through {@link #getUnitView} and

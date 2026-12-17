@@ -10,13 +10,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Binds an entity kind to the standard animation system: which visual an entity of the kind shows and which animation it plays, how the
+ * Binds an entity kind to {@link StandardAnimationSystem}: which visual an entity of the kind shows and which animation it plays, how the
  * visual columns reset ({@link #getColumnReset()}) and whether a visual type change keeps the animation
  * ({@link #isAnimationKeptOnVisualChange()}). The system reads the last two once, when it is built.
  * <p>
  * The system asks the binding once per tick for each allocated entity of the kind in pool order, then for each retired entity
- * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#getFirstRetired()}) in retire order. The binding only reads game state and draws
- * no random value.
+ * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#getFirstRetired()}) in retire order. The binding only reads simulation state and
+ * draws no random value.
  *
  * @param <E> the entity type of the kind
  */

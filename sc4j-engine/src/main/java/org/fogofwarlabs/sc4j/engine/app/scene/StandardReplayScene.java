@@ -33,9 +33,9 @@ import java.util.List;
  * driven by the {@link ReplayPlayer} the replay creates ({@link GamePlayback#createPlayer}), which keeps a state snapshot every
  * {@value #SNAPSHOT_INTERVAL} ticks for the seeks back, or restarts a game that cannot snapshot: the scene then shows the new game from the next
  * update on. The playback runs at the replayed game's current tick rate times its speed. A seek runs over the next updates
- * ({@link ReplayPlayer#requestSeek}) while the scene keeps drawing its frames. The console's queue region holds the engine
- * {@link ReplayPanel}; the status line names the checkpoints the playback missed. Slash commands: the session commands and {@code /seek} (a game
- * time).
+ * ({@link ReplayPlayer#requestSeek}) while the scene keeps drawing its frames. The HUD's queue region holds the engine {@link ReplayPanel};
+ * the status line shows the count of state hash checkpoints that did not match, if any. Slash commands: the session commands and {@code /seek} (a
+ * game time).
  */
 public final class StandardReplayScene extends SessionScene implements ReplayPanel.Viewer, ReplayPlayer.Listener {
     /**

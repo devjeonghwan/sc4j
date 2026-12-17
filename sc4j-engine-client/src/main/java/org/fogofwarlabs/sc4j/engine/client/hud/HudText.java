@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Names the texts of the engine HUD by their translation key. The texts are in the HUD catalog of this package ({@code hud.properties} in
- * English, one file per other language); a text with {@code {0}}, {@code {1}}, ... placeholders takes values through {@link HudTexts#format}.
+ * Names the texts of the engine HUD by their text key. The texts are in the HUD catalog of this package ({@code hud.properties} in English, one
+ * file per other language); a text with {@code {0}}, {@code {1}}, ... placeholders takes values through {@link HudTexts#format}.
  */
 public enum HudText implements TranslatedText {
     /**

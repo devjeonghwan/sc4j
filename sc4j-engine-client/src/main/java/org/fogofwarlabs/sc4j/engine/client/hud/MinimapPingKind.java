@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Names what a minimap ping marks: an open key, compared by identity. The engine's own kind is {@link #ALERT}; a game adds its own with
+ * Names what a minimap ping marks: an open key, compared by identity. The engine's own kind is {@link #ALERT}; a mod adds its own with
  * {@link #of}, each with the colour the engine {@link Minimap} draws it in.
  */
 public final class MinimapPingKind {

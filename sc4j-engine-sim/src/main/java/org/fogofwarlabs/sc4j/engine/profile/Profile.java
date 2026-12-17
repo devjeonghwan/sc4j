@@ -559,7 +559,7 @@ public final class Profile {
      * Begins a measured stretch of a section on the stack of open sections.
      *
      * @param section a section of this profile
-     * @throws IllegalStateException if {@value #MAXIMUM_SECTIONS} sections are open
+     * @throws IllegalStateException if {@value #MAXIMUM_SECTIONS} measured stretches are open
      */
     void beginSection(@NotNull ProfileSection section) {
         assert Thread.currentThread() == this.owner : "A profile is used from the thread that begins its frames.";

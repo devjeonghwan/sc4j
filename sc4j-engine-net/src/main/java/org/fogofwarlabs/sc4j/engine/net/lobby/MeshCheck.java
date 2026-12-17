@@ -55,9 +55,9 @@ public final class MeshCheck<A> {
 
 
     /**
-     * Sets the peers this member connects: disconnects the ones no longer named and connects every new one and every one whose connection
-     * failed or was closed. A peer whose connect the network refuses stays out of the peers and is a refused peer until a later call connects
-     * it ({@link #getRefusedPeers()}).
+     * Sets the peers this member connects: disconnects the connected peers that are not named and connects every new one and every one whose
+     * connection failed or was closed. A peer whose connect the network refuses stays out of the peers and is a refused peer until a later call
+     * connects it ({@link #getRefusedPeers()}).
      *
      * @param named the other members' addresses, without this member's own and the host's
      * @return {@code true} if every named peer is connected, {@code false} if the network refused a connect
@@ -100,7 +100,7 @@ public final class MeshCheck<A> {
     }
 
     /**
-     * Finds the peers this member reaches now.
+     * Finds the peers this member reaches.
      *
      * @return the reachable peers, in the order they were connected
      */

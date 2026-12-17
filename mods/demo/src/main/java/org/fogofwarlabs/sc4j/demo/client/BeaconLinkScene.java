@@ -37,12 +37,12 @@ import java.util.Locale;
  * the rooms and enters the channel chat.
  * <p>
  * The left side lists the rooms (name, map, players, turn rate, the room's mod and version, its state: open, private, full, started or closed
- * for another version, and latency bars) with their filter (search text, latency, largest player count, closed games). Host opens the create
+ * for another version, and latency bars) with their filter (search text, latency, largest player count, closed rooms). Host opens the create
  * popup ({@value #CREATE_DIALOG}: room name, map with the recently hosted maps first, turn rate, public or private with a password) and
  * publishes the room, Join joins the selected room of this mod, asking for the password of a private room ({@link DemoPopup#PROMPT}), Refresh
  * searches again once the last search is complete.
  * <p>
- * The right side shows the channel's users (name, mod, status, latency), the channel list or the friends, with the chat log and its input
+ * The right side shows the channel's players (name, mod, status, latency), the channel list or the friends, with the chat log and its input
  * under them; typed lines go to the channel, slash commands ({@code /help}) whisper, join channels and manage friends. The presence choice
  * shows this player online or away, asking for an optional away text. Every name shows with its tag.
  * <p>
@@ -127,7 +127,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     public static final int FRIENDS_TAB_ID = 53;
     /**
-     * The id of the side table: users, channels or friends.
+     * The id of the side table: the channel's players, the channels or the friends.
      */
     public static final int SIDE_ID = 54;
     /**
@@ -262,7 +262,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     public enum SidePanel {
         /**
-         * The users of the channel.
+         * The players in the channel.
          */
         USERS,
         /**
@@ -910,7 +910,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     }
 
     /**
-     * Whispers the selected user or friend (the input gets {@code /w Name#tag }), or joins the selected channel.
+     * Whispers the selected player or friend (the input gets {@code /w Name#tag }), or joins the selected channel.
      */
     private void runFirstAction() {
         ChannelChat current = this.chat;
@@ -937,7 +937,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
     }
 
     /**
-     * Adds the selected user as a friend, or removes the selected friend.
+     * Adds the selected player as a friend, or removes the selected friend.
      */
     private void runSecondAction() {
         ChannelChat current = this.chat;

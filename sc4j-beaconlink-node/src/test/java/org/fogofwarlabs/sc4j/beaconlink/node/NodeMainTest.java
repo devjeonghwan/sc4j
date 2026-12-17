@@ -205,7 +205,7 @@ final class NodeMainTest {
             BufferedReader joinerOutput = createReader(joiner);
             String joinerPort = awaitLine(joinerOutput, LISTEN_LINE).group(1);
 
-            // The joiner is connected once the seed answered its hello, and the seed is reachable (a full peer) since that hello came from an
+            // The second node is connected once the seed answered its hello, and the seed is reachable (a full peer) since that hello came from an
             // address it never sent to.
             awaitLine(joinerOutput, CONNECTED_LINE);
             startDrain(joinerOutput);

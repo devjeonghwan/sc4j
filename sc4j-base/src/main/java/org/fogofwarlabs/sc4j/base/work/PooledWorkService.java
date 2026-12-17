@@ -89,7 +89,7 @@ final class PooledWorkService extends WorkService {
     }
 
     /**
-     * @return the number of threads that run the slices of a compute call, the caller included
+     * @return the number of threads that run the indexes of a compute call, the caller included
      */
     @Override
     int getComputeParallelism() {

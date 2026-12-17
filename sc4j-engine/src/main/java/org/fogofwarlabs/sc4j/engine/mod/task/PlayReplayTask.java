@@ -22,7 +22,7 @@ import java.util.function.BooleanSupplier;
  * {@code --replay} by its format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}) and plays it to its end with the
  * forward-only player the replay creates ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates
  * from the replay's setup ({@link ModPlaybackGames#createGame}), keeping the shared state hash after every tick
- * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the recording differs. Each tick is one frame of a
+ * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the replay differs. Each tick is one frame of a
  * profile of its own ({@link PacerProfile}), which logs a report of each report interval ({@link Profile#DEFAULT_REPORT_INTERVAL}) and one of
  * the whole playback. A mod with games or with playback games only ({@link ModRegistration#registerPlaybackGames}) has it. Its arguments:
  * {@snippet lang = "text":

@@ -35,7 +35,7 @@ import java.util.*;
  * <p>
  * Without a direct path after the punch time, the channel looks for a relay ({@link RelaySearch}). Through the relay it sends its sealed
  * datagrams inside relay frames of its own channel to the relay; the relay passes them on inside its channel to the other side and cannot open
- * them. Probes through the relay open the channel as before. Without any relay the channel fails with
+ * them. Probes through the relay open the channel like direct probes. Without any relay the channel fails with
  * {@link ChannelFailure#PAIR_CANNOT_CONNECT}; nodes never relay. When the relay's channel closes, the channel looks for another relay and fails
  * the same way if there is none; its state stays open meanwhile.
  * <p>

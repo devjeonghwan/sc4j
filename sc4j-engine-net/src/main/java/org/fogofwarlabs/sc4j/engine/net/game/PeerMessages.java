@@ -297,7 +297,7 @@ public final class PeerMessages<A> implements Closeable {
 
     /**
      * Sends what is due and takes every arrived message: a message joins its channel, a leave departs its sender, and a participant whose
-     * stream closed departs once its arrived messages were taken. A participant whose stream cannot be read is removed.
+     * stream closed departs after its arrived messages are read. A participant whose stream cannot be read is removed.
      *
      * @throws IOException           if the link fails
      * @throws IllegalStateException if the messages are closed

@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 /**
  * Gives the pointer position that a game screen's parts follow: the edge scroll, the cursor and the placement footprint.
  * <p>
- * A negative column means no pointer. The engine default is {@link ScreenInput}; a game supplies its own through
+ * A negative column means no pointer. The engine default is {@link ScreenInput}; a mod supplies its own through
  * {@link GameScreen.Builder#setPointer}.
  */
 public interface ScreenPointer {

@@ -24,7 +24,7 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the queue
- * slot (one byte). Executing a command does nothing for a freed or reused producer slot. Otherwise it cancels through
+ * slot (one byte). Executing a command does nothing for a producer whose pool slot is freed or reused. Otherwise it cancels through
  * {@link PlayerActions#cancel}: a unit the issuing player does not own is refused, a building under construction cancels its construction
  * whatever the slot, any other unit cancels the entry in the slot, and an empty slot does nothing.
  * <p>

@@ -46,7 +46,7 @@ public final class Picture {
      * @param width        the width in pixels, at least {@code 1}
      * @param height       the height in pixels, at least {@code 1}
      * @param color        the colour layer, RGBA
-     * @param teamMask     the team colour mask, or {@code null}
+     * @param teamMask     the team colour mask, or {@code null} for none
      * @param anchorX      the horizontal position of the anchor
      * @param anchorY      the vertical position of the anchor
      * @param borderLeft   the width of the left edge a sliced drawing keeps

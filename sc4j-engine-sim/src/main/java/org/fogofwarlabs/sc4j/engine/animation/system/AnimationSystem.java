@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #getInstructionLimit()}).
  * <p>
  * Entities are updated once per tick, kind by kind in the order the system animates them and in pool order within a kind. Random values come
- * only from the game generator; starting and stopping an animation draws nothing and runs no instruction.
+ * only from the game's random generator; starting and stopping an animation draws nothing and runs no instruction.
  */
 public interface AnimationSystem extends GameSystem {
     /**

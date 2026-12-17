@@ -18,12 +18,12 @@ import java.util.HexFormat;
 import java.util.Map;
 
 /**
- * Gives a lobby the maps of the {@link MapFolders} of a mod; the engine's default {@link LobbyMaps}.
+ * Gives a lobby the maps of the {@link MapFolders} of a mod; the engine default {@link LobbyMaps}.
  * <p>
  * A map is any file of the read folders of the reference's size whose contents have the reference's digest, whatever its name
- * ({@link #findFile}); a file of another size is not read. A joiner receives a missing map into a partial file of the save folder named by the
+ * ({@link #findFile}); a file of another size is not read. A guest receives a missing map into a partial file of the save folder named by the
  * map's digest ({@link MapFolders#getPartialFile}), up to a largest length. A complete map that passes the {@link MapFileCheck} is saved under
- * the reference's name and the map file extension ({@link MapFolders#moveFile}). A partial file left by a failed or canceled download is
+ * the reference's name and the map file extension ({@link MapFolders#moveFile}). A partial file left by a failed or cancelled download is
  * resumed by the next download of the map ({@link FileMapReceiver}); each new receiver first deletes the stale partial files
  * ({@link MapFolders#deleteStalePartialFiles}).
  * <p>
@@ -32,7 +32,7 @@ import java.util.Map;
  */
 public final class FolderLobbyMaps implements LobbyMaps {
     /**
-     * The longest map a joiner receives unless the maps are created with another length, in bytes.
+     * The longest map a guest receives unless the maps are created with another length, in bytes.
      */
     public static final long DEFAULT_MAXIMUM_MAP_LENGTH = 1L << 28;
 
@@ -47,7 +47,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
     private static final char FIRST_NAME_CHARACTER = ' ';
 
     /**
-     * The most partial files a joiner tries for one map; files after the first serve runs that receive the same map at the same time.
+     * The most partial files a guest tries for one map; files after the first serve runs that receive the same map at the same time.
      */
     private static final int PARTIAL_FILE_LIMIT = 9;
 
@@ -105,7 +105,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
      *
      * @param folders          the map folders
      * @param fileExtension    the extension of a saved map's file name with its dot, such as {@code .json}
-     * @param maximumMapLength the longest map a joiner receives, in bytes
+     * @param maximumMapLength the longest map a guest receives, in bytes
      * @param check            the check of a received map before it is saved
      */
     public FolderLobbyMaps(@NotNull MapFolders folders, @NotNull String fileExtension, long maximumMapLength, @NotNull MapFileCheck check) {
@@ -118,7 +118,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * @return the longest map a joiner receives, in bytes
+     * @return the longest map a guest receives, in bytes
      */
     public long getMaximumMapLength() {
         return this.maximumMapLength;
@@ -157,7 +157,7 @@ public final class FolderLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Creates the receiver a joiner receives a missing map into.
+     * Creates the receiver a guest receives a missing map into.
      * <p>
      * Deletes the stale partial files of the save folder first. The receiver holds the map's partial file, up to the longest map length; a
      * partial file another run holds is passed over for the next one. The complete map passes the check and is saved under the reference's

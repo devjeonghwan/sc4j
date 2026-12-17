@@ -123,7 +123,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
      * @param format     the texel format
      * @param sampling   the sampling
      * @return the created {@link TextureArray} instance, closed by the caller
-     * @throws IllegalArgumentException if a dimension or the layer count is not positive, or the device does not take the format
+     * @throws IllegalArgumentException if a dimension or the layer count is not positive, a dimension is above the device's limit, or the device does not take the format
      */
     @Override
     public @NotNull TextureArray createTextureArray(int width, int height, int layerCount,
@@ -154,7 +154,7 @@ public final class ImageGraphicsDevice implements GraphicsDevice {
     }
 
     /**
-     * Creates a {@link RenderTarget} instance without color targets.
+     * Creates a {@link RenderTarget} instance without colour targets.
      *
      * @return the created {@link RenderTarget} instance, closed by the caller
      */

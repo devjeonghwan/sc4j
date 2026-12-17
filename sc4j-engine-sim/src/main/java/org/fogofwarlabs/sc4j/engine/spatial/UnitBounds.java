@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
  * placed in the world. The game shares one instance ({@link org.fogofwarlabs.sc4j.engine.game.Game#getUnitBounds()}); the default is
  * {@link TableUnitBounds}, and a game definition sets another with {@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setUnitBounds}.
  * <p>
- * Coordinates are world units. Determinism contract: every method reads the game state only, changes nothing and allocates nothing.
+ * Coordinates are world units. Determinism contract: every method reads the simulation state only, changes nothing and allocates nothing.
  */
 public interface UnitBounds {
     /**

@@ -21,7 +21,8 @@ import java.util.List;
  * Names, loads and picks the detail versions of a font, picture, sprite sheet or tileset: the same resource at a whole multiple of its size.
  * The detail of resource {@code <key>} at multiple {@code n} is {@code <key>-<n>x}, for the multiples {@value #MINIMUM_MULTIPLE} up to
  * {@value #MAXIMUM_MULTIPLE}. A drawer draws from the smallest detail whose multiple is at least the physical pixels per resource pixel, or
- * from the largest one if none is that large ({@link DetailSet}).
+ * from the largest one if none is that large ({@link DetailSet}). At about one physical pixel per resource pixel or less it draws the resource
+ * itself.
  * <p>
  * Everything a detail places is {@code n} times the resource's: the size, anchor and borders of a picture; the frame box, anchor and frame
  * rectangles of a sprite sheet; the tile size of a tileset. A detail has the same layers (team colour mask, shadow), frames and tiles as its

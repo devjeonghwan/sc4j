@@ -21,9 +21,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs one controller per computer slot of the setup. Implements {@link ComputerPlayerSystem}. On attach it creates, with a
- * {@link ComputerControllerFactory}, the controller of every slot whose controller kind is {@link ControllerKind#COMPUTER}. In the ticks that
- * advance the game, at the decision interval ({@link #getSchedule()}), it runs every controller once in ascending slot index order.
+ * Runs one controller per computer player slot of the game setup. On attach it creates, with a {@link ComputerControllerFactory}, the
+ * controller of every player slot whose controller kind is {@link ControllerKind#COMPUTER}. In the ticks that advance the game, at the decision
+ * interval ({@link #getSchedule()}), it runs every controller once in ascending slot index order.
  * <p>
  * The state hash and the snapshot hold the controllers that are {@link StateHashContributor}s and {@link SnapshotContributor}s, in the order
  * they run. The system can snapshot only if every controller can ({@link SnapshotContributor#isSnapshotReady}).
@@ -40,7 +40,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     /**
      * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in every tick that advances the game.
      *
-     * @param factory creates the controller of each computer slot when the system is attached
+     * @param factory creates the controller of each computer player slot when the system is attached
      */
     public StandardComputerPlayerSystem(@NotNull ComputerControllerFactory factory) {
         this(factory, 1);
@@ -50,7 +50,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
      * Creates a {@link StandardComputerPlayerSystem} instance whose controllers decide in the ticks that advance the game whose game time is a
      * multiple of an interval.
      *
-     * @param factory          creates the controller of each computer slot when the system is attached
+     * @param factory          creates the controller of each computer player slot when the system is attached
      * @param decisionInterval the number of ticks from one decision to the next, at least {@code 1}
      * @throws IllegalArgumentException if the interval is below {@code 1}
      */
@@ -71,7 +71,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     }
 
     /**
-     * @return a copy of the controllers of the computer slots, in ascending slot index order
+     * @return a copy of the controllers of the computer player slots, in ascending slot index order
      */
     public @NotNull List<@NotNull ComputerController> getControllers() {
         return List.of(this.controllers);
@@ -93,7 +93,7 @@ public final class StandardComputerPlayerSystem implements ComputerPlayerSystem,
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Creates the controller of every computer slot of the setup, in ascending slot index order.
+     * Creates the controller of every computer player slot of the game setup, in ascending slot index order.
      *
      * @param game the game
      * @throws IllegalStateException if the factory returns a controller of another player

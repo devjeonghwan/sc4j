@@ -24,9 +24,9 @@ import org.jetbrains.annotations.Nullable;
  * as the order's target unit: an enemy the unit cannot attack ({@link CombatSystem#canAttack}) is dropped and the unit heads for the target
  * point again; without an engaged enemy the unit acquires one ({@link CombatSystem#findTarget}). An engaged enemy is pursued
  * ({@link CombatSystem#pursueTarget}) and fired at when the weapon is ready ({@link CombatSystem#fireWeapon}); when the pursuit ends, the enemy
- * is dropped.
+ * is dropped and the unit heads for the target point again.
  * <p>
- * Without an enemy, the order ends when the unit is within the arrival distance of the target point (the unit stops there), arrived with its
+ * Without an enemy, the order ends and the unit stops when the unit is within the arrival distance of the target point, arrived with its
  * group ({@link GroupArrival#hasArrived}), cannot reach the point, or stands still at its destination or short of the point.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.

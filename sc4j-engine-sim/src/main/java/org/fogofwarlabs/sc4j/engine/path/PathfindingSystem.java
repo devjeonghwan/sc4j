@@ -9,8 +9,9 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Finds paths for units over the terrain and holds each unit's current path. Positions are world units.
  * <p>
- * A path update depends only on the game state and the unit, draws no random value and allocates nothing. The queries change nothing and
- * allocate nothing. The default is {@link StraightLinePathfinding}.
+ * A path update depends only on the simulation state and the unit, draws no random value and allocates nothing. The queries change nothing and
+ * allocate nothing. The engine default is {@link StandardPathfindingSystem}; a game without pathfinding system gets
+ * {@link StraightLinePathfinding}.
  */
 public interface PathfindingSystem extends GameSystem {
     /**

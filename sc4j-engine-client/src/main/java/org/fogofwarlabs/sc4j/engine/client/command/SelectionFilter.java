@@ -12,7 +12,7 @@ import java.util.List;
  * adding units to a selection. Each filter keeps the candidates' order, takes each unit once and at most {@link #getCapacity} units; once full, a
  * later unit replaces the first taken unit with a lower replacement key. The filters change no unit.
  *
- * @param <U> the unit class of the game
+ * @param <U> the unit class of the mod
  */
 public final class SelectionFilter<U extends Unit> {
     private final int capacity;

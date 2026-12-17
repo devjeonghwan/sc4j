@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Tests what the sessions of a run use as its command line names it: the seeds and the peers file it was given, the account's key, player
+ * Tests what the sessions of a run use as its command line names it: the seed nodes and the peers file it was given, the account's key, player
  * stamp, shared friends and shared ignored players, and a guest's kept in memory only.
  */
 final class ClientSetupTest {

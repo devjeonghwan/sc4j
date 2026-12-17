@@ -10,7 +10,7 @@ public enum SliceFill {
     STRETCH,
     /**
      * Repeats each edge along its side and the centre over the rest at the picture's own size, the last repeat cut at the far side; nothing is
-     * scaled except corners that the rectangle is too small for.
+     * scaled except borders that the rectangle is too small for.
      */
     TILE
 }

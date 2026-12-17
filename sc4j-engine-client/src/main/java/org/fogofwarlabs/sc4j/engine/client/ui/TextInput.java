@@ -94,7 +94,7 @@ public class TextInput extends TextWidget {
     }
 
     /**
-     * Sets the text and moves the cursor after it.
+     * Sets the text, moves the cursor after it and drops the selection, the composition and the undo history.
      *
      * @param text the text
      */

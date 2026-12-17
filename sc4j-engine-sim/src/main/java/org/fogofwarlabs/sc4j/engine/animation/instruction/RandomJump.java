@@ -54,11 +54,11 @@ public final class RandomJump extends AnimationInstruction implements BranchInst
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Draws one value and continues at the target position if it is below the chance.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

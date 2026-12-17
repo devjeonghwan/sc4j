@@ -39,7 +39,7 @@ public interface GameLobby<A> extends GameStartSource<A> {
     @NotNull GameNetwork<A> getNetwork();
 
     /**
-     * @return the room's state at this machine
+     * @return the state of the lobby at this machine
      */
     @NotNull LobbyState getLobbyState();
 

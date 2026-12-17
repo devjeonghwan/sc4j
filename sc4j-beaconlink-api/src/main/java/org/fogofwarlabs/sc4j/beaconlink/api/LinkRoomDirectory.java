@@ -11,10 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lists the game rooms of a Beacon.Link network: the engine's {@link RoomDirectory} of a {@link LinkNetwork}. A published room is a
+ * Lists the rooms of a Beacon.Link network: the engine's {@link RoomDirectory} of a {@link LinkNetwork}. A published room is a
  * {@link HostedRoom} of the network's session, kept at its nodes; a search lists the rooms of the run's mod topic at the nodes
- * ({@link LinkRoomSearch}); a join opens the channel to the room's host, whose session checks the engine version, the session identity and the
- * password before the channel opens, and shows the channel's state and failure ({@link LinkRoomJoin}). The directory's poll hands every
+ * ({@link LinkRoomSearch}); a join opens the channel to the room's host, whose session checks the session identity and the password before
+ * the channel opens, and shows the channel's state and failure ({@link LinkRoomJoin}). The directory's poll hands every
  * participant whose join a published room accepted to the directory's {@link LinkAdmission}, which may apply a game's own rules, such as a
  * member cap or an address the game assigns each member; an admitted participant joins the overlay, and a refused participant's channel is
  * closed. A guest's lobby reads the channel's refusal from the join.
@@ -58,7 +58,7 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
      * Starts publishing a room at the session's nodes ({@link BeaconLinkSession#publishRoom(RoomDescription, String)}).
      *
      * @param description the room's description; its privacy follows from the password
-     * @param password    the password a joiner must prove, empty for a public room
+     * @param password    the password a guest must prove, empty for a public room
      * @return the published room, a {@link HostedRoom}
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      * @throws IllegalStateException    if the directory is closed
@@ -118,7 +118,7 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
      * Hands the participants whose join a published room accepted to the admission: adds an admitted participant to the overlay and closes the
      * channel of a refused one. An admitted participant the overlay cannot take (the overlay is closed or the session holds the most channels it
      * allows) has its channel closed too; the failure is logged and reported to the admission ({@link LinkAdmission#onAdmissionFailed}), and the
-     * poll goes on with the other joiners. Then forgets the withdrawn rooms.
+     * poll goes on with the other participants. Then forgets the withdrawn rooms.
      */
     @Override
     public void poll() {

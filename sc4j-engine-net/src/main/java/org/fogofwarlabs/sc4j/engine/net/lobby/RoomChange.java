@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Asks to change a room ({@link RoomState}): a member takes a slot or observes, says it is ready, or chooses the faction, team or color of its
- * slot; the host also opens, closes or gives a slot to a computer player, sets the faction, team or color of a computer slot, swaps what holds
+ * Asks to change a room ({@link RoomState}): a member takes a slot or observes, says it is ready, or chooses the faction, team or colour of its
+ * slot; the host also opens, closes or gives a slot to a computer player, sets the faction, team or colour of a computer slot, swaps what holds
  * two slots, and changes the map, the game options and the session rules.
  * <p>
  * The host applies a change only if its {@link RoomRules} allow it ({@link RoomRules#allows}), as the rules resolve it
@@ -380,7 +380,7 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Chooses the color of a slot; by default no two slots share a color.
+     * Chooses the colour of a slot; by default no two slots share a colour.
      */
     public static final class SetColor extends SlotChange {
         private final int colorIndex;
@@ -392,7 +392,7 @@ public abstract sealed class RoomChange {
         }
 
         /**
-         * @return the index of the player color
+         * @return the index of the player colour
          */
         public int getColorIndex() {
             return this.colorIndex;
@@ -526,7 +526,7 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Swaps what holds two slots: a member, a computer player, an open or a closed slot. Each slot keeps its team, color and faction, and a
+     * Swaps what holds two slots: a member, a computer player, an open or a closed slot. Each slot keeps its team, colour and faction, and a
      * moved member is not ready. Only the host.
      */
     public static final class SwapSlots extends RoomChange {
@@ -875,10 +875,10 @@ public abstract sealed class RoomChange {
     }
 
     /**
-     * Creates a {@link RoomChange} instance of a slot's color.
+     * Creates a {@link RoomChange} instance of a slot's colour.
      *
      * @param slot       the slot, one of the room's
-     * @param colorIndex the index of the player color
+     * @param colorIndex the index of the player colour
      * @return the created {@link RoomChange} instance
      */
     public static @NotNull RoomChange color(@NotNull RoomSlot slot, int colorIndex) {
@@ -962,7 +962,7 @@ public abstract sealed class RoomChange {
 
     /**
      * Checks the change by the engine's default rules: the slot exists and is open, the member owns the slot (the host also a slot no member
-     * plays), a ready member has the map, a color is free, a slot of a member is not opened, closed or given away, two swapped slots exist and
+     * plays), a ready member has the map, a colour is free, a slot of a member is not opened, closed or given away, two swapped slots exist and
      * differ, and the rules fit the room message. Who may make a host change is the lobby's check.
      *
      * @param room   the room

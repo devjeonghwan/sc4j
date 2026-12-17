@@ -141,7 +141,7 @@ public final class Game implements SnapshotSubject {
 
         /**
          * Appends the values of each player in one column of a player table to a breakdown under construction, each named after the column,
-         * {@code player} and the player index.
+         * {@code player} and the player's slot index.
          *
          * @param parts      the breakdown under construction
          * @param columnName the name of the column's part
@@ -805,7 +805,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Finds the setup slot of a player: its controller, team, color and faction.
+     * Finds the setup slot of a player: its controller, team, colour and faction.
      *
      * @param player the player of this game
      * @return the slot of the setup whose index is the player's, or {@code null} if the setup has no slot of the player
@@ -1279,7 +1279,7 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Computes the shared state hash with the hash of each of its parts as {@link #computeSharedStateHashBreakdown()} does, each shared column
-     * of a player table followed by the values of each player, named {@code <column part name> player <player index>}, and each shared system
+     * of a player table followed by the values of each player, named {@code <column part name> player <slot index>}, and each shared system
      * that names the parts of its hash ({@link StateHashPartContributor}) followed by those parts, each named
      * {@code system <key name> <part name>}. Hashes every named part alone, so it costs more than the breakdown without them. Changes no state.
      *

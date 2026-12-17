@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link org.fogofwarlabs.sc4j.engine.rules.ContentRules#apply}).
  * <p>
  * Determinism contract: the modifiers of a stat are applied in registration order, each to the result of the previous one, starting from the
- * table value. A modifier is immutable and shared by every game of a definition; it reads only the game state its query names, draws no random
+ * table value. A modifier is immutable and shared by every game of a definition; it reads only the simulation state its query names, draws no random
  * value, changes no state and allocates nothing.
  * <p>
  * A query may name no subject ({@link StatQuery#findSubject()}); {@link StatQuery#getSubject()} throws for such a query.

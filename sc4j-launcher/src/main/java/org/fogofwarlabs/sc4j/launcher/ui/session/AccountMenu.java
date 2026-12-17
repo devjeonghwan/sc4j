@@ -20,7 +20,7 @@ import java.util.function.Function;
  * Shows the logged-in account at the right end of the app bar and its menu: the account with its state over Friends, My status, Sign out
  * everywhere else and Log out; each reads and commands the account's {@link LauncherSessionView}.
  * <p>
- * Friends shows the friends with their merged state, the own friend code with Copy, adding a friend by code, and Whisper, Ignore and Remove
+ * Friends shows the friends with their merged state, the account's friend code with Copy, adding a friend by code, and Whisper, Ignore and Remove
  * for the selected friend; Whisper closes the panel and hands the friend to the window ({@link Actions#onWhisper}). My status chooses between
  * Online and Away with an away text, and Sign out everywhere else asks once. Without a connection the panels show a notice and Sign out
  * everywhere else is disabled. Log out closes the menu and hands the log out to the window.
@@ -36,7 +36,7 @@ public final class AccountMenu {
         void onLogOut();
 
         /**
-         * Called when the user copies text, the own friend code.
+         * Called when the user copies the account's friend code.
          *
          * @param text the text for the clipboard
          */
@@ -52,7 +52,7 @@ public final class AccountMenu {
     }
 
     /**
-     * Shows the Friends panel: the own friend code with Copy, the friends, Whisper, Ignore and Remove for the selected friend, and adding a
+     * Shows the Friends panel: the account's friend code with Copy, the friends, Whisper, Ignore and Remove for the selected friend, and adding a
      * friend by code.
      */
     private final class FriendsPanel {

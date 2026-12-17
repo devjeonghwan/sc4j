@@ -9,8 +9,8 @@ import java.util.MissingResourceException;
 
 /**
  * Holds the texts of the engine's application scenes ({@link AppText}) of one locale, read from the application catalog once on creation;
- * reading a text allocates nothing. The locale is the run's ({@code ModContext.getLocale()}). A language the catalog does not have reads the
- * English texts.
+ * reading a text allocates nothing. The locale is the run's ({@link org.fogofwarlabs.sc4j.engine.mod.ModContext#getLocale()}). A language the
+ * catalog does not have reads the English texts.
  */
 public final class AppTexts {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.app.app", AppTexts.class.getClassLoader());

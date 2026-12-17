@@ -174,7 +174,7 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * @return the number of slots, changed by a growth ({@link PoolGrowth})
+     * @return the number of slots, changed by a growth ({@link PoolGrowth}) or a snapshot restore
      */
     public int getCapacity() {
         return this.capacity;

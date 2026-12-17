@@ -14,11 +14,11 @@ import java.util.TreeMap;
  */
 public final class TilesetLegend {
     /**
-     * The multiplier of the horizontal tile in the variant hash.
+     * The multiplier of the tile column in the variant hash.
      */
     private static final int HORIZONTAL_HASH_FACTOR = 0x9E3779B1;
     /**
-     * The multiplier of the vertical tile in the variant hash.
+     * The multiplier of the tile row in the variant hash.
      */
     private static final int VERTICAL_HASH_FACTOR = 0x85EBCA77;
     /**
@@ -105,8 +105,8 @@ public final class TilesetLegend {
      * Selects the picture of a map tile: the variant of its code that a hash of the tile position picks.
      *
      * @param code  the tile code
-     * @param tileX the horizontal tile
-     * @param tileY the vertical tile
+     * @param tileX the column of the map tile
+     * @param tileY the row of the map tile
      * @return the tile index
      * @throws IllegalArgumentException if the legend has no pictures for the code
      */

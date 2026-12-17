@@ -32,11 +32,11 @@ public final class ReplayAutosave {
     }
 
     /**
-     * Copies a written replay under another name, replacing an existing file and creating the folders.
+     * Copies a written replay under another name, replacing an existing file and creating the folders. Logs the result.
      *
      * @param written the written replay, or {@code null} when none was written
      * @param target  the chosen file
-     * @return {@code true} if the file was written, {@code false} otherwise
+     * @return {@code true} if the chosen file holds the replay, {@code false} otherwise
      */
     public static boolean saveCopy(@Nullable Path written, @NotNull Path target) {
         if (written == null || !Files.isRegularFile(written)) {

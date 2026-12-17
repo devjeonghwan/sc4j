@@ -170,7 +170,7 @@ final class SessionPresenter {
             }
 
             /**
-             * Called when the user copies text, the own friend code.
+             * Called when the user copies the account's friend code.
              *
              * @param text the text for the clipboard
              */

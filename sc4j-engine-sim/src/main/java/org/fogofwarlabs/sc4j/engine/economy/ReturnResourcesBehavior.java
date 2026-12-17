@@ -17,8 +17,8 @@ import org.jetbrains.annotations.NotNull;
  * When the order starts, the nearest drop-off ({@link HarvestSystem#findDropOff}) becomes the order's target unit. Each update:
  * <ul>
  *     <li>a worker that carries nothing goes back to gathering;</li>
- *     <li>a worker whose drop-off is gone takes the nearest one, or ends the order;</li>
- *     <li>a worker out of reach walks to the drop-off;</li>
+ *     <li>a worker whose drop-off is gone or has another owner takes the nearest one, or ends the order;</li>
+ *     <li>a worker out of reach walks to the drop-off, and ends the order if it stopped out of reach;</li>
  *     <li>a worker in reach delivers ({@link HarvestTrips#deliver}) and goes back to gathering.</li>
  * </ul>
  * Going back to gathering gives the gather order on the worker's container ({@link HarvestSystem#getGatherTarget}), or without a target if

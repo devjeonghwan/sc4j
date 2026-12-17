@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Checks a map file a joiner received before {@link FolderLobbyMaps} saves it, for example that it is a map of the game's format; a game may
+ * Checks a map file a guest received before {@link FolderLobbyMaps} saves it, for example that it is a map of the game's format; a game may
  * also load the map here. A map that fails the check is not saved and stays missing.
  */
 @FunctionalInterface

@@ -25,7 +25,7 @@ final class CommandRegistryTest {
     private static final int MAXIMUM_LEVEL = 9;
 
     /**
-     * A test command: a rally point, a WORD x and a DWORD y.
+     * A test command: a rally point, an unsigned 16-bit x and a 32-bit y.
      */
     private static final class Rally {
         private final int x;

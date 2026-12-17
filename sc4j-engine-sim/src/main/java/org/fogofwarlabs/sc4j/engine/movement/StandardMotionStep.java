@@ -109,7 +109,7 @@ public final class StandardMotionStep implements MotionStep {
     /**
      * Sets the distance the step covers.
      * <p>
-     * The standard step commits the position only.
+     * This step commits the position only.
      *
      * @param speed the fixed-point distance
      */
@@ -120,7 +120,7 @@ public final class StandardMotionStep implements MotionStep {
     /**
      * Sets whether the step starts the walking animation.
      * <p>
-     * The standard step plays no walking animation.
+     * This step plays no walking animation.
      *
      * @param starting whether the object starts to move
      */
@@ -131,7 +131,7 @@ public final class StandardMotionStep implements MotionStep {
     /**
      * Sets whether the step ends the walking animation.
      * <p>
-     * The standard step plays no walking animation.
+     * This step plays no walking animation.
      *
      * @param stopping whether the object stops moving
      */
@@ -142,7 +142,7 @@ public final class StandardMotionStep implements MotionStep {
     /**
      * Sets the movement flags before the step.
      * <p>
-     * The standard step commits the flags after the step only.
+     * This step commits the flags after the step only.
      *
      * @param movementFlags the flags
      */

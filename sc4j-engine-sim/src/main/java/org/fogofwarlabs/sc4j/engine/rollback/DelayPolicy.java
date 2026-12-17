@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Chooses the input delay and the mode of the local machine in a tick-stamped network game from what its session measured. The session asks
+ * Chooses the input delay and the mode of this machine in a tick-stamped network game from what its session measured. The session asks
  * before the first tick and at every new tick, clamps the delay to the rules' maximum and replaces a mode the rules do not allow
  * ({@link InputMode}).
  * <p>

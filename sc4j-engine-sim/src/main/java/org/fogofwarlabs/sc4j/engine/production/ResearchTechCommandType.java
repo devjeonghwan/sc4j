@@ -25,8 +25,8 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the tech
- * index (two bytes). Executing a command does nothing for a freed or reused producer slot or a tech index outside the content. Otherwise it
- * starts the research through {@link PlayerActions#research}, which refuses a unit the issuing player does not own and what
+ * index (two bytes). Executing a command does nothing for a producer whose pool slot is freed or reused or for a tech index outside the content.
+ * Otherwise it starts the research through {@link PlayerActions#research}, which refuses a unit the issuing player does not own and what
  * {@link ResearchSystem#startResearch(ActionRequest, Unit, TechType)} does not allow.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.

@@ -25,7 +25,7 @@ import java.util.Locale;
  */
 public final class ModHostOptions {
     /**
-     * Creates the run's Beacon.Link once the run's identity is known. The caller closes what it creates after the host is closed.
+     * Creates the run's Beacon.Link once the run's mod identity is known. The caller closes what it creates after the mod host is closed.
      */
     @FunctionalInterface
     public interface BeaconLinkFactory {
@@ -62,8 +62,8 @@ public final class ModHostOptions {
 
         /**
          * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
-         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, a work service of the host's
-         * own, the class loader of the engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
+         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, a work service of the mod
+         * host's own, the class loader of the engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
          *
          * @param install the install
          */
@@ -90,7 +90,7 @@ public final class ModHostOptions {
         /**
          * Sets the mod's files, for a run that names its own settings file, storage or log folder.
          *
-         * @param files the files of the mod the host runs
+         * @param files the files of the mod the mod host runs
          * @return this instance for chaining
          */
         public @NotNull Builder setFiles(@NotNull ModFiles files) {
@@ -148,7 +148,7 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the translator of the run; the caller closes it after the host is closed.
+         * Sets the translator of the run; the caller closes it after the mod host is closed.
          *
          * @param translator the translator
          * @return this instance for chaining
@@ -185,9 +185,9 @@ public final class ModHostOptions {
 
         /**
          * Sets the work scope the run's scope opens in ({@link org.fogofwarlabs.sc4j.engine.mod.ModContext#getWork()}), for example the root of
-         * the process's work service; the caller closes it after the host is closed.
+         * the process's work service; the caller closes it after the mod host is closed.
          *
-         * @param work the parent scope, or {@code null} for a work service the host creates and closes itself
+         * @param work the parent scope, or {@code null} for a work service the mod host creates and closes itself
          * @return this instance for chaining
          */
         public @NotNull Builder setWork(@Nullable WorkScope work) {
@@ -335,7 +335,7 @@ public final class ModHostOptions {
     }
 
     /**
-     * @return the work scope the run's scope opens in, or {@code null} for a work service the host creates and closes itself
+     * @return the work scope the run's scope opens in, or {@code null} for a work service the mod host creates and closes itself
      */
     public @Nullable WorkScope getWork() {
         return this.work;

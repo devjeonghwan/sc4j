@@ -58,7 +58,7 @@ public class Container extends Widget {
      * Adds a child on top of the others and lays the children out.
      *
      * @param child the child, in no container
-     * @throws IllegalArgumentException if the child is in a container already
+     * @throws IllegalArgumentException if the child is in a container already or is a layer
      */
     public final void add(@NotNull Widget child) {
         this.add(this.children.size(), child);
@@ -70,7 +70,7 @@ public class Container extends Widget {
      *
      * @param index the position, {@code 0} for the bottom, the child count for the top
      * @param child the child, in no container
-     * @throws IllegalArgumentException  if the child is in a container already
+     * @throws IllegalArgumentException  if the child is in a container already or is a layer
      * @throws IndexOutOfBoundsException if the position is outside the drawing order
      */
     public final void add(int index, @NotNull Widget child) {

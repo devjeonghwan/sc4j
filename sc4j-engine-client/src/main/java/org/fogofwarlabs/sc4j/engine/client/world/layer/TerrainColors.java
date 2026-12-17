@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * Colours the terrain of a game, one colour per tile, for the engine default world view and minimap. Walkable ground has the colour of its
  * elevation level (levels above the last colour use the last); an unwalkable tile has the obstacle colour. A tile takes the walk cell at its
- * centre ({@link #getColorLayers}). Colours are packed {@code 0xAARRGGBB}, except the draw colours of {@link #getDrawColor}.
+ * centre ({@link #getColor}). Colours are packed {@code 0xAARRGGBB}, except the draw colours of {@link #getDrawColor}.
  */
 public final class TerrainColors {
     private static final int @NotNull [] DEFAULT_GROUND_COLORS = {0xFF4A6B2F, 0xFF6B7D3A, 0xFF8C8A4F};

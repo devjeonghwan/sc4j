@@ -41,7 +41,7 @@ public final class RoomStore {
      * @param capacity              the largest number of rooms, withdrawals included
      * @param capacityPerHost       the largest number of rooms of one host key, withdrawals included
      * @param capacityPerConnection the largest number of rooms of one connection of a host, withdrawals included
-     * @param maximumLifetimeMillis the longest time an advertisement may expire after the moment it is offered
+     * @param maximumLifetimeMillis the longest time an advertisement may expire after the moment it is offered, in milliseconds
      * @throws IllegalArgumentException if a value is not positive
      */
     public RoomStore(int capacity, int capacityPerHost, int capacityPerConnection, long maximumLifetimeMillis) {

@@ -19,11 +19,11 @@ import java.util.List;
  * reference and the faction also have their own wire forms ({@link #writeMap}, {@link #writeFaction}).
  * <p>
  * Wire format ({@link DataOutput}, big-endian): the map name (modified UTF-8), the map size (eight bytes), the map digest (its length in four
- * bytes, then its bytes), the number of slots (one byte) and per player its slot index, controller kind ({@link ControllerKind} position), team
- * and color index (four bytes each) and its faction ({@link #writeFaction}); the player count (four bytes); the seed (eight bytes); the option
- * count (two bytes) and per option its position (two bytes), its value kind (one byte: {@code 1} integer, {@code 2} long, {@code 3} boolean,
- * {@code 4} string) and its value; then the number of pool capacities the setup sets (two bytes) and per pool capacity its position in the
- * codec's pool capacity keys (two bytes) and its value (four bytes).
+ * bytes, then its bytes), the number of slots (one byte) and per player its slot index (four bytes), controller kind ({@link ControllerKind}
+ * position, one byte), team and colour index (four bytes each) and its faction ({@link #writeFaction}); the player count (four bytes); the seed
+ * (eight bytes); the option count (two bytes) and per option its position (two bytes), its value kind (one byte: {@code 1} integer,
+ * {@code 2} long, {@code 3} boolean, {@code 4} string) and its value; then the number of pool capacities the setup sets (two bytes) and per
+ * pool capacity its position in the codec's pool capacity keys (two bytes) and its value (four bytes).
  */
 public final class GameSetupCodec {
     private static final int MAXIMUM_DIGEST_LENGTH = 1 << 24;

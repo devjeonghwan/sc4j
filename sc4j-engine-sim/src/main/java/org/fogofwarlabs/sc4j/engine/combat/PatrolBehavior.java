@@ -14,8 +14,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Moves a unit back and forth between where its patrol started and the target point of the current order, fighting the enemies it meets like
- * an attack-move ({@link AttackMoveBehavior}): the engine default behavior of a patrol order. The standard order system
- * ({@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem}) declares its unit columns.
+ * an attack-move ({@link AttackMoveBehavior}): the engine default behavior of a patrol order.
+ * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} declares its unit columns.
  * {@snippet :
  * behaviors.register(patrol, new PatrolBehavior(game, game.getSystem(CombatSystem.KEY), 16));
  *}

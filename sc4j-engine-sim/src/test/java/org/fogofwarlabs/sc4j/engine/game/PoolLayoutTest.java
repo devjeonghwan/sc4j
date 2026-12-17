@@ -47,7 +47,7 @@ final class PoolLayoutTest {
     private static final int CHAIN_LENGTH = 2;
 
     /**
-     * Keeps the per-game state of the native unit layout and hears the unit lifecycle.
+     * Keeps the per-game state of the game's own unit layout and hears the unit lifecycle.
      */
     private static final class NativeUnits implements GameSystem, UnitLifecycleListener {
         private final @NotNull List<@NotNull Integer> spawnedSlots;
@@ -172,7 +172,7 @@ final class PoolLayoutTest {
     }
 
     /**
-     * A unit that knows the native unit state of its game.
+     * A unit that knows the {@link NativeUnits} system of its game.
      */
     private static final class NativeUnit extends Unit {
         private final @NotNull NativeUnits owner;
@@ -185,7 +185,7 @@ final class PoolLayoutTest {
     }
 
     /**
-     * Creates the native unit factory and policy of every game and hands them and the allocator to the game's native unit system.
+     * Creates the unit factory and policy of every game and hands them and the allocator to the game's {@link NativeUnits} system.
      */
     private static final class NativeLayout implements PoolLayout<Unit> {
         private final int indexBase;
@@ -231,8 +231,8 @@ final class PoolLayoutTest {
     }
 
     /**
-     * Lays out a zero-based pool whose free list is a chain in a column: the growth of every game adds the chain length its native unit system
-     * holds plus one slot.
+     * Lays out a zero-based pool whose free list is a chain in a column: the growth of every game adds the chain length its {@link NativeUnits}
+     * system holds plus one slot.
      */
     private static final class ChainLayout implements PoolLayout<Unit> {
         private ChainLayout() {

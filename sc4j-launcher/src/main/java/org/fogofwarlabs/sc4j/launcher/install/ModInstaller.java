@@ -218,7 +218,7 @@ public final class ModInstaller {
     }
 
     /**
-     * Finds the installed mods with a newer release: each recorded mod that the catalog lists is checked against the latest release of its
+     * Finds the installed mods with a newer release: each recorded mod that is installed is checked against the latest release of its
      * repository. A newer release has a higher version or, if a tag is not a version, any other tag. A repository that cannot be read is
      * skipped.
      *

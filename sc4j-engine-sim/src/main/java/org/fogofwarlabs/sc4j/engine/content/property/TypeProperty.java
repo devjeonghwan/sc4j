@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * <p>
  * A property has a {@link StateScope}, the scope of its column. A {@link StateScope#SHARED} column, the default, is part of the shared state
  * hash. A {@link StateScope#MACHINE} column holds state a machine may hold differently from the other machines without the simulation
- * diverging; the shared state hash leaves it out, the full state hash holds it, and a rollback snapshot captures and restores it. A column is
+ * diverging; the shared state hash leaves it out, the full state hash holds it, and a snapshot captures and restores it. A column is
  * never {@link StateScope#LOCAL}: a snapshot holds every column of a content table.
  *
  * @param <V> the value type

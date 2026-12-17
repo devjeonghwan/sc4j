@@ -13,9 +13,9 @@ import java.util.List;
  * the bytes of the last capture and of the kept snapshots, the snapshot buffers it holds with their bytes, and the capture costs of each part
  * of the game's state ({@link SnapshotPartCost}). A time not measured yet is {@link #UNKNOWN}.
  * <p>
- * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}. The totals sum every measured time since the timeline was
- * created, the re-simulation of ticks after restores apart; a profile reads their changes
- * ({@link org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource}).
+ * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}. The totals sum every time measured since the timeline was
+ * created; the ticks re-simulated after restores are also summed on their own ({@link #getResimulationTotalNanos()}). A profile reads the
+ * changes of the totals ({@link org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource}).
  */
 public final class TimelineCosts {
     /**

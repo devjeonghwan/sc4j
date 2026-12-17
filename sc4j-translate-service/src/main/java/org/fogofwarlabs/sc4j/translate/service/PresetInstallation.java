@@ -50,7 +50,7 @@ public final class PresetInstallation {
     @FunctionalInterface
     public interface ProgressListener {
         /**
-         * Called on the installing thread after each part of a download.
+         * Called on the installing thread for each file that is already there and after each part a download or the check of a copy reads.
          *
          * @param installedBytes the bytes of the preset's files installed so far, the files that were already there included
          * @param totalBytes     the size of all files of the preset
@@ -126,7 +126,8 @@ public final class PresetInstallation {
 
 
     /**
-     * Downloads the files of the preset that are missing. A file that fails its size or checksum check is deleted.
+     * Installs the files of the preset that are missing: links or copies a matching file of a preset folder next to this one, else
+     * downloads it. A download that fails its size or checksum check is deleted.
      *
      * @param listener receives the progress on the calling thread
      * @throws IOException           if a file cannot be downloaded, does not match its size or checksum, or cannot be written
@@ -155,7 +156,7 @@ public final class PresetInstallation {
     }
 
     /**
-     * Stops a running {@link #install}; it throws {@link CancellationException} after the current part of its download.
+     * Stops a running {@link #install}; it throws {@link CancellationException} after the part of a file it is reading.
      */
     public void cancel() {
         this.cancelled = true;

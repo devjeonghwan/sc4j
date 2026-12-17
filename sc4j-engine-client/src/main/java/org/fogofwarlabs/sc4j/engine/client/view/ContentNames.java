@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names content in the player's language: unit types, resource and capacity kinds, techs, upgrades and the refusals of the game's own placement
+ * Names content in the player's language: unit types, resource and capacity kinds, techs, upgrades and the refusals of a mod's own placement
  * rules.
  */
 @FunctionalInterface
@@ -20,7 +20,7 @@ public interface ContentNames {
     @NotNull String getName(@NotNull ContentType type);
 
     /**
-     * Finds the shown text of a placement refusal, such as one the game defines ({@link PlacementVerdict#ofRefusal}). The default returns
+     * Finds the shown text of a placement refusal, such as one a mod defines ({@link PlacementVerdict#ofRefusal}). The default returns
      * {@code null}.
      *
      * @param refusal the verdict of the placement rules for the site

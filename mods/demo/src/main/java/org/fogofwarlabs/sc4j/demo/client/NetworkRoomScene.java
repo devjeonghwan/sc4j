@@ -15,11 +15,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, slot, faction, and whether
- * they are ready or still wait for the map); the faction of this machine's slot, Ready (toggles this machine's ready flag), Start (the host, once
- * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its room's
- * started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network screen with the reason
- * ({@link LobbyFailure#describe}).
+ * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, player slot,
+ * faction, and whether they are ready or still wait for the map); the faction of this machine's player slot, Ready (toggles this machine's
+ * ready flag), Start (the host, once every member is ready) and Leave (back to the network screen). When the game starts, every machine opens
+ * its game scene over its room's started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network
+ * screen with the reason ({@link LobbyFailure#describe}).
  */
 public final class NetworkRoomScene extends DemoMenuScene {
     /**

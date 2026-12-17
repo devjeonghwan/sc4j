@@ -18,21 +18,21 @@ import java.util.concurrent.Executor;
  * Holds the launcher update checks against GitHub releases: the newer version found by the last check, the result of the last check the user
  * asked for and the last update failure.
  * <p>
- * The Update dialog of a newer version opens automatically once per version and run ({@link #isOffered}), unless the player skipped the
- * version. Checks run on the background lane of the {@link LauncherServices} and deliver their results on the user interface executor.
+ * The Update dialog of a newer version opens automatically once per version while the launcher runs ({@link #isOffered}), unless the user
+ * skipped the version. Checks run on the background lane of the {@link LauncherServices} and deliver their results on the user interface executor.
  * Every method is called on the user interface thread. Each check also passes the latest version it read to the release service
  * ({@link LauncherReleaseService}), which the runtimes query.
  */
 public final class LauncherUpdates {
     /**
-     * Tests whether the Update dialog of a newer version opens automatically: once per version and run, while an account is logged in and no
-     * game runs, and not for the skipped version.
+     * Tests whether the Update dialog of a newer version opens automatically: once per version while the launcher runs, while an account is
+     * logged in and no run is running, and not for the skipped version.
      *
      * @param update   the newer version found by the check, or {@code null} if the launcher is up to date
      * @param settings the launcher settings, which name the skipped version
      * @param loggedIn whether an account is logged in
-     * @param running  whether a game runs
-     * @param offered  the version whose dialog was already opened in this run, or {@code null} if none
+     * @param running  whether a run is running
+     * @param offered  the version whose dialog was already opened since the launcher started, or {@code null} if none
      * @return {@code true} if the dialog opens, {@code false} otherwise
      */
     static boolean isOffered(@Nullable LauncherRelease update, @NotNull LauncherSettings settings, boolean loggedIn, boolean running,
@@ -151,7 +151,7 @@ public final class LauncherUpdates {
 
 
     /**
-     * Reads the last update failure and removes leftover downloads and update files. Called once per launcher run.
+     * Reads the last update failure and removes leftover downloads and update files. Called once after the launcher starts.
      */
     void cleanUp() {
         LauncherUpdater updater = this.services.getLauncherUpdater();

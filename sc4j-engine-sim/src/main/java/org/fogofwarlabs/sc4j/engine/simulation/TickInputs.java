@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
  * {@link #submitInputs} at the tick's command point; every submitted command executes at once, in submission order. Several inputs run in a
  * fixed order through {@link CompositeTickInputs}.
  * <p>
- * Determinism contract: the commands of a tick depend only on the tick, the game state before the tick and the command stream of the inputs,
+ * Determinism contract: the commands of a tick depend only on the tick, the simulation state before the tick and the command stream of the inputs,
  * never on a clock. A tick that runs again gets the same commands unless their owner replaced them.
  */
 public interface TickInputs {

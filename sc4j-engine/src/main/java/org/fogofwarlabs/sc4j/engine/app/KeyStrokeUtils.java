@@ -56,7 +56,7 @@ public final class KeyStrokeUtils {
      * Finds the hotkey bound to an action of a mod's key bindings.
      *
      * @param bindings the key bindings
-     * @param action   the action's name, as the game names it
+     * @param action   the action's name, as the mod names it
      * @return the hotkey, or {@code null} if the action is not bound or its key is unknown to the client
      */
     public static @Nullable Hotkey findHotkey(@NotNull KeyBindings bindings, @NotNull String action) {

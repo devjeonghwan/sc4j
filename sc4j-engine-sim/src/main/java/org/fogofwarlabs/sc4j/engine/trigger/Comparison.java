@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Compares a counted or measured value with the amount of a standard trigger condition.
+ * Compares a counted or measured value with the amount of an engine trigger condition.
  */
 public enum Comparison {
     /**
@@ -21,7 +21,7 @@ public enum Comparison {
     EXACTLY("exactly");
 
     /**
-     * Finds a comparison by its map name.
+     * Finds a comparison by its name in the map format.
      *
      * @param mapName the name, such as {@code "at-least"}
      * @return the comparison, or {@code null} if no comparison has the name
@@ -43,7 +43,7 @@ public enum Comparison {
     }
 
     /**
-     * @return the map name of the comparison, such as {@code "at-least"}
+     * @return the name of the comparison in the map format, such as {@code "at-least"}
      */
     public @NotNull String getMapName() {
         return this.mapName;

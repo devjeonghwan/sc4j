@@ -232,7 +232,8 @@ public final class SceneClient implements AutoCloseable {
         }
 
         /**
-         * Handles a composition the platform could not report: the client hands it on as a {@link InputEvent.Type#COMPOSITION_CANCELED} event.
+         * Handles the end of a composition without text, for example when the platform cannot report the composition. The client hands it on
+         * as a {@link InputEvent.Type#COMPOSITION_CANCELED} event.
          */
         @Override
         public void onCompositionCanceled() {
@@ -781,8 +782,8 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Sets the display scale the next frames are drawn at; the window client sets it from the window's monitor when it changes, keeping the
-     * user's interface scale.
+     * Sets the display scale the next frames are drawn at; the {@link ClientShell} sets it from the window's content scale when it changes,
+     * keeping the user's interface scale.
      *
      * @param displayScale the display scale
      */

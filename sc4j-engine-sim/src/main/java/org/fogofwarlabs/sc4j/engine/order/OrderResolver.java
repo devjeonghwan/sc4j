@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * Chooses the order each unit of a group takes for a requested order ({@link PlayerActions#issueGroupOrder}), for example a move, attack or
  * gather order for a click on a target. A unit without an order for the request is left out.
  * <p>
- * Determinism contract: a resolution reads the game state and the group order only, changes nothing, draws no random value and allocates
+ * Determinism contract: a resolution reads the simulation state and the group order only, changes nothing, draws no random value and allocates
  * nothing.
  */
 @FunctionalInterface

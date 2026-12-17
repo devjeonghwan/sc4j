@@ -45,7 +45,7 @@ import java.util.List;
  * ({@link WeaponProperties#PROJECTILE}), facing its target. A projectile whose source stands on its target takes the source's heading, or faces
  * up when the movement system gives no engine motion state ({@link MovementSystem#getMotionState()}).
  * <p>
- * Each tick a homing projectile ({@link WeaponProperties#HOMING}) aims at the position of its target while the target lives (its unit slot is
+ * Each tick a homing projectile ({@link WeaponProperties#HOMING}) aims at the position of its target while the target lives (its pool slot is
  * allocated in the generation of the launch and it has hit points left); a projectile that does not home keeps the target's position at the
  * launch. Then it makes one motion step ({@link StandardMotionStep}) and turns. A projectile on its destination hits: a homing projectile deals the
  * weapon hit to its living target ({@link CombatSystem#dealWeaponDamage}), a projectile that does not home lands at its position
@@ -56,12 +56,12 @@ import java.util.List;
  * The system declares the motion columns of the projectiles ({@link MotionState}) and projectile columns for the weapon, the source and target
  * units, the flight time and the homing flag.
  * <p>
- * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in slot order. Its
- * state is columns of the projectile pool, part of the pool's hash and snapshot.
+ * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in pool order. Its
+ * state is columns of the projectile pool, part of the state hash and the snapshot.
  */
 public final class StandardProjectileSystem implements ProjectileSystem, TickPhase {
     /**
-     * The ticks a projectile flies at most in the standard ruleset.
+     * The ticks a projectile flies at most in {@link org.fogofwarlabs.sc4j.engine.rules.StandardRuleset}.
      */
     public static final int DEFAULT_MAXIMUM_FLIGHT_TIME = 120;
 
@@ -292,7 +292,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Homes, moves and turns every projectile in slot order; projectiles on their destination hit and those past the maximum flight time vanish.
+     * Homes, moves and turns every projectile in pool order; projectiles on their destination hit and those past the maximum flight time vanish.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -386,7 +386,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     }
 
     /**
-     * Announces the end of a projectile to the {@link ProjectileSystem#PROJECTILE_ENDED} hooks in registration order and frees its slot.
+     * Announces the end of a projectile to the {@link ProjectileSystem#PROJECTILE_ENDED} hooks in registration order and frees its pool slot.
      */
     private void end(@NotNull Projectile projectile, boolean hit) {
         HookList<ProjectileEndHook> hooks = requireAttached(this.endedHooks);
@@ -418,7 +418,7 @@ public final class StandardProjectileSystem implements ProjectileSystem, TickPha
     }
 
     /**
-     * Returns the unit if it still lives: its slot is allocated in the same generation and it has hit points left.
+     * Returns the unit if it still lives: its pool slot is allocated in the same generation and it has hit points left.
      */
     private @Nullable Unit findLiving(@Nullable Unit unit) {
         return unit != null && requireAttached(this.combat).getHitPoints(unit) > 0 ? unit : null;

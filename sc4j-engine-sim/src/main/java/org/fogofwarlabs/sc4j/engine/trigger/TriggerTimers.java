@@ -12,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
  * {@link org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction} and {@link #getElapsedTime} are in that unit. Timers in another unit
  * convert the ticks they are counted down by and keep the remainder of a unit as part of their state.
  * <p>
- * Determinism contract: the timers change only through {@link #set}, {@link #countDown} and the game state they live in, allocate nothing and are
- * part of the state hash and the snapshot of whoever stores them.
+ * Determinism contract: the timers change only through {@link #set}, {@link #countDown} and the simulation state they live in, allocate nothing
+ * and are part of the state hash and the snapshot of whoever stores them.
  */
 public interface TriggerTimers {
     /**

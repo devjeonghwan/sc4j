@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Pushes: a released press, Enter while focused or its hotkey activates it, and its {@link Listener} hears it. A button may instead activate on
- * the press itself ({@link #setPressActivated}). It shows its {@link Icon} if set, else its text.
+ * Shows a push button: a released press, Enter while focused or its hotkey activates it, and its {@link Listener} hears it. A button may
+ * instead activate on the press itself ({@link #setPressActivated}). It shows its {@link Icon} if set, else its text.
  * <p>
  * A selected button ({@link #setSelected}) is drawn selected and takes no press and no focus. A latched button ({@link #setLatched}) is drawn
  * pressed. An unavailable button ({@link #setAvailable}) is drawn disabled but still takes presses.
@@ -252,7 +252,7 @@ public class Button extends TextWidget {
     }
 
     /**
-     * @return {@code true} if the button is not selected (a button takes presses), {@code false} otherwise
+     * @return {@code true} if the button is not selected, {@code false} otherwise
      */
     @Override
     public boolean isPressable() {
@@ -260,7 +260,7 @@ public class Button extends TextWidget {
     }
 
     /**
-     * @return {@code true} if the button is not selected and activates on its release (a dialog button takes the focus), {@code false} otherwise
+     * @return {@code true} if the button is not selected and activates on its release, {@code false} otherwise
      */
     @Override
     public boolean isFocusable() {

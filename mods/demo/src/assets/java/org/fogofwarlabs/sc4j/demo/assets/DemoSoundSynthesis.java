@@ -20,7 +20,7 @@ import java.nio.file.Path;
  */
 public final class DemoSoundSynthesis {
     /**
-     * The sample rate of every sound.
+     * The sample rate of every sound, in hertz.
      */
     static final int SAMPLE_RATE = 22050;
     /**
@@ -205,10 +205,11 @@ public final class DemoSoundSynthesis {
     private static final int THIRD_HARMONIC = 3;
 
     /**
-     * Writes every sound of the demo.
+     * Writes every sound effect and every music piece of the demo.
      *
      * @param arguments the output pack folder
-     * @throws IOException if a file cannot be written
+     * @throws IllegalArgumentException if the argument count is not {@code 1}
+     * @throws IOException              if a file cannot be written
      */
     public static void main(@NotNull String @NotNull [] arguments) throws IOException {
         if (arguments.length != 1) {

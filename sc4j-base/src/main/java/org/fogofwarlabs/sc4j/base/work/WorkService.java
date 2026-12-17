@@ -128,7 +128,7 @@ public abstract class WorkService implements AutoCloseable {
     abstract void schedule(@NotNull ScheduledWork work, @NotNull Duration delay);
 
     /**
-     * @return the number of threads that run the slices of a compute call, the caller included
+     * @return the number of threads that run the indexes of a compute call, the caller included
      */
     abstract int getComputeParallelism();
 

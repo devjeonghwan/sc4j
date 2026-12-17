@@ -8,7 +8,7 @@
  * reads and writes plain arrays without lookup, boxing or allocation. A {@link org.fogofwarlabs.sc4j.engine.column.ValueColumn} holds
  * immutable value objects with their {@link org.fogofwarlabs.sc4j.engine.column.ValueCodec}. A mod adds a column family by extending
  * {@link org.fogofwarlabs.sc4j.engine.column.Column}. A column key's {@link org.fogofwarlabs.sc4j.engine.state.StateScope} decides which state
- * hashes and which part of the snapshot hold the column.
+ * hashes mix the column and whether the snapshot holds it.
  * <p>
  * The package depends on no entity or content class.
  */

@@ -83,7 +83,7 @@ public final class MusicPlaylist implements AutoCloseable {
     }
 
     /**
-     * @return the pack id of the track that plays, or {@code null} if the music is stopped
+     * @return the resource key of the track that plays, or {@code null} if the music is stopped
      */
     public @Nullable ResourceKey getTrack() {
         return this.trackIndex >= 0 ? this.tracks.get(this.trackIndex) : null;
@@ -101,7 +101,7 @@ public final class MusicPlaylist implements AutoCloseable {
      * Plays a list of tracks from its first track with a fade-in, unless the same list of the same provider plays already.
      *
      * @param resources the provider of the tracks, read as {@link ResourceTypes#SOUND} resources
-     * @param tracks    the pack ids of the tracks in their order; empty stops the music
+     * @param tracks    the resource keys of the tracks in their order; empty stops the music
      */
     public void play(@NotNull ResourceProvider resources, @NotNull List<@NotNull ResourceKey> tracks) {
         if (resources == this.resources && tracks.equals(this.tracks) && this.trackIndex >= 0) {

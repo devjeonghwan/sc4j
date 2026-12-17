@@ -1,9 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
+import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -14,7 +19,7 @@ import java.util.List;
 
 /**
  * Changes which slots of one entity pool are allocated; {@link EntityPool} is the read view. The game creates one allocator per entity kind
- * and hands it once to the kind's owner ({@link org.fogofwarlabs.sc4j.engine.game.Game#claimAllocator}). A system with a private pool creates
+ * and hands it once to the kind's owner ({@link Game#claimAllocator}). A system with a private pool creates
  * its own allocator. The operations follow the pool's lifecycle ({@link EntityPool}).
  * <p>
  * The operations leave the free-list links of the slot to the policy ({@link SlotPolicy}, link contract); only {@link #clear()} unlinks every
@@ -135,7 +140,7 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Commits the allocation of the initialized first free slot: the policy unlinks it from the free list, the slot is marked allocated and
-     * linked after the last used slot, and its {@link org.fogofwarlabs.sc4j.engine.column.ColumnReset#ON_ALLOCATE} columns are reset. An already
+     * linked after the last used slot, and its {@link ColumnReset#ON_ALLOCATE} columns are reset. An already
      * allocated slot keeps its place among the used slots ({@link AllocatedSlotRule#REUSE}).
      *
      * @param entity the entity of the first free slot
@@ -222,14 +227,14 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
-     * only state that no other part's {@link #writeSnapshot}, {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor#contributeStateHash} or
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or
      * getter reads, and writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for
      * another capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that
      * answers {@code false} is written alone, after every part before it and before every part after it, as a single writer writes it.
      * <p>
      * The pool answers: every entity it created and every column the snapshot holds must be ready ({@link Entity#canCaptureConcurrently()},
-     * {@link org.fogofwarlabs.sc4j.engine.column.Column#canCaptureConcurrently()}).
+     * {@link Column#canCaptureConcurrently()}).
      *
      * @return {@code true} if this part can write its state concurrently with other parts, {@code false} otherwise
      */
@@ -240,8 +245,8 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
 
     /**
      * Writes this part of the simulation state: the pool's capacity, the allocation and retired flags and generations, the free, used and
-     * retired slot lists, every entity in slot order, then the columns. The scratch entity is not written; its column entries are written at
-     * their defaults.
+     * retired slot lists, every entity in slot order, then the columns that are not local. The scratch entity is not written; its column entries
+     * are written at their defaults.
      *
      * @param writer the writer of the snapshot
      * @throws IllegalStateException if the scratch slot is held ({@link EntityPool#acquireScratch()})
@@ -252,8 +257,9 @@ public final class EntityAllocator<E extends Entity> implements SnapshotContribu
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the pool's slot state, every entity and the columns. A
-     * growable pool takes the snapshot's capacity. The scratch slot is released with its column entries at their defaults.
+     * Reads this part of the simulation state back, replacing the current values: the pool's slot state, every entity and the columns that are
+     * not local; the local columns keep their values. A growable pool takes the snapshot's capacity. The scratch slot is released with its column
+     * entries at their defaults, and after a capacity change the capacity listeners are notified.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or holds another capacity than a fixed pool's, another column or an unknown reference

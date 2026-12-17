@@ -403,7 +403,8 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the largest number of remembered message nonces of one source address.
+         * Sets the largest number of remembered message nonces of one source address; {@link #build()} cuts a value above the replay capacity
+         * to it.
          *
          * @param replaySourceCapacity the value
          * @return this instance for chaining
@@ -547,7 +548,8 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the number of full peers one k-bucket of the routing table holds, at most {@value PeersMessage#MAXIMUM_COUNT}.
+         * Sets the number of full peers one k-bucket of the routing table holds; {@link #build()} cuts a larger value to
+         * {@value PeersMessage#MAXIMUM_COUNT}.
          *
          * @param bucketSize the value
          * @return this instance for chaining
@@ -873,8 +875,8 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the penalty points after which a peer is graylisted: an invalid record counts 10, a record over its author's rate 2, an expired
-         * record and a topic message from a peer outside the topic's mesh 1.
+         * Sets the penalty points at which a peer is graylisted: an invalid proof or record counts 10, a record over its author's rate 2, and an
+         * expired record, a topic message from a peer outside the topic, a reply to no request, an unpadded request and a coordinate outlier 1.
          *
          * @param penaltyLimit the value
          * @return this instance for chaining
@@ -994,7 +996,7 @@ public final class PeerConfiguration {
         }
 
         /**
-         * Sets the time after a burst per presence of one author a member takes, in milliseconds.
+         * Sets the time per presence of one author that a member takes after a burst, in milliseconds.
          *
          * @param presenceIntervalMillis the value
          * @return this instance for chaining
@@ -1731,7 +1733,7 @@ public final class PeerConfiguration {
     }
 
     /**
-     * @return the penalty points after which a peer is graylisted
+     * @return the penalty points at which a peer is graylisted
      */
     public int getPenaltyLimit() {
         return this.penaltyLimit;
@@ -1801,7 +1803,7 @@ public final class PeerConfiguration {
     }
 
     /**
-     * @return the time after a burst per presence of one author a member takes, in milliseconds
+     * @return the time per presence of one author that a member takes after a burst, in milliseconds
      */
     public long getPresenceIntervalMillis() {
         return this.presenceIntervalMillis;

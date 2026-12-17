@@ -6,9 +6,9 @@ import java.nio.ByteBuffer;
 
 /**
  * Holds a two-dimensional image of a {@link GraphicsDevice} ({@link GraphicsDevice#createTexture}, {@link Canvas#uploadTexture}) that canvases
- * draw, passes sample and a {@link RenderTarget} draws into as a color target.
+ * draw, passes sample and a {@link RenderTarget} draws into as a colour target.
  * <p>
- * Texel rows count from the top of the image as it was written. A texture drawn into as a color target holds the rows in the target's order;
+ * Texel rows count from the top of the image as it was written. A texture drawn into as a colour target holds the rows in the target's order;
  * it shows upright when sampled with the top and bottom texture coordinates swapped.
  */
 public interface Texture extends SampledTexture {

@@ -25,11 +25,13 @@ import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.*;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
@@ -52,7 +54,7 @@ import java.util.Map;
  * content tables, players, player relations, map ({@link #findMap}), systems, terrain ({@link #getTerrain}), unit bounds, column declarations
  * ({@link GameSystem#declareColumns}), pools, reference column bindings, hooks, game outcome, unit lifecycle, player actions, tick phases and
  * tick runner. It then attaches the systems and the hooks that are systems, runs the definition's initializers and, for a game with a map, the
- * map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}). Each step over systems, hooks or entity kinds follows registration
+ * map populator ({@link MapPopulator}). Each step over systems, hooks or entity kinds follows registration
  * order. A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
  * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
@@ -79,7 +81,7 @@ import java.util.Map;
  * ({@link #getLocalActions()}). After a restore, every {@link LocalStateRebuilder} brings its local state in line ({@link #rebuildLocalState()}).
  * <p>
  * The game also keeps the per-tick machine inputs ({@link #getMachineInputs()}) and the local action journal, which its
- * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation} drives across restores.
+ * {@link Simulation} drives across restores.
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -141,7 +143,7 @@ public final class Game implements SnapshotSubject {
 
         /**
          * Appends the values of each player in one column of a player table to a breakdown under construction, each named after the column,
-         * {@code player} and the player index.
+         * {@code player} and the player's slot index.
          *
          * @param parts      the breakdown under construction
          * @param columnName the name of the column's part
@@ -805,7 +807,7 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Finds the setup slot of a player: its controller, team, color and faction.
+     * Finds the setup slot of a player: its controller, team, colour and faction.
      *
      * @param player the player of this game
      * @return the slot of the setup whose index is the player's, or {@code null} if the setup has no slot of the player
@@ -1263,7 +1265,7 @@ public final class Game implements SnapshotSubject {
     /**
      * Computes the hash of each part of the shared state hash as {@link #computeSharedStateHashBreakdown()} does, with the shared state hash of
      * the current state taken already, such as the hash a prepared tick keeps
-     * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()}). Changes no state.
+     * ({@link Simulation#computeSharedTickHash()}). Changes no state.
      * <p>
      * The parts other than the content tables and their columns come from the last state hash pass that hashed each of them alone, the shared
      * one or the full one of a game without machine state ({@link #hasMachineState()}), if it gave the same hash; otherwise the shared state
@@ -1279,7 +1281,7 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Computes the shared state hash with the hash of each of its parts as {@link #computeSharedStateHashBreakdown()} does, each shared column
-     * of a player table followed by the values of each player, named {@code <column part name> player <player index>}, and each shared system
+     * of a player table followed by the values of each player, named {@code <column part name> player <slot index>}, and each shared system
      * that names the parts of its hash ({@link StateHashPartContributor}) followed by those parts, each named
      * {@code system <key name> <part name>}. Hashes every named part alone, so it costs more than the breakdown without them. Changes no state.
      *

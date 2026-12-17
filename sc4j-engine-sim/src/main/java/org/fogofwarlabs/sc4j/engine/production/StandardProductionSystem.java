@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,12 +60,12 @@ import java.util.List;
  * A producer that leaves the game ({@link UnitLifecycleListener}) loses its queue and the spent cost and gives back the held capacity. A producer
  * that changes owner keeps its queue; the held capacity moves to the new owner.
  * <p>
- * Determinism contract: the phase visits the producers that are not under construction in unit slot order; the system draws no random value and
+ * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
 public final class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener, TickPhase {
     /**
-     * The number of entries of a producer's queue in the standard ruleset.
+     * The number of entries of a producer's queue in the {@link StandardRuleset}.
      */
     public static final int DEFAULT_QUEUE_CAPACITY = 5;
     /**
@@ -538,7 +539,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
+     * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      * <p>
      * With {@link Builder#setCapacityHeldWhenQueued}, the entry holds its capacity at once.
      *
@@ -669,7 +670,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Advances the queue of every unit that is not under construction, in unit slot order.
+     * Advances the queue of every unit that is not under construction, in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached

@@ -6,7 +6,8 @@ package org.fogofwarlabs.sc4j.engine.entity.pool;
  */
 public enum GenerationTiming {
     /**
-     * {@link EntityPool#free} advances the generation; a handle kept after the release resolves to nothing. The engine default.
+     * {@link EntityAllocator#free}, {@link EntityAllocator#retire} and a commit that hands out an allocated slot again
+     * ({@link AllocatedSlotRule#REUSE}) advance the generation; a reference kept after the free resolves to nothing. The engine default.
      */
     ON_FREE,
     /**

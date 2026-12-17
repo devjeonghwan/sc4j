@@ -33,14 +33,14 @@ public interface HostedRoom extends PublishedRoom {
      *
      * @param description the new description
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
-     * @throws IllegalStateException    if the room is withdrawn
+     * @throws IllegalStateException    if the room was withdrawn
      */
     @Override
     void update(@NotNull RoomDescription description);
 
     /**
-     * Takes the channel of the next participant that joined the room: it passed the join check (the engine version, the session identity and
-     * the password are the room's) and its channel opened. Returns at once when none waits.
+     * Takes the channel of the next participant that joined the room: it passed the join check (its session identity and the password match
+     * the room's) and its channel opened. Returns at once when none waits.
      *
      * @return the channel, or {@code null} if no joined participant waits
      */

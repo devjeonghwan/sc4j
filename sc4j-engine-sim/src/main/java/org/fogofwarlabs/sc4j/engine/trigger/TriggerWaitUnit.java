@@ -4,11 +4,11 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Declares the wait unit of a game's triggers: converts the ticks between two updates of the standard trigger system into the time its waits
+ * Declares the wait unit of a game's triggers: converts the ticks between two updates of {@link StandardTriggerSystem} into the time its waits
  * count down by ({@link StandardTriggerSystem.Builder#setWaitUnit}, {@link TriggerContext#getWaitCountdown()}). The engine default is
  * {@link #TICKS}.
  * <p>
- * Determinism contract: the time depends only on the game state and the ticks.
+ * Determinism contract: the time depends only on the simulation state and the ticks.
  */
 @FunctionalInterface
 public interface TriggerWaitUnit {

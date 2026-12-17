@@ -53,8 +53,8 @@ public final class LauncherUpdater {
     private static final @NotNull Set<@NotNull PosixFilePermission> EXECUTABLE = PosixFilePermissions.fromString("rwxr-xr-x");
 
     /**
-     * Checks whether the launcher checks for updates by itself at its start: only a release build does, not a {@code -SNAPSHOT} build or a
-     * run without a version. Any build checks when the player asks.
+     * Tells whether the launcher looks for updates by itself at its start: only a release build does, not a {@code -SNAPSHOT} build or a
+     * run without a version. Any build looks when the user asks.
      *
      * @param running the running launcher's version, or {@code null} when it is not a semantic version
      * @return {@code true} if the version is a release version, {@code false} otherwise
@@ -164,7 +164,7 @@ public final class LauncherUpdater {
      * @param repository the update repository
      * @param running    the running launcher's version, or {@code null} when it is not a semantic version
      * @return the newer release, or {@code null} when the running launcher is up to date
-     * @throws ReleaseException if the release cannot be read, its tag is not a version, it lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
+     * @throws ReleaseException if the release cannot be read, its tag is not a version, it lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file ({@link ReleaseProblem#ASSET_MISSING})
      */
     public @Nullable LauncherRelease findUpdate(@NotNull ReleaseRepository repository, @Nullable SemanticVersion running) throws ReleaseException {
         return this.findUpdate(this.readLatestRelease(repository, running));
@@ -175,7 +175,7 @@ public final class LauncherUpdater {
      *
      * @param check the check of the latest release ({@link #readLatestRelease})
      * @return the newer release, or {@code null} when the running launcher is up to date
-     * @throws ReleaseException if the release lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file
+     * @throws ReleaseException if the release lacks the package of this platform ({@link ReleaseProblem#PLATFORM_MISSING}) or the package's checksum file ({@link ReleaseProblem#ASSET_MISSING})
      */
     public @Nullable LauncherRelease findUpdate(@NotNull ReleaseCheck check) throws ReleaseException {
         Release release = check.getRelease();
@@ -270,8 +270,8 @@ public final class LauncherUpdater {
     /**
      * Starts the updater of an unpacked package: the package's Java runtime runs {@link UpdaterMain} from the package's launcher, which waits
      * for the launcher's process to end, replaces the programs of the install and starts the launcher again. On Windows the runtime's
-     * {@code javaw.exe} runs it, without a console window. Its working folder is the update folder and its output goes to the update folder's
-     * log. The launcher must exit after this call.
+     * {@code javaw.exe} runs it when present, without a console window. Its working folder is the update folder and its output goes to the
+     * update folder's log. The launcher must exit after this call.
      *
      * @param packageRoot       the unpacked package ({@link #unpack})
      * @param launcherProcessId the process id of the running launcher

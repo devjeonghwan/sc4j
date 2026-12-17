@@ -26,7 +26,7 @@ public final class ConsoleCommandRegistry {
     private static final @NotNull String WORD_SEPARATOR_PATTERN = "\\s+";
 
     /**
-     * Returns whether a line is a command line rather than chat.
+     * Checks whether a line is a command line rather than chat.
      *
      * @param line the typed line
      * @return {@code true} if it starts with {@code /}, {@code false} otherwise

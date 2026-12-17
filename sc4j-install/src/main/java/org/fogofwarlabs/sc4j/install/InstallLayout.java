@@ -73,7 +73,7 @@ public final class InstallLayout {
     }
 
     /**
-     * Creates a {@link InstallLayout} instance from the location of a program's classes. A jar in {@code <install>/<distributionFolder>/lib}
+     * Creates an {@link InstallLayout} instance from the location of a program's classes. A jar in {@code <install>/<distributionFolder>/lib}
      * gives {@code <install>}; a class folder of a module of the source tree gives the development install ({@link DevelopmentInstall}).
      *
      * @param codeLocation       a jar or a class folder
@@ -97,7 +97,7 @@ public final class InstallLayout {
     }
 
     /**
-     * Creates a {@link InstallLayout} instance for an install folder.
+     * Creates an {@link InstallLayout} instance for an install folder.
      *
      * @param root the install folder
      * @return the created {@link InstallLayout} instance
@@ -117,7 +117,7 @@ public final class InstallLayout {
     private final @NotNull Path userData;
 
     /**
-     * Creates a {@link InstallLayout} instance.
+     * Creates an {@link InstallLayout} instance.
      *
      * @param root the install folder, made absolute and normalized
      */
@@ -127,7 +127,7 @@ public final class InstallLayout {
     }
 
     /**
-     * @return the absolute install folder
+     * @return the absolute, normalized install folder
      */
     public @NotNull Path getRoot() {
         return this.root;

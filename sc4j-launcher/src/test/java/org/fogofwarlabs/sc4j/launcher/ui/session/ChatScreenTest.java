@@ -225,7 +225,7 @@ final class ChatScreenTest {
     }
 
     /**
-     * Right-clicks a node: fires the context menu request at its centre.
+     * Right-clicks a node: fires the context menu request at its center.
      */
     private static void requestMenu(@NotNull LauncherShell shell, @NotNull Node node) {
         Bounds bounds = node.localToScene(node.getBoundsInLocal());

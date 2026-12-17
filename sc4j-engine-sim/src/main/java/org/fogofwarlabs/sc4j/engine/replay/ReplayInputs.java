@@ -19,7 +19,7 @@ import java.util.List;
  * tick's checkpoint, if any, then hands over the tick's recorded commands in their recorded order. A mismatch is counted and reported to the
  * {@link CheckpointMismatchListener}. A tick outside the recording has no command.
  * <p>
- * Each checkpoint is compared once, at the first run of its tick. The inputs hand over the commands of any tick in any order, so a player may
+ * Each checkpoint is compared once, at the first run of its tick. The inputs hand over the commands of any tick in any order, so a playback may
  * rewind. {@link EngineReplay#createInputs} creates one per playback.
  * <p>
  * Determinism contract: what the inputs hand over at a tick depends only on the replay.
@@ -70,7 +70,7 @@ public final class ReplayInputs implements PlaybackInputs {
     }
 
     /**
-     * @return the checkpoints that did not match so far, {@code 0} for a format without checkpoints
+     * @return the number of checkpoints that did not match so far, {@code 0} for a format without checkpoints
      */
     @Override
     public int getMismatchCount() {

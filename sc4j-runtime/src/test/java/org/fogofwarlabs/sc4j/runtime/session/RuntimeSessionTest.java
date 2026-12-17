@@ -61,7 +61,7 @@ final class RuntimeSessionTest {
                                                     """;
 
     /**
-     * Two mods that share their game folder setting; it names no recorded installation, so nothing is detected.
+     * The manifest of two mods that share their game folder setting; its uninstall entry is not recorded, so nothing is detected.
      */
     private static final @NotNull String GAME_MANIFEST = """
                                                          {"format": 1, "id": "%s", "name": {"en": "Game mod"}, "version": "1.0.0", "engine": "%s", "entry": "%s",

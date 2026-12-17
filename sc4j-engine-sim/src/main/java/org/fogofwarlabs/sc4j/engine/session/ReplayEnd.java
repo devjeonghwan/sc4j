@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Says where the playback of a {@link ReplayPlayer} ends: at a tick known up front ({@link #atTick}) or at a game state the inputs decide.
+ * Says where the playback of a {@link ReplayPlayer} ends: at a tick known up front ({@link #atTick}) or at a simulation state the inputs decide.
  * The player asks between ticks, before every tick.
  * <p>
  * Determinism contract: the answer depends only on the game in its state between ticks and on the inputs' command stream.

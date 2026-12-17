@@ -4,11 +4,11 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates the {@link RunningTrigger} of a trigger and a player when the standard trigger system is attached
+ * Creates the {@link RunningTrigger} of a trigger and a player when {@link StandardTriggerSystem} is attached
  * ({@link StandardTriggerSystem.Builder#setRunningTriggerFactory}).
  * <p>
  * Determinism contract: the factory is called once per trigger and player, in run order; what it returns depends only on its arguments and the
- * game state.
+ * simulation state.
  */
 @FunctionalInterface
 public interface RunningTriggerFactory {

@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
  * records the game changes while it runs ({@link Trigger.Builder#setRecords}). The trigger system reads the counts and entries on every run; a
  * trigger that resumes at an action index beyond the action count finishes its actions.
  * <p>
- * Determinism contract: the records depend only on the game state; reading them allocates nothing and draws no random value.
+ * Determinism contract: the records depend only on the simulation state; reading them allocates nothing and draws no random value.
  */
 public interface TriggerRecords {
     /**

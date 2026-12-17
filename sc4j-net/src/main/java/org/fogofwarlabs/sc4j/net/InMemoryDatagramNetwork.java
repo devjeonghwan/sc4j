@@ -145,7 +145,7 @@ public final class InMemoryDatagramNetwork {
          * Sends one datagram: the link to the target endpoint loses it or queues the remaining bytes of the buffer at the target with their
          * arrival time; a datagram to no open endpoint is lost.
          *
-         * @param datagram the datagram, read from its position to its limit
+         * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
          * @param target   the receiver's address
          * @throws IOException if the endpoint is closed or the datagram is too long
          */

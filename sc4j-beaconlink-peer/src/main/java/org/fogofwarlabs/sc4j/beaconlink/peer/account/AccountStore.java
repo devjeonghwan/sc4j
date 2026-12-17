@@ -28,8 +28,8 @@ import java.util.stream.Stream;
  * <p>
  * The account file ({@value Account#ACCOUNT_FILE}) is {@code {"format": 1, "name": "<name>", "difficulty": <bits>, "stamp": <nonce>,
  * "lastUsed": <epoch ms>}}: the name, the player stamp that binds it to the key ({@link PlayerStamp}) with its difficulty, and the last use. A
- * folder whose stamp does not bind its name to its key holds no account. The key file and the friends keep the Beacon.Link formats
- * ({@link IdentityKeyFileUtils}). An account's name never changes.
+ * folder whose stamp does not bind its name to its key holds no account. The key file has the format of {@link IdentityKeyFileUtils}, the
+ * friend and ignore lists that of {@link PlayerListStore}. An account's name never changes.
  */
 public final class AccountStore {
     /**
@@ -57,7 +57,7 @@ public final class AccountStore {
                                                                                          .thenComparing(Account::getId);
 
     /**
-     * Creates a {@link AccountStore} instance for an install's Beacon.Link folder; nothing is read or created.
+     * Creates an {@link AccountStore} instance for an install's Beacon.Link folder; nothing is read or created.
      *
      * @param beaconLinkDirectory the install's Beacon.Link folder, {@code <install>/userdata/beaconlink}
      * @return the created {@link AccountStore} instance
@@ -168,8 +168,9 @@ public final class AccountStore {
     }
 
     /**
-     * Creates an account: its folder with the key file and the account file. The account's name is the stamp's, fixed from now on. A name that
-     * is not a valid player name gives {@link AccountProblem#NAME_INVALID}, a key that has an account {@link AccountProblem#ALREADY_ADDED}.
+     * Creates an account: its folder with the key file and the account file. The stamp's name becomes the account's name and never changes.
+     * A name that is not a valid player name gives {@link AccountProblem#NAME_INVALID}, a key that has an account
+     * {@link AccountProblem#ALREADY_ADDED}.
      *
      * @param keyPair    the player key pair
      * @param stamp      the player stamp of the key and the name ({@link PlayerStamp#solve})
@@ -223,7 +224,7 @@ public final class AccountStore {
      * @param backup    the read backup
      * @param nowMillis the current time, the account's last use
      * @return the created account
-     * @throws AccountException if an account of the key exists ({@link AccountProblem#ALREADY_ADDED})
+     * @throws AccountException if the backup's name is not a valid player name or an account of the key exists
      * @throws IOException      if a file cannot be written
      */
     public @NotNull Account restore(@NotNull AccountBackup backup, long nowMillis) throws IOException {

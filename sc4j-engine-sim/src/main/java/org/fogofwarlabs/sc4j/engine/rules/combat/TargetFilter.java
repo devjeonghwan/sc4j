@@ -161,7 +161,7 @@ public final class TargetFilter {
         }
 
         /**
-         * Adds a tag of the tag-or-tag condition: once a tag is added, a target must have at least one of the added tags.
+         * Adds a tag to the any-tag condition: once a tag is added, a target must have at least one of the added tags.
          *
          * @param tag the tag
          * @return this instance for chaining

@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Names one facet of the unit views, read through the facet's interface ({@link UnitView#find}). The engine facets are the constants of
- * {@link UnitFacets}; a game declares its own with {@link #of} and registers a factory for each ({@link StandardGameView.Builder#setFacet}).
+ * {@link UnitFacets}; a mod declares its own with {@link #of} and registers a factory for each ({@link StandardGameView.Builder#setFacet}).
  * Facets compare by identity.
  *
  * @param <T> the facet interface

@@ -70,9 +70,9 @@ public final class ProfileSection {
 
 
     /**
-     * Begins a measured stretch of the section; the matching {@link #end()} runs in a {@code finally} block.
+     * Begins a measured stretch of the section. The caller runs the matching {@link #end()} in a {@code finally} block.
      *
-     * @throws IllegalStateException if more sections are open than the profile has sections
+     * @throws IllegalStateException if {@value Profile#MAXIMUM_SECTIONS} measured stretches are open
      */
     public void begin() {
         this.profile.beginSection(this);
@@ -93,7 +93,7 @@ public final class ProfileSection {
      * itself; a caller on a path that runs every frame passes work it created once.
      *
      * @param work the work
-     * @throws IllegalStateException if more sections are open than the profile has sections
+     * @throws IllegalStateException if {@value Profile#MAXIMUM_SECTIONS} measured stretches are open
      */
     public void measure(@NotNull Runnable work) {
         this.begin();
@@ -110,7 +110,7 @@ public final class ProfileSection {
      *
      * @param work the work
      * @return what the work returned
-     * @throws IllegalStateException if more sections are open than the profile has sections
+     * @throws IllegalStateException if {@value Profile#MAXIMUM_SECTIONS} measured stretches are open
      */
     public boolean measure(@NotNull BooleanSupplier work) {
         this.begin();

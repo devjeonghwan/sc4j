@@ -27,14 +27,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Starts an engine-only local client session of the skirmish map without installed game data.
+ * Starts an engine-only local game session of the skirmish map without installed game data.
  * <p>
- * The players are two computer players (wardens and raiders), a neutral player and the local person of {@link #LOCAL_SLOT}. The game's only
+ * The players are two computer players (wardens and raiders), a neutral player and the local human player at {@link #LOCAL_SLOT}. The game's only
  * command type is the order command type of {@link #ORDER_COMMAND_ID}.
  */
 public final class SkirmishSessionScenario {
     /**
-     * The slot of the local player, a person on the wardens' team.
+     * The slot index of the local player, a human player on the wardens' team.
      */
     public static final int LOCAL_SLOT = 3;
     /**

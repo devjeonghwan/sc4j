@@ -35,12 +35,12 @@ public final class Call extends AnimationInstruction implements BranchInstructio
 
 
     /**
-     * Runs this instruction for the animated object of the context.
+     * Runs this instruction for the animated entity of the context.
      * <p>
      * Pushes the next position of this instruction ({@link AnimationProgram#getNextPosition}) and continues at the called block; a full call
      * stack fails with an {@link IllegalStateException}.
      *
-     * @param context the running animation of one object
+     * @param context the running animation of one entity
      * @return how the program continues
      */
     @Override

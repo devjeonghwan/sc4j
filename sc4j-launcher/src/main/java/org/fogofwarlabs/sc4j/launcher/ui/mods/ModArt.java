@@ -21,7 +21,8 @@ public final class ModArt {
     private static final @NotNull String KEY_SEPARATOR = "|";
 
     /**
-     * Returns the name a mod is listed with: its manifest name in the display language, or the jar file name when the manifest is broken.
+     * Returns the name a mod is listed with: its manifest name in the display language, or the jar file name when the jar or its manifest is
+     * broken.
      *
      * @param entry the mod
      * @param texts the launcher texts of the display language

@@ -8,9 +8,9 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Compares the state hash a received turn of the engine format ({@link CommandTurn}) carries with the local state hash of its tick: the
- * {@link SyncCheck} of the engine sessions. The check keeps the latest local state hashes by tick ({@link #record}); a turn whose tick is not
- * kept is a mismatch.
+ * Compares the state hash a received turn of the engine format ({@link CommandTurn}) carries with this machine's state hash of its tick: the
+ * {@link SyncCheck} of the engine sessions. The check keeps this machine's latest state hashes by tick ({@link #record}); a turn whose tick is
+ * not kept is a mismatch.
  */
 public final class StateHashCheck implements SyncCheck {
     private final int @NotNull [] ticks;
@@ -22,9 +22,9 @@ public final class StateHashCheck implements SyncCheck {
     private int next;
 
     /**
-     * Creates a {@link StateHashCheck} instance without local state hash.
+     * Creates a {@link StateHashCheck} instance without a recorded state hash.
      *
-     * @param capacity the local state hashes kept, at least {@code 1}
+     * @param capacity the number of this machine's state hashes kept, at least {@code 1}
      * @throws IllegalArgumentException if the capacity is below {@code 1}
      */
     public StateHashCheck(int capacity) {
@@ -42,10 +42,10 @@ public final class StateHashCheck implements SyncCheck {
     }
 
     /**
-     * Records the local state hash of a tick, replacing the oldest kept hash once the capacity is reached.
+     * Records this machine's state hash of a tick, replacing the oldest kept hash once the capacity is reached.
      *
      * @param tick the tick the hash belongs to
-     * @param hash the local state hash after the tick
+     * @param hash this machine's state hash after the tick
      */
     public void record(int tick, long hash) {
         this.ticks[this.next]  = tick;
@@ -83,7 +83,7 @@ public final class StateHashCheck implements SyncCheck {
     }
 
     /**
-     * Checks a state hash a participant sent with the local state hash of its tick.
+     * Checks a state hash a participant sent against this machine's state hash of its tick.
      *
      * @param peer the sending participant
      * @param tick the tick the hash belongs to

@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * The wait ({@link #getWait()}) belongs to an owner: the running trigger alone, or a wider owner such as all triggers of a player, whose
  * running triggers return the same wait. The trigger system counts each wait down once per update.
  * <p>
- * The engine default is {@link StandardRunningTrigger}. A game that keeps the execution state in its own memory implements this interface over
+ * The engine default is {@link StandardRunningTrigger}. A mod that keeps the execution state in its own memory implements this interface over
  * that memory ({@link StandardTriggerSystem.Builder#setRunningTriggerFactory}).
  * <p>
  * Determinism contract: the getters read only the state of the game; the setters change only that state and allocate nothing.

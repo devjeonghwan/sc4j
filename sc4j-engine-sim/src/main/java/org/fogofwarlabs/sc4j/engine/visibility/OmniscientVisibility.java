@@ -67,7 +67,7 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     }
 
     /**
-     * Checks whether a player detects a cloaked or burrowed unit.
+     * Checks whether a player detects a unit that may be hidden from it, such as a cloaked unit.
      *
      * @param player the player
      * @param unit   the unit

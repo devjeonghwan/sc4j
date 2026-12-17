@@ -85,8 +85,8 @@ final class ForceOverview {
     /**
      * Selects the player's units of the unit type whose cell lies under a position, if any.
      *
-     * @param x the column of the panel's layer
-     * @param y the row of the panel's layer
+     * @param x the x relative to the panel's layer
+     * @param y the y relative to the panel's layer
      * @return {@code true} if a cell lay under the position, {@code false} otherwise
      */
     boolean selectAt(float x, float y) {

@@ -8,7 +8,7 @@ import java.net.InetSocketAddress;
 
 /**
  * Holds one client registration of a node: the client's key, the source address it proved with its address token, the connection number of
- * its client session and when that connection started, its display name and mod fingerprint, and the expiry.
+ * its Beacon.Link session and when that connection started, its display name and mod fingerprint, and the expiry.
  */
 public final class Registration {
     private final @NotNull IdentityKey key;

@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Selects the units a spatial query returns. The query calls it for every candidate in index order.
  * <p>
- * Determinism contract: a filter reads the game state only, changes nothing and draws no random value.
+ * Determinism contract: a filter reads the simulation state only, changes nothing and draws no random value.
  */
 @FunctionalInterface
 public interface UnitFilter {

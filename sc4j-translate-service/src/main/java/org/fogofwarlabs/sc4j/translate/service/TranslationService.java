@@ -28,11 +28,12 @@ import java.util.concurrent.atomic.AtomicLong;
  * The models are loaded when a request first needs them and closed after the idle time without requests; a model that fails to load is tried again
  * after the idle time.
  * <p>
- * A request is decided in this order: the text runs between the protected spans are what is translated, and a text longer than the
- * limit or without letters in them is skipped; the source language is the top label of the preset's language identifier for the runs; a
- * source language equal to the target is the same language. A preset without identifier, or a label that is no language of the preset,
- * gives {@link TranslationStatus#UNAVAILABLE}. Each run goes to the model whole with the request's context, a run longer than the model's
- * input limit in chunks of whole sentences ({@link TextSplitter#chunk}), and its translation is kept in a {@link TranslationCache} under the
+ * A request is decided in this order: a target language the preset does not support gives {@link TranslationStatus#UNAVAILABLE}; the
+ * text runs between the protected spans are what is translated, and a text longer than the limit or without letters in them is skipped;
+ * the source language is the top label of the preset's language identifier for the runs; a source language equal to the target is the
+ * same language. A preset without identifier, an identifier that cannot be loaded, or a label that is no language of the preset, gives
+ * {@link TranslationStatus#UNAVAILABLE}. Each run goes to the model whole with the request's context, a run longer than the model's
+ * input limit in chunks that fit it ({@link TextSplitter#chunk}), and its translation is kept in a {@link TranslationCache} under the
  * preset id, the languages, the context id and the run.
  * <p>
  * The worker translates in batches: it takes the first waiting request and the requests of the same priority queued behind it until their
@@ -703,7 +704,7 @@ public final class TranslationService implements Translator, AutoCloseable {
 
     /**
      * Stops the worker thread after the batch it is translating, closes the models and answers the queued requests with
-     * {@link TranslationStatus#UNAVAILABLE}.
+     * {@link TranslationStatus#UNAVAILABLE}. Waits up to 10 seconds for the worker thread to end.
      */
     @Override
     public void close() {

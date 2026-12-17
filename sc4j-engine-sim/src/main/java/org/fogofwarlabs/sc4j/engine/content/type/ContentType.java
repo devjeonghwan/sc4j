@@ -41,7 +41,7 @@ public abstract class ContentType {
     }
 
     /**
-     * @return the content id, the name of the identity in data files, maps, saves and diagnostics
+     * @return the content id, the name of the identity in data files, maps, saved games and diagnostics
      */
     public final @NotNull ContentId getId() {
         return this.id;

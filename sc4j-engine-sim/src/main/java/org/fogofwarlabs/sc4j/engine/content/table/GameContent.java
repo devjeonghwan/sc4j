@@ -4,10 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -131,7 +133,8 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
     }
 
     /**
-     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
      * <p>
      * Checks every type table and player table for a {@link StateScope#MACHINE} column ({@link PropertyTable#hasMachineState()}).
      *
@@ -156,7 +159,7 @@ public final class GameContent implements StateHashContributor, SnapshotContribu
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
      * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
      * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
      * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written

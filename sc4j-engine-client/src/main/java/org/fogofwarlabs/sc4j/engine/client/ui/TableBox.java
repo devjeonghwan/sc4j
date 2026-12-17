@@ -12,8 +12,8 @@ import java.util.List;
 
 /**
  * Lists rows of columns to select one from: an optional header row, then one {@link TableRow} per row of a fixed height, each column clipped to
- * its share of the width. A table that shows latencies draws five bars at the right of each row: five green ones for good, three yellow ones for
- * fair, one red one for poor, none for unknown.
+ * its share of the width. A table that shows latencies draws five bars at the right of each row with a latency: good lights five in green, fair
+ * three in yellow and poor one in red; the other bars take the frame colour. An unknown latency draws no bars.
  * <p>
  * The rows are a {@link ListModel}: a press selects the row under it, the navigation keys move the selection as in a {@link ListBox} and the
  * wheel scrolls. A moved selection is scrolled into view.

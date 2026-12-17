@@ -18,8 +18,9 @@ import java.util.*;
  * The effects of a setup tick use the tick {@link #SETUP_TICK} and are never kept. The client calls {@link #play} once per frame.
  * <p>
  * A confirmed-only effect ({@link #submitConfirmed}) is queued only once its tick is confirmed. A vanished effect with a match window
- * ({@link #submit(int, Object, Object, TickEffect, int)}) waits until the re-simulation reaches the frontier ({@link Simulation#getFrontierTick()})
- * and the end of its window; a submit of the same source and kind at a later tick within the window takes it over, and it goes on as it is.
+ * ({@link #submit(int, Object, Object, TickEffect, int)}) waits until the ticks that run again reach the frontier
+ * ({@link Simulation#getFrontierTick()}) and the end of its window; a submit of the same source and kind at a later tick within the window takes
+ * it over, and it goes on as it is.
  * <p>
  * While the journal does not present ({@link #setPresenting}), submitted effects are neither queued nor played; the journal keeps only their
  * keys while a restore may reach their tick. {@link #dropQueued} drops the queued effects that did not play.
@@ -155,56 +156,56 @@ public final class TickEffects {
     }
 
     /**
-     * @return the effects kept for a rollback, including those of ticks that were not presented
+     * @return the number of effects kept for a rollback, including those of ticks that were not presented
      */
     public int getPendingCount() {
         return this.entries.size();
     }
 
     /**
-     * @return the vanished effects with a match window that wait to be taken over
+     * @return the number of vanished effects with a match window that wait to be taken over
      */
     public int getWaitingCount() {
         return this.waiting.size();
     }
 
     /**
-     * @return the effects the next play step plays or cancels
+     * @return the number of effects the next play step plays or cancels
      */
     public int getQueuedCount() {
         return this.queue.size();
     }
 
     /**
-     * @return the effects played so far
+     * @return the number of effects played so far
      */
     public int getPlayedCount() {
         return this.playedCount;
     }
 
     /**
-     * @return the effects skipped so far as duplicates of a tick that ran again
+     * @return the number of effects skipped so far as duplicates of a tick that ran again
      */
     public int getSkippedCount() {
         return this.skippedCount;
     }
 
     /**
-     * @return the played effects cancelled so far
+     * @return the number of played effects cancelled so far
      */
     public int getCancelledCount() {
         return this.cancelledCount;
     }
 
     /**
-     * @return the effects dropped so far before they played, by a run again of their tick or by {@link #dropQueued}
+     * @return the number of effects dropped so far before they played, by a run again of their tick or by {@link #dropQueued}
      */
     public int getDroppedCount() {
         return this.droppedCount;
     }
 
     /**
-     * @return the vanished effects with a match window that a submit of a later tick took over so far
+     * @return the number of vanished effects with a match window that a submit of a later tick took over so far
      */
     public int getTakenOverCount() {
         return this.takenOverCount;
@@ -351,7 +352,7 @@ public final class TickEffects {
      * Plays the queued effects and cancels the vanished played ones, in queue order. Call it outside the ticks. An effect leaves the queue
      * before it plays, so after an exception the next play step goes on with the following effects.
      *
-     * @return the effects that played
+     * @return the number of effects that played
      */
     public int play() {
         int played = 0;
@@ -379,7 +380,7 @@ public final class TickEffects {
      * Drops the queued effects that did not play and the confirmed-only effects that wait for their tick's confirmation. The journal keeps
      * their keys as effects of ticks that were not presented. Queued cancels stay.
      *
-     * @return the effects dropped
+     * @return the number of effects dropped
      */
     public int dropQueued() {
         int dropped = 0;
@@ -455,7 +456,7 @@ public final class TickEffects {
      * Confirms the ticks below a count and forgets their effects. Their confirmed-only effects are queued in tick order, in submission order
      * within a tick. Waiting effects keep waiting.
      *
-     * @param ticks the ticks confirmed so far
+     * @param ticks the number of ticks confirmed so far
      */
     void confirm(int ticks) {
         if (ticks <= this.confirmedTicks) {

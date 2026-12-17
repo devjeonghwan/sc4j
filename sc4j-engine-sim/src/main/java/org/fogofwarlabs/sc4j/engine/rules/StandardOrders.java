@@ -13,23 +13,23 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Names the content order types the standard ruleset gives its engine behaviors to: idle, guard, move, stop, attack, attack-move, patrol, hold
- * position, gather, return resources and build. The order types are content of the mod's namespace with the standard names ({@code idle},
+ * Names the content order types {@link StandardRuleset} gives its engine behaviors to: idle, guard, move, stop, attack, attack-move, patrol, hold
+ * position, gather, return resources and build. The order types are content of the mod's namespace with the default names ({@code idle},
  * {@code guard}, {@code move}, {@code stop}, {@code attack}, {@code attack-move}, {@code patrol}, {@code hold-position}, {@code gather},
  * {@code return-resources}, {@code build}).
  * <p>
  * {@link #find} takes them from a content that declares them; {@link #create} makes new ones, which {@link #register} registers with the
- * standard definitions: target kind none for idle, guard, stop, hold position and return resources, point for attack-move, patrol and build, unit
+ * default definitions: target kind none for idle, guard, stop, hold position and return resources, point for attack-move, patrol and build, unit
  * for attack and gather, point or unit for move; every order interruptible and queueable.
  */
 public final class StandardOrders {
     /**
-     * The standard names in the order of {@link #getTypes()}.
+     * The default names in the order of {@link #getTypes()}.
      */
     private static final @NotNull List<@NotNull String> NAMES = List.of("idle", "guard", "move", "stop", "attack", "attack-move", "patrol",
                                                                         "hold-position", "gather", "return-resources", "build");
     /**
-     * The target kinds of the standard definitions in the order of {@link #NAMES}.
+     * The target kinds of the default definitions in the order of {@link #NAMES}.
      */
     private static final @NotNull List<@NotNull OrderTargetKind> TARGET_KINDS = List.of(
             OrderTargetKind.NONE, OrderTargetKind.NONE, OrderTargetKind.POINT_OR_UNIT, OrderTargetKind.NONE, OrderTargetKind.UNIT,
@@ -37,7 +37,7 @@ public final class StandardOrders {
     );
 
     /**
-     * Creates a {@link StandardOrders} instance with new order types of the standard names in a namespace.
+     * Creates a {@link StandardOrders} instance with new order types of the default names in a namespace.
      *
      * @param namespace the namespace of the mod's content
      * @return the created {@link StandardOrders} instance
@@ -54,12 +54,12 @@ public final class StandardOrders {
     }
 
     /**
-     * Creates a {@link StandardOrders} instance of the order types of the standard names in a namespace that a content declares.
+     * Creates a {@link StandardOrders} instance of the order types of the default names in a namespace that a content declares.
      *
      * @param schema    the content with the order types registered
      * @param namespace the namespace of the order types
      * @return the created {@link StandardOrders} instance
-     * @throws IllegalArgumentException if the content lacks an order type of a standard name
+     * @throws IllegalArgumentException if the content lacks an order type of a default name
      */
     public static @NotNull StandardOrders find(@NotNull ContentSchema schema, @NotNull String namespace) {
         OrderType[] types = new OrderType[NAMES.size()];
@@ -85,7 +85,7 @@ public final class StandardOrders {
     }
 
     /**
-     * @return the order types in the order of the standard names: idle, guard, move, stop, attack, attack-move, patrol, hold position, gather, return resources, build
+     * @return the order types in the order of the default names: idle, guard, move, stop, attack, attack-move, patrol, hold position, gather, return resources, build
      */
     public @NotNull List<@NotNull OrderType> getTypes() {
         return List.of(this.types);
@@ -170,7 +170,7 @@ public final class StandardOrders {
 
 
     /**
-     * Registers the order types in a content with their standard definitions.
+     * Registers the order types in a content with their default definitions.
      *
      * @param content the open content registry of the mod
      * @throws IllegalArgumentException if a type is already registered

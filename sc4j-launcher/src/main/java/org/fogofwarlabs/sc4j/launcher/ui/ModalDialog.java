@@ -22,8 +22,8 @@ import java.util.function.Function;
 /**
  * Builds a dialog shown inside the launcher window over a dimmed screen: a panel with a title, a body, a message line for a problem, a progress
  * bar for long work and the action buttons in its footer. A screen shows it with {@link #getRoot()} on top of its content and removes it to
- * close it. Its primary button is the default button (Enter) and its first other button the cancel button (Escape). Slow work runs on a
- * thread of its own with its progress shown ({@link #runWork}).
+ * close it. Its action button answers Enter and its cancel button answers Escape ({@link #setButtons}). Slow work runs on a thread of its
+ * own with its progress shown ({@link #runWork}).
  */
 public final class ModalDialog {
     private static final double GROWING_CONTENT_HEIGHT = 200;
@@ -80,7 +80,8 @@ public final class ModalDialog {
     }
 
     /**
-     * Carries out the slow part of a dialog's work away from the user interface thread, without changing the files the dialog is about.
+     * Carries out the slow part of a dialog's work away from the user interface thread. Cancel drops the work's result. A file change that
+     * Cancel must prevent belongs in the {@link WorkResult}.
      *
      * @param <T> the type of the work's result
      */
@@ -104,7 +105,7 @@ public final class ModalDialog {
     @FunctionalInterface
     public interface WorkResult<T> {
         /**
-         * Saves the result and goes on with it, such as by closing the dialog.
+         * Takes the work's result, such as by saving it and closing the dialog.
          *
          * @param result the work's result
          * @throws IOException if the result cannot be saved
@@ -200,7 +201,7 @@ public final class ModalDialog {
     }
 
     /**
-     * @return the dialog's root: the dimming layer with the centred panel, to be laid over a screen
+     * @return the dialog's root: the dimming layer with the centered panel, to be laid over a screen
      */
     public @NotNull StackPane getRoot() {
         return this.root;

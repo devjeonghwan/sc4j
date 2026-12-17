@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
  * A behavior is stateless and allocates nothing per call. It reads and retargets the order state of its unit through
  * {@link OrderContext#getOrders()}.
  * <p>
- * Determinism contract: a behavior changes the game only through its unit, the game's systems and the random generator, in the order its code
- * states; it never depends on the identity hash or on iteration over hash-ordered collections.
+ * Determinism contract: a behavior changes the game only through its unit, the game's systems and the game's random generator, in the order
+ * its code states; it never depends on the identity hash or on iteration over hash-ordered collections.
  *
  * @param <C> the context type of the order system
  */

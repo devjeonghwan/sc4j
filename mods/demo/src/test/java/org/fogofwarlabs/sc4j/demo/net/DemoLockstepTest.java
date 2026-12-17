@@ -60,7 +60,7 @@ import java.util.function.BooleanSupplier;
 /**
  * Tests the demo's two-player lockstep games over the engine's in-memory network, over the UDP transport on 127.0.0.1 and over Beacon.Link on
  * 127.0.0.1 behind emulated NATs (two players with a direct channel; two players and an observer, with the symmetric pair relayed by the
- * host), started from the demo's lobby with the joiner's faction choice: the machines play the same game to its end with the same state hash
+ * host), started from the demo's lobby with the guest's faction choice: the machines play the same game to its end with the same state hash
  * after every tick, the same outcome and no desync, each person's scout order runs on every machine at the same tick and changes the game from
  * that tick on, and every machine records the same replay, which plays back with every checkpoint. Two people who train a worker and cancel it
  * get the same state hashes and replay on both machines, the gold back and no worker made.
@@ -342,8 +342,8 @@ final class DemoLockstepTest {
     }
 
     /**
-     * Plays a demo network game over Beacon.Link through emulated NATs: the host publishes the room, every joiner finds it and joins it (the
-     * first joiner plays the second slot, a later one observes), all of them reach the map, readiness and the channels to each other, the host
+     * Plays a demo network game over Beacon.Link through emulated NATs: the host publishes the room, every guest finds it and joins it (the
+     * first guest plays the second slot, a later one observes), all of them reach the map, readiness and the channels to each other, the host
      * starts, and every machine plays the game to its end and leaves it.
      */
     private static void playOverBeaconLink(@NotNull NatType hostType, @NotNull NatType @NotNull [] joinerTypes, boolean relayExpected) throws IOException,

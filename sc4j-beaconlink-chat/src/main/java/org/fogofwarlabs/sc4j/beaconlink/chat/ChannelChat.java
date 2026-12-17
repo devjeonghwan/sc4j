@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 /**
  * Runs the Beacon.Link channel chat over a {@link CommunitySession}. The chat is in one channel, or in up to
  * {@value CommunitySession#MAXIMUM_CHANNELS} channels when it keeps channels. It turns channel lines, members, whispers and the typed slash
- * commands ({@link ChatCommand}) into log entries ({@link ChatEntry}), orders a channel's members for the user list, lists the known channels
+ * commands ({@link ChatCommand}) into log entries ({@link ChatEntry}), orders a channel's members for the member list, lists the known channels
  * and manages friends and blocked players. The blocked players are the community session's ignore list, shared by the account's sessions:
  * their lines and whispers are hidden and their rooms are not listed. The input says lines in the current channel or whispers to a player
  * ({@link #getWhisperTarget}).
@@ -60,7 +60,7 @@ public final class ChannelChat implements CommunityListener {
 
     /**
      * Returns the default channel of a channel base name: the first numbered channel ({@code <base>-1}, {@code <base>-2}, ...) with fewer
-     * members than {@link #DEFAULT_CHANNEL_CAPACITY} among the known channels.
+     * members than {@link #DEFAULT_CHANNEL_CAPACITY} among the known channels, or {@code <base>-99} when every one of them is full.
      *
      * @param base     the base name, for example the mod's name
      * @param channels the known channels ({@link CommunitySession#listChannels()})
@@ -183,7 +183,7 @@ public final class ChannelChat implements CommunityListener {
     }
 
     /**
-     * Returns the current channel's members in the user list's order ({@link #getMembers(ChatChannel)}).
+     * Returns the current channel's members in the member list's order ({@link #getMembers(ChatChannel)}).
      *
      * @return the members, empty without a channel
      */
@@ -194,7 +194,7 @@ public final class ChannelChat implements CommunityListener {
     }
 
     /**
-     * Returns a channel's members in the user list's order: this player first, then friends, then players of this mod who can play with this
+     * Returns a channel's members in the member list's order: this player first, then friends, then players of this mod who can play with this
      * player, then the others, each group by tagged name.
      *
      * @param chatChannel the channel
@@ -289,7 +289,7 @@ public final class ChannelChat implements CommunityListener {
     }
 
     /**
-     * Returns a player's mod as the user list shows it: the mod id and version, with the mark of another version.
+     * Returns a player's mod as the member list shows it: the mod id and version, with the mark of another version.
      *
      * @param player the player
      * @return the mod text
@@ -438,7 +438,7 @@ public final class ChannelChat implements CommunityListener {
 
     /**
      * Runs {@code /away}: without a text it shows this player away or available again; with a text it shows the player away with that text
-     * (others see it in their user lists and when they whisper to the player), also while already away.
+     * (others see it in their member lists and when they whisper to the player), also while already away.
      *
      * @param text the typed text after the command, empty for none
      */

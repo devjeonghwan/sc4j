@@ -5764,6 +5764,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuff
   public long getStateHash();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot toSnapshot();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer();
+  public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer(java.util.function.LongSupplier);
   public void capture(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean);
   public void capture(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean, org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer, org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotPartListener);
   public void capture(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject, boolean, org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer, org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotPartListener, org.fogofwarlabs.sc4j.base.work.ComputeLane);

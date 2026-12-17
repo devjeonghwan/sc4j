@@ -7,7 +7,7 @@ package org.fogofwarlabs.sc4j.engine.trigger;
  * <p>
  * The trigger system counts every wait down once per update ({@link #countDown}). A wait of {@link #WITHOUT_EXPIRY} runs until {@link #end()}.
  * <p>
- * Determinism contract: the wait changes only through its calls and the game state it lives in, allocates nothing and is part of the state hash
+ * Determinism contract: the wait changes only through its calls and the simulation state it lives in, allocates nothing and is part of the state hash
  * and the snapshot of whoever stores it.
  */
 public interface TriggerWait {

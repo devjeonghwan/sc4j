@@ -104,9 +104,7 @@ public final class ReleaseRepository {
     }
 
     /**
-     * {@return a string representation of the object}
-     *
-     * @implSpec Returns {@code owner/name}.
+     * @return the repository as {@code owner/name}
      */
     @Override
     public @NotNull String toString() {

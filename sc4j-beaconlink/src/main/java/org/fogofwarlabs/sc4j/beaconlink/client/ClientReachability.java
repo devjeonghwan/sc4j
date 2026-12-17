@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Holds how other participants reach a client's session: the port mapping of its socket on the router, the address candidates its channels
- * offer, what it knows of its network's direct connections and what the firewall does with connections other computers start to the process's
+ * offer, what it knows of its network's direct connections and what the firewall does with connections other machines start to the process's
  * executable.
  * <p>
  * When the configuration names a port mapping, the socket's port is mapped in the background ({@link PortMapper}); a socket on the loopback
@@ -113,7 +113,7 @@ final class ClientReachability {
     }
 
     /**
-     * Returns what the firewall does with connections that other computers start to this process's executable: {@link FirewallState#CHECKING}
+     * Returns what the firewall does with connections that other machines start to this process's executable: {@link FirewallState#CHECKING}
      * while the rules are read or an allow request runs. May be called from any thread.
      *
      * @return the firewall state of the process's executable
@@ -181,7 +181,7 @@ final class ClientReachability {
     }
 
     /**
-     * Asks the user, as a task of the session's blocking lane, to allow connections that other computers start to this process's executable
+     * Asks the user, as a task of the session's blocking lane, to allow connections that other machines start to this process's executable
      * ({@link InboundFirewall#requestAllow}), then checks the firewall again. Does nothing unless the firewall has no rule for the executable or
      * blocks it. May be called from any thread.
      */
@@ -203,7 +203,7 @@ final class ClientReachability {
     }
 
     /**
-     * Checks what the firewall does with connections that other computers start to the executable, and logs it.
+     * Checks what the firewall does with connections that other machines start to the executable, and logs it.
      *
      * @param checkedFirewall the firewall
      * @param program         the executable

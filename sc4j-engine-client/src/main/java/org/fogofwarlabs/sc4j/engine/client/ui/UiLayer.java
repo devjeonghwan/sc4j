@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
@@ -19,7 +20,7 @@ import java.util.List;
  * is on a stack.
  * <p>
  * A left press goes to the widget {@link #findWidgetAt} finds; the release goes to the pressed widget wherever it lies ({@link Widget#onReleased}),
- * and a press dropped without a release is canceled ({@link #cancelPress}). Keys and characters go to the focused widget first; Tab moves the
+ * and a press dropped without a release is cancelled ({@link #cancelPress}). Keys and characters go to the focused widget first; Tab moves the
  * focus, Enter activates the focused or the default widget, Escape the cancel widget or reports a cancel, and a typed hotkey its widget.
  * <p>
  * A subclass may change the press target ({@link #findWidgetAt}), the hover target ({@link #findHoverAt}), the focus on press
@@ -44,7 +45,7 @@ public class UiLayer extends Container {
          */
         FIXED,
         /**
-         * The layer stands at the centre of the surface.
+         * The layer stands at the center of the surface.
          */
         CENTERED,
         /**
@@ -154,14 +155,14 @@ public class UiLayer extends Container {
     }
 
     /**
-     * @return the room a centred or fixed layer keeps from the surface's edges, for the smallest surface it fits ({@link #getMinimumWidth})
+     * @return the room a centered or fixed layer keeps from the surface's edges, for the smallest surface it fits ({@link #getMinimumWidth})
      */
     public final float getMargin() {
         return this.margin;
     }
 
     /**
-     * Sets the room a centred or fixed layer keeps from the surface's edges.
+     * Sets the room a centered or fixed layer keeps from the surface's edges.
      *
      * @param margin the margin in logical units
      */
@@ -330,7 +331,7 @@ public class UiLayer extends Container {
     /**
      * Returns the modifier mask of the input event the layer is handling.
      *
-     * @return the modifier mask ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyModifier#getMask()} bits), {@code 0} outside input handling
+     * @return the modifier mask ({@link KeyModifier#getMask()} bits), {@code 0} outside input handling
      */
     public final int getModifiers() {
         return this.modifiers;
@@ -338,7 +339,7 @@ public class UiLayer extends Container {
 
 
     /**
-     * Places the layer on a surface as its placement says: a fixed layer stays, a centred layer moves to the centre, a filling layer takes the
+     * Places the layer on a surface as its placement says: a fixed layer stays, a centered layer moves to the center, a filling layer takes the
      * whole surface.
      *
      * @param surfaceWidth  the surface width
@@ -573,7 +574,7 @@ public class UiLayer extends Container {
 
     /**
      * Marks a widget pressed and focuses it, or presses the empty area; a widget its press activates is reported to the controller. A press the
-     * layer still holds, whose release was lost, is canceled first ({@link #cancelPress}).
+     * layer still holds, whose release was lost, is cancelled first ({@link #cancelPress}).
      *
      * @param widget the widget the press went to, or {@code null} for the layer's empty area
      * @param x      the x of the press relative to the layer
@@ -612,7 +613,7 @@ public class UiLayer extends Container {
     /**
      * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCanceled}).
      * <p>
-     * The press is also canceled by a new press of the layer, a left press elsewhere on its stack, the pressed widget being hidden or leaving
+     * The press is also cancelled by a new press of the layer, a left press elsewhere on its stack, the pressed widget being hidden or leaving
      * the layer, and the layer leaving its stack.
      */
     public final void cancelPress() {

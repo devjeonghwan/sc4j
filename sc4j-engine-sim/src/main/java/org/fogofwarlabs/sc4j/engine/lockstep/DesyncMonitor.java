@@ -27,7 +27,7 @@ public final class DesyncMonitor {
     }
 
     /**
-     * @return the received turns that did not match the local simulation so far
+     * @return the number of mismatches counted so far by {@link #check} and {@link #report}
      */
     public int getMismatchCount() {
         return this.mismatchCount;

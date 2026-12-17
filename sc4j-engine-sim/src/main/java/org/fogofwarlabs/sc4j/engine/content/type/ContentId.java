@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names one content element across data files, maps, saves and diagnostics: a namespace, usually the id of the mod that declares the element,
- * and a name inside it, written {@code namespace:name} (for example {@code demo:tiller}).
+ * Names one content element across data files, maps, saved games and diagnostics: a namespace, usually the id of the mod that declares the
+ * element, and a name inside it, written {@code namespace:name} (for example {@code demo:tiller}).
  * <p>
  * A namespace holds lower-case ASCII letters, digits, {@code _}, {@code -} and {@code .}; a name holds the same characters and {@code /}.
  * Both are at least one character long. Ids compare by value. The hash code is a fixed function of the text, the same on every machine

@@ -32,25 +32,25 @@ final class GlCanvas implements DeviceCanvas {
     private static final int RGBA_ALPHA = 3;
 
     /**
-     * The value of a full color channel, as a byte and as the float a channel is divided by.
+     * The value of a full colour channel, as a byte and as the float a channel is divided by.
      */
     private static final byte FULL_CHANNEL = (byte) 0xFF;
     private static final float CHANNEL_MAXIMUM = 255.0f;
 
     /**
-     * The bit shifts of the channels of a packed {@code 0xRRGGBBAA} color.
+     * The bit shifts of the channels of a packed {@code 0xRRGGBBAA} colour.
      */
     private static final int RGBA_RED_SHIFT = 24;
     private static final int RGBA_GREEN_SHIFT = 16;
     private static final int RGBA_BLUE_SHIFT = 8;
 
     /**
-     * The mask of one channel of a packed {@code 0xRRGGBBAA} color.
+     * The mask of one channel of a packed {@code 0xRRGGBBAA} colour.
      */
     private static final int CHANNEL_MASK = 0xFF;
 
     /**
-     * The bit shifts of the channels of a packed {@code 0xAARRGGBB} color.
+     * The bit shifts of the channels of a packed {@code 0xAARRGGBB} colour.
      */
     private static final int ARGB_ALPHA_SHIFT = 24;
     private static final int ARGB_RED_SHIFT = 16;
@@ -62,7 +62,7 @@ final class GlCanvas implements DeviceCanvas {
     private static final int HALF_DIVISOR = 2;
 
     /**
-     * The vertex layout: position, texture coordinates and color.
+     * The vertex layout: position, texture coordinates and colour.
      */
     private static final int POSITION_ATTRIBUTE = 0;
     private static final int COORDINATES_ATTRIBUTE = 1;
@@ -421,13 +421,13 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into color target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * Begins drawing into colour target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
      * {@code coordinateHeight} map onto the whole target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
      * @param coordinateHeight the drawing coordinates' height
-     * @throws IllegalArgumentException if the target is not an OpenGL target or has no color target {@code 0}
+     * @throws IllegalArgumentException if the target is not an OpenGL target or has no colour target {@code 0}
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
@@ -451,7 +451,7 @@ final class GlCanvas implements DeviceCanvas {
      * @param clipY            the top coordinate of the drawing's clip
      * @param clipWidth        the width of the drawing's clip, a negative width counting as none
      * @param clipHeight       the height of the drawing's clip, a negative height counting as none
-     * @throws IllegalArgumentException if the target is not an OpenGL target or has no color target {@code 0}
+     * @throws IllegalArgumentException if the target is not an OpenGL target or has no colour target {@code 0}
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight, int clipX, int clipY, int clipWidth, int clipHeight) {

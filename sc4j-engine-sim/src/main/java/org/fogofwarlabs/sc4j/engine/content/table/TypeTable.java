@@ -221,7 +221,7 @@ public final class TypeTable<T extends ContentType> extends PropertyTable<T> {
     /**
      * @param property the property
      * @param type     the type
-     * @return the footprint of the type, a new value
+     * @return the footprint of the type, a new value or {@link Footprint#NONE}
      * @throws IllegalArgumentException if the property is not a stored property of the table or the type is not registered in the content
      */
     public @NotNull Footprint get(@NotNull FootprintProperty property, @NotNull T type) {

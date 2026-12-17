@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * A strategy with state between decisions implements {@link StateHashContributor} and {@link SnapshotContributor}; the controller mixes and
  * writes it with its own state.
  * <p>
- * {@link #decide} depends only on the game state and the game's random generator, visits units in pool order and allocates nothing per
+ * {@link #decide} depends only on the simulation state and the game's random generator, visits units in pool order and allocates nothing per
  * decision.
  */
 @FunctionalInterface

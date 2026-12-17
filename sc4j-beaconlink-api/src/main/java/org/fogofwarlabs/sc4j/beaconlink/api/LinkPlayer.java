@@ -101,7 +101,7 @@ public final class LinkPlayer {
     }
 
     /**
-     * @return the first key bytes in hexadecimal, for logs
+     * @return the first eight key bytes in hexadecimal, for logs
      */
     @Override
     public @NotNull String toString() {

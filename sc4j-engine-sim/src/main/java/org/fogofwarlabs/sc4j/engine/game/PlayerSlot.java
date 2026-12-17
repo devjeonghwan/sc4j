@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes one player slot of a game setup: its index, its controller, its team, its color and its faction.
+ * Describes one player slot of a game setup: its index, its controller, its team, its colour and its faction.
  */
 public final class PlayerSlot {
     /**
@@ -27,7 +27,7 @@ public final class PlayerSlot {
      * @param slotIndex      the slot index, at least {@code 0}; units name their owner by it
      * @param controllerKind who controls the slot
      * @param team           the team, at least {@code 0}; slots of one team are allies
-     * @param colorIndex     the index of the player color, at least {@code 0}
+     * @param colorIndex     the index of the player colour, at least {@code 0}
      * @param faction        the faction the player plays, registered in the game content, or {@code null} for none
      * @throws IllegalArgumentException if an index or the team is negative
      */
@@ -65,7 +65,7 @@ public final class PlayerSlot {
     }
 
     /**
-     * @return the index of the player color
+     * @return the index of the player colour
      */
     public int getColorIndex() {
         return this.colorIndex;

@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Places the parts of a {@link HudLayer} on the screen: the bounds of each part's widget, the command display's grid and the screen edges the
- * HUD covers ({@link HudLayer#setViewInsets}). The engine default is {@link StandardHudLayout}; a game sets its own with
+ * HUD covers ({@link HudLayer#setViewInsets}). The engine default is {@link StandardHudLayout}; a mod sets its own with
  * {@link HudLayer#setHudLayout}.
  */
 public interface HudLayout {

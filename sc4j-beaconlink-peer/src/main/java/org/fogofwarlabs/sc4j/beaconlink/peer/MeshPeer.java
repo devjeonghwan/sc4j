@@ -38,7 +38,7 @@ import java.util.random.RandomGenerator;
  * hellos, the k-bucket routing table of full peers, lookups and the answers to {@code FIND_PEERS} of peers and clients), the reachability
  * self-test ({@link ReachabilityCheck}), which decides whether the peer is a full peer or a leaf, the topic layer ({@link TopicSwarms}: the
  * announcements it stores for topics, the swarms of the topics it takes part in and the gossip of their signed records: room advertisements,
- * presences and chat lines, with penalties that graylist a misbehaving peer), and the home-peer roles for clients: registration of each
+ * presences and chat lines, with penalties that graylist a misbehaving peer), and the home node roles for clients: registration of each
  * client connection with address tokens (several connections of one key, up to a limit per key), observed addresses, the rooms of their mod
  * topics (published rooms go into the topic's swarm, listings are answered from it), their own presences, chat lines and sign-outs
  * ({@code PUBLISH_RECORD}), their subscriptions to topics ({@code RECENT}: the peer pushes them every new record), signal relay between
@@ -246,7 +246,7 @@ public final class MeshPeer {
     }
 
     /**
-     * @return the keys and addresses of the full peers of the routing table, for the state folder
+     * @return the keys and addresses of the full peers of the routing table, which the bootstrap records as learned peers
      */
     public @NotNull List<@NotNull NodeEndpoint> getKnownNodes() {
         List<NodeEndpoint> known = new ArrayList<>();
@@ -733,8 +733,8 @@ public final class MeshPeer {
     }
 
     /**
-     * Drops the registrations a sign-out that a topic of the peer took in ends; their sessions learn it from the sign-out pushed in their
-     * player's topic, or from the refusal of their next registration.
+     * Drops the registrations a sign-out that a topic of the peer took in ends; their Beacon.Link sessions learn it from the sign-out pushed
+     * in their player's topic, or from the refusal of their next registration.
      *
      * @param signOut the stored sign-out
      */

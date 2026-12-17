@@ -8,8 +8,8 @@ import java.util.List;
 /**
  * Shows the units a local player has selected, in selection order, each unit once and at most {@link #getCapacity} of them.
  * <p>
- * The engine default {@link OrderedSelection} changes by the client's own input; a mod whose selection is synchronized game state supplies its
- * own implementation.
+ * The engine default {@link OrderedSelection} changes by the client's own input; a mod that keeps the selection in the shared simulation state
+ * supplies its own implementation.
  */
 public interface Selection {
     /**

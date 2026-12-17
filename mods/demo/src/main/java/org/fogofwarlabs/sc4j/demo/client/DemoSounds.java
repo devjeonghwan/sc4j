@@ -63,7 +63,7 @@ public final class DemoSounds implements AutoCloseable {
     private static final float CENTER = 0;
 
     /**
-     * Uploads the notification sounds of the pack.
+     * Uploads the notification and interface sounds of the pack.
      *
      * @param content the demo content with its pack
      * @param mixer   the client's audio mixer

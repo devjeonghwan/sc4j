@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the standard camera driver scrolls by held, rebindable scroll keys at continuous and stepped rates.
+ * Tests that the engine default camera driver scrolls by held, rebindable scroll keys at continuous and stepped rates.
  */
 final class StandardCameraDriverTest {
     private static final int MAP_SIZE = 4000;

@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class ChatTone {
     /**
-     * The sample rate of the sound.
+     * The sample rate of the sound, in samples per second.
      */
     static final float SAMPLE_RATE = 44_100f;
     /**

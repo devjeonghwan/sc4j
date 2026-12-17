@@ -179,7 +179,7 @@ final class GameScreenTest {
      */
     private static final class GameHudLayout implements HudLayout {
         /**
-         * @return the number of button columns of the command card, positive
+         * @return the number of button columns of the command display, positive
          */
         @Override
         public int getCommandColumns() {
@@ -187,7 +187,7 @@ final class GameScreenTest {
         }
 
         /**
-         * @return the number of button rows of the command card, positive
+         * @return the number of button rows of the command display, positive
          */
         @Override
         public int getCommandRows() {
@@ -344,7 +344,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Holds a selection that is game state, which the client does not change.
+     * Holds a selection that is simulation state, which the client does not change.
      */
     private static final class GameUnits implements EditableSelection {
         private final @NotNull List<@NotNull Unit> units;
@@ -757,7 +757,7 @@ final class GameScreenTest {
     }
 
     /**
-     * Creates a view that forwards to the standard view but has no placement rules and unit views without facets.
+     * Creates a view that forwards to the engine default view but has no placement rules and unit views without facets.
      */
     private static @NotNull GameView createViewOfItsOwn(@NotNull GameView standard) {
         return forward(GameView.class, standard, (method, arguments) -> switch (method.getName()) {
@@ -918,7 +918,7 @@ final class GameScreenTest {
             click(screen, PointerButton.LEFT, StandardHudLayout.PANEL_HEIGHT / 2f, HEIGHT - StandardHudLayout.PANEL_HEIGHT / 2f);
 
             Assertions.assertEquals(view.getMapWidth() / 2f, screen.getCamera().getX() + screen.getCamera().getViewWidth() / 2, 1,
-                                    "a left press on the minimap centres the camera there");
+                                    "a left press on the minimap centers the camera there");
             Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits(), "presses on the HUD do not select");
 
             float cameraX = screen.getCamera().getX();
@@ -1326,7 +1326,7 @@ final class GameScreenTest {
                                     "the attached footprint is drawn beside the site");
             Assertions.assertTrue(cells.contains(keepType.getId().getName() + " " + siteX + " " + siteY + " true"), cells.toString());
             Assertions.assertTrue(cells.contains(granaryType.getId().getName() + " " + attachedX + " " + attachedY + " true"),
-                                  "the cells of the attached footprint are checked at its centre with the builder: " + cells);
+                                  "the cells of the attached footprint are checked at its center with the builder: " + cells);
         }
     }
 
@@ -1347,11 +1347,11 @@ final class GameScreenTest {
 
             Assertions.assertTrue(minimap.isDragging());
 
-            float centreX = camera.getX();
+            float centerX = camera.getX();
 
             screen.handleInput(InputEvent.createPointerMoved(minimap.getX(), minimap.getY()));
 
-            Assertions.assertNotEquals(centreX, camera.getX(), "the drag follows the pointer");
+            Assertions.assertNotEquals(centerX, camera.getX(), "the drag follows the pointer");
 
             float cameraX = camera.getX();
             float cameraY = camera.getY();

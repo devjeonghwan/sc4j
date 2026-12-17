@@ -65,7 +65,7 @@ final class BuildBehaviorTest {
     private static final @NotNull PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("test:too-close");
 
     /**
-     * Places buildings by the standard rules but refuses every site for a reason of the game's own.
+     * Places buildings by the engine default placement rules but refuses every site for a reason of the game's own.
      */
     private static final class RefusingRules implements PlacementRules {
         private final @NotNull PlacementRules standard;

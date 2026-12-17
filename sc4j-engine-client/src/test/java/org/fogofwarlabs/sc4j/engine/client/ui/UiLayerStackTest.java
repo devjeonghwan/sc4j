@@ -531,7 +531,7 @@ final class UiLayerStackTest {
         stack.place(SURFACE_SIZE, SURFACE_SIZE);
         stack.push(dialog);
 
-        Assertions.assertEquals((SPACE_WIDTH - LAYER_SIZE) / 2, dialog.getX(), "the layer is centred in its space");
+        Assertions.assertEquals((SPACE_WIDTH - LAYER_SIZE) / 2, dialog.getX(), "the layer is centered in its space");
         Assertions.assertEquals(0, stack.getMinimumWidth(), "a layer of a space needs no room on the surface");
         Assertions.assertFalse(stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, buttonX, buttonY, false)),
                                "the surface point of the button's space position lies outside the layer");

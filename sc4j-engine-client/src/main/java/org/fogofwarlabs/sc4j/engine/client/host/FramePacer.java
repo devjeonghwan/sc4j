@@ -6,8 +6,8 @@ import java.util.concurrent.locks.LockSupport;
 
 /**
  * Paces presented frames to a frame rate limit with a running deadline one period after the previous one.
- * A frame that ends after its deadline does not wait and starts the next period at its end instead of catching up. The wait parks the thread,
- * then spins for the last part.
+ * A frame that ends after its deadline does not wait; the next period starts at its end and missed periods are not caught up. The wait parks the
+ * thread, then spins for the last part.
  */
 public final class FramePacer {
     /**
@@ -15,7 +15,7 @@ public final class FramePacer {
      */
     private static final long NANOSECONDS_PER_SECOND = 1_000_000_000L;
     /**
-     * The remaining wait above which the thread parks instead of spinning.
+     * The remaining wait above which the thread parks before it spins.
      */
     private static final int PARK_THRESHOLD_NANOSECONDS = 1_500_000;
     /**
@@ -35,7 +35,7 @@ public final class FramePacer {
     /**
      * Waits until the next frame is due under a frame rate limit.
      *
-     * @param framesPerSecond the frame rate limit
+     * @param framesPerSecond the frame rate limit in frames per second
      * @throws IllegalArgumentException if the limit is not positive
      */
     public void waitForNextFrame(int framesPerSecond) {

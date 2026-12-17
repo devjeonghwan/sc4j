@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
@@ -147,8 +146,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Reads the replay through the replay format that recognizes it, creates its player at the replay's start of a new game in a replay
      * session, paced at the game's current tick rate, the screen with the playback commands, and plays the game music; the session and the
@@ -355,9 +354,8 @@ public final class ReplayViewerScene implements ClientScene, ReplayPanel.Viewer 
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Releases the screen's pictures, ends the profile's session and closes the replay's session ({@link SceneSession#close()}) and its player
      * ({@link ReplayPlayer#close()}).

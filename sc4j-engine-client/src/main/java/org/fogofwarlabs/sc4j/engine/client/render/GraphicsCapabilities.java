@@ -8,8 +8,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Holds the limits of a {@link GraphicsDevice}: the largest texture and viewport, the color targets a pass writes at once, the video memory it
- * reports, the texture formats it takes, the shader languages it compiles and a description of the device for logs.
+ * Holds the limits of a {@link GraphicsDevice}: the largest texture and viewport, the number of colour targets a pass writes at once, the video
+ * memory it reports, the texture formats it takes, the shader languages it compiles and a description of the device for logs.
  */
 public final class GraphicsCapabilities {
     private final @NotNull String description;
@@ -31,7 +31,7 @@ public final class GraphicsCapabilities {
      * @param maximumTextureSize    the largest width and height of a texture in texels
      * @param maximumViewportWidth  the largest viewport width in pixels
      * @param maximumViewportHeight the largest viewport height in pixels
-     * @param maximumColorTargets   the color targets a pass writes at once
+     * @param maximumColorTargets   the number of colour targets a pass writes at once
      * @param videoMemory           the video memory the device reports in bytes, {@code 0} if it reports none
      * @param formats               the formats textures may have, copied
      * @param shaderLanguages       the languages of the shader sources the device compiles, copied
@@ -82,7 +82,7 @@ public final class GraphicsCapabilities {
     }
 
     /**
-     * @return the color targets a pass writes at once, at most {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
+     * @return the number of colour targets a pass writes at once, at most {@link GraphicsDevice#MAXIMUM_COLOR_TARGETS}
      */
     public int getMaximumColorTargets() {
         return this.maximumColorTargets;

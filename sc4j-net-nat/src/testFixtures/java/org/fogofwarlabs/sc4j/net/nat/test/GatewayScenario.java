@@ -235,8 +235,8 @@ public final class GatewayScenario implements Closeable {
     }
 
     /**
-     * Creates a mapping configuration that asks this gateway only, with short answer times: PCP and NAT-PMP at its address, and SSDP searches
-     * to its socket, which never answers them.
+     * Creates a {@link PortMappingConfiguration.Builder} instance that asks this gateway only, with short answer times: PCP and NAT-PMP at its
+     * address, and SSDP searches to its socket, which never answers them.
      *
      * @return the created {@link PortMappingConfiguration.Builder} instance
      */

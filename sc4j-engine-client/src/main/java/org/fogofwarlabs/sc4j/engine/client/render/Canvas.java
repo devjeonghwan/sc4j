@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
  * Draws textures, distance field glyphs, rectangles and lines into the window or a {@link RenderTarget}, in drawing coordinates with a top-left
  * origin. Drawing happens between {@link #begin} and {@link #end} and may be batched until then.
  * <p>
- * Colours are packed {@code 0xRRGGBBAA} with straight alpha and blend with {@link BlendMode#ALPHA_COVERAGE} unless {@link #setBlendMode}
+ * Drawing colours are packed {@code 0xRRGGBBAA} with straight alpha and blend with {@link BlendMode#ALPHA_COVERAGE} unless {@link #setBlendMode}
  * changes it.
  */
 public interface Canvas {
@@ -62,7 +62,7 @@ public interface Canvas {
     }
 
     /**
-     * Begins drawing into color target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * Begins drawing into colour target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
      * {@code coordinateHeight} map onto the whole target.
      * <p>
      * The default supports no render target.
@@ -71,7 +71,7 @@ public interface Canvas {
      * @param coordinateWidth  the drawing coordinates' width
      * @param coordinateHeight the drawing coordinates' height
      * @throws UnsupportedOperationException if the canvas draws into no render target
-     * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalArgumentException      if the target belongs to another device or has no colour target {@code 0}
      */
     default void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
         throw Exceptions.newUnsupportedOperationException("The canvas {0} draws into no render target.", this.getClass().getSimpleName());
@@ -91,7 +91,7 @@ public interface Canvas {
      * @param clipWidth        the width of the drawing's clip, a negative width counting as none
      * @param clipHeight       the height of the drawing's clip, a negative height counting as none
      * @throws UnsupportedOperationException if the canvas draws into no render target
-     * @throws IllegalArgumentException      if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalArgumentException      if the target belongs to another device or has no colour target {@code 0}
      */
     default void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight, int clipX, int clipY, int clipWidth, int clipHeight) {
         throw Exceptions.newUnsupportedOperationException("The canvas {0} draws into no render target.", this.getClass().getSimpleName());

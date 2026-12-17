@@ -7,9 +7,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Refuses an offer to join a room: the host does not hold the room, or its join check failed with a {@link JoinRefusal} (another engine
- * version, another session identity, a full room). It repeats the initiator's receive number of the refused offer and goes back through the
- * node the offer came through.
+ * Refuses an offer to join a room: the host does not hold the room, or its join check failed with a {@link JoinRefusal} (a session identity
+ * that differs, a wrong password of a private room, a full room). It repeats the initiator's receive number of the refused offer and goes
+ * back through the node the offer came through.
  * <p>
  * Fields after the sender's connection: the initiator's receive number (eight bytes) and the reason (one byte): {@code 0} for a room the host
  * does not hold, otherwise the code of the {@link JoinRefusal}.

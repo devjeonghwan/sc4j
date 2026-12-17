@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
@@ -22,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the demo's network screen on its tab of games on this computer: network games of two people on this computer, every socket on the
+ * Shows the demo's network screen on its tab of games on this computer: network games of two players on this computer, every socket on the
  * loopback address. Host opens a room with the first map, Join joins the room selected in the list of rooms or at the typed address, Refresh
  * searches the rooms again (the list shows the rooms of the last complete search, and a new search starts when one completes), the
  * Beacon.Link tab shows the games of the Beacon.Link nodes ({@link BeaconLinkScene}), and Back returns to the main menu. A room shows on
@@ -265,9 +264,8 @@ public final class NetworkScene extends DemoMenuScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Releases the room directory and its socket.
      */

@@ -189,7 +189,7 @@ public final class NetworkGameStart<A> {
     }
 
     /**
-     * Finds the player the person at this machine plays.
+     * Finds the local player: the game's player of this machine's member's slot.
      *
      * @param game this machine's game, created from the setup
      * @return the player, or {@code null} for an observer

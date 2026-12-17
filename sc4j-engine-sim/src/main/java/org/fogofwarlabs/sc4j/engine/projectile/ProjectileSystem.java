@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.projectile;
 
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -14,14 +15,14 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Flies the projectiles of weapons: the combat system launches one when a weapon with a projectile fires, and the projectile hits its target
- * when it arrives ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem#dealWeaponDamage}). A mod without projectiles registers none and gets
+ * when it arrives ({@link CombatSystem#dealWeaponDamage}). A mod without projectiles registers none and gets
  * {@link InstantHitProjectiles}: its weapons then hit at once.
  * <p>
- * Determinism contract: a launch takes the first free slot of the game's projectile pool and draws no random value; the projectiles move in
- * slot order once per running tick of the system's phase, and a projectile hits in its own step, in that order.
+ * Determinism contract: a launch takes the first free pool slot of the game's projectile pool and draws no random value; the projectiles move
+ * in pool order once per running tick of the system's phase, and a projectile hits in its own step, in that order.
  * <p>
- * The standard implementation is also a {@link TickPhase} that the mod lists by the system's key; an implementation without a tick phase moves
- * its projectiles where its own sequence calls it.
+ * The engine default ({@link StandardProjectileSystem}) is also a {@link TickPhase} that the mod lists by the system's key; an implementation
+ * without a tick phase moves its projectiles where its own sequence calls it.
  * <p>
  * An implementation with a motion model of its own gives no engine motion state ({@link #getMotionState()} is {@code null}); the engine parts
  * that read the motion state then give its projectiles no visual and move none of them.

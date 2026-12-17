@@ -160,7 +160,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Adds a unit to train, build or morph at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
+     * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      *
      * @param producer the producing unit
      * @param type     the unit type to make

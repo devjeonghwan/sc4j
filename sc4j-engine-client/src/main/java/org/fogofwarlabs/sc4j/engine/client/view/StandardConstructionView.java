@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Engine default {@link ConstructionView}, read through the game's {@link ConstructionSystem}.
+ * Reads the construction facet of a unit as the engine default {@link ConstructionView}, through the game's {@link ConstructionSystem}.
  */
 final class StandardConstructionView implements ConstructionView {
     /**

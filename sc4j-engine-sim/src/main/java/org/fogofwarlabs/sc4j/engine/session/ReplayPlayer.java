@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
@@ -38,7 +39,7 @@ import java.util.function.BooleanSupplier;
  * listeners ({@link #addListener}) hear the restart and every tick a seek runs.
  * <p>
  * The pause has two modes ({@link PauseMode}): a viewer pause that runs no tick, or a pause that keeps running ticks held paused
- * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#holdTick()}). Paused ticks count as ticks.
+ * ({@link GameClock#holdTick()}). Paused ticks count as ticks.
  * <p>
  * A seek runs at once ({@link #seek}) or over several updates ({@link #requestSeek}), each update spending at most the seek budget
  * ({@link #setSeekBudget}) and running at least one tick. The playback runs no tick of its own while a requested seek runs. A seek or restart
@@ -418,7 +419,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
     }
 
     /**
-     * @return the mismatched state hash checkpoints so far ({@link PlaybackInputs#getMismatchCount()}), {@code 0} for inputs that compare none
+     * @return the number of state hash checkpoints so far that did not match ({@link PlaybackInputs#getMismatchCount()}), {@code 0} for inputs that compare none
      */
     public int getMismatchCount() {
         return this.inputs instanceof PlaybackInputs playbackInputs ? playbackInputs.getMismatchCount() : 0;
@@ -620,7 +621,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
      * time. The update stops when the playback is paused, resumed or sent seeking during it.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
-     * @return the ticks that ran
+     * @return the number of ticks that ran
      * @throws UncheckedIOException if a snapshot does not restore; a requested seek then ends
      */
     public int update(long elapsedMilliseconds) {
@@ -633,7 +634,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      * @param tickGate            asked before each tick, seek ticks included: {@code true} if the tick may run, {@code false} to stop
-     * @return the ticks that ran
+     * @return the number of ticks that ran
      * @throws UncheckedIOException if a snapshot does not restore; a requested seek then ends
      */
     public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {

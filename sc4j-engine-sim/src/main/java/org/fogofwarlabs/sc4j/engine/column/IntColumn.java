@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -24,7 +25,7 @@ public class IntColumn extends Column {
      * @param key          the key the column is created for
      * @param defaultValue the default value
      * @param width        the number of values per entry
-     * @param length       the number of entries, the pool capacity plus one, or the value count of a content table column
+     * @param length       the number of entries, the highest entity index of the pool plus one, or the value count of a content table column
      */
     protected IntColumn(@NotNull ColumnKey<? extends IntColumn> key, int defaultValue, int width, int length) {
         super(key);
@@ -38,7 +39,7 @@ public class IntColumn extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one times the width, or the value count of a content table column
+     * @return the number of values: the width times the number of entries of a pool column, or the value count of a content table column
      */
     @Override
     public int getLength() {
@@ -114,7 +115,7 @@ public class IntColumn extends Column {
     }
 
     /**
-     * Changes the number of entries of a pool column to a new pool capacity. The entries both lengths have keep their values, added entries get
+     * Changes the number of entries of a pool column to a new pool capacity. Entries within both lengths keep their values; added entries get
      * the column default. Counts one write.
      *
      * @param length the number of entries, the highest entity index of the pool plus one
@@ -165,7 +166,7 @@ public class IntColumn extends Column {
     /**
      * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
      * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
-     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
      * <p>
      * This class answers for its own values. A subclass whose {@link #writeSnapshot} reads other state answers for that state too.
      *

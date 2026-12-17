@@ -148,7 +148,8 @@ public final class ClientConfiguration {
         }
 
         /**
-         * Sets the number of leading zero bits of the install's player stamp: the network's difficulty, which the peers check.
+         * Sets the player stamp difficulty, the number of leading zero bits a stamp needs: the network's difficulty, which the peers check. The
+         * client checks the stamps of other players' records with it and makes a guest's stamp with it.
          *
          * @param stampDifficulty the difficulty, {@code 0} to {@code 256}
          * @return this instance for chaining
@@ -358,7 +359,7 @@ public final class ClientConfiguration {
     }
 
     /**
-     * @return the number of leading zero bits of the install's player stamp
+     * @return the player stamp difficulty, the number of leading zero bits a stamp needs
      */
     public int getStampDifficulty() {
         return this.stampDifficulty;

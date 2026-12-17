@@ -116,7 +116,7 @@ public final class StandardCameraDriver implements CameraDriver {
      * Handles a key event of the screen's input route and records whether each bound scroll key is held.
      *
      * @param event the event
-     * @return {@code true} if the event is one of a bound scroll key, {@code false} otherwise
+     * @return {@code true} if the event presses, repeats or releases a scroll key, {@code false} otherwise
      */
     @Override
     public boolean handleKey(@NotNull InputEvent event) {

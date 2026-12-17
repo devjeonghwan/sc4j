@@ -4,9 +4,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Holds a state hash with the hash of each of its parts, taken at the same state.
@@ -123,7 +123,7 @@ public final class StateHashBreakdown {
     public @NotNull List<@NotNull String> findDifferentParts(@NotNull StateHashBreakdown other) {
         Map<String, List<Part>> ownParts = groupPartsByName(this.parts);
         Map<String, List<Part>> otherParts = groupPartsByName(other.parts);
-        Map<String, Integer> occurrences = new HashMap<>();
+        Map<String, Integer> occurrences = new TreeMap<>();
         List<String> different = new ArrayList<>();
 
         for (Part part : this.parts) {
@@ -149,7 +149,7 @@ public final class StateHashBreakdown {
     }
 
     private static @NotNull Map<@NotNull String, @NotNull List<@NotNull Part>> groupPartsByName(@NotNull List<@NotNull Part> parts) {
-        Map<String, List<Part>> grouped = new HashMap<>();
+        Map<String, List<Part>> grouped = new TreeMap<>();
 
         for (Part part : parts) {
             grouped.computeIfAbsent(part.getName(), name -> new ArrayList<>()).add(part);

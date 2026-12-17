@@ -15,8 +15,8 @@ import org.jetbrains.annotations.Nullable;
  * submits no commands, and hears the game through the unit lifecycle ({@link UnitLifecycleListener}), the game outcome
  * ({@link GameOutcome#PLAYER_DECIDED}) and the hook points of other systems ({@link HookPoint}).
  * <p>
- * The system runs the controllers in an order that depends only on the game state, draws random values only from the game's generator and
- * allocates nothing per tick.
+ * The system runs the controllers in an order that depends only on the simulation state, draws random values only from the game's random
+ * generator and allocates nothing per tick.
  * <p>
  * The interface does not require a tick phase; {@link StandardComputerPlayerSystem} is also a {@link TickPhase}.
  */

@@ -141,7 +141,7 @@ public final class SimulatedLockstepNetwork implements Closeable {
     }
 
     /**
-     * Sets the conditions of every link between two participants, both directions.
+     * Sets the conditions of every link between the participants, in both directions.
      *
      * @param conditions the latency, jitter and loss of every link
      */
@@ -169,8 +169,8 @@ public final class SimulatedLockstepNetwork implements Closeable {
 
 
     /**
-     * Disconnects a participant, as if its machine vanished: every datagram it sends from now on and every datagram to it is lost, and
-     * {@link #advance} no longer polls its transport.
+     * Disconnects a participant, as if its machine vanished: every later datagram from it or to it is lost, and {@link #advance} stops
+     * polling its transport.
      *
      * @param peer the participant
      * @throws IllegalArgumentException if the peer does not take part

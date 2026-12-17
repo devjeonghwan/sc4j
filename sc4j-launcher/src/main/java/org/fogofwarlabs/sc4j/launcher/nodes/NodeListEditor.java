@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Edits the Beacon.Link node list (the seeds) independent of the user interface: checks the editor's fields (host and port; keys are never
+ * Edits the Beacon.Link node list independent of the user interface: checks the editor's fields (host and port; keys are never
  * entered) with the reasons of a refusal, and computes the list after adding, replacing, removing or moving an entry.
  * <p>
  * A key pinned by a hand-written entry of the file is kept: untouched entries keep it, and replacing an entry by one of the same address

@@ -49,7 +49,7 @@ public final class AccountBackup {
      */
     public static final @NotNull String FILE_EXTENSION = ".sc4jaccount";
     /**
-     * The largest length of a backup file.
+     * The largest length of a backup file, in bytes.
      */
     public static final int MAXIMUM_LENGTH = 65_536;
 

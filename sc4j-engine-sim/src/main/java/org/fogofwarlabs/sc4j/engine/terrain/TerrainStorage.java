@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.terrain;
 
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the cells of one layer of a game's terrain in storage the game supplies
- * ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#setTerrainStorage}); the layer reads and writes its cells through it. A
+ * ({@link GameDefinition.Builder#setTerrainStorage}); the layer reads and writes its cells through it. A
  * cell is the index {@code row * columnCount + column} on the layer's grid and holds a value from {@code 0} up to the largest value of the
  * layer's key.
  * <p>
@@ -23,7 +25,7 @@ public interface TerrainStorage {
     interface Factory {
         /**
          * Creates the storage of the layer of one game when the game's terrain is created, either with the game or when the game attaches its
-         * map ({@link org.fogofwarlabs.sc4j.engine.game.Game#attachMap}).
+         * map ({@link Game#attachMap}).
          *
          * @param context the setup, the map and the systems of the game
          * @param grid    the grid of the layer's cells
@@ -49,11 +51,10 @@ public interface TerrainStorage {
     void write(int cell, int value);
 
     /**
-     * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
-     * <p>
-     * The default returns {@code false}.
+     * Checks whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
      *
      * @return {@code true} if the terrain leaves the layer out of its state hash and snapshot, {@code false} otherwise
+     * @implSpec Returns {@code false}.
      */
     default boolean isGameState() {
         return false;

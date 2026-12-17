@@ -236,7 +236,7 @@ public final class Envelope {
     }
 
     /**
-     * @return a copy of the whole datagram, as received (a peer relays a signal unchanged)
+     * @return a copy of the whole datagram, as received (a node relays a signal or a whisper unchanged)
      */
     public byte @NotNull [] getDatagram() {
         return this.datagram.clone();

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -17,14 +18,14 @@ import java.io.IOException;
 /**
  * Cancels one queue entry of a player's producing unit ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}) or the construction of a
  * building under construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}). A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
  * sink.submit(player, cancel, cancel.create(game, producer, slot));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the queue
- * slot (one byte). Executing a command does nothing for a freed or reused producer slot. Otherwise it cancels through
+ * slot (one byte). Executing a command does nothing for a producer whose pool slot is freed or reused. Otherwise it cancels through
  * {@link PlayerActions#cancel}: a unit the issuing player does not own is refused, a building under construction cancels its construction
  * whatever the slot, any other unit cancels the entry in the slot, and an empty slot does nothing.
  * <p>

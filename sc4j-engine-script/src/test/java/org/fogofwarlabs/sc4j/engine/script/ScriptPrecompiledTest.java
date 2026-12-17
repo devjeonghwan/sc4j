@@ -13,10 +13,10 @@ import java.io.IOException;
 import java.util.Objects;
 
 /**
- * Tests the script runtime as a distribution loads it: the wasmtime library with the precompiled QuickJS build, from the folder that the
+ * Tests the script runtime as the user package loads it: the wasmtime library with the precompiled QuickJS build, from the folder that the
  * system property {@code org.fogofwarlabs.sc4j.wasmtime.librarypath} names. The frames give the digest of the compiled module, and a
- * restore, a trap and a deep recursion work as there. The build task {@code precompiledTest} runs it in a JVM of its own; without the property
- * it fails.
+ * restore, a trap and a deep recursion work as with the compiled module. The build task {@code precompiledTest} runs it in a JVM of its own;
+ * without the property it fails.
  */
 final class ScriptPrecompiledTest {
     private static final @NotNull String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";

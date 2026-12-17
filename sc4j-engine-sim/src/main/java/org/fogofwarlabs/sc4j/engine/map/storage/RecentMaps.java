@@ -72,7 +72,7 @@ public final class RecentMaps {
 
 
     /**
-     * Puts a hosted map first, drops the oldest beyond {@value #MAXIMUM_COUNT} and writes the file.
+     * Puts a hosted map first, removes its earlier entry, drops the oldest beyond {@value #MAXIMUM_COUNT} and writes the file.
      *
      * @param map the hosted map, one line of text
      * @throws IllegalArgumentException if the map's text is empty or spans lines

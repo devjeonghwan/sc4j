@@ -68,7 +68,7 @@ public final class VisualState {
      *
      * @param pool        the pool whose kind declares the visual columns, or that was created with their keys
      * @param visualTypes the visual type registry
-     * @param library     the animation library whose sets, kinds and programs the engine runner runs, or {@link AnimationLibrary#EMPTY}
+     * @param library     the animation library whose sets, kinds and programs {@link AnimationRunner} runs, or {@link AnimationLibrary#EMPTY}
      * @param columns     the keys of the visual columns of the pool
      * @throws IllegalArgumentException if the pool has no visual columns of the keys
      */
@@ -101,7 +101,7 @@ public final class VisualState {
     }
 
     /**
-     * @return the animation library whose sets, kinds and programs the engine runner runs
+     * @return the animation library whose sets, kinds and programs {@link AnimationRunner} runs
      */
     public @NotNull AnimationLibrary getLibrary() {
         return this.library;
@@ -146,7 +146,7 @@ public final class VisualState {
      * Sets the visual type an entity shows; the entity starts at frame {@code 0} without running animation.
      *
      * @param entity the entity of the pool
-     * @param type   the visual type, registered in the game content, or {@code null} for none
+     * @param type   the visual type, registered in the visual type registry, or {@code null} for none
      * @throws IllegalArgumentException if the visual type is not registered
      */
     public void setVisualType(@NotNull Entity entity, @Nullable VisualType type) {
@@ -168,7 +168,7 @@ public final class VisualState {
      * Sets the visual type an entity shows and keeps its frame and its animation.
      *
      * @param entity the entity of the pool
-     * @param type   the visual type, registered in the game content, or {@code null} for none
+     * @param type   the visual type, registered in the visual type registry, or {@code null} for none
      * @throws IllegalArgumentException if the visual type is not registered
      */
     public void setVisualTypeKeepingAnimation(@NotNull Entity entity, @Nullable VisualType type) {
@@ -221,7 +221,7 @@ public final class VisualState {
      * Sets the value of the animation set column of an entity, for a game's own interpreter.
      *
      * @param entity the entity of the pool
-     * @param value  the registry index of a set in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own
+     * @param value  the registry index of a set in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own interpreter
      */
     public void setRawAnimationSet(@NotNull Entity entity, int value) {
         this.animationSet.set(entity.getIndex(), value);
@@ -252,7 +252,7 @@ public final class VisualState {
      * Sets the value of the animation kind column of an entity, for a game's own interpreter.
      *
      * @param entity the entity of the pool
-     * @param value  the registry index of a kind in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own
+     * @param value  the registry index of a kind in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own interpreter
      */
     public void setRawAnimationKind(@NotNull Entity entity, int value) {
         this.animationKind.set(entity.getIndex(), value);
@@ -283,7 +283,7 @@ public final class VisualState {
      * Sets the value of the program column of an entity, for a game's own interpreter.
      *
      * @param entity the entity of the pool
-     * @param value  the registry index of a program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own
+     * @param value  the registry index of a program in the library, {@link TypeRegistry#NO_INDEX} for none, or a value of the game's own interpreter
      */
     public void setRawProgram(@NotNull Entity entity, int value) {
         this.program.set(entity.getIndex(), value);
@@ -442,10 +442,10 @@ public final class VisualState {
      * clears the call stack unless it is kept, and marks the entity running. No value is checked against the library and no instruction runs.
      *
      * @param entity        the entity of the pool
-     * @param set           the value of the animation set column: a registry index of the library, {@link TypeRegistry#NO_INDEX} or a value of the game's own
+     * @param set           the value of the animation set column: a registry index of the library, {@link TypeRegistry#NO_INDEX} or a value of the game's own interpreter
      * @param kind          the value of the animation kind column, as the set
      * @param program       the value of the program column, as the set
-     * @param position      the position of the first instruction: a program position, or a value of the game's own
+     * @param position      the position of the first instruction: a program position, or a value of the game's own interpreter
      * @param keepCallStack {@code true} to keep the call depth and entries, {@code false} to clear the call stack
      */
     public void startRaw(@NotNull Entity entity, int set, int kind, int program, int position, boolean keepCallStack) {

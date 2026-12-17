@@ -29,10 +29,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Engine default {@link GameView} of a {@link Game}, read through the game's systems. The unit views give the engine facets ({@link UnitFacets})
+ * Reads a {@link Game} through its systems as the engine default {@link GameView}. The unit views give the engine facets ({@link UnitFacets})
  * and the facets the {@link Builder} adds.
  * <p>
- * A player's view comes from the player's setup slot; a player without slot has no faction, its own index as team and colour index, and is
+ * A player's view comes from its player slot; a player without a player slot has no faction, its own index as team and colour index, and is
  * neutral. Unit and projectile views are kept per pool slot and created on first use; the unit and projectile lists are refilled at each call.
  */
 public final class StandardGameView implements GameView {

@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Decides which units a {@link SelectionFilter} takes. The engine default is {@link StandardSelectionRules}.
  *
- * @param <U> the unit class of the game
+ * @param <U> the unit class of the mod
  */
 public interface SelectionRules<U extends Unit> {
     /**

@@ -32,11 +32,11 @@ public interface TriggerRegions {
     boolean isMovable(@NotNull WorldRegion region);
 
     /**
-     * Moves a region so that its centre lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
+     * Moves a region so that its center lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
      *
      * @param region  the region as the map names it
-     * @param centerX the x coordinate of the new centre
-     * @param centerY the y coordinate of the new centre
+     * @param centerX the x coordinate of the new center
+     * @param centerY the y coordinate of the new center
      * @throws IllegalArgumentException if the game does not move the region
      */
     void move(@NotNull WorldRegion region, int centerX, int centerY);

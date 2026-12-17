@@ -230,17 +230,17 @@ public final class LauncherFxScenario {
     }
 
     /**
-     * Checks the text of an empty list: it wraps onto several lines, every line is centred in the list, and the text keeps the room of a panel
+     * Checks the text of an empty list: it wraps onto several lines, every line is centered in the list, and the text keeps the room of a panel
      * body from the list's sides; call it on the JavaFX thread after a layout.
      *
      * @param list the empty list
      */
-    public static void assertPlaceholderCentred(@NotNull ListView<?> list) {
+    public static void assertPlaceholderCentered(@NotNull ListView<?> list) {
         Label placeholder = (Label) list.getPlaceholder();
         Text text = (Text) placeholder.lookup(".text");
         Bounds listBounds = list.localToScene(list.getLayoutBounds());
         Bounds labelBounds = placeholder.localToScene(placeholder.getLayoutBounds());
-        double centre = (listBounds.getMinX() + listBounds.getMaxX()) / 2;
+        double center = (listBounds.getMinX() + listBounds.getMaxX()) / 2;
 
         Assertions.assertNotNull(text);
         Assertions.assertTrue(isShown(placeholder), "the empty list shows its text");
@@ -257,7 +257,7 @@ public final class LauncherFxScenario {
 
             Assertions.assertTrue(scene.getMinX() >= labelBounds.getMinX() - TOLERANCE, "a line starts inside the text box");
             Assertions.assertTrue(scene.getMaxX() <= labelBounds.getMaxX() + TOLERANCE, "a line ends inside the text box");
-            Assertions.assertEquals(centre, (scene.getMinX() + scene.getMaxX()) / 2, TOLERANCE, "a line is centred");
+            Assertions.assertEquals(center, (scene.getMinX() + scene.getMaxX()) / 2, TOLERANCE, "a line is centered");
         }
     }
 

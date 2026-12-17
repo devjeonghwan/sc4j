@@ -37,7 +37,7 @@ import java.util.function.Function;
 /**
  * Holds the long-lived services of the launcher: the host actions (opening web addresses and folders, the chat sound), the session opener,
  * the launcher's link to the started runtimes, the translation, the Beacon.Link node, the install files, the launcher updater, the release
- * service, the mod installer, the mod index, the graphics preference, the background lane and the launcher's work service.
+ * service, the mod installer, the mod catalog, the graphics preference, the background lane and the launcher's work service.
  * <p>
  * The services are created once at launcher start and closed in reverse order ({@link #close}). The background lane is a view of the blocking
  * lane of the work service's root scope.
@@ -273,7 +273,7 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the index of mod repositories
+     * @return the mod catalog
      */
     public @NotNull ModIndex getModIndex() {
         return this.modIndex;

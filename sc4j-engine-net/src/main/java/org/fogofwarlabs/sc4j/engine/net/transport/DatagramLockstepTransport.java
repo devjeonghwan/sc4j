@@ -20,22 +20,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Carries the turns of a lockstep session in datagrams between the participants, over the {@link DatagramLink} of a network: the engine's
- * {@link NetworkTransport} and {@link TickInputTransport}, one routine for every network the engine plays on (the network supplies the link and
- * the reachability of the participants). It is composed of the transport-independent {@link TurnBarrier} (the all-turns barrier with
- * departures, waiting and the drop agreement), a {@link TurnDelivery} that gets the local turns through lost datagrams
- * ({@link ResendDelivery} for turn-based sessions, {@link RedundantDelivery} with {@link PeerTiming} for tick-stamped inputs), the fragments of
- * long turns, the departure protocol and the wire codec. Every turn gets a sequence number per participant and goes to every other
- * participant; a receiver acknowledges what it holds without gap. Lost, duplicated and reordered datagrams therefore change only when a turn
- * arrives, never which turns a receive returns.
+ * Carries the turns of a lockstep session in datagrams between the participants over the {@link DatagramLink} of a network. It is the
+ * engine's {@link NetworkTransport} and {@link TickInputTransport} for every network; the network supplies the link and the reachability of
+ * the participants. It is composed of the {@link TurnBarrier} (the all-turns barrier with departures, waiting and the drop agreement), a
+ * {@link TurnDelivery} that gets the local turns through lost datagrams ({@link ResendDelivery} for turn-based sessions,
+ * {@link RedundantDelivery} with {@link PeerTiming} for tick-stamped inputs), the fragments of long turns, the departure protocol and the wire
+ * codec. The turns of each participant carry consecutive sequence numbers and go to every other participant; a receiver acknowledges the turns
+ * it holds without gap. Lost, duplicated and reordered datagrams change only when a turn arrives, never which turns a receive returns.
  * <p>
  * A participant that leaves ({@link #leave}) sends a departure notice with the number of turns it sent to every participant that may still
- * await it: the remaining ones and the ones that left without their departure reported here. It keeps answering through {@link #poll()}
- * until every remaining participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). A participant that takes a
- * departure notice answers with its acknowledgement and the one of the sender's turns it holds. The transport keeps every other participant
- * reachable ({@link PeerReachability#keep}) until it reports its departure, and releases all of them once it reports the local participant's
- * drop. Its waiting state ({@link #getWaitingState()}) tells the state of the connection to an awaited participant from the network's
- * reachability of its address. Its waiting times are the timing's ({@link TransportTimeouts#getWaitingTimes()}).
+ * await it: the remaining ones and the ones that left without their departure reported at this machine. It keeps answering through
+ * {@link #poll()} until every remaining participant acknowledged its turns and its notice ({@link #isDepartureComplete()}). A participant that
+ * takes a departure notice answers with a departure acknowledgement and the acknowledgement of the sender's turns it holds. The transport
+ * keeps every other participant reachable ({@link PeerReachability#keep}) until it reports that participant's departure, and releases all of
+ * them once it reports the local participant's drop. Its waiting state ({@link #getWaitingState()}) takes the connection state of an awaited
+ * participant from the network's reachability of its address. Its waiting times are the timing's ({@link TransportTimeouts#getWaitingTimes()}).
  * <p>
  * Wire format, big-endian. Every datagram starts with the header: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte), the
  * message type (one byte), the session id (four bytes) and the sender's peer number (two bytes). A datagram of another session, of an unknown
@@ -58,7 +57,7 @@ import java.util.List;
  * On a network that does not authenticate its datagrams itself, the lobby's start gives the transport a link that adds the room key tag after
  * these bytes ({@link AuthenticatedDatagramLink}); the transport does not see it.
  * <p>
- * The transport is not thread-safe and never blocks: the client calls it from its update loop; {@link #poll()} answers the other participants
+ * The transport is not thread-safe and never blocks: its owner calls it from one thread, and {@link #poll()} answers the other participants
  * between turn steps. Sending and receiving reuse the transport's buffers and the barrier's turn arrays.
  *
  * @param <A> the type of the participants' addresses on the link
@@ -244,7 +243,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     }
 
     /**
-     * @return every participant in execution order, the local one included
+     * @return every participant's peer in execution order, the local one included
      */
     @Override
     public @NotNull List<@NotNull LockstepPeer> getPeers() {
@@ -317,7 +316,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     }
 
     /**
-     * @return {@code true} if the local participant left and every other participant acknowledged its turns and its departure notice, {@code false} otherwise
+     * @return {@code true} if the local participant left and every other participant acknowledged its turns and its departure, {@code false} otherwise
      */
     @Override
     public boolean isDepartureComplete() {
@@ -444,8 +443,8 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
 
     /**
      * Leaves the session: the other participants take the local participant's departure ({@link #takeDepartures()}) once they received every
-     * turn sent before it. The departure notice also goes to the participants that left without their departure reported here. The transport
-     * then sends and receives no more turns; {@link #poll()} keeps answering until {@link #isDepartureComplete()}.
+     * turn sent before it. The departure notice also goes to the participants that left without their departure reported at this machine. The
+     * transport then sends and receives no more turns; {@link #poll()} keeps answering until {@link #isDepartureComplete()}.
      *
      * @param reason the departure reason
      * @throws UncheckedIOException if the link cannot send

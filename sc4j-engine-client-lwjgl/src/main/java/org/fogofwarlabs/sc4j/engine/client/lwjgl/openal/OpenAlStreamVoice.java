@@ -14,7 +14,7 @@ import static org.lwjgl.openal.AL10.*;
  * counted or the voice stops. A pan places the source on a unit circle in front of the listener, relative to it.
  */
 final class OpenAlStreamVoice implements StreamVoice {
-    private static final float CENTRE = 0.0f;
+    private static final float CENTER = 0.0f;
     private static final float UNIT_DISTANCE = 1.0f;
     private static final float LISTENER_HEIGHT = 0.0f;
 
@@ -56,7 +56,7 @@ final class OpenAlStreamVoice implements StreamVoice {
 
         this.queue = new ArrayDeque<>();
 
-        this.pan = CENTRE;
+        this.pan = CENTER;
     }
 
     /**
@@ -94,7 +94,7 @@ final class OpenAlStreamVoice implements StreamVoice {
     /**
      * Sets the stereo position of mono clips; stereo clips keep their own channels.
      *
-     * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+     * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
      */
     @Override
     public void setPan(float pan) {

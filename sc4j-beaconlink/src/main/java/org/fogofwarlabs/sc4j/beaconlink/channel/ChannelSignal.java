@@ -152,7 +152,7 @@ public abstract class ChannelSignal {
 
 
     /**
-     * Writes the payload: the kind and the fields.
+     * Writes the payload: the kind, the sender's connection number and the kind's fields.
      *
      * @return the payload bytes
      */

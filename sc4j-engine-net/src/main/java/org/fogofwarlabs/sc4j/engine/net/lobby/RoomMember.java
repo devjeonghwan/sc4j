@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes one member of a room: the participant it will be in the game (the host is peer {@code 0}), its name, whether it is ready to start,
- * whether it has the room's map and how much of the map it received, in percent. The slot it plays is the room's
+ * Describes one member of a room: the participant it will be in the game (the host has peer number {@code 0}), its name, whether it is ready
+ * to start, whether it has the room's map and how much of the map it received, in percent. The slot it plays is the room's
  * ({@link RoomState#findSlot(RoomMember)}); a member without slot observes. A member is immutable; a change makes a new member.
  */
 public final class RoomMember {

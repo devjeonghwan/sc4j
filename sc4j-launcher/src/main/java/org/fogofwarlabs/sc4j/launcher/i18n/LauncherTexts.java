@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 /**
  * Provides the launcher's texts in one {@link UiLanguage}: the resource bundle {@code messages} of this package (English in the base bundle,
  * other languages in their own bundles), the texts of a mod manifest in the same language, and the localized messages of validation problems,
- * node list problems, node entry problems, node ping results, the launcher peer's status, account problems and release problems.
+ * node list problems, node entry problems, node ping results, the launcher node's status, account problems and release problems.
  * <p>
  * Messages use {@code {index}} placeholders ({@link Exceptions#format(String, Object...)}).
  */
@@ -242,7 +242,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes the result of pinging a node: the localized message of its status with the round-trip delay, the node software version and
+     * Describes the result of pinging a node: the localized message of its status with the round trip time, the node software version and
      * the address the node observed.
      *
      * @param result the ping result

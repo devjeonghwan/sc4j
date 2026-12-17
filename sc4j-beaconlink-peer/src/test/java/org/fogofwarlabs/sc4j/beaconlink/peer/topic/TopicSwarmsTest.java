@@ -53,7 +53,7 @@ final class TopicSwarmsTest {
     private static final @NotNull String NAME = "Author";
 
     /**
-     * A remote peer that sends messages to the tested peer from its own or another address.
+     * Another peer that sends messages to the tested peer from its own or another address.
      */
     private final class Remote {
         private final @NotNull IdentityKeyPair keyPair;

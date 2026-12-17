@@ -41,7 +41,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the x coordinate of the point units are created at in the region, usually its centre
+         * @return the x coordinate of the point units are created at in the region, usually its center
          */
         @Override
         public int getCenterX() {
@@ -49,7 +49,7 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
         }
 
         /**
-         * @return the y coordinate of the point units are created at in the region, usually its centre
+         * @return the y coordinate of the point units are created at in the region, usually its center
          */
         @Override
         public int getCenterY() {
@@ -143,11 +143,11 @@ public final class StandardTriggerRegions implements TriggerRegions, StateHashCo
     }
 
     /**
-     * Moves a region so that its centre lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
+     * Moves a region so that its center lies at a point, keeping its shape and extent, and tells the listeners if its bounds changed.
      *
      * @param region  the region as the map names it
-     * @param centerX the x coordinate of the new centre
-     * @param centerY the y coordinate of the new centre
+     * @param centerX the x coordinate of the new center
+     * @param centerY the y coordinate of the new center
      * @throws IllegalArgumentException if the region is not in the list
      */
     @Override

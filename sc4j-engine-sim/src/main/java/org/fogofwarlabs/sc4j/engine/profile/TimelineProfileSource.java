@@ -13,7 +13,7 @@ import java.util.List;
  * captures, of the snapshot restores and of the re-simulation of ticks since the last frame to the {@value #CAPTURE_SECTION},
  * {@value #RESTORE_SECTION} and {@value #RESIMULATION_SECTION} sections within the ticks section, and the restores and the re-simulated ticks
  * to the {@value #ROLLBACKS_COUNTER} and {@value #RESIMULATED_TICKS_COUNTER} counters. The report of a session describes the average costs and the
- * {@value #DESCRIBED_PARTS} parts of the game's state whose captures take longest; a cost never measured is left out.
+ * {@value #DESCRIBED_PARTS} parts of the simulation state whose captures take longest; a cost never measured is left out.
  */
 public final class TimelineProfileSource implements ProfileSource {
     /**
@@ -41,7 +41,7 @@ public final class TimelineProfileSource implements ProfileSource {
      */
     public static final @NotNull String RESIMULATED_TICKS_COUNTER = "resimulated ticks";
     /**
-     * The parts of the game's state the report of a session describes.
+     * The parts of the simulation state the report of a session describes.
      */
     public static final int DESCRIBED_PARTS = 8;
 
@@ -69,8 +69,8 @@ public final class TimelineProfileSource implements ProfileSource {
     private long resimulatedTickCount;
 
     /**
-     * Creates a {@link TimelineProfileSource} instance that adds its sections within a ticks section and its counters to the section's profile;
-     * the changes count from now on.
+     * Creates a {@link TimelineProfileSource} instance that adds its sections within a ticks section and its counters to the section's profile.
+     * It adds only the costs measured after its creation.
      *
      * @param costs the costs of the timeline
      * @param ticks the section of the ticks that run the timeline, such as {@link PacerProfile#getTicks()}

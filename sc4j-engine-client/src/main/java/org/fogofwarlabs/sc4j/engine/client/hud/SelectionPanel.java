@@ -259,10 +259,10 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
 
 
     /**
-     * Finds the selected unit of the cell under a framebuffer position.
+     * Finds the selected unit of the cell under a position of the layer.
      *
-     * @param pointerX the framebuffer column
-     * @param pointerY the framebuffer row
+     * @param pointerX the x relative to the layer
+     * @param pointerY the y relative to the layer
      * @return the unit, or {@code null} if the position shows no cell or card or one unit is selected
      */
     public @Nullable Unit findUnitAt(float pointerX, float pointerY) {

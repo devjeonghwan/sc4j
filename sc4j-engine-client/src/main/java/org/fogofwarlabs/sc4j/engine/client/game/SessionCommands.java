@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * Holds the engine session commands of a game or a replay: {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave}.
+ * Holds the engine's slash commands of a game session or a replay: {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave}.
  * <p>
  * A session without {@link Pause} gets {@code /leave} only.
  */

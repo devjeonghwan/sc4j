@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Presents the cursor of a pointer: a screen passes it the pointer's {@link CursorContext} and the order type of the waiting targeted action at
- * every update. {@link CursorController} is the engine default; a game whose cursor is not a still picture implements its own presenter.
+ * every update. {@link CursorController} is the engine default; a mod whose cursor is not a still picture implements its own presenter.
  */
 @FunctionalInterface
 public interface CursorPresenter {

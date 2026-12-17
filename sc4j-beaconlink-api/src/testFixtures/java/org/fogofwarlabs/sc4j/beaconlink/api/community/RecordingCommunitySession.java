@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
- * Plays a community session by hand for the channel chat: it records the lines said, the whispers sent and the commands' effects, and lets
+ * Fakes a community session for tests of the channel chat: it records the lines said, the whispers sent and the commands' effects, and lets
  * a test bring members, lines and whispers in, which reach the listeners at once (the real session hands them out in its poll).
  */
 public final class RecordingCommunitySession implements CommunitySession {
@@ -116,7 +116,7 @@ public final class RecordingCommunitySession implements CommunitySession {
         }
 
         /**
-         * Leaves the channel: the session's presence there lapses and its home peers stop pushing the channel's lines. Calling it again does
+         * Leaves the channel: the session's presence there lapses and its home nodes stop pushing the channel's lines. Calling it again does
          * nothing.
          */
         @Override
@@ -414,7 +414,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     }
 
     /**
-     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their user lists and when
+     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their member lists and when
      * they whisper to this player.
      *
      * @param text the away text, cut to {@value #MAXIMUM_AWAY_TEXT_LENGTH} UTF-8 bytes; empty for none
@@ -478,7 +478,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     }
 
     /**
-     * Adds a friend: the session follows the player's presence in its player topic. The install keeps its friends.
+     * Adds a friend: the session follows the player's presence in its player topic. The recorded session keeps the friends in memory.
      *
      * @param player the player
      */
@@ -533,7 +533,7 @@ public final class RecordingCommunitySession implements CommunitySession {
     }
 
     /**
-     * Sets what fills every channel the session joins from now on, for example its members and lines.
+     * Sets what fills every channel the session joins after the call, for example its members and lines.
      *
      * @param setup takes each joined channel
      */

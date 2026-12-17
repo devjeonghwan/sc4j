@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.content.type;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Identifies one kind of capacity a player's units provide and use, such as supply or population ({@code UnitProperties.CAPACITY_PROVIDED},
+ * Identifies one kind of capacity a player's units provide and use, such as population ({@code UnitProperties.CAPACITY_PROVIDED},
  * {@code UnitProperties.CAPACITY_USED}). The engine registers no capacity kind.
  */
 public final class CapacityKind extends ContentType {

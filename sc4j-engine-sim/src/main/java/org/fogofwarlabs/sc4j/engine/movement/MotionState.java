@@ -17,7 +17,7 @@ import java.util.List;
  * Holds the motion state of the entities of one pool that a {@link MotionModel} moves: the motion profile, the movement control
  * ({@link MovementControl}) and flags ({@link MovementFlags}), the heading and the directions ({@link Direction}), the turn rate, the speeds,
  * the acceleration, the velocity, the exact position, the destination, the waypoint, the direction target and whether pushing moves the
- * entity. The values are columns of the pool that the owning system declares ({@link #declareColumns}); the pool resets them when a slot is
+ * entity. The values are columns of the pool that the owning system declares ({@link #declareColumns}); the pool resets them when a pool slot is
  * allocated and hashes and snapshots them with the pool.
  * <p>
  * Speeds, accelerations, exact positions and velocity components are fixed-point values with {@link FixedPointUtils#FRACTION_BITS} fraction

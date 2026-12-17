@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
  */
 public interface PlaybackInputs extends TickInputs {
     /**
-     * @return the checkpoints that did not match so far, {@code 0} for a format without checkpoints
+     * @return the number of checkpoints that did not match so far, {@code 0} for a format without checkpoints
      */
     int getMismatchCount();
 }

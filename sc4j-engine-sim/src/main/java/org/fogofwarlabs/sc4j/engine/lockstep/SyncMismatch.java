@@ -6,8 +6,8 @@ import java.nio.ByteBuffer;
 import java.util.HexFormat;
 
 /**
- * Holds what a {@link SyncCheck} found when a participant's sync value did not match the local simulation: the participant, the tick the
- * value belongs to, the local and the received payload as far as they exist, and a description. A single-number value such as a state hash
+ * Holds what a {@link SyncCheck} found when a participant's sync value did not match this machine's simulation: the participant, the tick the
+ * value belongs to, this machine's and the received payload as far as they exist, and a description. A single-number value such as a state hash
  * ({@link StateHashCheck}) is carried as {@value Long#BYTES} big-endian bytes.
  * <p>
  * A mismatch is immutable: it keeps copies of the payloads and hands out copies.
@@ -29,11 +29,11 @@ public final class SyncMismatch {
      */
     public enum Kind {
         /**
-         * The received value differs from the local value of its tick.
+         * The received value differs from this machine's value of its tick.
          */
         DIFFERENT_VALUE,
         /**
-         * The received value belongs to a tick whose local value is no longer or not yet kept.
+         * The received value belongs to a tick whose value this machine does not keep, either not yet or not any more.
          */
         NO_LOCAL_VALUE,
         /**
@@ -43,12 +43,12 @@ public final class SyncMismatch {
     }
 
     /**
-     * Creates a {@link SyncMismatch} instance of a received value that differs from the local value of its tick, both single numbers such as
-     * state hashes, each carried as {@value Long#BYTES} big-endian bytes.
+     * Creates a {@link SyncMismatch} instance of a received value that differs from this machine's value of its tick, both single numbers such
+     * as state hashes, each carried as {@value Long#BYTES} big-endian bytes.
      *
      * @param peer          the participant whose value did not match
      * @param tick          the tick the values belong to
-     * @param localValue    the local value of the tick
+     * @param localValue    this machine's value of the tick
      * @param receivedValue the received value
      * @return the created {@link SyncMismatch} instance
      */
@@ -57,11 +57,11 @@ public final class SyncMismatch {
     }
 
     /**
-     * Creates a {@link SyncMismatch} instance of a received payload that differs from the local payload of its tick.
+     * Creates a {@link SyncMismatch} instance of a received payload that differs from this machine's payload of its tick.
      *
      * @param peer            the participant whose value did not match
      * @param tick            the tick the payloads belong to
-     * @param localPayload    the local payload of the tick, copied
+     * @param localPayload    this machine's payload of the tick, copied
      * @param receivedPayload the received payload, copied
      * @return the created {@link SyncMismatch} instance
      */
@@ -72,8 +72,8 @@ public final class SyncMismatch {
     }
 
     /**
-     * Creates a {@link SyncMismatch} instance of a received value whose tick has no local value kept, a single number such as a state hash
-     * carried as {@value Long#BYTES} big-endian bytes.
+     * Creates a {@link SyncMismatch} instance of a received value whose tick has no value kept on this machine, a single number such as a
+     * state hash carried as {@value Long#BYTES} big-endian bytes.
      *
      * @param peer          the participant whose value did not match
      * @param tick          the tick the received value belongs to
@@ -85,7 +85,7 @@ public final class SyncMismatch {
     }
 
     /**
-     * Creates a {@link SyncMismatch} instance of a received payload whose tick has no local payload kept.
+     * Creates a {@link SyncMismatch} instance of a received payload whose tick has no payload kept on this machine.
      *
      * @param peer            the participant whose value did not match
      * @param tick            the tick the received payload belongs to
@@ -168,14 +168,14 @@ public final class SyncMismatch {
     }
 
     /**
-     * @return {@code true} if the local value of the tick is known ({@link Kind#DIFFERENT_VALUE}), {@code false} otherwise
+     * @return {@code true} if this machine's value of the tick is known ({@link Kind#DIFFERENT_VALUE}), {@code false} otherwise
      */
     public boolean hasLocalValue() {
         return this.kind == Kind.DIFFERENT_VALUE;
     }
 
     /**
-     * @return a copy of the local payload of the tick, empty without a local value
+     * @return a copy of this machine's payload of the tick, empty without this machine's value
      */
     public byte @NotNull [] getLocalPayload() {
         return this.localPayload.clone();

@@ -150,7 +150,7 @@ public final class SilentAudioDevice implements AudioDevice {
         /**
          * Sets the stereo position of a mono buffer; stereo buffers keep their own channels.
          *
-         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
          */
         @Override
         public void setPan(float pan) {
@@ -248,7 +248,7 @@ public final class SilentAudioDevice implements AudioDevice {
         /**
          * Sets the stereo position of mono clips; stereo clips keep their own channels.
          *
-         * @param pan the position from {@code -1} (left) through {@code 0} (centre) to {@code 1} (right)
+         * @param pan the position from {@code -1} (left) through {@code 0} (center) to {@code 1} (right)
          */
         @Override
         public void setPan(float pan) {
@@ -388,7 +388,7 @@ public final class SilentAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates a stopped voice without a buffer, at gain {@code 1} and centred.
+     * Creates a stopped voice without a buffer, at gain {@code 1} and centered.
      *
      * @return the created voice, which the caller releases
      * @throws IllegalStateException if the device is closed or cannot create a voice
@@ -401,7 +401,7 @@ public final class SilentAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates a stopped stream voice without clips, at gain {@code 1} and centred.
+     * Creates a stopped stream voice without clips, at gain {@code 1} and centered.
      *
      * @return the created voice, which the caller releases
      * @throws IllegalStateException if the device is closed or cannot create a voice

@@ -206,7 +206,7 @@ final class PeerStoreTest {
                                 "the newer success gives the address, and of two keys at one address the newer success stays");
         Assertions.assertEquals(START_MILLIS, requirePeer(first, mover.getKey()).getFirstSeenMillis(), "the first seen time is the earlier one");
 
-        // Each user records a failed start of the shared peer.
+        // Each store records a failed start of the shared peer.
         first.selectPeers(START_PEERS, List.of(mover.getKey(), newHolder.getKey()));
         first.merge(START_MILLIS + 3 * MINUTE_MILLIS);
         second.merge(START_MILLIS + 3 * MINUTE_MILLIS);

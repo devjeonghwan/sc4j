@@ -41,8 +41,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests the standard animation system: an engine-only run of a JSON animation pack written by the test, and playing, stopping and updating one
- * entity through the system.
+ * Tests the engine default animation system: an engine-only run of a JSON animation pack written by the test, and playing, stopping and updating
+ * one entity through the system.
  */
 final class StandardAnimationSystemTest {
     private static final long SEED = 0x5eed_0e4aL;
@@ -182,9 +182,9 @@ final class StandardAnimationSystemTest {
     }
 
     /**
-     * Creates the game of one run: the pack's content with its animations, the standard animation system with the unit binding and the recording
-     * weapon effects as its tick phase, and one complete soldier, which the phase gives its visual and the idle animation on the first tick. Every
-     * game reads the pack's content again into its own content.
+     * Creates the game of one run: the pack's content with its animations, the engine default animation system with the unit binding and the
+     * recording weapon effects as its tick phase, and one complete soldier, which the phase gives its visual and the idle animation on the first
+     * tick. Every game reads the pack's content again into its own content.
      */
     private static @NotNull Game createGame(@NotNull PackAssets pack, @NotNull RecordingWeaponEffects effects) throws IOException {
         AnimationServices services = new AnimationServices.Builder().add(WeaponEffects.class, effects).build();

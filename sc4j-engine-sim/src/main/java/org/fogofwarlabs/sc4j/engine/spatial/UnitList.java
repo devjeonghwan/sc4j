@@ -66,7 +66,7 @@ public final class UnitList {
      *
      * @param position the position in collection order, below {@link #size()}
      * @return the unit
-     * @throws IndexOutOfBoundsException if the position is not below the size
+     * @throws IndexOutOfBoundsException if the position is negative or not below the size
      */
     public @NotNull Unit get(int position) {
         if (position < 0 || position >= this.size) {

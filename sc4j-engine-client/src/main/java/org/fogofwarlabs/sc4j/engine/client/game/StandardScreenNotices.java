@@ -144,8 +144,8 @@ public final class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Called once for each producer whose front entry started to wait, at the journal's play step, while the producer is still alive in
-     * its slot.
+     * Called once for each producer whose front entry started to wait, at the journal's play step, while the producer still holds its
+     * pool slot.
      * <p>
      * Keeps the first producer of the local player that started waiting since the last update and ignores the others.
      *

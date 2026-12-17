@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * Tests the demo booted by the engine's mod host on the engine's headless tasks: its jar plays a computer game to its end and records its
- * replay, a run of that replay reproduces the state hash of every game tick and the outcome, two machines in one process play the same network
+ * replay, a run of that replay reproduces the state hash of every tick and the outcome, two machines in one process play the same network
  * game, its tool lists its maps, and it refuses an unknown map and a damaged replay.
  */
 final class DemoModTest {

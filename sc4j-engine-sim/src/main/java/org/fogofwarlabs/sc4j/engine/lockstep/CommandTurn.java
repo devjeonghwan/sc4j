@@ -24,7 +24,7 @@ import java.util.List;
  * <p>
  * The turn bytes are little-endian: a flags byte ({@link #STATE_HASH_FLAG} when a state hash follows), then the hash's tick (four bytes) and
  * the hash (eight bytes) if present, the number of commands (two bytes), and for each command its type id (two bytes), its payload length
- * (two bytes) and its payload as the type's codec writes it. The commands belong to the player the sending peer plays.
+ * (two bytes) and its payload as the type's codec writes it. The commands belong to the player the sending participant plays.
  */
 public final class CommandTurn {
     /**
@@ -79,7 +79,7 @@ public final class CommandTurn {
      * Decodes a received turn of the engine format into a new turn ({@link #read(byte[], CommandRegistry)}).
      *
      * @param turn     the received turn
-     * @param player   the player the sending peer plays, or {@code null} for an observer
+     * @param player   the player the sending participant plays, or {@code null} for an observer
      * @param commands the command types of the session by id
      * @return the decoded turn
      * @throws IOException if the bytes are not a turn of the engine format or the turn is invalid
@@ -137,14 +137,14 @@ public final class CommandTurn {
     }
 
     /**
-     * @return the sending peer
+     * @return the sending participant
      */
     public @NotNull LockstepPeer getPeer() {
         return this.peer;
     }
 
     /**
-     * @return the player the sending peer plays, or {@code null} for an observer, whose turn carries no command
+     * @return the player the sending participant plays, or {@code null} for an observer, whose turn carries no command
      */
     public @Nullable Player getPlayer() {
         return this.player;
@@ -264,7 +264,8 @@ public final class CommandTurn {
     }
 
     /**
-     * Hands the commands of the turn to a sink, in their order, as commands of the player the sending peer plays.
+     * Hands the commands of the turn to a sink, in their order, as commands of the player the sending participant plays. An observer's turn hands
+     * over nothing.
      *
      * @param sink the sink of the commands
      */
@@ -281,7 +282,7 @@ public final class CommandTurn {
     }
 
     /**
-     * @return the peer, the state hash and the command count, for diagnostics
+     * @return the participant, the state hash and the command count, for diagnostics
      */
     @Override
     public @NotNull String toString() {

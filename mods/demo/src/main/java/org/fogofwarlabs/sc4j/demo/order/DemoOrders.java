@@ -16,10 +16,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Holds the order types of the demo, the standard order types its pack content declares ({@link StandardOrders}), and its command stream, the
- * standard commands ({@link StandardCommands}) and the tick rate command ({@link SetTickRateCommandType}, at
- * {@value #TICK_RATE_COMMAND_ID}). The standard ruleset gives the order types their engine behaviors; the client gives orders and sends commands
- * through the getters.
+ * Holds the order types of the demo, the engine default order types its pack content declares ({@link StandardOrders}), and its command
+ * stream: the engine default commands ({@link StandardCommands}) and the tick rate command ({@link SetTickRateCommandType}, at
+ * {@value #TICK_RATE_COMMAND_ID}). The engine default ruleset gives the order types their behaviors; the client gives orders and sends
+ * commands through the getters.
  */
 public final class DemoOrders {
     /**
@@ -33,11 +33,12 @@ public final class DemoOrders {
     private final @NotNull StandardCommands commands;
 
     /**
-     * Creates a {@link DemoOrders} instance with the order types of the demo's pack content, the standard commands and the tick rate command.
+     * Creates a {@link DemoOrders} instance with the order types of the demo's pack content, the engine default commands and the tick rate
+     * command.
      *
      * @param schema    the content with the pack's types registered
      * @param namespace the namespace of the demo's pack
-     * @throws IllegalArgumentException if the pack content lacks a standard order type
+     * @throws IllegalArgumentException if the pack content lacks an engine default order type
      */
     public DemoOrders(@NotNull ContentSchema schema, @NotNull String namespace) {
         this.orders = StandardOrders.find(schema, namespace);
@@ -47,14 +48,14 @@ public final class DemoOrders {
     }
 
     /**
-     * @return the standard order types of the pack content
+     * @return the engine default order types of the pack content
      */
     public @NotNull StandardOrders getStandardOrders() {
         return this.orders;
     }
 
     /**
-     * @return the standard commands of the demo's command stream
+     * @return the engine default commands of the demo's command stream
      */
     public @NotNull StandardCommands getStandardCommands() {
         return this.commands;

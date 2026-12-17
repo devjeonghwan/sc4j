@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 
 /**
- * Declares one console command of the client: its syntax, one-line summary, argument forms with their handlers, where it works and examples.
+ * Declares one slash command of the client: its syntax, one-line summary, argument forms with their handlers, where it works and examples.
  * The command dispatches on the declared forms: a form without arguments, sub-commands keyed by their first word, and a fallback for any other
  * first word. {@code /help <command>} prints help generated from the same declaration.
  */

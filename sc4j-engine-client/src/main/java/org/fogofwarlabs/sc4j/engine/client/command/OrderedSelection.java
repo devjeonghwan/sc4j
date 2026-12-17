@@ -104,9 +104,10 @@ public final class OrderedSelection implements EditableSelection {
     }
 
     /**
-     * Returns how often the selection changed. A call that left the units as they were counts as well.
+     * Returns how often the selection changed. Each {@code select} and {@code clear} call counts, even one that left the units as they were;
+     * {@code add}, {@code remove}, {@code retain} and {@code setCapacity} count only when they change the units.
      *
-     * @return the number of changing calls since the selection was created
+     * @return the number of changes since the selection was created
      */
     @Override
     public int getChangeCount() {

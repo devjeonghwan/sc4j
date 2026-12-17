@@ -22,7 +22,7 @@ import java.security.MessageDigest;
  * The host offers the room's map from the source its maps open ({@link #offer}, {@link LobbyMaps#openMap}) under a key made of the map's name
  * and digest ({@link #createKey}). A member that misses the map downloads it from the host into the receiver its maps create
  * ({@link #request}, {@link LobbyMaps#createReceiver}), resuming after the bytes the receiver holds. A received map whose contents have the
- * reference's size and digest is kept ({@link MapReceiver#keep()}). The receiver of a failed or canceled download is closed without keeping;
+ * reference's size and digest is kept ({@link MapReceiver#keep()}). The receiver of a failed or cancelled download is closed without keeping;
  * it is emptied first ({@link MapReceiver#truncate()}) when the contents fail the size or the digest, the map is larger than the receiver
  * takes or the receiver could not be read or written.
  * <p>
@@ -197,7 +197,7 @@ public final class MapExchange<A> implements Closeable {
      *
      * @param host the host's address
      * @param map  the map
-     * @return whether this member has the map now
+     * @return whether this member has the map after the request
      */
     public @NotNull LobbyMapState request(@NotNull A host, @NotNull MapReference map) {
         MapReference previous = this.requested;
@@ -232,7 +232,7 @@ public final class MapExchange<A> implements Closeable {
     /**
      * Carries out the transfers and keeps a completed map. A map whose contents have the reference's size and digest and that the receiver
      * keeps is present; any other end of the download leaves it missing. A download whose announced contents do not have the reference's size
-     * and digest is canceled at once and its received bytes are dropped. The bytes of a download that failed with
+     * and digest is cancelled at once and its received bytes are dropped. The bytes of a download that failed with
      * {@link TransferFailure#VERIFICATION_FAILED}, {@link TransferFailure#TOO_LARGE} or {@link TransferFailure#STORAGE_FAILED} are dropped too;
      * any other failed download keeps them.
      *

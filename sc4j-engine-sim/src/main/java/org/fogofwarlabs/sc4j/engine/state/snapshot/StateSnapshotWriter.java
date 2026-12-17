@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
+import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +22,7 @@ import java.util.Objects;
  * Encoding (big-endian): an {@code int} in four bytes, a {@code long} in eight, a {@code short} in two, a {@code boolean} in one byte ({@code 1}
  * or {@code 0}); an array as its length (four bytes) and its values, a byte range ({@link #writeByteRange}) as its values only; whether an
  * optional part exists as a {@code boolean} in front of the part ({@link #writePresence}). References are written as plain values: an entity
- * reference in its {@code long} form ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}), an entity as its slot index ({@code 0}
+ * reference in its {@code long} form ({@link EntityRef#encode()}), an entity as its slot index ({@code 0}
  * for none), a content type as its index in the content of the game ({@link TypeRegistry#NO_INDEX} for none), a player as its slot index
  * ({@link #NO_PLAYER} for none).
  * <p>
@@ -345,6 +346,7 @@ public final class StateSnapshotWriter {
      *
      * @param type the type, or {@code null} for none
      * @throws IllegalArgumentException if the type is not registered in the content of the game
+     * @throws IllegalStateException    if the writer names no content of a game
      */
     public void writeType(@Nullable ContentType type) {
         TypeResolver resolver = this.types;

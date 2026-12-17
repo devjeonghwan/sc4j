@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Reads the production queue of one unit ({@link UnitFacets#PRODUCTION}): capacity, entries, progress of the front entry and why it waits. The
- * facet is present for a unit with a queue.
+ * facet is present for an owned unit with a queue.
  */
 public interface ProductionView extends UnitFacet {
     /**

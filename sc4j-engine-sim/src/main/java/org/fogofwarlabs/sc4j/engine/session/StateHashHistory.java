@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Keeps the latest local state hashes a {@link HashExchange} recorded, each with the breakdown of the state it was taken at
+ * Keeps the latest state hashes of this machine that a {@link HashExchange} recorded, each with the breakdown of the state it was taken at
  * ({@link Game#computeSharedStateHashBreakdown()}), for a desync report.
  * <p>
  * Once attached ({@link #attach}), a run of a hash tick that is not recorded yet captures the breakdown of the state before the tick's commands,
@@ -24,7 +24,7 @@ public final class StateHashHistory {
     private static final int NO_TICK = -1;
 
     /**
-     * Holds one recorded local state hash.
+     * Holds one recorded state hash of this machine.
      */
     public static final class Entry {
         private final int tick;
@@ -35,7 +35,7 @@ public final class StateHashHistory {
          * Creates an {@link Entry} instance.
          *
          * @param tick      the tick of the hash
-         * @param hash      the local shared state hash of the tick
+         * @param hash      this machine's shared state hash of the tick
          * @param breakdown the breakdown of the tick's state, or {@code null} for none
          */
         Entry(int tick, long hash, @Nullable StateHashBreakdown breakdown) {
@@ -52,7 +52,7 @@ public final class StateHashHistory {
         }
 
         /**
-         * @return the local shared state hash of the tick
+         * @return this machine's shared state hash of the tick
          */
         public long getHash() {
             return this.hash;
@@ -91,7 +91,7 @@ public final class StateHashHistory {
     /**
      * Creates a {@link StateHashHistory} instance without hashes.
      *
-     * @param capacity the recorded hashes kept, at least {@code 1}; as many captured breakdowns wait for their hash
+     * @param capacity the number of recorded hashes kept, at least {@code 1}; as many captured breakdowns wait for their hash
      * @throws IllegalArgumentException if the capacity is below {@code 1}
      */
     public StateHashHistory(int capacity) {
@@ -172,19 +172,20 @@ public final class StateHashHistory {
     }
 
     /**
-     * Records the local state hash of a tick with the last breakdown captured for the tick, which it drops, or without one with the breakdown of
+     * Records this machine's state hash of a tick with the last breakdown captured for the tick, which it drops, or without one with the breakdown of
      * the game's current state when the game is at the tick. The oldest recorded hash gives way once the history holds its capacity.
      *
      * @param game the game the hash belongs to, between ticks
      * @param tick the tick of the hash
-     * @param hash the local shared state hash of the tick
+     * @param hash this machine's shared state hash of the tick
      */
     public void record(@NotNull Game game, int tick, long hash) {
         this.record(game.getClock().getTick(), tick, hash, game::computeSharedStateHashBreakdown);
     }
 
     /**
-     * Records the local state hash of a tick as {@link #record(Game, int, long)} does, with the breakdown of the current state at the current tick.
+     * Records this machine's state hash of a tick as {@link #record(Game, int, long)} does, with the breakdown of the current state at the
+     * current tick.
      */
     private void record(int currentTick, int tick, long hash, @NotNull Supplier<@NotNull StateHashBreakdown> currentBreakdown) {
         Capture capture = this.findCapture(tick);

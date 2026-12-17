@@ -1354,7 +1354,7 @@ final class LobbyTest {
 
         this.lobbies.add(guest);
 
-        // A host of the wire format welcomes the guest, announces the room with it, then without it.
+        // A room host that speaks the wire format directly welcomes the guest, announces the room with it, then without it.
         try (ReliablePort<InetSocketAddress> port = new ReliablePort<>(hostNetwork.openPort(GameNetwork.LOBBY_PORT), this.clock, true)) {
             List<ReliableStream<InetSocketAddress>> accepted = new ArrayList<>();
 

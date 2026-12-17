@@ -14,6 +14,6 @@
  *     {@link org.fogofwarlabs.sc4j.engine.animation.instruction.FireWeapon},
  *     {@link org.fogofwarlabs.sc4j.engine.animation.instruction.Move}.</li>
  * </ul>
- * Only {@code WaitRandom} and {@code RandomJump} draw random values: exactly one each time they run, from the game generator.
+ * Only {@code WaitRandom} and {@code RandomJump} draw random values: exactly one each time they run, from the game's random generator.
  */
 package org.fogofwarlabs.sc4j.engine.animation.instruction;

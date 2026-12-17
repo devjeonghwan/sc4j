@@ -7,7 +7,7 @@ import java.util.Collection;
 
 /**
  * A {@link Selection} that takes the local player's requests to change it. The engine default {@link OrderedSelection} changes at once; a
- * selection kept as synchronized game state submits selection commands and shows the result once the game has run them.
+ * selection kept in the shared simulation state submits selection commands and shows the result once the game has run them.
  */
 public interface EditableSelection extends Selection {
     /**

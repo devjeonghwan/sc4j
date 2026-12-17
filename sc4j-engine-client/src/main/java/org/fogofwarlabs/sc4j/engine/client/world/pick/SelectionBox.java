@@ -27,11 +27,11 @@ import java.util.List;
  * ({@link SelectionFilter#filterBox}) and Shift held merges them into the selection; a box without such units keeps the selection.</li>
  * </ul>
  * Each unit stands for its main unit. A left press begins the box's drag in the {@link PointerCapture}; cancelling the capture drops the box
- * without selecting. The box edges are framebuffer pixels. A unit overlaps the box when the screen box of its footprint outline does.
+ * without selecting. The box edges are in logical units. A unit overlaps the box when the screen box of its footprint outline does.
  */
 public final class SelectionBox implements SelectionDrag {
     /**
-     * The pointer distance in framebuffer pixels from which a left press becomes a box.
+     * The pointer distance in logical units from which a left press becomes a box.
      */
     public static final float DRAG_DISTANCE = 4;
 
@@ -102,7 +102,7 @@ public final class SelectionBox implements SelectionDrag {
      * Creates a {@link SelectionBox} instance that selects by the {@link StandardSelectionRules}.
      *
      * @param view      the game view
-     * @param picker    the picker of the world view, which converts framebuffer positions to the world
+     * @param picker    the picker of the world view, which converts positions in logical units to the world
      * @param selection the local player's selection
      * @param capture   the client's pointer capture, which holds the box's drag
      */
@@ -114,7 +114,7 @@ public final class SelectionBox implements SelectionDrag {
      * Creates a {@link SelectionBox} instance.
      *
      * @param view      the game view
-     * @param picker    the picker of the world view, which converts framebuffer positions to the world
+     * @param picker    the picker of the world view, which converts positions in logical units to the world
      * @param selection the local player's selection
      * @param capture   the client's pointer capture, which holds the box's drag
      * @param rules     the selection rules of the game
@@ -157,7 +157,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * @return the framebuffer column of the box's left edge
+     * @return the logical column of the box's left edge
      */
     @Override
     public float getLeft() {
@@ -165,7 +165,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * @return the framebuffer row of the box's top edge
+     * @return the logical row of the box's top edge
      */
     @Override
     public float getTop() {
@@ -173,7 +173,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * @return the framebuffer column of the box's right edge
+     * @return the logical column of the box's right edge
      */
     @Override
     public float getRight() {
@@ -181,7 +181,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * @return the framebuffer row of the box's bottom edge
+     * @return the logical row of the box's bottom edge
      */
     @Override
     public float getBottom() {
@@ -194,7 +194,7 @@ public final class SelectionBox implements SelectionDrag {
      * unit's kind at once.
      *
      * @param event the event
-     * @return {@code true} if the event pressed the selection, {@code false} otherwise
+     * @return {@code true} if the event is a left press in the world view, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
         if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT ||
@@ -305,7 +305,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * Finds the main unit of the unit the player sees at a framebuffer position, if the rules list it.
+     * Finds the main unit of the unit the player sees at a position in logical units, if the rules list it.
      */
     private @Nullable Unit findListedUnit(float x, float y) {
         Unit picked = this.picker.pickUnit(x, y);
@@ -315,7 +315,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * Collects into {@code found} the units shown in a framebuffer rectangle, in the view's search order: the units of the world box around the
+     * Collects into {@code found} the units shown in a rectangle in logical units, in the view's search order: the units of the world box around the
      * rectangle's four corners whose screen box of the footprint outline overlaps the rectangle.
      */
     private void findShownUnits(float left, float top, float right, float bottom) {

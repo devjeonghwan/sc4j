@@ -85,12 +85,12 @@ public final class NetworkTestTask implements HeadlessTask {
      */
     public static final int TICKS_PER_TURN = 2;
     /**
-     * The latency of the turn-based session, in turns.
+     * The local turns the turn-based session keeps in transit, its latency in turn steps.
      */
     public static final int LATENCY_TURNS = 2;
 
     /**
-     * The time the machines wait for the room, a tick or the settlement before the test fails.
+     * The time in milliseconds the machines wait for the room, the start, the inputs of a tick or the final ticks before the test fails.
      */
     public static final long TIMEOUT_MILLIS = 60000L;
 
@@ -262,7 +262,7 @@ public final class NetworkTestTask implements HeadlessTask {
     }
 
     /**
-     * Creates an open room slot of every playing slot of the setup, each its own team and color; the setup at the start is the mod's.
+     * Creates an open room slot of every playing slot of the setup, each its own team and colour; the setup at the start is the mod's.
      *
      * @param setup the mod's setup of the game
      * @return the open room slots

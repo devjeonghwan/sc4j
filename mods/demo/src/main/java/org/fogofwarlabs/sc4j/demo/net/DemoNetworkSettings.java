@@ -18,9 +18,9 @@ import java.util.List;
 /**
  * Holds where the demo's network games run: every socket on the loopback address {@value #LOOPBACK}, the UDP port of a hosted room's network
  * (its lobby, game and room discovery share one socket), and the turn timing of the games: a host chooses the turn rate of its room from
- * {@link #TURN_RATES}, by default {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the ticks of one second at speed 1
- * ({@value #TICKS_PER_SECOND}) shared by the turns of a second. A joiner's network takes any free port. The settings may add latency, jitter
- * and loss to the game's link ({@link #withLink}), change the transport's timing ({@link #withTimeouts}) and set how a tick-stamped game
+ * {@link #TURN_RATES}, by default {@value #DEFAULT_TURN_RATE} turns per second, and a turn spans the {@value #TICKS_PER_SECOND} ticks of one
+ * second at speed 1 divided by the turn rate. A guest's network takes any free port. The settings may add latency, jitter and loss to the
+ * game's link ({@link #withLink}), change the transport's timing ({@link #withTimeouts}) and set how a tick-stamped game
  * takes the ticks between two snapshots, for example a fixed interval ({@link #withSnapshotIntervalSetting}).
  */
 public final class DemoNetworkSettings {
@@ -44,7 +44,7 @@ public final class DemoNetworkSettings {
      */
     public static final int DEFAULT_TURN_RATE = 10;
     /**
-     * The turns a local command travels before it runs.
+     * The input delay in turns: the turns between the submission of a command and its execution.
      */
     public static final int LATENCY_TURNS = 2;
 
@@ -62,7 +62,7 @@ public final class DemoNetworkSettings {
      */
     public static final @NotNull DemoNetworkSettings DEFAULTS = new DemoNetworkSettings(LanNetwork.DEFAULT_PORT);
     /**
-     * The settings of runs that tell their ports by other means, such as the headless runner and the tests: any free port for a host's
+     * The settings of runs that tell their ports by other means, such as the headless task and the tests: any free port for a host's
      * network.
      */
     public static final @NotNull DemoNetworkSettings ANY_PORTS = new DemoNetworkSettings(ANY_PORT);
@@ -95,7 +95,7 @@ public final class DemoNetworkSettings {
      * Creates a {@link DemoNetworkSettings} instance of a plain game link with the snapshot interval of a tick-stamped game chosen by its
      * session ({@link SnapshotIntervalSetting#adaptive()}).
      *
-     * @param hostPort the UDP port of a hosted room's network, where the room queries and the joiners go; {@link #ANY_PORT} for any free port
+     * @param hostPort the UDP port of a hosted room's network, where the room queries and the guests go; {@link #ANY_PORT} for any free port
      */
     public DemoNetworkSettings(int hostPort) {
         this(hostPort, LinkConditions.NONE, TransportTimeouts.DEFAULTS, SnapshotIntervalSetting.adaptive());
@@ -120,7 +120,7 @@ public final class DemoNetworkSettings {
     }
 
     /**
-     * @return the address a joiner's network binds to: any free port
+     * @return the address a guest's network binds to: any free port
      */
     public @NotNull InetSocketAddress getJoinAddress() {
         return new InetSocketAddress(LOOPBACK, ANY_PORT);
@@ -149,7 +149,7 @@ public final class DemoNetworkSettings {
 
 
     /**
-     * Creates the settings of this port whose game link adds latency, jitter and loss ({@link DelayedDatagramLink}).
+     * Creates these settings with a game link that adds latency, jitter and loss ({@link DelayedDatagramLink}).
      *
      * @param linkConditions the latency, jitter and loss of every sent game datagram
      * @return the created {@link DemoNetworkSettings} instance

@@ -5,7 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holds the targeted action waiting for the player to point at its target. The {@link StandardCommandIssuer} starts it for a targeted action and
- * issues it at the next target; an interface with its own targeting rules may start an action here as well.
+ * issues it at the next target; a user interface with its own targeting rules may start an action here as well.
  */
 public final class TargetingMode {
     private @Nullable CommandAction action;

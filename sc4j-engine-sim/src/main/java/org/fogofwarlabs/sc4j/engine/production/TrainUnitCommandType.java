@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Queues a unit type at a player's producing unit. A mod registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry}
+ * Queues a unit type at a player's producing unit. A mod registers it in its {@link CommandRegistry}
  * under the id of its command stream.
  * {@snippet :
  * TrainUnitCommandType train = new TrainUnitCommandType(1);
@@ -26,8 +27,8 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the unit
- * type index (two bytes). Executing a command does nothing for a freed or reused producer slot or a unit type index outside the content.
- * Otherwise it queues the type through {@link PlayerActions#train}, which refuses a unit the issuing player does not own, what the
+ * type index (two bytes). Executing a command does nothing for a producer whose pool slot is freed or reused or for a unit type index outside
+ * the content. Otherwise it queues the type through {@link PlayerActions#train}, which refuses a unit the issuing player does not own, what the
  * requirements do not allow, a full queue and a cost the player cannot pay.
  * <p>
  * Determinism contract: executing a command changes only the producer's queue and the owner's resources, through the game's player actions.

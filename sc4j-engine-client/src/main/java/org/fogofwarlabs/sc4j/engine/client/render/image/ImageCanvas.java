@@ -16,7 +16,7 @@ import java.awt.image.BufferedImage;
 /**
  * Draws into pictures in memory with Java2D: the {@link Canvas} of an {@link ImageGraphicsDevice}. Drawing has no antialiasing and textures
  * are sampled nearest-neighbour. The device's window picture is the framebuffer; drawing begun on a render target draws into the picture of
- * its color target {@code 0}.
+ * its colour target {@code 0}.
  * <p>
  * A texture drawn with a colour other than opaque white is multiplied with it channel by channel, alpha included; the tinted copy is made
  * once per colour and kept with the texture. A texture drawn with a team colour mask is composed on the CPU once per mask, team colour and
@@ -102,7 +102,7 @@ public final class ImageCanvas implements DeviceCanvas {
     /**
      * Begins drawing over the whole window, in window pixel coordinates.
      * <p>
-     * The picture keeps its size; drawing outside it is cut off.
+     * The drawing coordinates are the window picture's pixels; the given size is ignored and drawing outside the picture is cut off.
      *
      * @param width  the window framebuffer width in pixels
      * @param height the window framebuffer height in pixels
@@ -148,13 +148,13 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Begins drawing into color target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
+     * Begins drawing into colour target {@code 0} of a render target; drawing coordinates of {@code coordinateWidth} by
      * {@code coordinateHeight} map onto the whole target.
      *
      * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
      * @param coordinateHeight the drawing coordinates' height
-     * @throws IllegalArgumentException if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalArgumentException if the target belongs to another device or has no colour target {@code 0}
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
@@ -192,7 +192,7 @@ public final class ImageCanvas implements DeviceCanvas {
      * @param clipY            the top coordinate of the drawing's clip
      * @param clipWidth        the width of the drawing's clip, a negative width counting as none
      * @param clipHeight       the height of the drawing's clip, a negative height counting as none
-     * @throws IllegalArgumentException if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalArgumentException if the target belongs to another device or has no colour target {@code 0}
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight, int clipX, int clipY, int clipWidth, int clipHeight) {

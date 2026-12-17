@@ -84,7 +84,7 @@ public final class DatagramPorts<A> implements Closeable {
         /**
          * Sends one datagram of the port: the remaining bytes of the buffer behind the port number.
          *
-         * @param datagram the datagram, read from its position to its limit
+         * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
          * @param target   the receiver's address
          * @throws IOException if the port is closed, the datagram is too long or the shared link cannot send
          */

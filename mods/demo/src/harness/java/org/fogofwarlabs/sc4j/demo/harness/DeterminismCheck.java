@@ -33,23 +33,23 @@ import java.util.stream.Stream;
  * <ul>
  *     <li>Two local runs: two JVMs play the same computer game (the same seed and map) at the same time; their per-tick state hash files
  *     and outcomes must be equal.</li>
- *     <li>A network run: a host JVM opens a room on 127.0.0.1 and writes its lobby port to a file, a joiner JVM joins it; both play the
- *     network game, in which the person at each machine orders a worker, and their per-tick state hash files, outcomes and replay files
- *     must be equal. The people's orders must change the game: the network game's hashes differ from the local game's from a tick
- *     after its start on.</li>
+ *     <li>A network run: a host JVM opens a room on 127.0.0.1 and writes its lobby port to a file, a guest JVM joins it; both play the
+ *     network game, in which the local player of each machine orders a worker, and their per-tick state hash files, outcomes and replay
+ *     files must be equal. These orders must change the game: the network game's hashes differ from the local game's from a tick after its
+ *     start on.</li>
  *     <li>A replay run: a JVM plays the host's replay back; its per-tick state hashes and outcome must equal the network game's.</li>
  *     <li>A Beacon.Link run: the check opens a Beacon.Link node on 127.0.0.1 in its own JVM; a host JVM publishes a room at that node, a
- *     joiner JVM finds it and joins it, and both play the same network game over the overlay's channels. Their per-tick state hashes,
+ *     guest JVM finds it and joins it, and both play the same network game over the overlay's channels. Their per-tick state hashes,
  *     outcomes and replay files must be equal, and the hashes and outcome must equal those of the network run (the same seed, map and
  *     orders on another network).</li>
- *     <li>A rollback run: a host and a joiner JVM play a tick-stamped network game that allows rollback on 127.0.0.1, over a game link with
- *     {@value #JITTER_MILLIS} ms of jitter, half of it as latency, and some loss; their per-tick hashes of the confirmed ticks, outcomes and
+ *     <li>A rollback run: a host and a guest JVM play a tick-stamped network game that allows rollback on 127.0.0.1, over a game link with
+ *     {@value #JITTER_MILLIS} ms of jitter, half of that as latency, and some loss; their per-tick hashes of the confirmed ticks, outcomes and
  *     replay files must be equal, and a JVM that plays the host's replay back must reach the same hashes and outcome.</li>
  * </ul>
  * <p>
  * Each JVM gets its own install folder under the work folder with the demo jar in {@code mods/}. The check starts every JVM itself with a
- * known command line, records its process id in the report, and stops only those processes when one fails or runs too long; the node
- * stops with the check. Arguments: the class path of the runtime, the demo jar, the work folder, the seed and the map name.
+ * known command line, records its process id in the report, and stops only those of its processes that still run when the check ends; the
+ * node stops with the check. Arguments: the class path of the runtime, the demo jar, the work folder, the seed and the map name.
  */
 public final class DeterminismCheck {
     private static final @NotNull String RUNTIME_MAIN = "org.fogofwarlabs.sc4j.runtime.RuntimeMain";
@@ -309,8 +309,8 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Compares the per-tick state hashes of the local game and of the network game of the same seed and map: the people's orders of the
-     * network game must make them differ from a tick after the start on.
+     * Compares the per-tick state hashes of the local game and of the network game of the same seed and map: the orders of the network
+     * game's local players must make them differ from a tick after the start on.
      */
     private boolean compareChanged(@NotNull Run local, @NotNull Run network) throws IOException {
         List<String> localHashes = Files.readAllLines(local.install.resolve(TICK_HASHES_FILE));
@@ -353,7 +353,7 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Plays a tick-stamped network game that allows rollback over a jittery game link on 127.0.0.1, compares the host's and the joiner's
+     * Plays a tick-stamped network game that allows rollback over a jittery game link on 127.0.0.1, compares the host's and the guest's
      * hashes, outcomes and replays, and plays the host's replay back.
      */
     private boolean compareRollback() throws IOException, InterruptedException {
@@ -370,7 +370,7 @@ public final class DeterminismCheck {
 
     /**
      * Plays the network game over Beacon.Link: opens a node on 127.0.0.1 in this JVM, starts a host JVM that publishes a room there and a
-     * joiner JVM that joins it, and compares their state hashes, outcomes and replays, and the hashes and outcome with the network run's.
+     * guest JVM that joins it, and compares their state hashes, outcomes and replays, and the hashes and outcome with the network run's.
      */
     private boolean compareBeaconLink(@NotNull Run network) throws IOException, InterruptedException {
         PeerSocket node = PeerSocket.open(PeerConfiguration.createDefault(), IdentityKeyPair.generate(new SecureRandom()),

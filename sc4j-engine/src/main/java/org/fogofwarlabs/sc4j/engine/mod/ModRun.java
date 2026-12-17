@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.install.ModFiles;
@@ -21,7 +22,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Holds what a loaded mod's run is given: the mod's context, the identity computed for the run, the definition of the mod's games and the
+ * Holds what a loaded mod's run is given: the mod's context, the mod identity computed for the run, the definition of the mod's games and the
  * games the engine creates from it, the provider of its resources, the formats of its replays and saved games created with the run's
  * identity, the values of its in-game options, and the services of the run. The mod host creates it once the mod is loaded and hands it to the
  * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}. The first replay format is the one the mod
@@ -56,7 +57,7 @@ public final class ModRun {
     private long savedOptionsChanges;
 
     /**
-     * Creates a {@link ModRun} instance; only the mod host creates it ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost}).
+     * Creates a {@link ModRun} instance; only the mod host creates it ({@link ModHost}).
      *
      * @param context          the mod's context
      * @param identity         the mod identity of the run
@@ -171,7 +172,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the formats of the mod's replays in registration order, created with the run's identity; the first is the one the mod records
+     * @return the formats of the mod's replays in registration order, created with the run's mod identity; the first is the one the mod records
      */
     public @NotNull List<@NotNull GameFileFormat<?>> getReplayFormats() {
         return this.replayFormats;
@@ -185,7 +186,7 @@ public final class ModRun {
     }
 
     /**
-     * @return the formats of the mod's saved games in registration order, created with the run's identity
+     * @return the formats of the mod's saved games in registration order, created with the run's mod identity
      */
     public @NotNull List<@NotNull GameFileFormat<?>> getSaveFormats() {
         return this.saveFormats;

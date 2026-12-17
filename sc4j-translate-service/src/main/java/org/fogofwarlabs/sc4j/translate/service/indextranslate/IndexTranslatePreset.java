@@ -63,7 +63,7 @@ public final class IndexTranslatePreset implements TranslationPreset {
     }
 
     /**
-     * @return the name of the license of the model files, shown before the download
+     * @return the name of the licence of the model files, shown before the download
      */
     @Override
     public @NotNull String getLicenseName() {
@@ -71,7 +71,7 @@ public final class IndexTranslatePreset implements TranslationPreset {
     }
 
     /**
-     * @return the address of the license text
+     * @return the address of the licence text
      */
     @Override
     public @NotNull URI getLicenseAddress() {

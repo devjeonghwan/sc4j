@@ -66,7 +66,7 @@ import java.util.List;
  * and switched to another release from the Mods screen ({@link ModReleaseDialogs}); starting a mod that is not known to be its latest
  * release asks first ({@link ModReleaseState}).
  * <p>
- * Sizes are JavaFX logical units. The window opens at its saved bounds if they are on a screen, else centred on the primary screen; its size
+ * Sizes are JavaFX logical units. The window opens at its saved bounds if they are on a screen, else centered on the primary screen; its size
  * and smallest size are cut to the free area of that screen. Images are decoded for the largest display scale of the screens
  * ({@link ThemeUtils#getImageScale}); when the display changes, they are decoded again and the window is fitted to its screen
  * ({@link #fitDisplay}).
@@ -94,7 +94,7 @@ public final class LauncherWindow {
      */
     private final class ControllerEvents implements LauncherController.Listener {
         /**
-         * Called after the session of the logged-in account published new views.
+         * Called after the session of the logged-in account changed.
          */
         @Override
         public void onSessionChanged() {
@@ -108,8 +108,8 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when the launcher's notices changed: a settings file problem, why the last update failed, a newer launcher version, the
-         * network warning or the firewall warning.
+         * Called when the launcher's notices changed: the settings problem, the last update failure, a newer launcher version, the network
+         * warning or the firewall warning.
          */
         @Override
         public void onNoticesChanged() {
@@ -133,7 +133,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when a look for a newer launcher version started or ended ({@link LauncherUpdates#isChecking}).
+         * Called when a launcher update check started or ended ({@link LauncherUpdates#isChecking}).
          */
         @Override
         public void onUpdateStatusChanged() {
@@ -151,7 +151,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when a game started or ended ({@link RunControl#isRunning}).
+         * Called when a run started or ended ({@link RunControl#isRunning}).
          */
         @Override
         public void onRunningChanged() {
@@ -203,7 +203,7 @@ public final class LauncherWindow {
     }
 
     /**
-     * Places the window on a screen: at the saved bounds, or at the default size centred, cut to the screen's free area and moved inside it.
+     * Places the window on a screen: at the saved bounds, or at the default size centered, cut to the screen's free area and moved inside it.
      *
      * @param saved  the saved window state on this screen, or {@code null} for the default bounds
      * @param screen the free area (visual bounds) of the screen, in JavaFX screen coordinates

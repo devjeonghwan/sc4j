@@ -14,7 +14,7 @@ public final class TextCutUtils {
     /**
      * Cuts a line in place to the part that fits a width in the font's default style, followed by {@value #CUT_MARK}.
      * <p>
-     * A line that fits stays unchanged. A width narrower than the mark leaves the mark alone.
+     * A line that fits stays unchanged. A width narrower than the mark leaves only the mark.
      *
      * @param font  the font the line is drawn in
      * @param line  the line, without line breaks, cut in place

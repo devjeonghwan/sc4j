@@ -32,7 +32,7 @@ public final class LauncherLinkHost implements Closeable {
      * Opens the link of the launcher process of an install. A launcher without a link is logged.
      *
      * @param install the install
-     * @param version the SC4J version the runtimes must run
+     * @param version the SC4J version the runtimes must send when they connect
      * @return the created {@link LauncherLinkHost} instance, with or without a link
      */
     public static @NotNull LauncherLinkHost open(@NotNull InstallLayout install, @NotNull String version) {

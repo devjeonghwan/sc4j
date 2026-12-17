@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Engine facets of the unit views. A {@link StandardGameView} gives each of them by default through the game's systems; a game replaces a factory
- * or adds its own facets with {@link StandardGameView.Builder#setFacet}.
+ * Holds the engine facets of the unit views. A {@link StandardGameView} gives each of them by default through the game's systems; a mod replaces
+ * a factory or adds its own facets with {@link StandardGameView.Builder#setFacet}.
  */
 public final class UnitFacets {
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -20,13 +21,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Builds the buildings of a computer player by simple rules. Implements {@link BuildStrategy}. With a base, it builds the capacity provider if
- * the free capacity of a kind it provides is below the margin ({@link ComputerSettings#getCapacityMargin()}) and none is being built, then one
- * production building of each type in content order up to the target ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base
- * it does nothing.
+ * Builds the buildings of a computer player by simple rules: the engine default {@link BuildStrategy}. With a base, it builds the capacity
+ * provider if the free capacity of a kind it provides is below the margin ({@link ComputerSettings#getCapacityMargin()}) and none is being
+ * built, then one building of each production type the player has none of, in content order, until the player has the target number of
+ * production buildings ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base it does nothing.
  * <p>
- * A building is ordered from the player's worker of the lowest slot that is not building and may build it
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#checkConstruction}), at the first free site around the base ({@link #findBuildSite}).
+ * A building is ordered from the player's first worker in pool order that is not building and may build it
+ * ({@link PlayerActions#checkConstruction}), at the first free site around the base ({@link #findBuildSite}).
  */
 public final class StandardBuildStrategy implements BuildStrategy {
     /**
@@ -73,7 +74,7 @@ public final class StandardBuildStrategy implements BuildStrategy {
 
     /**
      * Finds a free site for a building around a base. The search walks the rings of the map's topology around the base
-     * ({@link GridTopology#getRingColumn}) from ring {@value #FIRST_BUILD_RING} up to the build radius, one tile apart; a game without a map
+     * ({@link GridTopology#getRingColumn}) from ring {@value #FIRST_BUILD_RING} up to the build radius, one map cell apart; a game without a map
      * walks a square lattice of the site step ({@link PlacementRules#getSiteStep}). A site is free if the placement rules take the building there
      * ({@link PlacementRules#checkSite}), it keeps the building spacing from every other building and the resource clearance from every resource
      * container, and lies farther from the container nearest to the base than the base itself.
@@ -211,7 +212,7 @@ public final class StandardBuildStrategy implements BuildStrategy {
     }
 
     /**
-     * Orders a building from the player's first worker in slot order that is not building and may build it, at the first free site around the
+     * Orders a building from the player's first worker in pool order that is not building and may build it, at the first free site around the
      * base.
      *
      * @return {@code true} if a worker got the order, {@code false} otherwise

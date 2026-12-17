@@ -27,7 +27,7 @@ final class PendingRequest {
      * @param number         the request number
      * @param node           the node
      * @param message        the body
-     * @param padded         whether the request is padded to the length of an unvalidated answer
+     * @param padded         whether the request is padded to the length of its longest answer
      * @param owner          the owner of the outcome
      * @param sentMillis     the protocol clock time of the send
      * @param sendsLeft      the resends left
@@ -71,7 +71,7 @@ final class PendingRequest {
     }
 
     /**
-     * @return {@code true} if the request is padded to the length of an unvalidated answer, {@code false} otherwise
+     * @return {@code true} if the request is padded to the length of its longest answer, {@code false} otherwise
      */
     boolean isPadded() {
         return this.padded;

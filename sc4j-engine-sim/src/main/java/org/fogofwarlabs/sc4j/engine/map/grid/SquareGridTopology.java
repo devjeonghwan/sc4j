@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Lays square cells of one size in rows over the world plane. Cell {@code (column, row)} covers the world positions from
- * {@code column * cellSize} and {@code row * cellSize} up to the next cell; its centre lies {@code cellSize / 2} further. Neighbours go
+ * {@code column * cellSize} and {@code row * cellSize} up to the next cell; its center lies {@code cellSize / 2} further. Neighbours go
  * clockwise from the one above. Ring {@code d} lists its top row left to right, its bottom row left to right, then for every row between them
  * the left and the right cell. Corners go clockwise from the top left.
  */
@@ -156,11 +156,11 @@ public final class SquareGridTopology implements GridTopology {
     }
 
     /**
-     * Reads the world x of a cell's centre.
+     * Reads the world x of a cell's center.
      *
      * @param column the column
      * @param row    the row
-     * @return the world x of the centre
+     * @return the world x of the center
      */
     @Override
     public int getCenterX(int column, int row) {
@@ -168,11 +168,11 @@ public final class SquareGridTopology implements GridTopology {
     }
 
     /**
-     * Reads the world y of a cell's centre.
+     * Reads the world y of a cell's center.
      *
      * @param column the column
      * @param row    the row
-     * @return the world y of the centre
+     * @return the world y of the center
      */
     @Override
     public int getCenterY(int column, int row) {
@@ -230,8 +230,8 @@ public final class SquareGridTopology implements GridTopology {
     /**
      * Reads the column of a cell on a ring around a cell.
      *
-     * @param column   the column of the centre cell
-     * @param row      the row of the centre cell
+     * @param column   the column of the center cell
+     * @param row      the row of the center cell
      * @param distance the ring, {@code 0} for the cell itself
      * @param index    the cell of the ring, {@code 0} up to {@link #getRingCellCount} excluded, in the topology's ring order
      * @return the column, possibly outside the grid
@@ -245,8 +245,8 @@ public final class SquareGridTopology implements GridTopology {
     /**
      * Reads the row of a cell on a ring around a cell.
      *
-     * @param column   the column of the centre cell
-     * @param row      the row of the centre cell
+     * @param column   the column of the center cell
+     * @param row      the row of the center cell
      * @param distance the ring, {@code 0} for the cell itself
      * @param index    the cell of the ring, {@code 0} up to {@link #getRingCellCount} excluded, in the topology's ring order
      * @return the row, possibly outside the grid
@@ -258,7 +258,7 @@ public final class SquareGridTopology implements GridTopology {
     }
 
     /**
-     * Counts the rings around a cell that hold every cell whose centre lies within a world distance of the cell's centre.
+     * Counts the rings around a cell that hold every cell whose center lies within a world distance of the cell's center.
      * <p>
      * The count is the distance divided by the cell size, rounded up.
      *

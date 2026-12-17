@@ -5,16 +5,16 @@ package org.fogofwarlabs.sc4j.engine.movement;
  */
 public enum MovementFlag {
     /**
-     * Set with every new destination; cleared once the object faces the direction of its waypoint.
+     * Set with every new destination and turn ({@link MovementSystem#turnTo}); cleared once the object faces its desired movement direction.
      */
     ORDERED,
     /**
-     * The object is away from its destination and accelerating.
+     * Set while the object is away from its destination; the object moves by its velocity only while the flag is set.
      */
     ACCELERATING,
     /**
-     * The object is braking. The motion model never sets it and clears it on an instant stop ({@link MovementControl#INSTANT_STOP}); the
-     * standard movement system clears it on a new destination and a stop, the standard projectile system on a new destination.
+     * The object is braking. The motion model never sets it and clears it on an instant stop ({@link MovementControl#INSTANT_STOP});
+     * {@link StandardMovementSystem} clears it on a new destination and a stop, the engine default projectile system on a new destination.
      */
     BRAKING,
     /**

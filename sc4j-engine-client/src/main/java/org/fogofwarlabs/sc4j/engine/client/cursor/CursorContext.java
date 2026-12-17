@@ -73,7 +73,7 @@ public final class CursorContext {
     private static final int CENTERED = 0;
 
     /**
-     * Creates a {@link CursorContext} instance of a game: a new key, distinct from every other context, even one of the same name.
+     * Creates a {@link CursorContext} instance of a mod: a new key, distinct from every other context, even one of the same name.
      *
      * @param name     the name, for diagnostics
      * @param fallback the context whose picture is shown when this context has none, for example {@link #NORMAL}

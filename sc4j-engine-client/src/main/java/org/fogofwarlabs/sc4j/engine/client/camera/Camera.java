@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
  * Holds the world camera of a client: the top-left corner of the screen area on the projected plane of a {@link WorldProjection} and the zoom
  * (screen pixels per projected pixel) between a lower and an upper limit.
  * <p>
- * Every change clamps the camera: the shown area stays inside the map's projected bounds and its centre stays over the map. On an axis on
+ * Every change clamps the camera: the shown area stays inside the map's projected bounds and its center stays over the map. On an axis on
  * which the map is shorter than the shown area, the map alignment ({@link #setMapAlignment}) places the shown area.
  * <p>
  * The view insets ({@link #setViewInsets}) mark covered edges of the screen area; the shown area is the free part between them
@@ -303,7 +303,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the largest x of the position; below {@link #getMinimumX} the camera has no room to move on the axis
+     * @return the largest x of the position; at or below {@link #getMinimumX} the camera has no room to move on the axis
      */
     @Override
     public float getMaximumX() {
@@ -323,7 +323,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * @return the largest y of the position; below {@link #getMinimumY} the camera has no room to move on the axis
+     * @return the largest y of the position; at or below {@link #getMinimumY} the camera has no room to move on the axis
      */
     @Override
     public float getMaximumY() {
@@ -385,7 +385,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Sets the zoom, limited to the zoom limits, keeps the centre of the shown area and clamps the camera.
+     * Sets the zoom, limited to the zoom limits, keeps the center of the shown area and clamps the camera.
      *
      * @param zoom the screen pixels per projected pixel
      * @throws IllegalArgumentException if the zoom is not positive
@@ -472,7 +472,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Moves the camera to show a world position in the centre of the shown area, as far as the map's bounds allow.
+     * Moves the camera to show a world position in the center of the shown area, as far as the map's bounds allow.
      *
      * @param worldX the world x
      * @param worldY the world y
@@ -517,7 +517,7 @@ public final class Camera implements CameraControl {
     }
 
     /**
-     * Sets the transform to a screen area, position and zoom, then keeps the shown area inside the map's projected bounds with its centre over
+     * Sets the transform to a screen area, position and zoom, then keeps the shown area inside the map's projected bounds with its center over
      * the map, or at the map alignment's place on an axis on which the map is shorter. The camera position is the shown area's corner less the
      * covered part at the left and top.
      *

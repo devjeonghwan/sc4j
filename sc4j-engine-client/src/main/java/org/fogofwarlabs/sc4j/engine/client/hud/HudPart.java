@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Fills a role of a {@link HudLayer}; every HUD role extends it. The layer draws and routes the part's widget and its {@link HudLayout} places
- * it. A part the game's own renderer draws holds a {@link HudArea}.
+ * it. A part the mod's own renderer draws holds a {@link HudArea}.
  */
 public interface HudPart {
     /**

@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 /**
- * Starts the Beacon.Link node executable, a headless peer: {@code sc4j-beaconlink-node --state <dir> --bind <ip>:<port>
+ * Starts the Beacon.Link headless node: {@code sc4j-beaconlink-node --state <dir> --bind <ip>:<port>
  * [--peer <host>:<port>]...} opens the state folder (peer key, learned peers, logs), binds the socket and runs the same peer as the launcher's
  * node ({@link PeerBootstrap#run}: the default limits and timings, joining through the seeds and the learned peers) until the process
  * is stopped; the learned peers are merged into the state folder's peers file every five minutes and at the stop, the peer's counts are

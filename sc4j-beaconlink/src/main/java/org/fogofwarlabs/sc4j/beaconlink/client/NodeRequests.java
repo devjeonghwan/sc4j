@@ -108,7 +108,7 @@ final class NodeRequests {
     }
 
     /**
-     * Sends a request once to a peer that is not one of the session's nodes, without a waiting request: a whisper to a target's home peer,
+     * Sends a request once to a peer that is not one of the session's nodes, without a waiting request: a whisper to a target's home node,
      * whose owner matches the reply by its number.
      *
      * @param message the body
@@ -124,11 +124,11 @@ final class NodeRequests {
     }
 
     /**
-     * Sends a request once without waiting for its reply: the withdrawals and the unregistration at the close.
+     * Sends a request once without waiting for its reply, such as a withdrawal at the close, the unregistration or a join refusal.
      *
      * @param node    the node, with a resolved address
      * @param message the body
-     * @param padded  whether the request is padded to the length of an unvalidated answer
+     * @param padded  whether the request is padded to the length of its longest answer
      */
     void sendOnce(@NotNull NodeSession node, @NotNull Message message, boolean padded) {
         this.transmit(node, message, padded, this.takeRequestNumber());

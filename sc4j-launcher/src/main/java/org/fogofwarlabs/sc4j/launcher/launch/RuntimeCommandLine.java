@@ -72,12 +72,12 @@ public final class RuntimeCommandLine {
      * @param install           the install
      * @param modId             the mod id, which names the settings file, the storage folder and the log folder
      * @param modJar            the mod jar
-     * @param accountDirectory  the folder of the account the game runs with
-     * @param portMapping       whether the game's Beacon.Link sessions map their socket on the router
+     * @param accountDirectory  the folder of the account the run uses
+     * @param portMapping       whether the run's Beacon.Link sessions map their socket on the router
      * @param launcherLink      the address of the launcher's link, or {@code null} if the launcher has no link
      * @param translationPreset the id of the installed preset the launcher translates with, or {@code null} for none
      * @param translationDevice the device the launcher's translation model runs on
-     * @param language          the language the launcher shows, the player's language of the game
+     * @param language          the language the launcher shows, which the run uses for the user
      * @param javaHome          the Java runtime that runs the runtime
      * @param windows           whether the runtime runs on Windows (Java program {@value #WINDOWS_JAVA})
      * @return the created {@link RuntimeCommandLine} instance

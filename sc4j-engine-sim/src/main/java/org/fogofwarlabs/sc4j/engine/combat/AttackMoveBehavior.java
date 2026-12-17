@@ -5,10 +5,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.engine.order.GroupArrival;
-import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
-import org.fogofwarlabs.sc4j.engine.order.OrderContext;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.*;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -24,9 +21,9 @@ import org.jetbrains.annotations.Nullable;
  * as the order's target unit: an enemy the unit cannot attack ({@link CombatSystem#canAttack}) is dropped and the unit heads for the target
  * point again; without an engaged enemy the unit acquires one ({@link CombatSystem#findTarget}). An engaged enemy is pursued
  * ({@link CombatSystem#pursueTarget}) and fired at when the weapon is ready ({@link CombatSystem#fireWeapon}); when the pursuit ends, the enemy
- * is dropped.
+ * is dropped and the unit heads for the target point again.
  * <p>
- * Without an enemy, the order ends when the unit is within the arrival distance of the target point (the unit stops there), arrived with its
+ * Without an enemy, the order ends and the unit stops when the unit is within the arrival distance of the target point, arrived with its
  * group ({@link GroupArrival#hasArrived}), cannot reach the point, or stands still at its destination or short of the point.
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
@@ -62,7 +59,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     /**
      * Starts the order of a unit when it becomes the unit's current order.
      * <p>
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after {@link OrderSystem#issue} or
+     * {@link StandardOrderSystem} calls it right after {@link OrderSystem#issue} or
      * {@link OrderSystem#finishOrder} made the order current, with the order's target on the unit.
      * <p>
      * The target point becomes the unit's destination and the order engages no enemy yet.

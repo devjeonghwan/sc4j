@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
@@ -28,7 +29,7 @@ import java.util.List;
  * Hosts a room on a {@link GameNetwork}: the engine's lobby host.
  * <p>
  * A guest whose first lobby message arrives on the network's lobby port ({@link GameNetwork#LOBBY_PORT}) is checked ({@link JoinCheck}) and
- * refused with its {@link JoinRefusal}, or becomes a member with the next participant number in the first open slot, or observes. The host
+ * refused with its {@link JoinRefusal}, or becomes a member with the next peer number in the first open slot, or observes. The host
  * keeps the room ({@link RoomState}): it applies the changes of the guests and its own ({@link #request}) that its {@link RoomRules} allow, as
  * they resolve them, and announces the room to every member after each change. It offers the room's map to the members that miss it
  * ({@link MapExchange}), relays chat lines, removes a member on request ({@link #kick}) and tells every member the network addresses of the
@@ -228,7 +229,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the room's state at this machine
+     * @return the state of the lobby at this machine
      */
     @Override
     public @NotNull LobbyState getLobbyState() {
@@ -258,7 +259,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the room's chat lines, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
+     * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
      */
     @Override
     public @NotNull List<@NotNull LobbyChatLine> getChat() {
@@ -274,7 +275,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the started game, or {@code null} before the start
+     * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
     public @Nullable NetworkGameStart<A> getStart() {
@@ -789,7 +790,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Keeps the published description up to date with the room, and withdraws it once the room no longer takes joiners.
+     * Keeps the published description up to date with the room, and withdraws it once the room's game started or the lobby closed.
      */
     private void updatePublication() {
         PublishedRoom room = this.published;
@@ -867,7 +868,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * Closes the lobby: every guest connection (the guests are told), the directory, the map exchange and the lobby port. Before the start the
      * guests are disconnected; after the start the network game disconnects them
-     * ({@link org.fogofwarlabs.sc4j.engine.net.game.NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it again
+     * ({@link NetworkGame#close()}). A port that cannot be closed is logged and ignored; calling it again
      * does nothing.
      */
     @Override

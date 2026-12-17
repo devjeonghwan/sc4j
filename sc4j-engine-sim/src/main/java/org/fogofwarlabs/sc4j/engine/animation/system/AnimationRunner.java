@@ -40,7 +40,7 @@ public final class AnimationRunner implements AnimationInterpreter {
     public static final int DEFAULT_INSTRUCTION_LIMIT = 65_536;
     /**
      * The factory of the engine runner, the default interpreter of the {@link StandardAnimationSystem}. It creates an {@link AnimationRunner}
-     * instance that draws from the game generator.
+     * instance that draws from the game's random generator.
      */
     public static final @NotNull AnimationInterpreter.Factory FACTORY = AnimationRunner::create;
 

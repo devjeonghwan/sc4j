@@ -10,10 +10,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Engine default {@link RallyPointView}, read through the game's {@link RallyPoints}.
+ * Reads the rally point facet of a producer as the engine default {@link RallyPointView}, through the game's {@link RallyPoints}.
  * <p>
  * A rally point on a unit follows the unit only while the producer's owner sees it ({@link VisibilitySystem#isUnitVisible}); otherwise the view
- * keeps the position where it last saw the unit, and shows none for a unit it never saw. Without a visibility system the target is always followed.
+ * keeps the last position it read while the owner saw the target, and shows none if it read none for that target. Without a visibility system
+ * the target is always followed.
  */
 final class StandardRallyPointView implements RallyPointView {
     /**

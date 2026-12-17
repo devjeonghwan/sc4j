@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.demo.client;
 
 import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
@@ -15,11 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, slot, faction, and whether
- * they are ready or still wait for the map); the faction of this machine's slot, Ready (toggles this machine's ready flag), Start (the host, once
- * every member is ready) and Leave (back to the network screen). When the game starts, every machine opens its game scene over its room's
- * started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network screen with the reason
- * ({@link LobbyFailure#describe}).
+ * Shows a room of a demo network game before the start: the room's map, its turn rate and a table of its members (player, player slot,
+ * faction, and whether they are ready or still wait for the map); the faction of this machine's player slot, Ready (toggles this machine's
+ * ready flag), Start (the host, once every member is ready) and Leave (back to the network screen). When the game starts, every machine opens
+ * its game scene over its room's started network game ({@link DemoLobby#getNetworkGame()}); a refused or closed room goes back to the network
+ * screen with the reason ({@link LobbyFailure#describe}).
  */
 public final class NetworkRoomScene extends DemoMenuScene {
     /**
@@ -291,9 +290,8 @@ public final class NetworkRoomScene extends DemoMenuScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The room closes unless its game started; the network game took the room.
      */

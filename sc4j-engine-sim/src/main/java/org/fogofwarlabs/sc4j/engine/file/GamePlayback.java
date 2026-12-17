@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Plays back a replay file read by its format ({@link GameFileFormat#readPlayback}). {@link #createPlayer} creates the {@link ReplayPlayer}
+ * Plays back a replay read by its format ({@link GameFileFormat#readPlayback}). {@link #createPlayer} creates the {@link ReplayPlayer}
  * that runs games of the replay, created by a {@link GameFactory}, with the replay's inputs up to the replay's end.
  * <p>
  * One playback plays any number of games, each from its own setup ({@link #createSetup}) and start ({@link #createStart}). By default a
@@ -77,7 +77,7 @@ public interface GamePlayback {
      * {@link #createInputs} up to {@link #getEndTick()}. An override adds its tick listeners ({@link Simulation#addTickListener}) before it
      * runs setup ticks ({@link Simulation#setupTick()}, {@link TickListener#onSetupTick}); inputs that compare checkpoints implement
      * {@link PlaybackInputs}. Resources held outside the simulation are released by {@link ReplayStart#close()}, which the player calls for each
-     * start it no longer runs.
+     * start it stops running.
      *
      * @param games creates the game from its setup
      * @return the created start

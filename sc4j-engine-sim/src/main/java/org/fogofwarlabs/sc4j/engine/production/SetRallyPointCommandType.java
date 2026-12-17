@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -17,7 +18,7 @@ import java.io.IOException;
 
 /**
  * Sets the rally point of a player's producing unit on a point or on a unit. A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * SetRallyPointCommandType rally = new SetRallyPointCommandType(4);
  * sink.submit(player, rally, rally.create(game, producer, x, y));
@@ -26,9 +27,9 @@ import java.io.IOException;
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}), the rally
  * point's x and y (four bytes each) and a reference to the target unit ({@link EntityRef#NONE} for a rally point on a point). Executing a command
- * does nothing for a freed or reused producer slot and sets the rally point on its point for a freed or reused target slot. Otherwise it sets
- * the rally point through {@link PlayerActions#setRallyPoint} or {@link PlayerActions#setRallyTarget}, which refuse a unit the issuing player
- * does not own and a game without rally points ({@link RallyPoints}).
+ * does nothing for a producer whose pool slot is freed or reused, and sets the rally point on the command's point for a target whose pool slot is
+ * freed or reused. Otherwise it sets the rally point through {@link PlayerActions#setRallyPoint} or {@link PlayerActions#setRallyTarget}, which
+ * refuse a unit the issuing player does not own and a game without rally points ({@link RallyPoints}).
  * <p>
  * Determinism contract: executing a command changes only the producer's rally point, through the game's player actions.
  */

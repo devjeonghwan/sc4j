@@ -8,6 +8,6 @@
  * ({@link org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding}) and the projectiles
  * ({@link org.fogofwarlabs.sc4j.engine.animation.system.ProjectileVisualBinding}).
  * <p>
- * Running is part of the simulation: it allocates nothing, iterates in pool order and draws random values only from the game generator.
+ * Running is part of the simulation: it allocates nothing, iterates in pool order and draws random values only from the game's random generator.
  */
 package org.fogofwarlabs.sc4j.engine.animation.system;

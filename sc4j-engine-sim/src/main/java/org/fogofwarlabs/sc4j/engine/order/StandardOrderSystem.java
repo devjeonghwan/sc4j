@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
@@ -30,6 +31,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -50,7 +52,7 @@ import java.util.function.Function;
  *}
  * <p>
  * An issued order is checked by the validator ({@link StandardOrderValidator} by default); an assigned order is not. A replacing order empties
- * the unit's queue and becomes current. A queued order is appended to the queue from the pool of queued orders, whose size is the pool capacity
+ * the unit's queue and becomes current. A queued order is appended to the queue from the pool of queued orders, whose capacity is the pool capacity
  * {@link #QUEUED_ORDERS}. Of a target the system keeps what the order type's {@link OrderProperties#TARGET_KIND} takes:
  * <ul>
  *     <li>{@link OrderTargetKind#NONE}: nothing; the target point is the unit's position;</li>
@@ -67,8 +69,8 @@ import java.util.function.Function;
  * On the unit lifecycle ({@link UnitLifecycleListener}), a completed unit gets its idle order, a unit that changes owner loses its orders and
  * gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
  * <p>
- * As a phase, the system updates every allocated unit in ascending slot order; a unit freed during the phase before its turn is skipped, a unit
- * allocated during the phase in a later slot is updated.
+ * As a phase, the system updates every allocated unit in ascending pool slot order; a unit freed during the phase before its turn is skipped,
+ * a unit allocated during the phase in a later pool slot is updated.
  * <p>
  * Determinism contract: the operations change only the named unit's order columns and the pool of queued orders, in call order; they draw no
  * random value and allocate nothing. A freed queued order is reused first. The order columns are part of the unit pool's hash and snapshot; the
@@ -99,11 +101,11 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     private static final @NotNull ColumnKey<IntColumn> ORDER_OPERAND = ColumnKey.ofInt("order.operand", TypeRegistry.NO_INDEX,
                                                                                        ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column of the slot of the first queued order, {@link QueuedOrder#NONE} for an empty queue.
+     * The unit column of the pool slot of the first queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> FIRST_ORDER = ColumnKey.ofInt("order.first-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
     /**
-     * The unit column of the slot of the last queued order, {@link QueuedOrder#NONE} for an empty queue.
+     * The unit column of the pool slot of the last queued order, {@link QueuedOrder#NONE} for an empty queue.
      */
     private static final @NotNull ColumnKey<IntColumn> LAST_ORDER = ColumnKey.ofInt("order.last-queued", QueuedOrder.NONE, ColumnReset.ON_ALLOCATE);
 
@@ -659,7 +661,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Updates every allocated unit of the pool in ascending slot order.
+     * Updates every allocated unit of the pool in ascending pool slot order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -692,7 +694,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
+     * Called when a unit is complete ({@link UnitLifecycleState#COMPLETE}).
      * <p>
      * Gives the unit its idle order ({@link #finishOrder}).
      *
@@ -747,7 +749,8 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
     }
 
     /**
-     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
      * <p>
      * Checks the pool of queued orders ({@link EntityPool#hasMachineState()}).
      *
@@ -761,7 +764,7 @@ public final class StandardOrderSystem implements OrderSystem, UnitLifecycleList
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
      * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
      * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
      * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written

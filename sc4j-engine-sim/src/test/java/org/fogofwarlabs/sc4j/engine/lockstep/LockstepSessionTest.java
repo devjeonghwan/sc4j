@@ -280,7 +280,7 @@ final class LockstepSessionTest {
         LockstepPeer second = new LockstepPeer(1);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
 
-        // Both peers play the scout's player, each machine's session with its own game's player object.
+        // Both participants play the scout's player, each machine's session with its own game's player object.
         return List.of(this.scenario.createMachine(first, network.getTransport(first), firstSeed, PATROL_TICK),
                        this.scenario.createMachine(second, network.getTransport(second), secondSeed, MOVE_TICK));
     }

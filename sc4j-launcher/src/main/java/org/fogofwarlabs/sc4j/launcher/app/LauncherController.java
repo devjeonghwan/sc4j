@@ -40,9 +40,10 @@ import java.util.function.Consumer;
  * Background work runs on the background lane of the {@link LauncherServices}; its results, session changes and run output are delivered on
  * the user interface executor. Every method and the {@link Listener} are called on the user interface thread.
  * <p>
- * The network warning shows the first time in a run that the session reports {@link LinkConnectivity#RESTRICTED}, until the user closes it or
- * the session reports {@link LinkConnectivity#DIRECT} or {@link LinkConnectivity#OPEN}. The firewall warning shows while the firewall state
- * is {@link FirewallState#NO_RULE} or {@link FirewallState#BLOCKED}, until the user closes it for the run.
+ * The network warning shows the first time the session reports {@link LinkConnectivity#RESTRICTED} while the launcher runs, until the user
+ * closes it or the session reports {@link LinkConnectivity#DIRECT} or {@link LinkConnectivity#OPEN}. The firewall warning shows while the
+ * firewall state is {@link FirewallState#NO_RULE} or {@link FirewallState#BLOCKED}, until the user closes it; it stays closed until the
+ * launcher exits.
  */
 public final class LauncherController {
     /**
@@ -99,7 +100,7 @@ public final class LauncherController {
         }
 
         /**
-         * Called when a game started or ended ({@link RunControl#isRunning}).
+         * Called when a run started or ended ({@link RunControl#isRunning}).
          */
         default void onRunningChanged() {
         }
@@ -373,7 +374,7 @@ public final class LauncherController {
     }
 
     /**
-     * Logs out: closes the account's session and frees the account. A running game keeps running.
+     * Logs out: closes the account's session and clears the logged-in account. A current run keeps running.
      */
     public void closeSession() {
         LauncherSessionView closed = this.session;
@@ -390,7 +391,7 @@ public final class LauncherController {
     }
 
     /**
-     * Hides the network warning for the run.
+     * Hides the network warning. It does not show again until the launcher exits.
      */
     public void closeNetworkWarning() {
         this.networkWarningShown = false;
@@ -399,7 +400,7 @@ public final class LauncherController {
     }
 
     /**
-     * Hides the firewall warning for the run.
+     * Hides the firewall warning until the launcher exits.
      */
     public void closeFirewallWarning() {
         this.firewallDismissed = true;
@@ -420,8 +421,9 @@ public final class LauncherController {
 
 
     /**
-     * Runs the start checks of the launcher once per run: reads the last update failure, removes leftover downloads and update files, and
-     * checks in the background for a newer launcher version ({@link LauncherUpdater#isAutomaticCheckAllowed}) and newer mod releases.
+     * Runs the start checks of the launcher: reads the last update failure, removes leftover downloads and update files, and checks in the
+     * background for a newer launcher version ({@link LauncherUpdater#isAutomaticCheckAllowed}) and newer mod releases. Called once after the
+     * launcher starts.
      * <p>
      * The update checks fail quietly and repeat every {@link #UPDATE_CHECK_PERIOD} until {@link #stopChecks}.
      */
@@ -471,7 +473,7 @@ public final class LauncherController {
 
 
     /**
-     * Changes the UI language, saves it and scans the mods again ({@link InstalledMods#refresh}).
+     * Changes the user interface language, saves it and scans the mods folder again ({@link InstalledMods#refresh}).
      *
      * @param language the chosen language, or {@code null} to follow the operating system
      */
@@ -492,9 +494,9 @@ public final class LauncherController {
     }
 
     /**
-     * Sets whether games run on the high-performance GPU and saves it. Turning it off removes the graphics preference written by the runs.
+     * Sets whether runs use the high-performance GPU and saves it. Turning it off removes the graphics preference written by the runs.
      *
-     * @param highPerformanceGpu whether games run on the high-performance GPU
+     * @param highPerformanceGpu whether runs use the high-performance GPU
      */
     public void setHighPerformanceGpu(boolean highPerformanceGpu) {
         this.changeSettings(this.settings.withHighPerformanceGpu(highPerformanceGpu));

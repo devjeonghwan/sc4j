@@ -126,8 +126,8 @@ public final class SessionProfile {
     }
 
     /**
-     * Stops measuring the session without a report: detaches the pacer, unless it has another profile now, and removes the sources from the
-     * profile. The profile's session goes on.
+     * Stops measuring the session without a report: detaches the measure of the ticks from the pacer if the pacer still reports to it, and removes the
+     * sources from the profile. The profile's session goes on.
      */
     public void detach() {
         SimulationPacer current = this.pacer;

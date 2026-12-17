@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -15,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Cancels the research of a player's producing unit. A mod registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry}
+ * Cancels the research of a player's producing unit. A mod registers it in its {@link CommandRegistry}
  * under the id of its command stream.
  * {@snippet :
  * CancelResearchCommandType cancelResearch = new CancelResearchCommandType(8);
@@ -23,8 +24,8 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}). Executing a
- * command resolves the reference against the game's unit pool and does nothing for a freed or reused slot. Otherwise it cancels the research
- * through {@link PlayerActions#cancelResearch}, which refuses a unit the issuing player does not own.
+ * command resolves the reference against the game's unit pool and does nothing for a producer whose pool slot is freed or reused. Otherwise it
+ * cancels the research through {@link PlayerActions#cancelResearch}, which refuses a unit the issuing player does not own.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.
  */

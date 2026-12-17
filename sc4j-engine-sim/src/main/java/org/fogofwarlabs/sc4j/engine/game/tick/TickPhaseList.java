@@ -154,7 +154,7 @@ public final class TickPhaseList {
          * @param systems the systems of the game
          * @return the built {@link TickPhaseList} instance
          * @throws IllegalArgumentException if a system phase is not registered
-         * @throws IllegalStateException    if a listed phase is missing
+         * @throws IllegalStateException    if a listed phase is missing or a system listed as its own phase is no {@link TickPhase}
          */
         public @NotNull TickPhaseList build(@NotNull SystemSet systems) {
             TickPhase[] resolved = new TickPhase[this.phases.size()];

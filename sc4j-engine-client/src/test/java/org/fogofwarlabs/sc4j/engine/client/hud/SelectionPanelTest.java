@@ -44,7 +44,7 @@ final class SelectionPanelTest {
     private static final int LINE_HEIGHT = 6;
     private static final int CHARACTER_WIDTH = 5;
     /**
-     * The slot of the player the spearman kills a unit of, and how far that unit stands from it.
+     * The slot index of the player the spearman kills a unit of, and how far that unit stands from it.
      */
     private static final int ENEMY_SLOT = 1;
     private static final int ENEMY_DISTANCE = 64;

@@ -7,15 +7,15 @@ import org.jetbrains.annotations.NotNull;
  * Step parts move the value by one, the track by a page, and a thumb drag maps the pointer onto the value. Lengths are in whole pixels.
  * <p>
  * A press steps at once. While the part stays held and the pointer is over it ({@link #movePointer}), {@link #repeat} steps again: a step part
- * every {@value #STEP_REPEAT_TICKS} tick, the track every {@value #PAGE_REPEAT_TICKS} ticks.
+ * every {@value #STEP_REPEAT_TICKS} timer tick, the track every {@value #PAGE_REPEAT_TICKS} timer ticks.
  */
 public final class ScrollModel {
     /**
-     * The ticks between the repeated steps of a held step part.
+     * The timer ticks between the repeated steps of a held step part.
      */
     public static final int STEP_REPEAT_TICKS = 1;
     /**
-     * The ticks between the repeated pages of a held track part.
+     * The timer ticks between the repeated pages of a held track part.
      */
     public static final int PAGE_REPEAT_TICKS = 3;
 

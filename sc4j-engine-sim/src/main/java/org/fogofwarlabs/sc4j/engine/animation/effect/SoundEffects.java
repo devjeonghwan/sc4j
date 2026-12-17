@@ -15,8 +15,8 @@ import java.util.Objects;
 
 /**
  * Plays the sounds an animation asks for ({@code PlaySound}) and holds the sounds of the latest tick that raised one, each with its source
- * entity or none, its world position and its values, for a {@link SoundEffectListener}. The sounds are tick output, not game state: they are
- * neither hashed nor snapshotted. The engine default is {@link StandardSoundEffects}.
+ * entity or none, its world position and its values, for a {@link SoundEffectListener}. The sounds are tick output, not simulation state: they
+ * are neither hashed nor snapshotted. The engine default is {@link StandardSoundEffects}.
  * <p>
  * A game registers its sound effects as its system under {@link #KEY}, as an effect service of its animation system
  * ({@link AnimationSystem#findService}), or both with the same instance.

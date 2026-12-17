@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks {@link SelectionFilter} with the standard rules on the skirmish map and with rules whose replacement keys decide a full selection.
+ * Checks {@link SelectionFilter} with the engine default rules on the skirmish map and with rules whose replacement keys decide a full selection.
  */
 final class SelectionFilterTest {
     private static final int CAPACITY = 24;

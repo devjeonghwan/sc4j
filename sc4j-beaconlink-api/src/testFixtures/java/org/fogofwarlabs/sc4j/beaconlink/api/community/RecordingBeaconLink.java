@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Plays a Beacon.Link by hand for the community screens: every session it opens is registered at one node, its community part is a given
+ * Fakes Beacon.Link for tests of the community screens: every session it opens is registered at one node, its community part is a given
  * session (for example a {@link RecordingCommunitySession}) and its room searches find a fixed list of rooms at once. Nothing is bound or
  * sent; publishing, joining and channels are refused.
  */
@@ -200,7 +200,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * Publishes a room; the recorded session publishes none.
          *
          * @param description the room's description
-         * @param password    the password a joiner must prove, empty for a public room
+         * @param password    the password a guest must prove, empty for a public room
          * @return never
          * @throws UnsupportedOperationException always
          */

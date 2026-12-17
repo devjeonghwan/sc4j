@@ -74,7 +74,7 @@ public final class ChannelOverlay implements LinkOverlay {
          * Sends a datagram on the channel to a participant. A datagram to a participant that was not added, whose channel is not open or
          * whose channel does not take it is dropped, as a datagram link may drop any datagram.
          *
-         * @param datagram the datagram, read from its position to its limit
+         * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
          * @param target   the receiver
          */
         @Override
@@ -252,7 +252,7 @@ public final class ChannelOverlay implements LinkOverlay {
     }
 
     /**
-     * Releases a kept participant: the overlay no longer reopens its channel, which stays until it closes or the participant is removed.
+     * Releases a kept participant: the overlay stops reopening its channel, which stays until it closes or the participant is removed.
      * Releasing a participant that is not kept does nothing.
      *
      * @param participant the participant
@@ -299,7 +299,7 @@ public final class ChannelOverlay implements LinkOverlay {
     }
 
     /**
-     * Maintains the overlay at the session's poll, after the channels' own work: a kept participant whose channel opened is no longer lost,
+     * Maintains the overlay at the session's poll, after the channels' own work: a kept participant whose channel opened stops being lost,
      * one whose channel closed before it opened is lost, and every kept participant whose channel closed gets a new channel once
      * {@value #REOPEN_INTERVAL_MILLIS} ms passed since its channel was opened last. A reopen the session cannot take now (it holds the most
      * channels it allows) is tried again after the interval.

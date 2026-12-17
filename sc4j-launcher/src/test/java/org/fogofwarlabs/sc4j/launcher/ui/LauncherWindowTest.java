@@ -331,7 +331,7 @@ final class LauncherWindowTest {
         assertInside(screen, bounds);
         Assertions.assertEquals(Math.min(DEFAULT_WIDTH, screen.getWidth()), bounds.getWidth());
         Assertions.assertEquals(Math.min(DEFAULT_HEIGHT, screen.getHeight()), bounds.getHeight());
-        Assertions.assertEquals(screen.getWidth() - bounds.getMaxX(), bounds.getMinX(), TOLERANCE, "the window is centred");
+        Assertions.assertEquals(screen.getWidth() - bounds.getMaxX(), bounds.getMinX(), TOLERANCE, "the window is centered");
     }
 
     @ParameterizedTest
@@ -590,11 +590,11 @@ final class LauncherWindowTest {
             window.fitDisplay(FIRST_SCALE, new Rectangle2D(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
             LauncherFxScenario.findButton(layRoot(stage), texts.get("accounts.log.in")).fire();
 
-            // From the Mods screen: the Chat screen opens on Kerrigan's conversation.
+            // From the Mods screen: the Chat screen opens on the first friend's conversation.
             whisperFromFriends(stage, texts, 0);
             assertChatShowsWhispers(stage, texts, "Kerrigan#a1b2c3");
 
-            // From the Chat screen: the screen shows Zeratul's conversation.
+            // From the Chat screen: the screen shows the second friend's conversation.
             whisperFromFriends(stage, texts, 1);
             assertChatShowsWhispers(stage, texts, "Zeratul#d4e5f6");
 

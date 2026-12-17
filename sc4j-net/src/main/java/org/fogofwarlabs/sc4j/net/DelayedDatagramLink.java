@@ -96,7 +96,7 @@ public final class DelayedDatagramLink<A> implements DatagramLink<A> {
     /**
      * Sends one datagram through the link: it is lost, or held until its release time; then every held datagram whose time came goes out.
      *
-     * @param datagram the datagram, read from its position to its limit
+     * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
      * @param target   the receiver's address
      * @throws IOException if the link is closed or a datagram cannot be sent
      */

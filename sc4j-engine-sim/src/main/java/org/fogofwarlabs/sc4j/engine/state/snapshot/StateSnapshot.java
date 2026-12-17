@@ -14,8 +14,9 @@ import java.util.List;
 
 /**
  * Holds the complete simulation state of one game between two ticks, with its tick and state hash: the shared values
- * ({@link SnapshotSubject#writeSnapshot}) followed by the local section ({@link SnapshotSubject#writeLocalSnapshot}). The state hash covers the
- * shared values only. {@link #restore} reads both into a game created from the same definition and setup.
+ * ({@link SnapshotSubject#writeSnapshot}), which hold the shared and the machine scope, followed by the local section
+ * ({@link SnapshotSubject#writeLocalSnapshot}). The state hash covers the shared values only. {@link #restore} reads both into a game created
+ * from the same definition and setup.
  * <p>
  * Wire form ({@link #write}, big-endian): the tick (four bytes), the state hash (eight bytes), the length of the shared values (four bytes), the
  * shared values ({@link StateSnapshotWriter}), the length of the local section (four bytes) and its values. A snapshot is immutable.

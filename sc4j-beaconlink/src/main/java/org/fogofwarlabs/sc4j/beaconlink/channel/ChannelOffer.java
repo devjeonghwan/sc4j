@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * Asks another participant for a channel: the number under which the offering participant receives the channel's datagrams, its ephemeral
  * X25519 public key and its address candidates. An offer to a room's host also asks to join the room: it names the room number and carries
- * the joiner's session identity in its wire form, which the host checks against its own, and for a private room the proof of its password
+ * the guest's session identity in its wire form, which the host checks against its own, and for a private room the proof of its password
  * ({@link JoinProofUtils}). The offer is sent through every registered node and again until the answer arrives; every copy carries the same
  * fields.
  * <p>

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Tracks the participants a lockstep session waits for at its all-turns barrier; the engine standard {@link WaitingState}. The owning
+ * Tracks the participants a lockstep session waits for at its all-turns barrier; the engine default {@link WaitingState}. The owning
  * transport updates it at every receive that misses a turn, with its clock time in milliseconds, and drops the due participants
  * ({@link #takeDueDrops()}).
  * <p>
@@ -135,8 +135,7 @@ public final class WaitingPeers implements WaitingState {
      * Returns the time from the latest update until a participant is dropped automatically, without the time its countdown held.
      *
      * @param peer an awaited participant
-     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or its drop time is
-     *         {@link WaitingTimes#NEVER}
+     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while it is not overdue or its drop time is {@link WaitingTimes#NEVER}
      */
     @Override
     public long getDropCountdownMillis(@NotNull LockstepPeer peer) {
@@ -160,7 +159,7 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * @return the policy that may hold the countdown, by default {@link WaitPolicy#NEVER_HOLDS}
+     * @return the policy that may hold the countdowns, by default {@link WaitPolicy#NEVER_HOLDS}
      */
     @Override
     public @NotNull WaitPolicy getWaitPolicy() {
@@ -191,7 +190,7 @@ public final class WaitingPeers implements WaitingState {
 
     /**
      * Updates the awaited participants after a receive that missed a turn: a participant awaited before keeps its start, a new one starts at
-     * {@code waitStart}, and one no longer missing is no longer awaited. While a participant is overdue, the policy decides whether the time
+     * {@code waitStart}, and one the receive did not miss leaves the wait. While a participant is overdue, the policy decides whether the time
      * since the previous update counts.
      *
      * @param awaited   the participants the receive missed
@@ -250,7 +249,7 @@ public final class WaitingPeers implements WaitingState {
 
     /**
      * Takes the participants due to be dropped at the latest update: those whose counted wait reached their drop time, and those with a
-     * requested drop. They are no longer awaited afterwards.
+     * requested drop. The taken participants leave the wait.
      *
      * @return the participants to drop, in the order they were first awaited
      */

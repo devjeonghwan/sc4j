@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the command stream of a game of the standard ruleset: the engine command types at fixed ids ({@link #ORDER_ID} up to
+ * Holds the command stream of a game of {@link StandardRuleset}: the engine command types at fixed ids ({@link #ORDER_ID} up to
  * {@link #SURRENDER_ID}) and a mod's own command types from {@link #FIRST_MOD_ID}, frozen in one {@link CommandRegistry}. Every engine command
  * acts through the game's player actions. Replays and network turns carry the ids.
  */

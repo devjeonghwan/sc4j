@@ -113,7 +113,7 @@ public final class StandardClient implements AutoCloseable {
     /**
      * Opens a popup over the current scene: pushes its layer on the client's layer stack and plays the open sound.
      *
-     * @param popup the popup's layer, modal and centred
+     * @param popup the popup's layer, modal and centered
      */
     public void openPopup(@NotNull UiLayer popup) {
         this.client.getLayers().push(popup);

@@ -29,6 +29,7 @@ public final class WasmtimePrecompiler {
      * Precompiles the module that the arguments name.
      *
      * @param arguments the full wasmtime library file, the target triple, the Wasm module file and the artifact file
+     * @throws IllegalArgumentException if there are not four arguments or the library file does not exist
      * @throws IOException              if the module cannot be read or the artifact cannot be written
      * @throws NoSuchAlgorithmException if the JDK lacks SHA-256
      */

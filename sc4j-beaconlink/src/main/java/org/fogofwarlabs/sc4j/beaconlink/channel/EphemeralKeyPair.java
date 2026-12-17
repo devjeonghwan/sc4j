@@ -12,7 +12,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Holds the X25519 key pair of one side of one channel. The pair lives only as long as the channel, independent of the install's identity
+ * Holds the X25519 key pair of one side of one channel. The pair lives only as long as the channel, independent of the participant's identity
  * key. Its public key ({@value #KEY_LENGTH} bytes) travels in the signed offer or answer.
  */
 public final class EphemeralKeyPair {

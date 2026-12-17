@@ -3,12 +3,18 @@ package org.fogofwarlabs.sc4j.engine.spatial;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -18,19 +24,21 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Indexes the units of the game's unit pool in a uniform grid of square buckets: the engine default {@link SpatialIndex}. A unit lies in the
- * bucket of its position; the buckets cover the world bounds of the game's map ({@link MapModel#getTopology()}), or {@value #DEFAULT_COVERAGE}
- * world units square without a map, and a position outside them lies in the nearest edge bucket. A query scans the buckets its area reaches,
- * widened by the largest extents of the indexed units, and tests the unit bounds there ({@link Game#getUnitBounds()}).
+ * Indexes the units of the game's unit pool in a uniform grid of square buckets: the {@link SpatialIndex} of the standard ruleset
+ * ({@link StandardRuleset}). The engine default, which a game definition registers when the mod registers none, is
+ * {@link ScanningSpatialIndex}. A unit lies in the bucket of its position; the buckets cover the world bounds of
+ * the game's map ({@link MapModel#getTopology()}), or {@value #DEFAULT_COVERAGE} world units square without a map, and a position outside them
+ * lies in the nearest edge bucket. A query scans the buckets its area reaches, widened by the largest extents of the indexed units, and tests
+ * the unit bounds there ({@link Game#getUnitBounds()}).
  * {@snippet :
  * builder.useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex());
  *}
  * <p>
  * The index inserts spawned units, removes removed units and reinserts units that change type ({@link UnitLifecycleListener}). It follows the
- * unit pool's capacity ({@link org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener}).
+ * unit pool's capacity ({@link PoolCapacityListener}).
  * <p>
- * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending slot
- * order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one by the Euclidean distance between
+ * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending pool
+ * slot order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one by the Euclidean distance between
  * the point and the unit's bounds. Queries change no simulation state, draw no random value and allocate nothing. The index contributes nothing
  * to the state hash; the snapshot holds the bucket of every unit.
  */
@@ -195,7 +203,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
 
     /**
      * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
+     * {@link UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
      * <p>
      * Inserts the unit with its bounds.
      *
@@ -223,7 +231,7 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
 
     /**
      * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
-     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
+     * ({@link UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      * <p>
      * Removes the unit and inserts it with the bounds of its new type.
      *
@@ -349,9 +357,9 @@ public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleLi
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
      * changes only state that no other part's {@link #writeSnapshot},
-     * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor#contributeStateHash} or getter reads, and writes the same values on any thread.
+     * {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same values on any thread.
      * It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of other contributors
      * answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written alone, after
      * every part before it and before every part after it, as a single writer writes it.

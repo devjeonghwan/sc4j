@@ -307,7 +307,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
     }
 
     /**
-     * Reports one composition message: the result first, then the new composition. A failure reports a canceled composition.
+     * Reports one composition message: the result first, then the new composition. A failure reports a cancelled composition.
      *
      * @param changes the composition parts the message carries ({@code GCS_*} bits)
      */

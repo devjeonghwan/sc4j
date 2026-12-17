@@ -10,8 +10,8 @@ import java.io.IOException;
 
 /**
  * Gives a lobby the maps of this machine by {@link MapReference} (name, size and digest): whether this machine has a map, the contents the host
- * sends to a member that misses it, and the receiver a joiner receives a missing map into. The host's source and the joiner's receiver are read
- * and written a chunk at a time. The engine's default is {@link FolderLobbyMaps}; a mod with maps of its own, for example a {@link MapCatalog} of
+ * sends to a member that misses it, and the receiver a guest receives a missing map into. The host's source and the guest's receiver are read
+ * and written a chunk at a time. The engine default is {@link FolderLobbyMaps}; a mod with maps of its own, for example a {@link MapCatalog} of
  * built-in maps, adds them around it.
  * <p>
  * The lobby calls it on the thread that polls the lobby.
@@ -37,7 +37,7 @@ public interface LobbyMaps {
     @Nullable TransferSource openMap(@NotNull MapReference map) throws IOException;
 
     /**
-     * Creates the receiver a joiner receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
+     * Creates the receiver a guest receives a missing map into ({@link MapExchange}). The receiver sets how large a map it takes, holds the
      * bytes received so far, and keeps the map once its download is complete and matches the reference's size and digest.
      *
      * @param map the map reference

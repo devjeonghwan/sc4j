@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Engine default {@link ResourceView}, read through the game's {@link HarvestSystem}.
+ * Reads the resource facet of a unit as the engine default {@link ResourceView}, through the game's {@link HarvestSystem}.
  */
 final class StandardResourceView implements ResourceView {
     /**

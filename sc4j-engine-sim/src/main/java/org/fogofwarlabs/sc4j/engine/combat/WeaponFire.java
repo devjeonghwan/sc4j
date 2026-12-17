@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * Fires the weapons of units and reads their mounts and cooldowns: the weapon role of a {@link CombatSystem}.
  * <p>
  * Determinism contract: the queries change nothing and allocate nothing; {@link #fireWeapon} runs at the point of the tick its caller runs, draws
- * random values only from the game generator with the sources the implementation documents and allocates nothing.
+ * random values only from the game's random generator with the sources the implementation documents and allocates nothing.
  */
 public interface WeaponFire {
     /**

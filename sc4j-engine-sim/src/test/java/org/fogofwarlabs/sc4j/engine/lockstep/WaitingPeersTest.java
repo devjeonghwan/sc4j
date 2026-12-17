@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the waiting state of the all-turns barrier: overdue and drop countdowns, drop requests, the standard times per connection state and
- * holding policies.
+ * Tests the waiting state of the all-turns barrier: overdue and drop countdowns, drop requests, the engine default times per connection
+ * state and holding policies.
  */
 final class WaitingPeersTest {
     private static final long OVERDUE_MILLIS = 100L;

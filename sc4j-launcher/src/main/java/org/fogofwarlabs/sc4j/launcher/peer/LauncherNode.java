@@ -52,10 +52,9 @@ import java.util.List;
  * asks the routers to map the node's port ({@link PortMapper}); the mapping whose external address equals the address observed by the
  * self-test is kept, and the others are released. In the {@link NodeRole#OFF} role it is leaf-only on a free port and maps nothing.
  * <p>
- * Either way it joins through the install's seeds (the user's node list once saved, otherwise the shipped seed list,
- * {@link KnownNodes#readSeeds}) and the learned peers of the install's shared peers file, which it merges into the file every five minutes
- * and when it stops. Host names are resolved on the node's thread. The node's state is published as a {@link LauncherNodeStatus} after every
- * poll.
+ * Either way it joins through the user's node list once saved, otherwise through the shipped seed list ({@link KnownNodes#readConfiguredNodes}), and
+ * through the learned peers of the install's shared peers file, which it merges into the file every five minutes and when it stops. Host
+ * names are resolved on the node's thread. The node's state is published as a {@link LauncherNodeStatus} after every poll.
  */
 public final class LauncherNode implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherNode.class);
@@ -133,7 +132,7 @@ public final class LauncherNode implements Closeable {
         try {
             IdentityKeyPair keyPair = IdentityKeyFileUtils.readOrCreate(files.getPeerKeyFile(), random);
 
-            knownNodes = KnownNodes.open(readSeeds(files), files.getPeersFile());
+            knownNodes = KnownNodes.open(readConfiguredNodes(files), files.getPeersFile());
             socket     = openSocket(settings, host, peerConfiguration, keyPair, clock, random);
         } catch (IOException | RuntimeException exception) {
             IgnoreException.execute(
@@ -211,11 +210,11 @@ public final class LauncherNode implements Closeable {
         return PeerSocket.open(configuration, keyPair, new InetSocketAddress(host, ANY_PORT), clock, random);
     }
 
-    private static @NotNull List<@NotNull ConfiguredNode> readSeeds(@NotNull BeaconLinkFiles files) {
+    private static @NotNull List<@NotNull ConfiguredNode> readConfiguredNodes(@NotNull BeaconLinkFiles files) {
         try {
-            return KnownNodes.readSeeds(files.getNodesFile(), files.getSeedsFile());
+            return KnownNodes.readConfiguredNodes(files.getNodesFile(), files.getSeedsFile());
         } catch (IOException exception) {
-            LOGGER.warning("BEACON.LINK: the launcher node joins without seeds: {0}", exception.getMessage());
+            LOGGER.warning("BEACON.LINK: the launcher node joins without configured nodes: {0}", exception.getMessage());
 
             return List.of();
         }

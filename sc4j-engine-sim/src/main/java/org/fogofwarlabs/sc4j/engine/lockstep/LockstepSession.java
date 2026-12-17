@@ -25,7 +25,7 @@ import java.util.List;
  * {@link #runTick} runs the game's {@link Simulation} once {@link #prepareTick} lets the tick run. The simulation's inputs hand over the
  * commands of every participant, the local one included, at the tick of their turn step ({@link TurnSchedule#isTurnTick}). At every turn step
  * after the first the session records the shared state hash of the tick ({@link Simulation#computeSharedTickHash()}); each outgoing turn
- * carries the latest one, and every received hash is compared with the local hash of its tick.
+ * carries the latest one, and every received hash is compared with this machine's state hash of its tick.
  * <p>
  * The session takes the transport's departures at every turn step and reports them with the tick about to run.
  * <p>
@@ -34,7 +34,7 @@ import java.util.List;
  */
 public final class LockstepSession implements NetworkSession {
     /**
-     * The local state hashes kept for the check beyond the turns in transit.
+     * The number of this machine's state hashes kept for the check beyond the turns in transit.
      */
     private static final int HASH_HISTORY_MARGIN = 2;
 
@@ -182,7 +182,7 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * @return the sink of the local player's commands: they go out with the next turn
+     * @return the sink of the local player's commands: they go out with the next outgoing turn
      */
     @Override
     public @NotNull CommandSink getOutgoingSink() {
@@ -337,7 +337,7 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers}).
+     * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers()}).
      */
     @Override
     public void dropWaitingPeers() {

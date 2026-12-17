@@ -8,8 +8,8 @@ import java.util.Arrays;
 /**
  * Searches paths over the walk cells of a {@link WalkClearance}: an A* search over neighbouring cells, then string pulling into straight legs.
  * <p>
- * A step costs the distance between the two cell centres, times {@value #NARROW_COST_FACTOR} into a cell whose clearance is below the unit's
- * requirement. The estimate is the larger of the straight distance to the goal's centre and the landmark bound. Of equal totals the smaller
+ * A step costs the distance between the two cell centers, times {@value #NARROW_COST_FACTOR} into a cell whose clearance is below the unit's
+ * requirement. The estimate is the larger of the straight distance to the goal's center and the landmark bound. Of equal totals the smaller
  * estimate, then the lower cell index comes first.
  * <p>
  * Landmarks: on creation the search measures the step distances over the terrain without structures from up to {@value #LANDMARK_COUNT} cells,
@@ -356,7 +356,7 @@ final class GridPathSearch {
     }
 
     /**
-     * Returns the estimate of a cell's way to the goal: the straight distance between the centres or the landmark bound, the larger one.
+     * Returns the estimate of a cell's way to the goal: the straight distance between the centers or the landmark bound, the larger one.
      */
     private int estimate(int cell, int goalCell, int goalX, int goalY) {
         int estimate = IntegerMathUtils.getDistance(this.clearance.getCenterX(cell) * COST_SCALE, this.clearance.getCenterY(cell) * COST_SCALE,
@@ -482,7 +482,7 @@ final class GridPathSearch {
     }
 
     /**
-     * Collects the candidate waypoints from the cell path, goal first in {@link #pathCells}: the centres of the cells after which the step
+     * Collects the candidate waypoints from the cell path, goal first in {@link #pathCells}: the centers of the cells after which the step
      * direction changes, in walking order, then the end point.
      *
      * @return the number of candidates

@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Builds the code-built dialogs of the engine's default scenes: a centred layer with a title, a column of labelled lists ({@link ComboBox},
+ * Builds the code-built dialogs of the engine's default scenes: a centered layer with a title, a column of labelled lists ({@link ComboBox},
  * ids from {@value #FIRST_LIST_ID}) and a column of buttons (ids from {@value #FIRST_BUTTON_ID}); the owner fills the lists and binds the
  * buttons in the layer's controller.
  */
@@ -38,7 +38,7 @@ public final class MenuLayerUtils {
      * @param title   the title
      * @param lists   the labels of the lists, in order
      * @param buttons the labels of the buttons, in order; the first is the default control, the last the cancel control
-     * @return the created {@link UiLayer} instance, centred
+     * @return the created {@link UiLayer} instance, centered
      */
     public static @NotNull UiLayer create(@NotNull String name, @NotNull Theme theme, boolean modal, @NotNull String title,
                                           @NotNull List<@NotNull String> lists, @NotNull List<@NotNull String> buttons) {
@@ -84,7 +84,7 @@ public final class MenuLayerUtils {
      * @param layer     the dialog
      * @param index     the list's index among the dialog's lists
      * @param entries   the shown entries
-     * @param selection the selected entry, {@code -1} for the first
+     * @param selection the index of the selected entry; a negative value selects the first
      */
     public static void fill(@NotNull UiLayer layer, int index, @NotNull List<@NotNull String> entries, int selection) {
         ComboBox box = layer.getController().get(FIRST_LIST_ID + index, ComboBox.class);

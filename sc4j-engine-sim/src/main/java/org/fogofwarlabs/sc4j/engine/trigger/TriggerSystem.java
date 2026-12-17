@@ -10,13 +10,13 @@ import org.jetbrains.annotations.NotNull;
  * that read a {@link TriggerContext}. The storage of the triggers, the evaluation interval and the order of the players' triggers belong to
  * the implementation. A mod without triggers registers no trigger system.
  * <p>
- * Determinism contract: the system walks the players and their triggers in an order that depends only on the game state. It tests the
+ * Determinism contract: the system walks the players and their triggers in an order that depends only on the simulation state. It tests the
  * conditions of a trigger in list order up to the first that does not hold, and runs the actions of a trigger whose conditions held in list
- * order up to the first that does not finish, where the next run resumes. It draws random values only from the game's generator and allocates
- * nothing per tick.
+ * order up to the first that does not finish, where the next run resumes. It draws random values only from the game's random generator and
+ * allocates nothing per tick.
  * <p>
- * The standard implementation is also a {@link TickPhase} listed by the system's key; an implementation may instead run inside another
- * system's sequence.
+ * The engine default, {@link StandardTriggerSystem}, is also a {@link TickPhase} listed by the system's key; an implementation may instead run
+ * inside another system's sequence.
  */
 public interface TriggerSystem extends GameSystem {
     /**

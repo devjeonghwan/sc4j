@@ -9,9 +9,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Measures the ticks a {@link SimulationPacer} runs in a {@link Profile} as its observer ({@link SimulationPacer#setObserver}): the
- * {@value #TICKS_SECTION} section times each tick the pacer runs or tries, the {@value #TICKS_RUN_COUNTER} counter counts the ticks that ran,
- * the {@value #BEHIND_COUNTER} counter counts the updates that reached their most ticks with a tick's time still owed, and the
+ * Measures the ticks a {@link SimulationPacer} runs in a {@link Profile} as its observer ({@link SimulationPacer#setObserver}).
+ * <p>
+ * The {@value #TICKS_SECTION} section times each tick the pacer runs or tries. The {@value #TICKS_RUN_COUNTER} counter counts the ticks that
+ * ran. The {@value #BEHIND_COUNTER} counter counts the updates that reached their most ticks with a tick's time still owed. The
  * {@value #WAITING_COUNTER} counter adds the whole milliseconds from a tick that could not run, such as one whose inputs are missing, to the next
  * tick that ran. A wait counts in the frame that ends it and is no part of a frame's time; the time below a whole millisecond carries over to the
  * next wait. Each update also sets the profile's tick budget ({@link Profile#setTickBudget}) to the duration of the next tick.

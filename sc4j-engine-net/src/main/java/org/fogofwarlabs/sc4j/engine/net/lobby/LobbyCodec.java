@@ -208,7 +208,7 @@ final class LobbyCodec<A> {
     }
 
     /**
-     * Writes a greeting's body: the lobby protocol version (two bytes), the joiner's session identity in its wire form, its name (modified
+     * Writes a greeting's body: the lobby protocol version (two bytes), the guest's session identity in its wire form, its name (modified
      * UTF-8) and the digest of the password it gives (a one-byte length and the bytes).
      */
     void writeGreeting(@NotNull SessionIdentity identity, @NotNull String name, byte @NotNull [] passwordDigest, @NotNull DataOutput output) throws IOException {
@@ -220,7 +220,7 @@ final class LobbyCodec<A> {
     }
 
     /**
-     * Reads the password digest of a greeting after the joiner's name.
+     * Reads the password digest of a greeting after the guest's name.
      */
     byte @NotNull [] readPasswordDigest(@NotNull DataInput input) throws IOException {
         byte[] digest = new byte[input.readUnsignedByte()];
@@ -268,7 +268,7 @@ final class LobbyCodec<A> {
     /**
      * Writes a room: the map, the capacity (one byte), the session rules, the game options, the slot count (one byte) and per slot its index
      * (two bytes), its state (one byte, {@link SlotState#getCode()}), its member's peer number (two bytes, {@code 0xFFFF} for none), its team and
-     * color index (two bytes each) and its faction, then the member count (one byte) and per member its peer number (two bytes), its name
+     * colour index (two bytes each) and its faction, then the member count (one byte) and per member its peer number (two bytes), its name
      * (modified UTF-8), its ready flag (one byte), its map state (one byte, {@link LobbyMapState#getCode()}) and its map progress (one byte).
      */
     void writeRoom(@NotNull RoomState room, @NotNull DataOutput output) throws IOException {

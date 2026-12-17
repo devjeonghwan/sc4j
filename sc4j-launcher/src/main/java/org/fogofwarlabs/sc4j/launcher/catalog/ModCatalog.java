@@ -29,10 +29,10 @@ import java.util.*;
  * <p>
  * A jar is an {@link ModStatus#ERROR} if its manifest is broken or invalid, its images are missing, its engine version is not supported,
  * another jar declares its id, or a mod it requires ({@link ModManifest#getRequirements()}) is not installed, installed in more than one jar
- * or installed in a version that does not satisfy the requirement ({@link RequirementIssue}). A readable mod is a {@link ModStatus#WARNING}
- * if its saved settings ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are unreadable, or
- * if its launcher settings ({@link ModManifest#getLauncherSettings()}) are missing or fail their checks for the display language
- * ({@link SettingsSchema#withLocale}). Every other mod is {@link ModStatus#READY}.
+ * or installed in a version that does not satisfy the requirement ({@link RequirementIssue}). A mod without these issues is a
+ * {@link ModStatus#WARNING} if its saved settings ({@code userdata/mods/<modId>/settings.json} and the shared
+ * {@code userdata/shared-settings.json}) are unreadable, or if its pre-run settings ({@link ModManifest#getLauncherSettings()}) are missing
+ * or fail their checks for the display language ({@link SettingsSchema#withLocale}). Every other mod is {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
  * ({@link SettingValueStore#resolve}).
@@ -291,7 +291,7 @@ public final class ModCatalog {
      * Finds the entry of a jar.
      *
      * @param jarName the jar file name, such as {@code my-mod.jar}
-     * @return the entry, or {@code null} if the catalog has no such jar
+     * @return the entry, or {@code null} if no listed jar has that name
      */
     public @Nullable ModEntry findByJarName(@NotNull String jarName) {
         for (ModEntry entry : this.entries) {

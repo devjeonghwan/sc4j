@@ -318,7 +318,7 @@ final class PeerLookup {
     }
 
     /**
-     * Counts a peer's /16 network among the considered peers.
+     * Counts a peer's IPv4 /16 (IPv6 /32) network among the considered peers.
      *
      * @param networks the considered peers per network
      * @param contact  the peer

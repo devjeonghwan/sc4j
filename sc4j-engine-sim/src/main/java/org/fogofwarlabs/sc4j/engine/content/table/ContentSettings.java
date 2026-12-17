@@ -23,7 +23,7 @@ public final class ContentSettings {
     public static final @NotNull ContentSettings EMPTY = new Builder().build();
 
     /**
-     * The player index of a value of a type property.
+     * Marks a value of a type property, which belongs to no player.
      */
     private static final int NO_PLAYER = -1;
 

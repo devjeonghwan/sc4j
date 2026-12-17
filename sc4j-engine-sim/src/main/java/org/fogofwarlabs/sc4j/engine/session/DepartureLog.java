@@ -65,10 +65,10 @@ public final class DepartureLog {
     }
 
     /**
-     * Tests whether a peer departed.
+     * Tests whether a participant departed.
      *
-     * @param peer the peer
-     * @return {@code true} if a departure of the peer was taken, {@code false} otherwise
+     * @param peer the participant's peer
+     * @return {@code true} if a departure of the participant was taken, {@code false} otherwise
      */
     public boolean hasDeparted(@NotNull LockstepPeer peer) {
         int index = this.roster.indexOf(peer);
@@ -98,7 +98,7 @@ public final class DepartureLog {
     }
 
     /**
-     * Takes a departure the listener hears at once, such as the local participant's own.
+     * Takes a departure the listener hears at once, such as this machine's own.
      *
      * @param departure the departure
      * @param tick      the tick about to run, with the game in its state before it

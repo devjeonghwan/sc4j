@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Reads one kind of instruction of the JSON animations of a standard pack, named by its keyword, such as {@code "wait"} in
+ * Reads one kind of instruction of the JSON animations of an engine standard data pack, named by its keyword, such as {@code "wait"} in
  * {@code {"wait": 4}}. A mod adds types for its own instructions when it reads the content of a pack
  * ({@link PackContentReader#read(org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets, org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema,
  * java.util.List)}).

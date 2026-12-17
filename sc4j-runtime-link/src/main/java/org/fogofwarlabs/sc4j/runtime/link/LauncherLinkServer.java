@@ -287,7 +287,7 @@ public final class LauncherLinkServer implements Closeable {
                 connection.write(LinkFrame.createFailure(correlation, service, String.valueOf(exception.getMessage())));
             }
         } catch (IOException exception) {
-            // The client's reader thread closes a failed connection.
+            // The thread that serves the client closes a failed connection.
         }
     }
 

@@ -29,16 +29,16 @@ final class StandardComputerPlayerSystemTest {
     private static final int OPCODE_END = 2;
 
     /**
-     * The first value a player's script logs is its player index times this.
+     * The first value a player's script logs is its slot index times this.
      */
     private static final int VALUES_PER_PLAYER = 10;
 
     /**
-     * The player index of the second computer slot of {@link #createSetup()}, whose controller holds machine state in a machine game.
+     * The slot index of the second computer slot of {@link #createSetup()}, whose controller holds machine state in a machine game.
      */
     private static final int MACHINE_PLAYER_INDEX = 3;
     /**
-     * The player index that no slot has, for a machine game whose controllers all hold shared state only.
+     * The slot index that no slot has, for a machine game whose controllers all hold shared state only.
      */
     private static final int NO_MACHINE_PLAYER_INDEX = -1;
 
@@ -292,7 +292,7 @@ final class StandardComputerPlayerSystemTest {
     }
 
     /**
-     * Creates a game whose controllers hash their state, the controller of one player index with machine state.
+     * Creates a game whose controllers hash their state, the controller of one slot with machine state.
      */
     private static @NotNull Game createMachineGame(int machinePlayer) {
         GameDefinition definition = new GameDefinition.Builder()

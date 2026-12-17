@@ -14,9 +14,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Runs data-parallel work of one scope that the caller waits for: the indexes of a call run on the compute pool and on the caller, which
  * takes part. A call from a compute thread runs inline, so nested calls never wait for each other.
  * <p>
- * The order of the results is the index order, never the order of completion. Every index runs unless a lower index failed; after every
- * running index ended, the failure of the lowest index is rethrown, so the reported failure is the same for any parallelism. A call returns
- * only once every index ended, and everything the indexes wrote is then visible to the caller.
+ * The order of the results is the index order, never the order of completion. Every index runs unless a lower index failed before it
+ * started; after every running index ended, the failure of the lowest index is rethrown, so the reported failure is the same for any
+ * parallelism. A call returns only once every index ended, and everything the indexes wrote is then visible to the caller.
  */
 public final class ComputeLane {
     /**

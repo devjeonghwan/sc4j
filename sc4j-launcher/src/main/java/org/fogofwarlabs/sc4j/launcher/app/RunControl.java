@@ -32,10 +32,10 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Starts and stops the runs of the launcher: one game at a time, with the logged-in account.
+ * Starts and stops the runs of the launcher: one run at a time, with the logged-in account.
  * <p>
  * Starting a mod that is not known to be its latest release asks for confirmation first ({@link #findUnconfirmedState}); the confirmation
- * holds for the jar and version until the launcher ends. Run output is passed from the output thread to the user interface executor. Every
+ * holds for the jar and version until the launcher exits. Run output is passed from the output thread to the user interface executor. Every
  * method is called on the user interface thread.
  */
 public final class RunControl {
@@ -170,7 +170,7 @@ public final class RunControl {
     }
 
     /**
-     * @return {@code true} if a game runs, {@code false} otherwise
+     * @return {@code true} if a run is running, {@code false} otherwise
      */
     public boolean isRunning() {
         return this.running;
@@ -178,7 +178,7 @@ public final class RunControl {
 
 
     /**
-     * Tests whether a mod can start: it has a manifest, an account is logged in and no game runs.
+     * Tests whether a mod can start: it has a manifest, an account is logged in and no run is running.
      *
      * @param entry the mod
      * @return {@code true} if the mod can start, {@code false} otherwise
@@ -189,7 +189,8 @@ public final class RunControl {
 
     /**
      * Finds the release state that a run of a mod asks to confirm: a mod not known to be its latest release
-     * ({@link ModInstaller#findReleaseState}) asks, unless the user already confirmed this jar and version in this launcher run.
+     * ({@link ModInstaller#findReleaseState}) asks, unless the user confirmed this jar and version since the launcher started. A release state
+     * that cannot be read counts as {@link ModReleaseState#LATEST}.
      *
      * @param entry the mod, with a manifest
      * @return the release state to confirm, or {@code null} if the run starts without asking
@@ -208,7 +209,7 @@ public final class RunControl {
 
     /**
      * Records the user's confirmation to start a mod's jar and version that is not known to be the latest release. Runs of that jar and
-     * version do not ask again in this launcher run.
+     * version do not ask again until the launcher exits.
      *
      * @param entry the mod, with a manifest
      */

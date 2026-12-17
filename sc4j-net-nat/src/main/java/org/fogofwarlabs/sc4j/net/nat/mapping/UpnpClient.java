@@ -115,8 +115,8 @@ final class UpnpClient implements MappingClient {
 
     /**
      * Searches UPnP devices with SSDP. A search to a multicast address goes out from each IPv4 address of the local interfaces that are up,
-     * on a socket bound to that address; a search to another address goes out from one socket. Each search waits the configured answer time
-     * and takes every device that answers with a location at its own address.
+     * not loopback and support multicast, on a socket bound to that address; a search to another address, or with no such interface, goes out
+     * from one socket. Each search waits the configured answer time and takes every device that answers with a location at its own address.
      *
      * @param configuration the search address and the answer time
      * @param lane          the lane of the searches and of the clients' HTTP requests, such as a blocking lane

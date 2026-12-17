@@ -18,8 +18,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Engine default {@link UnitView}, read through the game's {@link UnitBounds}, {@link OrderSystem}, movement and animation systems. Without a
- * movement system the unit faces up and stands.
+ * Reads one unit as the engine default {@link UnitView}, through the game's {@link UnitBounds}, {@link OrderSystem}, movement and animation
+ * systems. Without a movement system the unit faces up and stands.
  */
 final class StandardUnitView implements UnitView {
     /**

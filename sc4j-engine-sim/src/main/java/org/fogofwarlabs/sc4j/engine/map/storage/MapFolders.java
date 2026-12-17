@@ -17,8 +17,8 @@ import java.util.List;
  * Holds the map folders of a mod: the ordered folders maps are searched in and the folder received maps are saved to.
  * <p>
  * A search ({@link #findFile}) takes the first file that a {@link MapFileMatch} accepts, in folder order and in each folder its files before
- * its subfolders; file names are not compared. A save ({@link #saveFile}, {@link #moveFile}) never replaces another file: it reuses a file of
- * the same contents under the received name or a numbered one ({@code "<name> (2)<extension>"}), else it takes the first free name. Partial
+ * its subfolders; file names are not compared. A save ({@link #saveFile}, {@link #moveFile}) never replaces another file: it takes the first of
+ * the received name and the numbered names ({@code "<stem> (2)<extension>"} and up) that is free or holds the same contents. Partial
  * files of the save folder ({@code map-*.part}, {@link #getPartialFile}) are never found; one that no run holds and that did not change for
  * {@value #STALE_PARTIAL_FILE_MILLIS} ms is stale ({@link #deleteStalePartialFiles}).
  */
@@ -314,8 +314,8 @@ public final class MapFolders {
 
     /**
      * Saves a received map into the save folder, created if missing, under its file name, which must be one name directly inside the folder.
-     * A file of that name and the same contents is reused; a file of other contents is never replaced, the map takes the next free name
-     * {@code "<stem> (<number>)<extension>"} instead. The bytes are written to a temporary file first, which is always removed.
+     * The map takes the first of the received name and the numbered names {@code "<stem> (<number>)<extension>"} that is free or holds the
+     * same contents; a file of other contents is never replaced. The bytes are written to a temporary file first, which is always removed.
      *
      * @param fileName the received file name
      * @param contents the map file contents

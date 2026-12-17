@@ -27,11 +27,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Holds what the standard combat system reads from the content of one game: the weapon mounts of every unit type with their filters, the
+ * Holds what {@link StandardCombatSystem} reads from the content of one game: the weapon mounts of every unit type with their filters, the
  * filter and the splash profile of every weapon type, the unit and weapon tables, and the stat modifiers of the content. The mounts, filters
  * and splash profiles are resolved on creation and again on a read after one of their columns is written.
  * <p>
- * A game may change the mounts of a unit type up to the largest mount count of the content's definitions, the width of the cooldown column.
+ * A game may change the mounts of a unit type up to the largest mount count of the content's definitions, the width of the ready tick column.
  */
 final class CombatTables {
     /**
@@ -228,7 +228,7 @@ final class CombatTables {
 
     /**
      * Checks whether the weapon filter and the mount filter of one mount of a unit type select a target type and the relation of its owner. When
-     * neither filter lists relations, the standard combat attacks enemies only.
+     * neither filter lists relations, only enemies are selected.
      *
      * @param typeIndex       the content index of the attacking unit type
      * @param mountIndex      the mount index

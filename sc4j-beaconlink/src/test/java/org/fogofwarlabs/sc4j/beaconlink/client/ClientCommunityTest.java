@@ -43,7 +43,7 @@ import java.util.*;
 /**
  * Tests the community part of the client on the in-memory network: chat lines reach every member of a channel once through the members'
  * home nodes, members show their mod, a late member gets a bounded backlog, a forged line and lines over their author's rate are dropped by
- * the relays, a whisper reaches its target sealed from the home peers that carry it, a joiner registered at other nodes
+ * the relays, a whisper reaches its target sealed from the home nodes that carry it, a guest registered at other nodes
  * than a room's host joins through the host's home nodes, a friend of another mod is followed in its player topic, and a player who appears
  * offline leaves the member lists while its rooms still work. Over real nodes on 127.0.0.1: a friend sees a player on several connections
  * merged and never offline while the player moves from the launcher to a game and back, a whisper reaches every connection of its target and
@@ -325,7 +325,7 @@ final class ClientCommunityTest {
     }
 
     @Test
-    void a_whisper_reaches_its_target_sealed_from_its_home_peers() {
+    void a_whisper_reaches_its_target_sealed_from_its_home_nodes() {
         CommunityScenario scenario = new CommunityScenario(RANDOM_SEED + 3L, LOSS_RATE, PEER_COUNT);
         List<SimulatedClient> members = addMembers(scenario, 2);
         SimulatedClient sender = members.getFirst();
@@ -362,14 +362,14 @@ final class ClientCommunityTest {
         Assertions.assertEquals(1, targetRecorder.whispers.size(), "the target gets the whisper once");
         Assertions.assertEquals(WHISPER_TEXT, targetRecorder.whispers.getFirst().getText());
         Assertions.assertEquals(sender.getClient().getParticipant().getPlayer(), targetRecorder.whispers.getFirst().getOther());
-        Assertions.assertFalse(relayed.isEmpty(), "the whisper passes the target's home peers");
+        Assertions.assertFalse(relayed.isEmpty(), "the whisper passes the target's home nodes");
 
         byte[] plaintext = WHISPER_TEXT.getBytes(StandardCharsets.UTF_8);
         IdentityKey senderKey = sender.getClient().getKey();
         IdentityKey targetKey = target.getClient().getKey();
 
         for (SealedMessage sealed : relayed) {
-            Assertions.assertFalse(contains(sealed.getSealed(), plaintext), "a home peer sees the text");
+            Assertions.assertFalse(contains(sealed.getSealed(), plaintext), "a home node sees the text");
             Assertions.assertNull(WhisperSealUtils.open(EphemeralKeyPair.generate(new SecureRandom()), senderKey, targetKey, sealed),
                                   "another key opens the whisper");
         }

@@ -7,12 +7,12 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Names why a {@link LobbyGuest} ended for a joiner before the start ({@link LobbyFailure}). Its text is in the lobby catalog of this package
+ * Names why a {@link LobbyGuest} ended before the start ({@link LobbyFailure}). Its text is in the lobby catalog of this package
  * ({@code lobby.properties} and one file per other language), which {@link LobbyFailure#describe} reads.
  */
 public enum LobbyFailureKind implements TranslatedText {
     /**
-     * The host refused the join ({@link LobbyFailure#getRefusal()}).
+     * The host or the network refused the join ({@link LobbyFailure#getRefusal()}).
      */
     REFUSED,
     /**

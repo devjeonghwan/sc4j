@@ -25,7 +25,7 @@ import java.util.List;
  */
 final class CombatHealth {
     /**
-     * The whole in percent.
+     * The full share, in percent.
      */
     static final int PERCENT = 100;
 
@@ -130,7 +130,7 @@ final class CombatHealth {
     }
 
     /**
-     * Deals damage without armor or damage layers. A unit whose hit points run out is removed with {@link RemovalCause#DEATH}, and a living
+     * Deals damage, ignoring armor and damage layers. A unit whose hit points run out is removed with {@link RemovalCause#DEATH}, and a living
      * attacker counts the kill. A unit without hit points takes none.
      *
      * @param targetUnit   the damaged unit

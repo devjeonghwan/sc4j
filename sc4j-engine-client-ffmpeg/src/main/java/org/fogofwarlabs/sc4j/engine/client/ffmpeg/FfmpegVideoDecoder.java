@@ -8,8 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Opens in-memory WebM clips with FFmpeg through the JavaCPP presets: VP8 or VP9 video with an alpha plane and any audio codec FFmpeg reads.
- * The FFmpeg libraries load with the first clip.
+ * Opens in-memory video clips, such as WebM, with FFmpeg through the JavaCPP presets. The video and audio may use any codec FFmpeg decodes.
+ * VP8 and VP9 video keeps its alpha plane. The FFmpeg libraries load with the first clip.
  */
 public final class FfmpegVideoDecoder implements VideoDecoder {
     /**

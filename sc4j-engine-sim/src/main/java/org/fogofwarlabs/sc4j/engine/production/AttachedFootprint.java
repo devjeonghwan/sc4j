@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Describes a second footprint that comes with a building's site ({@link PlacementRules#findAttachedFootprint}), such as an add-on: the
- * footprint of a building type, centered at an offset from the site's center.
+ * Describes a second footprint that comes with a building's site ({@link PlacementRules#findAttachedFootprint}): the footprint of a building
+ * type, centered at an offset from the site's center.
  * <p>
  * Positions are world units. An attached footprint is immutable.
  */

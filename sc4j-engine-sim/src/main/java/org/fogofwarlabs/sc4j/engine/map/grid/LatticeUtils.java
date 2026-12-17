@@ -53,8 +53,8 @@ final class LatticeUtils {
     /**
      * Counts the cells of a ring.
      *
-     * @param distance the ring, {@code 0} for the centre cell
-     * @return {@code 1} for the centre cell, {@code 8 * distance} otherwise
+     * @param distance the ring, {@code 0} for the center cell
+     * @return {@code 1} for the center cell, {@code 8 * distance} otherwise
      * @throws IllegalArgumentException if the ring is negative
      */
     static int getRingCellCount(int distance) {
@@ -70,7 +70,7 @@ final class LatticeUtils {
      *
      * @param distance the ring
      * @param index    the cell of the ring
-     * @return the offset of the cell's column from the centre column
+     * @return the offset of the cell's column from the center column
      * @throws IndexOutOfBoundsException if the ring or the index is outside its range
      */
     static int getRingColumnOffset(int distance, int index) {
@@ -88,7 +88,7 @@ final class LatticeUtils {
      *
      * @param distance the ring
      * @param index    the cell of the ring
-     * @return the offset of the cell's row from the centre row
+     * @return the offset of the cell's row from the center row
      * @throws IndexOutOfBoundsException if the ring or the index is outside its range
      */
     static int getRingRowOffset(int distance, int index) {

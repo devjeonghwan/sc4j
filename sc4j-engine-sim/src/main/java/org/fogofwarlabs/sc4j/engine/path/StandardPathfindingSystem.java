@@ -19,7 +19,9 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
@@ -58,8 +60,8 @@ import java.util.List;
  * and keeps the rest of its path; if the waypoint is blocked or in another component, it searches the whole path again.
  * <p>
  * A path update depends only on the terrain, the structures, the unit's position and size, the destination and the searches before it in the
- * same tick; nothing draws a random value or allocates after attach. The paths are unit columns, part of the unit pool's hash and snapshot; the
- * clearance is derived and read again after a snapshot is read.
+ * same tick; nothing draws a random value, and nothing allocates after attach except when the unit pool's capacity changes. The paths are unit
+ * columns, part of the unit pool's hash and snapshot; the clearance is derived and read again after a snapshot is read.
  */
 public final class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor, TerrainChangeListener {
     /**
@@ -486,8 +488,8 @@ public final class StandardPathfindingSystem implements PathfindingSystem, Snaps
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
-     * only state that no other part's {@link #writeSnapshot}, {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor#contributeStateHash} or
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or
      * getter reads, and writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for
      * another capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that
      * answers {@code false} is written alone, after every part before it and before every part after it, as a single writer writes it.

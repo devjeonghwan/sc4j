@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
@@ -14,8 +16,8 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Read-only view of a running game for the client: game time, players and relations, map, units, dying units, projectiles, visibility, resources,
- * capacities and placement rules. The client changes the game only through commands ({@link org.fogofwarlabs.sc4j.engine.command.CommandSink}).
+ * Reads a running game for the client: game time, players and relations, map, units, dying units, projectiles, visibility, resources,
+ * capacities and placement rules. The client changes the game only through commands ({@link CommandSink}).
  * <p>
  * Units and players are the game's own {@link Unit} and {@link Player} objects; their state is read through {@link #getUnitView} and
  * {@link #getPlayerView}. Positions and sizes are in world units.
@@ -91,7 +93,7 @@ public interface GameView {
     @NotNull List<@NotNull Unit> getUnits();
 
     /**
-     * Returns the dying units ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#DYING}) in the order they died. They keep their owner,
+     * Returns the dying units ({@link UnitLifecycleState#DYING}) in the order they died. They keep their owner,
      * type, position and visual until their slot is freed, are not among {@link #getUnits()} and are never found by {@link #findUnits} or
      * {@link #findUnitAt}. A view may refill the same list at the next call.
      *

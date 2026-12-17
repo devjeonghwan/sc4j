@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
@@ -27,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Trains and sends the army of a computer player by simple rules. Implements {@link ArmyStrategy}. In every decision:
+ * Trains and sends the army of a computer player by simple rules: the engine default {@link ArmyStrategy}. In every decision:
  * <ul>
  *     <li>every completed structure of the player with an empty queue trains the fighting unit type the player has fewest of (content order
  *     among equal counts) that it may train without waiting for capacity;</li>
@@ -39,7 +40,7 @@ import java.io.IOException;
  * The target, nearest first among what the player knows ({@link ComputerContext#isKnown}), is an enemy building, else an enemy unit, else the
  * start location of an enemy that the player does not see ({@link VisibilitySystem#isVisible}), else the nearest unexplored cell of the map
  * ({@link VisibilitySystem#isExplored}), else the nearest enemy unit wherever it is. Distances count from the base, or from the first idle
- * fighting unit without base.
+ * fighting unit in pool order without base; the unexplored cell is the one nearest to that first idle fighting unit.
  * <p>
  * The size of the next wave is part of the state hash and the snapshot.
  */
@@ -120,7 +121,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
      * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
      * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
      * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written
@@ -330,7 +331,7 @@ public final class StandardArmyStrategy implements ArmyStrategy, StateHashContri
     }
 
     /**
-     * Writes the centre of the cell of the map's topology nearest to a unit that the player has not explored, in row order among equal distances.
+     * Writes the center of the cell of the map's topology nearest to a unit that the player has not explored, in row order among equal distances.
      *
      * @return {@code true} if one was found, {@code false} if the player explored the whole map or the game has no map
      */

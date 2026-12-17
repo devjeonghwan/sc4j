@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * Holds the readers of the condition and action types of the engine map format by type name ({@link JsonConditionReader},
- * {@link JsonActionReader}). A game adds or replaces types on a builder of the standard types and passes the result to its
+ * {@link JsonActionReader}). A mod adds or replaces types on a builder of the engine default types and passes the result to its
  * {@link JsonMapLoader}.
  * {@snippet :
  * JsonTriggerTypes types = JsonTriggerTypes.createStandardBuilder()
@@ -26,7 +26,7 @@ import java.util.Map;
  * MapModel map = new JsonMapLoader(schema, types).load(file);
  *}
  * <p>
- * The standard types and their fields (see {@link JsonTriggerFields} for the forms; {@code player} defaults to the current player):
+ * The engine default types and their fields (see {@link JsonTriggerFields} for the forms; {@code player} defaults to the current player):
  * <ul>
  *     <li>Conditions: {@code always}, {@code never}; {@code elapsed-ticks} ({@code comparison}, {@code amount}); {@code unit-count} (the unit
  *     filter {@code player}, {@code unitType}, {@code unitTag}, {@code location}; {@code comparison}, {@code amount}); {@code opponents-defeated}
@@ -36,13 +36,13 @@ import java.util.Map;
  *     {@code set-timer} ({@code timer}, {@code amount}); {@code wait} ({@code amount}); {@code repeat-trigger}; {@code create-units} ({@code player},
  *     {@code unitType}, {@code location}, {@code amount}, default {@code 1}); {@code remove-units} (the unit filter; {@code amount}, default all);
  *     {@code give-units} (the unit filter, {@code targetPlayer}; {@code amount}, default all); {@code move-location} (the unit filter,
- *     {@code destination}: the location it centres on the filter's first unit); {@code set-relation} ({@code player}, {@code otherPlayer},
+ *     {@code destination}: the location it centers on the filter's first unit); {@code set-relation} ({@code player}, {@code otherPlayer},
  *     {@code relation}: {@code "ally"}, {@code "neutral"} or {@code "enemy"}).</li>
  * </ul>
  */
 public final class JsonTriggerTypes {
     /**
-     * The standard condition and action types.
+     * The engine default condition and action types.
      */
     public static final @NotNull JsonTriggerTypes STANDARD = createStandardBuilder().build();
 
@@ -98,7 +98,7 @@ public final class JsonTriggerTypes {
     }
 
     /**
-     * Creates a builder with the standard condition and action types registered.
+     * Creates a builder with the engine default condition and action types registered.
      *
      * @return the created {@link Builder} instance
      */

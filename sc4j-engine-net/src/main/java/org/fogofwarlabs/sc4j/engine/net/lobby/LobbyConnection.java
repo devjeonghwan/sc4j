@@ -90,7 +90,7 @@ final class LobbyConnection<A> {
     }
 
     /**
-     * Reads every complete message the connection holds now.
+     * Reads every complete message the connection holds.
      *
      * @return the messages in their order
      * @throws IOException if a message is longer than {@link #MAXIMUM_MESSAGE_LENGTH}

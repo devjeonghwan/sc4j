@@ -490,7 +490,7 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their user lists and when
+     * Sets the text the session's presence shows while it is away ({@link PlayerStatus#AWAY}); the others see it in their member lists and when
      * they whisper to this player.
      *
      * @param text the away text, cut to {@value #MAXIMUM_AWAY_TEXT_LENGTH} UTF-8 bytes; empty for none
@@ -528,8 +528,8 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Ignores a player: its lines and whispers are no longer handed out, and mods hide its rooms. The ignore list belongs to the account: every
-     * session of the account shares it and follows the others' changes within seconds (a guest's lives in memory for the run). Nothing of it
+     * Ignores a player: its lines and whispers are not handed out, and mods hide its rooms. The ignore list belongs to the account: every
+     * session of the account shares it and follows the others' changes within seconds (a guest account's lives in memory for the run). Nothing of it
      * goes on the network.
      *
      * @param player the player
@@ -561,7 +561,8 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Adds a friend: the session follows the player's presence in its player topic. The install keeps its friends.
+     * Adds a friend: the session follows the player's presence in its player topic. The friend list belongs to the account: every session of
+     * the account shares it (a guest account's lives in memory for the run).
      *
      * @param player the player
      * @throws IllegalArgumentException if the player is this session's own
@@ -841,11 +842,11 @@ final class ClientCommunity implements CommunitySession {
     }
 
     /**
-     * Takes a reply to a whisper sent straight to a target's home peer.
+     * Takes a reply to a whisper sent straight to a target's home node.
      *
      * @param reply  the reply, inside the replay window
      * @param source the observed source address
-     * @return {@code true} if the reply answers a whisper's request from that home peer with that peer's key, {@code false} otherwise
+     * @return {@code true} if the reply answers a whisper's request from that home node with that node's key, {@code false} otherwise
      */
     boolean handleWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
         return this.whispers.handleWhisperReply(reply, source);

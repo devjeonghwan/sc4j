@@ -10,12 +10,14 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Moves a unit back and forth between where its patrol started and the target point of the current order, fighting the enemies it meets like
- * an attack-move ({@link AttackMoveBehavior}): the engine default behavior of a patrol order. The standard order system
- * ({@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem}) declares its unit columns.
+ * an attack-move ({@link AttackMoveBehavior}): the engine default behavior of a patrol order.
+ * {@link StandardOrderSystem} declares its unit columns.
  * {@snippet :
  * behaviors.register(patrol, new PatrolBehavior(game, game.getSystem(CombatSystem.KEY), 16));
  *}
@@ -66,8 +68,8 @@ public final class PatrolBehavior implements OrderBehavior<OrderContext> {
     /**
      * Starts the order of a unit when it becomes the unit's current order.
      * <p>
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after
-     * {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#issue} or {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#finishOrder} made the
+     * {@link StandardOrderSystem} calls it right after
+     * {@link OrderSystem#issue} or {@link OrderSystem#finishOrder} made the
      * order current, with the order's target on the unit.
      * <p>
      * The unit's position becomes the end it patrols back to; the target point becomes its destination.

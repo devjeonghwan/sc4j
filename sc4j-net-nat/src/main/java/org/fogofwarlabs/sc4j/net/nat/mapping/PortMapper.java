@@ -18,8 +18,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Maps a local UDP port on the routers of the local networks, on a dedicated thread of its work scope, so that strangers reach the socket on
- * that port.
+ * Maps a local UDP port on the routers of the local networks, on a dedicated thread of its work scope, so that machines outside the local
+ * networks reach the socket on that port.
  * <p>
  * The mapper looks for routers with PCP, NAT-PMP and UPnP at once, each search a task of the scope's blocking lane. PCP and NAT-PMP requests go to
  * the configured gateways, by default the first address of each local IPv4 subnet asked from the local address of that subnet, and a UPnP search goes

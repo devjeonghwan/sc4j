@@ -1,18 +1,19 @@
 package org.fogofwarlabs.sc4j.engine.entity.pool;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.PoolLayout;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Decides how a pool grows while its game runs. A pool layout creates the growth of each game
- * ({@link org.fogofwarlabs.sc4j.engine.game.PoolLayout#createGrowth}). A pool grows when an allocation finds no free slot
+ * ({@link PoolLayout#createGrowth}). A pool grows when an allocation finds no free slot
  * ({@link EntityAllocator#allocate()}) or when its owner asks for one growth ({@link EntityAllocator#grow()}) or a capacity
  * ({@link EntityAllocator#grow(int)}). The added slots get new entities from the pool's factory and the column defaults, and the slot policy
  * links them into the free list ({@link SlotPolicy#append}). The capacity is part of the pool's state hash and snapshot.
  * <p>
  * The pool's columns and entities grow with it; other arrays sized by the capacity follow through a {@link PoolCapacityListener}.
  * <p>
- * Determinism contract: the grown capacity depends only on the current capacity and on game state that the game hashes and snapshots.
+ * Determinism contract: the grown capacity depends only on the current capacity and on simulation state that the game hashes and snapshots.
  */
 @FunctionalInterface
 public interface PoolGrowth {

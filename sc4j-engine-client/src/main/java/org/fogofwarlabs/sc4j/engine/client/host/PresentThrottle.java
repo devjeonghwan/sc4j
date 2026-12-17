@@ -20,7 +20,7 @@ public final class PresentThrottle {
     /**
      * Creates an inactive {@link PresentThrottle} instance.
      *
-     * @param drawIntervalMilliseconds the shortest time between two presented passes while the throttle is active
+     * @param drawIntervalMilliseconds the shortest time between two presented passes while the throttle is active, in milliseconds
      * @throws IllegalArgumentException if the interval is not positive
      */
     public PresentThrottle(int drawIntervalMilliseconds) {
@@ -37,7 +37,7 @@ public final class PresentThrottle {
     }
 
     /**
-     * @return the shortest time between two presented passes while the throttle is active
+     * @return the shortest time between two presented passes while the throttle is active, in milliseconds
      */
     public int getDrawIntervalMilliseconds() {
         return this.drawIntervalMilliseconds;

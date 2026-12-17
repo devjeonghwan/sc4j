@@ -27,7 +27,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that the {@link StandardMovementSystem} moves, stops, turns and paths units and that the standard collision system finds free positions.
+ * Tests that the {@link StandardMovementSystem} moves, stops, turns and paths units and that the engine default collision system finds free
+ * positions.
  */
 final class StandardMovementSystemTest {
     private static final int UNIT_LIMIT = 4;

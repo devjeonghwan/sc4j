@@ -14,13 +14,13 @@ import org.jetbrains.annotations.Nullable;
  * Units are the entities of the unit pool ({@link Unit#KIND}). Positions are world units. The motion of the units is the {@link MotionState}
  * the implementation declares as unit columns.
  * <p>
- * Determinism contract: the motion step runs once per unit and running tick, in pool order, and draws random values only from the game
- * generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement state and
- * allocate nothing; only {@link #recalculateSpeed} may run an animation program, within the run budget of the animation system, and draw what
- * that program draws.
+ * Determinism contract: the motion step runs once per unit and running tick, in pool order, and draws random values only from the game's
+ * random generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement
+ * state and allocate nothing; only {@link #recalculateSpeed} may run an animation program, within the run budget of the animation system,
+ * and draw what that program draws.
  * <p>
- * The standard implementation is also a {@link TickPhase} listed by the system's key; an implementation may instead run the step from another
- * system's phase.
+ * The engine default implementation ({@link StandardMovementSystem}) is also a {@link TickPhase} listed by the system's key; an implementation
+ * may instead run the step from another system's phase.
  */
 public interface MovementSystem extends GameSystem {
     /**

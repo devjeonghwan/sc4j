@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
@@ -14,7 +15,7 @@ import java.util.List;
 /**
  * Colours the terrain of a game, one colour per tile, for the engine default world view and minimap. Walkable ground has the colour of its
  * elevation level (levels above the last colour use the last); an unwalkable tile has the obstacle colour. A tile takes the walk cell at its
- * centre ({@link #getColorLayers}). Colours are packed {@code 0xAARRGGBB}, except the draw colours of {@link #getDrawColor}.
+ * center ({@link #getColor}). Colours are packed {@code 0xAARRGGBB}, except the draw colours of {@link #getDrawColor}.
  */
 public final class TerrainColors {
     private static final int @NotNull [] DEFAULT_GROUND_COLORS = {0xFF4A6B2F, 0xFF6B7D3A, 0xFF8C8A4F};
@@ -24,7 +25,7 @@ public final class TerrainColors {
     private static final float PIXEL_CENTER = 0.5f;
 
     /**
-     * Finds the tile under the centre of each pixel of an image of a map's projected bounds, as {@link #createImage} draws it: the tile's
+     * Finds the tile under the center of each pixel of an image of a map's projected bounds, as {@link #createImage} draws it: the tile's
      * index {@code row * columns + column}, or {@code -1} where the pixel shows no part of the map.
      *
      * @param terrain    the terrain
@@ -132,7 +133,7 @@ public final class TerrainColors {
     }
 
     /**
-     * Returns the colour of one tile as a draw colour of the {@link org.fogofwarlabs.sc4j.engine.client.render.Canvas}.
+     * Returns the colour of one tile as a draw colour of the {@link Canvas}.
      *
      * @param terrain the terrain
      * @param tileX   the horizontal tile
@@ -177,7 +178,7 @@ public final class TerrainColors {
 
     /**
      * Creates the image of a map's terrain as a projection shows it: {@link #getImageWidth} by {@link #getImageHeight} pixels over the map's
-     * projected bounds, row-major, top row first. Each pixel has the colour of the tile under its centre; a pixel whose centre shows no part
+     * projected bounds, row-major, top row first. Each pixel has the colour of the tile under its center; a pixel whose center shows no part
      * of the map is transparent. From above, the image has one pixel per tile.
      *
      * @param terrain    the terrain

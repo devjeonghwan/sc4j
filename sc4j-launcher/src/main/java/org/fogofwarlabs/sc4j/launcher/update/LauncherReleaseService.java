@@ -12,10 +12,12 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Answers the runtimes' requests of the release service {@value ReleaseCodecUtils#SERVICE_NAME} on the launcher link from the launcher's own
- * look for the latest release of its update repository: the latest version the last look read, no bytes after a look that could not read
- * it, and a failure before the first look. A request while a look runs is answered when the look ends. The launcher reports the start
- * ({@link #startLook}) and the end ({@link #finishLook}) of each look; the methods may be called from any thread.
+ * Answers the runtimes' requests of the release service {@value ReleaseCodecUtils#SERVICE_NAME} on the launcher link with the result of the
+ * launcher's own look for the latest release of its update repository.
+ * <p>
+ * The answer is the latest version the last look read, or no bytes if that look could not read it. A request before the first look fails.
+ * A request while a look runs is answered when the look ends. The launcher calls {@link #startLook} and {@link #finishLook} around each
+ * look; the methods may be called from any thread.
  */
 public final class LauncherReleaseService implements LinkRequestHandler {
     private final @NotNull List<@NotNull CompletableFuture<byte @NotNull []>> waiting;

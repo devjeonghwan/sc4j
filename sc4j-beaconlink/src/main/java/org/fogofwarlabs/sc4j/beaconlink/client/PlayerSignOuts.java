@@ -25,7 +25,8 @@ final class PlayerSignOuts {
 
     /**
      * Holds the newest sign-out of a player the session took and the connections of the player it ended: every connection but the kept one
-     * whose presence is not newer than the sign-out (its sequence, a second, at most the second of the sign-out's timestamp).
+     * whose presence is not newer than the sign-out (its sequence, which counts epoch seconds, is at most the second of the sign-out's
+     * timestamp).
      */
     private static final class PlayerSignOut {
         private final @NotNull SignOutRecord record;

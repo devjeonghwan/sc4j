@@ -7,11 +7,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public interface GammaControl {
     /**
-     * The number of values of each color channel of a gamma ramp.
+     * The number of values of each colour channel of a gamma ramp.
      */
     int RAMP_SIZE = 256;
     /**
-     * The number of color channels of a gamma ramp: red, green and blue.
+     * The number of colour channels of a gamma ramp: red, green and blue.
      */
     int RAMP_CHANNEL_COUNT = 3;
 

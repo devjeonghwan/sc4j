@@ -298,7 +298,7 @@ final class InspectorSession {
     }
 
     /**
-     * Answers with an error the tasks that waited longer than the timeout for a frame or a pause.
+     * Answers with an error the tasks that waited longer than the timeout for the host or a pause.
      */
     private void expireTasks() {
         long now = System.nanoTime();

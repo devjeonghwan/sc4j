@@ -15,10 +15,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Researches for a computer player by simple rules. Implements {@link ResearchStrategy}. In every decision it starts at most one research, at
- * the first completed structure ({@link UnitTag#STRUCTURE}) of the player in pool order that may start one: the first tech in content order it
- * may research ({@link PlayerActions#checkResearch}), else the next level of the first upgrade it may research
- * ({@link PlayerActions#checkUpgrade}).
+ * Researches for a computer player by simple rules. In every decision it starts at most one research, at the first completed structure
+ * ({@link UnitTag#STRUCTURE}) of the player in pool order that may start one: the first tech in content order it may research
+ * ({@link PlayerActions#checkResearch}), else the next level of the first upgrade it may research ({@link PlayerActions#checkUpgrade}).
  */
 public final class StandardResearchStrategy implements ResearchStrategy {
     private final @NotNull List<@NotNull TechType> techs;

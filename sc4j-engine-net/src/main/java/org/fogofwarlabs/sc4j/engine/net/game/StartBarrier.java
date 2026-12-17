@@ -12,8 +12,8 @@ import java.util.*;
 /**
  * Holds the named stages the participants of a game pass together before its first tick, such as a ready step: every participant reports a
  * stage itself ({@link #report}), the report goes to every other participant over {@link PeerMessages} on the channel {@value #CHANNEL}, and a
- * stage is passed on a machine once every participant that did not depart reported it ({@link #isPassed}). A departed participant no longer
- * holds a stage.
+ * stage is passed on a machine once every participant that did not depart reported it ({@link #isPassed}). A departed participant holds back
+ * no stage.
  * <p>
  * The barrier never drops a participant itself: it tells whom a stage awaits ({@link #getAwaitedPeers}) and how long this machine waits
  * ({@link #getWaitingMillis}); a game that stops waiting removes the overdue participants ({@link PeerMessages#removePeer}).

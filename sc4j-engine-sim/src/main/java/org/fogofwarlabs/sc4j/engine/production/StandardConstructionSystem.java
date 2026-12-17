@@ -61,7 +61,7 @@ import java.util.function.Function;
  * unit that returns to construction ({@link UnitLifecycle#restartConstruction}) stands under construction for its type's build time with the
  * hit points it has and is completed again.
  * <p>
- * Determinism contract: the phase visits the units under construction in unit slot order; the system draws no random value and allocates nothing
+ * Determinism contract: the phase visits the units under construction in pool order; the system draws no random value and allocates nothing
  * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
 public final class StandardConstructionSystem implements ConstructionSystem, ConstructionSteps, UnitLifecycleListener, TickPhase {
@@ -413,7 +413,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system
-     * @throws IllegalStateException    if the game has no combat system, movement system or spatial index
+     * @throws IllegalStateException    if the game lacks a system this system or its placement rules use
      */
     @Override
     public void attach(@NotNull Game game) {
@@ -578,7 +578,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
      * Places a building under construction for a worker's owner at a site after checking it
      * ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int, int)}) and spending its cost.
      * <p>
-     * The building stands under construction with the start share of its hit points. If the unit pool has no free slot, the cost is refunded.
+     * The building stands under construction with the start share of its hit points. If the unit pool has no free pool slot, the cost is refunded.
      *
      * @param worker the worker, the actor of the check
      * @param type   the building type
@@ -693,7 +693,7 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Advances the construction of every unit under construction, in unit slot order.
+     * Advances the construction of every unit under construction, in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached

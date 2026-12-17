@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.net.transfer.TransferSink;
 import java.io.IOException;
 
 /**
- * Receives a map a joiner misses ({@link LobbyMaps#createReceiver}): the sink the map's download writes into, up to
+ * Receives a map a guest misses ({@link LobbyMaps#createReceiver}): the sink the map's download writes into, up to
  * {@link #getMaximumLength()} bytes, and the keeper of the complete map. The download resumes after the bytes the receiver holds when it starts.
  * <p>
  * The lobby closes the receiver once the download ended, whether the map was kept or not. Before that it empties the receiver

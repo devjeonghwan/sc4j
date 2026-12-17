@@ -85,7 +85,7 @@ public final class VisibleCellRange {
     /**
      * Writes the screen outline of a cell as x and y pairs: its four corners in the grid's clockwise order ({@link GridTopology#getCornerX}), or for
      * a cell of another corner count, the top-left, top-right, bottom-right and bottom-left corners of the box of the cell's size around its
-     * centre.
+     * center.
      *
      * @param viewport the frame's viewport
      * @param grid     the grid of the cell

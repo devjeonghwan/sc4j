@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
@@ -18,15 +19,15 @@ import java.io.IOException;
 
 /**
  * Starts the next level of an upgrade at a player's producing unit. A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * ResearchUpgradeCommandType upgrade = new ResearchUpgradeCommandType(7);
  * sink.submit(player, upgrade, upgrade.create(game, producer, armor));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the
- * upgrade index (two bytes). Executing a command does nothing for a freed or reused producer slot or an upgrade index outside the content.
- * Otherwise it starts the upgrade through {@link PlayerActions#upgrade}, which refuses a unit the issuing player does not own and what
+ * upgrade index (two bytes). Executing a command does nothing for a producer whose pool slot is freed or reused or for an upgrade index outside
+ * the content. Otherwise it starts the upgrade through {@link PlayerActions#upgrade}, which refuses a unit the issuing player does not own and what
  * {@link ResearchSystem#startUpgrade(ActionRequest, Unit, UpgradeType)} does not allow.
  * <p>
  * Determinism contract: executing a command changes only the producer's research and the owner's resources, through the game's player actions.

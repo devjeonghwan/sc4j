@@ -179,7 +179,7 @@ public final class OpenAlAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates a stopped voice without a buffer, at gain {@code 1} and centred.
+     * Creates a stopped voice without a buffer, at gain {@code 1} and centered.
      *
      * @return the created voice, which the caller releases
      * @throws IllegalStateException if the device is closed or cannot create a voice
@@ -192,7 +192,7 @@ public final class OpenAlAudioDevice implements AudioDevice {
     }
 
     /**
-     * Creates a stopped stream voice without clips, at gain {@code 1} and centred.
+     * Creates a stopped stream voice without clips, at gain {@code 1} and centered.
      *
      * @return the created voice, which the caller releases
      * @throws IllegalStateException if the device is closed or cannot create a voice

@@ -66,8 +66,7 @@ public final class NllbTranslationModel implements TranslationModel {
     }
 
     /**
-     * @return the largest number of tokens one input may have, as {@link #countTokens} counts them: no limit, since the model splits its
-     *         inputs into sentences
+     * @return the largest number of tokens one input may have, as {@link #countTokens} counts them: no limit, since the model splits its inputs into sentences
      */
     @Override
     public int getMaximumInputTokens() {

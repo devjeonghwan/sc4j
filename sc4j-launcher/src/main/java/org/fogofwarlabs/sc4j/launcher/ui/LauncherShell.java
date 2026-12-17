@@ -50,7 +50,7 @@ public final class LauncherShell {
          */
         CHAT("nav.chat"),
         /**
-         * The launcher's own settings: UI language and Beacon.Link nodes.
+         * The launcher's own settings: UI language, chat sound, update, chat translation, the Beacon.Link node and the node list.
          */
         SETTINGS("nav.settings");
 

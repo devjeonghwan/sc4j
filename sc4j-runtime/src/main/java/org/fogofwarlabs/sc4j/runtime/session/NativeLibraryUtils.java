@@ -14,8 +14,8 @@ import java.util.Properties;
 
 /**
  * Sets up where the native backends of the engine load their libraries from before the first of them loads: LWJGL (window, OpenGL, OpenAL),
- * JavaCPP (the FFmpeg video decoder and CTranslate2), llama.cpp and wasmtime (the script host). The runtime's distribution holds the
- * libraries in {@code lib/natives} with their list ({@value #LIBRARY_LIST}); the backends' caches go to {@code .cache} of the distribution.
+ * JavaCPP (the FFmpeg video decoder and CTranslate2), llama.cpp and wasmtime (the script host). The runtime folder of the install holds the
+ * libraries in {@code lib/natives} with their list ({@value #LIBRARY_LIST}); the backends' caches go to {@code .cache} of the runtime folder.
  * A property that is already set, for example by the start script, keeps its value.
  */
 final class NativeLibraryUtils {
@@ -47,7 +47,7 @@ final class NativeLibraryUtils {
      * of the folder first and copy none of them. Nothing is set when the native library folder does not exist.
      *
      * @param properties       the system properties to set, normally {@link System#getProperties()}
-     * @param runtimeDirectory the runtime's distribution folder, which holds {@code lib/natives} and {@code .cache}
+     * @param runtimeDirectory the runtime folder of the install, which holds {@code lib/natives} and {@code .cache}
      * @return the native library folder, or {@code null} if it does not exist
      * @throws IOException if the folder's library list cannot be read or names a library that is not in the folder
      */

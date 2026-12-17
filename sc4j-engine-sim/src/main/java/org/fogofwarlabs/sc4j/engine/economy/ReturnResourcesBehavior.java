@@ -5,9 +5,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
-import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
-import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
-import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.*;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -17,8 +15,8 @@ import org.jetbrains.annotations.NotNull;
  * When the order starts, the nearest drop-off ({@link HarvestSystem#findDropOff}) becomes the order's target unit. Each update:
  * <ul>
  *     <li>a worker that carries nothing goes back to gathering;</li>
- *     <li>a worker whose drop-off is gone takes the nearest one, or ends the order;</li>
- *     <li>a worker out of reach walks to the drop-off;</li>
+ *     <li>a worker whose drop-off is gone or has another owner takes the nearest one, or ends the order;</li>
+ *     <li>a worker out of reach walks to the drop-off, and ends the order if it stopped out of reach;</li>
  *     <li>a worker in reach delivers ({@link HarvestTrips#deliver}) and goes back to gathering.</li>
  * </ul>
  * Going back to gathering gives the gather order on the worker's container ({@link HarvestSystem#getGatherTarget}), or without a target if
@@ -47,8 +45,8 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
     /**
      * Starts the order of a unit when it becomes the unit's current order.
      * <p>
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after
-     * {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#issue} or {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#finishOrder} made
+     * {@link StandardOrderSystem} calls it right after
+     * {@link OrderSystem#issue} or {@link OrderSystem#finishOrder} made
      * the order current, with the order's target on the unit.
      * <p>
      * The nearest drop-off of the worker's owner becomes the order's target unit.

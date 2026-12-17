@@ -4,10 +4,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Checks a received turn against the local simulation: the sync value the turn carries, such as a state hash, is compared with the local
- * value of the same point.
+ * Checks a received turn against this machine's simulation: the sync value the turn carries, such as a state hash, is compared with this
+ * machine's value of the same point.
  * <p>
- * Determinism contract: a check only reads the turn and the local sync values; it changes no simulation state.
+ * Determinism contract: a check only reads the turn and this machine's sync values; it changes no simulation state.
  */
 @FunctionalInterface
 public interface SyncCheck {

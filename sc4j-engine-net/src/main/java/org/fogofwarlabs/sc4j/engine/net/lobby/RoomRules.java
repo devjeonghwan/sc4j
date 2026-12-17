@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Decides at the host of a room what its members may change and how the game starts: whether a {@link RoomChange} is allowed, the change the
  * host applies for it, whether the room is ready to start, the game setup built from the room at the start, and the map name and the mod's
- * data of the room's published description. The engine's default is {@link StandardRoomRules}; a mod extends it with its own limits and the
+ * data of the room's published description. The engine default is {@link StandardRoomRules}; a mod extends it with its own limits and the
  * parts of its setup the room does not hold. Only the host runs the rules; a guest sees their outcome in the room the host announces.
  */
 public interface RoomRules {
@@ -67,7 +67,7 @@ public interface RoomRules {
     }
 
     /**
-     * Creates the mod's data of the room's published description, for example its game type, which a room list shows before a joiner is in the
+     * Creates the mod's data of the room's published description, for example its game type, which a room list shows before a guest joins the
      * room.
      *
      * @param room the room

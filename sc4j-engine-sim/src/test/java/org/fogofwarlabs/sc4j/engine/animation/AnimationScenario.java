@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * Builds an engine-only game whose units play one program as the {@link AnimationKind#IDLE} animation of one set, with two visuals naming the
- * set and the standard animation system as the only tick phase.
+ * set and the engine default animation system as the only tick phase.
  */
 public final class AnimationScenario {
     /**

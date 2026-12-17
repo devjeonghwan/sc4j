@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Objects;
 
 /**
- * Jumps a {@link CameraControl} to stored positions: camera slots, the alert position of the last alert, and centred positions with the
+ * Jumps a {@link CameraControl} to stored positions: camera slots, the alert position of the last alert, and centered positions with the
  * top-left corner aligned down to the snap. Slot and alert jumps keep their stored positions exactly; the camera keeps itself inside the map.
  * <p>
  * Positions are whole pixels of the camera's top-left corner. An {@link AlertPosition} keeps the alert position, by default inside this
@@ -90,7 +90,7 @@ public final class ViewJumps {
      *
      * @param camera    the camera
      * @param slotCount the number of camera slots
-     * @param snap      the alignment of a centred position in pixels, a power of two
+     * @param snap      the alignment of a centered position in pixels, a power of two
      * @throws IllegalArgumentException if the slot count is negative or the snap is not a positive power of two
      */
     public ViewJumps(@NotNull CameraControl camera, int slotCount, int snap) {
@@ -103,7 +103,7 @@ public final class ViewJumps {
      * @param camera    the camera
      * @param alert     the keeper of the alert position
      * @param slotCount the number of camera slots
-     * @param snap      the alignment of a centred position in pixels, a power of two
+     * @param snap      the alignment of a centered position in pixels, a power of two
      * @throws IllegalArgumentException if the slot count is negative or the snap is not a positive power of two
      */
     public ViewJumps(@NotNull CameraControl camera, @NotNull AlertPosition alert, int slotCount, int snap) {
@@ -132,7 +132,7 @@ public final class ViewJumps {
 
 
     /**
-     * Centres the camera on a position, the top-left corner aligned down to the snap.
+     * Centers the camera on a position, the top-left corner aligned down to the snap.
      *
      * @param x the x in pixels
      * @param y the y in pixels
@@ -145,7 +145,7 @@ public final class ViewJumps {
     }
 
     /**
-     * Stores the alert position of a place: the camera's top-left position that centres it, not below {@code 0}.
+     * Stores the alert position of a place: the camera's top-left position that centers it, not below {@code 0}.
      *
      * @param x the x of the place in pixels
      * @param y the y of the place in pixels

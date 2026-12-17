@@ -15,18 +15,18 @@ import java.util.concurrent.TimeUnit;
  * Chooses the local input delay and mode from the measured round trip time and costs; the engine default {@link DelayPolicy}.
  * <p>
  * It starts in rollback mode with a delay of {@value #ROLLBACK_DELAY} tick if the rules allow it, otherwise in delay mode with a delay of
- * {@value #INITIAL_DELAY} ticks. Every {@value #EVALUATION_MILLIS} ms of game time (at least every tick), at a change of the tick duration and
- * at the end of the opening, it converts half the worst round trip time into one-way ticks and chooses:
+ * {@value #INITIAL_DELAY} ticks. Every {@value #EVALUATION_MILLIS} ms of game time (at least one tick apart), at a change of the tick duration
+ * and at the end of the opening, it converts half the worst round trip time into one-way ticks and chooses:
  * <ul>
- *     <li>rollback mode, if the rules allow it and the policy is not over the budget: the one-way ticks beyond the rollback target become
- *     delay, at least {@value #ROLLBACK_DELAY} tick, and the rest is predicted;</li>
+ *     <li>rollback mode, if the rules allow it, the predicted ticks stay within the rules' rollback depth and the policy is not over the budget:
+ *     the one-way ticks beyond the rollback target become delay, at least {@value #ROLLBACK_DELAY} tick, and the rest is predicted;</li>
  *     <li>delay mode otherwise, with a delay of the one-way ticks plus {@value #DELAY_MARGIN}.</li>
  * </ul>
  * The rollback target ({@link #setRollbackTarget}) applies after the opening, the opening target ({@link #setOpening}) during it; both are
  * capped by the rules' rollback depth. The delay never exceeds the rules' maximum. Before the first round trip measurement the current choice
  * is kept.
  * <p>
- * At every choice with rollback allowed, the policy compares two costs of rollback mode with shares of a tick's time, both from the session's
+ * At every choice that may take rollback mode, the policy compares two costs of rollback mode with shares of a tick's time, both from the session's
  * cost model ({@link DelayContext#getCostModel()}):
  * <ul>
  *     <li>the rollback work per tick: the snapshot captures per tick times the capture time plus the work of one rollback
@@ -425,8 +425,8 @@ public final class AdaptiveDelayPolicy implements DelayPolicy {
      * Chooses the delay and the mode for the local inputs from the context's tick on.
      * <p>
      * Chooses every {@value #EVALUATION_MILLIS} ms of game time, at a change of the tick duration and at the end of the opening, otherwise keeps
-     * the current choice. A choice with rollback allowed evaluates the rollback work and frame against the budget, the recovery share and the
-     * frame limit.
+     * the current choice. A choice that may take rollback mode evaluates the rollback work and frame against the budget, the recovery share and
+     * the frame limit.
      *
      * @param context what the session measured, with the current choice
      * @return the choice, the current one to keep it

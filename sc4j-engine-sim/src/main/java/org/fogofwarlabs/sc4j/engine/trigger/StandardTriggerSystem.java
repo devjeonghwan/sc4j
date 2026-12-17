@@ -13,8 +13,10 @@ import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,8 +45,8 @@ import java.util.List;
  * <p>
  * Determinism contract: the phase walks the running triggers in the order above, draws no random value itself and allocates nothing. The
  * timers, the regions and the running triggers in run order are mixed into the state hash when they are a {@link StateHashContributor} and
- * snapshotted when they are a {@link SnapshotContributor}; otherwise the game's state covers them. One that cannot snapshot or that hashes
- * state without a snapshot makes the system unable to snapshot.
+ * snapshotted when they are a {@link SnapshotContributor}; otherwise the game's simulation state covers them. One that cannot snapshot or
+ * that hashes state without a snapshot makes the system unable to snapshot.
  */
 public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
@@ -73,8 +75,9 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         private @NotNull RunningTriggerFactory runningTriggerFactory;
 
         /**
-         * Creates a {@link Builder} instance without triggers that runs every tick with {@value #DEFAULT_TIMER_COUNT} standard timers, standard
-         * regions that move none, waits in ticks ({@link TriggerWaitUnit#TICKS}) and {@link StandardRunningTrigger}s.
+         * Creates a {@link Builder} instance without triggers that runs every tick with {@value #DEFAULT_TIMER_COUNT} timers
+         * ({@link StandardTriggerTimers}), regions that move none ({@link StandardTriggerRegions}), waits in ticks ({@link TriggerWaitUnit#TICKS})
+         * and {@link StandardRunningTrigger}s.
          */
         public Builder() {
             this.triggers = new ArrayList<>();
@@ -131,7 +134,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the number of standard timers the conditions and actions read and set ({@link StandardTriggerTimers}).
+         * Sets the number of engine default timers the conditions and actions read and set ({@link StandardTriggerTimers}).
          *
          * @param timerCount the number of timers, at least {@code 0}
          * @return this instance for chaining
@@ -148,7 +151,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the timers of the one game this builder builds a system for, in place of the standard timers. The system hashes and snapshots
+         * Sets the timers of the one game this builder builds a system for, in place of the engine default timers. The system hashes and snapshots
          * them only when they are a {@link StateHashContributor} or a {@link SnapshotContributor}.
          *
          * @param timers the timers of the game
@@ -161,7 +164,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the regions the standard regions of every built system move ({@link StandardTriggerRegions}); the other regions never move.
+         * Sets the regions that the engine default regions of every built system move ({@link StandardTriggerRegions}); the other regions never move.
          *
          * @param movableRegions the regions, in a fixed order, each once
          * @return this instance for chaining
@@ -173,7 +176,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
         }
 
         /**
-         * Sets the regions of the one game this builder builds a system for, in place of the standard regions. The system hashes and snapshots
+         * Sets the regions of the one game this builder builds a system for, in place of the engine default regions. The system hashes and snapshots
          * them only when they are a {@link StateHashContributor} or a {@link SnapshotContributor}.
          *
          * @param regions the regions of the game
@@ -272,7 +275,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
         /**
          * Returns the time by which the trigger system counts every {@link TriggerWait} down in the running update, in the wait unit of the
-         * triggers ({@link org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction}). The value may change from one update to the next.
+         * triggers ({@link WaitAction}). The value may change from one update to the next.
          * <p>
          * Returns the interval converted to the wait unit ({@link Builder#setWaitUnit}) at every call.
          *
@@ -509,7 +512,8 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     }
 
     /**
-     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link Game#hasMachineState()}). A part made of other contributors answers for them too.
      * <p>
      * Checks the timers, the regions and the running triggers that contribute to the state hash.
      *
@@ -557,7 +561,7 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or
      * changes only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and
      * writes the same values on any thread. It never runs while the game runs a tick or while the same part writes its state for another
      * capture. A part made of other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that

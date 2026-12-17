@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -232,7 +233,8 @@ public final class SceneClient implements AutoCloseable {
         }
 
         /**
-         * Handles a composition the platform could not report: the client hands it on as a {@link InputEvent.Type#COMPOSITION_CANCELED} event.
+         * Handles the end of a composition without text, for example when the platform cannot report the composition. The client hands it on
+         * as a {@link InputEvent.Type#COMPOSITION_CANCELED} event.
          */
         @Override
         public void onCompositionCanceled() {
@@ -687,7 +689,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the surface that shows the window's pointer, for a scene's {@link org.fogofwarlabs.sc4j.engine.client.cursor.CursorController}
+     * @return the surface that shows the window's pointer, for a scene's {@link CursorController}
      */
     public @NotNull CursorSurface getCursor() {
         return this.cursor;
@@ -781,8 +783,8 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Sets the display scale the next frames are drawn at; the window client sets it from the window's monitor when it changes, keeping the
-     * user's interface scale.
+     * Sets the display scale the next frames are drawn at; the {@link ClientShell} sets it from the window's content scale when it changes,
+     * keeping the user's interface scale.
      *
      * @param displayScale the display scale
      */

@@ -163,7 +163,7 @@ public final class TypeSetProperty<R extends ContentType> extends TypeProperty<S
      * @param value    the parsed JSON value
      * @param location the location of the value, for diagnostics
      * @param context  resolves the content ids
-     * @return the types in array order
+     * @return the types in array order, each type once
      * @throws IOException if the value is not an array of strings or names a missing type
      */
     @Override

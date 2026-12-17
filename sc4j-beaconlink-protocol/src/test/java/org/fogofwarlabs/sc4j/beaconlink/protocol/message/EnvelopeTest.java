@@ -151,10 +151,10 @@ final class EnvelopeTest {
     }
 
     private @NotNull PresenceRecord createPresence() throws UnknownHostException {
-        NodeEndpoint homePeer = new NodeEndpoint(this.sender.getPublicKey(), new InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT));
+        NodeEndpoint homeNode = new NodeEndpoint(this.sender.getPublicKey(), new InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT));
         PresenceContent content = new PresenceContent("player", "test-mod", "1.0.0", new byte[PresenceContent.IDENTITY_DIGEST_LENGTH],
                                                       PresenceStatus.IN_GAME, "brb", "General", new byte[PresenceContent.WHISPER_KEY_LENGTH],
-                                                      List.of(homePeer), COORDINATE);
+                                                      List.of(homeNode), COORDINATE);
 
         return PresenceRecord.sign(this.sender, new PlayerStamp(this.sender.getPublicKey(), "player", PROOF_NONCE), CHANNEL, CONNECTION, 3L,
                                    this.clock.getEpochMillis() + LIFETIME_MILLIS, content);

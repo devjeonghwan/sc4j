@@ -6,8 +6,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates the facet of one unit for a {@link ViewFacet}. A game view creates each unit slot's facet once, on first request, and keeps it while the
- * slot lives.
+ * Creates the facet of one unit for a {@link ViewFacet}. A game view creates the facet of each pool slot of the unit pool once, on first request,
+ * and keeps it while the slot lives.
  *
  * @param <T> the facet interface
  */

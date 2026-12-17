@@ -75,7 +75,7 @@ public final class LoopbackNat implements Closeable {
     /**
      * Creates a {@link LoopbackNat} instance without endpoints, loss or delay.
      *
-     * @param type   the NAT behaviour
+     * @param type   the NAT behavior
      * @param name   the emulated host name of the NAT's public side
      * @param hosts  the host names of the loopback sockets, shared by the NATs and outside sockets of a test
      * @param clock  the clock of the idle times and delays
@@ -103,7 +103,7 @@ public final class LoopbackNat implements Closeable {
     }
 
     /**
-     * @return the NAT behaviour
+     * @return the NAT behavior
      */
     public @NotNull NatType getType() {
         return this.type;

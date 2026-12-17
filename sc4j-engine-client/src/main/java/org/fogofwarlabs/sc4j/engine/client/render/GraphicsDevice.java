@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates and draws the GPU resources of one window ({@link org.fogofwarlabs.sc4j.engine.client.host.HostWindow#getGraphicsDevice}):
+ * Creates and draws the GPU resources of one window ({@link HostWindow#getGraphicsDevice}):
  * canvases, textures, texture arrays, texture buffers, render targets, shader programs, vertex buffers and GPU timestamps.
  * <p>
  * A device and its resources are used from the thread that owns the window, between the window's creation and its close; a loader thread
@@ -15,21 +16,21 @@ import org.jetbrains.annotations.Nullable;
  * heap buffer is copied through staging memory that the device reuses.
  * <p>
  * One pass or one canvas drawing runs at a time ({@link #beginPass}, {@link Canvas#begin}) and owns the drawing state (target, viewport,
- * scissor, blend mode, color masks, program and textures) from its begin to its end. Writes, new resources, color target changes of the
+ * scissor, blend mode, colour masks, program and textures) from its begin to its end. Writes, new resources, colour target changes of the
  * pass's own target and reads of targets do not end an open pass.
  */
 public interface GraphicsDevice {
     /**
-     * The vertices of a quad that a renderer draws as two triangles.
+     * The number of vertices of a quad drawn as two triangles.
      */
     int QUAD_VERTICES = 6;
 
     /**
-     * The color targets that a render target holds and a pass writes at most.
+     * The largest number of colour targets a render target holds and a pass writes.
      */
     int MAXIMUM_COLOR_TARGETS = 8;
     /**
-     * The texture units that a pass binds at most.
+     * The largest number of texture units a pass binds.
      */
     int MAXIMUM_TEXTURE_UNITS = 16;
 
@@ -90,7 +91,7 @@ public interface GraphicsDevice {
     @NotNull TextureBuffer createTextureBuffer(@NotNull TextureFormat format);
 
     /**
-     * Creates a {@link RenderTarget} instance without color targets.
+     * Creates a {@link RenderTarget} instance without colour targets.
      *
      * @return the created {@link RenderTarget} instance, closed by the caller
      * @throws IllegalStateException if the device fails

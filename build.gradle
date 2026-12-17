@@ -389,9 +389,10 @@ def executableInstallFiles = ['**/bin/*', 'SC4J', 'SC4J.command']
 def installModProjects = [':mods:demo']
 def installModJars = { installModProjects.collect { path -> project(path).tasks.named('jar') } }
 // The mods of the development install only: the mods above and the example mods of the repository, which the user package does not ship.
-def developmentModProjects = installModProjects + [':mods:example']
+def developmentModProjects = installModProjects + [':mods:example', ':mods:example-client']
 def developmentModJars = { developmentModProjects.collect { path -> project(path).tasks.named('jar') } }
-// The list launcher/package-mods.txt of the mod jars above, one file name per line: a launcher update replaces, adds and removes only these.
+// The list launcher/package-mods.txt of the shipped mod jars (installModProjects), one file name per line: a launcher update replaces, adds
+// and removes only these.
 def packageModNames = providers.provider { installModProjects.collect { path -> project(path).tasks.named('jar', Jar).get().archiveFileName.get() } }
 def packageModList = tasks.register('writePackageModList') {
     description = 'Writes the list of the mod jars an install ships, build/package-mods/package-mods.txt.'
@@ -408,7 +409,8 @@ def packageModList = tasks.register('writePackageModList') {
 // caches and the other jars of mods/ (those a mod's installMod copies in) are kept between builds.
 def developmentInstall = layout.buildDirectory.dir('dev-install')
 def devInstall = tasks.register('devInstall', Sync) {
-    description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/demo.jar and mods/example.jar.'
+    description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/demo.jar, mods/example.jar and ' +
+                  'mods/example-client.jar.'
     group = 'distribution'
     into developmentInstall
     preserve {

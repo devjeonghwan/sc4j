@@ -5,9 +5,11 @@ import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,10 +19,13 @@ import java.util.Locale;
 
 /**
  * Tests that the engine default look shows the names, hotkeys and team colours its builder sets, and the defaults of the look contract
- * otherwise.
+ * otherwise, and that its font holds the characters of the texts a mod adds.
  */
 final class StandardLookTest {
     private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x2060C0, 0xC04020);
+
+    private static final int EXTRA_CHARACTER = 0x0100;
+    private static final @NotNull String EXTRA_TEXT = "Watch " + Character.toString(EXTRA_CHARACTER);
 
     private static final @NotNull UnitType WORKER = UnitType.KIND.create(ContentId.of("test", "worker"));
 
@@ -64,6 +69,25 @@ final class StandardLookTest {
             StandardLook.Builder builder = new StandardLook.Builder(canvas, Locale.ENGLISH);
 
             Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setTeamColors(List.of()));
+        }
+    }
+
+    @Test
+    void create_font_face_should_hold_the_characters_of_the_given_texts() {
+        FontFace withTexts = StandardLook.createFontFace(Locale.ENGLISH, List.of(EXTRA_TEXT));
+        FontFace withoutTexts = StandardLook.createFontFace(Locale.ENGLISH);
+
+        Assertions.assertNotNull(withTexts.findGlyph(EXTRA_CHARACTER));
+        Assertions.assertNull(withoutTexts.findGlyph(EXTRA_CHARACTER));
+    }
+
+    @Test
+    void build_should_create_a_font_that_holds_the_characters_of_the_set_texts() {
+        try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+             StandardLook look = new StandardLook.Builder(canvas, Locale.ENGLISH).setTexts(List.of(EXTRA_TEXT)).build()) {
+            BitmapFont font = Assertions.assertInstanceOf(BitmapFont.class, look.getFont());
+
+            Assertions.assertNotNull(font.getFace().findGlyph(EXTRA_CHARACTER));
         }
     }
 }

@@ -563,7 +563,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardClient impleme
   public void close();
   public void closePopup(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   public void openPopup(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
-  public void setMenu(org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene);
+  public void setMenu(org.fogofwarlabs.sc4j.engine.app.ClientScene);
   public void showMenu();
 }
 
@@ -608,6 +608,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implement
   public static final int FONT_SIZE = 14;
   public static final java.lang.String FONT_NAME = "Dialog";
   public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale);
+  public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale, java.util.Collection<java.lang.String>);
   public void close();
 }
 
@@ -616,6 +617,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder {
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setHotkeys(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys>);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setNames(org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTeamColors(java.util.List<java.lang.Integer>);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTexts(java.util.Collection<java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.Locale);
 }
 

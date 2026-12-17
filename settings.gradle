@@ -58,6 +58,8 @@ include 'sc4j-translate-link'
 include ':mods:demo'
 // The example, a mod on the engine's standard systems and its default client: one module in mods/example/ (project :mods:example).
 include ':mods:example'
+// The example of a mod with its own client: one module in mods/example-client/ (project :mods:example-client).
+include ':mods:example-client'
 
 // The API tools of the engine (apiDump, apiCheck; docs/api-policy.md).
 include ':tools:api-check'

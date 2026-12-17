@@ -186,7 +186,19 @@ public final class RoomSlot {
      * @return the created {@link PlayerSlot} instance: {@link ControllerKind#HUMAN} for a member, {@link ControllerKind#COMPUTER} otherwise
      */
     public @NotNull PlayerSlot createPlayerSlot(@Nullable Faction defaultFaction) {
-        return new PlayerSlot(this.index, this.state == SlotState.HUMAN ? ControllerKind.HUMAN : ControllerKind.COMPUTER, this.team, this.colorIndex,
+        return this.createPlayerSlot(defaultFaction, ControllerKind.HUMAN);
+    }
+
+    /**
+     * Creates the player slot of the game setup with the controller kind of a member's slot, for example {@link ControllerKind#COMPUTER} for
+     * computer players every machine runs in a headless game.
+     *
+     * @param defaultFaction the faction of a slot without one, or {@code null}
+     * @param memberKind     the controller kind of a slot a member plays
+     * @return the created {@link PlayerSlot} instance: the member kind for a member, {@link ControllerKind#COMPUTER} otherwise
+     */
+    public @NotNull PlayerSlot createPlayerSlot(@Nullable Faction defaultFaction, @NotNull ControllerKind memberKind) {
+        return new PlayerSlot(this.index, this.state == SlotState.HUMAN ? memberKind : ControllerKind.COMPUTER, this.team, this.colorIndex,
                               this.faction != null ? this.faction : defaultFaction);
     }
 

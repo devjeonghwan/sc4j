@@ -31,4 +31,10 @@ dependencies {
 
     // Test mod jars (org.fogofwarlabs.sc4j.manifest.test.TestJarUtils).
     testImplementation testFixtures(project(':sc4j-mod-manifest'))
+    // The skirmish content and map of the room tests' games (SkirmishScenario, MapTestResources).
+    testImplementation testFixtures(project(':sc4j-engine-sim'))
+    // The room tests' network games over Beacon.Link run with real nodes and clients on 127.0.0.1 behind emulated NATs.
+    testImplementation testFixtures(project(':sc4j-beaconlink'))
+    // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
+    testImplementation testFixtures(project(':sc4j-base'))
 }

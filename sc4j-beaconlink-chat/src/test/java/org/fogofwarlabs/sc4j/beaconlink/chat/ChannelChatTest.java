@@ -24,7 +24,7 @@ final class ChannelChatTest {
     private static final @NotNull Locale KOREAN = Locale.KOREAN;
     private static final @NotNull Locale CHINESE = Locale.SIMPLIFIED_CHINESE;
 
-    private static final @NotNull String BASE = "Demo";
+    private static final @NotNull String BASE = "Example";
     private static final @NotNull String FIRST_CHANNEL = BASE + "-1";
     private static final @NotNull String SECOND_CHANNEL = BASE + "-2";
     /**
@@ -35,7 +35,7 @@ final class ChannelChatTest {
 
     private static final @NotNull String OTHER_MOD = "other";
     private static final @NotNull String OTHER_VERSION = "0.0.9";
-    private static final @NotNull String MOD_ID = "demo";
+    private static final @NotNull String MOD_ID = "example";
     private static final @NotNull String MOD_VERSION = "1.0.0";
 
     /**
@@ -585,9 +585,9 @@ final class ChannelChatTest {
 
         ChannelChat chat = new ChannelChat(this.community, ENGLISH, BASE);
         FoundRoom<LinkParticipant> kiraRoom = new FoundRoom<>(LinkParticipant.of(this.kira.getPlayer(), 1L), 1,
-                                                              new RoomDescription("Kira's game", "Ashen Ford", 1, 2));
+                                                              new RoomDescription("Kira's game", "Crossing", 1, 2));
         FoundRoom<LinkParticipant> tamsinRoom = new FoundRoom<>(LinkParticipant.of(this.tamsin.getPlayer(), 1L), 1,
-                                                                new RoomDescription("Tamsin's game", "Ashen Ford", 1, 2));
+                                                                new RoomDescription("Tamsin's game", "Crossing", 1, 2));
         RecordingCommunitySession.Channel channel;
 
         chat.addLog(this.log, false);

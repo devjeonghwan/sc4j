@@ -54,7 +54,7 @@ final class RoomAdvertisementTest {
     void advertisement_reads_back_unchanged_with_a_valid_host_signature() {
         IdentityKeyPair host = IdentityKeyPair.generate(new SecureRandom());
         AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{1, 2, 3}),
-                                                                "Duel at noon", "Ashen Ford",
+                                                                "Duel at noon", "Crossing",
                                                                 1, CAPACITY,
                                                                 MOD_DATA);
         NetworkCoordinate coordinate = new NetworkCoordinate(new double[]{-3.0, 15.0, 120.0}, 4.0);
@@ -72,7 +72,7 @@ final class RoomAdvertisementTest {
         Assertions.assertEquals(SEQUENCE, read.getSequence());
         Assertions.assertEquals(EXPIRY_MILLIS, read.getExpiryMillis());
         Assertions.assertEquals("Duel at noon", read.getDescription().getRoomName());
-        Assertions.assertEquals("Ashen Ford", read.getDescription().getMapName());
+        Assertions.assertEquals("Crossing", read.getDescription().getMapName());
         Assertions.assertEquals(CAPACITY, read.getDescription().getCapacity());
         Assertions.assertArrayEquals(MOD_DATA, read.getDescription().getModData());
         Assertions.assertEquals(coordinate, read.getCoordinate());
@@ -95,14 +95,14 @@ final class RoomAdvertisementTest {
         joinKey[0] = 5;
 
         AdvertisedRoomBody description = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{4}),
-                                                                "Private duel", "Ashen Ford",
+                                                                "Private duel", "Crossing",
                                                                 1, CAPACITY,
                                                                 true, joinKey,
                                                                 MOD_DATA);
         byte[] bytes = write(RoomAdvertisement.signPublication(host, CONNECTION, TOPIC, ROOM_NUMBER, SEQUENCE, EXPIRY_MILLIS,
                                                                description, List.of(), null));
         AdvertisedRoomBody read = read(bytes).getDescription();
-        AdvertisedRoomBody open = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{4}), "Open duel", "Ashen Ford", 1, CAPACITY, MOD_DATA);
+        AdvertisedRoomBody open = new AdvertisedRoomBody(ModFingerprint.of(new byte[]{4}), "Open duel", "Crossing", 1, CAPACITY, MOD_DATA);
 
         Assertions.assertTrue(read.isPrivate());
         Assertions.assertTrue(read.isStarted());

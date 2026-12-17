@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     // The loopback NAT emulator (org.fogofwarlabs.sc4j.beaconlink.test.nat) and the scenario of nodes and clients on 127.0.0.1
-    // (org.fogofwarlabs.sc4j.beaconlink.test.client) of the client tests and of the tests of protocols over Beacon.Link (the demo's).
+    // (org.fogofwarlabs.sc4j.beaconlink.test.client) of the client tests and of the engine's and the launcher's tests over Beacon.Link.
     id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
 }

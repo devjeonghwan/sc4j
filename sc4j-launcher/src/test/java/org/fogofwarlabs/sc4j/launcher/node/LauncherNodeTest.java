@@ -76,7 +76,7 @@ final class LauncherNodeTest {
     private static final @NotNull InetAddress MAPPED_ADDRESS = InetAddress.ofLiteral("203.0.113.7");
     private static final int MAPPING_LEASE_SECONDS = 3_600;
     private static final long QUIET_MILLIS = 1_500L;
-    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Crossing", 1, 4);
 
     /**
      * Runs a peer on its own 127.0.0.1 socket that drops every datagram it sends to one address. As a third peer it accepts dial-backs, but

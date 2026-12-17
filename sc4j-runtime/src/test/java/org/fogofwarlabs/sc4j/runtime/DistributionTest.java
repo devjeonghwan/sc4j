@@ -9,8 +9,6 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListReading;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.manifest.ManifestException;
-import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
@@ -41,9 +39,10 @@ import java.util.stream.Stream;
 
 /**
  * Tests the built user package as a user unpacks it on a computer without Java: its contents (the launcher start files, its own Java
- * runtime, the launcher with the shipped seed list and platform file, the runtime, mods and licence files, executable programs on Unix, no
- * user data and no cache besides the launcher's empty JVM temporary folder), the launcher listing the mods with the package's Java through
- * each start program, and the runtime opening a Beacon.Link session through the shipped seed list without writing a node list of the user.
+ * runtime, the launcher with the shipped seed list and platform file, the runtime, the empty mods folder and licence files, executable
+ * programs on Unix, no user data and no cache besides the launcher's empty JVM temporary folder), the launcher listing a mod jar with the
+ * package's Java through each start program, and the runtime opening a Beacon.Link session through the shipped seed list without
+ * writing a node list of the user.
  */
 @RequiresDistribution
 final class DistributionTest {
@@ -197,13 +196,17 @@ final class DistributionTest {
     }
 
     /**
-     * Runs a start of the package with {@code --list} and checks that it lists the mods of the package without a JVM warning about its
-     * temporary folder.
+     * Writes a test mod jar into the mods folder of the package, runs a start of the package with {@code --list} and checks that it lists
+     * the jar with the id of its manifest without a JVM warning about its temporary folder.
      */
     private static void listMods(@NotNull Path directory, @NotNull InstallLayout install, @NotNull Path start) throws IOException,
                                                                                                                       InterruptedException {
+        Path modJar = install.getModsDirectory().resolve(MOD_ID + ".jar");
         Path output = directory.resolve("launcher-output.txt");
         ProcessBuilder builder = new ProcessBuilder(start.toString(), LIST_OPTION);
+
+        TestJarUtils.write(modJar, TestJarUtils.createEntries(MANIFEST.formatted(EngineVersion.CURRENT, BeaconLinkMod.class.getName()),
+                                                              BeaconLinkMod.class, TestTask.class, TestTask.Body.class));
 
         builder.directory(directory.toFile());
         builder.redirectErrorStream(true);
@@ -224,17 +227,12 @@ final class DistributionTest {
         Assertions.assertEquals(0, launcher.exitValue(), text);
         Assertions.assertTrue(text.contains("Mods in " + install.getModsDirectory()), text);
         Assertions.assertFalse(text.contains(TEMPORARY_DIRECTORY_PROPERTY), text);
-
-        try (Stream<Path> listed = Files.list(install.getModsDirectory())) {
-            for (Path jar : listed.toList()) {
-                Assertions.assertTrue(text.contains(jar.getFileName().toString()), text);
-            }
-        }
+        Assertions.assertTrue(text.lines().anyMatch(line -> line.contains(" " + MOD_ID + " ") && line.endsWith(" " + modJar.getFileName())),
+                              text);
     }
 
     @Test
-    void user_package_holds_the_programs_mods_and_licences_without_user_data(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                      ManifestException {
+    void user_package_holds_the_programs_an_empty_mods_folder_and_licences_without_user_data(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = unpack(directory);
         Path root = install.getRoot();
         Path temporaryFolder = root.resolve(LAUNCHER_TEMPORARY_FOLDER);
@@ -242,7 +240,7 @@ final class DistributionTest {
         List<Path> caches;
         List<Path> launcherCache;
 
-        for (String file : List.of("LICENSE", "NOTICE", "licenses", WINDOWS_START, UNIX_START, "launcher/bin/sc4j-launcher",
+        for (String file : List.of("LICENSE", "NOTICE", "licenses", "mods", WINDOWS_START, UNIX_START, "launcher/bin/sc4j-launcher",
                                    "launcher/bin/sc4j-launcher.bat", "runtime/bin/" + UNIX_SCRIPT, "runtime/bin/" + WINDOWS_SCRIPT,
                                    "runtime/bin/sc4j-runtime.launch", "runtime/lib/natives", JAVA_RELEASE_FILE, "java/legal", PLATFORM_FILE)) {
             Assertions.assertTrue(Files.exists(root.resolve(file)), file);
@@ -288,11 +286,7 @@ final class DistributionTest {
         Assertions.assertEquals(List.of(temporaryFolder.getParent()), caches);
         Assertions.assertEquals(List.of(temporaryFolder.getParent(), temporaryFolder), launcherCache,
                                 "the only cache is the empty JVM temporary folder of the launcher");
-        Assertions.assertFalse(modJars.isEmpty(), "the package holds mods");
-
-        for (Path jar : modJars) {
-            Assertions.assertEquals(jar.getFileName().toString(), ModManifestReader.read(jar).getManifest().getId() + ".jar");
-        }
+        Assertions.assertEquals(List.of(), modJars, "the package ships no mod");
     }
 
     @Test

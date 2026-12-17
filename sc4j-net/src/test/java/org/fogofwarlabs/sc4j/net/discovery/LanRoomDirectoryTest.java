@@ -78,9 +78,9 @@ final class LanRoomDirectoryTest {
         LanRoomDirectory host = this.open(identity, List.of());
         LanRoomDirectory otherHost = this.open(createIdentity("1.1.0"), List.of());
         LanRoomDirectory client = this.open(identity, List.of(this.networks.get(0).getLocalAddress(), this.networks.get(1).getLocalAddress()));
-        PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "host", "Ashen Ford", 1, CAPACITY, false, false, MOD_DATA), "");
+        PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "host", "Crossing", 1, CAPACITY, false, false, MOD_DATA), "");
 
-        otherHost.publish(new RoomDescription("Newer duel", "Ashen Ford", 1, CAPACITY), "secret");
+        otherHost.publish(new RoomDescription("Newer duel", "Crossing", 1, CAPACITY), "secret");
 
         RoomSearch<InetSocketAddress> search = client.search();
 
@@ -110,7 +110,7 @@ final class LanRoomDirectoryTest {
         Assertions.assertNull(join.getRefusal());
         Assertions.assertThrows(IllegalArgumentException.class, () -> host.join(found, ""), "a host does not join its own room");
 
-        published.update(new RoomDescription("Duel at noon", "host", "Ashen Ford", 2, CAPACITY, true, false, MOD_DATA));
+        published.update(new RoomDescription("Duel at noon", "host", "Crossing", 2, CAPACITY, true, false, MOD_DATA));
 
         RoomSearch<InetSocketAddress> again = client.search();
 
@@ -126,7 +126,7 @@ final class LanRoomDirectoryTest {
         this.pollUntilComplete(withdrawn);
 
         Assertions.assertEquals(List.of(), withdrawn.getRooms());
-        Assertions.assertThrows(IllegalStateException.class, () -> published.update(new RoomDescription("Duel", "Ashen Ford", 1, CAPACITY)));
+        Assertions.assertThrows(IllegalStateException.class, () -> published.update(new RoomDescription("Duel", "Crossing", 1, CAPACITY)));
     }
 
     @Test
@@ -162,12 +162,12 @@ final class LanRoomDirectoryTest {
     @Test
     void a_directory_publishes_one_room_at_a_time_and_does_nothing_after_its_close() throws IOException {
         LanRoomDirectory host = this.open(createIdentity("1.0.0"), List.of());
-        PublishedRoom first = host.publish(new RoomDescription("First", "Ashen Ford", 1, CAPACITY), "");
+        PublishedRoom first = host.publish(new RoomDescription("First", "Crossing", 1, CAPACITY), "");
 
-        Assertions.assertThrows(IllegalStateException.class, () -> host.publish(new RoomDescription("Second", "Ashen Ford", 1, CAPACITY), ""));
+        Assertions.assertThrows(IllegalStateException.class, () -> host.publish(new RoomDescription("Second", "Crossing", 1, CAPACITY), ""));
 
         first.withdraw();
-        host.publish(new RoomDescription("Second", "Ashen Ford", 1, CAPACITY), "");
+        host.publish(new RoomDescription("Second", "Crossing", 1, CAPACITY), "");
         host.close();
         host.poll();
 
@@ -179,9 +179,9 @@ final class LanRoomDirectoryTest {
         LanRoomDirectory host = this.open(createIdentity("1.0.0"), List.of());
         String longName = "x".repeat(UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH);
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> host.publish(new RoomDescription(longName, "Ashen Ford", 1, CAPACITY), ""));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> host.publish(new RoomDescription(longName, "Crossing", 1, CAPACITY), ""));
 
-        PublishedRoom published = host.publish(new RoomDescription("Duel", "Ashen Ford", 1, CAPACITY), "");
+        PublishedRoom published = host.publish(new RoomDescription("Duel", "Crossing", 1, CAPACITY), "");
 
         Assertions.assertFalse(published.isWithdrawn(), "a refused description leaves the directory free to publish");
     }
@@ -191,7 +191,7 @@ final class LanRoomDirectoryTest {
         SessionIdentity identity = createIdentity("1.0.0");
         LanRoomDirectory host = this.open(identity, List.of());
         LanRoomDirectory client = this.open(identity, List.of(this.networks.get(0).getLocalAddress()));
-        PublishedRoom published = host.publish(new RoomDescription("Duel", "Ashen Ford", 1, CAPACITY), "");
+        PublishedRoom published = host.publish(new RoomDescription("Duel", "Crossing", 1, CAPACITY), "");
         RoomDescription listed = published.getDescription();
         String longMapName = "x".repeat(UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH);
 

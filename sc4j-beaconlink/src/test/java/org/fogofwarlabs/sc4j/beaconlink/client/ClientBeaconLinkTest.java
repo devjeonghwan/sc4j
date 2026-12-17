@@ -78,7 +78,7 @@ final class ClientBeaconLinkTest {
     private static final long NANOS_PER_MICROSECOND = 1_000L;
 
     private static final @NotNull String CHANNEL = "General";
-    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Ashen Ford", 1, 4);
+    private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Crossing", 1, 4);
 
     /**
      * Records the lines a session's listener gets and when, in nanoseconds of the test's clock.

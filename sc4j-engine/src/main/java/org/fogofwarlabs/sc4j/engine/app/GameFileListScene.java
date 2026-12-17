@@ -81,10 +81,6 @@ public final class GameFileListScene implements ClientScene {
      */
     private static final float @NotNull [] COLUMN_SHARES = {0.16f, 0.30f, 0.10f, 0.23f, 0.21f};
     private static final @NotNull DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT);
-    /**
-     * The number of playing slots the players column shows as {@code A vs B}.
-     */
-    private static final int TWO_PLAYERS = 2;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
 
     /**
@@ -194,7 +190,7 @@ public final class GameFileListScene implements ClientScene {
                 names.add(playerNames.apply(player));
             }
 
-            shownPlayers = String.join(texts.get(names.size() == TWO_PLAYERS ? AppText.VERSUS : AppText.LIST_SEPARATOR), names);
+            shownPlayers = texts.joinPlayers(names);
         }
 
         return List.of(summary.getMapName(), shownPlayers, GameTimeUtils.format(summary.getTick(), tickRate),

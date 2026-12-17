@@ -3,13 +3,21 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
@@ -24,7 +32,9 @@ import java.util.List;
 
 /**
  * Tests that the default session scenes follow the run's engine settings: a local game starts at the game speed, and the screen's camera
- * scrolls at the scroll speed while the screen is shown, also after the scene opens again.
+ * scrolls at the scroll speed while the screen is shown, also after the scene opens again. Also tests that the game menu cannot save a local
+ * game without local player, that a game scene plays the game music, and that only a session with local player notifies, while its screen is
+ * shown.
  */
 final class SessionSceneTest {
     private static final int MAP_SIZE = 16;
@@ -109,6 +119,55 @@ final class SessionSceneTest {
         Assertions.assertEquals(ContinuousScrollRate.DEFAULT_EDGE_SPEED * percent / PERCENT, rate.getEdgeSpeed(), TOLERANCE, message);
     }
 
+    /**
+     * Runs the first tick of an unconfirmed game scene, whose units the notifications take in, and plays its effects.
+     */
+    private static void runFirstTick(@NotNull SessionScene scene) {
+        scene.getSession().getSimulation().tick();
+        scene.getScreen().playEffects();
+    }
+
+    /**
+     * Returns the place of the keep of the player at {@link GameSceneScenario#PERSON_SLOT} in a scene's view.
+     */
+    private static int @NotNull [] findKeep(@NotNull GameSceneScenario scenario, @NotNull SessionScene scene) {
+        Unit keep = scenario.findUnit(scene, GameSceneScenario.PERSON_SLOT, scenario.getContent().getKeep());
+        UnitView shown = scene.getScreen().getView().getUnitView(keep);
+
+        return new int[]{shown.getX(), shown.getY()};
+    }
+
+    /**
+     * Spawns a keeper of the player at {@link GameSceneScenario#PERSON_SLOT} near a place of a session's game.
+     */
+    private static void spawnKeeper(@NotNull GameSceneScenario scenario, @NotNull GameSession session, int @NotNull [] place) {
+        Game game = session.getGame();
+        Player owner = game.getPlayer(GameSceneScenario.PERSON_SLOT);
+        Unit keeper = SkirmishScenario.spawnUnit(game, owner, scenario.getContent().getKeeper(), place[0], place[1]);
+
+        Assertions.assertNotNull(keeper, "The keeper has no free place.");
+    }
+
+    /**
+     * Spawns a keeper near a place of a session's game, runs a tick on the session's simulation and plays its effects.
+     */
+    private static void runTickWithKeeper(@NotNull GameSceneScenario scenario, @NotNull GameSession session, int @NotNull [] place) {
+        Simulation simulation = session.getSimulation();
+
+        spawnKeeper(scenario, session, place);
+        simulation.tick();
+        simulation.getEffects().play();
+    }
+
+    @Test
+    void game_scene_plays_the_game_music_when_it_opens(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            scenario.startGame();
+
+            Assertions.assertEquals(List.of(ClientMusic.GAME), scenario.getLook().getMusic());
+        }
+    }
+
     @Test
     void game_scene_starts_at_the_game_speed_of_the_settings(@TempDir @NotNull Path storage) throws IOException, ModException {
         OpenMapGames games = new OpenMapGames();
@@ -151,6 +210,78 @@ final class SessionSceneTest {
             Assertions.assertNotSame(first, second);
             assertScrollSpeed(FAST, second, "The screen of the scene opened again follows the scroll speed.");
             assertScrollSpeed(SLOW, first, "The replaced screen no longer follows the scroll speed.");
+        }
+    }
+
+    @Test
+    void game_menu_cannot_save_a_local_game_without_local_player(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            scenario.startComputerGame();
+            scenario.press(Key.ESCAPE);
+            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+
+            UiLayer menu = scenario.getClient().getLayers().getTop();
+
+            Assertions.assertNotNull(menu);
+            Assertions.assertFalse(menu.getController().get(SessionScene.SAVE_ID, Widget.class).isEnabled(), "save is disabled");
+        }
+    }
+
+    @Test
+    void notifications_stop_when_the_screen_is_replaced_or_the_scene_is_left(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            scenario.addMenu();
+
+            SessionScene scene = scenario.startUnconfirmedGame();
+            GameSession replaced = scene.getSession();
+
+            runFirstTick(scene);
+
+            int[] replacedKeep = findKeep(scenario, scene);
+
+            scene.open(scenario.getClient());
+
+            GameSession left = scene.getSession();
+
+            runFirstTick(scene);
+
+            int[] leftKeep = findKeep(scenario, scene);
+
+            scene.leave();
+            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+
+            Assertions.assertNotSame(scene, scenario.getScene(), "the left scene is closed");
+
+            runTickWithKeeper(scenario, replaced, replacedKeep);
+            runTickWithKeeper(scenario, left, leftKeep);
+
+            Assertions.assertEquals(List.of(), scenario.getLook().getSounds(), "the closed screens notify nothing");
+        }
+    }
+
+    @Test
+    void only_a_session_with_local_player_notifies_a_ready_unit(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage.resolve("person"))) {
+            StandardGameScene scene = scenario.startGame();
+
+            spawnKeeper(scenario, scene.getSession(), findKeep(scenario, scene));
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+
+            Assertions.assertTrue(scenario.getLook().getSounds().contains(ClientSound.UNIT_READY), "the person's keeper is ready");
+        }
+
+        try (GameSceneScenario scenario = new GameSceneScenario(storage.resolve("computers"))) {
+            SessionScene scene = scenario.startComputerGame();
+
+            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            spawnKeeper(scenario, scene.getSession(), findKeep(scenario, scene));
+
+            int tick = scene.getSession().getGame().getClock().getTick();
+
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+
+            Assertions.assertTrue(scene.getSession().getGame().getClock().getTick() > tick, "the scene ran a tick");
+            Assertions.assertFalse(scenario.getLook().getSounds().contains(ClientSound.UNIT_READY), "no player is told of a ready unit");
         }
     }
 }

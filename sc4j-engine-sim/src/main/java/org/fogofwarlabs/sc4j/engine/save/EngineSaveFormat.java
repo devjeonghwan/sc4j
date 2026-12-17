@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame;
+import org.fogofwarlabs.sc4j.engine.file.SavedGame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
@@ -106,6 +107,36 @@ public final class EngineSaveFormat implements GameFileFormat<GameFileSummary> {
      */
     public @NotNull EngineSave createSave(@NotNull Game game) {
         return new EngineSave(this.identity, game.getSetup(), StateSnapshot.capture(game));
+    }
+
+    /**
+     * Saves a game between two ticks: writes the file of its setup and its current state.
+     * <p>
+     * The file is the saved game {@link #createSave} creates, written by {@link #write}.
+     *
+     * @param game the game
+     * @return the file contents
+     * @throws IllegalStateException    if the game cannot be snapshotted ({@link StateSnapshot#capture})
+     * @throws IllegalArgumentException if the setup names a faction or an option the setup codec cannot write ({@link GameSetupCodec#write})
+     */
+    @Override
+    public byte @NotNull [] writeSave(@NotNull Game game) {
+        return this.write(this.createSave(game));
+    }
+
+    /**
+     * Reads a saved game for loading.
+     * <p>
+     * The saved game is the one {@link #read} reads.
+     *
+     * @param contents the file contents
+     * @return the created saved game
+     * @throws SessionIdentityException if the game was saved by another session identity
+     * @throws IOException              if the contents are no engine saved game, have another format version, or are truncated or damaged
+     */
+    @Override
+    public @NotNull SavedGame readSave(byte @NotNull [] contents) throws IOException {
+        return this.read(contents);
     }
 
     /**

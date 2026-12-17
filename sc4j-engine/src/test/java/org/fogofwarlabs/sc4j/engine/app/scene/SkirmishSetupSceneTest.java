@@ -270,7 +270,9 @@ final class SkirmishSetupSceneTest {
         runSetup(storage, (client, standard, scene, wardens, raiders) -> {
             client.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, 0));
 
-            Assertions.assertInstanceOf(StandardGameScene.class, client.getScenes().getPendingScene());
+            StandardLoadingScene loading = Assertions.assertInstanceOf(StandardLoadingScene.class, client.getScenes().getPendingScene());
+
+            Assertions.assertInstanceOf(StandardGameScene.class, loading.getNext(), "the game shows after the loading scene");
         });
     }
 

@@ -357,7 +357,29 @@ public enum AppText implements TranslatedText {
     /**
      * The label of a button that answers a question with no.
      */
-    NO;
+    NO,
+
+    /**
+     * The label of the main menu's button that loads a saved game.
+     */
+    MENU_LOAD,
+    /**
+     * The label of the game menu's save button.
+     */
+    GAME_MENU_SAVE,
+    /**
+     * The message of a saved game: {@code Game saved: {0}}, the file name.
+     */
+    GAME_SAVED,
+    /**
+     * The message of a game that was not saved.
+     */
+    GAME_NOT_SAVED,
+
+    /**
+     * The status of a network game whose machines are not all ready to play.
+     */
+    STATUS_WAITING;
 
     private static final @NotNull String KEY_PREFIX = "app.";
 

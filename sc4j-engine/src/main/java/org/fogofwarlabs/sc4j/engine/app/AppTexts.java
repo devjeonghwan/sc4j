@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.text.TextCatalog;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
 
@@ -14,6 +15,11 @@ import java.util.MissingResourceException;
  * catalog does not have reads the English texts.
  */
 public final class AppTexts {
+    /**
+     * The number of players whose names join as {@code A vs B}.
+     */
+    private static final int TWO_PLAYERS = 2;
+
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.app.app", AppTexts.class.getClassLoader());
 
     private final @NotNull Locale locale;
@@ -63,5 +69,16 @@ public final class AppTexts {
      */
     public @NotNull String format(@NotNull AppText text, @NotNull Object @NotNull ... values) {
         return Exceptions.format(this.get(text), values);
+    }
+
+    /**
+     * Joins the shown names of the players of a game: two as {@code A vs B} ({@link AppText#VERSUS}), any other number with the list
+     * separator ({@link AppText#LIST_SEPARATOR}).
+     *
+     * @param names the shown names in slot order
+     * @return the joined names, an empty text for no names
+     */
+    public @NotNull String joinPlayers(@NotNull List<@NotNull String> names) {
+        return String.join(this.get(names.size() == TWO_PLAYERS ? AppText.VERSUS : AppText.LIST_SEPARATOR), names);
     }
 }

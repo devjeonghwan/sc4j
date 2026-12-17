@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -31,6 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.function.BooleanSupplier;
 
 /**
  * Holds one machine's room of a network game: the engine's {@link NetworkGame} over the room's lobby, a {@link LobbyHost} or a
@@ -309,9 +311,9 @@ public final class RoomSession<A> implements Closeable {
     }
 
     /**
-     * Runs the new ticks due after an elapsed time through the game's pacer ({@link NetworkGame#runDueTicks(long)}) once every machine is ready.
-     * Before every machine is ready it only carries out the network's work and removes the machines that have not reported they are ready the
-     * transport's drop time of a disconnected participant after this machine did.
+     * Runs the new ticks due after an elapsed time through the game's pacer ({@link NetworkGame#runDueTicks(long, BooleanSupplier)}) once every
+     * machine is ready, until the game is over. Before every machine is ready it only carries out the network's work and removes the machines
+     * that have not reported they are ready the transport's drop time of a disconnected participant after this machine did.
      *
      * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
      * @return the new ticks that ran
@@ -322,7 +324,26 @@ public final class RoomSession<A> implements Closeable {
             return 0;
         }
 
-        return this.game.runDueTicks(elapsedMilliseconds);
+        return this.game.runDueTicks(elapsedMilliseconds, this::runUndecidedTick);
+    }
+
+    /**
+     * Brings the started game up to date once it is over ({@link NetworkGame#update()}) and tells whether its outcome is final. The game is
+     * decided only if it is still over once every tick that ran is final, since a rollback can take the outcome back.
+     *
+     * @return {@code true} if the game is over and every tick that ran is final, {@code false} otherwise, also before the game is created
+     * @throws UncheckedIOException if the network fails
+     */
+    public boolean isDecided() {
+        Game current = this.game.getGame();
+
+        return current != null && current.getOutcome().isGameOver() && this.game.update() && current.getOutcome().isGameOver();
+    }
+
+    private boolean runUndecidedTick() {
+        Game current = this.game.getGame();
+
+        return current != null && !current.getOutcome().isGameOver() && this.game.runTick();
     }
 
     /**

@@ -3,7 +3,9 @@ package org.fogofwarlabs.sc4j.engine.save;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.SavedGame;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayGameScenario;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -16,9 +18,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * Tests the engine save format with an engine-only skirmish game: a game saved to a file and loaded into a new game reaches the saved game's
- * state hash in every later tick, and a saved game of another mod identity, a truncated, damaged or foreign file and a newer format version
- * are refused.
+ * Tests the engine save format with an engine-only skirmish game: a game saved to a file and loaded into a new game, also through the file
+ * format's save hooks, reaches the saved game's state hash in every later tick, and a saved game of another mod identity, a truncated, damaged
+ * or foreign file and a newer format version are refused.
  */
 final class EngineSaveFormatTest {
     private static final int SAVE_TICK = 700;
@@ -68,6 +70,28 @@ final class EngineSaveFormatTest {
         Assertions.assertEquals(GameFileSummary.findPlayingSlots(saved.getSetup().getPlayers()), summary.getPlayers());
         Assertions.assertEquals(ReplayGameScenario.SEED, loaded.getSetup().getSeed());
         Assertions.assertEquals(SAVE_TICK, resumed.getClock().getGameTime());
+        Assertions.assertArrayEquals(expected, runTicks(resumed, LATER_TICK_COUNT));
+    }
+
+    @Test
+    void game_saved_through_the_format_hooks_reaches_the_saved_state_hash_every_later_tick() throws IOException {
+        GameFileFormat<?> hooks = this.format;
+        Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
+
+        runTicks(saved, SAVE_TICK);
+
+        byte[] contents = hooks.writeSave(saved);
+
+        Assertions.assertNotNull(contents);
+
+        long[] expected = runTicks(saved, LATER_TICK_COUNT);
+        SavedGame loaded = hooks.readSave(contents);
+
+        Assertions.assertNotNull(loaded);
+
+        Game resumed = loaded.createGame(this.scenario::createGame);
+
+        Assertions.assertEquals(SAVE_TICK, resumed.getClock().getTick());
         Assertions.assertArrayEquals(expected, runTicks(resumed, LATER_TICK_COUNT));
     }
 

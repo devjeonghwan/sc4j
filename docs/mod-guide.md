@@ -1260,6 +1260,12 @@ Recording:
 - A network session hands it every departure of a member at the tick it takes effect (`DepartureCommandType`, a `DepartureCommand` of the kind and reason, with the member's player, none for an observer).
 - The mod records in its first replay format, `ModRun.findRecordingFormat()`, and `ModRun.writeReplay(recording, baseName)` writes the recording to the replay folder under the base name with the format's `getFileExtension()`.
 
+Saving:
+
+- A save format also saves and loads games: `writeSave(game)` writes the file of a game between ticks, `readSave(contents)` returns a `SavedGame` whose `createGame(games)` creates the game of its setup with the saved state.
+- The mod saves in its first save format: `ModRun.writeSave(game, baseName)` writes to the save folder under the base name with the format's `getFileExtension()`; `ModRun.readSave(file)` reads a file through the save format that recognizes it.
+- The engine default client saves a local game from the game menu (Save) and loads it from the main menu (Load, the list of `GameFileListScene.createSaveList`) into a `StandardGameScene`.
+
 Files:
 
 - Keep files in the storage (`replays/`, `saves/`).

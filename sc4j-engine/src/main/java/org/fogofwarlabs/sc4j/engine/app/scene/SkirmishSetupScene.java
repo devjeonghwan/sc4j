@@ -32,8 +32,9 @@ import java.util.List;
  * the content's factions ({@link Faction#KIND}). The local player plays the first playing slot at first and one slot at most; the slots keep
  * the teams and colours of the mod's setup, and its factions until another is chosen, also a faction the content does not list or none, whose
  * list then selects nothing. A line below the lists describes the shown setup ({@link StandardClient#describe}) and follows every change of
- * the map, a player or a faction. Start plays the shown setup ({@link #createSetup(long)}) in a {@link StandardGameScene} and does nothing
- * without a map or a slot of the local player; back returns to the main menu. The game's seed is the client time of the start.
+ * the map, a player or a faction. Start plays the shown setup ({@link #createSetup(long)}) in a {@link StandardGameScene} after its
+ * {@link StandardLoadingScene} and does nothing without a map or a slot of the local player; back returns to the main menu. The game's seed
+ * is the client time of the start. The buttons play the look's button sounds ({@link StandardClient#bindSounds}).
  */
 public final class SkirmishSetupScene implements ClientScene {
     /**
@@ -268,6 +269,7 @@ public final class SkirmishSetupScene implements ClientScene {
         UiLayer created = builder.build();
 
         created.setMargin(DIALOG_MARGIN);
+        this.standard.bindSounds(created);
 
         return created;
     }
@@ -401,7 +403,7 @@ public final class SkirmishSetupScene implements ClientScene {
             return;
         }
 
-        context.getScenes().replace(new StandardGameScene(this.standard, setup));
+        context.getScenes().replace(new StandardLoadingScene(this.standard, setup, new StandardGameScene(this.standard, setup)));
     }
 
     /**

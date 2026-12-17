@@ -303,6 +303,7 @@ public abstract class SessionScene implements ClientScene {
                 .setUnitLayer(shownWorld.getUnitLayer())
                 .setCameraDriver(context -> new StandardCameraDriver(context.getCamera(), scrollRate,
                                                                      StandardCameraDriver.createDefaultBindings()))
+                .setDamagedUnitBarsShown(shownWorld.isDamagedUnitBarsShown())
                 .build();
         ConsoleCommandRegistry commands = new ConsoleCommandRegistry(PAGE_LINES);
         Console shownConsole = new Console(commands, this::addMessage, MESSAGE_LINES);

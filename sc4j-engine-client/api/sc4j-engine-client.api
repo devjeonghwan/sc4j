@@ -908,6 +908,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen build();
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setCamera(org.fogofwarlabs.sc4j.engine.client.camera.Camera);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setCameraDriver(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setDamagedUnitBarsShown(boolean);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setHud(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.hud.HudLayer>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setInput(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenInput>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setIssuer(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer>);
@@ -3860,6 +3861,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
   public abstract org.fogofwarlabs.sc4j.engine.movement.Direction getHeading();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getOwner();
   public default <T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> T find(org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T>);
+  public default boolean hasTag(org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
+  public default org.fogofwarlabs.sc4j.engine.content.type.MovementLayer findMovementLayer();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> {
@@ -3904,6 +3907,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLaye
   public void show(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
+  public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
   public int getImpactCount();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.VisualType, org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite>);
@@ -3920,6 +3929,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.RallyLayer im
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
   public org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag);
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public void setDamagedUnitBarsShown(boolean);
   public void setStatusBar(org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
 }
@@ -3929,6 +3939,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar {
   public int getDamageLayerColor();
   public int getEmptyColor();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar(int, int, int, int, int, int, int);
+  public static boolean isFull(org.fogofwarlabs.sc4j.engine.client.view.CombatView);
   public static final int DEFAULT_CRITICAL_COLOR = -533190401;
   public static final int DEFAULT_CRITICAL_PERCENT = 33;
   public static final int DEFAULT_DAMAGE_LAYER_COLOR = 813752575;
@@ -3940,6 +3951,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar {
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float, float, float, float, int, int, int);
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float, float, float, float, int, int, int, int);
   public void drawProgress(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float, float, float, float, float, int, int);
+  public void drawUnitBars(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float[], org.fogofwarlabs.sc4j.engine.client.view.CombatView);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors {
@@ -3983,7 +3995,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer 
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
   public org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
+  public static org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView createStandardView(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost,java.lang.AutoCloseable {
@@ -3991,6 +4005,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLay
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
   public void drawGhost(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
+  public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.VisibleCellRange {
@@ -4014,15 +4029,18 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldStyles {
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> BLOCKED_OUTLINE_COLOR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> PLACEABLE_COLOR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> PLACEABLE_OUTLINE_COLOR;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> PROJECTILE_COLOR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> RALLY_COLOR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> RALLY_MARKER_COLOR;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> RESOURCE_COLOR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> SELECTION_COLOR;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView {
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer> getLayers();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView(java.util.List<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer>);
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform) throws java.io.IOException;
+  public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public void update(long, int);
 }
 

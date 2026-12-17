@@ -1,8 +1,11 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.scene.Scene;
+import javafx.scene.control.IndexedCell;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.skin.VirtualFlow;
@@ -20,6 +23,53 @@ public final class ListViewUtils {
 
     private static final @NotNull String VIRTUAL_FLOW_SELECTOR = ".virtual-flow";
     private static final @NotNull PseudoClass FIRST_ROW = PseudoClass.getPseudoClass("first-row");
+
+    private static final int MAX_SCROLL_PASSES = 8;
+    private static final double BOTTOM_TOLERANCE = 1;
+
+    /**
+     * Scrolls a list view to its end after each layout pass of its scene until the pass shows the last item in full: a pass can measure the
+     * last items again, such as wrapped text, and move the end.
+     */
+    private static final class EndScroll implements Runnable {
+        private final @NotNull ListView<?> list;
+        private final @NotNull Scene scene;
+
+        private int passes;
+
+        private EndScroll(@NotNull ListView<?> list, @NotNull Scene scene) {
+            this.list  = list;
+            this.scene = scene;
+
+            this.passes = 0;
+        }
+
+        /**
+         * Runs after the next layout pass of the scene.
+         */
+        private void start() {
+            this.scene.addPostLayoutPulseListener(this);
+        }
+
+        /**
+         * Stops once the last item shows in full, the list left the scene or eight passes scrolled; else scrolls to the end and asks for
+         * another pass.
+         */
+        @Override
+        public void run() {
+            if (this.list.getScene() != this.scene || showsLastItem(this.list) || this.passes >= MAX_SCROLL_PASSES) {
+                this.scene.removePostLayoutPulseListener(this);
+
+                return;
+            }
+
+            scrollToEnd(this.list);
+
+            this.passes++;
+
+            Platform.requestNextPulse();
+        }
+    }
 
     /**
      * Creates a list view whose items have the given size.
@@ -70,7 +120,8 @@ public final class ListViewUtils {
     }
 
     /**
-     * Scrolls a list view to its end, now and again after the scene's next layout pass.
+     * Scrolls a list view to its end, now and after the scene's next layout passes until a pass shows the last item in full, at most eight
+     * passes.
      *
      * @param list the list view
      */
@@ -87,22 +138,41 @@ public final class ListViewUtils {
             return;
         }
 
-        Runnable[] again = new Runnable[1];
-
-        again[0] = () -> {
-            scene.removePostLayoutPulseListener(again[0]);
-            scrollToEnd(list);
-        };
-        scene.addPostLayoutPulseListener(again[0]);
+        new EndScroll(list, scene).start();
     }
 
     private static void scrollToEnd(@NotNull ListView<?> list) {
+        if (list.getItems().isEmpty()) {
+            return;
+        }
+
         list.scrollTo(list.getItems().size() - 1);
 
         // Scrolls to the flow's last pixel; the flow only estimates the positions of unmeasured items.
         if (list.lookup(VIRTUAL_FLOW_SELECTOR) instanceof VirtualFlow<?> flow) {
             flow.scrollPixels(Double.MAX_VALUE);
         }
+    }
+
+    private static boolean showsLastItem(@NotNull ListView<?> list) {
+        if (list.getItems().isEmpty()) {
+            return true;
+        }
+
+        if (!(list.lookup(VIRTUAL_FLOW_SELECTOR) instanceof VirtualFlow<?> flow)) {
+            return false;
+        }
+
+        IndexedCell<?> cell = flow.getLastVisibleCell();
+
+        if (cell == null || cell.getIndex() != list.getItems().size() - 1) {
+            return false;
+        }
+
+        Bounds cellBounds = cell.localToScene(cell.getBoundsInLocal());
+        Bounds flowBounds = flow.localToScene(flow.getBoundsInLocal());
+
+        return cellBounds.getMaxY() <= flowBounds.getMaxY() + BOTTOM_TOLERANCE;
     }
 
     /**

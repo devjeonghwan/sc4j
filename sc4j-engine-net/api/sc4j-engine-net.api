@@ -461,6 +461,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot {
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
   public org.fogofwarlabs.sc4j.engine.game.PlayerSlot createPlayerSlot(org.fogofwarlabs.sc4j.engine.content.type.Faction);
+  public org.fogofwarlabs.sc4j.engine.game.PlayerSlot createPlayerSlot(org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.game.ControllerKind);
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getMember();
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withColorIndex(int);
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withFaction(org.fogofwarlabs.sc4j.engine.content.type.Faction);
@@ -485,6 +486,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.RoomState {
   public java.util.List<org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot> getSlots();
   public org.fogofwarlabs.sc4j.engine.game.GameOptions getOptions();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(long);
+  public org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.game.GameSetup, org.fogofwarlabs.sc4j.engine.game.ControllerKind);
   public org.fogofwarlabs.sc4j.engine.game.MapReference getMap();
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember findMember(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember getHost();
@@ -520,6 +522,76 @@ public class org.fogofwarlabs.sc4j.engine.net.lobby.StandardRoomRules implements
   public byte[] describe(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
   public org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, long);
   public org.fogofwarlabs.sc4j.engine.net.lobby.StandardRoomRules();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.net.room.GameChat {
+  public boolean sendTo(java.lang.String, java.lang.String);
+  public java.lang.String createLocalLine(java.lang.String);
+  public java.lang.String findName(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public java.lang.String receive();
+  public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer findPeer(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.net.room.GameChat(org.fogofwarlabs.sc4j.engine.net.game.PeerMessages<?>, org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
+  public static final int CHANNEL = 16;
+  public static final int MAXIMUM_TEXT_LENGTH = 120;
+  public void send(java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings {
+  public int getDefaultTurnRate();
+  public int getTicksPerSecond();
+  public int readTurnRate(org.fogofwarlabs.sc4j.engine.session.SessionRules);
+  public int readTurnRate(org.fogofwarlabs.sc4j.net.discovery.RoomDescription);
+  public java.util.List<java.lang.Integer> getTurnRates();
+  public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
+  public org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule createSchedule(int);
+  public org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings withLinkConditions(org.fogofwarlabs.sc4j.net.LinkConditions);
+  public org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings withSnapshotIntervalSetting(org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting);
+  public org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings withTimeouts(org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts);
+  public org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings(org.fogofwarlabs.sc4j.engine.game.TickRate);
+  public org.fogofwarlabs.sc4j.engine.net.room.RoomModData createTurnRateData();
+  public org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts getTimeouts();
+  public org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting getSnapshotIntervalSetting();
+  public org.fogofwarlabs.sc4j.engine.session.SessionRules createTurnBasedRules(int);
+  public org.fogofwarlabs.sc4j.net.LinkConditions getLinkConditions();
+  public static final int DEFAULT_TURN_RATE = 10;
+  public static final int LATENCY_TURNS = 2;
+  public static final java.util.List<java.lang.Integer> TURN_RATES;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.net.room.RoomGames extends org.fogofwarlabs.sc4j.engine.game.GameSource {
+  public abstract org.fogofwarlabs.sc4j.engine.game.GameSetupCodec getSetupCodec();
+  public abstract org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps getLobbyMaps();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.net.room.RoomModData {
+  public abstract byte[] create(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState);
+  public static final org.fogofwarlabs.sc4j.engine.net.room.RoomModData NONE;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.net.room.RoomSession<A> implements java.io.Closeable {
+  public boolean isEveryoneReady();
+  public boolean isReadyToStart();
+  public boolean runTick();
+  public int runDueTicks(long);
+  public org.fogofwarlabs.sc4j.engine.file.GameRecording getRecording();
+  public org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> getNetworkGame();
+  public org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> getLobby();
+  public org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart<A> start(long) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.net.room.GameChat createChat();
+  public org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings getSettings();
+  public org.fogofwarlabs.sc4j.engine.net.room.RoomSession(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.game.GameSource, org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings, org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>);
+  public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
+  public static final int CHECKPOINT_INTERVAL = 100;
+  public static final java.lang.String READY_STAGE = "ready";
+  public void close();
+  public void poll() throws java.io.IOException;
+  public void reportReady();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory {
+  public <A> org.fogofwarlabs.sc4j.engine.net.room.RoomSession<A> host(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules, org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A>, java.lang.String) throws java.io.IOException;
+  public <A> org.fogofwarlabs.sc4j.engine.net.room.RoomSession<A> join(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.discovery.RoomJoin<A>, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.net.room.RoomGames, org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings, org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.transport.DatagramLockstepTransport<A> implements org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport {

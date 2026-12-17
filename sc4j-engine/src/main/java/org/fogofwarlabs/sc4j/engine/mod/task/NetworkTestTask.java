@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
@@ -22,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -31,11 +31,11 @@ import java.util.concurrent.locks.LockSupport;
 /**
  * Plays a network game of two machines in one process headless ({@value #NAME}) and checks that both run the same game: a host machine opens a
  * room of the mod's map on its network ({@link LobbyHost}), a guest machine joins it over its own network ({@link LobbyGuest}), both start the
- * mod's game of computer players ({@link ModGames#createSetup}) as the engine's {@link NetworkGame} and run the same ticks, and the shared
- * state hashes of every tick must be equal on both. The game runs over the engine's lobby, network game and lockstep transport. Each machine
- * measures its session in a profile of its own ({@link SessionProfile}), which logs a report of each report interval
- * ({@link Profile#DEFAULT_REPORT_INTERVAL}) and one of the whole session after the leave. By default the machines are two {@link LanNetwork}s
- * on the loopback address; {@link #play} runs the same test on any {@link GameNetwork}. Its arguments:
+ * mod's game of computer players in every playing slot ({@link ModRoomRules} over {@link ModGames#createSetup}) as the engine's
+ * {@link NetworkGame} and run the same ticks, and the shared state hashes of every tick must be equal on both. The game runs over the engine's
+ * lobby, network game and lockstep transport. Each machine measures its session in a profile of its own ({@link SessionProfile}), which logs
+ * a report of each report interval ({@link Profile#DEFAULT_REPORT_INTERVAL}) and one of the whole session after the leave. By default the
+ * machines are two {@link LanNetwork}s on the loopback address; {@link #play} runs the same test on any {@link GameNetwork}. Its arguments:
  * {@snippet lang = "text":
  * --map <name>           the map (default: the mod's first map), with at least two playing slots
  * --seed <number>        the seed of the game's random generator (default 1)
@@ -103,30 +103,6 @@ public final class NetworkTestTask implements HeadlessTask {
     private static final int ANY_PORT = 0;
 
     private static final long WAIT_NANOS = TimeUnit.MICROSECONDS.toNanos(200L);
-
-    /**
-     * Holds the room rules of the test at the host: the engine's default checks, and the mod's game of computer players on the room's map as
-     * the setup ({@link ModGames#createSetup}).
-     */
-    private static final class TaskRoomRules extends StandardRoomRules {
-        private final @NotNull ModGames games;
-
-        private TaskRoomRules(@NotNull ModGames games) {
-            this.games = games;
-        }
-
-        /**
-         * Creates the game setup of the room at the start: the mod's game of computer players on the room's map.
-         *
-         * @param room the room
-         * @param seed the seed of the game's random generator
-         * @return the created {@link GameSetup} instance
-         */
-        @Override
-        public @NotNull GameSetup createSetup(@NotNull RoomState room, long seed) {
-            return this.games.createSetup(room.getMap(), seed);
-        }
-    }
 
     /**
      * Runs one machine of the game: its started network game, with the shared state hash after each tick's latest run, measured in a profile of
@@ -210,7 +186,9 @@ public final class NetworkTestTask implements HeadlessTask {
                                                         @NotNull A hostAddress, @NotNull MapReference map, long seed, int ticks,
                                                         @NotNull SessionRules rules, @NotNull NetworkClock clock) throws ModException {
         ModGames games = run.requireGames();
-        List<RoomSlot> slots = createRoomSlots(games.createSetup(map, seed));
+        ModRoomRules roomRules = new ModRoomRules(games);
+        RoomState room = roomRules.createRoom(map, MACHINE_COUNT, rules);
+        List<RoomSlot> slots = room.getSlots();
 
         NetworkGame<A> host = null;
         NetworkGame<A> guest = null;
@@ -220,9 +198,14 @@ public final class NetworkTestTask implements HeadlessTask {
                 throw ModException.create("The task {0} needs a map of two playing slots or more; {1} has {2}.", NAME, map.getName(), slots.size());
             }
 
-            RoomState room = RoomState.create(map, slots, MACHINE_COUNT, GameOptions.DEFAULTS, rules);
+            for (RoomSlot slot : slots.subList(MACHINE_COUNT, slots.size())) {
+                room = room.withSlot(slot.withState(SlotState.COMPUTER));
+            }
+
+            roomRules.setMemberKind(ControllerKind.COMPUTER);
+
             LobbyHost<A> hostLobby = new LobbyHost<>(hostNetwork, clock, run.getIdentity(), games.getSetupCodec(), games.getLobbyMaps(),
-                                                     new TaskRoomRules(games), room, HOST_NAME, NO_PASSWORD);
+                                                     roomRules, room, HOST_NAME, NO_PASSWORD);
 
             host = new NetworkGame<>(run.getContext().getWork(), hostLobby, clock, games);
 
@@ -259,24 +242,6 @@ public final class NetworkTestTask implements HeadlessTask {
                     hostNetwork::close
             );
         }
-    }
-
-    /**
-     * Creates an open room slot of every playing slot of the setup, each its own team and colour; the setup at the start is the mod's.
-     *
-     * @param setup the mod's setup of the game
-     * @return the open room slots
-     */
-    private static @NotNull List<@NotNull RoomSlot> createRoomSlots(@NotNull GameSetup setup) {
-        List<RoomSlot> slots = new ArrayList<>();
-
-        for (PlayerSlot player : setup.getPlayers()) {
-            if (player.getControllerKind() != ControllerKind.NEUTRAL) {
-                slots.add(RoomSlot.open(player.getSlotIndex(), player.getSlotIndex(), player.getSlotIndex()));
-            }
-        }
-
-        return slots;
     }
 
     private static <A> void closeGame(@Nullable NetworkGame<A> game) {

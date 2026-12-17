@@ -1,9 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -93,6 +95,12 @@ public final class RoomState {
         }
 
         return null;
+    }
+
+    private static void addNeutralPlayer(@NotNull GameSetup.Builder builder, @NotNull PlayerSlot player) {
+        if (player.getControllerKind() == ControllerKind.NEUTRAL) {
+            builder.addPlayer(player);
+        }
     }
 
 
@@ -415,15 +423,57 @@ public final class RoomState {
      * @return the created {@link GameSetup} instance
      */
     public @NotNull GameSetup createSetup(long seed) {
+        return this.createSetup(new GameSetup.Builder(this.map).setSeed(seed).build(), ControllerKind.HUMAN);
+    }
+
+    /**
+     * Creates the game setup of the room over a base setup of its map, such as the mod's setup of the map: a player of every slot a member or a
+     * computer player plays (with the slot's team and colour, and its faction or else the faction of the base player of its index), every
+     * neutral player of the base setup at an index without room slot, the base setup's seed, player count and pool capacities, and the room's
+     * options. The other base players are left out; the room decides who plays.
+     *
+     * @param base       the base setup, of the room's map
+     * @param memberKind the controller kind of a slot a member plays, {@link ControllerKind#HUMAN} for people
+     * @return the created {@link GameSetup} instance
+     * @throws IllegalArgumentException if the base setup is of another map
+     */
+    public @NotNull GameSetup createSetup(@NotNull GameSetup base, @NotNull ControllerKind memberKind) {
+        if (!base.getMap().isSameMap(this.map)) {
+            throw Exceptions.newIllegalArgumentException("The base setup is of the map {0}, not of the room's map {1}.", base.getMap().getName(),
+                                                         this.map.getName());
+        }
+
         GameSetup.Builder builder = new GameSetup.Builder(this.map);
+        List<PlayerSlot> basePlayers = base.getPlayers();
+        int baseIndex = 0;
+        int playerCount = base.getPlayerCount();
 
         for (RoomSlot slot : this.slots) {
+            while (baseIndex < basePlayers.size() && basePlayers.get(baseIndex).getSlotIndex() < slot.getIndex()) {
+                addNeutralPlayer(builder, basePlayers.get(baseIndex++));
+            }
+
+            PlayerSlot basePlayer = null;
+
+            if (baseIndex < basePlayers.size() && basePlayers.get(baseIndex).getSlotIndex() == slot.getIndex()) {
+                basePlayer = basePlayers.get(baseIndex++);
+            }
+
             if (slot.isPlayed()) {
-                builder.addPlayer(slot.createPlayerSlot(null));
+                builder.addPlayer(slot.createPlayerSlot(basePlayer == null ? null : basePlayer.getFaction(), memberKind));
+                playerCount = Math.max(playerCount, slot.getIndex() + 1);
             }
         }
 
-        return builder.setOptions(this.options).setSeed(seed).build();
+        for (PlayerSlot remaining : basePlayers.subList(baseIndex, basePlayers.size())) {
+            addNeutralPlayer(builder, remaining);
+        }
+
+        if (playerCount > 0) {
+            builder.setPlayerCount(playerCount);
+        }
+
+        return builder.setSeed(base.getSeed()).setOptions(this.options).setPoolCapacities(base.getPoolCapacities()).build();
     }
 
     /**

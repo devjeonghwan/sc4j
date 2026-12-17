@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -34,7 +35,8 @@ import java.util.List;
 /**
  * Tests the engine default room scene with two clients on 127.0.0.1: the joiner receives the host's map, chooses its faction and chats, a
  * failed chat line shows until the next one is sent, both get ready, Ready then takes the flag back, and the host's Start starts the game on
- * both machines with the chosen factions, while a joiner whose host left shows why the room ended and Leave shows the scene the room came from.
+ * both machines with the chosen factions and hands each room over to the network game scene, while a joiner whose host left shows why the room
+ * ended and Leave shows the scene the room came from.
  */
 final class RoomSceneTest {
     private static final int ANY_PORT = 0;
@@ -205,6 +207,12 @@ final class RoomSceneTest {
         return scene.getLayer().getController().get(RoomScene.STATUS_ID, Label.class).getText();
     }
 
+    private static int readTick(@NotNull RoomScene scene) {
+        Game game = scene.getSession().getNetworkGame().getGame();
+
+        return game == null ? 0 : game.getClock().getTick();
+    }
+
     private static @NotNull PlayerSlot findPlayer(@NotNull GameSetup setup, int slotIndex) {
         return setup.getPlayers().stream().filter(slot -> slot.getSlotIndex() == slotIndex).findFirst().orElseThrow();
     }
@@ -295,6 +303,16 @@ final class RoomSceneTest {
                                   "a slot without a chosen faction plays the mod's");
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.host));
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.joiner));
+
+            host.runFrame();
+            joiner.runFrame();
+
+            Assertions.assertSame(room.host.getSession(), host.requireScene(NetworkGameScene.class).getRoom(),
+                                  "the host's room arrives in the network game scene");
+            Assertions.assertSame(room.joiner.getSession(), joiner.requireScene(NetworkGameScene.class).getRoom(),
+                                  "the joiner's room arrives in the network game scene");
+            LanClientScenario.runUntil("the handed over rooms play the game", () -> readTick(room.host) > 0 && readTick(room.joiner) > 0, host,
+                                       joiner);
         }
     }
 

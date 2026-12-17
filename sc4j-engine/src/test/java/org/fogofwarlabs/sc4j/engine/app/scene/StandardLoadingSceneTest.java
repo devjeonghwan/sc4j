@@ -18,8 +18,8 @@ import java.util.List;
 
 /**
  * Tests the engine default loading scene: it draws the look's picture of the local player's faction and hands over to the game scene, which
- * creates the game, only after a frame of it is drawn, it closes a scene it never handed over to, and it closes a game scene that fails to open
- * and shows the main menu again.
+ * creates the game, only after a frame of it is drawn, it closes a scene it never handed over to, also when the client closes while the switch
+ * to it still waits, and it closes a game scene that fails to open and shows the main menu again.
  */
 final class StandardLoadingSceneTest {
     private static final int FAILED_FRAMES = 4;
@@ -101,6 +101,48 @@ final class StandardLoadingSceneTest {
 
             Assertions.assertEquals(1, next.closeCount, "the loading scene closes the next scene once");
             Assertions.assertNull(scenario.getClient().getScenes().getPendingScene(), "a closed loading scene hands over to nothing");
+        }
+    }
+
+    @Test
+    void loading_scene_closes_the_scene_whose_switch_still_waits_when_the_client_closes(@TempDir @NotNull Path storage) throws IOException,
+                                                                                                                          ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);
+            ClosedScene next = new ClosedScene(false);
+            StandardLoadingScene loading = new StandardLoadingScene(scenario.getStandard(), setup, next);
+
+            scenario.getClient().start(started -> loading);
+            scenario.runFrame(0);
+            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+
+            Assertions.assertSame(next, scenario.getClient().getScenes().getPendingScene(), "the switch to the next scene waits");
+
+            scenario.getClient().getScenes().close();
+
+            Assertions.assertEquals(1, next.closeCount, "the loading scene closes the waiting scene once");
+        }
+    }
+
+    @Test
+    void loading_scene_leaves_the_scene_it_handed_over_to_open(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);
+            ClosedScene next = new ClosedScene(false);
+            StandardLoadingScene loading = new StandardLoadingScene(scenario.getStandard(), setup, next);
+
+            scenario.getClient().start(started -> loading);
+
+            for (int frame = 0; frame < FAILED_FRAMES; frame++) {
+                scenario.runFrame(frame * GameSceneScenario.TICK_MILLISECONDS);
+            }
+
+            Assertions.assertSame(next, scenario.getScene(), "the loading scene hands over to the next scene");
+            Assertions.assertEquals(0, next.closeCount, "the loading scene leaves the scene it handed over to open");
+
+            scenario.getClient().getScenes().close();
+
+            Assertions.assertEquals(1, next.closeCount, "the switcher closes the current scene once");
         }
     }
 

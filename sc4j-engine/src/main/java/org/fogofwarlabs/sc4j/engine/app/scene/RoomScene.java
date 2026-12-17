@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
@@ -28,7 +30,7 @@ import java.util.List;
  * starts the game once every member is ready, with the client time as its seed; Leave closes the room and shows the scene the room came from.
  * <p>
  * When the game starts, on the host after Start and on every other machine once the start reached it, the scene turns its controls off, shows
- * that the game started and keeps the started room until Leave closes it.
+ * that the game started and hands the room over to the {@link NetworkGameScene} that plays its game, which owns the room from then on.
  */
 public final class RoomScene implements ClientScene {
     /**
@@ -95,11 +97,12 @@ public final class RoomScene implements ClientScene {
     private final @NotNull UiLayer layer;
 
     private @NotNull List<@NotNull LobbyChatLine> shownChat;
-    private boolean gameStarted;
+    private @Nullable NetworkGameScene gameScene;
     private @Nullable String actionFailure;
 
     /**
-     * Creates a {@link RoomScene} instance; the scene owns the room and closes it when it closes.
+     * Creates a {@link RoomScene} instance; the scene owns the room and closes it when it closes, unless it handed the room over to the scene of
+     * its game.
      *
      * @param standard the shared services of the default scenes
      * @param session  the room, hosted or joined
@@ -133,7 +136,7 @@ public final class RoomScene implements ClientScene {
         this.layer = builder.build();
 
         this.shownChat     = List.of();
-        this.gameStarted   = false;
+        this.gameScene     = null;
         this.actionFailure = null;
 
         this.map.setId(MAP_ID);
@@ -184,7 +187,7 @@ public final class RoomScene implements ClientScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Polls the room and shows it, shows that its game started or shows why the room ended.
+     * Polls the room and shows it, hands it over to the scene of its started game or shows why the room ended.
      *
      * @param time the client time in milliseconds
      */
@@ -220,20 +223,22 @@ public final class RoomScene implements ClientScene {
     }
 
     /**
-     * Called once when the room's game started, on the host after Start and on every other machine once the start reached it: the hand-over
-     * point to the scene that plays the network game over the room's session. The room scene keeps the started room, shows that the game
-     * started and closes the room when it is left.
+     * Called once when the room's game started, on the host after Start and on every other machine once the start reached it: turns the controls
+     * off, shows that the game started and switches to the {@link NetworkGameScene} of the room, which owns the room from then on.
      */
     private void onGameStarted() {
-        if (this.gameStarted) {
+        if (this.gameScene != null) {
             return;
         }
 
-        this.gameStarted = true;
+        NetworkGameScene started = new NetworkGameScene(this.standard, this.session);
+
+        this.gameScene = started;
 
         this.showRoom();
         this.setControlsEnabled(false);
         this.status.setText(this.standard.getTexts().get(AppText.ROOM_STARTED));
+        this.standard.getClient().getScenes().replace(started);
     }
 
     private void fillFactions() {
@@ -272,7 +277,7 @@ public final class RoomScene implements ClientScene {
             this.shownChat = lines;
         }
 
-        if (this.gameStarted) {
+        if (this.gameScene != null) {
             return;
         }
 
@@ -497,10 +502,23 @@ public final class RoomScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Closes the room: a guest leaves it, a host's room ends for every guest.
+     * Closes the room unless the scene handed it over to the scene of its game: a guest leaves it, a host's room ends for every guest. A scene of
+     * the game whose switch is still requested ({@link SceneSwitcher#getPendingScene}) because the switcher closes is closed with the room.
      */
     @Override
     public void close() {
-        this.session.close();
+        NetworkGameScene started = this.gameScene;
+
+        if (started == null) {
+            this.session.close();
+
+            return;
+        }
+
+        if (this.standard.getClient().getScenes().getPendingScene() == started) {
+            IgnoreException.execute(
+                    started::close
+            );
+        }
     }
 }

@@ -42,7 +42,6 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
-import org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
@@ -54,7 +53,6 @@ import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -442,7 +440,6 @@ final class GameSceneScenario implements AutoCloseable {
 
     private final @NotNull SkirmishScenario content;
     private final @NotNull SkirmishGames games;
-    private final @NotNull SessionIdentity identity;
 
     private final @NotNull ModHost host;
     private final @NotNull BitmapFont font;
@@ -471,9 +468,8 @@ final class GameSceneScenario implements AutoCloseable {
 
         Files.write(mapFolder.resolve(MAP_FILE), contents);
 
-        this.content  = skirmish;
-        this.games    = created;
-        this.identity = createdIdentity;
+        this.content = skirmish;
+        this.games   = created;
 
         this.host     = ClientLaunchScenario.openHost(storage, List.of(new EngineReplayFormat(createdIdentity, created.commands, created.setupCodec)),
                                                       List.of(new EngineSaveFormat(createdIdentity, created.setupCodec)));
@@ -633,7 +629,7 @@ final class GameSceneScenario implements AutoCloseable {
         ModRoomRules rules = new ModRoomRules(this.games);
         NetworkGameSettings settings = this.createNetworkSettings();
         RoomState room = rules.createRoom(this.games.map, ROOM_CAPACITY, settings.createTurnBasedRules(settings.getDefaultTurnRate()));
-        RoomSession<A> created = this.createRoomFactory(settings).host(network, rules, room, name, NO_PASSWORD, null, name);
+        RoomSession<A> created = this.standard.createRoomSessionFactory(settings).host(network, rules, room, name, NO_PASSWORD, null, name);
 
         this.rooms.add(created);
 
@@ -650,7 +646,7 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the created {@link RoomSession} instance
      */
     <A> @NotNull RoomSession<A> joinRoom(@NotNull GameNetwork<A> network, @NotNull RoomJoin<A> join, @NotNull String name) {
-        RoomSession<A> created = this.createRoomFactory(this.createNetworkSettings()).join(network, join, name);
+        RoomSession<A> created = this.standard.createRoomSessionFactory(this.createNetworkSettings()).join(network, join, name);
 
         this.rooms.add(created);
 
@@ -659,11 +655,6 @@ final class GameSceneScenario implements AutoCloseable {
 
     private @NotNull NetworkGameSettings createNetworkSettings() {
         return new NetworkGameSettings(this.games.definition.getTickRate());
-    }
-
-    private @NotNull RoomSessionFactory createRoomFactory(@NotNull NetworkGameSettings settings) {
-        return new RoomSessionFactory(this.client.getWork(), NetworkClock.SYSTEM, this.identity, this.games, settings,
-                                      this.host.getRun().findRecordingFormat());
     }
 
     /**

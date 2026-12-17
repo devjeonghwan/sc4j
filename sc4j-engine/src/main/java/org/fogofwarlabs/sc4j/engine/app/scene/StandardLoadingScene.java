@@ -207,7 +207,8 @@ public final class StandardLoadingScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Closes the scene of the game if the loading scene has not handed over to it; a scene of the game that failed to open is closed already.
+     * Closes the scene of the game if the loading scene has not handed over to it, also when the switch to it is still requested
+     * ({@link SceneSwitcher#getPendingScene}) because the switcher closes; a scene of the game that failed to open is closed already.
      */
     @Override
     public void close() {
@@ -215,7 +216,9 @@ public final class StandardLoadingScene implements ClientScene {
 
         this.stage = Stage.ENDED;
 
-        if (closed != Stage.LOADING) {
+        boolean waiting = closed == Stage.HANDING_OVER && this.standard.getClient().getScenes().getPendingScene() == this.next;
+
+        if (closed != Stage.LOADING && !waiting) {
             return;
         }
 

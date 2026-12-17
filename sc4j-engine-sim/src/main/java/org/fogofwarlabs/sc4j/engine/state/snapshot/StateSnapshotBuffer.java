@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.function.LongSupplier;
 
 /**
  * Holds the state of one game between two ticks like a {@link StateSnapshot}, in arrays that every capture reuses and grows when needed.
@@ -33,6 +34,9 @@ import java.util.Arrays;
  * <p>
  * A capture keeps the constant arrays of the game ({@link StateSnapshotWriter#writeConstantBytes}) by reference; its size counts their entries,
  * not their bytes ({@link #getSize()}), and {@link #toSnapshot()} writes their bytes into the snapshot.
+ * <p>
+ * A buffer reads its clock before and after each part write and gives the difference to the listener of a capture; a buffer without clock
+ * gives {@code 0}.
  * <p>
  * A buffer is mutable and not thread-safe; {@link #toSnapshot()} copies its capture into an immutable {@link StateSnapshot}.
  */
@@ -105,11 +109,12 @@ public final class StateSnapshotBuffer {
          * Writes the part into the writer, or copies it from the copy source, and keeps the time and any failure. Changes only this slot, so the
          * parts of a batch can be written on different threads; it never throws.
          *
-         * @param part the recorded part
+         * @param part  the recorded part
+         * @param clock the clock of the write time, in nanoseconds
          */
-        private void write(@NotNull SnapshotContributor part) {
+        private void write(@NotNull SnapshotContributor part, @NotNull LongSupplier clock) {
             StateSnapshotWriter source = this.copySource;
-            long start = System.nanoTime();
+            long start = clock.getAsLong();
 
             try {
                 if (source != null) {
@@ -121,7 +126,7 @@ public final class StateSnapshotBuffer {
                 this.failure = failure;
             }
 
-            this.nanos  = System.nanoTime() - start;
+            this.nanos  = clock.getAsLong() - start;
             this.copied = source != null;
         }
 
@@ -171,6 +176,10 @@ public final class StateSnapshotBuffer {
         return constants;
     }
 
+    private static final @NotNull LongSupplier NO_CLOCK = () -> 0L;
+
+    private final @NotNull LongSupplier clock;
+
     private final @NotNull SnapshotPartTable partTable;
     private final @NotNull StateSnapshotWriter frame;
     private @NotNull PartSlot @NotNull [] slots;
@@ -188,9 +197,20 @@ public final class StateSnapshotBuffer {
     private int sharedSize;
 
     /**
-     * Creates a {@link StateSnapshotBuffer} instance without capture.
+     * Creates a {@link StateSnapshotBuffer} instance without capture and without clock: its part write times are {@code 0}.
      */
     public StateSnapshotBuffer() {
+        this(NO_CLOCK);
+    }
+
+    /**
+     * Creates a {@link StateSnapshotBuffer} instance without capture whose part write times come from a clock.
+     *
+     * @param clock the clock of the part write times, in nanoseconds, such as {@code System::nanoTime}
+     */
+    public StateSnapshotBuffer(@NotNull LongSupplier clock) {
+        this.clock = clock;
+
         this.partTable = new SnapshotPartTable();
         this.frame     = StateSnapshotWriter.createFrameWriter(new SnapshotConstants(), this.partTable);
         this.slots     = new PartSlot[0];
@@ -545,7 +565,7 @@ public final class StateSnapshotBuffer {
      * Writes one recorded part into the writer of its slot, or copies it from its copy source ({@link PartSlot#write}); it never throws.
      */
     private void writePart(int index) {
-        this.slots[index].write(this.partTable.getPart(index));
+        this.slots[index].write(this.partTable.getPart(index), this.clock);
     }
 
     /**

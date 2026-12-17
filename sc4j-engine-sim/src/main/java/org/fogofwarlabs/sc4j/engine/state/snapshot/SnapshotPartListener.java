@@ -18,7 +18,7 @@ public interface SnapshotPartListener {
      * @param index  the index of the part in the capture's part order
      * @param part   the part
      * @param bytes  the bytes the part took in the capture
-     * @param nanos  the time the part took to write its values or to be copied, in nanoseconds
+     * @param nanos  the time the part took to write its values or to be copied, in nanoseconds by the buffer's clock, {@code 0} without clock
      * @param copied {@code true} if the part was copied from the reference capture, {@code false} if it wrote its values
      */
     void onPartWritten(int index, @NotNull SnapshotContributor part, int bytes, long nanos, boolean copied);

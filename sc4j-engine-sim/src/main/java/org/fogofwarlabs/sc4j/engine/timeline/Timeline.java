@@ -810,7 +810,7 @@ public final class Timeline {
         }
 
         if (snapshot == null) {
-            snapshot = new StateSnapshotBuffer();
+            snapshot = new StateSnapshotBuffer(System::nanoTime);
 
             this.costs.addBuffer(snapshot.getCapacity());
         }
@@ -853,7 +853,7 @@ public final class Timeline {
         StateSnapshotBuffer buffer = this.spareBuffers.pollFirst();
 
         if (buffer == null) {
-            buffer = new StateSnapshotBuffer();
+            buffer = new StateSnapshotBuffer(System::nanoTime);
 
             this.costs.addBuffer(buffer.getCapacity());
         }

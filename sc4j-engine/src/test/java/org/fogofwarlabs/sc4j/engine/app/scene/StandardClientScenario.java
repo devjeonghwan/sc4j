@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
@@ -28,8 +29,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Runs the engine default scenes offscreen: boots a test mod without content in a folder and opens an offscreen client with the shared
- * services of the default scenes over a mod's games, under a look of one font.
+ * Runs the engine default scenes offscreen: boots a test mod, by default one without content, in a folder and opens an offscreen client with
+ * the shared services of the default scenes over a mod's games, under a look of one font.
  */
 final class StandardClientScenario implements AutoCloseable {
     /**
@@ -113,9 +114,26 @@ final class StandardClientScenario implements AutoCloseable {
      * @throws ModException if the mod cannot be booted
      */
     StandardClientScenario(@NotNull Path storage, @NotNull ModGames games) throws IOException, ModException {
+        this(ClientLaunchScenario.openHost(storage, List.of()), games);
+    }
+
+    /**
+     * Creates a {@link StandardClientScenario} instance of a mod over the mod's games.
+     *
+     * @param storage the folder of the test install
+     * @param mod     the mod, for example one that registers the content the games use
+     * @param games   the mod's games
+     * @throws IOException  if the storage folder cannot be created
+     * @throws ModException if the mod cannot be booted
+     */
+    StandardClientScenario(@NotNull Path storage, @NotNull Mod mod, @NotNull ModGames games) throws IOException, ModException {
+        this(ClientLaunchScenario.openHost(storage, mod), games);
+    }
+
+    private StandardClientScenario(@NotNull ModHost host, @NotNull ModGames games) {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
-        this.host     = ClientLaunchScenario.openHost(storage, List.of());
+        this.host     = host;
         this.font     = ClientLaunchScenario.createFont(canvas);
         this.client   = ClientLaunchScenario.createClient(this.host, canvas);
         this.standard = new StandardClient(this.client, games, new FontLook(this.font));

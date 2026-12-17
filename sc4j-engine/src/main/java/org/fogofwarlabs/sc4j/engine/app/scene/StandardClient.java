@@ -8,8 +8,10 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
@@ -17,12 +19,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
- * engine texts of the run's locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}). It
- * records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording}) and stores it in the mod's replay folder.
- * The main menu owns it and closes it when the client ends.
+ * engine texts of the run's locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}),
+ * describes a game's setup ({@link #describe}), records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording})
+ * and stores it in the mod's replay folder. The main menu owns it and closes it when the client ends.
  */
 public final class StandardClient implements AutoCloseable {
     /**
@@ -125,6 +129,27 @@ public final class StandardClient implements AutoCloseable {
         }
 
         this.client.getScenes().replace(current);
+    }
+
+    /**
+     * Describes a game: the map's name and the players of its human and computer slots ({@link AppText#SETUP_DESCRIPTION}), each by its shown
+     * name ({@link #getPlayerName}).
+     *
+     * @param setup the game's setup
+     * @return the description, the map's name alone for a setup without human and computer slots
+     */
+    public @NotNull String describe(@NotNull GameSetup setup) {
+        List<String> players = new ArrayList<>();
+
+        for (PlayerSlot slot : GameFileSummary.findPlayingSlots(setup.getPlayers())) {
+            players.add(this.getPlayerName(slot));
+        }
+
+        if (players.isEmpty()) {
+            return setup.getMap().getName();
+        }
+
+        return this.texts.format(AppText.SETUP_DESCRIPTION, setup.getMap().getName(), String.join(this.texts.get(AppText.SETUP_AGAINST), players));
     }
 
     /**

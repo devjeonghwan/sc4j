@@ -120,6 +120,10 @@ public enum AppText implements TranslatedText {
      */
     SETUP_SLOT,
     /**
+     * The label of a playing slot's faction list.
+     */
+    SETUP_FACTION,
+    /**
      * The player of the slot the person at this machine plays.
      */
     SETUP_YOU,
@@ -127,6 +131,10 @@ public enum AppText implements TranslatedText {
      * The player of a slot a computer player plays.
      */
     SETUP_COMPUTER,
+    /**
+     * The player of a closed slot: the game has no player in it.
+     */
+    SETUP_CLOSED,
     /**
      * The label of the start button.
      */

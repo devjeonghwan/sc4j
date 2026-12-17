@@ -33,6 +33,8 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      */
     public static final int QUIT_ID = START_ID + 3;
 
+    private static final int DIALOG_MARGIN = 16;
+
     private final @NotNull StandardClient standard;
     private final @NotNull UiLayer layer;
 
@@ -50,6 +52,8 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
                                                       .get(texts.getLocale().toLanguageTag()),
                                               List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_REPLAYS),
                                                                  texts.get(AppText.MENU_OPTIONS), texts.get(AppText.MENU_QUIT)));
+
+        this.layer.setMargin(DIALOG_MARGIN);
     }
 
     /**
@@ -93,6 +97,26 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      */
     @Override
     public void update(long time) {
+    }
+
+    /**
+     * Returns the logical width the scene needs to show whole: the menu's width with a margin on each side.
+     *
+     * @return the logical width the scene needs
+     */
+    @Override
+    public int getMinimumWidth() {
+        return this.layer.getMinimumWidth();
+    }
+
+    /**
+     * Returns the logical height the scene needs to show whole: the menu's height with a margin on each side.
+     *
+     * @return the logical height the scene needs
+     */
+    @Override
+    public int getMinimumHeight() {
+        return this.layer.getMinimumHeight();
     }
 
     /**

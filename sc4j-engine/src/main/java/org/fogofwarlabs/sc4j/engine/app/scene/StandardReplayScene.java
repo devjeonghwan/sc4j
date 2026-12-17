@@ -124,7 +124,7 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
 
         playing.addListener(this);
         this.showGame(playing, false);
-        this.addMessage(standard.getTexts().format(AppText.REPLAY_OF, read.getSetup().getMap().getName()));
+        this.addMessage(standard.getTexts().format(AppText.REPLAY_OF, standard.describe(read.getSetup())));
     }
 
     /**

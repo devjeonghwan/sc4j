@@ -28,8 +28,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Creates the parts of an offscreen engine client: the host of a small mod without simulation booted in the test's process, an image
- * canvas, a silent audio mixer and a font whose printable ASCII glyphs are filled squares.
+ * Creates the parts of an offscreen engine client: the host of a small mod without simulation, or of a given mod, booted in the test's
+ * process, an image canvas, a silent audio mixer and a font whose printable ASCII glyphs are filled squares.
  */
 public final class ClientLaunchScenario {
     /**
@@ -98,7 +98,20 @@ public final class ClientLaunchScenario {
      */
     public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException,
                                                                                                                                   IOException {
-        return open(MANIFEST, folder, replayFormats);
+        return open(MANIFEST, folder, new ScenesMod(replayFormats));
+    }
+
+    /**
+     * Boots the given mod under the manifest of the small test mod, installed in the given folder.
+     *
+     * @param folder the folder of the test install
+     * @param mod    the mod
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull Mod mod) throws ModException, IOException {
+        return open(MANIFEST, folder, mod);
     }
 
     /**
@@ -111,7 +124,7 @@ public final class ClientLaunchScenario {
      * @throws IOException  if the storage folder cannot be created
      */
     public static @NotNull ModHost openHostWithVoiceVolume(@NotNull Path folder) throws ModException, IOException {
-        return open(VOICE_VOLUME_MANIFEST, folder, List.of());
+        return open(VOICE_VOLUME_MANIFEST, folder, new ScenesMod(List.of()));
     }
 
     /**
@@ -145,10 +158,9 @@ public final class ClientLaunchScenario {
         return new BitmapFont(canvas, new FontFace(LINE_HEIGHT, GLYPH_SIZE, PixelLayer.ofAlpha(alphas), glyphs), TextColorHook.NONE);
     }
 
-    private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException,
-                                                                                                                                                         IOException {
+    private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull Mod mod) throws ModException, IOException {
         try {
-            return TestModHost.open(ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8)), new ScenesMod(replayFormats), folder);
+            return TestModHost.open(ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8)), mod, folder);
         } catch (ManifestException | SettingValuesException exception) {
             throw Exceptions.newIllegalStateException(exception, "The test mod cannot be booted: {0}", exception.getMessage());
         }

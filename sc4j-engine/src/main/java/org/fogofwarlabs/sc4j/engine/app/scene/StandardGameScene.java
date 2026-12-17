@@ -117,7 +117,7 @@ public final class StandardGameScene extends SessionScene {
             }
         }
 
-        this.addMessage(this.setup.getMap().getName());
+        this.addMessage(standard.describe(this.setup));
     }
 
     /**

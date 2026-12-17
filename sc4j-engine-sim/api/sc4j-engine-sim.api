@@ -2184,6 +2184,7 @@ public final class org.fogofwarlabs.sc4j.engine.file.StartDataKey<T> {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.ControllerKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.ControllerKind> {
+  public boolean isPlaying();
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind COMPUTER;
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind HUMAN;
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind NEUTRAL;

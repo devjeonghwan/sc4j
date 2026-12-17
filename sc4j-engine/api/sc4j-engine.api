@@ -68,8 +68,10 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText REPLAY_OF;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText REPLAY_STATUS;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_AGAINST;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_CLOSED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_COMPUTER;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_DESCRIPTION;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_FACTION;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_MAP;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_SLOT;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText SETUP_START;
@@ -495,11 +497,15 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
 public final class org.fogofwarlabs.sc4j.engine.app.scene.SkirmishSetupScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isTakingText();
+  public int getMinimumHeight();
+  public int getMinimumWidth();
   public org.fogofwarlabs.sc4j.engine.app.scene.SkirmishSetupScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
+  public org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(long);
   public static final int BACK_ID = 11;
   public static final int START_ID = 10;
   public static org.fogofwarlabs.sc4j.engine.game.GameSetup createPersonSetup(org.fogofwarlabs.sc4j.engine.game.GameSetup);
+  public static org.fogofwarlabs.sc4j.engine.game.GameSetup createSetup(org.fogofwarlabs.sc4j.engine.game.GameSetup, java.util.List<org.fogofwarlabs.sc4j.engine.game.ControllerKind>, java.util.List<org.fogofwarlabs.sc4j.engine.content.type.Faction>, long);
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
@@ -509,6 +515,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.SkirmishSetupScene imp
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardClient implements java.lang.AutoCloseable {
+  public java.lang.String describe(org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public java.lang.String storeReplay(org.fogofwarlabs.sc4j.engine.file.GameRecording, long);
   public org.fogofwarlabs.sc4j.engine.app.AppTexts getTexts();
   public org.fogofwarlabs.sc4j.engine.app.SceneClient getClient();
@@ -562,6 +569,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implement
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene,org.fogofwarlabs.sc4j.engine.app.GameFileListScene$Listener {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isTakingText();
+  public int getMinimumHeight();
+  public int getMinimumWidth();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
   public static final int OPTIONS_ID = 12;

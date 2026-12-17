@@ -67,15 +67,18 @@ public final class ClientLaunchScenario {
                                                                  " \"default\": " + VOICE_VOLUME_DEFAULT + ", \"min\": 0, \"max\": 100}]}";
 
     /**
-     * Registers the given replay formats, and the given games on the given maps, and nothing else.
+     * Registers the given replay and save formats, and the given games on the given maps, and nothing else.
      */
     private static final class ScenesMod implements Mod {
         private final @NotNull List<@NotNull GameFileFormat<?>> replayFormats;
+        private final @NotNull List<@NotNull GameFileFormat<?>> saveFormats;
         private final @Nullable MapSource maps;
         private final ModGames.@Nullable Factory games;
 
-        private ScenesMod(@NotNull List<@NotNull GameFileFormat<?>> replayFormats, @Nullable MapSource maps, ModGames.@Nullable Factory games) {
+        private ScenesMod(@NotNull List<@NotNull GameFileFormat<?>> replayFormats, @NotNull List<@NotNull GameFileFormat<?>> saveFormats,
+                          @Nullable MapSource maps, ModGames.@Nullable Factory games) {
             this.replayFormats = List.copyOf(replayFormats);
+            this.saveFormats   = List.copyOf(saveFormats);
             this.maps          = maps;
             this.games         = games;
         }
@@ -87,6 +90,10 @@ public final class ClientLaunchScenario {
 
             for (GameFileFormat<?> format : this.replayFormats) {
                 registration.registerReplayFormat(fileContext -> format);
+            }
+
+            for (GameFileFormat<?> format : this.saveFormats) {
+                registration.registerSaveFormat(fileContext -> format);
             }
 
             if (registeredMaps != null && registeredGames != null) {
@@ -112,7 +119,22 @@ public final class ClientLaunchScenario {
      */
     public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats) throws ModException,
                                                                                                                                   IOException {
-        return open(MANIFEST, folder, new ScenesMod(replayFormats, null, null));
+        return openHost(folder, replayFormats, List.of());
+    }
+
+    /**
+     * Boots a mod without simulation that registers the given replay and save formats, installed in the given folder.
+     *
+     * @param folder        the folder of the test install
+     * @param replayFormats the mod's replay formats
+     * @param saveFormats   the mod's save formats
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHost(@NotNull Path folder, @NotNull List<@NotNull GameFileFormat<?>> replayFormats,
+                                            @NotNull List<@NotNull GameFileFormat<?>> saveFormats) throws ModException, IOException {
+        return open(MANIFEST, folder, new ScenesMod(replayFormats, saveFormats, null, null));
     }
 
     /**
@@ -141,7 +163,7 @@ public final class ClientLaunchScenario {
      */
     public static @NotNull ModHost openHostWithGames(@NotNull Path folder, @NotNull MapSource maps, ModGames.@NotNull Factory games) throws ModException,
                                                                                                                                               IOException {
-        return open(MANIFEST, folder, new ScenesMod(List.of(), maps, games));
+        return open(MANIFEST, folder, new ScenesMod(List.of(), List.of(), maps, games));
     }
 
     /**
@@ -154,7 +176,7 @@ public final class ClientLaunchScenario {
      * @throws IOException  if the storage folder cannot be created
      */
     public static @NotNull ModHost openHostWithVoiceVolume(@NotNull Path folder) throws ModException, IOException {
-        return open(VOICE_VOLUME_MANIFEST, folder, new ScenesMod(List.of(), null, null));
+        return open(VOICE_VOLUME_MANIFEST, folder, new ScenesMod(List.of(), List.of(), null, null));
     }
 
     /**

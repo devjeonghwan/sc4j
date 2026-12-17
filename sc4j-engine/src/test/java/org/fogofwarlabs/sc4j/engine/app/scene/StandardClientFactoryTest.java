@@ -113,6 +113,8 @@ final class StandardClientFactoryTest {
             client.runFrame(0, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
             pressEnter(client, 1);
             pressEnter(client, 2);
+            client.runFrame(3, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+            client.runFrame(4, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
             StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, client.getScenes().getScene());
             Game game = scene.getGame();

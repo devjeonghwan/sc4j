@@ -1260,6 +1260,12 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 - 네트워크 세션은 구성원의 이탈마다 그것이 적용되는 틱에 기록기에 넘깁니다(`DepartureCommandType`, 종류와 이유를 가진 `DepartureCommand`, 구성원의 플레이어와 함께, 관전자는 없음).
 - 모드는 첫 리플레이 형식 `ModRun.findRecordingFormat()`으로 기록하며, `ModRun.writeReplay(recording, baseName)`은 기록을 리플레이 폴더에 기본 이름과 형식의 `getFileExtension()`으로 씁니다.
 
+저장:
+
+- 저장 형식은 게임을 저장하고 불러오기도 합니다: `writeSave(game)`은 틱 사이의 게임 파일을 쓰고, `readSave(contents)`는 `SavedGame`을 돌려주며 그 `createGame(games)`가 저장된 상태로 설정의 게임을 만듭니다.
+- 모드는 첫 저장 형식으로 저장합니다: `ModRun.writeSave(game, baseName)`은 저장 폴더에 기본 이름과 형식의 `getFileExtension()`으로 쓰고, `ModRun.readSave(file)`은 파일을 알아보는 저장 형식으로 읽습니다.
+- 엔진 기본 클라이언트는 로컬 게임을 게임 메뉴(저장)에서 저장하고 주 메뉴(불러오기, `GameFileListScene.createSaveList`의 목록)에서 `StandardGameScene`으로 불러옵니다.
+
 파일:
 
 - 파일은 저장 폴더(`replays/`, `saves/`)에 둡니다.

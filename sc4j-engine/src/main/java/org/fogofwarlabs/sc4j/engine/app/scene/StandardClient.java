@@ -6,12 +6,16 @@ import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
+import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
@@ -27,7 +31,8 @@ import java.util.List;
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
  * engine texts of the run's locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}),
  * describes a game's setup ({@link #describe}), records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording})
- * and stores it in the mod's replay folder. The main menu owns it and closes it when the client ends.
+ * and stores it in the mod's replay folder, saves a game in the run's first save format to the mod's save folder ({@link #storeSave}), and binds
+ * the button sounds of the menus and popups ({@link #bindSounds}). The main menu owns it and closes it when the client ends.
  */
 public final class StandardClient implements AutoCloseable {
     /**
@@ -38,6 +43,8 @@ public final class StandardClient implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(StandardClient.class);
 
     private static final @NotNull String REPLAY_PREFIX = "game-";
+    private static final @NotNull String SAVE_PREFIX = "save-";
+    private static final @NotNull String TICK_SEPARATOR = "-";
 
     private final @NotNull SceneClient client;
     private final @NotNull ModGames games;
@@ -155,11 +162,36 @@ public final class StandardClient implements AutoCloseable {
     }
 
     /**
-     * Opens a popup over the current scene: pushes its layer on the client's layer stack and plays the open sound.
+     * Binds the button sounds of a menu's or a popup's layer in its controller ({@link LayerController#bindAll()}): a button that runs plays
+     * {@link ClientSound#CLICK} before the handlers bound after, and an enabled, unselected button the pointer moves onto plays
+     * {@link ClientSound#HOVER}. Each call binds the sounds once more.
      *
-     * @param popup the popup's layer, modal and centered
+     * @param layer the layer
+     */
+    public void bindSounds(@NotNull UiLayer layer) {
+        layer.getController().bindAll().onActivated(this::playClick).onHovered(this::playHover);
+    }
+
+    private void playClick(@NotNull Widget widget) {
+        if (widget instanceof Button) {
+            this.look.play(ClientSound.CLICK);
+        }
+    }
+
+    private void playHover(@NotNull Widget widget) {
+        if (widget instanceof Button button && button.isEnabled() && !button.isSelected()) {
+            this.look.play(ClientSound.HOVER);
+        }
+    }
+
+    /**
+     * Opens a new popup over the current scene: binds its button sounds ({@link #bindSounds}), pushes its layer on the client's layer stack and
+     * plays the open sound.
+     *
+     * @param popup the popup's layer, modal and centered, not opened before
      */
     public void openPopup(@NotNull UiLayer popup) {
+        this.bindSounds(popup);
         this.client.getLayers().push(popup);
         this.look.play(ClientSound.OPEN);
     }
@@ -187,19 +219,40 @@ public final class StandardClient implements AutoCloseable {
 
     /**
      * Stores a recorded replay in the mod's replay folder, named with the file name extension of the run's first replay format
-     * ({@link ModRun#writeReplay}).
+     * ({@link ModRun#writeReplay}). The file is named by the game's seed, and also by the start tick for a replay that starts after tick 0, such
+     * as the replay of a loaded game, so that it keeps the replay of the game it goes on with.
      *
      * @param recording the recording of the replay, created by {@link #createRecording}
-     * @param seed      the game's seed, which names the file
+     * @param seed      the game's seed
+     * @param startTick the tick of the game when the recording started
      * @return the replay's file name, or an empty text if it cannot be stored
      */
-    public @NotNull String storeReplay(@NotNull GameRecording recording, long seed) {
-        String baseName = REPLAY_PREFIX + seed;
+    public @NotNull String storeReplay(@NotNull GameRecording recording, long seed, int startTick) {
+        String baseName = startTick == 0 ? REPLAY_PREFIX + seed : REPLAY_PREFIX + seed + TICK_SEPARATOR + startTick;
 
         try {
             return this.client.getRun().writeReplay(recording, baseName);
         } catch (IOException exception) {
             LOGGER.warning("REPLAY NOT STORED: {0} ({1})", baseName, exception.getMessage());
+
+            return "";
+        }
+    }
+
+    /**
+     * Saves a game between two ticks in the mod's save folder, in the run's first save format ({@link ModRun#writeSave}), named by the game's
+     * seed and tick.
+     *
+     * @param game the game
+     * @return the saved game's file name, or an empty text if it cannot be saved
+     */
+    public @NotNull String storeSave(@NotNull Game game) {
+        String baseName = SAVE_PREFIX + game.getSetup().getSeed() + TICK_SEPARATOR + game.getClock().getTick();
+
+        try {
+            return this.client.getRun().writeSave(game, baseName);
+        } catch (IOException | IllegalStateException | IllegalArgumentException exception) {
+            LOGGER.warning("GAME NOT SAVED: {0} ({1})", baseName, exception.getMessage());
 
             return "";
         }

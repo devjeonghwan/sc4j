@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.exampleclient.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.app.*;
+import org.fogofwarlabs.sc4j.engine.app.scene.ClientLook;
+import org.fogofwarlabs.sc4j.engine.app.scene.ClientMusic;
 import org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerUtils;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardClient;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup;
@@ -24,9 +26,9 @@ import java.util.Locale;
 /**
  * Shows the example's title, drawn in code: a dark backdrop with a band of diamonds, the mod's name in large letters and a dialog of the engine
  * menu builder ({@link MenuLayerUtils}) with watch ({@link WatchScene}), replays (the engine's list of stored replays, then the engine
- * {@link StandardReplayScene}), options (the engine {@link StandardOptionsPopup}) and quit. The replay list shows the same backdrop. The client
- * keeps the title open while the other scenes show (its retained scene); it owns the shared services of the scenes and closes them when the
- * client closes it.
+ * {@link StandardReplayScene}), options (the engine {@link StandardOptionsPopup}) and quit. The replay list shows the same backdrop. The buttons
+ * play the look's button sounds and the title plays the menu music each time it shows. The client keeps the title open while the other scenes
+ * show (its retained scene); it owns the shared services of the scenes and closes them when the client closes it.
  */
 public final class TitleScene implements ClientScene, GameFileListScene.Listener {
     /**
@@ -80,13 +82,15 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
     private final float @NotNull [] diamond;
 
     /**
-     * Creates a {@link TitleScene} instance that owns the shared services of the scenes.
+     * Creates a {@link TitleScene} instance that owns the shared services of the scenes: binds the button sounds ({@link StandardClient#bindSounds})
+     * and each button to the scene it starts, the options popup or the end of the client.
      *
      * @param standard the shared services, closed with the scene
      */
     public TitleScene(@NotNull StandardClient standard) {
         AppTexts texts = standard.getTexts();
         Locale locale = texts.getLocale();
+        SceneClient client = standard.getClient();
 
         this.standard   = standard;
         this.title      = findTitle(standard.getClient().getRun());
@@ -96,6 +100,14 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
                                              List.of(ExampleText.WATCH.get(locale), texts.get(AppText.MENU_REPLAYS),
                                                      texts.get(AppText.MENU_OPTIONS), texts.get(AppText.MENU_QUIT)));
         this.diamond = new float[QuadrilateralUtils.CORNER_VALUES];
+
+        LayerController controller = this.layer.getController();
+
+        standard.bindSounds(this.layer);
+        controller.bind(WATCH_ID).onActivated(button -> client.getScenes().replace(new WatchScene(standard, this.createSetup(client))));
+        controller.bind(REPLAYS_ID).onActivated(button -> client.getScenes().replace(this.createReplayList()));
+        controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(standard));
+        controller.bind(QUIT_ID).onActivated(button -> client.requestQuit());
     }
 
     /**
@@ -110,19 +122,13 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Binds each button to the scene it starts, the options popup or the end of the client.
+     * Plays the menu music ({@link ClientLook#playMusic}, {@link ClientMusic#MENU}).
      *
      * @param context the client's shared services
      */
     @Override
     public void open(@NotNull SceneClient context) {
-        StandardClient services = this.standard;
-        LayerController controller = this.layer.getController();
-
-        controller.bind(WATCH_ID).onActivated(button -> context.getScenes().replace(new WatchScene(services, this.createSetup(context))));
-        controller.bind(REPLAYS_ID).onActivated(button -> context.getScenes().replace(this.createReplayList()));
-        controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(services));
-        controller.bind(QUIT_ID).onActivated(button -> context.requestQuit());
+        this.standard.getLook().playMusic(ClientMusic.MENU);
     }
 
     private @NotNull GameSetup createSetup(@NotNull SceneClient context) {
@@ -137,6 +143,7 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
                                                                     services.getClient().getRun().getGameDefinition().getTickRate(), this);
 
         list.setBackdrop(this::drawBackdrop);
+        services.bindSounds(list.getLayer());
 
         return list;
     }

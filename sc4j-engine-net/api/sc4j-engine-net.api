@@ -569,6 +569,7 @@ public interface org.fogofwarlabs.sc4j.engine.net.room.RoomModData {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.room.RoomSession<A> implements java.io.Closeable {
+  public boolean isDecided();
   public boolean isEveryoneReady();
   public boolean isReadyToStart();
   public boolean runTick();

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -16,8 +19,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Tests the engine default replay scene on the replay the default game scene stores: the followed player's name and {@code /seek} forward
- * and back.
+ * Tests the engine default replay scene on the replay the default game scene stores: the followed player's name, {@code /seek} forward and back,
+ * and a game menu without save.
  */
 final class StandardReplaySceneTest {
     private static final long PLAYED_MILLISECONDS = 4000;
@@ -102,6 +105,22 @@ final class StandardReplaySceneTest {
 
             Assertions.assertEquals(GameTimeUtils.parse(BACK_TIME, tickRate), player.getTick());
             Assertions.assertSame(player.getSimulation().getGame(), scene.getSession().getGame(), "the scene shows the played game");
+        }
+    }
+
+    @Test
+    void replay_scene_game_menu_cannot_save_the_replayed_game(@TempDir @NotNull Path storage) throws IOException, ModException {
+        Path replay = playGame(storage);
+
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            scenario.startReplay(replay);
+            scenario.press(Key.ESCAPE);
+            scenario.runFrame(FRAME_MILLISECONDS);
+
+            UiLayer menu = scenario.getClient().getLayers().getTop();
+
+            Assertions.assertNotNull(menu);
+            Assertions.assertFalse(menu.getController().get(SessionScene.SAVE_ID, Widget.class).isEnabled(), "save is disabled");
         }
     }
 }

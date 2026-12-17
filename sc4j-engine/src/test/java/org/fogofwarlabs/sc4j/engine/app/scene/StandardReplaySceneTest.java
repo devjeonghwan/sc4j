@@ -1,0 +1,107 @@
+package org.fogofwarlabs.sc4j.engine.app.scene;
+
+import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * Tests the engine default replay scene on the replay the default game scene stores: the followed player's name and {@code /seek} forward
+ * and back.
+ */
+final class StandardReplaySceneTest {
+    private static final long PLAYED_MILLISECONDS = 4000;
+    private static final long FRAME_MILLISECONDS = 1000;
+    private static final int SEEK_FRAME_LIMIT = 100;
+
+    private static final @NotNull String FORWARD_TIME = "0:03";
+    private static final @NotNull String BACK_TIME = "0:01";
+
+    /**
+     * Plays a game in the default game scene for {@value #PLAYED_MILLISECONDS} milliseconds and leaves it, which stores its replay.
+     *
+     * @param storage the folder of the test install
+     * @return the stored replay file
+     */
+    private static @NotNull Path playGame(@NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardGameScene scene = scenario.startGame();
+
+            for (long time = FRAME_MILLISECONDS; time <= PLAYED_MILLISECONDS; time += FRAME_MILLISECONDS) {
+                scenario.runFrame(time);
+            }
+
+            scene.leave();
+
+            try (Stream<Path> files = Files.list(scenario.getReplaysDirectory())) {
+                List<Path> replays = files.toList();
+
+                Assertions.assertEquals(1, replays.size(), "leaving the game stores its replay");
+
+                return replays.getFirst();
+            }
+        }
+    }
+
+    /**
+     * Types {@code /seek} with a game time, runs frames without elapsed time until the seek is done and one more, in which the scene shows the
+     * game of a playback the seek restarted.
+     *
+     * @param scenario the scenario of the open replay scene
+     * @param player   the replay's player
+     * @param time     the game time
+     */
+    private static void seek(@NotNull GameSceneScenario scenario, @NotNull ReplayPlayer player, @NotNull String time) throws IOException {
+        scenario.typeLine("/seek " + time);
+
+        for (int frame = 0; frame < SEEK_FRAME_LIMIT && player.isSeeking(); frame++) {
+            scenario.runFrame(0);
+        }
+
+        Assertions.assertFalse(player.isSeeking(), "the seek to " + time + " ends");
+
+        scenario.runFrame(0);
+    }
+
+    @Test
+    void replay_scene_names_the_followed_player_by_its_faction(@TempDir @NotNull Path storage) throws IOException, ModException {
+        Path replay = playGame(storage);
+
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardReplayScene scene = scenario.startReplay(replay);
+
+            Assertions.assertEquals(scenario.getContent().getWardens().getId().getName(), scene.getViewedPlayerName());
+        }
+    }
+
+    @Test
+    void seek_command_plays_the_replay_to_a_game_time_and_back(@TempDir @NotNull Path storage) throws IOException, ModException {
+        Path replay = playGame(storage);
+
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardReplayScene scene = scenario.startReplay(replay);
+            ReplayPlayer player = scene.getPlayer();
+            TickRate tickRate = player.getSimulation().getGame().getDefinition().getTickRate();
+
+            seek(scenario, player, FORWARD_TIME);
+
+            Assertions.assertEquals(GameTimeUtils.parse(FORWARD_TIME, tickRate), player.getTick());
+            Assertions.assertTrue(scenario.getMessages(scene).stream().anyMatch(line -> line.contains(FORWARD_TIME)), "the command answers");
+
+            seek(scenario, player, BACK_TIME);
+
+            Assertions.assertEquals(GameTimeUtils.parse(BACK_TIME, tickRate), player.getTick());
+            Assertions.assertSame(player.getSimulation().getGame(), scene.getSession().getGame(), "the scene shows the played game");
+        }
+    }
+}

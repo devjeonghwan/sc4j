@@ -81,9 +81,12 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
 
     private @NotNull GameFileListScene createReplayList() {
         StandardClient services = this.standard;
+        GameFileListScene list = GameFileListScene.createReplayList(services.getLook().getTheme(), services.getTexts(),
+                                                                    services.getClient().getRun().getGameDefinition().getTickRate(), this);
 
-        return GameFileListScene.createReplayList(services.getLook().getTheme(), services.getTexts(),
-                                                  services.getClient().getRun().getGameDefinition().getTickRate(), this);
+        list.setPlayerNames(services::getPlayerName);
+
+        return list;
     }
 
     /**

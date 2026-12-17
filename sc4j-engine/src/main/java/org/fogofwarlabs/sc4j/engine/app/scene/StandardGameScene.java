@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
 import org.fogofwarlabs.sc4j.engine.client.hud.SelectionDisplay;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
@@ -19,9 +20,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Plays a local game of the local player against the computer players of the setup: the engine default game scene. The game runs its ticks
  * through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the speed, records its replay
- * ({@link StandardClient#createRecording}) and stores it when the game ends or is left. The game menu pauses the game while it is open;
- * {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. When the game is decided the outcome shows as a
- * message and the scene returns to the main menu on the next leave.
+ * ({@link StandardClient#createRecording}) and stores it when the game ends or is left. The HUD's queue region holds the engine
+ * {@link ProductionQueuePanel}, whose slots cancel their entries. The game menu pauses the game while it is open; {@code /speed},
+ * {@code /pause}, {@code /resume} and {@code /leave} are the session commands. When the game is decided the outcome shows as a message and the
+ * scene returns to the main menu on the next leave.
  */
 public final class StandardGameScene extends SessionScene {
     private static int findPersonSlot(@NotNull GameSetup setup) {
@@ -82,8 +84,8 @@ public final class StandardGameScene extends SessionScene {
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Creates the game and its local session with the replay recorder, and the screen with the look's command card. The session of an earlier
-     * open is closed.
+     * Creates the game and its local session with the replay recorder, and the screen with the look's command card and the production queue
+     * panel, whose slots cancel through the command card's cancel action. The session of an earlier open is closed.
      *
      * @param context the client's shared services
      */
@@ -106,16 +108,22 @@ public final class StandardGameScene extends SessionScene {
         this.openScreen(started, this.pacer, this.pacer::setPaused);
 
         GameScreen screen = this.getScreen();
-        CommandCardSetup card = standard.getLook().createCommandCard(created, standard.getGames(), context.getRun().getContext().getLocale());
+        ClientLook look = standard.getLook();
+        CommandCardSetup card = look.createCommandCard(created, standard.getGames(), context.getRun().getContext().getLocale());
         SelectionDisplay selected = screen.getHud().getSelectionDisplay();
+        ProductionQueuePanel queue = new ProductionQueuePanel(screen.getView(), screen.getSelection(), screen.getIssuer(), look.getFont(),
+                                                              look.getNames(), screen.getTexts());
 
         if (card != null) {
             screen.setCommandCardSource(card.getSource(), card.getDefaultAction());
+            queue.setCancelAction(card.getCancelAction());
 
             if (card.getOrderTexts() != null && selected != null) {
                 selected.setOrderTexts(card.getOrderTexts());
             }
         }
+
+        screen.getHud().setQueueDisplay(queue);
 
         this.addMessage(this.setup.getMap().getName());
     }

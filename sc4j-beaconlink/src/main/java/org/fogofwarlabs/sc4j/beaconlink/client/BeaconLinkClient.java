@@ -68,7 +68,7 @@ import java.util.random.RandomGenerator;
  * use. The session keeps the channel datagrams, the replies to its own waiting requests from the requests' nodes (and to its whispers from
  * the targets' home nodes), the signals and whispers for its key from its registered nodes and the topic pushes of its registered nodes for
  * every topic the peer does not take part in; every other datagram goes to the peer, which checks and counts it. The peer greets the
- * session's nodes as seeds, and the session does not learn the peer's own key as a node.
+ * session's nodes as seeds, and the session does not learn the peer's own key as a learned peer.
  * <p>
  * The session ends when the account signs out everywhere else from another connection after this one started: when the sign-out comes in
  * the account's own topic, or when a node refuses its registration for it ({@code SIGNED_OUT}). It then closes its channels, withdraws its
@@ -238,7 +238,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return the session's nodes in list order: the run's configured nodes, then the nodes learned in earlier sessions
+     * @return the session's nodes in list order: the run's configured nodes, then the learned peers it contacts
      */
     @Override
     public @NotNull List<@NotNull LinkNode> getNodes() {

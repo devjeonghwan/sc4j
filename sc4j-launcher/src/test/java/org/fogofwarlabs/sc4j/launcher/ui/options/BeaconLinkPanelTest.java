@@ -11,10 +11,10 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeRunner;
-import org.fogofwarlabs.sc4j.launcher.peer.LauncherNodeStatus;
-import org.fogofwarlabs.sc4j.launcher.peer.NodeRole;
-import org.fogofwarlabs.sc4j.launcher.peer.NodeSettings;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeRunner;
+import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeStatus;
+import org.fogofwarlabs.sc4j.launcher.node.NodeRole;
+import org.fogofwarlabs.sc4j.launcher.node.NodeSettings;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,7 +38,7 @@ final class BeaconLinkPanelTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final int LOCAL_PORT = 50_000;
     private static final int OBSERVED_PORT = 50_001;
-    private static final int LIVE_PEERS = 3;
+    private static final int LIVE_NODES = 3;
     private static final int LEARNED_PEERS = 2;
 
     private static final @NotNull String LABEL_SELECTOR = ".label";
@@ -62,12 +62,12 @@ final class BeaconLinkPanelTest {
     }
 
     @Test
-    void the_off_role_shows_only_the_network_state_and_the_peers(@TempDir @NotNull Path directory) throws Exception {
+    void the_off_role_shows_only_the_network_state_and_the_nodes(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.KOREAN);
         List<String> shown = this.showStatus(directory, texts, createStatus(new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT)), false);
 
         Assertions.assertTrue(shown.contains(texts.describeBootstrapState(BootstrapState.CONNECTED)), shown::toString);
-        Assertions.assertTrue(shown.contains(texts.format("beaconlink.peers", LIVE_PEERS, LEARNED_PEERS)), shown::toString);
+        Assertions.assertTrue(shown.contains(texts.format("beaconlink.nodes", LIVE_NODES, LEARNED_PEERS)), shown::toString);
         Assertions.assertFalse(shown.contains(texts.describeReachability(Reachability.NOT_REACHABLE, LOCAL_PORT)), shown::toString);
         Assertions.assertTrue(shown.stream().noneMatch(text -> text.contains(Integer.toString(LOCAL_PORT))), shown::toString);
     }
@@ -79,7 +79,7 @@ final class BeaconLinkPanelTest {
 
         Assertions.assertTrue(shown.contains(texts.get("beaconlink.node.help")), shown::toString);
         Assertions.assertTrue(shown.contains(texts.describeBootstrapState(BootstrapState.CONNECTED)), shown::toString);
-        Assertions.assertTrue(shown.contains(texts.format("beaconlink.peers", LIVE_PEERS, LEARNED_PEERS)), shown::toString);
+        Assertions.assertTrue(shown.contains(texts.format("beaconlink.nodes", LIVE_NODES, LEARNED_PEERS)), shown::toString);
         Assertions.assertTrue(shown.contains(texts.describeReachability(Reachability.NOT_REACHABLE, LOCAL_PORT)), shown::toString);
         Assertions.assertTrue(shown.stream().anyMatch(text -> text.contains(Integer.toString(LOCAL_PORT)) &&
                                                               text.contains(Integer.toString(OBSERVED_PORT))), shown::toString);
@@ -91,12 +91,12 @@ final class BeaconLinkPanelTest {
         List<String> shown = this.showStatus(directory, texts, null, true);
 
         Assertions.assertTrue(shown.contains(texts.get("beaconlink.elsewhere")), shown::toString);
-        Assertions.assertFalse(shown.contains(texts.format("beaconlink.peers", LIVE_PEERS, LEARNED_PEERS)), shown::toString);
+        Assertions.assertFalse(shown.contains(texts.format("beaconlink.nodes", LIVE_NODES, LEARNED_PEERS)), shown::toString);
     }
 
     private static @NotNull LauncherNodeStatus createStatus(@NotNull NodeSettings settings) {
         return new LauncherNodeStatus(settings, new InetSocketAddress(LOOPBACK, LOCAL_PORT), new InetSocketAddress(LOOPBACK, OBSERVED_PORT),
-                                      Reachability.NOT_REACHABLE, BootstrapState.CONNECTED, LIVE_PEERS, LEARNED_PEERS);
+                                      Reachability.NOT_REACHABLE, BootstrapState.CONNECTED, LIVE_NODES, LEARNED_PEERS);
     }
 
     /**

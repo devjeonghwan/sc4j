@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.peer;
+package org.fogofwarlabs.sc4j.launcher.node;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
@@ -277,7 +277,7 @@ public final class LauncherNode implements Closeable {
     }
 
     /**
-     * Returns the peers proved at their address as of the last poll. May be called from any thread.
+     * Returns the nodes proved at their address as of the last poll. May be called from any thread.
      *
      * @return the full peers of the routing table, then the leaves
      */
@@ -318,7 +318,7 @@ public final class LauncherNode implements Closeable {
                     mapper.checkObservedAddress(observed.getAddress());
                 }
 
-                this.liveNodes = List.copyOf(peer.getLiveNodes());
+                this.liveNodes = List.copyOf(peer.getLivePeers());
                 this.status    = this.createStatus();
             });
         } catch (IOException exception) {

@@ -7,9 +7,9 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListProblem;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodeEntryProblem;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodeListEditor;
-import org.fogofwarlabs.sc4j.launcher.nodes.NodePingResult;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodeEntryProblem;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodeListEditor;
+import org.fogofwarlabs.sc4j.launcher.nodelist.NodePingResult;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -242,7 +242,7 @@ public final class LauncherTexts {
     }
 
     /**
-     * Describes the result of pinging a node: the localized message of its status with the round trip time, the node software version and
+     * Describes the result of pinging a node: the localized message of its status with the round trip time, the node's software version and
      * the address the node observed.
      *
      * @param result the ping result

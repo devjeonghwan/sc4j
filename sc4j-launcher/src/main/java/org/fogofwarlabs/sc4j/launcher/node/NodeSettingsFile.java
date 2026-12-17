@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.peer;
+package org.fogofwarlabs.sc4j.launcher.node;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;

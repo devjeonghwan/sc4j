@@ -28,7 +28,7 @@ public interface BeaconLinkSession extends Closeable {
     @NotNull LinkParticipant getParticipant();
 
     /**
-     * @return the session's nodes in list order: the run's seeds, then the nodes learned in earlier sessions
+     * @return the session's nodes in list order: the run's seeds, then the learned peers it contacts
      */
     @NotNull List<@NotNull LinkNode> getNodes();
 

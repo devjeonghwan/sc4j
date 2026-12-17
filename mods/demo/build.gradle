@@ -47,7 +47,7 @@ dependencies {
     assetsImplementation 'org.apache.xmlgraphics:batik-bridge:1.19'
 
     harnessImplementation project(':sc4j-base')
-    // The Beacon.Link run of the harness opens a peer on 127.0.0.1 in the harness JVM.
+    // The Beacon.Link run of the harness opens a node on 127.0.0.1 in the harness JVM.
     harnessImplementation project(':sc4j-beaconlink-peer')
     harnessImplementation project(':sc4j-beaconlink-protocol')
     determinismRuntime project(':sc4j-runtime')

@@ -1,17 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudText;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -19,12 +23,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
 /**
  * Holds how the engine's default scenes look without pictures of a mod: the default {@link ClientLook}. Its font is the JDK's logical
  * {@value #FONT_NAME} font rasterized at {@value #FONT_SIZE} pixels for the printable ASCII and Latin-1 characters and every character of the
  * engine's texts in the run's locale; the menus are drawn in the toolkit's plain colours, the world without pictures ({@link StandardGameWorld})
- * and the scenes play no sound.
+ * and the scenes play no sound. A {@link Builder} sets the shown names of the content, the hotkeys of the command card and the team colours;
+ * each one not set is the {@link ClientLook} default.
  */
 public final class StandardLook implements ClientLook {
     /**
@@ -46,6 +52,83 @@ public final class StandardLook implements ClientLook {
 
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     private static final int ALPHA_SHIFT = 24;
+
+    /**
+     * Builds {@link StandardLook} instances.
+     */
+    public static final class Builder {
+        private final @NotNull Canvas canvas;
+        private final @NotNull Locale locale;
+
+        private @Nullable ContentNames names;
+        private @Nullable Supplier<@NotNull CommandHotkeys> hotkeys;
+        private @Nullable List<@NotNull Integer> teamColors;
+
+        /**
+         * Creates a {@link Builder} instance of a look with the {@link ClientLook} default names, hotkeys and team colours.
+         *
+         * @param canvas the canvas the scenes draw on
+         * @param locale the run's locale
+         */
+        public Builder(@NotNull Canvas canvas, @NotNull Locale locale) {
+            this.canvas = canvas;
+            this.locale = locale;
+
+            this.names      = null;
+            this.hotkeys    = null;
+            this.teamColors = null;
+        }
+
+        /**
+         * Sets the shown names of the content.
+         *
+         * @param names the shown names
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setNames(@NotNull ContentNames names) {
+            this.names = names;
+
+            return this;
+        }
+
+        /**
+         * Sets how the hotkeys of the default command card are created.
+         *
+         * @param hotkeys creates the hotkeys of one command card
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setHotkeys(@NotNull Supplier<@NotNull CommandHotkeys> hotkeys) {
+            this.hotkeys = hotkeys;
+
+            return this;
+        }
+
+        /**
+         * Sets the team colours of the players by colour index.
+         *
+         * @param teamColors the colours, packed {@code 0xRRGGBB}, copied
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no colour is given
+         */
+        public @NotNull Builder setTeamColors(@NotNull List<@NotNull Integer> teamColors) {
+            if (teamColors.isEmpty()) {
+                throw Exceptions.newIllegalArgumentException("A look needs at least one team colour.");
+            }
+
+            this.teamColors = List.copyOf(teamColors);
+
+            return this;
+        }
+
+        /**
+         * Builds a {@link StandardLook} instance: rasterizes its font for the texts of the locale and uploads it to the canvas.
+         *
+         * @return the built {@link StandardLook} instance
+         */
+        public @NotNull StandardLook build() {
+            return new StandardLook(this);
+        }
+    }
 
     /**
      * Rasterizes the default font face for the texts of a locale.
@@ -152,14 +235,27 @@ public final class StandardLook implements ClientLook {
 
     private final @NotNull BitmapFont font;
 
+    private final @Nullable ContentNames names;
+    private final @Nullable Supplier<@NotNull CommandHotkeys> hotkeys;
+    private final @Nullable List<@NotNull Integer> teamColors;
+
     /**
-     * Creates a {@link StandardLook} instance: rasterizes its font for the texts of a locale and uploads it to the canvas.
+     * Creates a {@link StandardLook} instance with the {@link ClientLook} default names, hotkeys and team colours: rasterizes its font for the
+     * texts of a locale and uploads it to the canvas.
      *
      * @param canvas the canvas the scenes draw on
      * @param locale the run's locale
      */
     public StandardLook(@NotNull Canvas canvas, @NotNull Locale locale) {
-        this.font = new BitmapFont(canvas, createFontFace(locale), TextColorHook.NONE);
+        this(new Builder(canvas, locale));
+    }
+
+    private StandardLook(@NotNull Builder builder) {
+        this.font = new BitmapFont(builder.canvas, createFontFace(builder.locale), TextColorHook.NONE);
+
+        this.names      = builder.names;
+        this.hotkeys    = builder.hotkeys;
+        this.teamColors = builder.teamColors;
     }
 
     /**
@@ -168,6 +264,37 @@ public final class StandardLook implements ClientLook {
     @Override
     public @NotNull Font getFont() {
         return this.font;
+    }
+
+    /**
+     * Returns the shown names of the content: the names the builder set, or the {@link ClientLook} default.
+     *
+     * @return the shown names
+     */
+    @Override
+    public @NotNull ContentNames getNames() {
+        return this.names != null ? this.names : ClientLook.super.getNames();
+    }
+
+    /**
+     * Returns the team colours of the players by colour index: the colours the builder set, or the {@link ClientLook} default.
+     *
+     * @return the colours, packed {@code 0xRRGGBB}
+     */
+    @Override
+    public @NotNull List<@NotNull Integer> getTeamColors() {
+        return this.teamColors != null ? this.teamColors : ClientLook.super.getTeamColors();
+    }
+
+
+    /**
+     * Creates the hotkeys of the default command card: those of the builder's supplier, or the {@link ClientLook} default.
+     *
+     * @return the created {@link CommandHotkeys} instance
+     */
+    @Override
+    public @NotNull CommandHotkeys createHotkeys() {
+        return this.hotkeys != null ? this.hotkeys.get() : ClientLook.super.createHotkeys();
     }
 
     /**

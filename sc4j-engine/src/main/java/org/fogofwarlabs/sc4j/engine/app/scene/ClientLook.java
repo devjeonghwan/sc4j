@@ -7,18 +7,21 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Holds how the engine's default scenes look and sound for a mod: the font and theme of the menus, the shown names of the content, the world of
- * a game screen ({@link GameWorld}) and its command card ({@link CommandCardSetup}), and the sounds of the menus and the game. The engine default is
- * {@link StandardLook}; a mod that keeps the default scenes but has its own look implements this contract.
+ * Holds how the engine's default scenes look and sound for a mod: the font and theme of the menus, the shown names of the content, the team
+ * colours of the players, the world of a game screen ({@link GameWorld}) and its command card ({@link CommandCardSetup}), and the sounds of
+ * the menus and the game. The engine default is {@link StandardLook}; a mod that keeps the default scenes but has its own look implements this
+ * contract.
  */
 public interface ClientLook extends AutoCloseable {
     /**
@@ -42,6 +45,15 @@ public interface ClientLook extends AutoCloseable {
      */
     default @NotNull ContentNames getNames() {
         return type -> type.getId().getName();
+    }
+
+    /**
+     * Returns the team colours of the players by colour index. The default is {@link StandardGameView#DEFAULT_TEAM_COLORS}.
+     *
+     * @return the colours, packed {@code 0xRRGGBB}
+     */
+    default @NotNull List<@NotNull Integer> getTeamColors() {
+        return StandardGameView.DEFAULT_TEAM_COLORS;
     }
 
     /**

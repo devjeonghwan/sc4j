@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
@@ -20,6 +22,9 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
+import org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,8 +36,9 @@ import java.util.List;
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
  * engine texts of the run's locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}),
  * describes a game's setup ({@link #describe}), records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording})
- * and stores it in the mod's replay folder, saves a game in the run's first save format to the mod's save folder ({@link #storeSave}), and binds
- * the button sounds of the menus and popups ({@link #bindSounds}). The main menu owns it and closes it when the client ends.
+ * and stores it in the mod's replay folder, saves a game in the run's first save format to the mod's save folder ({@link #storeSave}), creates the
+ * client's network rooms ({@link #createRoomSessionFactory}) and binds the button sounds of the menus and popups ({@link #bindSounds}). The main
+ * menu owns it and closes it when the client ends.
  */
 public final class StandardClient implements AutoCloseable {
     /**
@@ -126,6 +132,19 @@ public final class StandardClient implements AutoCloseable {
     }
 
     /**
+     * Returns the local player's name in network rooms: the name of the run's Beacon.Link account with its tag ({@link LinkAccount#getTaggedName()}),
+     * or {@value BeaconLink#GUEST_NAME} for a run without an account.
+     *
+     * @return the name
+     */
+    public @NotNull String getMemberName() {
+        BeaconLink beaconLink = this.client.getRun().getServices().findBeaconLink();
+        LinkAccount account = beaconLink == null ? null : beaconLink.getAccount();
+
+        return account == null ? BeaconLink.GUEST_NAME : account.getTaggedName();
+    }
+
+    /**
      * Shows the main menu again, for a scene that is left; without a menu the client ends.
      */
     public void showMenu() {
@@ -215,6 +234,19 @@ public final class StandardClient implements AutoCloseable {
         GameFileFormat<?> format = this.client.getRun().findRecordingFormat();
 
         return format != null ? format.createRecording(start, CHECKPOINT_INTERVAL) : null;
+    }
+
+    /**
+     * Creates the factory of the client's network rooms: rooms of the mod's games under the run's mod identity on the client's work scope and the
+     * system clock, whose started games are recorded in the run's first replay format.
+     *
+     * @param settings the settings of the games' links, transport timing and snapshot interval
+     * @return the created {@link RoomSessionFactory} instance
+     */
+    public @NotNull RoomSessionFactory createRoomSessionFactory(@NotNull NetworkGameSettings settings) {
+        ModRun run = this.client.getRun();
+
+        return new RoomSessionFactory(this.client.getWork(), NetworkClock.SYSTEM, run.getIdentity(), this.games, settings, run.findRecordingFormat());
     }
 
     /**

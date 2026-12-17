@@ -18,9 +18,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests the room rules of a mod's games: a new room has an open slot of every playing slot of the mod's setup of the map, the setup at the
- * start keeps the map's neutral players and the mod's factions of slots without a choice and gives the members' slots the member kind, and the
- * published mod data comes from the hook.
+ * Tests the room rules of a mod's games: a new room has an open slot of every playing slot of the mod's setup of the map and, without a given
+ * capacity, takes one member per slot; the setup at the start keeps the map's neutral players and the mod's factions of slots without a choice
+ * and gives the members' slots the member kind, and the published mod data comes from the hook.
  */
 final class ModRoomRulesTest {
     private static final long SEED = 20261217L;
@@ -50,6 +50,17 @@ final class ModRoomRulesTest {
         }
 
         Assertions.assertEquals(List.of(RoomGameScenario.FIRST_SLOT, RoomGameScenario.SECOND_SLOT), slots.stream().map(RoomSlot::getIndex).toList());
+    }
+
+    @Test
+    void create_room_should_take_one_member_per_room_slot_without_a_capacity() throws IOException {
+        RoomGameScenario scenario = new RoomGameScenario();
+        NetworkGameSettings settings = scenario.getSettings();
+        RoomState room = scenario.getRoomRules().createRoom(scenario.getMap(), settings.createTurnBasedRules(settings.getDefaultTurnRate()));
+
+        Assertions.assertEquals(RoomGameScenario.PLAYER_COUNT, room.getSlots().size());
+        Assertions.assertEquals(RoomGameScenario.PLAYER_COUNT, room.getCapacity());
+        Assertions.assertEquals(scenario.createRoom(), room, "the same room as with a capacity of its slots");
     }
 
     @Test

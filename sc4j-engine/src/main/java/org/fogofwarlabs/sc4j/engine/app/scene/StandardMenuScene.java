@@ -15,10 +15,10 @@ import java.util.List;
 /**
  * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), load a saved game (the
  * engine's list of saved games, then the {@link StandardLoadingScene} and the {@link StandardGameScene} that goes on with it; enabled for a
- * run with a save format), watch a replay (the engine's list of stored replays, then the {@link StandardReplayScene}), options
- * ({@link StandardOptionsPopup}) and quit. Its buttons and those of the lists play the look's button sounds ({@link StandardClient#bindSounds}),
- * and it plays the menu music each time it shows. The client keeps it open while the other scenes show (its retained scene); it owns the
- * shared services of the default scenes and closes them when the client closes it.
+ * run with a save format), play on a local network ({@link LanScene}), watch a replay (the engine's list of stored replays, then the
+ * {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. Its buttons and those of the lists play the look's button
+ * sounds ({@link StandardClient#bindSounds}), and it plays the menu music each time it shows. The client keeps it open while the other scenes
+ * show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
  */
 public final class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
     /**
@@ -30,17 +30,21 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      */
     public static final int LOAD_ID = START_ID + 1;
     /**
+     * The id of the network button.
+     */
+    public static final int NETWORK_ID = START_ID + 2;
+    /**
      * The id of the replays button.
      */
-    public static final int REPLAYS_ID = START_ID + 2;
+    public static final int REPLAYS_ID = START_ID + 3;
     /**
      * The id of the options button.
      */
-    public static final int OPTIONS_ID = START_ID + 3;
+    public static final int OPTIONS_ID = START_ID + 4;
     /**
      * The id of the quit button.
      */
-    public static final int QUIT_ID = START_ID + 4;
+    public static final int QUIT_ID = START_ID + 5;
 
     private static final int DIALOG_MARGIN = 16;
 
@@ -97,8 +101,8 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
         this.layer    = MenuLayerUtils.create("main-menu", standard.getLook().getTheme(), false,
                                               client.getRun().getContext().getManifest().getName().get(texts.getLocale().toLanguageTag()),
                                               List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_LOAD),
-                                                                 texts.get(AppText.MENU_REPLAYS), texts.get(AppText.MENU_OPTIONS),
-                                                                 texts.get(AppText.MENU_QUIT)));
+                                                                 texts.get(AppText.MENU_NETWORK), texts.get(AppText.MENU_REPLAYS),
+                                                                 texts.get(AppText.MENU_OPTIONS), texts.get(AppText.MENU_QUIT)));
 
         LayerController controller = this.layer.getController();
 
@@ -108,6 +112,7 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
         standard.bindSounds(this.layer);
         controller.bind(START_ID).onActivated(button -> client.getScenes().replace(new SkirmishSetupScene(standard)));
         controller.bind(LOAD_ID).onActivated(button -> client.getScenes().replace(this.createSaveList()));
+        controller.bind(NETWORK_ID).onActivated(button -> client.getScenes().replace(new LanScene(standard)));
         controller.bind(REPLAYS_ID).onActivated(button -> client.getScenes().replace(this.createReplayList()));
         controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(standard));
         controller.bind(QUIT_ID).onActivated(button -> client.requestQuit());

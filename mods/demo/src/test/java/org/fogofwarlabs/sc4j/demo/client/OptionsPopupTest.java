@@ -23,7 +23,7 @@ import java.util.Map;
 
 /**
  * Tests the demo's options from the main menu and the game menu: OK applies the chosen sound volume, music volume and interface size to the client
- * and saves the options in the demo's own settings and options files, Cancel changes nothing, a new run reads them back, and a game starts at the
+ * and saves the options in the demo's own settings file, Cancel changes nothing, a new run reads them back, and a game starts at the
  * chosen game speed with the camera at the chosen scroll speed, which the game menu's options change at once. The menus play the menu music and a
  * game the game music.
  */
@@ -90,7 +90,7 @@ final class OptionsPopupTest {
 
             Assertions.assertTrue(scenario.getClient().getLayers().getLayers().isEmpty(), "Cancel closes the options");
             Assertions.assertEquals(1, scenario.getClient().getAudio().getMasterBus().getGain(), DELTA, "Cancel changes nothing");
-            Assertions.assertFalse(Files.exists(scenario.getClient().getRun().getContext().getFiles().getOptionsFile()), "Cancel stores nothing");
+            Assertions.assertFalse(Files.exists(scenario.getClient().getRun().getContext().getFiles().getSettingsFile()), "Cancel stores nothing");
 
             scenario.type("o");
             scenario.runFrame();
@@ -106,7 +106,6 @@ final class OptionsPopupTest {
             scenario.press(Key.ENTER);
 
             ModFiles files = scenario.getClient().getRun().getContext().getFiles();
-            Map<String, Object> storedOptions = new SettingValuesFile(files.getOptionsFile()).read();
             Map<String, Object> storedSettings = new SettingValuesFile(files.getSettingsFile()).read();
 
             Assertions.assertTrue(scenario.getClient().getLayers().getLayers().isEmpty(), "OK closes the options");
@@ -114,10 +113,11 @@ final class OptionsPopupTest {
             Assertions.assertEquals(QUARTER_GAIN, scenario.getClient().getMusic().getVolume(), DELTA, "the music plays at a quarter volume");
             Assertions.assertEquals(CHOSEN_USER_SCALE, scenario.getClient().getDisplayScale().getUserScale(), DELTA,
                                     "the interface is half as large again");
-            Assertions.assertEquals(List.of("gameSpeed", "scrollSpeed"), List.copyOf(storedOptions.keySet()), "the demo's options file");
             Assertions.assertEquals((long) DemoOptions.SOUND_VOLUMES.get(HALF_VOLUME), storedSettings.get("soundVolume"),
                                     "the engine settings are saved with the demo's settings");
             Assertions.assertEquals((long) DemoOptions.INTERFACE_SIZES.get(ONE_AND_A_HALF), storedSettings.get("uiScale"));
+            Assertions.assertEquals((long) DemoGameScene.SPEEDS.get(FOUR_TIMES), storedSettings.get("gameSpeed"));
+            Assertions.assertEquals((long) DemoOptions.SCROLL_SPEEDS.get(FASTEST_SCROLL), storedSettings.get("scrollSpeed"));
         }
 
         try (DemoClientScenario scenario = new DemoClientScenario(storage)) {

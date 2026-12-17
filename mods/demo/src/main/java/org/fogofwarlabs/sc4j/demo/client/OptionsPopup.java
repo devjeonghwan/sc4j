@@ -18,9 +18,8 @@ import java.util.List;
 /**
  * Shows the demo's options ({@link DemoOptions}) in the {@value #DIALOG} popup from the main menu or the game menu: the sound volume, the music
  * volume, the game speed a local game starts at, the scroll speed and the interface size, each a list of its choices. The lists are the views
- * ({@link ChoiceFieldView}) of settings forms over the run's engine settings and the demo's options ({@link SettingsForm},
- * {@link SettingsFormBinding}). OK applies the forms, tells the owner (for example a running game's camera) and saves them in the demo's
- * settings and options files; Cancel leaves them unchanged.
+ * ({@link ChoiceFieldView}) of a settings form over the run's engine settings ({@link SettingsForm}, {@link SettingsFormBinding}). OK applies
+ * the form, tells the owner (for example a running game's camera) and saves it in the demo's settings file; Cancel leaves it unchanged.
  */
 public final class OptionsPopup {
     /**
@@ -61,7 +60,7 @@ public final class OptionsPopup {
     private static final @NotNull String SPEED_PREFIX = "x";
 
     private static final @NotNull List<@NotNull SettingKey<?>> SHOWN_SETTINGS = List.of(
-            EngineSettings.SOUND_VOLUME, EngineSettings.MUSIC_VOLUME, EngineSettings.UI_SCALE
+            EngineSettings.SOUND_VOLUME, EngineSettings.MUSIC_VOLUME, EngineSettings.GAME_SPEED, EngineSettings.SCROLL_SPEED, EngineSettings.UI_SCALE
     );
 
     /**
@@ -77,17 +76,16 @@ public final class OptionsPopup {
         DemoPopup popup = DemoPopup.open(demo, DIALOG);
         OptionsPopup owner = new OptionsPopup(options, onApplied);
         SettingsFormBinding settings = owner.settings;
-        SettingsFormBinding gameOptions = owner.gameOptions;
         LayerController controller = popup.getController();
 
         settings.attachChoice(controller, controller.get(SOUND_ID, ComboBox.class), EngineSettings.SOUND_VOLUME, DemoOptions.SOUND_VOLUMES,
                               describe(DemoOptions.SOUND_VOLUMES, OFF, "", PERCENT_SIGN));
         settings.attachChoice(controller, controller.get(MUSIC_ID, ComboBox.class), EngineSettings.MUSIC_VOLUME, DemoOptions.MUSIC_VOLUMES,
                               describe(DemoOptions.MUSIC_VOLUMES, OFF, "", PERCENT_SIGN));
-        gameOptions.attachChoice(controller, controller.get(GAME_SPEED_ID, ComboBox.class), DemoOptions.GAME_SPEED, DemoGameScene.SPEEDS,
-                                 describe(DemoGameScene.SPEEDS, null, SPEED_PREFIX, ""));
-        gameOptions.attachChoice(controller, controller.get(SCROLL_SPEED_ID, ComboBox.class), DemoOptions.SCROLL_SPEED, DemoOptions.SCROLL_SPEEDS,
-                                 SCROLL_SPEED_NAMES);
+        settings.attachChoice(controller, controller.get(GAME_SPEED_ID, ComboBox.class), EngineSettings.GAME_SPEED, DemoGameScene.SPEEDS,
+                              describe(DemoGameScene.SPEEDS, null, SPEED_PREFIX, ""));
+        settings.attachChoice(controller, controller.get(SCROLL_SPEED_ID, ComboBox.class), EngineSettings.SCROLL_SPEED, DemoOptions.SCROLL_SPEEDS,
+                              SCROLL_SPEED_NAMES);
         settings.attachChoice(controller, controller.get(INTERFACE_SIZE_ID, ComboBox.class), EngineSettings.UI_SCALE, DemoOptions.INTERFACE_SIZES,
                               describe(DemoOptions.INTERFACE_SIZES, null, "", PERCENT_SIGN));
 
@@ -113,14 +111,12 @@ public final class OptionsPopup {
     private final @NotNull Runnable onApplied;
 
     private final @NotNull SettingsFormBinding settings;
-    private final @NotNull SettingsFormBinding gameOptions;
 
     private OptionsPopup(@NotNull DemoOptions options, @NotNull Runnable onApplied) {
         this.options   = options;
         this.onApplied = onApplied;
 
-        this.settings    = new SettingsFormBinding(SettingsForm.create(options.getSettings(), SHOWN_SETTINGS));
-        this.gameOptions = new SettingsFormBinding(SettingsForm.create(options.getGameOptions()));
+        this.settings = new SettingsFormBinding(SettingsForm.create(options.getSettings(), SHOWN_SETTINGS));
     }
 
     /**
@@ -134,11 +130,10 @@ public final class OptionsPopup {
     }
 
     /**
-     * Reads the chosen options from the lists, applies the forms to the run's values and saves them.
+     * Reads the chosen options from the lists, applies the form to the run's settings and saves them.
      */
     private void apply() {
         this.settings.apply(this.options.getSettings());
-        this.gameOptions.apply(this.options.getGameOptions());
 
         try {
             this.options.save();

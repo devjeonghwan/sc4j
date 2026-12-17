@@ -3,22 +3,16 @@ package org.fogofwarlabs.sc4j.demo.client;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
-import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
-import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Holds the options the demo's options screen changes: the sound volume, the music volume and the interface size, which are engine settings
- * of the run that the client applies itself ({@link EngineSettings}), and the demo's own in-game options ({@link #SCHEMA}): the game speed a
- * local game starts at and the camera's scroll speed. {@link #save} keeps them in the demo's own settings and options files. The game scenes
- * read the game and scroll speed when a game starts.
+ * Holds the options the demo's options screen changes, all engine settings of the run ({@link EngineSettings}): the sound volume, the music
+ * volume and the interface size, which the client applies itself, the game speed a local game starts at and the camera's scroll speed.
+ * {@link #save} keeps them in the demo's own settings file. The game scenes read the game and scroll speed when a game starts.
  */
 public final class DemoOptions {
     /**
@@ -38,39 +32,7 @@ public final class DemoOptions {
      */
     public static final @NotNull List<@NotNull Integer> INTERFACE_SIZES = List.of(100, 125, 150, 175, 200);
 
-    private static final int DEFAULT_GAME_SPEED = 1;
-    private static final int SLOWEST_GAME_SPEED = 1;
-    private static final int FASTEST_GAME_SPEED = 8;
-
-    private static final int DEFAULT_SCROLL_SPEED = 100;
-    private static final int SLOWEST_SCROLL_SPEED = 50;
-    private static final int FASTEST_SCROLL_SPEED = 200;
-
     private static final float PERCENT = 100;
-
-    private static final @NotNull IntegerSetting GAME_SPEED_SETTING = new IntegerSetting("gameSpeed", texts("Game speed", "게임 속도"),
-                                                                                         null, false, DEFAULT_GAME_SPEED, null,
-                                                                                         SLOWEST_GAME_SPEED, FASTEST_GAME_SPEED);
-    private static final @NotNull IntegerSetting SCROLL_SPEED_SETTING = new IntegerSetting("scrollSpeed", texts("Scroll speed (%)", "스크롤 속도(%)"),
-                                                                                           null, false, DEFAULT_SCROLL_SPEED, null,
-                                                                                           SLOWEST_SCROLL_SPEED, FASTEST_SCROLL_SPEED);
-
-    /**
-     * The key of the game speed a local game starts at, one of {@link DemoGameScene#SPEEDS}.
-     */
-    public static final @NotNull SettingKey<Integer> GAME_SPEED = GAME_SPEED_SETTING.getKey();
-    /**
-     * The key of the camera's scroll speed in percent of the engine's default, one of {@link #SCROLL_SPEEDS}.
-     */
-    public static final @NotNull SettingKey<Integer> SCROLL_SPEED = SCROLL_SPEED_SETTING.getKey();
-    /**
-     * The demo's in-game options, which it registers with the engine.
-     */
-    public static final @NotNull SettingsSchema SCHEMA = SettingsSchema.of(List.of(GAME_SPEED_SETTING, SCROLL_SPEED_SETTING));
-
-    private static @NotNull LocalizedText texts(@NotNull String english, @NotNull String korean) {
-        return LocalizedText.of(Map.of(LocalizedText.FALLBACK_LANGUAGE, english, "ko", korean));
-    }
 
 
     private final @NotNull ModRun run;
@@ -120,7 +82,7 @@ public final class DemoOptions {
      * @return the game speed a local game starts at, one of {@link DemoGameScene#SPEEDS}
      */
     public int getGameSpeed() {
-        return this.run.getOptions().get(GAME_SPEED);
+        return this.getSettings().get(EngineSettings.GAME_SPEED);
     }
 
     /**
@@ -129,14 +91,14 @@ public final class DemoOptions {
      * @param gameSpeed the game speed, one of {@link DemoGameScene#SPEEDS}
      */
     public void setGameSpeed(int gameSpeed) {
-        this.run.getOptions().set(GAME_SPEED, gameSpeed);
+        this.getSettings().set(EngineSettings.GAME_SPEED, gameSpeed);
     }
 
     /**
      * @return the camera's scroll speed in percent of the engine's default
      */
     public int getScrollSpeed() {
-        return this.run.getOptions().get(SCROLL_SPEED);
+        return this.getSettings().get(EngineSettings.SCROLL_SPEED);
     }
 
     /**
@@ -145,7 +107,7 @@ public final class DemoOptions {
      * @param scrollSpeed the scroll speed in percent of the engine's default, one of {@link #SCROLL_SPEEDS}
      */
     public void setScrollSpeed(int scrollSpeed) {
-        this.run.getOptions().set(SCROLL_SPEED, scrollSpeed);
+        this.getSettings().set(EngineSettings.SCROLL_SPEED, scrollSpeed);
     }
 
     /**
@@ -165,22 +127,15 @@ public final class DemoOptions {
     }
 
     /**
-     * @return the run's engine settings, which hold the sound volume, the music volume and the interface size
+     * @return the run's engine settings, which hold the options
      */
     public @NotNull SettingValues getSettings() {
         return this.run.getContext().getSettings();
     }
 
-    /**
-     * @return the demo's own in-game options of the run ({@link #SCHEMA}), which hold the game speed and the scroll speed
-     */
-    public @NotNull SettingValues getGameOptions() {
-        return this.run.getOptions();
-    }
-
 
     /**
-     * Saves the options with the run's settings in the demo's own files.
+     * Saves the options with the run's settings in the demo's own settings file.
      *
      * @throws IOException if a file cannot be written
      */

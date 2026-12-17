@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.demo;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.demo.client.DemoOptions;
 import org.fogofwarlabs.sc4j.demo.client.MainMenuScene;
 import org.fogofwarlabs.sc4j.demo.content.DemoContent;
 import org.fogofwarlabs.sc4j.demo.game.DemoGames;
@@ -86,7 +85,6 @@ public final class DemoMod implements Mod {
                                                                                 setupCodec));
         registration.registerSaveFormat(fileContext -> new EngineSaveFormat(fileContext.getIdentity(), setupCodec));
         registration.registerGames(definition -> new DemoModGames(new DemoGames(definition, content, maps), content, maps));
-        registration.registerOptions(DemoOptions.SCHEMA);
         registration.registerHeadlessTask(new DemoNetworkTask(content, maps, context.getLogger()));
         registration.registerClient(client -> MainMenuScene.createFirstScene(client, content, maps));
         registration.registerTool(MAPS_TOOL, (run, arguments) -> printMaps(maps));

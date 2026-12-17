@@ -28,6 +28,22 @@ public class ModRoomRules extends StandardRoomRules {
      */
     private static final long SLOT_SEED = 0L;
 
+    /**
+     * Creates an open room slot of every player slot of a setup that is not neutral, with that slot's team and colour and no faction.
+     */
+    private static @NotNull List<@NotNull RoomSlot> createSlots(@NotNull GameSetup setup) {
+        List<RoomSlot> slots = new ArrayList<>();
+
+        for (PlayerSlot player : setup.getPlayers()) {
+            if (player.getControllerKind() != ControllerKind.NEUTRAL) {
+                slots.add(RoomSlot.open(player.getSlotIndex(), player.getTeam(), player.getColorIndex()));
+            }
+        }
+
+        return slots;
+    }
+
+
     private final @NotNull ModGames games;
 
     private @NotNull ControllerKind memberKind;
@@ -87,6 +103,21 @@ public class ModRoomRules extends StandardRoomRules {
 
 
     /**
+     * Creates a room without members on a map that takes one member per room slot ({@link #createRoom(MapReference, int, SessionRules)}).
+     *
+     * @param map   the room's map, one of the mod's
+     * @param rules the rules of the game's session
+     * @return the created {@link RoomState} instance
+     * @throws IllegalArgumentException if the mod has no such map, or its setup of the map has no playing slot or more than a room takes
+     */
+    public @NotNull RoomState createRoom(@NotNull MapReference map, @NotNull SessionRules rules) {
+        GameSetup setup = this.games.createSetup(map, SLOT_SEED);
+        List<RoomSlot> slots = createSlots(setup);
+
+        return RoomState.create(map, slots, slots.size(), setup.getOptions(), rules);
+    }
+
+    /**
      * Creates a room without members on a map: an open room slot of every playing slot of the mod's setup of the map, with that slot's team and
      * colour and no faction, the game options of that setup and the session rules.
      *
@@ -98,15 +129,8 @@ public class ModRoomRules extends StandardRoomRules {
      */
     public @NotNull RoomState createRoom(@NotNull MapReference map, int capacity, @NotNull SessionRules rules) {
         GameSetup setup = this.games.createSetup(map, SLOT_SEED);
-        List<RoomSlot> slots = new ArrayList<>();
 
-        for (PlayerSlot player : setup.getPlayers()) {
-            if (player.getControllerKind() != ControllerKind.NEUTRAL) {
-                slots.add(RoomSlot.open(player.getSlotIndex(), player.getTeam(), player.getColorIndex()));
-            }
-        }
-
-        return RoomState.create(map, slots, capacity, setup.getOptions(), rules);
+        return RoomState.create(map, createSlots(setup), capacity, setup.getOptions(), rules);
     }
 
     /**

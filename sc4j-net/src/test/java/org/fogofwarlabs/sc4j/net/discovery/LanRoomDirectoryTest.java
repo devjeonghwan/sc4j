@@ -12,15 +12,20 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * Tests {@link LanRoomDirectory} on in-memory local networks with a manual clock: a search queries its targets until its answer time passed and
  * finds the published rooms with the addresses of their hosts, the rooms of another mod version apart with their refusal, the latest
  * published description and the privacy of a room with a password; a withdrawn room is not found, a join is the host's address, a
- * description longer than a discovery datagram is refused, and the broadcast targets start with the loopback address.
+ * description longer than a discovery datagram is refused, the broadcast targets start with the loopback address, and the answers of one port
+ * at two addresses of this machine come from one host.
  */
 final class LanRoomDirectoryTest {
     private static final int DIGEST_LENGTH = 32;
@@ -31,6 +36,9 @@ final class LanRoomDirectoryTest {
     private static final byte @NotNull [] MOD_DATA = {12};
 
     private static final long ROUND_MILLIS = 10L;
+
+    private static final @NotNull String OTHER_LOOPBACK = "127.0.0.2";
+    private static final @NotNull String OTHER_MACHINE = "192.0.2.1";
 
     private static @NotNull SessionIdentity createIdentity(@NotNull String version) {
         byte[] digest = new byte[DIGEST_LENGTH];
@@ -129,6 +137,25 @@ final class LanRoomDirectoryTest {
 
         for (InetSocketAddress target : targets) {
             Assertions.assertEquals(LanNetwork.DEFAULT_PORT, target.getPort());
+        }
+    }
+
+    @Test
+    void is_same_host_should_match_one_port_at_two_addresses_of_this_machine_only() throws SocketException {
+        InetSocketAddress loopback = new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT);
+
+        Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT)));
+        Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(OTHER_LOOPBACK, LanNetwork.DEFAULT_PORT)));
+        Assertions.assertFalse(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT + 1)),
+                               "another port of this machine is another host");
+        Assertions.assertFalse(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(OTHER_MACHINE, LanNetwork.DEFAULT_PORT)),
+                               "another machine is another host");
+
+        for (NetworkInterface networkInterface : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            for (InetAddress address : Collections.list(networkInterface.getInetAddresses())) {
+                Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(address, LanNetwork.DEFAULT_PORT)),
+                                      "an interface address of this machine is the loopback address's host");
+            }
         }
     }
 

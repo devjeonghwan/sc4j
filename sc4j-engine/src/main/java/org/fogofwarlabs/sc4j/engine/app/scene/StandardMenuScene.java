@@ -11,9 +11,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), watch a replay (the
- * engine's list of stored replays, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. The client keeps it open
- * while the other scenes show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
+ * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), play on a local network
+ * ({@link LanScene}), watch a replay (the engine's list of stored replays, then the {@link StandardReplayScene}), options
+ * ({@link StandardOptionsPopup}) and quit. The client keeps it open while the other scenes show (its retained scene); it owns the shared
+ * services of the default scenes and closes them when the client closes it.
  */
 public final class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
     /**
@@ -21,17 +22,21 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      */
     public static final int START_ID = MenuLayerUtils.FIRST_BUTTON_ID;
     /**
+     * The id of the network button.
+     */
+    public static final int NETWORK_ID = START_ID + 1;
+    /**
      * The id of the replays button.
      */
-    public static final int REPLAYS_ID = START_ID + 1;
+    public static final int REPLAYS_ID = START_ID + 2;
     /**
      * The id of the options button.
      */
-    public static final int OPTIONS_ID = START_ID + 2;
+    public static final int OPTIONS_ID = START_ID + 3;
     /**
      * The id of the quit button.
      */
-    public static final int QUIT_ID = START_ID + 3;
+    public static final int QUIT_ID = START_ID + 4;
 
     private static final int DIALOG_MARGIN = 16;
 
@@ -50,8 +55,9 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
         this.layer    = MenuLayerUtils.create("main-menu", standard.getLook().getTheme(), false,
                                               standard.getClient().getRun().getContext().getManifest().getName()
                                                       .get(texts.getLocale().toLanguageTag()),
-                                              List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_REPLAYS),
-                                                                 texts.get(AppText.MENU_OPTIONS), texts.get(AppText.MENU_QUIT)));
+                                              List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_NETWORK),
+                                                                 texts.get(AppText.MENU_REPLAYS), texts.get(AppText.MENU_OPTIONS),
+                                                                 texts.get(AppText.MENU_QUIT)));
 
         this.layer.setMargin(DIALOG_MARGIN);
     }
@@ -78,6 +84,7 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
         LayerController controller = this.layer.getController();
 
         controller.bind(START_ID).onActivated(button -> context.getScenes().replace(new SkirmishSetupScene(services)));
+        controller.bind(NETWORK_ID).onActivated(button -> context.getScenes().replace(new LanScene(services)));
         controller.bind(REPLAYS_ID).onActivated(button -> context.getScenes().replace(this.createReplayList()));
         controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(services));
         controller.bind(QUIT_ID).onActivated(button -> context.requestQuit());

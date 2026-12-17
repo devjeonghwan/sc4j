@@ -7,9 +7,10 @@ import java.util.Locale;
 
 /**
  * Names the texts of the engine's application scenes by their text key: the list of stored games, the menus, the skirmish setup, the
- * options, the outcome, the game and replay screens, the notifications and the labels of the default command card. The texts are in the
- * application catalog of this package ({@code app.properties} in English, one file per other language); a text with {@code {0}}, {@code {1}},
- * ... takes its values ({@link AppTexts#format}). A scene reads the texts of the run's locale from {@link AppTexts}.
+ * options, the outcome, the game and replay screens, the notifications, the labels of the default command card, the prompts, and the local
+ * network and room scenes. The texts are in the application catalog of this package ({@code app.properties} in English, one file per other
+ * language); a text with {@code {0}}, {@code {1}}, ... takes its values ({@link AppTexts#format}). A scene reads the texts of the run's locale
+ * from {@link AppTexts}.
  */
 public enum AppText implements TranslatedText {
     /**
@@ -357,7 +358,133 @@ public enum AppText implements TranslatedText {
     /**
      * The label of a button that answers a question with no.
      */
-    NO;
+    NO,
+
+    /**
+     * The title of the scene of the games on a local network.
+     */
+    LAN_TITLE,
+    /**
+     * The label of the local player's name.
+     */
+    LAN_NAME,
+    /**
+     * The label of the address to join.
+     */
+    LAN_ADDRESS,
+    /**
+     * The header of the room column.
+     */
+    LAN_ROOM,
+    /**
+     * The label of the button that hosts a room.
+     */
+    LAN_HOST,
+    /**
+     * The label of the button that joins a room.
+     */
+    LAN_JOIN,
+    /**
+     * The label of the button that searches the rooms again.
+     */
+    LAN_REFRESH,
+    /**
+     * The status of a join without a chosen room or address.
+     */
+    LAN_NO_ROOM,
+    /**
+     * The status of a room list that cannot be opened: {@code {0}} is the reason.
+     */
+    LAN_NO_ROOM_LIST,
+    /**
+     * The status of a room search that could ask no address.
+     */
+    LAN_SEARCH_FAILED,
+    /**
+     * The status of a room that cannot be hosted: {@code {0}} is the reason.
+     */
+    LAN_HOST_FAILED,
+    /**
+     * The status of a room that cannot be joined: {@code {0}} is the reason.
+     */
+    LAN_JOIN_FAILED,
+
+    /**
+     * The title of the scene of a network room.
+     */
+    ROOM_TITLE,
+    /**
+     * The header of the player column.
+     */
+    ROOM_PLAYER,
+    /**
+     * The header of the slot column.
+     */
+    ROOM_SLOT,
+    /**
+     * The header of the status column.
+     */
+    ROOM_STATUS,
+    /**
+     * A member who is ready, and the label of the button that toggles it.
+     */
+    ROOM_READY,
+    /**
+     * A member who is not ready.
+     */
+    ROOM_NOT_READY,
+    /**
+     * A member who receives the map: {@code {0}} is the percent received.
+     */
+    ROOM_MAP_PROGRESS,
+    /**
+     * A member who misses the map.
+     */
+    ROOM_NO_MAP,
+    /**
+     * The label of the chat input.
+     */
+    ROOM_CHAT,
+    /**
+     * A chat line: {@code {0}} is the member's name, {@code {1}} the text.
+     */
+    ROOM_CHAT_LINE,
+    /**
+     * The label of the button that sends the chat input.
+     */
+    ROOM_SEND,
+    /**
+     * The label of the button that leaves the room.
+     */
+    ROOM_LEAVE,
+    /**
+     * The status of a member who joins the room.
+     */
+    ROOM_JOINING,
+    /**
+     * The status of a host whose members are not all ready.
+     */
+    ROOM_WAITING_PLAYERS,
+    /**
+     * The status of a host whose game can start.
+     */
+    ROOM_EVERYONE_READY,
+    /**
+     * The status of a member who waits for the host's start.
+     */
+    ROOM_WAITING_HOST,
+    /**
+     * The status of a room that closed.
+     */
+    ROOM_CLOSED,
+    /**
+     * The status of a room whose network failed: {@code {0}} is the reason.
+     */
+    ROOM_FAILED,
+    /**
+     * The status of a room whose game started.
+     */
+    ROOM_STARTED;
 
     private static final @NotNull String KEY_PREFIX = "app.";
 

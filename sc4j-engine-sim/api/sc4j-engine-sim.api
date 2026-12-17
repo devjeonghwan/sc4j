@@ -4744,6 +4744,7 @@ public final class org.fogofwarlabs.sc4j.engine.rules.StandardOrders {
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getReturnResources();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getStop();
   public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders create(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders find(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema);
   public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders find(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema, java.lang.String);
   public void register(org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry);
 }

@@ -65,12 +65,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Plays the engine's skirmish games ({@link SkirmishScenario}) on Twin Rocks as a mod's games ({@link ModGames}) for the room tests: the wardens
- * in the first player slot, the raiders in the second and the map's neutral slot, the engine default commands with a tick rate command, the
- * maps of a lobby in memory and the engine replay format. It plays games headless until the annihilation victory decides them and plays replays
- * back.
+ * Plays the engine's skirmish games ({@link SkirmishScenario}) on Twin Rocks as a mod's games ({@link ModGames}) for the room and network task
+ * tests: the wardens in the first player slot, the raiders in the second and the map's neutral slot, the engine default commands with a tick
+ * rate command, the maps of a lobby in memory and the engine replay format. It plays games headless until the annihilation victory decides them
+ * and plays replays back.
  */
-final class RoomGameScenario implements ModGames {
+public final class RoomGameScenario implements ModGames {
     /**
      * The slot index of the first player, at the first start location.
      */
@@ -351,7 +351,7 @@ final class RoomGameScenario implements ModGames {
      *
      * @throws IOException if the map cannot be read
      */
-    RoomGameScenario() throws IOException {
+    public RoomGameScenario() throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
 
         this.scenario   = new SkirmishScenario();

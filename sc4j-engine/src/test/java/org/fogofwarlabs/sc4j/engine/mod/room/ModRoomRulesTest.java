@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomModData;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -19,8 +20,8 @@ import java.util.List;
 
 /**
  * Tests the room rules of a mod's games: a new room has an open slot of every playing slot of the mod's setup of the map, the setup at the
- * start keeps the map's neutral players and the mod's factions of slots without a choice and gives the members' slots the member kind, and the
- * published mod data comes from the hook.
+ * start keeps the map's neutral players and the mod's factions of slots without a choice and gives the members' slots the member kind, the
+ * published mod data comes from the hook, and the games' default room rules publish the room's turn rate.
  */
 final class ModRoomRulesTest {
     private static final long SEED = 20261217L;
@@ -93,5 +94,19 @@ final class ModRoomRulesTest {
         rules.setModData(settings.createTurnRateData());
 
         Assertions.assertArrayEquals(new byte[]{(byte) settings.getDefaultTurnRate()}, rules.describe(room));
+    }
+
+    @Test
+    void create_room_rules_should_publish_the_room_turn_rate_by_default() throws IOException {
+        RoomGameScenario scenario = new RoomGameScenario();
+        NetworkGameSettings settings = scenario.getSettings();
+        ModRoomRules rules = scenario.createRoomRules(settings);
+        int turnRate = settings.getTurnRates().getFirst();
+        RoomState room = rules.createRoom(scenario.getMaps().getFirst(), RoomGameScenario.PLAYER_COUNT, settings.createTurnBasedRules(turnRate));
+        RoomDescription description = new RoomDescription("room", room.getMap().getName(), 1, RoomGameScenario.PLAYER_COUNT, rules.describe(room));
+
+        Assertions.assertSame(scenario, rules.getGames());
+        Assertions.assertEquals(ControllerKind.HUMAN, rules.getMemberKind());
+        Assertions.assertEquals(turnRate, settings.readTurnRate(description), "the published turn rate");
     }
 }

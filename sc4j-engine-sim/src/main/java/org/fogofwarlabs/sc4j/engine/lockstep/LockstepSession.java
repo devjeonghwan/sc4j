@@ -182,7 +182,7 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * @return the sink of the local player's commands: they go out with the next turn
+     * @return the sink of the local player's commands: they go out with the next outgoing turn
      */
     @Override
     public @NotNull CommandSink getOutgoingSink() {
@@ -337,7 +337,7 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers}).
+     * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers()}).
      */
     @Override
     public void dropWaitingPeers() {

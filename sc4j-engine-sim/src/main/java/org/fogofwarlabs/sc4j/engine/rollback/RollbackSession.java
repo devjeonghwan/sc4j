@@ -307,7 +307,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the departures taken from the transport so far, in their order
+     * @return the departures the session took from its transport so far, in their order
      */
     @Override
     public @NotNull List<@NotNull PeerDeparture> getDepartures() {
@@ -567,7 +567,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers}).
+     * Drops the overdue participants on a person's request ({@link LockstepTransport#dropWaitingPeers()}).
      */
     @Override
     public void dropWaitingPeers() {

@@ -40,7 +40,7 @@ public final class ValueColumn<V> extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the row count of a content table column
+     * @return the number of values, the pool capacity plus one, or the value count of a content table column
      */
     @Override
     public int getLength() {

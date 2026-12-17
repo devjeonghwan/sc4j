@@ -111,7 +111,7 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
     /**
      * Sends one datagram: the remaining bytes of the buffer.
      *
-     * @param datagram the datagram, read from its position to its limit
+     * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
      * @param target   the receiver's address
      * @throws IOException if the endpoint is closed, the datagram is longer than the maximum or cannot be sent
      */

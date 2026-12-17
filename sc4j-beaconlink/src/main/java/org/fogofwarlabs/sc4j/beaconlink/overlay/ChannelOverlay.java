@@ -74,7 +74,7 @@ public final class ChannelOverlay implements LinkOverlay {
          * Sends a datagram on the channel to a participant. A datagram to a participant that was not added, whose channel is not open or
          * whose channel does not take it is dropped, as a datagram link may drop any datagram.
          *
-         * @param datagram the datagram, read from its position to its limit
+         * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
          * @param target   the receiver
          */
         @Override

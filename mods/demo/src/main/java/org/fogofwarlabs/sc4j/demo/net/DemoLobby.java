@@ -106,7 +106,7 @@ public final class DemoLobby<A> implements Closeable {
         }
 
         /**
-         * Creates the link of the game's messages over the network's message port.
+         * Creates the link of the game's messages ({@link PeerMessages}) over the network's message port.
          * <p>
          * Creates the message link with the latency, jitter and loss of the settings, if they add any.
          *
@@ -142,7 +142,8 @@ public final class DemoLobby<A> implements Closeable {
 
         /**
          * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
-         * ({@link GameFileFormat#createRecording}).
+         * ({@link GameFileFormat#createRecording}). The start holds the members of the room in peer number order with their names and players,
+         * and the session's rules ({@link NetworkGameStart#createRecordingStart}).
          * <p>
          * Creates the recording of the game in the replay format, which records the confirmed ticks.
          *

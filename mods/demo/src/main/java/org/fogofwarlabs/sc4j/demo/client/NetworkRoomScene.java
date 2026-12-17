@@ -291,9 +291,8 @@ public final class NetworkRoomScene extends DemoMenuScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * The room closes unless its game started; the network game took the room.
      */

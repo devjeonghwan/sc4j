@@ -139,7 +139,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
     }
 
     /**
-     * @return the run's account, whose name the mod shows as the player's name and whose sessions show it, or {@code null} for a guest
+     * @return the run's account, whose name the mod shows as the player's name and the sessions show, or {@code null} for a run without an account
      */
     @Override
     public @Nullable LinkAccount getAccount() {

@@ -79,8 +79,8 @@ public final class StandardGameScene extends SessionScene {
 
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Creates the game and its local session with the replay recorder, and the screen with the look's command card. The session of an earlier
      * open is closed.

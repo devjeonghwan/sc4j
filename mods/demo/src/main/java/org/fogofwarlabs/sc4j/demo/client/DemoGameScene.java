@@ -317,8 +317,8 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Creates the game and its local session with the recording of the demo's replay format and a pacer at the speed of the options (a network
      * game brings its own), and the screen with its command card and commands, starts measuring the game in the client's profile and plays the
@@ -763,9 +763,8 @@ public final class DemoGameScene implements ClientScene {
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
-     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Releases the screen's pictures and a network game, which this machine leaves; it answers the other machine until the departure is
      * complete ({@link NetworkGame#finish()}) before it closes the room, which closes the game's session. The session of a local game is

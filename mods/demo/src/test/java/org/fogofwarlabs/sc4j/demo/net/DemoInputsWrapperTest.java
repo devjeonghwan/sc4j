@@ -140,7 +140,8 @@ final class DemoInputsWrapperTest {
         }
 
         /**
-         * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}).
+         * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick never runs again; its effects are
+         * submitted with the tick {@link org.fogofwarlabs.sc4j.engine.simulation.TickEffects#SETUP_TICK}.
          *
          * @param game the game in its state after the setup tick
          */

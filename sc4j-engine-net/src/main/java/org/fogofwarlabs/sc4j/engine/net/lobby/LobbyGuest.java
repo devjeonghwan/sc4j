@@ -207,7 +207,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the started game, or {@code null} before the start
+     * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
     public @Nullable NetworkGameStart<A> getStart() {

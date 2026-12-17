@@ -159,7 +159,7 @@ public final class WaitingPeers implements WaitingState {
     }
 
     /**
-     * @return the policy that may hold the countdown, by default {@link WaitPolicy#NEVER_HOLDS}
+     * @return the policy that may hold the countdowns, by default {@link WaitPolicy#NEVER_HOLDS}
      */
     @Override
     public @NotNull WaitPolicy getWaitPolicy() {

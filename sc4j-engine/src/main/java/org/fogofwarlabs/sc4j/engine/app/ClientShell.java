@@ -133,7 +133,7 @@ public final class ClientShell implements HostApplication {
     }
 
     /**
-     * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
+     * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
      *
      * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} while only the vertical sync paces the frames
      */

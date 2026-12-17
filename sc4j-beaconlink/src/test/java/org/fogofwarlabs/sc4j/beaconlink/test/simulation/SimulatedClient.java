@@ -124,7 +124,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
     /**
      * Sends one datagram through the network.
      *
-     * @param datagram the datagram, read from its position to its limit
+     * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
      * @param target   the receiver's address
      * @throws IOException if the endpoint is closed
      */

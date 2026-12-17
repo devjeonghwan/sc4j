@@ -85,7 +85,7 @@ public final class NatEndpoint implements DatagramEndpoint {
     /**
      * Sends one datagram: the remaining bytes of the buffer, through the NAT's mapping for the target.
      *
-     * @param datagram the datagram, read from its position to its limit
+     * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
      * @param target   the receiver's address
      * @throws IOException if the endpoint is closed or the datagram cannot be sent
      */

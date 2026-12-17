@@ -94,7 +94,7 @@ public final class LauncherWindow {
      */
     private final class ControllerEvents implements LauncherController.Listener {
         /**
-         * Called after the session of the logged-in account published new views.
+         * Called after the session of the logged-in account changed.
          */
         @Override
         public void onSessionChanged() {
@@ -108,8 +108,8 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when the launcher's notices changed: a settings file problem, why the last update failed, a newer launcher version, the
-         * network warning or the firewall warning.
+         * Called when the launcher's notices changed: the settings problem, the last update failure, a newer launcher version, the network
+         * warning or the firewall warning.
          */
         @Override
         public void onNoticesChanged() {
@@ -133,7 +133,7 @@ public final class LauncherWindow {
         }
 
         /**
-         * Called when a look for a newer launcher version started or ended ({@link LauncherUpdates#isChecking}).
+         * Called when a launcher update check started or ended ({@link LauncherUpdates#isChecking}).
          */
         @Override
         public void onUpdateStatusChanged() {

@@ -93,8 +93,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
 
 
     /**
-     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
-     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
+     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
+     * scene with it, also when the scene is already open.
      * <p>
      * Reads the replay, creates its player at the replay's start of a new game in a replay session, and the screen with the replay panel; the
      * player of an earlier open is closed.
@@ -298,10 +298,8 @@ public final class StandardReplayScene extends SessionScene implements ReplayPan
     }
 
     /**
-     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
-     * retained scene ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#setRetainedScene}) only when the switcher closes,
-     * also if it never opened it. It closes no other scene it never opened, such as a requested scene it never switched to or a scene that
-     * failed to open.
+     * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Ends the profile's session, then releases the game menu, the screen and the world, then closes the session of the shown game
      * ({@link GameSession#close()}) and the replay's player ({@link ReplayPlayer#close()}).

@@ -63,7 +63,7 @@ public final class StandardScreenSelection implements ScreenSelection {
     }
 
     /**
-     * @return the selection box, which pauses the edge scroll while it runs
+     * @return the selection drag, which pauses the edge scroll while it runs
      */
     @Override
     public @NotNull SelectionBox getDrag() {

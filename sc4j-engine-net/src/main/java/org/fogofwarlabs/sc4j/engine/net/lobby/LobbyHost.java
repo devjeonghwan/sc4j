@@ -258,7 +258,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the room's chat lines, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
+     * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
      */
     @Override
     public @NotNull List<@NotNull LobbyChatLine> getChat() {
@@ -274,7 +274,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * @return the started game, or {@code null} before the start
+     * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
     public @Nullable NetworkGameStart<A> getStart() {

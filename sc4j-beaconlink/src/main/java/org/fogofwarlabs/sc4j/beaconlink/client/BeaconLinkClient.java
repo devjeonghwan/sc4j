@@ -269,7 +269,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * everywhere else after this one started, {@link LinkFailure#TOO_MANY_CONNECTIONS} when no node registered the session and one of them
      * refused it because it holds the most connections of the account.
      *
-     * @return the failure, or {@code null} while a node is registered or still being contacted for the first time
+     * @return why the session cannot reach Beacon.Link, or {@code null} while a node is registered or still being contacted for the first time
      */
     @Override
     public @Nullable LinkFailure getFailure() {
@@ -504,8 +504,10 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Receives the waiting datagrams and carries out the due work: registrations and their refresh, resends and timeouts, room publication,
-     * refresh and withdrawal, room listings, and new channels to the overlay's kept participants. Returns without waiting. A datagram that a
-     * handler fails on is dropped and logged; nothing a received datagram causes is thrown into the owner's loop.
+     * refresh and withdrawal, room listings, the work of the channels, and new channels to the overlay's kept participants
+     * ({@link LinkOverlay#keepParticipant}). Returns without waiting.
+     * <p>
+     * A datagram that a handler fails on is dropped and logged; nothing a received datagram causes is thrown into the owner's loop.
      *
      * @throws IOException if the socket fails or the session is closed
      */
@@ -590,7 +592,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Starts a search for the rooms of the run's session identity at every registered node, and at the nodes that register while it runs.
+     * Starts a search for the rooms of the run's mod, of every version of it, at every registered node, and at the nodes that register while
+     * it runs; the rooms of the run's own session identity are the joinable ones.
      *
      * @return the search
      */
@@ -636,8 +639,11 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * Returns the session's community part: its presence, chat channels, whispers, friends and ignore list, signed with the player's stamp.
-     * It is created at the first call and closes with the session.
+     * Returns the session's community part: its presence, chat channels, whispers, friends and ignore list. It is created at the first call,
+     * which finds the account's player stamp (a proof of work, kept in the account's folder after the first time), and closes
+     * with the session.
+     * <p>
+     * The community part is signed with the player's stamp.
      *
      * @return the community part
      * @throws IllegalStateException if the session is closed

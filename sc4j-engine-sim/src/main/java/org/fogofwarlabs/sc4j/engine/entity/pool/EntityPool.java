@@ -794,7 +794,8 @@ public final class EntityPool<E extends Entity> implements StateHashContributor 
     }
 
     /**
-     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
      * <p>
      * Checks the columns and the entities: a {@link StateScope#MACHINE} column, or an entity that holds machine state.
      *

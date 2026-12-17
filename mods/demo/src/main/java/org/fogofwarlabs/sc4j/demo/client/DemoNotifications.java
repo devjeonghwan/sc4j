@@ -101,7 +101,7 @@ public final class DemoNotifications implements TickListener {
         }
 
         /**
-         * Cancels the effect after a rollback removed it from its tick, where it can still be taken back (a long sound that still plays).
+         * Cancels the effect after a rollback removed it from its tick, such as a sound that still plays.
          * <p>
          * Stops the sound if at least {@link #MINIMUM_STOPPED_REMAINDER_NANOS} of it is left; the message and the ping stay.
          */
@@ -180,10 +180,10 @@ public final class DemoNotifications implements TickListener {
     }
 
     /**
-     * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
-     * systems rebuilt their local state already.
+     * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
      * <p>
-     * Takes in the units of the restored game without notifying, and forgets an attack notified after the restored tick.
+     * State derived from the later ticks is stale. Takes in the units of the restored game without notifying, and forgets an attack notified
+     * after the restored tick.
      *
      * @param game the game in its restored state
      * @param tick the tick that runs next

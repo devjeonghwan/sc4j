@@ -243,7 +243,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     }
 
     /**
-     * @return every participant in execution order, the local one included
+     * @return every participant's peer in execution order, the local one included
      */
     @Override
     public @NotNull List<@NotNull LockstepPeer> getPeers() {
@@ -316,7 +316,7 @@ public final class DatagramLockstepTransport<A> implements NetworkTransport {
     }
 
     /**
-     * @return {@code true} if the local participant left and every other participant acknowledged its turns and its departure notice, {@code false} otherwise
+     * @return {@code true} if the local participant left and every other participant acknowledged its turns and its departure, {@code false} otherwise
      */
     @Override
     public boolean isDepartureComplete() {

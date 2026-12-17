@@ -97,7 +97,7 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     /**
-     * @return the player the controller plays
+     * @return the player this controller plays
      */
     @Override
     public @NotNull Player getPlayer() {
@@ -172,7 +172,8 @@ public final class StandardComputerController implements ComputerController, Sta
     }
 
     /**
-     * Checks whether this part holds state its shared pass leaves out. A part made of other contributors answers for them too.
+     * Checks whether this part holds state its shared pass leaves out. The game asks its content, pools and systems once, after its systems are
+     * attached ({@link org.fogofwarlabs.sc4j.engine.game.Game#hasMachineState()}). A part made of other contributors answers for them too.
      * <p>
      * Checks every strategy that is a {@link StateHashContributor}.
      *

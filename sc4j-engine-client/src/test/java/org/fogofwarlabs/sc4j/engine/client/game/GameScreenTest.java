@@ -179,7 +179,7 @@ final class GameScreenTest {
      */
     private static final class GameHudLayout implements HudLayout {
         /**
-         * @return the number of button columns of the command card, positive
+         * @return the number of button columns of the command display, positive
          */
         @Override
         public int getCommandColumns() {
@@ -187,7 +187,7 @@ final class GameScreenTest {
         }
 
         /**
-         * @return the number of button rows of the command card, positive
+         * @return the number of button rows of the command display, positive
          */
         @Override
         public int getCommandRows() {

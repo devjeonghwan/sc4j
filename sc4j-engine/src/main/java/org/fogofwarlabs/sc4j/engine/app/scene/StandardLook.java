@@ -16,15 +16,16 @@ import org.jetbrains.annotations.NotNull;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
 
 /**
  * Holds how the engine's default scenes look without pictures of a mod: the default {@link ClientLook}. Its font is the JDK's logical
- * {@value #FONT_NAME} font rasterized at {@value #FONT_SIZE} pixels for the printable ASCII and Latin-1 characters and every character of the
- * engine's texts in the run's locale; the menus are drawn in the toolkit's plain colours, the world without pictures ({@link StandardGameWorld})
- * and the scenes play no sound.
+ * {@value #FONT_NAME} font rasterized at {@value #FONT_SIZE} pixels for the printable ASCII and Latin-1 characters, every character of the
+ * engine's texts in the run's locale and every character of the texts a mod adds; the menus are drawn in the toolkit's plain colours, the world
+ * without pictures ({@link StandardGameWorld}) and the scenes play no sound.
  */
 public final class StandardLook implements ClientLook {
     /**
@@ -54,11 +55,22 @@ public final class StandardLook implements ClientLook {
      * @return the created {@link FontFace} instance
      */
     public static @NotNull FontFace createFontFace(@NotNull Locale locale) {
+        return createFontFace(locale, List.of());
+    }
+
+    /**
+     * Rasterizes the default font face for the texts of a locale and the texts of a mod, such as the labels of its own scenes.
+     *
+     * @param locale the locale of the shown texts
+     * @param texts  the mod's texts whose characters the face holds too
+     * @return the created {@link FontFace} instance
+     */
+    public static @NotNull FontFace createFontFace(@NotNull Locale locale, @NotNull Collection<@NotNull String> texts) {
         java.awt.Font font = new java.awt.Font(FONT_NAME, java.awt.Font.PLAIN, FONT_SIZE);
         BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
         Graphics2D probeGraphics = probe.createGraphics();
         FontMetrics metrics = probeGraphics.getFontMetrics(font);
-        List<Integer> characters = collectCharacters(locale, font);
+        List<Integer> characters = collectCharacters(locale, texts, font);
         int lineHeight = metrics.getAscent() + metrics.getDescent();
         int cellWidth = metrics.getMaxAdvance() + CELL_MARGIN;
         int rows = (characters.size() + SHEET_COLUMNS - 1) / SHEET_COLUMNS;
@@ -98,7 +110,8 @@ public final class StandardLook implements ClientLook {
         return new FontFace(lineHeight, sheet.getWidth(), PixelLayer.ofAlpha(coverage), glyphs);
     }
 
-    private static @NotNull List<@NotNull Integer> collectCharacters(@NotNull Locale locale, java.awt.@NotNull Font font) {
+    private static @NotNull List<@NotNull Integer> collectCharacters(@NotNull Locale locale, @NotNull Collection<@NotNull String> texts,
+                                                                     java.awt.@NotNull Font font) {
         TreeSet<Integer> characters = new TreeSet<>();
         AppTexts appTexts = new AppTexts(locale);
         HudTexts hudTexts = new HudTexts(locale);
@@ -117,6 +130,10 @@ public final class StandardLook implements ClientLook {
 
         for (HudText text : HudText.values()) {
             hudTexts.get(text).codePoints().forEach(characters::add);
+        }
+
+        for (String text : texts) {
+            text.codePoints().forEach(characters::add);
         }
 
         characters.removeIf(character -> Character.isISOControl(character) || !font.canDisplay(character));
@@ -159,7 +176,19 @@ public final class StandardLook implements ClientLook {
      * @param locale the run's locale
      */
     public StandardLook(@NotNull Canvas canvas, @NotNull Locale locale) {
-        this.font = new BitmapFont(canvas, createFontFace(locale), TextColorHook.NONE);
+        this(canvas, locale, List.of());
+    }
+
+    /**
+     * Creates a {@link StandardLook} instance: rasterizes its font for the texts of a locale and the texts of a mod, and uploads it to the
+     * canvas.
+     *
+     * @param canvas the canvas the scenes draw on
+     * @param locale the run's locale
+     * @param texts  the mod's texts whose characters the font holds too
+     */
+    public StandardLook(@NotNull Canvas canvas, @NotNull Locale locale, @NotNull Collection<@NotNull String> texts) {
+        this.font = new BitmapFont(canvas, createFontFace(locale, texts), TextColorHook.NONE);
     }
 
     /**

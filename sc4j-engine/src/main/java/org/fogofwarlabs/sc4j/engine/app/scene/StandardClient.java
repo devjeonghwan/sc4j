@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
@@ -36,7 +37,7 @@ public final class StandardClient implements AutoCloseable {
 
     private final @NotNull AppTexts texts;
 
-    private @Nullable StandardMenuScene menu;
+    private @Nullable ClientScene menu;
 
     /**
      * Creates a {@link StandardClient} instance; it owns the look and closes it with itself.
@@ -84,11 +85,12 @@ public final class StandardClient implements AutoCloseable {
     }
 
     /**
-     * Sets the main menu the scenes return to; the client keeps it open as its retained scene.
+     * Sets the main menu the scenes return to, the {@link StandardMenuScene} or a mod's own menu scene; the client keeps it open as its
+     * retained scene.
      *
      * @param menu the main menu
      */
-    public void setMenu(@NotNull StandardMenuScene menu) {
+    public void setMenu(@NotNull ClientScene menu) {
         this.menu = menu;
 
         this.client.getScenes().setRetainedScene(menu);
@@ -99,7 +101,7 @@ public final class StandardClient implements AutoCloseable {
      * Shows the main menu again, for a scene that is left; without a menu the client ends.
      */
     public void showMenu() {
-        StandardMenuScene current = this.menu;
+        ClientScene current = this.menu;
 
         if (current == null) {
             this.client.requestQuit();

@@ -387,8 +387,11 @@ def installContents = copySpec {
 // The start files and the start scripts of an install, executable on Unix.
 def executableInstallFiles = ['**/bin/*', 'SC4J', 'SC4J.command']
 def installModProjects = [':mods:demo']
+// The mods of the development install: the shipped mods above and the examples, which are not released.
+def devModProjects = installModProjects + [':mods:example-client']
 def installModJars = { installModProjects.collect { path -> project(path).tasks.named('jar') } }
-// The list launcher/package-mods.txt of the mod jars above, one file name per line: a launcher update replaces, adds and removes only these.
+def devModJars = { devModProjects.collect { path -> project(path).tasks.named('jar') } }
+// The list launcher/package-mods.txt of the shipped mod jars above, one file name per line: a launcher update replaces, adds and removes only these.
 def packageModNames = providers.provider { installModProjects.collect { path -> project(path).tasks.named('jar', Jar).get().archiveFileName.get() } }
 def packageModList = tasks.register('writePackageModList') {
     description = 'Writes the list of the mod jars an install ships, build/package-mods/package-mods.txt.'
@@ -405,7 +408,7 @@ def packageModList = tasks.register('writePackageModList') {
 // the other jars of mods/ (those a mod's installMod copies in) are kept between builds.
 def developmentInstall = layout.buildDirectory.dir('dev-install')
 def devInstall = tasks.register('devInstall', Sync) {
-    description = 'Assembles the development install build/dev-install with the launcher, the runtime and mods/demo.jar.'
+    description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/demo.jar and mods/example-client.jar.'
     group = 'distribution'
     into developmentInstall
     preserve {
@@ -415,7 +418,7 @@ def devInstall = tasks.register('devInstall', Sync) {
         include 'mods/**'
     }
     with installContents
-    from(installModJars) { into 'mods' }
+    from(devModJars) { into 'mods' }
     from(packageModList) { into 'launcher' }
     // The start files and the start scripts, as in the user package.
     filesMatching(executableInstallFiles) { details ->

@@ -520,7 +520,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardClient impleme
   public void close();
   public void closePopup(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
   public void openPopup(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
-  public void setMenu(org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene);
+  public void setMenu(org.fogofwarlabs.sc4j.engine.app.ClientScene);
   public void showMenu();
 }
 
@@ -552,10 +552,12 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardGameWorld impl
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implements org.fogofwarlabs.sc4j.engine.app.scene.ClientLook {
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.Locale, java.util.Collection<java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
   public static final int FONT_SIZE = 14;
   public static final java.lang.String FONT_NAME = "Dialog";
   public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale);
+  public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale, java.util.Collection<java.lang.String>);
   public void close();
 }
 

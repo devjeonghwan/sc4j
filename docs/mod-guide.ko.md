@@ -1026,7 +1026,7 @@ HUD 위젯:
 
 월드 뷰:
 
-- `world.layer`: 카메라의 변환으로 그리는 `WorldLayer`들의 `WorldView`. 그림 없는 `TerrainLayer`와 `UnitLayer`, 팩의 그림을 쓰는 `TilesetLayer`와 `UnitSpriteLayer`(배율이 큰 화면에서는 세밀 버전 `<id>-2x`부터 `<id>-4x`, `DetailUtils`).
+- `world.layer`: 카메라의 변환으로 그리는 `WorldLayer`들의 `WorldView`. 그림 없는 `TerrainLayer`, `UnitLayer`, `ProjectileLayer`, 팩의 그림을 쓰는 `TilesetLayer`와 `UnitSpriteLayer`(배율이 큰 화면에서는 세밀 버전 `<id>-2x`부터 `<id>-4x`, `DetailUtils`).
 - 지형 레이어는 첫 그리기부터 닫힐 때까지 게임의 지형을 듣습니다(`TerrainTileCache`, 모드 자신의 지형 레이어도 같은 방법으로 씀). 게임 화면은 지형 레이어가 없는 자기 월드 뷰에만 색 레이어를 만듭니다.
 - 인터페이스 틱에 단계를 밟는 색 순환이나 프레임 시간에 사라지는 표시처럼 시간이 있는 시각을 가진 레이어는 `update(milliseconds, interfaceTicks)`를 재정의합니다(기본 구현은 아무것도 갱신하지 않음). `WorldView.update`가 레이어를 순서대로 돌리고 게임 화면이 부분 단계에서 이를 부르므로, 레이어에 따로 루프가 필요 없습니다.
 - `world.sprite`(`VisualSprite`, `VisualSprites`, `ImpactSprite`)와 `world.pick`(`WorldPicker`, `SelectionBox`).
@@ -1055,7 +1055,7 @@ HUD 위젯:
 
 `GameScreen`은 기본 게임 내 화면이자 그 부분들의 구성 뿌리이며, `new GameScreen.Builder(session, view, canvas, layers, font, projection, names, locale)` 뒤에 `build()`로 만듭니다. 빌더 옵션:
 
-- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`.
+- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)`: 게임이 세션과 함께 만든 카메라. 화면은 이를 움직이고 배치하지만 소유하지 않으며, 닫힐 때 그대로 둡니다.
 - `setPointer(pointer)`: 게임 자신의 `ScreenPointer`(포인터가 없는 동안 음수 열). 가장자리 스크롤, 엔진 커서 결정기, 배치 영역이 그 위치를 따릅니다. 예를 들어 게임 자신의 포커스와 창 규칙에 따른 시스템 커서나 고정 포인터입니다. 기본값은 입력 경로의 마지막 이동 위치입니다(`screen.getPointer()`).
 

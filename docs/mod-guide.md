@@ -1026,7 +1026,7 @@ Camera:
 
 World view:
 
-- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer` and `UnitLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
+- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer`, `UnitLayer` and `ProjectileLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
 - The terrain layers hear the game's terrain from their first draw until they are closed (`TerrainTileCache`, which a mod's own terrain layer uses the same way); the game screen creates the colour layer only for its own world view without a terrain layer.
 - A layer with timed visuals, for example a colour cycle that steps at interface ticks or an indicator that fades on the frame time, overrides `update(milliseconds, interfaceTicks)` (by default it updates nothing). `WorldView.update` runs the layers in order, and the game screen calls it at its parts step, so the layer needs no loop of its own.
 - `world.sprite` (`VisualSprite`, `VisualSprites`, `ImpactSprite`) and `world.pick` (`WorldPicker`, `SelectionBox`).
@@ -1055,7 +1055,7 @@ Client actions:
 
 `GameScreen` is the default in-game screen and the composition root of its parts, built with `new GameScreen.Builder(session, view, canvas, layers, font, projection, names, locale)` and then `build()`. Builder options:
 
-- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`.
+- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)` for a camera the game created with its session, which the screen moves and lays out but does not own and leaves as it is when it closes.
 - `setPointer(pointer)` for a `ScreenPointer` of the game's own (a negative column while there is no pointer) whose position the edge scroll, the engine cursor resolver and the placement footprint follow, for example the system cursor by the game's own focus and window rules or a fixed pointer. By default it is the input route's last moved position (`screen.getPointer()`).
 

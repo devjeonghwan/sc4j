@@ -444,6 +444,7 @@ public interface org.fogofwarlabs.sc4j.engine.app.scene.GameWorld extends java.l
   public abstract org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer getTerrainLayer();
   public abstract org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer getUnitLayer();
   public abstract void close();
+  public default boolean isDamagedUnitBarsShown();
   public default org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost findGhost();
 }
 
@@ -542,6 +543,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardGameScene exte
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardGameWorld implements org.fogofwarlabs.sc4j.engine.app.scene.GameWorld {
+  public boolean isDamagedUnitBarsShown();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardGameWorld(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
   public org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection getProjection();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors getTerrainColors();

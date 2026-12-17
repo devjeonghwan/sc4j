@@ -155,6 +155,7 @@ public abstract class SessionScene implements ClientScene {
                 .setTerrainColors(shownWorld.getTerrainColors())
                 .setTerrainLayer(shownWorld.getTerrainLayer())
                 .setUnitLayer(shownWorld.getUnitLayer())
+                .setDamagedUnitBarsShown(shownWorld.isDamagedUnitBarsShown())
                 .build();
         ConsoleCommandRegistry commands = new ConsoleCommandRegistry(PAGE_LINES);
         Console shownConsole = new Console(commands, this::addMessage, MESSAGE_LINES);

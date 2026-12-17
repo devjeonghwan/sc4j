@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.TeamColorTextures;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitDrawOrder;
@@ -25,7 +26,7 @@ import java.util.List;
  * {@link VisualSprite}s, in depth order ({@link UnitDrawOrder}). The frame follows the unit's visual frame and its heading turned to the screen;
  * the sheet's anchor is placed on the unit's projected position, scaled with the zoom. A unit without visual shows the standing frame of its
  * type. Frames are composed per team colour and kept as textures until the layer is closed ({@link TeamColorTextures}). A unit without an RGBA
- * sprite is drawn as its footprint ({@link UnitLayer}). Without a local player every unit is drawn.
+ * sprite is drawn as its shape ({@link UnitLayer}). Without a local player every unit is drawn.
  * <p>
  * A sheet with detail sheets ({@link VisualSprite#getSheets}) is drawn from the detail of the canvas's pixel scale times the zoom; a sheet without
  * details is scaled.
@@ -41,7 +42,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
     private final @NotNull VisualSprites sprites;
 
     private final @NotNull UnitDrawOrder order;
-    private final @NotNull UnitLayer footprints;
+    private final @NotNull UnitLayer shapes;
 
     private final @NotNull TeamColorTextures textures;
 
@@ -57,11 +58,22 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
         this.view    = view;
         this.sprites = sprites;
 
-        this.order      = new UnitDrawOrder();
-        this.footprints = new UnitLayer(canvas, view);
+        this.order  = new UnitDrawOrder();
+        this.shapes = new UnitLayer(canvas, view);
 
         this.textures = new TeamColorTextures(canvas);
     }
+
+    /**
+     * Sets the theme the shapes of the units without sprite take their colours from ({@link UnitLayer#setTheme}).
+     *
+     * @param theme the theme
+     */
+    @Override
+    public void setTheme(@NotNull Theme theme) {
+        this.shapes.setTheme(theme);
+    }
+
 
     /**
      * Draws the layer for a frame: the picture of every shown unit and dying unit the local player sees, in depth order.
@@ -90,7 +102,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
             VisualSprite sprite = visual != null ? this.sprites.findSprite(visual) : this.sprites.findUnitSprite(type);
 
             if (sprite == null || sprite.getSheet().getColor().getFormat() != PixelFormat.RGBA_8888) {
-                this.footprints.drawFootprint(viewport, unitView, this.view.getPlayerView(owner).getColor());
+                this.shapes.drawShape(viewport, unitView, this.view.getPlayerView(owner).getColor());
 
                 continue;
             }

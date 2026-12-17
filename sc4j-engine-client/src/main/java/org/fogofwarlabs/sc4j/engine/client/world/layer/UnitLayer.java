@@ -4,9 +4,12 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitDrawOrder;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -14,8 +17,13 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Engine default unit {@link WorldLayer} without sprites: draws the units and dying units the local player sees as the projected footprints of
- * their bounds in the owner's team colour, outlined darker, in depth order ({@link UnitDrawOrder}). Without a local player every unit is drawn.
+ * Engine default unit {@link WorldLayer} without pictures: draws the units and dying units the local player sees as shapes in depth order
+ * ({@link UnitDrawOrder}), filled in the owner's team colour and outlined darker. A structure ({@link UnitTag#STRUCTURE}) shows the projected
+ * footprint of its bounds, a unit on the {@link MovementLayer#AIR} layer a diamond and any other unit a circle inside its bounds. A unit that holds
+ * resources ({@link UnitTag#RESOURCE_CONTAINER}) takes the theme's {@link WorldStyles#RESOURCE_COLOR}. Without a local player every unit is
+ * drawn.
+ * <p>
+ * The engine default unit layer of a world view is a {@link WorldView} of this layer and a {@link ProjectileLayer} ({@link #createStandardView}).
  */
 public final class UnitLayer implements WorldLayer {
     private static final int FILL_ALPHA = 0xC0;
@@ -24,14 +32,57 @@ public final class UnitLayer implements WorldLayer {
 
     private static final float OUTLINE_THICKNESS = 1;
 
+    /**
+     * The number of edges of the polygon a circle is drawn as.
+     */
+    private static final int CIRCLE_EDGES = 16;
+    /**
+     * The x of each corner of the right half of the unit circle, from the top to the bottom.
+     */
+    private static final float @NotNull [] HALF_CIRCLE_X;
+    /**
+     * The y of each corner of the right half of the unit circle, from the top to the bottom.
+     */
+    private static final float @NotNull [] HALF_CIRCLE_Y;
+
+    static {
+        int halfEdges = CIRCLE_EDGES / 2;
+
+        HALF_CIRCLE_X = new float[halfEdges + 1];
+        HALF_CIRCLE_Y = new float[halfEdges + 1];
+
+        for (int index = 0; index <= halfEdges; index++) {
+            double angle = Math.PI * index / halfEdges;
+
+            HALF_CIRCLE_X[index] = (float) Math.sin(angle);
+            HALF_CIRCLE_Y[index] = (float) -Math.cos(angle);
+        }
+    }
+
+    /**
+     * Creates the engine default unit layer of a world view without pictures: the units as shapes ({@link UnitLayer}) and the projectiles as dots
+     * over them ({@link ProjectileLayer}).
+     *
+     * @param canvas the canvas the layers draw on
+     * @param view   the game view
+     * @return the created {@link WorldView} instance
+     */
+    public static @NotNull WorldView createStandardView(@NotNull Canvas canvas, @NotNull GameView view) {
+        return new WorldView(List.of(new UnitLayer(canvas, view), new ProjectileLayer(canvas, view)));
+    }
+
+
     private final @NotNull Canvas canvas;
     private final @NotNull GameView view;
 
     private final @NotNull UnitDrawOrder order;
     private final float @NotNull [] corners;
+    private final float @NotNull [] shapeCorners;
+
+    private int resourceColor;
 
     /**
-     * Creates a {@link UnitLayer} instance.
+     * Creates a {@link UnitLayer} instance in the default look of the {@link WorldStyles}.
      *
      * @param canvas the canvas the layer draws on
      * @param view   the game view
@@ -40,12 +91,26 @@ public final class UnitLayer implements WorldLayer {
         this.canvas = canvas;
         this.view   = view;
 
-        this.order   = new UnitDrawOrder();
-        this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+        this.order        = new UnitDrawOrder();
+        this.corners      = new float[WorldProjection.OUTLINE_LENGTH];
+        this.shapeCorners = new float[QuadrilateralUtils.CORNER_VALUES];
+
+        this.resourceColor = Theme.EMPTY.getColor(WorldStyles.RESOURCE_COLOR);
     }
 
     /**
-     * Draws the layer for a frame: the footprint of every shown unit and dying unit the local player sees, in depth order.
+     * Sets the theme whose {@link WorldStyles#RESOURCE_COLOR} the units that hold resources take.
+     *
+     * @param theme the theme
+     */
+    @Override
+    public void setTheme(@NotNull Theme theme) {
+        this.resourceColor = theme.getColor(WorldStyles.RESOURCE_COLOR);
+    }
+
+
+    /**
+     * Draws the layer for a frame: the shape of every shown unit and dying unit the local player sees, in depth order.
      *
      * @param viewport the frame's viewport
      */
@@ -63,25 +128,91 @@ public final class UnitLayer implements WorldLayer {
                 continue;
             }
 
-            this.drawFootprint(viewport, unitView, this.view.getPlayerView(owner).getColor());
+            this.drawShape(viewport, unitView, this.view.getPlayerView(owner).getColor());
         }
     }
 
     /**
-     * Draws the footprint of one unit in a team colour unless it lies outside the shown area.
+     * Draws the shape of one unit in a team colour, or in the resource colour for a unit that holds resources, unless it lies outside the shown
+     * area.
      *
      * @param viewport  the frame's viewport
      * @param unitView  the unit's view
      * @param teamColor the owner's team colour, packed {@code 0xRRGGBB}
      */
-    void drawFootprint(@NotNull ViewTransform viewport, @NotNull UnitView unitView, int teamColor) {
+    void drawShape(@NotNull ViewTransform viewport, @NotNull UnitView unitView, int teamColor) {
         viewport.outlineOnScreen(unitView.getLeft(), unitView.getTop(), unitView.getRight() + 1, unitView.getBottom() + 1, this.corners);
 
         if (!QuadrilateralUtils.overlaps(this.corners, 0, 0, viewport.getWidth(), viewport.getHeight())) {
             return;
         }
 
-        this.canvas.fillQuadrilateral(this.corners, teamColor << Byte.SIZE | FILL_ALPHA);
-        this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, (teamColor >> 1 & OUTLINE_SHADE_MASK) << Byte.SIZE | OUTLINE_ALPHA);
+        int fill = unitView.hasTag(UnitTag.RESOURCE_CONTAINER) ? this.resourceColor : teamColor << Byte.SIZE | FILL_ALPHA;
+        int outline = (fill >>> (Byte.SIZE + 1) & OUTLINE_SHADE_MASK) << Byte.SIZE | OUTLINE_ALPHA;
+
+        if (unitView.hasTag(UnitTag.STRUCTURE)) {
+            this.canvas.fillQuadrilateral(this.corners, fill);
+            this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, outline);
+        } else if (unitView.findMovementLayer() == MovementLayer.AIR) {
+            this.drawDiamond(fill, outline);
+        } else {
+            this.drawCircle(fill, outline);
+        }
+    }
+
+    /**
+     * Draws the diamond that touches the middle of each side of the box around the outline.
+     */
+    private void drawDiamond(int fill, int outline) {
+        float left = QuadrilateralUtils.getLeft(this.corners);
+        float top = QuadrilateralUtils.getTop(this.corners);
+        float right = QuadrilateralUtils.getRight(this.corners);
+        float bottom = QuadrilateralUtils.getBottom(this.corners);
+        float centerX = (left + right) / 2;
+        float centerY = (top + bottom) / 2;
+        float[] diamond = this.shapeCorners;
+
+        diamond[0] = centerX;
+        diamond[1] = top;
+        diamond[2] = right;
+        diamond[3] = centerY;
+        diamond[4] = centerX;
+        diamond[5] = bottom;
+        diamond[6] = left;
+        diamond[7] = centerY;
+
+        this.canvas.fillQuadrilateral(diamond, fill);
+        this.canvas.drawQuadrilateral(diamond, OUTLINE_THICKNESS, outline);
+    }
+
+    /**
+     * Draws the circle in the middle of the box around the outline, as wide as the box's shorter side: a polygon of {@value #CIRCLE_EDGES} edges
+     * filled as horizontal strips from the top down.
+     */
+    private void drawCircle(int fill, int outline) {
+        float centerX = (QuadrilateralUtils.getLeft(this.corners) + QuadrilateralUtils.getRight(this.corners)) / 2;
+        float centerY = (QuadrilateralUtils.getTop(this.corners) + QuadrilateralUtils.getBottom(this.corners)) / 2;
+        float radius = Math.min(QuadrilateralUtils.getWidth(this.corners), QuadrilateralUtils.getHeight(this.corners)) / 2;
+        float[] strip = this.shapeCorners;
+
+        for (int index = 1; index < HALF_CIRCLE_X.length; index++) {
+            float upperX = radius * HALF_CIRCLE_X[index - 1];
+            float upperY = centerY + radius * HALF_CIRCLE_Y[index - 1];
+            float lowerX = radius * HALF_CIRCLE_X[index];
+            float lowerY = centerY + radius * HALF_CIRCLE_Y[index];
+
+            strip[0] = centerX + upperX;
+            strip[1] = upperY;
+            strip[2] = centerX + lowerX;
+            strip[3] = lowerY;
+            strip[4] = centerX - lowerX;
+            strip[5] = lowerY;
+            strip[6] = centerX - upperX;
+            strip[7] = upperY;
+
+            this.canvas.fillQuadrilateral(strip, fill);
+            this.canvas.drawLine(centerX + upperX, upperY, centerX + lowerX, lowerY, OUTLINE_THICKNESS, outline);
+            this.canvas.drawLine(centerX - upperX, upperY, centerX - lowerX, lowerY, OUTLINE_THICKNESS, outline);
+        }
     }
 }

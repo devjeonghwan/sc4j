@@ -148,7 +148,7 @@ public abstract class SessionScene implements ClientScene {
         SceneClient client = services.getClient();
         ClientLook look = services.getLook();
         Game game = session.getGame();
-        GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).build();
+        GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).setTeamColors(look.getTeamColors()).build();
         GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
         GameScreen shown = new GameScreen.Builder(session, view, client.getCanvas(), client.getLayers(), look.getFont(), shownWorld.getProjection(),
                                                   look.getNames(), client.getRun().getContext().getLocale())

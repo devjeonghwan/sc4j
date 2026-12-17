@@ -399,6 +399,7 @@ public interface org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter$ModFilter {
 public interface org.fogofwarlabs.sc4j.engine.app.scene.ClientLook extends java.lang.AutoCloseable {
   public abstract org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
   public abstract void close();
+  public default java.util.List<java.lang.Integer> getTeamColors();
   public default org.fogofwarlabs.sc4j.engine.app.scene.CommandCardSetup createCommandCard(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.mod.ModGames, java.util.Locale);
   public default org.fogofwarlabs.sc4j.engine.app.scene.GameWorld createWorld(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
   public default org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys createHotkeys();
@@ -527,6 +528,11 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardClient impleme
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory implements org.fogofwarlabs.sc4j.engine.app.ClientFactory {
   public org.fogofwarlabs.sc4j.engine.app.ClientScene createFirstScene(org.fogofwarlabs.sc4j.engine.app.SceneClient) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory();
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory(org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory$LookFactory);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory$LookFactory {
+  public abstract org.fogofwarlabs.sc4j.engine.app.scene.ClientLook createLook(org.fogofwarlabs.sc4j.engine.app.SceneClient) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardGameScene extends org.fogofwarlabs.sc4j.engine.app.scene.SessionScene {
@@ -551,12 +557,23 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardGameWorld impl
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implements org.fogofwarlabs.sc4j.engine.app.scene.ClientLook {
+  public java.util.List<java.lang.Integer> getTeamColors();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys createHotkeys();
   public org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
+  public org.fogofwarlabs.sc4j.engine.client.view.ContentNames getNames();
   public static final int FONT_SIZE = 14;
   public static final java.lang.String FONT_NAME = "Dialog";
   public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale);
   public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder {
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook build();
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setHotkeys(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys>);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setNames(org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTeamColors(java.util.List<java.lang.Integer>);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.Locale);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene,org.fogofwarlabs.sc4j.engine.app.GameFileListScene$Listener {

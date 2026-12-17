@@ -388,6 +388,9 @@ def installContents = copySpec {
 def executableInstallFiles = ['**/bin/*', 'SC4J', 'SC4J.command']
 def installModProjects = [':mods:demo']
 def installModJars = { installModProjects.collect { path -> project(path).tasks.named('jar') } }
+// The mods of the development install only: the mods above and the example mods of the repository, which the user package does not ship.
+def developmentModProjects = installModProjects + [':mods:example']
+def developmentModJars = { developmentModProjects.collect { path -> project(path).tasks.named('jar') } }
 // The list launcher/package-mods.txt of the mod jars above, one file name per line: a launcher update replaces, adds and removes only these.
 def packageModNames = providers.provider { installModProjects.collect { path -> project(path).tasks.named('jar', Jar).get().archiveFileName.get() } }
 def packageModList = tasks.register('writePackageModList') {
@@ -401,11 +404,11 @@ def packageModList = tasks.register('writePackageModList') {
     }
 }
 
-// The development install build/dev-install of the repository: the programs of an install and the mods above. userdata/, the caches and
-// the other jars of mods/ (those a mod's installMod copies in) are kept between builds.
+// The development install build/dev-install of the repository: the programs of an install and the development mods above. userdata/, the
+// caches and the other jars of mods/ (those a mod's installMod copies in) are kept between builds.
 def developmentInstall = layout.buildDirectory.dir('dev-install')
 def devInstall = tasks.register('devInstall', Sync) {
-    description = 'Assembles the development install build/dev-install with the launcher, the runtime and mods/demo.jar.'
+    description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/demo.jar and mods/example.jar.'
     group = 'distribution'
     into developmentInstall
     preserve {
@@ -415,7 +418,7 @@ def devInstall = tasks.register('devInstall', Sync) {
         include 'mods/**'
     }
     with installContents
-    from(installModJars) { into 'mods' }
+    from(developmentModJars) { into 'mods' }
     from(packageModList) { into 'launcher' }
     // The start files and the start scripts, as in the user package.
     filesMatching(executableInstallFiles) { details ->
@@ -434,6 +437,43 @@ subprojects { module ->
         module.sc4jMod.install = developmentInstall
         module.tasks.named('installMod') {
             dependsOn devInstall
+        }
+    }
+}
+
+// No file of a mod in mods/ names another game, its factions or its publisher (the pattern below). The demo keeps its own check until it is
+// removed. "check" (and so "build") runs it.
+def otherGameNamePattern = ~/(?i)\b(star\s*craft|sc\s*:\s*r|terran|zerg|protoss|brood\s*war|blizzard|war\s*craft|battle\.net)\b/
+configure(subprojects.findAll { module -> module.projectDir.parentFile == file('mods') && module.name != 'demo' }) { module ->
+    def modFiles = module.fileTree(module.projectDir) {
+        include '**/*.java', '**/*.gradle', '**/*.json', '**/*.properties', '**/*.txt', '**/*.md', '**/*.svg'
+        exclude 'build/**'
+    }
+    def report = module.layout.buildDirectory.file('reports/other-game-names.txt')
+    def checkOtherGameNames = module.tasks.register('checkOtherGameNames') {
+        description = 'Checks that no file of the mod names another game.'
+        group = 'verification'
+        inputs.files(modFiles)
+        inputs.property('namePattern', otherGameNamePattern.toString())
+        outputs.file(report)
+        doLast {
+            def problems = []
+            modFiles.each { candidate ->
+                candidate.readLines('UTF-8').eachWithIndex { line, index ->
+                    if (line =~ otherGameNamePattern) {
+                        problems << candidate.path + ':' + (index + 1) + ': ' + line.trim()
+                    }
+                }
+            }
+            if (!problems.isEmpty()) {
+                throw new GradleException(module.path + ' must not name another game:\n  ' + problems.join('\n  '))
+            }
+            report.get().asFile.text = 'No name of another game: ' + modFiles.files.size() + ' files checked.\n'
+        }
+    }
+    module.plugins.withId('java-library') {
+        module.tasks.named('check') {
+            dependsOn checkOtherGameNames
         }
     }
 }

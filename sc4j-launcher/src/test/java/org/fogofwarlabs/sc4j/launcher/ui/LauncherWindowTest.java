@@ -331,7 +331,7 @@ final class LauncherWindowTest {
         assertInside(screen, bounds);
         Assertions.assertEquals(Math.min(DEFAULT_WIDTH, screen.getWidth()), bounds.getWidth());
         Assertions.assertEquals(Math.min(DEFAULT_HEIGHT, screen.getHeight()), bounds.getHeight());
-        Assertions.assertEquals(screen.getWidth() - bounds.getMaxX(), bounds.getMinX(), TOLERANCE, "the window is centred");
+        Assertions.assertEquals(screen.getWidth() - bounds.getMaxX(), bounds.getMinX(), TOLERANCE, "the window is centered");
     }
 
     @ParameterizedTest

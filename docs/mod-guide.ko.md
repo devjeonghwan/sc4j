@@ -1662,9 +1662,9 @@ registration.registerOptions(SettingsSchema.of(List.of(scrollSpeed)));
   - 공유 설정은 자기 값을 유지하고, 폼이 보여 주지 않는 설정은 저장된 값을 유지합니다(`SettingValueStore.write(schema, values)`).
   - 그래서 설정은 기본값을 따르며, 모드의 `engineDefaults`도 따릅니다.
 - 실행은 타입이 있는 키로 읽습니다: `ModContext.getSettings().get(SettingKey.of("dataDirectory", Path.class))`.
-- `"localeDefault": true`인 `choice`는 옵션에 로캘을 쓰고(`enUS`, `ko-KR`) 플레이어의 로캘에 맞는 옵션(한국의 한국어는 `koKR`), 없으면 `default`를 기본값으로 씁니다.
+- `"localeDefault": true`인 `choice`는 옵션에 로캘을 쓰고(`enUS`, `ko-KR`) 사용자의 로캘에 맞는 옵션(한국의 한국어는 `koKR`), 없으면 `default`를 기본값으로 씁니다.
   - 모드 호스트는 실행의 설정, 게임 내 옵션, 실행 옵션을 실행의 로캘(`ModContext.getLocale()`)로, 런처는 폼과 모드 목록의 설정 검사를 표시 언어로 정합니다(`SettingsSchema.withLocale(locale)`).
-  - 그 기본값과 같은 값은 저장하지 않으므로, 플레이어가 다른 옵션을 고르기 전까지 설정은 플레이어의 로캘을 따르며, 모드는 이를 위해 따로 옵션을 선언하지 않습니다.
+  - 그 기본값과 같은 값은 저장하지 않으므로, 사용자가 다른 옵션을 고르기 전까지 설정은 사용자의 로캘을 따르며, 모드는 이를 위해 따로 옵션을 선언하지 않습니다.
 - 필수 설정이 빠지면 모드는 `WARNING`입니다.
 
 #### 2.11.2 디렉터리 설정
@@ -1712,7 +1712,7 @@ registration.registerOptions(SettingsSchema.of(List.of(scrollSpeed)));
 
 ### 2.12 번역
 
-목표: 플레이어에게 보여 주는 텍스트를 플레이어의 언어로, 다른 플레이어가 쓴 텍스트를 이 플레이어를 위해 번역해서 보여 줍니다.
+목표: 사용자에게 보여 주는 텍스트를 사용자의 언어로, 다른 플레이어가 쓴 텍스트를 이 사용자를 위해 번역해서 보여 줍니다.
 
 1. 모드 자신의 텍스트는 언어마다 텍스트 카탈로그에 두고 실행의 로캘로 읽습니다.
 2. 채팅 줄처럼 플레이어가 쓴 텍스트는 실행의 번역기에 보냅니다.
@@ -1858,7 +1858,7 @@ registration.registerTool("maps", (run, arguments) -> {
 {"format": 1, "mods": [{"name": {"en": "My Mod"}, "repository": "owner/my-mod", "description": {"en": "A small game."}}]}
 ```
 
-결과: 런처가 플레이어의 언어로 모드를 나열하고 최신 릴리즈를 설치합니다.
+결과: 런처가 사용자의 언어로 모드를 나열하고 최신 릴리즈를 설치합니다.
 
 카탈로그 읽기 모듈 `sc4j-catalog`는 공개된 것을 읽습니다.
 
@@ -2008,7 +2008,7 @@ registration.registerTool("maps", (run, arguments) -> {
 - `ModContext`가 주는 것:
   - 매니페스트(`getManifest()`)와 설정(`getSettings()`, `SettingValues`);
   - 모드의 파일(`getFiles()`, `ModFiles`: 저장 폴더, 옵션 파일, 맵, 리플레이, 저장 게임, 캐시)과 맵 폴더(`createMapFolders()`);
-  - 플레이어의 로캘(`getLocale()`: 런처의 언어, 없으면 시스템의 것);
+  - 사용자의 로캘(`getLocale()`: 런처의 언어, 없으면 시스템의 것);
   - 모드 인자(`getArguments()`), 로거(`getLogger()`), 번역기(`getTranslator()`, [2.12절](#212-번역));
   - 실행의 작업 범위(`getWork()`): 실행의 스레드, 실행기, 루프. `Mod.close()` 뒤에 닫히며, 클라이언트와 게임 세션마다의 범위가 그 자식입니다.
 - 리소스는 모드의 클래스 로더로 읽습니다.
@@ -2266,7 +2266,7 @@ registration.registerTool("maps", (run, arguments) -> {
 | `--launcher-link <file>` | 실행을 시작한 런처의 소켓 |
 | `--translation-preset <id>` | 런처 없이 쓰는 설치된 번역 프리셋 |
 | `--translation-device automatic\|cpu` | 그 프리셋 모델의 장치(기본값: `automatic`) |
-| `--language <tag>` | 플레이어의 언어, 예를 들어 `en`이나 `ko`(기본값: 시스템의 것) |
+| `--language <tag>` | 사용자의 언어, 예를 들어 `en`이나 `ko`(기본값: 시스템의 것) |
 | `--task <name>` | 모드의 헤드리스 태스크를 돌림([4.3절](#43-기본-헤드리스-태스크)) |
 | `--replay <file>` | 리플레이를 재생(클라이언트나 태스크에 넘김) |
 | `--join <host:port>\|beaconlink:<room id>` | 게임에 참가(클라이언트나 태스크에 넘김) |

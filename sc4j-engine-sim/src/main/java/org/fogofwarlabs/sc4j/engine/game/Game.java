@@ -25,11 +25,13 @@ import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.player.PlayerSet;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.*;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
@@ -52,7 +54,7 @@ import java.util.Map;
  * content tables, players, player relations, map ({@link #findMap}), systems, terrain ({@link #getTerrain}), unit bounds, column declarations
  * ({@link GameSystem#declareColumns}), pools, reference column bindings, hooks, game outcome, unit lifecycle, player actions, tick phases and
  * tick runner. It then attaches the systems and the hooks that are systems, runs the definition's initializers and, for a game with a map, the
- * map populator ({@link org.fogofwarlabs.sc4j.engine.map.MapPopulator}). Each step over systems, hooks or entity kinds follows registration
+ * map populator ({@link MapPopulator}). Each step over systems, hooks or entity kinds follows registration
  * order. A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
  * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
@@ -79,7 +81,7 @@ import java.util.Map;
  * ({@link #getLocalActions()}). After a restore, every {@link LocalStateRebuilder} brings its local state in line ({@link #rebuildLocalState()}).
  * <p>
  * The game also keeps the per-tick machine inputs ({@link #getMachineInputs()}) and the local action journal, which its
- * {@link org.fogofwarlabs.sc4j.engine.simulation.Simulation} drives across restores.
+ * {@link Simulation} drives across restores.
  */
 public final class Game implements SnapshotSubject {
     /**
@@ -1263,7 +1265,7 @@ public final class Game implements SnapshotSubject {
     /**
      * Computes the hash of each part of the shared state hash as {@link #computeSharedStateHashBreakdown()} does, with the shared state hash of
      * the current state taken already, such as the hash a prepared tick keeps
-     * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()}). Changes no state.
+     * ({@link Simulation#computeSharedTickHash()}). Changes no state.
      * <p>
      * The parts other than the content tables and their columns come from the last state hash pass that hashed each of them alone, the shared
      * one or the full one of a game without machine state ({@link #hasMachineState()}), if it gave the same hash; otherwise the shared state

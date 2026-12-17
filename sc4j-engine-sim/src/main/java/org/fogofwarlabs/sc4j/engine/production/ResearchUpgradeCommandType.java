@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
@@ -18,7 +19,7 @@ import java.io.IOException;
 
 /**
  * Starts the next level of an upgrade at a player's producing unit. A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * ResearchUpgradeCommandType upgrade = new ResearchUpgradeCommandType(7);
  * sink.submit(player, upgrade, upgrade.create(game, producer, armor));

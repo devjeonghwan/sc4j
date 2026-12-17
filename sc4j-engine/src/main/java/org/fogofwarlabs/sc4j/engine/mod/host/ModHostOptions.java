@@ -4,10 +4,13 @@ import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModServices;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.jetbrains.annotations.NotNull;
@@ -18,7 +21,7 @@ import java.util.Locale;
 
 /**
  * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its pre-run settings,
- * the computer's installation records that fill detected settings, the player's locale, the mod's own arguments, the translator, the work scope the
+ * the computer's installation records that fill detected settings, the user's locale, the mod's own arguments, the translator, the work scope the
  * run's scope opens in, the parent class loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client platform
  * of a windowed launch. Every part but the install and the client platform has a default, so a test or a tool sets only what it needs; a windowed
  * launch needs the client platform the caller chooses, for example the runtime's desktop platform.
@@ -102,7 +105,7 @@ public final class ModHostOptions {
         /**
          * Sets the run's settings instead of the values saved in the mod's settings files.
          *
-         * @param settings the validated values of the manifest's run settings ({@link org.fogofwarlabs.sc4j.manifest.ModManifest#getRunSettings()})
+         * @param settings the validated values of the manifest's run settings ({@link ModManifest#getRunSettings()})
          * @return this instance for chaining
          */
         public @NotNull Builder setSettings(@NotNull SettingValues settings) {
@@ -124,7 +127,7 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the player's locale.
+         * Sets the user's locale.
          *
          * @param locale the locale
          * @return this instance for chaining
@@ -184,7 +187,7 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the work scope the run's scope opens in ({@link org.fogofwarlabs.sc4j.engine.mod.ModContext#getWork()}), for example the root of
+         * Sets the work scope the run's scope opens in ({@link ModContext#getWork()}), for example the root of
          * the process's work service; the caller closes it after the mod host is closed.
          *
          * @param work the parent scope, or {@code null} for a work service the mod host creates and closes itself
@@ -198,7 +201,7 @@ public final class ModHostOptions {
 
         /**
          * Sets the run's release status, which the mod finds in its services
-         * ({@link org.fogofwarlabs.sc4j.engine.mod.ModServices#findReleaseStatus()}).
+         * ({@link ModServices#findReleaseStatus()}).
          *
          * @param releaseStatus the release status, or {@code null} for a run without it
          * @return this instance for chaining
@@ -314,7 +317,7 @@ public final class ModHostOptions {
     }
 
     /**
-     * @return the player's locale
+     * @return the user's locale
      */
     public @NotNull Locale getLocale() {
         return this.locale;

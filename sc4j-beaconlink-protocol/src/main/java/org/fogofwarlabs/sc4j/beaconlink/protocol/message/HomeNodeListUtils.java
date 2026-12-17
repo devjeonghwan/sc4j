@@ -14,7 +14,7 @@ import java.util.List;
  * it (a room's host for a join, a player for a whisper). On the wire: the count (one byte, at most {@value #MAXIMUM_COUNT}) and the entries,
  * each a {@link NodeEndpoint}.
  */
-public final class HomePeerListUtils {
+public final class HomeNodeListUtils {
     /**
      * The largest number of home nodes of one record.
      */
@@ -27,16 +27,16 @@ public final class HomePeerListUtils {
     /**
      * Copies and checks a list of home nodes.
      *
-     * @param homePeers the home nodes
+     * @param homeNodes the home nodes
      * @return an unmodifiable copy of the list
      * @throws IllegalArgumentException if the list has more than {@value #MAXIMUM_COUNT} entries
      */
-    public static @NotNull List<@NotNull NodeEndpoint> copy(@NotNull List<@NotNull NodeEndpoint> homePeers) {
-        if (homePeers.size() > MAXIMUM_COUNT) {
-            throw Exceptions.newIllegalArgumentException("A record names {0} home peers, more than {1}.", homePeers.size(), MAXIMUM_COUNT);
+    public static @NotNull List<@NotNull NodeEndpoint> copy(@NotNull List<@NotNull NodeEndpoint> homeNodes) {
+        if (homeNodes.size() > MAXIMUM_COUNT) {
+            throw Exceptions.newIllegalArgumentException("A record names {0} home nodes, more than {1}.", homeNodes.size(), MAXIMUM_COUNT);
         }
 
-        return List.copyOf(homePeers);
+        return List.copyOf(homeNodes);
     }
 
     /**
@@ -54,38 +54,38 @@ public final class HomePeerListUtils {
             return null;
         }
 
-        List<NodeEndpoint> homePeers = new ArrayList<>(count);
+        List<NodeEndpoint> homeNodes = new ArrayList<>(count);
 
         for (int index = 0; index < count; index++) {
-            NodeEndpoint homePeer = NodeEndpoint.read(reader);
+            NodeEndpoint homeNode = NodeEndpoint.read(reader);
 
-            if (homePeer == null) {
+            if (homeNode == null) {
                 reader.fail();
 
                 return null;
             }
 
-            homePeers.add(homePeer);
+            homeNodes.add(homeNode);
         }
 
-        return reader.isFailed() ? null : List.copyOf(homePeers);
+        return reader.isFailed() ? null : List.copyOf(homeNodes);
     }
 
     /**
      * Writes a list: the count and the entries.
      *
      * @param writer    the writer
-     * @param homePeers the home nodes, at most {@value #MAXIMUM_COUNT}
+     * @param homeNodes the home nodes, at most {@value #MAXIMUM_COUNT}
      */
-    public static void write(@NotNull WireWriter writer, @NotNull List<@NotNull NodeEndpoint> homePeers) {
-        writer.writeUnsigned8(homePeers.size());
+    public static void write(@NotNull WireWriter writer, @NotNull List<@NotNull NodeEndpoint> homeNodes) {
+        writer.writeUnsigned8(homeNodes.size());
 
-        for (NodeEndpoint homePeer : homePeers) {
-            homePeer.write(writer);
+        for (NodeEndpoint homeNode : homeNodes) {
+            homeNode.write(writer);
         }
     }
 
 
-    private HomePeerListUtils() {
+    private HomeNodeListUtils() {
     }
 }

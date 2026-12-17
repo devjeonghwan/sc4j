@@ -78,9 +78,9 @@ final class ClientWhispers {
      */
     boolean isWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
         for (ClientWhisper whisper : this.whispers) {
-            NodeEndpoint homePeer = whisper.findRequest(reply.getRequestNumber());
+            NodeEndpoint homeNode = whisper.findRequest(reply.getRequestNumber());
 
-            if (homePeer != null && homePeer.getAddress().equals(source)) {
+            if (homeNode != null && homeNode.getAddress().equals(source)) {
                 return true;
             }
         }
@@ -120,7 +120,7 @@ final class ClientWhispers {
                                                          presence.getContent().getWhisperKey(), plaintext.toByteArray());
 
             if (sealed != null) {
-                copies.add(new ClientWhisper.Copy(sealed, presence.getContent().getHomePeers()));
+                copies.add(new ClientWhisper.Copy(sealed, presence.getContent().getHomeNodes()));
             }
         }
 
@@ -217,9 +217,9 @@ final class ClientWhispers {
      */
     boolean handleWhisperReply(@NotNull Envelope reply, @NotNull InetSocketAddress source) {
         for (ClientWhisper whisper : this.whispers) {
-            NodeEndpoint homePeer = whisper.findRequest(reply.getRequestNumber());
+            NodeEndpoint homeNode = whisper.findRequest(reply.getRequestNumber());
 
-            if (homePeer != null && homePeer.getAddress().equals(source) && homePeer.getKey().equals(reply.getSender()) &&
+            if (homeNode != null && homeNode.getAddress().equals(source) && homeNode.getKey().equals(reply.getSender()) &&
                 reply.getBody() instanceof ResultMessage result && reply.isSignatureValid()) {
                 whisper.handleAnswer(reply.getRequestNumber(), result.getStatus() == ResultStatus.DELIVERED);
 

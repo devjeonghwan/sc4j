@@ -12,14 +12,15 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Shows the engine default game setup, built in code: the map among the mod's maps ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#getMaps()}).
- * Start plays the mod's setup of the map ({@link org.fogofwarlabs.sc4j.engine.mod.ModGames#createSetup}) with the local player in its first
+ * Shows the engine default game setup, built in code: the map among the mod's maps ({@link ModGames#getMaps()}).
+ * Start plays the mod's setup of the map ({@link ModGames#createSetup}) with the local player in its first
  * computer slot ({@link #createPersonSetup}) in a {@link StandardGameScene}, and does nothing for a mod without maps; back returns to the main
  * menu. The game's seed is the client time of the start.
  */
@@ -134,7 +135,7 @@ public final class SkirmishSetupScene implements ClientScene {
     }
 
     /**
-     * Draws the scene: the setup, centred.
+     * Draws the scene: the setup, centered.
      *
      * @param surface the surface
      */

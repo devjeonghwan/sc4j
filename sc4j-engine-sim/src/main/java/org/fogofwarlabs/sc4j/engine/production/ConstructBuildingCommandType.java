@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -19,7 +20,7 @@ import java.io.IOException;
 
 /**
  * Orders a player's worker to construct a building at a site. A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * ConstructBuildingCommandType construct = new ConstructBuildingCommandType(2);
  * sink.submit(player, construct, construct.create(game, worker, type, siteX, siteY));

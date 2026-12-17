@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.translate.service;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.translate.service.model.PresetFile;
 import org.fogofwarlabs.sc4j.translate.service.model.TranslationPreset;
@@ -70,7 +71,7 @@ public final class PresetInstallation {
      *
      * @param preset   the preset
      * @param folder   the folder of the preset's files, such as {@link TranslationFiles#getPresetDirectory}
-     * @param executor the executor of the HTTP client's tasks, such as a blocking {@link org.fogofwarlabs.sc4j.base.work.WorkLane}
+     * @param executor the executor of the HTTP client's tasks, such as a blocking {@link WorkLane}
      */
     public PresetInstallation(@NotNull TranslationPreset preset, @NotNull Path folder, @NotNull Executor executor) {
         this.preset = preset;

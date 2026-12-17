@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that {@link TerrainLayer} colours the tiles from the game's terrain and colours a tile again after the elevation at its centre changes.
+ * Tests that {@link TerrainLayer} colours the tiles from the game's terrain and colours a tile again after the elevation at its center changes.
  */
 final class TerrainLayerTest {
     private static final int CANVAS_SIZE = 8;

@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.engine.client.game.SessionCommands;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;

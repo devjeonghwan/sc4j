@@ -5,12 +5,13 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Decides whether a player may do an action with a type ({@link RequirementAction}), such as building a unit, researching, using a tech or
- * issuing an order. The engine default is {@link org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem}; a game
+ * issuing an order. The engine default is {@link DeclarativeRequirementSystem}; a game
  * without requirement system gets it without declared requirements, which checks only the actions' own conditions
  * ({@link RequirementAction#getBaseCondition}).
  * <p>

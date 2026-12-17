@@ -75,17 +75,18 @@ public final class LauncherSession implements LauncherSessionView {
     public static @NotNull LauncherSession open(@NotNull InstallLayout install, @NotNull Account account, @NotNull String launcherVersion,
                                                 @NotNull Executor publisher, @NotNull WorkScope work) {
         BeaconLinkFiles beaconLinkFiles = install.getBeaconLinkFiles();
-        List<ConfiguredNode> seeds;
+        List<ConfiguredNode> configuredNodes;
 
         try {
-            seeds = KnownNodes.readSeeds(beaconLinkFiles.getNodesFile(), beaconLinkFiles.getSeedsFile());
+            configuredNodes = KnownNodes.readConfiguredNodes(beaconLinkFiles.getNodesFile(), beaconLinkFiles.getSeedsFile());
         } catch (IOException exception) {
-            LOGGER.warning("BEACON.LINK: the launcher session of {0} starts without seeds: {1}", account.getTaggedName(), exception.getMessage());
+            LOGGER.warning("BEACON.LINK: the launcher session of {0} starts without configured nodes: {1}", account.getTaggedName(),
+                           exception.getMessage());
 
-            seeds = List.of();
+            configuredNodes = List.of();
         }
 
-        ClientSetup setup = ClientSetup.of(account, seeds, beaconLinkFiles.getPeersFile());
+        ClientSetup setup = ClientSetup.of(account, configuredNodes, beaconLinkFiles.getPeersFile());
         RuntimeFirewall firewall = RuntimeFirewall.create(
                 RuntimeCommandLine.getJavaProgram(RuntimeCommandLine.getLauncherJavaHome(), RuntimeCommandLine.isWindows()),
                 work.getBlocking()
@@ -743,7 +744,7 @@ public final class LauncherSession implements LauncherSessionView {
 
     /**
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer
-     * called. The account's other connections stay open.
+     * called. The account's other connections stay open, and a running game goes on.
      * <p>
      * It waits for the session's thread, which publishes a presence that expires within seconds, unregisters, merges the learned nodes into the
      * shared peers file and releases the account. Closing a closed session does nothing.

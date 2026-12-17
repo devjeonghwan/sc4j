@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -47,8 +49,8 @@ public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext
     /**
      * Starts the order of a unit when it becomes the unit's current order.
      * <p>
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after
-     * {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#issue} or {@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#finishOrder} made
+     * {@link StandardOrderSystem} calls it right after
+     * {@link OrderSystem#issue} or {@link OrderSystem#finishOrder} made
      * the order current, with the order's target on the unit.
      * <p>
      * The nearest drop-off of the worker's owner becomes the order's target unit.

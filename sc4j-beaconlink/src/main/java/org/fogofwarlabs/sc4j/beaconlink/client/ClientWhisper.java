@@ -22,7 +22,7 @@ final class ClientWhisper {
      */
     static final class Copy {
         private final @NotNull SealedMessage message;
-        private final @NotNull List<@NotNull NodeEndpoint> homePeers;
+        private final @NotNull List<@NotNull NodeEndpoint> homeNodes;
 
         private final @NotNull Set<@NotNull NodeEndpoint> refusals;
         private boolean delivered;
@@ -31,18 +31,18 @@ final class ClientWhisper {
          * Creates a {@link Copy} instance.
          *
          * @param message   the copy sealed for the connection
-         * @param homePeers the connection's home nodes
+         * @param homeNodes the connection's home nodes
          */
-        Copy(@NotNull SealedMessage message, @NotNull List<@NotNull NodeEndpoint> homePeers) {
+        Copy(@NotNull SealedMessage message, @NotNull List<@NotNull NodeEndpoint> homeNodes) {
             this.message   = message;
-            this.homePeers = List.copyOf(homePeers);
+            this.homeNodes = List.copyOf(homeNodes);
 
             this.refusals  = new LinkedHashSet<>();
             this.delivered = false;
         }
 
         private boolean isRefused() {
-            return this.refusals.size() >= this.homePeers.size();
+            return this.refusals.size() >= this.homeNodes.size();
         }
     }
 
@@ -51,11 +51,11 @@ final class ClientWhisper {
      */
     private static final class Request {
         private final @NotNull Copy copy;
-        private final @NotNull NodeEndpoint homePeer;
+        private final @NotNull NodeEndpoint homeNode;
 
-        private Request(@NotNull Copy copy, @NotNull NodeEndpoint homePeer) {
+        private Request(@NotNull Copy copy, @NotNull NodeEndpoint homeNode) {
             this.copy     = copy;
-            this.homePeer = homePeer;
+            this.homeNode = homeNode;
         }
     }
 
@@ -85,7 +85,7 @@ final class ClientWhisper {
         this.copies  = new ArrayList<>();
 
         for (Copy copy : copies) {
-            if (!copy.homePeers.isEmpty()) {
+            if (!copy.homeNodes.isEmpty()) {
                 this.copies.add(copy);
             }
         }
@@ -141,7 +141,7 @@ final class ClientWhisper {
     @Nullable NodeEndpoint findRequest(long requestNumber) {
         Request request = this.requests.get(requestNumber);
 
-        return request == null ? null : request.homePeer;
+        return request == null ? null : request.homeNode;
     }
 
 
@@ -175,11 +175,11 @@ final class ClientWhisper {
                 continue;
             }
 
-            for (NodeEndpoint homePeer : copy.homePeers) {
-                if (!copy.refusals.contains(homePeer)) {
-                    long number = client.getRequests().sendDirect(copy.message, homePeer.getAddress());
+            for (NodeEndpoint homeNode : copy.homeNodes) {
+                if (!copy.refusals.contains(homeNode)) {
+                    long number = client.getRequests().sendDirect(copy.message, homeNode.getAddress());
 
-                    this.requests.put(number, new Request(copy, homePeer));
+                    this.requests.put(number, new Request(copy, homeNode));
                 }
             }
         }
@@ -218,7 +218,7 @@ final class ClientWhisper {
             return;
         }
 
-        request.copy.refusals.add(request.homePeer);
+        request.copy.refusals.add(request.homeNode);
 
         boolean refused = true;
 

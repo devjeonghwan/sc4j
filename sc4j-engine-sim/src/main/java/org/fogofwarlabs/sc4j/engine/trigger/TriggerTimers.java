@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.trigger;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
+import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -8,8 +12,8 @@ import org.jetbrains.annotations.NotNull;
  * or was never set. The trigger system counts every timer down by the ticks between its runs. The engine default is
  * {@link StandardTriggerTimers}, which counts ticks.
  * <p>
- * The timers define the time unit of the triggers: the times of {@link org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition},
- * {@link org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction} and {@link #getElapsedTime} are in that unit. Timers in another unit
+ * The timers define the time unit of the triggers: the times of {@link TimerCondition},
+ * {@link SetTimerAction} and {@link #getElapsedTime} are in that unit. Timers in another unit
  * convert the ticks they are counted down by and keep the remainder of a unit as part of their state.
  * <p>
  * Determinism contract: the timers change only through {@link #set}, {@link #countDown} and the simulation state they live in, allocate nothing
@@ -41,9 +45,9 @@ public interface TriggerTimers {
 
     /**
      * Returns the elapsed time of a game in the time unit of the timers
-     * ({@link org.fogofwarlabs.sc4j.engine.trigger.condition.ElapsedTimeCondition}).
+     * ({@link ElapsedTimeCondition}).
      * <p>
-     * The default returns the game time in ticks ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#getGameTime()}).
+     * The default returns the game time in ticks ({@link GameClock#getGameTime()}).
      *
      * @param game the game whose triggers run
      * @return the elapsed time

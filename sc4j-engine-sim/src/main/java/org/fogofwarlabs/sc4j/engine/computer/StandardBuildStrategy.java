@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -26,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * production buildings ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base it does nothing.
  * <p>
  * A building is ordered from the player's first worker in pool order that is not building and may build it
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#checkConstruction}), at the first free site around the base ({@link #findBuildSite}).
+ * ({@link PlayerActions#checkConstruction}), at the first free site around the base ({@link #findBuildSite}).
  */
 public final class StandardBuildStrategy implements BuildStrategy {
     /**

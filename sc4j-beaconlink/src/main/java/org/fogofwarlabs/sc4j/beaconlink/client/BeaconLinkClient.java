@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.random.RandomGenerator;
 
 /**
- * Runs one Beacon.Link session of a client on one datagram endpoint: a {@link NodeSession} per seed of the run and per best learned peer
+ * Runs one Beacon.Link session of a client on one datagram endpoint: a {@link NodeSession} per configured node of the run and per best learned peer
  * ({@link NodeSessions}), rooms it publishes in its mod's topic ({@link TopicKey} of the run's mod id) and room searches in that topic (the
  * rooms of the run's {@link SessionIdentity}, by the fingerprint that is its wire form, and of the mod's other versions; {@link ClientRooms}),
  * and {@link PeerChannel}s to other participants ({@link ClientChannels}). The session is one connection of the player's account: its
@@ -59,7 +59,7 @@ import java.util.random.RandomGenerator;
  * channel datagram is handed to the channel of its receive number. Anything else is counted and dropped. The nonces of node replies and of
  * signals are remembered apart.
  * <p>
- * The session's home nodes are its first registered nodes, at most {@value HomePeerListUtils#MAXIMUM_COUNT}: its room advertisements and its
+ * The session's home nodes are its first registered nodes, at most {@value HomeNodeListUtils#MAXIMUM_COUNT}: its room advertisements and its
  * presence name them, and a whisper reaches the player through them. A session that joins a room and shares no registered node with the
  * room's host registers at the host's home nodes. The community part ({@link #getCommunity()}, {@link ClientCommunity}) subscribes to its
  * topics at the home nodes, which push it the topics' records ({@code GOSSIP}, {@code IHAVE}) and relay whispers to it ({@code SEALED}).
@@ -159,7 +159,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     private boolean closed;
 
     /**
-     * Creates a {@link BeaconLinkClient} instance; the first {@link #poll()} starts the registrations. The session's nodes are the seeds of
+     * Creates a {@link BeaconLinkClient} instance; the first {@link #poll()} starts the registrations. The session's nodes are the configured nodes of
      * the known nodes and the best learned peers ({@link KnownNodes#selectPeers}, each counting one failed start until it registers the
      * session). Host names of the list are resolved here; a node listed twice at one address is contacted once. The session's connection
      * starts now: its registrations carry this time. When the configuration names a port mapping, the socket's port is mapped on the router
@@ -172,7 +172,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      * @param stamp         the player's stamp of the key, whose name other participants see
      * @param connection    the session's connection number, random and kept for the session's life
      * @param identity      the run's participant identity
-     * @param knownNodes    the run's seeds and the shared learned peers, which the session records what it finds into
+     * @param knownNodes    the run's configured nodes and the shared learned peers, which the session records what it finds into
      * @param setup         the run's setup, which keeps the friends, or {@code null} to keep them in memory only
      * @param endpoint      the datagram endpoint; the session closes it
      * @param work          the work scope of the session's port mapping and firewall checks
@@ -238,7 +238,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return the session's nodes in list order: the run's seeds, then the nodes learned in earlier sessions
+     * @return the session's nodes in list order: the run's configured nodes, then the nodes learned in earlier sessions
      */
     @Override
     public @NotNull List<@NotNull LinkNode> getNodes() {
@@ -284,7 +284,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     }
 
     /**
-     * @return the run's seeds and the shared learned peers the session contacts and records into
+     * @return the run's configured nodes and the shared learned peers the session contacts and records into
      */
     public @NotNull KnownNodes getKnownNodes() {
         return this.nodes.getKnownNodes();
@@ -578,11 +578,11 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Starts publishing a room at every registered node; the session refreshes it until it is withdrawn or the session closes. A room with a
-     * password is private: its advertisement says so, and its host refuses a guest that does not prove the password
+     * password is private: its advertisement says so, and its host refuses a room guest that does not prove the password
      * ({@link JoinRefusal#WRONG_PASSWORD}); the password itself is never sent. The advertisement carries no host name.
      *
      * @param description the room's description; its privacy follows from the password
-     * @param password    the password a guest must prove, empty for a public room
+     * @param password    the password a room guest must prove, empty for a public room
      * @return the published room
      * @throws IllegalArgumentException if a name is longer than the room advertisement allows
      */
@@ -619,8 +619,8 @@ public final class BeaconLinkClient implements BeaconLinkSession {
 
     /**
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the session identity
-     * against its own and refuses a guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#getJoinRefusal()}),
-     * a guest of a private room that does not prove its password ({@link JoinRefusal#WRONG_PASSWORD}), a guest while it holds the most
+     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#getJoinRefusal()}),
+     * a guest of a private room that does not prove its password ({@link JoinRefusal#WRONG_PASSWORD}), a room guest while it holds the most
      * channels it allows ({@link JoinRefusal#ROOM_FULL}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the
      * session already has to the host closes first (an open one tells the host), and the host replaces its own.
      * <p>

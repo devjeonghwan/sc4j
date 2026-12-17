@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Defines a mod: the entry class the manifest's {@code entry} names, which needs a public constructor without arguments. Exactly one mod runs
- * per mod host ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHost}).
+ * per mod host ({@link ModHost}).
  * <p>
  * The mod host calls {@link #load} once and {@link #close} when the run ends, if {@link #load} returned.
  */

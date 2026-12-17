@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
@@ -44,7 +45,7 @@ public class UiLayer extends Container {
          */
         FIXED,
         /**
-         * The layer stands at the centre of the surface.
+         * The layer stands at the center of the surface.
          */
         CENTERED,
         /**
@@ -154,14 +155,14 @@ public class UiLayer extends Container {
     }
 
     /**
-     * @return the room a centred or fixed layer keeps from the surface's edges, for the smallest surface it fits ({@link #getMinimumWidth})
+     * @return the room a centered or fixed layer keeps from the surface's edges, for the smallest surface it fits ({@link #getMinimumWidth})
      */
     public final float getMargin() {
         return this.margin;
     }
 
     /**
-     * Sets the room a centred or fixed layer keeps from the surface's edges.
+     * Sets the room a centered or fixed layer keeps from the surface's edges.
      *
      * @param margin the margin in logical units
      */
@@ -330,7 +331,7 @@ public class UiLayer extends Container {
     /**
      * Returns the modifier mask of the input event the layer is handling.
      *
-     * @return the modifier mask ({@link org.fogofwarlabs.sc4j.engine.client.input.KeyModifier#getMask()} bits), {@code 0} outside input handling
+     * @return the modifier mask ({@link KeyModifier#getMask()} bits), {@code 0} outside input handling
      */
     public final int getModifiers() {
         return this.modifiers;
@@ -338,7 +339,7 @@ public class UiLayer extends Container {
 
 
     /**
-     * Places the layer on a surface as its placement says: a fixed layer stays, a centred layer moves to the centre, a filling layer takes the
+     * Places the layer on a surface as its placement says: a fixed layer stays, a centered layer moves to the center, a filling layer takes the
      * whole surface.
      *
      * @param surfaceWidth  the surface width

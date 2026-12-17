@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.ApiStatus;
@@ -189,7 +190,7 @@ public final class EntityRefColumn<E extends Entity> extends Column implements E
     /**
      * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
      * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
-     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
      *
      * @return {@code true}
      */

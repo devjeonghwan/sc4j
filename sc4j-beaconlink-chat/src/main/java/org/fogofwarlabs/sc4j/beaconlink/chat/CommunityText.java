@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.beaconlink.chat;
 
 import org.fogofwarlabs.sc4j.base.text.TextCatalog;
 import org.fogofwarlabs.sc4j.base.text.TranslatedText;
+import org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -94,7 +95,7 @@ public enum CommunityText implements TranslatedText {
     NO_GAMES,
     /**
      * The notice of a join whose channel to the host found no path
-     * ({@link org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure#PAIR_CANNOT_CONNECT}).
+     * ({@link ChannelFailure#PAIR_CANNOT_CONNECT}).
      */
     CANNOT_CONNECT,
 

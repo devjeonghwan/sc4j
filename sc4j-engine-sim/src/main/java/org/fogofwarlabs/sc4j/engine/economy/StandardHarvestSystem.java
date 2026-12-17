@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -55,7 +56,7 @@ import java.util.List;
  */
 public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
     /**
-     * The gap in world units within which a worker gathers and delivers in {@link org.fogofwarlabs.sc4j.engine.rules.StandardRuleset}.
+     * The gap in world units within which a worker gathers and delivers in {@link StandardRuleset}.
      */
     public static final int DEFAULT_REACH = 6;
 

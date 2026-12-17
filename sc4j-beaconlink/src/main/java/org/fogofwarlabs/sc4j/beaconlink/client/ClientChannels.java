@@ -37,7 +37,7 @@ import java.util.random.RandomGenerator;
  * channel it has, an offer it waits for or keeps, a join of a room it holds. A join offer that never connects holds its channel only until
  * {@value #MAXIMUM_PENDING_JOINS} newer ones arrive; then the oldest gives way.
  * <p>
- * An offer that joins a room the session holds is answered only when the guest's session identity (engine API version included) equals the
+ * An offer that joins a room the session holds is answered only when the room guest's session identity (engine API version included) equals the
  * run's; otherwise the session refuses it with the first differing part ({@link JoinRefusal}). It also refuses a guest of a private room
  * that does not prove the password, and a join when the session holds the most channels it allows. A relay frame from a participant the
  * session has a direct open channel to is passed on, still sealed, to another participant it has a direct open channel to.
@@ -498,8 +498,8 @@ final class ClientChannels {
 
         ClientRooms rooms = this.client.getRooms();
         ClientHostedRoom room = rooms.find(offer.getRoomNumber());
-        ModFingerprint joiner = offer.getIdentity();
-        JoinRefusal refusal = room == null || joiner == null ? null : rooms.findJoinRefusal(joiner);
+        ModFingerprint guestFingerprint = offer.getIdentity();
+        JoinRefusal refusal = room == null || guestFingerprint == null ? null : rooms.findJoinRefusal(guestFingerprint);
 
         if (room != null && refusal == null && !room.acceptsPassword(envelope.getSender(), offer)) {
             refusal = JoinRefusal.WRONG_PASSWORD;

@@ -10,7 +10,7 @@ import java.util.Objects;
 /**
  * Identifies a room: its host's key, the connection number of the host's session that holds the room, and the room number the host chose (an
  * unsigned 32-bit value). Only the host's key can sign advertisements of its rooms; the connection tells the rooms of two sessions of one
- * account apart and names the session a guest signals.
+ * account apart and names the session a room guest signals.
  */
 public final class RoomKey implements Comparable<RoomKey> {
     /**

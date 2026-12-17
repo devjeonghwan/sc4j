@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -16,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Trains units in the queue of each producing unit: the unit types to make, one entry after the other. Commands and computer players add and
- * cancel entries through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which pass the request of the
+ * cancel entries through the player actions ({@link PlayerActions}), which pass the request of the
  * action ({@link #enqueueUnit(ActionRequest, Unit, UnitType)}, {@link #cancel(ActionRequest, Unit, int)}). The system's tick phase advances the
  * queues and spawns the units they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem} and
  * rally points the {@link RallyPoints}.
@@ -162,7 +163,7 @@ public interface ProductionSystem extends GameSystem {
 
     /**
      * Adds a unit type to make at the end of a producer's queue for the request of an action
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#train}), which has checked that the request's player owns the producer. A preview
+     * ({@link PlayerActions#train}), which has checked that the request's player owns the producer. A preview
      * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the command that
      * carries the request overrides this method.
      * <p>
@@ -187,7 +188,7 @@ public interface ProductionSystem extends GameSystem {
     boolean cancel(@NotNull Unit producer, int slot);
 
     /**
-     * Cancels one entry of a producer's queue for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}
+     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancel}
      * for a producer that is not under construction), which has checked that the request's player owns the producer; the later entries move up.
      * A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the
      * command that carries the request overrides this method.

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.state.snapshot;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,8 +16,8 @@ import java.util.List;
  * <p>
  * The position, the number of actions applied so far, is written to the local section of the game's state snapshots. After a restore, the kept
  * actions from the restored position on are pending and replayed in order before the run of their tick. A drop of the course
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#dropCourse}) drops the pending actions; a confirmation
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#confirm}) drops the applied actions of the confirmed ticks.
+ * ({@link Simulation#dropCourse}) drops the pending actions; a confirmation
+ * ({@link Simulation#confirm}) drops the applied actions of the confirmed ticks.
  * <p>
  * Determinism contract: an action writes only local state of this machine. The journal is not thread-safe.
  */

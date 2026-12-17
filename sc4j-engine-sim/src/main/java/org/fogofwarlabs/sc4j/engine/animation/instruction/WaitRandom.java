@@ -4,11 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
+import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Pauses the program for a random number of updates of an inclusive range, drawn with exactly one call of
- * {@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange}.
+ * {@link DeterministicRandom#nextRange}.
  */
 public final class WaitRandom extends AnimationInstruction {
     private final int minimum;

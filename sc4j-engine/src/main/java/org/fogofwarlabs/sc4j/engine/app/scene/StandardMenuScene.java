@@ -96,7 +96,7 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
     }
 
     /**
-     * Draws the scene: the menu, centred.
+     * Draws the scene: the menu, centered.
      *
      * @param surface the surface
      */

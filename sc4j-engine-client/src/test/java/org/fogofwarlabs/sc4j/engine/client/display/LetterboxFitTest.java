@@ -27,7 +27,7 @@ final class LetterboxFitTest {
     private static final int ODD_HEIGHT = 751;
 
     @Test
-    void fit_centres_the_design_area_between_side_bars_in_a_wide_area() {
+    void fit_centers_the_design_area_between_side_bars_in_a_wide_area() {
         LetterboxFit fit = LetterboxFit.of(WIDE_WIDTH, WIDE_HEIGHT, DESIGN_WIDTH, DESIGN_HEIGHT);
 
         Assertions.assertEquals(WIDE_SCALE, fit.getScale(), TOLERANCE);

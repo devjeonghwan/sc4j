@@ -2,12 +2,14 @@ package org.fogofwarlabs.sc4j.engine.mod.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
+import org.fogofwarlabs.sc4j.engine.file.GameFileContext;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
@@ -232,7 +234,7 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Registers the mod's in-game options: settings of the same model as the pre-run settings, which the mod's options screen changes and the
-     * mod host keeps in the mod's options file ({@link org.fogofwarlabs.sc4j.install.ModFiles#getOptionsFile()}). The run holds their values
+     * mod host keeps in the mod's options file ({@link ModFiles#getOptionsFile()}). The run holds their values
      * ({@link ModRun#getOptions()}). A mod registers at most one schema; its keys differ from the pre-run and engine settings.
      *
      * @param options the schema of the options, every option with a default
@@ -335,7 +337,7 @@ final class HostModRegistration implements ModRegistration {
     /**
      * Registers a format of the mod's replays: the engine replay format ({@link EngineReplayFormat}) for a mod without its own, or the mod's
      * own. The mod host creates the format with the run's mod identity, game definition and resources
-     * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
+     * ({@link GameFileContext}) once the registration is closed and hands it to the mod's run
      * ({@link ModRun#getReplayFormats()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
      * without replay format plays no replay from the command line.
      *
@@ -352,7 +354,7 @@ final class HostModRegistration implements ModRegistration {
     /**
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
      * own (one per kind of saved game). The mod host creates the format with the run's mod identity, game definition and resources
-     * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext}) once the registration is closed and hands it to the mod's run
+     * ({@link GameFileContext}) once the registration is closed and hands it to the mod's run
      * ({@link ModRun#getSaveFormats()}, in registration order).
      *
      * @param factory the factory of the format

@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Engine default {@link TargetPicker} of the world view, which shows the camera's screen area from the framebuffer's top-left corner. A framebuffer
+ * Engine default {@link TargetPicker} of the world view, which shows the camera's screen area from the surface's top-left corner, in logical units. A
  * position converts to the world through the {@link Camera}; the target is the unit the {@link UnitPickOrder} picks there if the local player sees
  * it, else the world position. Without a local player every unit is seen.
  */
@@ -46,14 +46,14 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * @return the width of the world view in framebuffer pixels
+     * @return the width of the world view in logical units
      */
     public int getScreenWidth() {
         return this.camera.getScreenWidth();
     }
 
     /**
-     * @return the height of the world view in framebuffer pixels
+     * @return the height of the world view in logical units
      */
     public int getScreenHeight() {
         return this.camera.getScreenHeight();
@@ -61,10 +61,10 @@ public final class WorldPicker implements TargetPicker {
 
 
     /**
-     * Checks whether a framebuffer position lies in the world view.
+     * Checks whether a position in logical units lies in the world view.
      *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
+     * @param x the logical column
+     * @param y the logical row
      * @return {@code true} if the position shows the world, {@code false} otherwise
      */
     public boolean contains(float x, float y) {
@@ -72,10 +72,10 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * Converts a framebuffer position to a world x.
+     * Converts a position in logical units to a world x.
      *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
+     * @param x the logical column
+     * @param y the logical row
      * @return the world x
      */
     public int toWorldX(float x, float y) {
@@ -83,10 +83,10 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * Converts a framebuffer position to a world y.
+     * Converts a position in logical units to a world y.
      *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
+     * @param x the logical column
+     * @param y the logical row
      * @return the world y
      */
     public int toWorldY(float x, float y) {
@@ -94,7 +94,7 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * Writes the framebuffer outline of a world rectangle through the camera's projection: the corners of the world top-left, top-right,
+     * Writes the outline in logical units of a world rectangle through the camera's projection: the corners of the world top-left, top-right,
      * bottom-right and bottom-left corners, in this order, as x and y pairs.
      *
      * @param left    the world x of the left edge
@@ -114,10 +114,10 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * Finds the unit the local player sees at a framebuffer position.
+     * Finds the unit the local player sees at a position in logical units.
      *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
+     * @param x the logical column
+     * @param y the logical row
      * @return the unit, or {@code null} if the position shows no unit the player sees or lies outside the world view
      */
     public @Nullable Unit pickUnit(float x, float y) {
@@ -132,10 +132,10 @@ public final class WorldPicker implements TargetPicker {
     }
 
     /**
-     * Picks the target at a framebuffer position: the unit the local player sees there, else the world position.
+     * Picks the target at a position in logical units: the unit the local player sees there, else the world position.
      *
-     * @param x the framebuffer column
-     * @param y the framebuffer row
+     * @param x the logical column
+     * @param y the logical row
      * @return the target, or {@code null} if the position lies outside the world view
      */
     @Override

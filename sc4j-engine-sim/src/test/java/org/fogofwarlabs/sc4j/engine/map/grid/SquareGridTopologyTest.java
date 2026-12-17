@@ -12,7 +12,7 @@ final class SquareGridTopologyTest {
     private static final int ROWS = 3;
 
     @Test
-    void square_grid_finds_the_cell_of_a_world_position_and_its_centre() {
+    void square_grid_finds_the_cell_of_a_world_position_and_its_center() {
         SquareGridTopology grid = new SquareGridTopology(CELL_SIZE, COLUMNS, ROWS);
 
         Assertions.assertEquals(COLUMNS * CELL_SIZE, grid.getWorldWidth());

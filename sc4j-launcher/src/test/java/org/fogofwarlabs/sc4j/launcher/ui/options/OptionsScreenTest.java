@@ -426,7 +426,7 @@ final class OptionsScreenTest {
 
             Assertions.assertEquals(List.of(texts.get("beaconlink.title"), texts.get("nodes.title")), listPanelTitles(right));
             Assertions.assertTrue(getSceneBounds(right.getChildrenUnmodifiable().get(0)).getMaxY() <=
-                                  getSceneBounds(right.getChildrenUnmodifiable().get(1)).getMinY(), "the peer list is under the Beacon.Link panel");
+                                  getSceneBounds(right.getChildrenUnmodifiable().get(1)).getMinY(), "the node list is under the Beacon.Link panel");
             Assertions.assertEquals(3, LauncherFxScenario.assertHeaderInsets(root), "Check now, Peers and Ping are checked");
             Assertions.assertEquals(1, LauncherFxScenario.assertFooterInsets(root), "the peer footer is checked");
 
@@ -618,7 +618,7 @@ final class OptionsScreenTest {
                 root.applyCss();
                 root.layout();
 
-                Assertions.assertTrue(grid.minWidth(-1) <= width, language + ": the peer list fits the screen width");
+                Assertions.assertTrue(grid.minWidth(-1) <= width, language + ": the node list fits the screen width");
                 Assertions.assertEquals(width, grid.getWidth(), TOLERANCE, language + ": the screen keeps its width");
                 Assertions.assertEquals(leftWidth, ((Region) grid.getChildren().getFirst()).getWidth(), TOLERANCE,
                                         language + ": the launcher column keeps its width");

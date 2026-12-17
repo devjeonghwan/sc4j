@@ -125,14 +125,14 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * @return the world x of the snapped footprint's centre
+     * @return the world x of the snapped footprint's center
      */
     public int getCenterX() {
         return this.left + this.footprintWidth / HALF_DIVISOR;
     }
 
     /**
-     * @return the world y of the snapped footprint's centre
+     * @return the world y of the snapped footprint's center
      */
     public int getCenterY() {
         return this.top + this.footprintHeight / HALF_DIVISOR;
@@ -208,10 +208,10 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Moves the footprint to the pointer: its centre under the pointer, snapped to the rules' site grid.
+     * Moves the footprint to the pointer: its center under the pointer, snapped to the rules' site grid.
      *
-     * @param x the framebuffer column of the pointer
-     * @param y the framebuffer row of the pointer
+     * @param x the logical column of the pointer
+     * @param y the logical row of the pointer
      */
     public void moveTo(float x, float y) {
         PlacementRules rules = this.view.findPlacementRules();
@@ -286,7 +286,7 @@ public final class PlacementLayer implements WorldLayer {
     }
 
     /**
-     * Draws one footprint centred on a point: its site grid cells in the colours of their verdicts, the ghost and the outline in the colour of the
+     * Draws one footprint centered on a point: its site grid cells in the colours of their verdicts, the ghost and the outline in the colour of the
      * site's verdict.
      */
     private void drawFootprint(@NotNull ViewTransform viewport, @NotNull PlacementRules rules, @NotNull UnitType shown,

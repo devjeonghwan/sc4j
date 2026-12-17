@@ -8,7 +8,7 @@
 
 API는 1.1절 모듈의 main 클래스에 있는 모든 `public` 또는 `protected` 클래스, 인터페이스, 생성자, 메서드, 필드(상수 값 포함)와 1.2절의 배포되는 테스트 픽스처입니다. 2절의 내부 요소는 빠집니다.
 
-API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc이 있고, `javadoc`은 경고 없이 실행됩니다.
+API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc이 있고, `javadoc`은 경고 없이 실행됩니다. javadoc 경고가 있으면 빌드가 실패합니다.
 
 ### 1.1 모듈
 

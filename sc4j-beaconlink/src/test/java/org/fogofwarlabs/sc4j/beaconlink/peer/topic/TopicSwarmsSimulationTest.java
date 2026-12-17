@@ -212,11 +212,11 @@ final class TopicSwarmsSimulationTest {
 
         long swarmSent = network.getSentCount() - networkSent;
         IdentityKeyPair host = network.createKeyPair();
-        MeshPeer homePeer = searchers.get(random.nextInt(searchers.size())).getPeer();
+        MeshPeer homeNode = searchers.get(random.nextInt(searchers.size())).getPeer();
         long publishedMillis = network.getClock().getEpochMillis();
         RoomAdvertisement room = signRoom(host, 1L, 1L, publishedMillis + ROOM_LIFETIME_MILLIS, false);
 
-        Assertions.assertEquals(RecordOffer.ACCEPTED, homePeer.publishRoom(room));
+        Assertions.assertEquals(RecordOffer.ACCEPTED, homeNode.publishRoom(room));
 
         long spreadMillis = runUntil(network, searchers, room.getKey(), true, VISIBLE_WITHIN_MILLIS);
         int listing = countListing(searchers, room.getKey());
@@ -229,15 +229,15 @@ final class TopicSwarmsSimulationTest {
         int lateListing = countListing(lateSearchers, room.getKey());
         double visible = (double) (listing + lateListing) / PEER_COUNT;
 
-        Assertions.assertEquals(RecordOffer.ACCEPTED, homePeer.publishRoom(signRoom(host, 1L, 2L, room.getExpiryMillis(), true)));
+        Assertions.assertEquals(RecordOffer.ACCEPTED, homeNode.publishRoom(signRoom(host, 1L, 2L, room.getExpiryMillis(), true)));
 
         long withdrawMillis = runUntil(network, peers, room.getKey(), false, VISIBLE_WITHIN_MILLIS);
         double hidden = 1.0 - (double) countListing(peers, room.getKey()) / PEER_COUNT;
         IdentityKeyPair otherHost = network.createKeyPair();
-        MeshPeer otherHomePeer = peers.get(random.nextInt(peers.size())).getPeer();
+        MeshPeer otherHomeNode = peers.get(random.nextInt(peers.size())).getPeer();
         RoomAdvertisement expiring = signRoom(otherHost, 1L, 1L, network.getClock().getEpochMillis() + ROOM_LIFETIME_MILLIS, false);
 
-        Assertions.assertEquals(RecordOffer.ACCEPTED, otherHomePeer.publishRoom(expiring));
+        Assertions.assertEquals(RecordOffer.ACCEPTED, otherHomeNode.publishRoom(expiring));
 
         runUntil(network, peers, expiring.getKey(), true, VISIBLE_WITHIN_MILLIS);
 

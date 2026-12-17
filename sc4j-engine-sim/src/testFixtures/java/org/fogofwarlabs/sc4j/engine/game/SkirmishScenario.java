@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.content.value.Footprint;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
@@ -488,7 +489,7 @@ public final class SkirmishScenario {
     /**
      * Creates a {@link GameDefinition.Builder} instance of a skirmish on a map: the content and the engine default ruleset with the scenario's
      * numbers, every player starting with {@value #START_GOLD} gold. The engine default trigger system runs the map's triggers of the engine
-     * map format ({@link org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData#getTriggers()}).
+     * map format ({@link StandardMapData#getTriggers()}).
      *
      * @param map the map of the games
      * @return the created {@link GameDefinition.Builder} instance, ready to build

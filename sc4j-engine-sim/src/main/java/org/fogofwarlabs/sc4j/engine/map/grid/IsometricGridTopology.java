@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  * The world bounds are {@code (columnCount + rowCount) * cellWidth / 2} wide and {@code (columnCount + rowCount) * cellHeight / 2} high;
  * positions of the bounds outside the map diamond lie in no cell.
  * <p>
- * The centre of cell {@code (column, row)} lies at x {@code rowCount * cellWidth / 2 + (column - row) * cellWidth / 2} and y
+ * The center of cell {@code (column, row)} lies at x {@code rowCount * cellWidth / 2 + (column - row) * cellWidth / 2} and y
  * {@code (column + row + 1) * cellHeight / 2}. A position on the edge between two cells belongs to the cell with the higher column or row.
  * Neighbours go clockwise from the one up-right; rings follow the column and row order of {@link SquareGridTopology}. Corners go clockwise
  * from the top.
@@ -177,11 +177,11 @@ public final class IsometricGridTopology implements GridTopology {
     }
 
     /**
-     * Reads the world x of a cell's centre.
+     * Reads the world x of a cell's center.
      *
      * @param column the column
      * @param row    the row
-     * @return the world x of the centre
+     * @return the world x of the center
      */
     @Override
     public int getCenterX(int column, int row) {
@@ -189,11 +189,11 @@ public final class IsometricGridTopology implements GridTopology {
     }
 
     /**
-     * Reads the world y of a cell's centre.
+     * Reads the world y of a cell's center.
      *
      * @param column the column
      * @param row    the row
-     * @return the world y of the centre
+     * @return the world y of the center
      */
     @Override
     public int getCenterY(int column, int row) {
@@ -251,8 +251,8 @@ public final class IsometricGridTopology implements GridTopology {
     /**
      * Reads the column of a cell on a ring around a cell.
      *
-     * @param column   the column of the centre cell
-     * @param row      the row of the centre cell
+     * @param column   the column of the center cell
+     * @param row      the row of the center cell
      * @param distance the ring, {@code 0} for the cell itself
      * @param index    the cell of the ring, {@code 0} up to {@link #getRingCellCount} excluded, in the topology's ring order
      * @return the column, possibly outside the grid
@@ -266,8 +266,8 @@ public final class IsometricGridTopology implements GridTopology {
     /**
      * Reads the row of a cell on a ring around a cell.
      *
-     * @param column   the column of the centre cell
-     * @param row      the row of the centre cell
+     * @param column   the column of the center cell
+     * @param row      the row of the center cell
      * @param distance the ring, {@code 0} for the cell itself
      * @param index    the cell of the ring, {@code 0} up to {@link #getRingCellCount} excluded, in the topology's ring order
      * @return the row, possibly outside the grid
@@ -279,7 +279,7 @@ public final class IsometricGridTopology implements GridTopology {
     }
 
     /**
-     * Counts the rings around a cell that hold every cell whose centre lies within a world distance of the cell's centre.
+     * Counts the rings around a cell that hold every cell whose center lies within a world distance of the cell's center.
      * <p>
      * The count is the distance divided by the ring spacing {@code cellWidth * cellHeight / sqrt(cellWidth^2 + cellHeight^2)}, rounded up.
      *
@@ -354,7 +354,7 @@ public final class IsometricGridTopology implements GridTopology {
     /**
      * Checks whether a cell overlaps a world rectangle, edges included.
      * <p>
-     * The cell overlaps when the point of the rectangle nearest to its centre lies in the diamond or on its edge.
+     * The cell overlaps when the point of the rectangle nearest to its center lies in the diamond or on its edge.
      *
      * @param column the column
      * @param row    the row

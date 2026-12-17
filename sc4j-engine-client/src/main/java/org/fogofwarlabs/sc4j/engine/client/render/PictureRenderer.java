@@ -192,7 +192,7 @@ public final class PictureRenderer implements AutoCloseable {
     }
 
     /**
-     * Draws a picture sliced into a rectangle by its borders (nine-slice) with stretched edges and centre ({@link SliceFill#STRETCH}).
+     * Draws a picture sliced into a rectangle by its borders (nine-slice) with stretched edges and center ({@link SliceFill#STRETCH}).
      *
      * @param canvas  the canvas of this renderer, between its begin and end
      * @param picture the picture
@@ -209,10 +209,10 @@ public final class PictureRenderer implements AutoCloseable {
 
     /**
      * Draws a picture sliced into a rectangle by its borders (nine-slice): the corners keep their size, the edges run along their side and the
-     * centre fills the rest, stretched or repeated at the picture's own size by the fill.
+     * center fills the rest, stretched or repeated at the picture's own size by the fill.
      * <p>
      * A rectangle narrower or lower than the borders of an axis shrinks those borders in proportion. The pieces come from the detail picture of
-     * the picture's own size, cut by that detail's borders. A picture without borders is all centre.
+     * the picture's own size, cut by that detail's borders. A picture without borders is all center.
      *
      * @param canvas  the canvas of this renderer, between its begin and end
      * @param picture the picture
@@ -220,7 +220,7 @@ public final class PictureRenderer implements AutoCloseable {
      * @param y       the top coordinate of the rectangle
      * @param width   the width of the rectangle
      * @param height  the height of the rectangle
-     * @param fill    how the edges and the centre fill their parts
+     * @param fill    how the edges and the center fill their parts
      * @param color   the packed {@code 0xRRGGBBAA} colour multiplied with the picture, {@link #OPAQUE_WHITE} for none
      * @throws IllegalArgumentException if the canvas is not the canvas of this renderer
      */

@@ -107,6 +107,7 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - `develop`은 버전 `X.Y.Z-SNAPSHOT`을 가집니다. `develop`에 푸시할 때마다 Central Portal에 스냅샷을 게시합니다.
 - 릴리즈는 `develop`에서 `gradle.properties`에 `version=X.Y.Z`를 정하고, `develop`에서 `main`으로 ``Release version `X.Y.Z` `` 제목의 풀 리퀘스트를 열어 merge commit으로 병합합니다.
 - `main`에 푸시할 때마다 릴리즈를 Maven Central에 게시하고, 플랫폼별 사용자 패키지와 그 `.sha256` 파일이 붙은 태그와 GitHub 릴리즈 `vX.Y.Z`를 만듭니다.
+- 릴리즈 워크플로가 끝나면 `SC4J-X.Y.Z-windows-x64.zip`을 `SC4J-X.Y.Z.zip`이라는 이름으로 GitHub 릴리즈 `vX.Y.Z`에 한 번 더 직접 올립니다. 워크플로는 이 파일을 올리지 않습니다.
 - `main`은 태그가 아직 없는 릴리즈 버전만 받습니다.
 
 ## 기여물의 라이선스

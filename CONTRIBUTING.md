@@ -107,6 +107,7 @@ Follow the surrounding code and these rules.
 - `develop` holds the version `X.Y.Z-SNAPSHOT`. Each push to `develop` publishes a snapshot to the Central Portal.
 - A release sets `version=X.Y.Z` in `gradle.properties` on `develop` and opens a pull request from `develop` into `main` titled ``Release version `X.Y.Z` ``, merged with a merge commit.
 - Each push to `main` publishes the release to Maven Central and creates the tag and GitHub release `vX.Y.Z` with the user package of each platform and its `.sha256` file.
+- After the release workflow, upload `SC4J-X.Y.Z-windows-x64.zip` to the GitHub release `vX.Y.Z` a second time as `SC4J-X.Y.Z.zip` by hand; the workflow does not upload it.
 - `main` takes only a release version whose tag does not exist yet.
 
 ## Licence of contributions

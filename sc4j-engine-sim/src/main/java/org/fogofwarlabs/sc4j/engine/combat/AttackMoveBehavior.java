@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.order.GroupArrival;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -62,7 +63,7 @@ public final class AttackMoveBehavior implements OrderBehavior<OrderContext> {
     /**
      * Starts the order of a unit when it becomes the unit's current order.
      * <p>
-     * {@link org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem} calls it right after {@link OrderSystem#issue} or
+     * {@link StandardOrderSystem} calls it right after {@link OrderSystem#issue} or
      * {@link OrderSystem#finishOrder} made the order current, with the order's target on the unit.
      * <p>
      * The target point becomes the unit's destination and the order engages no enemy yet.

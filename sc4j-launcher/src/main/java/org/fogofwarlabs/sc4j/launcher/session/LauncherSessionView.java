@@ -147,7 +147,7 @@ public interface LauncherSessionView {
 
     /**
      * Ends the session: other players stop seeing the account in this launcher. The views do not change after it and the listener is no longer
-     * called. The account's other connections stay open.
+     * called. The account's other connections stay open, and a running game goes on.
      */
     void close();
 }

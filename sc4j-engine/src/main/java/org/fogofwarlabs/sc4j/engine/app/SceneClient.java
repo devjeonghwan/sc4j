@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -688,7 +689,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * @return the surface that shows the window's pointer, for a scene's {@link org.fogofwarlabs.sc4j.engine.client.cursor.CursorController}
+     * @return the surface that shows the window's pointer, for a scene's {@link CursorController}
      */
     public @NotNull CursorSurface getCursor() {
         return this.cursor;

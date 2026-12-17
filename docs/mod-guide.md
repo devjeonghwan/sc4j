@@ -606,11 +606,11 @@ Regions:
 - Areas are `WorldRegion`s (`RectangleRegion` by default, in world units). A region is part of its map, which every game of the map shares, and never changes.
 - A game moves a region in its own state, the context's optional `findRegions` (`TriggerRegions`):
   - `resolve(region)` gives the region with the game's current bounds;
-  - `move(region, centerX, centerY)` centres it at a point;
+  - `move(region, centerX, centerY)` centers it at a point;
   - `addChangeListener` hears each move and each restore that moved one with a `RegionChangeListener`.
 - The standard trigger system moves the regions of `setMovableRegions` (`StandardTriggerRegions`: the region's shape at an offset, hashed and snapshotted) or uses the game's own `TriggerRegions` (`setRegions`).
 - The standard ruleset passes the map's locations, or those of `StandardRulesetSettings.Builder.setMapRegions` for a map format of the mod's own.
-- `MoveRegionAction` centres a region on the first unit a `TriggerUnitFilter` names (JSON `move-location`).
+- `MoveRegionAction` centers a region on the first unit a `TriggerUnitFilter` names (JSON `move-location`).
 - The engine conditions and actions read every region through `TriggerContext.resolveRegion` on every run, so a moved region selects and creates units at its new place.
 
 #### 2.2.11 Mechanics of your own
@@ -726,7 +726,7 @@ Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/Dem
 - A preplaced resource container names a kind and an amount, `0` for an emptied one (`new PreplacedUnit(type, slot, x, y, kind, 0)`); one without kind holds what the game's harvest system gives its type.
 - A loaded map is shared by every game of it and does not change.
 - A `GridTopology` lays cells over the world plane: `SquareGridTopology` (square cells) or `IsometricGridTopology` (diamond cells, for example 64 by 32 world units).
-- It gives the cell of a world position, cell centres and corners, neighbours and rings of cells (`getRingColumn`, `getRingCount(worldDistance)`); `CellRange` finds the cells under a world rectangle.
+- It gives the cell of a world position, cell centers and corners, neighbours and rings of cells (`getRingColumn`, `getRingCount(worldDistance)`); `CellRange` finds the cells under a world rectangle.
 - Positions are world units everywhere in the simulation, and every cell conversion goes through the topology, so square and isometric maps run on the same systems.
 
 #### 2.4.2 Terrain
@@ -762,7 +762,7 @@ Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/Dem
 - The victory rule and triggers run in the standard ruleset's trigger system, victory rule first, or in `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()` with the map's `StandardMapData` (`context.findMap()` in the factory).
 - The map builds its trigger objects by type name from the loader's `JsonTriggerTypes` (`JsonTriggerTypes.STANDARD` lists the types and fields).
   - A `create-units` action names its `unitType` and `location`.
-  - A `move-location` action names its `destination` and the unit filter of the unit it centres on.
+  - A `move-location` action names its `destination` and the unit filter of the unit it centers on.
   - A `set-relation` action names its `otherPlayer` and `relation` (`ally`, `neutral`, `enemy`).
 
 #### 2.4.4 Projection
@@ -1018,9 +1018,9 @@ Camera:
 - A stepped rate (`ScrollRate.isStepped()`) moves one step per interface tick.
   - The game screen counts those ticks on the real time of the frames with its interface pacer, a `SimulationPacer` (`screen.getInterfacePacer()`, at the game's nominal tick rate and at most `GameScreen.INTERFACE_MAXIMUM_TICKS_PER_UPDATE` ticks per update; `setTickRate` for a rate of the game's own).
   - It calls the camera driver's `updateTick` once per tick before `update(milliseconds, ...)`; a game that counts its interface ticks itself calls `screen.update(milliseconds, interfaceTicks)`.
-- A HUD that covers part of the screen gives the camera view insets (`setViewInsets(left, top, right, bottom)`): the free part of the screen stays inside the map's bounds and `centerOn` centres it, while `getViewWidth` and `getViewHeight` stay the whole screen.
+- A HUD that covers part of the screen gives the camera view insets (`setViewInsets(left, top, right, bottom)`): the free part of the screen stays inside the map's bounds and `centerOn` centers it, while `getViewWidth` and `getViewHeight` stay the whole screen.
 - `getShownX`, `getShownY`, `getShownWidth` and `getShownHeight` give the free part in projected units (world units with the square projection; the minimap outlines it).
-- On an axis on which the map is shorter than the free part, the free part is centred over the map (`MapAlignment.CENTER`, the default) or starts at the map's left or top edge (`camera.setMapAlignment(MapAlignment.START)`).
+- On an axis on which the map is shorter than the free part, the free part is centered over the map (`MapAlignment.CENTER`, the default) or starts at the map's left or top edge (`camera.setMapAlignment(MapAlignment.START)`).
 - The game screen sets the insets at each frame from the edges its HUD covers (`HudLayer.setViewInsets(left, top, right, bottom)`, which its `HudLayout` sets; none by default), so a game on the `GameScreen` sets them there; `Camera.setViewInsets` alone serves a camera without the game screen.
 - `screen.layOut(width, height)` runs that layout without drawing (screen size, HUD layout, view insets, waiting dialog, placement footprint at the pointer), for a game whose own renderer draws the world and the HUD; `drawContent` runs it before it draws.
 
@@ -1556,7 +1556,7 @@ Every layer has an engine default and a replace point:
 Session:
 
 - `ModServices.findBeaconLink()` is `null` unless the command line names a seed source (`--seeds <file>`, `--seed <host:port>`, `--peers <file>`).
-- `--account <dir>` names the account, else the run is the guest `Guest` (`BeaconLink.GUEST_NAME`). The launcher passes all of them.
+- `--account <dir>` names the account, else the run uses the guest account `Guest` (`BeaconLink.GUEST_NAME`). The launcher passes all of them.
 - `BeaconLink.open()` returns a `BeaconLinkSession`, one connection of the account (`getParticipant()`: `LinkParticipant`, player and connection number).
 - Calls only start work; the session's thread calls `poll()` in its loop and `close()` at the end.
 - `getFailure()` (`LinkFailure`) says why no node is reachable; `getNodes()` gives each node's state.
@@ -1662,9 +1662,9 @@ Demo: [`sc4j-mod.json`](../mods/demo/src/main/resources/sc4j-mod.json), [`DemoOp
   - A shared setting keeps its value, and a setting the form does not show keeps its saved value (`SettingValueStore.write(schema, values)`).
   - So a setting follows its default, also a mod's `engineDefaults`.
 - The run reads them by typed key: `ModContext.getSettings().get(SettingKey.of("dataDirectory", Path.class))`.
-- A `choice` with `"localeDefault": true` names locales in its options (`enUS`, `ko-KR`) and defaults to the option of the player's locale (`koKR` for Korean in Korea), else to `default`.
+- A `choice` with `"localeDefault": true` names locales in its options (`enUS`, `ko-KR`) and defaults to the option of the user's locale (`koKR` for Korean in Korea), else to `default`.
   - The mod host resolves the run's settings, in-game options and launch options for the run's locale (`ModContext.getLocale()`), the launcher its form and the settings check of its mod list for its display language (`SettingsSchema.withLocale(locale)`).
-  - A value equal to that default is not saved, so the setting follows the player's locale until the player picks another option, and the mod declares no option of its own for it.
+  - A value equal to that default is not saved, so the setting follows the user's locale until the user picks another option, and the mod declares no option of its own for it.
 - Missing required settings make the mod `WARNING`.
 
 #### 2.11.2 Directory settings
@@ -1712,7 +1712,7 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 ### 2.12 Translation
 
-Goal: texts shown to the player in the player's language, and texts other players write translated for this player.
+Goal: texts shown to the user in the user's language, and texts other players write translated for this user.
 
 1. Keep the mod's own texts in text catalogs, one per language, and read them for the run's locale.
 2. Send texts that players write, such as chat lines, to the run's translator.
@@ -1858,7 +1858,7 @@ The catalog's `mods.json` (`"format": 1`) has one entry per mod:
 {"format": 1, "mods": [{"name": {"en": "My Mod"}, "repository": "owner/my-mod", "description": {"en": "A small game."}}]}
 ```
 
-Result: the launcher lists the mod in the player's language and installs the latest release.
+Result: the launcher lists the mod in the user's language and installs the latest release.
 
 The catalog reader `sc4j-catalog` reads what is published:
 
@@ -2008,7 +2008,7 @@ The mod host:
 - `ModContext` gives:
   - the manifest (`getManifest()`) and the settings (`getSettings()`, `SettingValues`);
   - the mod's files (`getFiles()`, `ModFiles`: storage, options file, maps, replays, saves, cache) and its map folders (`createMapFolders()`);
-  - the player's locale (`getLocale()`: the launcher's language, else the system's);
+  - the user's locale (`getLocale()`: the launcher's language, else the system's);
   - the mod arguments (`getArguments()`), the logger (`getLogger()`) and the translator (`getTranslator()`, [section 2.12](#212-translation));
   - the run's work scope (`getWork()`): the threads, executors and loops of the run, closed after `Mod.close()`; the client's and each game session's scopes are its children.
 - Read resources through the mod's class loader.
@@ -2258,7 +2258,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--settings <json>` | the settings value file (default: `<install>/userdata/mods/<id>/settings.json`) |
 | `--storage <dir>` | the mod's storage folder (default: `<install>/userdata/mods/<id>`) |
 | `--log <dir>` | the log folder (default: `<install>/userdata/logs/<id>`) |
-| `--account <dir>` | the Beacon.Link account folder (default: a guest for this run only) |
+| `--account <dir>` | the Beacon.Link account folder (default: a guest account for this run only) |
 | `--seeds <file>` | a Beacon.Link node list to contact first |
 | `--seed <host:port>` | a Beacon.Link node to contact first (repeatable) |
 | `--peers <file>` | the Beacon.Link peers file shared with the computer's other programs (default: none kept) |
@@ -2266,7 +2266,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--launcher-link <file>` | the socket of the launcher that started the run |
 | `--translation-preset <id>` | the installed translation preset used without the launcher |
 | `--translation-device automatic\|cpu` | the device of that preset's model (default: `automatic`) |
-| `--language <tag>` | the player's language, such as `en` or `ko` (default: the system's) |
+| `--language <tag>` | the user's language, such as `en` or `ko` (default: the system's) |
 | `--task <name>` | run a headless task of the mod ([section 4.3](#43-default-headless-tasks)) |
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |

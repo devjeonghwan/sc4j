@@ -161,7 +161,7 @@ public abstract class TextWidget extends Widget {
 
 
     /**
-     * Draws a text in an area of the widget, vertically centred and aligned as the widget's text alignment says, in the theme's font.
+     * Draws a text in an area of the widget, vertically centered and aligned as the widget's text alignment says, in the theme's font.
      *
      * @param canvas the canvas
      * @param theme  the theme

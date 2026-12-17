@@ -208,7 +208,7 @@ public final class ModDetailView {
         if (bannerImage != null) {
             Region background = new Region();
 
-            // The banner covers the card at any width: scaled to cover, centred and cropped.
+            // The banner covers the card at any width: scaled to cover, centered and cropped.
             background.setBackground(new Background(new BackgroundImage(bannerImage, BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT,
                                                                         BackgroundPosition.CENTER, BANNER_COVER)));
             banner.getChildren().add(background);

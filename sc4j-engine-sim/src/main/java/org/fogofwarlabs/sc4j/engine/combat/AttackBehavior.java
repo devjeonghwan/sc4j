@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.combat;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
@@ -17,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
  * Each update ends the order when there is no target or the unit cannot attack it ({@link CombatSystem#canAttack}). A target in range is fired
  * at whenever the weapon is ready ({@link CombatSystem#fireWeapon}); a target out of range is pursued ({@link CombatSystem#pursueTarget}), and
  * the order ends when the pursuit ends. When the order ends, the unit's immovable flag is cleared
- * ({@link org.fogofwarlabs.sc4j.engine.movement.MotionState#isImmovable}).
+ * ({@link MotionState#isImmovable}).
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */

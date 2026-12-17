@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickHashListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,7 +13,7 @@ import java.util.Arrays;
  * Exchanges the state hashes of a network session. The session records this machine's hash of each final tick of its {@link HashSchedule}
  * ({@link #record}); the exchange puts it on the outgoing turns and compares each received hash with this machine's hash of the same tick
  * ({@link #check}), once per participant and hash tick. A received hash waits until this machine's hash of its tick is recorded. The hashes are
- * shared state hashes ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()}).
+ * shared state hashes ({@link Simulation#computeSharedTickHash()}).
  * <p>
  * The {@link DesyncMonitor} counts and reports desyncs; a listener ({@link #setHashListener}) hears every recorded hash of this machine.
  */

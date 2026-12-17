@@ -8,7 +8,7 @@ What the engine API is, how its version changes and what stays compatible. Summa
 
 The API is every `public` or `protected` class, interface, constructor, method and field (constant values included) of the main classes of the modules in section 1.1, without the internal elements of section 2, and the published test fixtures of section 1.2.
 
-The Javadoc of an API element is part of its contract. Every API element has Javadoc, and `javadoc` runs without warnings.
+The Javadoc of an API element is part of its contract. Every API element has Javadoc, and `javadoc` runs without warnings; the build fails on a javadoc warning.
 
 ### 1.1 Modules
 

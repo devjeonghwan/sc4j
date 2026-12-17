@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Names content in the player's language: unit types, resource and capacity kinds, techs, upgrades and the refusals of a mod's own placement
+ * Names content in the user's language: unit types, resource and capacity kinds, techs, upgrades and the refusals of a mod's own placement
  * rules.
  */
 @FunctionalInterface

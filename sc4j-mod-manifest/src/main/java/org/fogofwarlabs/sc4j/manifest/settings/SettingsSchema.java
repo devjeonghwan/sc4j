@@ -479,11 +479,11 @@ public final class SettingsSchema {
     }
 
     /**
-     * Resolves the schema for a player's locale: each {@code choice} setting whose default follows the player's locale
+     * Resolves the schema for a user's locale: each {@code choice} setting whose default follows the user's locale
      * ({@link ChoiceSetting#isLocaleDefault}) takes the locale's option as its default ({@link ChoiceSetting#withLocale}); the other settings
      * stay.
      *
-     * @param locale the player's locale
+     * @param locale the user's locale
      * @return the schema resolved for the locale, in the same order
      */
     public @NotNull SettingsSchema withLocale(@NotNull Locale locale) {

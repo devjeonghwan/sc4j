@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal;
@@ -21,7 +22,7 @@ import java.util.function.LongSupplier;
 /**
  * Runs the ticks of one game with the commands of its {@link TickInputs}. The inputs are set at creation or once before the first regular
  * tick ({@link #setInputs}). Each {@link #tick} prepares the tick ({@link #prepareTick}) and the inputs, takes the periodic state hash of the
- * {@link HashSchedule}, runs the game's {@link org.fogofwarlabs.sc4j.engine.game.tick.TickRunner} with the inputs' commands at the command
+ * {@link HashSchedule}, runs the game's {@link TickRunner} with the inputs' commands at the command
  * point, tells the {@link TickListener}s and ends the tick in the {@link TickEffects} journal. {@link #setupTick} runs a setup tick before the
  * first regular tick.
  * <p>

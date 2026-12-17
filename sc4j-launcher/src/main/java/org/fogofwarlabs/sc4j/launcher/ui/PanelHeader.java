@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Lays out the header of a panel: the title on the left and the trailing controls at the right end, centred in the header's height. The
+ * Lays out the header of a panel: the title on the left and the trailing controls at the right end, centered in the header's height. The
  * header keeps its preferred height from the stylesheet whatever its controls and their state. The room right of the last shown trailing
  * control equals the room above and below it, whatever its height.
  */

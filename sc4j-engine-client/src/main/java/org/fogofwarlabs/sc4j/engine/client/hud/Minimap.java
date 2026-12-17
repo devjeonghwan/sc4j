@@ -28,13 +28,13 @@ import java.util.List;
 
 /**
  * Shows the whole map in a HUD rectangle: the engine default {@link MinimapDisplay}. Positions are positions of its layer. The map's bounds on the
- * projected plane of the camera's {@link WorldProjection} fill the rectangle at their own aspect, centred: the map area ({@link #getMapAreaLeft}).
+ * projected plane of the camera's {@link WorldProjection} fill the rectangle at their own aspect, centered: the map area ({@link #getMapAreaLeft}).
  * <p>
  * The plain {@link #SKIN} draws the theme's {@link HudStyles#MINIMAP_BACKGROUND}, the terrain of {@link TerrainColors}, the local player's fog by
  * tile, the units the player sees as dots, the pings, the camera's shown area ({@link Camera#getShownX}) as an outline and the theme's
  * {@link HudStyles#MINIMAP_BORDER}. The colours and the ping size come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}).
  * <p>
- * A left press moves the camera's centre to the pointed place and begins a drag in the client's {@link PointerCapture} that follows the pointer
+ * A left press moves the camera's center to the pointed place and begins a drag in the client's {@link PointerCapture} that follows the pointer
  * until the left release. Pings ({@link #addPing}) last a number of frames of a frame interval each ({@link #update}), at most a number of pings
  * at once.
  */
@@ -65,11 +65,11 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     private static final int COORDINATES_PER_CORNER = 2;
 
     /**
-     * Moves the camera's centre to the pointer while the left button is held.
+     * Moves the camera's center to the pointer while the left button is held.
      */
     private final class CameraDrag implements PointerDrag {
         /**
-         * Follows a pointer move while the drag runs: centres the camera on the map position under the pointer, at the map's edge for a
+         * Follows a pointer move while the drag runs: centers the camera on the map position under the pointer, at the map's edge for a
          * pointer outside the minimap.
          *
          * @param x the pointer column
@@ -344,10 +344,10 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Converts a position of the layer over the minimap to a world x through the projection.
+     * Converts a position in logical units on the layer over the minimap to a world x through the projection.
      *
-     * @param pointerX the x relative to the layer
-     * @param pointerY the y relative to the layer
+     * @param pointerX the logical column on the layer
+     * @param pointerY the logical row on the layer
      * @return the world x, inside the map
      */
     public int toWorldX(float pointerX, float pointerY) {
@@ -357,10 +357,10 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Converts a position of the layer over the minimap to a world y through the projection.
+     * Converts a position in logical units on the layer over the minimap to a world y through the projection.
      *
-     * @param pointerX the x relative to the layer
-     * @param pointerY the y relative to the layer
+     * @param pointerX the logical column on the layer
+     * @param pointerY the logical row on the layer
      * @return the world y, inside the map
      */
     public int toWorldY(float pointerX, float pointerY) {
@@ -370,10 +370,10 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Picks the target at a position of the layer: the map position under it.
+     * Picks the target at a position in logical units on the layer: the map position under it.
      *
-     * @param x the x relative to the layer
-     * @param y the y relative to the layer
+     * @param x the logical column on the layer
+     * @param y the logical row on the layer
      * @return the target, or {@code null} if the position lies outside the minimap
      */
     @Override
@@ -455,7 +455,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Fits the map's projected bounds into the rectangle at their own aspect, centred: the map area.
+     * Fits the map's projected bounds into the rectangle at their own aspect, centered: the map area.
      */
     private void updateMapArea() {
         float boundsWidth = this.camera.getBoundsRight() - this.camera.getBoundsLeft();
@@ -590,7 +590,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Called when a left press goes to the widget: moves the camera's centre to the pointed place and begins the camera drag in the pointer
+     * Called when a left press goes to the widget: moves the camera's center to the pointed place and begins the camera drag in the pointer
      * capture, which takes over the press.
      *
      * @param x the x relative to the widget

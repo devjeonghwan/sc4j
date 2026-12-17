@@ -18,12 +18,12 @@ public interface WorldRegion {
     boolean contains(int x, int y);
 
     /**
-     * @return the x coordinate of the point units are created at in the region, usually its centre
+     * @return the x coordinate of the point units are created at in the region, usually its center
      */
     int getCenterX();
 
     /**
-     * @return the y coordinate of the point units are created at in the region, usually its centre
+     * @return the y coordinate of the point units are created at in the region, usually its center
      */
     int getCenterY();
 }

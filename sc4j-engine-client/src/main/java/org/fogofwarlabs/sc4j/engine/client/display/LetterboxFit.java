@@ -15,7 +15,7 @@ public final class LetterboxFit {
      */
     public static final float START = 0f;
     /**
-     * The alignment that centres the design area on an axis.
+     * The alignment that centers the design area on an axis.
      */
     public static final float CENTER = 0.5f;
     /**
@@ -44,7 +44,7 @@ public final class LetterboxFit {
     }
 
     /**
-     * Creates a {@link LetterboxFit} instance that centres the design area.
+     * Creates a {@link LetterboxFit} instance that centers the design area.
      *
      * @param areaWidth    the logical area width
      * @param areaHeight   the logical area height

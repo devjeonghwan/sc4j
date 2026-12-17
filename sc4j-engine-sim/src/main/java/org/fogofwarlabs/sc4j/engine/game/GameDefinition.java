@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.NoCollision;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -21,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.hook.HookFactory;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.hook.HookRegistry;
 import org.fogofwarlabs.sc4j.engine.hook.HookTable;
+import org.fogofwarlabs.sc4j.engine.map.MapCatalog;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
 import org.fogofwarlabs.sc4j.engine.map.MapSource;
@@ -43,7 +45,10 @@ import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility;
@@ -177,7 +182,7 @@ public final class GameDefinition {
          * Sets the maps the games are played on. Every game resolves the map of its setup once, before its systems ({@link MapSource#require}).
          * A game that builds its own map sets no maps and attaches it while it is created ({@link Game#attachMap}).
          *
-         * @param maps the source of the maps, such as a {@link org.fogofwarlabs.sc4j.engine.map.MapCatalog}
+         * @param maps the source of the maps, such as a {@link MapCatalog}
          * @return this instance for chaining
          * @throws IllegalStateException if the builder is closed
          */
@@ -218,8 +223,8 @@ public final class GameDefinition {
 
         /**
          * Sets whether the unit lifecycle of every game keeps the unit counts of the players in the player table of the unit types
-         * ({@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#UNIT_COUNT},
-         * {@link org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties#COMPLETED_UNIT_COUNT}). A game that turns it off writes the two
+         * ({@link PlayerProperties#UNIT_COUNT},
+         * {@link PlayerProperties#COMPLETED_UNIT_COUNT}). A game that turns it off writes the two
          * columns itself.
          *
          * @param countingUnits {@code true} to let the unit lifecycle keep the counts, the default; {@code false} to keep them in the game
@@ -352,7 +357,7 @@ public final class GameDefinition {
          * ({@link ColumnKey#withScope}).
          * <p>
          * After a restore, a local reference to a shared entity may name another entity in the same slot. The system that owns the local
-         * entities clears or rebuilds them ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder}).
+         * entities clears or rebuilds them ({@link LocalStateRebuilder}).
          *
          * @param kind  the registered entity kind
          * @param scope the scope of the pool
@@ -369,11 +374,11 @@ public final class GameDefinition {
 
         /**
          * Sets the scope of the state hash part of a registered system ({@link StateScope},
-         * {@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor}). A {@link StateScope#MACHINE} part is left out of the shared state
+         * {@link StateHashContributor}). A {@link StateScope#MACHINE} part is left out of the shared state
          * hash ({@link Game#computeSharedStateHash()}): the game asks the system for the full pass only. It is kept in the full state hash
          * ({@link Game#computeStateHash()}) and the state snapshot. A shared system that holds part of its state as machine state keeps the
          * shared scope and leaves that part out of its shared pass
-         * ({@link org.fogofwarlabs.sc4j.engine.state.StateHashContributor#hasMachineState()}). The scope stays when the system's factory is
+         * ({@link StateHashContributor#hasMachineState()}). The scope stays when the system's factory is
          * replaced. {@link Game#create} rejects a machine scope of a system that contributes no state hash part.
          *
          * @param key   the key of the registered system
@@ -548,7 +553,7 @@ public final class GameDefinition {
 
         /**
          * Adds a terrain layer of the mod's own, such as a ground cover layer: every game with a map has the layer in its terrain
-         * ({@link org.fogofwarlabs.sc4j.engine.terrain.GameTerrain}), with the map's values if the map's terrain has the layer and {@code 0}
+         * ({@link GameTerrain}), with the map's values if the map's terrain has the layer and {@code 0}
          * otherwise. Adding a layer again has no effect.
          *
          * @param key the layer key

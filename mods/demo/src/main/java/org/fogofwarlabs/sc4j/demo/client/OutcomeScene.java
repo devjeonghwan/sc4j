@@ -128,7 +128,7 @@ public final class OutcomeScene extends DemoMenuScene {
     /**
      * Draws over the screen after the dialog.
      * <p>
-     * Draws the emblem of the local player's faction centred above the dialog, at most {@value DemoMenuScene#EMBLEM_SIZE} pixels and smaller where
+     * Draws the emblem of the local player's faction centered above the dialog, at most {@value DemoMenuScene#EMBLEM_SIZE} pixels and smaller where
      * the space above is lower.
      *
      * @param surface the surface

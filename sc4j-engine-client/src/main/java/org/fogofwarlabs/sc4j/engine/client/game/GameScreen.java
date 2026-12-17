@@ -1469,7 +1469,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Places the waiting dialog at the centre of the free view and keeps it on the layer stack while the session waits.
+     * Places the waiting dialog at the center of the free view and keeps it on the layer stack while the session waits.
      * <p>
      * Pushing the dialog cancels the HUD's held press.
      */

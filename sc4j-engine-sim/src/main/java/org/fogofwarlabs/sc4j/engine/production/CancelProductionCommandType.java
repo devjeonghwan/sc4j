@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -17,7 +18,7 @@ import java.io.IOException;
 /**
  * Cancels one queue entry of a player's producing unit ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}) or the construction of a
  * building under construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}). A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
  * sink.submit(player, cancel, cancel.create(game, producer, slot));

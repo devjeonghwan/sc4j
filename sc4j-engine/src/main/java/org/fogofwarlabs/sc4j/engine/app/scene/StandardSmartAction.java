@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.RallyAction;
+import org.fogofwarlabs.sc4j.engine.client.command.TargetingMode;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
@@ -56,7 +57,7 @@ public final class StandardSmartAction implements CommandAction {
 
     /**
      * Submits the action's commands. A targeted action stays the pending action of the issuer's
-     * {@link org.fogofwarlabs.sc4j.engine.client.command.TargetingMode} while it is issued; if it refuses the target, it keeps waiting for
+     * {@link TargetingMode} while it is issued; if it refuses the target, it keeps waiting for
      * another.
      * <p>
      * Submits one order command for each selected unit of the local player that is not a building. When the selection holds a building of

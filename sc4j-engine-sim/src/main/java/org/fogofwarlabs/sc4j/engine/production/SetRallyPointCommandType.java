@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -17,7 +18,7 @@ import java.io.IOException;
 
 /**
  * Sets the rally point of a player's producing unit on a point or on a unit. A mod registers it in its
- * {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry} under the id of its command stream.
+ * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * SetRallyPointCommandType rally = new SetRallyPointCommandType(4);
  * sink.submit(player, rally, rally.create(game, producer, x, y));

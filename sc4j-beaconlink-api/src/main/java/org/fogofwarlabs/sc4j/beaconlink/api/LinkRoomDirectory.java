@@ -140,7 +140,7 @@ public final class LinkRoomDirectory implements RoomDirectory<LinkParticipant> {
             this.network.getReachability().connect(channel.getPeer());
         } catch (IllegalStateException exception) {
             channel.close();
-            LOGGER.warning("ROOM JOINER NOT ADDED: {0} ({1})", channel.getPeer(), exception.getMessage());
+            LOGGER.warning("ROOM GUEST NOT ADDED: {0} ({1})", channel.getPeer(), exception.getMessage());
             this.admission.onAdmissionFailed(room, channel, exception);
         }
     }

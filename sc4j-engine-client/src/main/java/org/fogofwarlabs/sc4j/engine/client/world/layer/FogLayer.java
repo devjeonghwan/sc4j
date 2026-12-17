@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Draws the engine default fog as a {@link WorldLayer}: covers each shown tile the local player has never seen with the unexplored colour and each
- * explored tile out of sight with the fog colour, by the visibility of the tile centre. An opaque cover grows by {@value #COVER_PIXELS}
+ * explored tile out of sight with the fog colour, by the visibility of the tile center. An opaque cover grows by {@value #COVER_PIXELS}
  * framebuffer pixels on every side ({@link QuadrilateralUtils#expand}). Without a local player the layer draws nothing.
  */
 public final class FogLayer implements WorldLayer {

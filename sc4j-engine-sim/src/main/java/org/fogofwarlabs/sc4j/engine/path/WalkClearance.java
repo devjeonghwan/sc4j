@@ -182,7 +182,7 @@ final class WalkClearance {
 
     /**
      * @param cell the cell index
-     * @return the world x of the cell's centre
+     * @return the world x of the cell's center
      */
     int getCenterX(int cell) {
         return this.centerX[cell];
@@ -190,7 +190,7 @@ final class WalkClearance {
 
     /**
      * @param cell the cell index
-     * @return the world y of the cell's centre
+     * @return the world y of the cell's center
      */
     int getCenterY(int cell) {
         return this.centerY[cell];
@@ -309,7 +309,7 @@ final class WalkClearance {
 
     /**
      * Checks whether a unit may step from a cell to a neighbouring cell: the neighbour is free and, where either cell touches a blocked cell, the
-     * straight line between their centres touches no blocked cell, not even at a corner.
+     * straight line between their centers touches no blocked cell, not even at a corner.
      *
      * @param cell      the cell index
      * @param neighbour the neighbouring cell index, or {@link #OUTSIDE}

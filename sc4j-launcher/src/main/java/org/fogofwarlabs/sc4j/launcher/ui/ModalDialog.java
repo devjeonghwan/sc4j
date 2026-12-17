@@ -201,7 +201,7 @@ public final class ModalDialog {
     }
 
     /**
-     * @return the dialog's root: the dimming layer with the centred panel, to be laid over a screen
+     * @return the dialog's root: the dimming layer with the centered panel, to be laid over a screen
      */
     public @NotNull StackPane getRoot() {
         return this.root;

@@ -36,7 +36,7 @@ import java.util.Map;
  *     {@code set-timer} ({@code timer}, {@code amount}); {@code wait} ({@code amount}); {@code repeat-trigger}; {@code create-units} ({@code player},
  *     {@code unitType}, {@code location}, {@code amount}, default {@code 1}); {@code remove-units} (the unit filter; {@code amount}, default all);
  *     {@code give-units} (the unit filter, {@code targetPlayer}; {@code amount}, default all); {@code move-location} (the unit filter,
- *     {@code destination}: the location it centres on the filter's first unit); {@code set-relation} ({@code player}, {@code otherPlayer},
+ *     {@code destination}: the location it centers on the filter's first unit); {@code set-relation} ({@code player}, {@code otherPlayer},
  *     {@code relation}: {@code "ally"}, {@code "neutral"} or {@code "enemy"}).</li>
  * </ul>
  */

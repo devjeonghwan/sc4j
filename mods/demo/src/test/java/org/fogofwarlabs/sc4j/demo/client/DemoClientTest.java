@@ -130,7 +130,7 @@ final class DemoClientTest {
     private static final int BUTTON_INSET = 2;
 
     /**
-     * The logical size of the main menu dialog and the centre of its Start game button in the dialog.
+     * The logical size of the main menu dialog and the center of its Start game button in the dialog.
      */
     private static final int MENU_WIDTH = 400;
     private static final int MENU_HEIGHT = 448;
@@ -242,7 +242,7 @@ final class DemoClientTest {
     }
 
     /**
-     * Finds the centre of a button of the replay panel in the HUD's queue region, in the frame's pixels at display scale one.
+     * Finds the center of a button of the replay panel in the HUD's queue region, in the frame's pixels at display scale one.
      */
     private static float @NotNull [] findReplayButton(@NotNull GameScreen screen, @NotNull ReplayPanel panel, int button) {
         Widget region = screen.getHud().getQueueRegion();

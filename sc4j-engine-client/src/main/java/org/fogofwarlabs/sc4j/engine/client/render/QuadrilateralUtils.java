@@ -101,7 +101,7 @@ public final class QuadrilateralUtils {
     }
 
     /**
-     * Moves each corner of a quadrilateral away from the centre by an amount along every axis on which it lies off the centre. A rectangle
+     * Moves each corner of a quadrilateral away from the center by an amount along every axis on which it lies off the center. A rectangle
      * grows by the amount on every side, a diamond by at least the amount times its smaller half-diagonal over its side.
      *
      * @param corners the x and y of the four corners in order around the outline, changed in place
@@ -119,8 +119,8 @@ public final class QuadrilateralUtils {
     }
 
     /**
-     * Fills a convex quadrilateral row by row: every pixel row whose centre lies inside the outline gets one rectangle from the left to the
-     * right crossing of the outline at the row's centre.
+     * Fills a convex quadrilateral row by row: every pixel row whose center lies inside the outline gets one rectangle from the left to the
+     * right crossing of the outline at the row's center.
      *
      * @param canvas  the canvas drawn on
      * @param corners the x and y of the four corners in order around the outline

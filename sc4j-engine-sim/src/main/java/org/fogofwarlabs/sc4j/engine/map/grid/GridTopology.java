@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map.grid;
 
 /**
- * Describes how a grid of cells lies over the world plane of a map: cell counts, the cell that holds a world position, cell centres and
+ * Describes how a grid of cells lies over the world plane of a map: cell counts, the cell that holds a world position, cell centers and
  * corners, and neighbours. World positions are integer world units with the origin at the top-left corner of the map, x to the right and y
  * downward. The engine has square ({@link SquareGridTopology}) and diamond ({@link IsometricGridTopology}) cells.
  * <p>
@@ -69,20 +69,20 @@ public interface GridTopology {
     int findRow(int worldX, int worldY);
 
     /**
-     * Reads the world x of a cell's centre.
+     * Reads the world x of a cell's center.
      *
      * @param column the column
      * @param row    the row
-     * @return the world x of the centre
+     * @return the world x of the center
      */
     int getCenterX(int column, int row);
 
     /**
-     * Reads the world y of a cell's centre.
+     * Reads the world y of a cell's center.
      *
      * @param column the column
      * @param row    the row
-     * @return the world y of the centre
+     * @return the world y of the center
      */
     int getCenterY(int column, int row);
 
@@ -125,8 +125,8 @@ public interface GridTopology {
     /**
      * Reads the column of a cell on a ring around a cell.
      *
-     * @param column   the column of the centre cell
-     * @param row      the row of the centre cell
+     * @param column   the column of the center cell
+     * @param row      the row of the center cell
      * @param distance the ring, {@code 0} for the cell itself
      * @param index    the cell of the ring, {@code 0} up to {@link #getRingCellCount} excluded, in the topology's ring order
      * @return the column, possibly outside the grid
@@ -137,8 +137,8 @@ public interface GridTopology {
     /**
      * Reads the row of a cell on a ring around a cell.
      *
-     * @param column   the column of the centre cell
-     * @param row      the row of the centre cell
+     * @param column   the column of the center cell
+     * @param row      the row of the center cell
      * @param distance the ring, {@code 0} for the cell itself
      * @param index    the cell of the ring, {@code 0} up to {@link #getRingCellCount} excluded, in the topology's ring order
      * @return the row, possibly outside the grid
@@ -147,7 +147,7 @@ public interface GridTopology {
     int getRingRow(int column, int row, int distance, int index);
 
     /**
-     * Counts the rings around a cell that hold every cell whose centre lies within a world distance of the cell's centre.
+     * Counts the rings around a cell that hold every cell whose center lies within a world distance of the cell's center.
      *
      * @param worldDistance the distance in world units, at least {@code 0}
      * @return the number of rings beyond the cell itself

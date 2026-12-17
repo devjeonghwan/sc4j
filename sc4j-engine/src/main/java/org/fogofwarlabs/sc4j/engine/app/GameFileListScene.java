@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
@@ -22,8 +23,8 @@ import java.util.function.Function;
 
 /**
  * Shows the stored games of a mod as a table to choose from: the engine default scene of the replay list and the load screen. It lists the
- * folder of the mod storage through the mod's registered formats when it opens ({@link GameFileListUtils}), newest first, centred on the
- * screen in a layer of toolkit widgets built in code: a centred title, the table ({@link TableBox}) with one row per stored game (its map, its
+ * folder of the mod storage through the mod's registered formats when it opens ({@link GameFileListUtils}), newest first, centered on the
+ * screen in a layer of toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its
  * players, its game time ({@link GameTimeUtils}), the date it was stored and its file name), a line with the number of entries, an open button
  * (Enter) and a back button (Escape), in the engine texts of the run's locale ({@link AppTexts}). The players column names the playing slots by
  * the mod's names ({@link #setPlayerNames}, by default {@code Player 1}, {@code Player 2}), two of them as {@code A vs B}, or shows their
@@ -399,7 +400,7 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
-     * Draws the scene: the backdrop, then the dialog, centred on the surface.
+     * Draws the scene: the backdrop, then the dialog, centered on the surface.
      *
      * @param surface the surface
      * @throws IOException if the backdrop cannot read a picture it draws
@@ -418,7 +419,7 @@ public final class GameFileListScene implements ClientScene {
 
     /**
      * Handles an input event while the scene is current and no layer over it took the event
-     * ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#handleInput}). A covered scene gets only the events the covering scene
+     * ({@link SceneSwitcher#handleInput}). A covered scene gets only the events the covering scene
      * hands on.
      * <p>
      * The dialog takes the event.

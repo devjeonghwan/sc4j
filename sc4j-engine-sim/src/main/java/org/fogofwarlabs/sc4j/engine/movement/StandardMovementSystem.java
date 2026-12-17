@@ -11,12 +11,14 @@ import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
@@ -327,7 +329,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
 
     /**
      * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
+     * {@link UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
      * <p>
      * Gives the unit the motion profile of its type, makes it stand at its position and recalculates its speed.
      *
@@ -385,7 +387,7 @@ public final class StandardMovementSystem implements MovementSystem, UnitLifecyc
 
     /**
      * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
-     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
+     * ({@link UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
      * <p>
      * Gives the unit the motion profile of its new type, none for no type, and recalculates its speed.
      *

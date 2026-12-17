@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +37,7 @@ import java.util.Map;
  * <p>
  * Values: every value between host and script follows one rule, in both directions and inside arrays and objects: a Java {@code null} is
  * {@code undefined} (only as a whole value, never inside an array or object), {@link ScriptNull#INSTANCE} is {@code null}, a {@link Boolean}
- * a boolean, a {@link String} a string, a {@link java.util.List} an array and a {@link java.util.Map} with {@link String} keys a plain object
+ * a boolean, a {@link String} a string, a {@link List} an array and a {@link Map} with {@link String} keys a plain object
  * of its entries in their order. A number reaches the host as an {@link Integer} when it is integral in the range of an {@code int} and not
  * {@code -0}, else as a {@link Double}; the host may also pass a {@link Short}, {@link Byte}, {@link Long} (exact up to 2<sup>53</sup>),
  * {@link Float}, {@code int[]} or {@code double[]}. The results of {@link #evaluate} and {@link #call}, the arguments that a host function
@@ -627,7 +628,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
     /**
      * Tests whether this part can write its state concurrently with the other parts of its game that answer {@code true}
-     * ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
+     * ({@link StateSnapshotBuffer#capture}). Such a part's {@link #writeSnapshot} only reads, or changes
      * only state that no other part's {@link #writeSnapshot}, {@link StateHashContributor#contributeStateHash} or getter reads, and writes the same
      * values on any thread. It never runs while the game runs a tick or while the same part writes its state for another capture. A part made of
      * other contributors answers for them too ({@link SnapshotContributor#isConcurrentCaptureReady}). A part that answers {@code false} is written

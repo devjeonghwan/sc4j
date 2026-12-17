@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.projectile;
 
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -14,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Flies the projectiles of weapons: the combat system launches one when a weapon with a projectile fires, and the projectile hits its target
- * when it arrives ({@link org.fogofwarlabs.sc4j.engine.combat.CombatSystem#dealWeaponDamage}). A mod without projectiles registers none and gets
+ * when it arrives ({@link CombatSystem#dealWeaponDamage}). A mod without projectiles registers none and gets
  * {@link InstantHitProjectiles}: its weapons then hit at once.
  * <p>
  * Determinism contract: a launch takes the first free pool slot of the game's projectile pool and draws no random value; the projectiles move

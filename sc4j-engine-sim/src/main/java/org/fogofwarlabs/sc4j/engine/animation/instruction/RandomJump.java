@@ -5,12 +5,13 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationContext;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationStep;
 import org.fogofwarlabs.sc4j.engine.animation.BranchInstruction;
+import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Continues the program at a fixed position with a chance of {@code chance} in {@value #CHANCE_RANGE}, otherwise at the next position. It
  * always draws exactly one value from {@code 0} up to {@value #CHANCE_RANGE} minus one
- * ({@link org.fogofwarlabs.sc4j.engine.random.DeterministicRandom#nextRange}) and jumps when the value is below the chance.
+ * ({@link DeterministicRandom#nextRange}) and jumps when the value is below the chance.
  */
 public final class RandomJump extends AnimationInstruction implements BranchInstruction {
     /**

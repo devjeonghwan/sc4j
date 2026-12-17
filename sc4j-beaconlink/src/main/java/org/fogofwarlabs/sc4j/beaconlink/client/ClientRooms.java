@@ -192,7 +192,7 @@ final class ClientRooms {
             this.roomContacts.remove(this.roomContacts.keySet().iterator().next());
         }
 
-        this.roomContacts.put(key, advertisement.getHomePeers());
+        this.roomContacts.put(key, advertisement.getHomeNodes());
     }
 
     /**

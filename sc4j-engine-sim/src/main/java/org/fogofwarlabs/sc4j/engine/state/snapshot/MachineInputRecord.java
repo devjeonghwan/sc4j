@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.state.snapshot;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -14,7 +15,7 @@ import java.util.List;
 /**
  * Records the per-tick machine inputs of one game ({@link MachineInputSource}); a repeated run of a tick reads the values of its first run.
  * Each run of a tick is prepared with the frontier, the first tick that did not run since the last drop of the course
- * ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#getFrontierTick()}):
+ * ({@link Simulation#getFrontierTick()}):
  * <ul>
  *     <li>a run of the frontier or a later tick is a first run: the record applies the live values kept at the last restore, if any, and
  *     captures the values of every source as the tick's frame;</li>

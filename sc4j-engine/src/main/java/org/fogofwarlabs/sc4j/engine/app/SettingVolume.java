@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.app;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer;
 import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
@@ -12,8 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Gives the volume of settings in one value set, for example the run's settings ({@link org.fogofwarlabs.sc4j.engine.mod.ModContext#getSettings})
- * or its in-game options ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#getOptions}): an {@code integer} volume setting in percent, full while it
+ * Gives the volume of settings in one value set, for example the run's settings ({@link ModContext#getSettings})
+ * or its in-game options ({@link ModRun#getOptions}): an {@code integer} volume setting in percent, full while it
  * has no value, and an optional on/off switch setting that silences the volume while it is off. A mixer bus ({@link SceneClient#bindVolume}) or a
  * {@link MusicPlayer} ({@link MusicPlayer#setVolumeSource}) follows it.
  * <p>

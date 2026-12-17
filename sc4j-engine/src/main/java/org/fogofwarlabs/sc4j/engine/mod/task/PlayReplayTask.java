@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.mod.*;
@@ -19,7 +20,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Plays a replay back headless ({@value #NAME}) and checks that it reproduces its game. The task reads the replay of the run's
- * {@code --replay} by its format ({@link org.fogofwarlabs.sc4j.engine.file.GameFileFormat#readPlayback}) and plays it to its end with the
+ * {@code --replay} by its format ({@link GameFileFormat#readPlayback}) and plays it to its end with the
  * forward-only player the replay creates ({@link GamePlayback#createPlayer} with {@link ReplayPlayer#FORWARD_ONLY}) on a game the mod creates
  * from the replay's setup ({@link ModPlaybackGames#createGame}), keeping the shared state hash after every tick
  * ({@link Simulation#computeSharedTickHash()}). It fails when a state hash checkpoint of the replay differs. Each tick is one frame of a

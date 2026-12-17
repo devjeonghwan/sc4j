@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,8 +66,8 @@ public interface ClientScene extends Scene<SceneClient, Canvas> {
 
     /**
      * Returns whether an edit control of the scene has the focus, for example a focused text input of its layer
-     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#isTakingText}): while it does, the client enables the window's input method and
-     * hands the scene the composition events ({@link org.fogofwarlabs.sc4j.engine.client.input.InputEvent#isCompositionEvent}). The default is
+     * ({@link UiLayer#isTakingText}): while it does, the client enables the window's input method and
+     * hands the scene the composition events ({@link InputEvent#isCompositionEvent}). The default is
      * {@code false}: keys reach the scene as plain keys and typed characters.
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise

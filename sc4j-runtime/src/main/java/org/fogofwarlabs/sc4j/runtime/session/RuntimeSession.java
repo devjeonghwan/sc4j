@@ -66,7 +66,7 @@ import java.util.function.Supplier;
  * that cannot be connected is logged and the run goes on without it. The translator works over the launcher link when the run has one, else
  * with a local service of the preset the command line names ({@code --translation-preset}), else answers every request as unavailable. The
  * Beacon.Link is offered when the command line names a seed source; it opens nothing until the mod opens a Beacon.Link session, and without
- * an account ({@code --account}) it plays as a guest. The release status reads the latest SC4J release through the launcher link when the
+ * an account ({@code --account}) it plays as a guest account. The release status reads the latest SC4J release through the launcher link when the
  * run has one ({@link LauncherReleaseReader}), else from the SC4J releases.
  * <p>
  * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
@@ -623,7 +623,7 @@ public final class RuntimeSession {
      * Reads the account folder the command line names ({@code --account}) and holds a use of the account for the run. An account in use
      * cannot be deleted; other runs may use it at the same time.
      *
-     * @return the account in use, or {@code null} for a run without an account (a guest)
+     * @return the account in use, or {@code null} for a run without an account (a guest account)
      * @throws SessionFailure if the account folder cannot be read or the account cannot be used
      */
     private @Nullable Account useAccount() throws SessionFailure {
@@ -651,44 +651,44 @@ public final class RuntimeSession {
     }
 
     /**
-     * Reads the seeds the command line names, the node list ({@code --seeds}) first, then the nodes named one by one ({@code --seed}).
+     * Reads the configured nodes the command line names, the node list ({@code --seeds}) first, then the nodes named one by one ({@code --seed}).
      *
-     * @param account the account in use, or {@code null} for a guest
-     * @return the setup of the run's Beacon.Link, or {@code null} if the command line names no seed source
-     * @throws SessionFailure if the seed list does not exist or cannot be read, or a seed is invalid
+     * @param account the account in use, or {@code null} for a guest account
+     * @return the setup of the run's Beacon.Link, or {@code null} if the command line names no node source
+     * @throws SessionFailure if the node list does not exist or cannot be read, or a node address is invalid
      */
     private @Nullable ClientSetup readBeaconLinkSetup(@Nullable Account account) throws SessionFailure {
         if (!this.commandLine.hasSeedSource()) {
             return null;
         }
 
-        Path seedsFile = this.commandLine.getSeedsFile();
-        List<ConfiguredNode> seeds = new ArrayList<>();
+        Path nodeListFile = this.commandLine.getSeedsFile();
+        List<ConfiguredNode> configuredNodes = new ArrayList<>();
 
-        if (seedsFile != null) {
-            if (!Files.isRegularFile(seedsFile)) {
-                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The seed list does not exist: {0}", seedsFile);
+        if (nodeListFile != null) {
+            if (!Files.isRegularFile(nodeListFile)) {
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The node list does not exist: {0}", nodeListFile);
             }
 
             try {
-                seeds.addAll(KnownNodes.readSeeds(seedsFile, null));
+                configuredNodes.addAll(KnownNodes.readConfiguredNodes(nodeListFile, null));
             } catch (IOException exception) {
                 throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
-                                            "The seed list cannot be used: {0}", exception.getMessage());
+                                            "The node list cannot be used: {0}", exception.getMessage());
             }
         }
 
-        for (String seed : this.commandLine.getSeeds()) {
+        for (String node : this.commandLine.getSeeds()) {
             try {
-                seeds.add(ConfiguredNode.parse(seed, null));
+                configuredNodes.add(ConfiguredNode.parse(node, null));
             } catch (IllegalArgumentException exception) {
-                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The seed {0} is invalid: {1}", seed, exception.getMessage());
+                throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "The node {0} is invalid: {1}", node, exception.getMessage());
             }
         }
 
-        LOGGER.info("BEACON.LINK: {0} seeds, peers file {1}", seeds.size(), this.commandLine.getPeersFile());
+        LOGGER.info("BEACON.LINK: {0} configured nodes, peers file {1}", configuredNodes.size(), this.commandLine.getPeersFile());
 
-        return ClientSetup.of(account, seeds, this.commandLine.getPeersFile());
+        return ClientSetup.of(account, configuredNodes, this.commandLine.getPeersFile());
     }
 
     private @NotNull InstallLayout resolveInstall() throws SessionFailure {

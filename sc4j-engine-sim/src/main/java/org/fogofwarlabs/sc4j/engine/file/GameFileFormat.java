@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.file;
 
+import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -8,7 +10,7 @@ import java.util.List;
 
 /**
  * Describes the format of one kind of a mod's game files: replays or saved games. The engine formats
- * ({@link org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat}, {@link org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat}) serve a mod
+ * ({@link EngineReplayFormat}, {@link EngineSaveFormat}) serve a mod
  * without its own. A replay format records games ({@link #createRecording}) and plays files back ({@link #readPlayback}).
  *
  * @param <S> the summary class the format reads

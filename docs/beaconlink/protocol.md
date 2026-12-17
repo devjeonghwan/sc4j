@@ -56,7 +56,7 @@ Keys are Ed25519 (JDK). The 32-byte public key is the identity; a new key is a n
 - **Account** (`AccountStore`, `Account`): one folder per account, named by its id (the first 16 hex digits of SHA-256 of the key), with key, name, player stamp, friends and ignored players.
 - The user creates an account (name, random key, stamp) or imports one, and chooses the account a game runs with (`--account <dir>`). There is no rename.
 - Every process that uses an account holds a shared lock of its lock file (`AccountLock`); deleting takes the exclusive lock.
-- A run without an account is the guest `Guest`, with key and stamp in memory.
+- A run without an account uses the guest account `Guest`, with key and stamp in memory.
 
 **Account backup** (`AccountBackup`, `.sc4jaccount`):
 
@@ -76,7 +76,7 @@ A protected body is encrypted with AES-256-GCM under the key PBKDF2 derives from
 
 | Option | Meaning |
 |---|---|
-| `--account <dir>` | the account folder; absent: the guest |
+| `--account <dir>` | the account folder; absent: the guest account |
 | `--seeds <file>` | a node list file |
 | `--seed <host:port>` | one seed; repeatable |
 | `--peers <file>` | the shared peers file; absent: learned peers are neither read nor kept |
@@ -416,10 +416,10 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 **Private rooms**:
 
 - The advertisement carries the public half of an X25519 join key pair; the password is never sent.
-- The guest's offer ([Signals](#signals)) carries proof = HMAC-SHA256(key = X25519 secret of the offer's ephemeral key and the join key, `SC4J Beacon.Link room password 1` || host key || room number (4) || guest key || password UTF-8).
+- The room guest's offer ([Signals](#signals)) carries proof = HMAC-SHA256(key = X25519 secret of the offer's ephemeral key and the join key, `SC4J Beacon.Link room password 1` || host key || room number (4) || guest key || password UTF-8).
 - The host agrees the secret with the private half and refuses a wrong proof (`WRONG_PASSWORD`).
 - Relaying nodes know neither secret nor password; a proof fits its own offer only.
-- A guest that shares no node with the host registers at the host's home nodes; they are neither learned nor remembered.
+- A room guest that shares no node with the host registers at the host's home nodes; they are neither learned nor remembered.
 
 ## Community
 
@@ -517,7 +517,7 @@ Record kind 4 (`SignOutRecord`, `BeaconLinkSession.signOutOtherDevices`), signed
 
 ### Ignore list
 
-`CommunitySession.ignore`, `getIgnored`: the account's `blocked.json` ([Files](#files)); a guest's list is in memory. Lines and whispers of ignored players are not handed out, and mods hide their rooms. Nothing goes on the network.
+`CommunitySession.ignore`, `getIgnored`: the account's `blocked.json` ([Files](#files)); a guest account's list is in memory. Lines and whispers of ignored players are not handed out, and mods hide their rooms. Nothing goes on the network.
 
 ## Network coordinates
 
@@ -550,7 +550,7 @@ Address candidates are a count (1, at most 8) and addresses: the client's port m
 
 | Code | Kind | Fields after the sender's connection |
 |---|---|---|
-| 1 | `OFFER` | initiator's receive number (8), X25519 ephemeral public key (32), join flag (1); with the flag `1`: room number (4), the guest's mod identity (length byte and bytes) and the password proof of a private room (length byte `0` or `32`, and the bytes; [Rooms](#rooms)); then the candidates |
+| 1 | `OFFER` | initiator's receive number (8), X25519 ephemeral public key (32), join flag (1); with the flag `1`: room number (4), the room guest's mod identity (length byte and bytes) and the password proof of a private room (length byte `0` or `32`, and the bytes; [Rooms](#rooms)); then the candidates |
 | 2 | `ANSWER` | initiator's receive number (8), responder's receive number (8), ephemeral public key (32), candidates |
 | 3 | `REFUSAL` | initiator's receive number (8), reason (1): `0` the host does not hold the room, otherwise the code of the engine's `JoinRefusal` (below) |
 
@@ -567,7 +567,7 @@ Address candidates are a count (1, at most 8) and addresses: the client's port m
 | 9 | `WRONG_PASSWORD` |
 
 - Both ephemeral keys and receive numbers are authenticated by both identities.
-- The participant with the lower key offers; of two connections of one account, the one with the lower connection number (both compared unsigned). A guest always offers.
+- The participant with the lower key offers; of two connections of one account, the one with the lower connection number (both compared unsigned). A room guest always offers.
 - A host keeps at most 16 unconnected joins, the newest replacing the oldest.
 
 ### Key schedule

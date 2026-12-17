@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.render;
 
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Creates and draws the GPU resources of one window ({@link org.fogofwarlabs.sc4j.engine.client.host.HostWindow#getGraphicsDevice}):
+ * Creates and draws the GPU resources of one window ({@link HostWindow#getGraphicsDevice}):
  * canvases, textures, texture arrays, texture buffers, render targets, shader programs, vertex buffers and GPU timestamps.
  * <p>
  * A device and its resources are used from the thread that owns the window, between the window's creation and its close; a loader thread

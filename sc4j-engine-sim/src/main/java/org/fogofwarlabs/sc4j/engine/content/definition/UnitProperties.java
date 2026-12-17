@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.property.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
@@ -97,7 +98,7 @@ public final class UnitProperties {
     public static final @NotNull IntProperty DYING_TIME = new IntProperty("dyingTime");
     /**
      * The unit types a unit of the type trains in its production queue, a constant list; none by default
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#getTrainingOffers}).
+     * ({@link PlayerActions#getTrainingOffers}).
      */
     public static final @NotNull ReferenceListProperty<UnitType> TRAINS = new ReferenceListProperty<>("trains", UnitType.KIND);
     /**

@@ -55,7 +55,7 @@ import java.util.List;
 /**
  * Tests the demo's game screen offscreen at window sizes and display scales: with a town hall training, the console spans the logical width
  * with its sections inside it, the production queue panel stands between the selection panel and the command card with readable slots, and
- * the selected unit's name fits its panel; a worker without gold has its build buttons refused with a message; the view keeps its centre over
+ * the selected unit's name fits its panel; a worker without gold has its build buttons refused with a message; the view keeps its center over
  * the map at the map's corner; damage to a unit of the person pings the minimap; and without a queue the selection panel takes the queue's
  * region, while a town hall whose entry waits for supply says so once.
  * <p>
@@ -84,7 +84,7 @@ final class DemoGameScreenTest {
     private static final @NotNull String NO_SUPPLY_MESSAGE = "Not enough Supply.";
 
     /**
-     * The largest share of the world view that the void beside the map may take: the centre of the view stays over the map.
+     * The largest share of the world view that the void beside the map may take: the center of the view stays over the map.
      */
     private static final float LARGEST_VOID_SHARE = 0.55f;
     /**
@@ -106,7 +106,7 @@ final class DemoGameScreenTest {
     private static final int SITE_DISTANCE = 128;
 
     /**
-     * How far from a worker the selection test looks for a gold mine, in world pixels, and how many updates it waits at most for the worker
+     * How far from a worker the selection test looks for a gold mine, in world units, and how many updates it waits at most for the worker
      * to carry gold.
      */
     private static final int MINE_RANGE = 4096;

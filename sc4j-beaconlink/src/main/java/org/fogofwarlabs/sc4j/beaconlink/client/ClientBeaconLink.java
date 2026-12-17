@@ -27,7 +27,7 @@ import java.util.List;
 
 /**
  * Opens the Beacon.Link sessions of one run from its setup ({@link ClientSetup}). The runtime creates it with the run's participant identity
- * and what the run's command line names (the account, or none for a guest; the seeds; the shared peers file) and gives it to the mod.
+ * and what the run's command line names (the account, or none for a guest account; the configured nodes; the shared peers file) and gives it to the mod.
  * Creating it reads and opens nothing; each {@link #open} reads the account's key and opens one UDP socket. A session whose every node is on
  * the loopback address binds its socket to the loopback address. {@link #close()} closes the sessions the mod left open.
  * <p>
@@ -47,7 +47,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * settings ({@link PortMappingConfiguration#createDefault()}). Each session checks the operating system's firewall for the process's
      * executable ({@link InboundFirewall#createDefault}).
      *
-     * @param setup       the run's account, seeds and shared peers file
+     * @param setup       the run's account, configured nodes and shared peers file
      * @param identity    the run's participant identity
      * @param portMapping whether the sessions' sockets are mapped on the router
      * @param work        the work scope of the sessions' port mappings and firewall checks
@@ -68,7 +68,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * socket on any local address and port: the launcher's, whose node is this machine's peer. Each session checks the operating system's
      * firewall for the process's executable ({@link InboundFirewall#createDefault}).
      *
-     * @param setup    the account, seeds and shared peers file
+     * @param setup    the account, configured nodes and shared peers file
      * @param identity the participant identity the sessions show
      * @param work     the work scope of the sessions' port mappings and firewall checks
      * @return the created {@link ClientBeaconLink} instance
@@ -97,7 +97,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
     /**
      * Creates a {@link ClientBeaconLink} instance whose embedded peers are leaves with the default limits and timings.
      *
-     * @param setup         the run's account, seeds and shared peers file
+     * @param setup         the run's account, configured nodes and shared peers file
      * @param identity      the run's participant identity
      * @param configuration the timings of the sessions
      * @param bindAddress   the local address of each session's socket
@@ -113,7 +113,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
     /**
      * Creates a {@link ClientBeaconLink} instance.
      *
-     * @param setup             the run's account, seeds and shared peers file
+     * @param setup             the run's account, configured nodes and shared peers file
      * @param identity          the run's participant identity
      * @param configuration     the timings of the sessions
      * @param peerConfiguration the limits and timings of the embedded peer, or {@code null} for sessions without an embedded peer
@@ -149,11 +149,11 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
     }
 
     /**
-     * Opens a session: reads the account's player key and stamp (a guest's are made at the first session), opens one UDP socket, runs the
+     * Opens a session: reads the account's player key and stamp (a guest account's are made at the first session), opens one UDP socket, runs the
      * runtime's embedded peer on it (none without a peer configuration), maps its port on the router when the configuration names a port
-     * mapping and the socket is not on the loopback address, and starts registering at the run's seeds and the best learned peers of the
+     * mapping and the socket is not on the loopback address, and starts registering at the run's configured nodes and the best learned peers of the
      * shared peers file with a connection number of its own; it records what it learns into that file (a damaged peers file is read as empty
-     * with a warning). The session shows the account's name, or {@value BeaconLink#GUEST_NAME} for a guest. The session belongs to the
+     * with a warning). The session shows the account's name, or {@value BeaconLink#GUEST_NAME} for a guest account. The session belongs to the
      * caller, who polls and closes it; the sessions still open are closed with this object.
      *
      * @return the opened session
@@ -204,17 +204,17 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
     }
 
     /**
-     * Chooses the local address of a session's socket: the loopback address when every seed and every learned peer is on it, otherwise the
+     * Chooses the local address of a session's socket: the loopback address when every configured node and every learned peer is on it, otherwise the
      * configured address.
      *
-     * @param knownNodes the seeds and learned peers of the session
+     * @param knownNodes the configured nodes and learned peers of the session
      * @return the local address of the socket
      */
     private @NotNull InetSocketAddress findBindAddress(@NotNull KnownNodes knownNodes) {
-        List<ConfiguredNode> seeds = knownNodes.getSeeds();
-        boolean loopback = !seeds.isEmpty();
+        List<ConfiguredNode> configuredNodes = knownNodes.getConfiguredNodes();
+        boolean loopback = !configuredNodes.isEmpty();
 
-        for (ConfiguredNode node : seeds) {
+        for (ConfiguredNode node : configuredNodes) {
             InetSocketAddress address = node.resolve();
 
             loopback &= address != null && address.getAddress().isLoopbackAddress();

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FileMapReceiver;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
+import org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange;
 import org.fogofwarlabs.sc4j.net.transfer.ByteArrayTransferSource;
 import org.fogofwarlabs.sc4j.net.transfer.TransferSource;
 import org.jetbrains.annotations.NotNull;
@@ -141,7 +142,7 @@ public final class DemoMaps implements LobbyMaps, MapSource {
 
     /**
      * Opens the file contents of a map for the members that miss it
-     * ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The lobby reads them while it offers the map and closes the source when
+     * ({@link MapExchange}). The lobby reads them while it offers the map and closes the source when
      * the offer ends. The contents must have the reference's size and digest; a member's download of other contents fails.
      * <p>
      * A built-in map is sent from memory, any other from its file in the map folders.
@@ -158,7 +159,7 @@ public final class DemoMaps implements LobbyMaps, MapSource {
     }
 
     /**
-     * Creates the receiver a guest receives a missing map into ({@link org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange}). The receiver
+     * Creates the receiver a guest receives a missing map into ({@link MapExchange}). The receiver
      * sets how large a map it takes, holds the bytes received so far, and keeps the map once its download is complete and matches the
      * reference's size and digest.
      * <p>

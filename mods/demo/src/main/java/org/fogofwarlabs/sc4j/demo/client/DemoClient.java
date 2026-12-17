@@ -273,7 +273,7 @@ public final class DemoClient implements AutoCloseable {
     }
 
     /**
-     * @return the player's locale, the language of the texts the demo shows where it has them
+     * @return the user's locale, the language of the texts the demo shows where it has them
      */
     public @NotNull Locale getLocale() {
         return this.client.getRun().getContext().getLocale();

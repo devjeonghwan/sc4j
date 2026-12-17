@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientFactory;
 import org.fogofwarlabs.sc4j.engine.app.ClientShell;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardClientFactory;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileContext;
@@ -418,7 +419,7 @@ public final class ModHost implements AutoCloseable {
 
     /**
      * Finds the factory of the run's client, for a client the caller runs itself, such as an offscreen client of a test
-     * ({@link org.fogofwarlabs.sc4j.engine.app.SceneClient#start}): the client the mod registered, else, for a mod that registered its games,
+     * ({@link SceneClient#start}): the client the mod registered, else, for a mod that registered its games,
      * the engine's default client ({@link StandardClientFactory}).
      *
      * @return the factory, or {@code null} if the mod registered neither a client nor its games

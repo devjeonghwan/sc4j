@@ -81,7 +81,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     private @NotNull AdvertisedRoomBody description;
 
     private long sequence;
-    private @NotNull List<@NotNull NodeEndpoint> homePeers;
+    private @NotNull List<@NotNull NodeEndpoint> homeNodes;
     private @NotNull RoomAdvertisement advertisement;
     private @Nullable RoomAdvertisement withdrawal;
     private long refreshMillis;
@@ -113,7 +113,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
         this.description = client.getRooms().createDescription(settings, this.getJoinKey());
 
         this.sequence      = nextSequence(0L, nowMillis);
-        this.homePeers     = client.getNodeSessions().getHomeEndpoints();
+        this.homeNodes     = client.getNodeSessions().getHomeEndpoints();
         this.advertisement = this.signPublication(nowMillis);
         this.withdrawal    = null;
         this.refreshMillis = nowMillis + client.getConfiguration().getRoomRefreshMillis();
@@ -138,15 +138,15 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     /**
      * Checks the password proof of a join offer.
      *
-     * @param joiner the guest's key
-     * @param offer  the guest's offer
+     * @param guest the guest's key
+     * @param offer the guest's offer
      * @return {@code true} if the room is public or the offer proves its password, {@code false} otherwise
      */
-    boolean acceptsPassword(@NotNull IdentityKey joiner, @NotNull ChannelOffer offer) {
+    boolean acceptsPassword(@NotNull IdentityKey guest, @NotNull ChannelOffer offer) {
         EphemeralKeyPair keyPair = this.joinKeyPair;
 
         return keyPair == null || JoinProofUtils.verify(keyPair, offer.getEphemeralKey(),
-                                                        this.client.getKey(), this.number, joiner, this.password,
+                                                        this.client.getKey(), this.number, guest, this.password,
                                                         offer.getProof());
     }
 
@@ -306,7 +306,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
         this.withdrawal = RoomAdvertisement.signWithdrawal(this.client.getKeyPair(), this.client.getConnection(), this.client.getTopic(),
                                                            this.number, this.sequence,
                                                            nowMillis + this.client.getConfiguration().getRoomLifetimeMillis(), this.description,
-                                                           this.homePeers);
+                                                           this.homeNodes);
 
         this.client.getRequests().cancel(this);
 
@@ -324,7 +324,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
     void maintain(long nowMillis) {
         RoomAdvertisement sent = this.withdrawal;
 
-        if (sent == null && (nowMillis >= this.refreshMillis || !this.homePeers.equals(this.client.getNodeSessions().getHomeEndpoints()))) {
+        if (sent == null && (nowMillis >= this.refreshMillis || !this.homeNodes.equals(this.client.getNodeSessions().getHomeEndpoints()))) {
             this.renew(nowMillis);
         }
 
@@ -434,7 +434,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
 
     private void renew(long nowMillis) {
         this.sequence      = nextSequence(this.sequence, nowMillis);
-        this.homePeers     = this.client.getNodeSessions().getHomeEndpoints();
+        this.homeNodes     = this.client.getNodeSessions().getHomeEndpoints();
         this.advertisement = this.signPublication(nowMillis);
         this.refreshMillis = nowMillis + this.client.getConfiguration().getRoomRefreshMillis();
 
@@ -447,7 +447,7 @@ final class ClientHostedRoom implements HostedRoom, RequestOwner {
         return RoomAdvertisement.signPublication(this.client.getKeyPair(), this.client.getConnection(), this.client.getTopic(),
                                                  this.number, this.sequence,
                                                  nowMillis + this.client.getConfiguration().getRoomLifetimeMillis(), this.description,
-                                                 this.homePeers, this.client.getCoordinates().getSettledCoordinate());
+                                                 this.homeNodes, this.client.getCoordinates().getSettledCoordinate());
     }
 
     /**

@@ -8,11 +8,14 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
+import org.fogofwarlabs.sc4j.engine.order.GroupArrival;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
 import org.fogofwarlabs.sc4j.engine.order.OrderRegistry;
+import org.fogofwarlabs.sc4j.engine.production.BuildBehavior;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem;
+import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -207,7 +210,7 @@ public final class StandardRulesetSettings {
         }
 
         /**
-         * Sets the gap within which a worker builds ({@link org.fogofwarlabs.sc4j.engine.production.BuildBehavior}).
+         * Sets the gap within which a worker builds ({@link BuildBehavior}).
          *
          * @param buildReach the gap in world units, at least {@code 0}
          * @return this instance for chaining
@@ -233,7 +236,7 @@ public final class StandardRulesetSettings {
 
         /**
          * Sets where the moves and attack-moves end: within a distance of their target point, and for a unit that touches its standing group,
-         * within a larger distance ({@link org.fogofwarlabs.sc4j.engine.order.GroupArrival}).
+         * within a larger distance ({@link GroupArrival}).
          *
          * @param arrivalDistance      the distance in world units, at least {@code 0}
          * @param groupArrivalDistance the distance of a unit arriving with its group in world units, {@code 0} for no group arrival
@@ -302,7 +305,7 @@ public final class StandardRulesetSettings {
 
         /**
          * Appends triggers that every game runs before the triggers of its map, such as a victory rule
-         * ({@link org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils#createAnnihilation()}).
+         * ({@link StandardTriggerUtils#createAnnihilation()}).
          *
          * @param triggers the triggers, in run order
          * @return this instance for chaining

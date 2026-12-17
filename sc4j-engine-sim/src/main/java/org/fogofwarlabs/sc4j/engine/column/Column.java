@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -38,7 +39,7 @@ public abstract class Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the value count of a content table column
+     * @return the number of values, the highest entity index of the pool plus one, or the value count of a content table column
      */
     public abstract int getLength();
 
@@ -93,7 +94,7 @@ public abstract class Column {
     /**
      * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
      * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
-     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
      * <p>
      * Each class answers for the values it writes: a subclass whose {@link #writeSnapshot} reads further state combines the answer of its
      * superclass with its own, and answers {@code false} for state that other parts read or change.

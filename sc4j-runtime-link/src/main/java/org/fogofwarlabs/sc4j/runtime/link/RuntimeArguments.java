@@ -38,7 +38,7 @@ public final class RuntimeArguments {
                                                   --settings <json>          the settings value file (default: <install>/userdata/mods/<modId>/settings.json)
                                                   --storage <dir>            the mod's storage folder (default: <install>/userdata/mods/<modId>)
                                                   --log <dir>                the log folder (default: <install>/userdata/logs/<modId>)
-                                                  --account <dir>            the Beacon.Link account folder (default: a guest for this run only)
+                                                  --account <dir>            the Beacon.Link account folder (default: a guest account for this run only)
                                                   --seeds <file>             a Beacon.Link node list to contact first
                                                   --seed <host:port>         a Beacon.Link node to contact first (repeatable)
                                                   --peers <file>             the Beacon.Link peers file shared with the computer's other programs (default: none kept)
@@ -46,7 +46,7 @@ public final class RuntimeArguments {
                                                   --launcher-link <file>     the socket of the launcher that started the run (token in SC4J_LAUNCHER_LINK_TOKEN)
                                                   --translation-preset <id>  the installed translation preset used without the launcher
                                                   --translation-device <d>   the device of that preset's model: automatic (default) or cpu
-                                                  --language <tag>           the player's language, such as en or ko (default: the system's)
+                                                  --language <tag>           the user's language, such as en or ko (default: the system's)
                                                   --task <name>              run a headless task of the mod, such as simulate, play-replay or network-test
                                                   --replay <file>            play a replay (passed to the client or the task)
                                                   --join <target>            join a game at host:port or beaconlink:<room id> (passed to the client or the task)
@@ -224,7 +224,7 @@ public final class RuntimeArguments {
         /**
          * Sets the Beacon.Link account folder ({@code --account}).
          *
-         * @param account the folder, or {@code null} for a guest
+         * @param account the folder, or {@code null} for a guest account
          * @return this instance for chaining
          */
         public @NotNull Builder setAccount(@Nullable Path account) {
@@ -318,7 +318,7 @@ public final class RuntimeArguments {
         }
 
         /**
-         * Sets the player's language ({@code --language}).
+         * Sets the user's language ({@code --language}).
          *
          * @param language the language, or {@code null} for the operating system's
          * @return this instance for chaining
@@ -623,7 +623,7 @@ public final class RuntimeArguments {
     }
 
     /**
-     * @return the account folder of the run ({@code --account}), or {@code null} for a guest
+     * @return the account folder of the run ({@code --account}), or {@code null} for a guest account
      */
     public @Nullable Path getAccount() {
         return this.account;
@@ -686,7 +686,7 @@ public final class RuntimeArguments {
     }
 
     /**
-     * @return the player's language ({@code --language}), or {@code null} for the operating system's
+     * @return the user's language ({@code --language}), or {@code null} for the operating system's
      */
     public @Nullable Locale getLanguage() {
         return this.language;

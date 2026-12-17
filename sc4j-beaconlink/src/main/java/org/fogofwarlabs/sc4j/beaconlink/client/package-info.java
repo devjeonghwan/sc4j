@@ -1,5 +1,5 @@
 /**
- * Defines the Beacon.Link client: the run setup from the command line (account, seeds and shared peers file,
+ * Defines the Beacon.Link client: the run setup from the command line (account, configured nodes and shared peers file,
  * {@link org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup}), sessions with several nodes (registration with the address token, refresh,
  * observed address, resend and timeout), room publication, refresh and withdrawal, room searches by mod fingerprint
  * ({@link org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient}), and the community part: presence, chat channels, whispers and friends

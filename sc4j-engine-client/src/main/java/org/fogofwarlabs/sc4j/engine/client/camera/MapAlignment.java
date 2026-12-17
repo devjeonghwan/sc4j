@@ -5,7 +5,7 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
  */
 public enum MapAlignment {
     /**
-     * The shown area is centred over the map's bounds.
+     * The shown area is centered over the map's bounds.
      */
     CENTER,
     /**

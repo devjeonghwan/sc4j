@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -15,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Cancels the research of a player's producing unit. A mod registers it in its {@link org.fogofwarlabs.sc4j.engine.command.CommandRegistry}
+ * Cancels the research of a player's producing unit. A mod registers it in its {@link CommandRegistry}
  * under the id of its command stream.
  * {@snippet :
  * CancelResearchCommandType cancelResearch = new CancelResearchCommandType(8);

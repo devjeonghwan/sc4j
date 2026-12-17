@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.*;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -61,7 +62,7 @@ import java.util.List;
  */
 public final class StandardProjectileSystem implements ProjectileSystem, TickPhase {
     /**
-     * The ticks a projectile flies at most in {@link org.fogofwarlabs.sc4j.engine.rules.StandardRuleset}.
+     * The ticks a projectile flies at most in {@link StandardRuleset}.
      */
     public static final int DEFAULT_MAXIMUM_FLIGHT_TIME = 120;
 

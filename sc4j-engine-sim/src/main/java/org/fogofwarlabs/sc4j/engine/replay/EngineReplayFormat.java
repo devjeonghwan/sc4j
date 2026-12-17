@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -119,7 +120,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
          * Called once per recorded tick, before the tick's commands.
          *
          * @param tick     the tick
-         * @param tickHash supplies the shared state hash before the tick's commands ({@link org.fogofwarlabs.sc4j.engine.simulation.Simulation#computeSharedTickHash()})
+         * @param tickHash supplies the shared state hash before the tick's commands ({@link Simulation#computeSharedTickHash()})
          */
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {

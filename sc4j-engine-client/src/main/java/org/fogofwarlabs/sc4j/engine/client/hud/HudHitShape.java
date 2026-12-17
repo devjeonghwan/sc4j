@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides which points a {@link HudArea} takes in hit tests ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#findSolidAt},
- * {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#findWidgetAt}). A mod supplies one for art that is not a solid rectangle, such as art
+ * Decides which points a {@link HudArea} takes in hit tests ({@link UiLayer#findSolidAt},
+ * {@link UiLayer#findWidgetAt}). A mod supplies one for art that is not a solid rectangle, such as art
  * with transparent parts or art that reaches past the area's bounds. The default is {@link #RECTANGLE}.
  */
 @FunctionalInterface

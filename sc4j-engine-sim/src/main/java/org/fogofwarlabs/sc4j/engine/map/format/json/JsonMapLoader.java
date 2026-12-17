@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
+import org.fogofwarlabs.sc4j.engine.pack.PackContentReader;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
@@ -56,7 +57,7 @@ import java.util.Set;
  *     <li>{@code victory}: {@code "annihilation"}, {@code "elimination"} or {@code "none"} (default); the triggers of
  *     {@link StandardTriggerUtils} placed before the map's own.</li>
  *     <li>{@code content}: optional content settings, an object from kind names to objects from type ids to objects from property names to values,
- *     as in a pack's content file ({@link org.fogofwarlabs.sc4j.engine.pack.PackContentReader}); each value replaces the property's initial
+ *     as in a pack's content file ({@link PackContentReader}); each value replaces the property's initial
  *     value.</li>
  *     <li>{@code playerContent}: optional per-player settings, objects with {@code slot} and, like {@code content}, kind names to type ids to
  *     per-player property names to values, such as {@code "units": {"demo:pikeward": {"available": false}}}.</li>

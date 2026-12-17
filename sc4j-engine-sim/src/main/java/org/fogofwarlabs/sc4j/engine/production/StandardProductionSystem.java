@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -64,7 +65,7 @@ import java.util.List;
  */
 public final class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener, TickPhase {
     /**
-     * The number of entries of a producer's queue in the {@link org.fogofwarlabs.sc4j.engine.rules.StandardRuleset}.
+     * The number of entries of a producer's queue in the {@link StandardRuleset}.
      */
     public static final int DEFAULT_QUEUE_CAPACITY = 5;
     /**

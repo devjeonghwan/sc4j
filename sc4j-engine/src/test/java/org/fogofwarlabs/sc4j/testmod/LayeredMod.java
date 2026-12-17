@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -30,7 +31,7 @@ public final class LayeredMod implements Mod {
     /**
      * Opens and validates what the mod needs, such as external data and its version, and registers what the mod adds to the engine. The
      * registration is closed when this method returns; the context stays valid for the whole run
-     * ({@link org.fogofwarlabs.sc4j.engine.mod.ModRun#getContext()}).
+     * ({@link ModRun#getContext()}).
      *
      * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run
      * @param registration receives the mod's registrations

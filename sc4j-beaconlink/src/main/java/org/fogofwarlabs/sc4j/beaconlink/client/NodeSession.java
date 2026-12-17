@@ -27,8 +27,8 @@ import java.util.List;
  * that holds the most connections of the account refuses the session, which tries again after the retry time. A node that holds a sign-out
  * of the account that ends this connection refuses it for good: the session is signed out ({@link BeaconLinkClient#signOut}).
  * <p>
- * A seed of the run hands the client the nodes it reports; a learned node does not. Every node is asked once after its first registration;
- * a seed is asked again while the client knows few learned peers ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms
+ * A configured node of the run hands the client the nodes it reports; a learned node does not. Every node is asked once after its first registration;
+ * a configured node is asked again while the client knows few learned peers ({@link NodeSessions#needsMore}), {@value #NODE_LIST_INTERVAL_MILLIS} ms
  * after its last answer, the interval doubling every time, at most {@value #MAXIMUM_NODE_LISTS} times in a session.
  */
 final class NodeSession implements LinkNode, RequestOwner {
@@ -72,7 +72,7 @@ final class NodeSession implements LinkNode, RequestOwner {
      * @param client     the client
      * @param configured the node as listed, or as learned with its key
      * @param address    the node's resolved address, or {@code null} if its host cannot be resolved
-     * @param learned    whether the node is a learned peer or a room host's home node instead of a seed of the run
+     * @param learned    whether the node is a learned peer or a room host's home node instead of a configured node of the run
      * @param nowMillis  the protocol clock time
      */
     NodeSession(@NotNull BeaconLinkClient client, @NotNull ConfiguredNode configured, @Nullable InetSocketAddress address, boolean learned,
@@ -162,7 +162,7 @@ final class NodeSession implements LinkNode, RequestOwner {
     }
 
     /**
-     * @return {@code true} if the node is a learned peer or a room host's home node, {@code false} if it is a seed of the run
+     * @return {@code true} if the node is a learned peer or a room host's home node, {@code false} if it is a configured node of the run
      */
     boolean isLearned() {
         return this.learned;

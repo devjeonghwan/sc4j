@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
@@ -14,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Researches techs and upgrade levels at producing units, one research at a time per producer. Commands and computer players start and cancel
- * research through the player actions ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which pass the request of the action
+ * research through the player actions ({@link PlayerActions}), which pass the request of the action
  * ({@link #startResearch(ActionRequest, Unit, TechType)}, {@link #startUpgrade(ActionRequest, Unit, UpgradeType)},
  * {@link #cancelResearch(ActionRequest, Unit)}). The system's tick phase advances the research and, when it completes, marks the tech
  * researched or raises the upgrade level for the producer's owner.
@@ -121,7 +122,7 @@ public interface ResearchSystem extends GameSystem {
     @NotNull ActionVerdict startResearch(@NotNull Unit producer, @NotNull TechType tech);
 
     /**
-     * Starts researching a tech at a producer for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#research}),
+     * Starts researching a tech at a producer for the request of an action ({@link PlayerActions#research}),
      * which has checked that the request's player owns the producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and
      * changes nothing. A game whose research rules depend on the command that carries the request overrides this method.
      * <p>
@@ -147,7 +148,7 @@ public interface ResearchSystem extends GameSystem {
 
     /**
      * Starts the next level of an upgrade at a producer for the request of an action
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#upgrade}), which has checked that the request's player owns the producer. A preview
+     * ({@link PlayerActions#upgrade}), which has checked that the request's player owns the producer. A preview
      * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command that
      * carries the request overrides this method.
      * <p>
@@ -172,7 +173,7 @@ public interface ResearchSystem extends GameSystem {
 
     /**
      * Cancels the research of a producer, a tech or an upgrade, for the request of an action
-     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelResearch}), which has checked that the request's player owns the producer. A
+     * ({@link PlayerActions#cancelResearch}), which has checked that the request's player owns the producer. A
      * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on the command
      * that carries the request overrides this method.
      * <p>

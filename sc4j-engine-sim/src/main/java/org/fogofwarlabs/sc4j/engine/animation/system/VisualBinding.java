@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #isAnimationKeptOnVisualChange()}). The system reads the last two once, when it is built.
  * <p>
  * The system asks the binding once per tick for each allocated entity of the kind in pool order, then for each retired entity
- * ({@link org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool#getFirstRetired()}) in retire order. The binding only reads simulation state and
+ * ({@link EntityPool#getFirstRetired()}) in retire order. The binding only reads simulation state and
  * draws no random value.
  *
  * @param <E> the entity type of the kind

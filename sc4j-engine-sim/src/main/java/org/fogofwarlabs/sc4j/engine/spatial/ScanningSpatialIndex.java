@@ -8,7 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Finds units by scanning the unit pool: the {@link SpatialIndex} the game definition registers when the mod registers none. Bounds come from
+ * Finds units by scanning the unit pool: the engine default {@link SpatialIndex}, which the game definition registers when the mod registers
+ * none; the standard ruleset uses {@link StandardSpatialIndex} instead. Bounds come from
  * the game's unit bounds ({@link Game#getUnitBounds()}); a nearest-unit search measures the Euclidean distance from the point to the nearest
  * point of a unit's bounds. The index order is the pool slot order of the units. The index keeps no state; insert, remove and relocate do
  * nothing.

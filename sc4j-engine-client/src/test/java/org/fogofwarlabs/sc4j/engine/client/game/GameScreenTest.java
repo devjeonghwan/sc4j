@@ -918,7 +918,7 @@ final class GameScreenTest {
             click(screen, PointerButton.LEFT, StandardHudLayout.PANEL_HEIGHT / 2f, HEIGHT - StandardHudLayout.PANEL_HEIGHT / 2f);
 
             Assertions.assertEquals(view.getMapWidth() / 2f, screen.getCamera().getX() + screen.getCamera().getViewWidth() / 2, 1,
-                                    "a left press on the minimap centres the camera there");
+                                    "a left press on the minimap centers the camera there");
             Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits(), "presses on the HUD do not select");
 
             float cameraX = screen.getCamera().getX();
@@ -1326,7 +1326,7 @@ final class GameScreenTest {
                                     "the attached footprint is drawn beside the site");
             Assertions.assertTrue(cells.contains(keepType.getId().getName() + " " + siteX + " " + siteY + " true"), cells.toString());
             Assertions.assertTrue(cells.contains(granaryType.getId().getName() + " " + attachedX + " " + attachedY + " true"),
-                                  "the cells of the attached footprint are checked at its centre with the builder: " + cells);
+                                  "the cells of the attached footprint are checked at its center with the builder: " + cells);
         }
     }
 
@@ -1347,11 +1347,11 @@ final class GameScreenTest {
 
             Assertions.assertTrue(minimap.isDragging());
 
-            float centreX = camera.getX();
+            float centerX = camera.getX();
 
             screen.handleInput(InputEvent.createPointerMoved(minimap.getX(), minimap.getY()));
 
-            Assertions.assertNotEquals(centreX, camera.getX(), "the drag follows the pointer");
+            Assertions.assertNotEquals(centerX, camera.getX(), "the drag follows the pointer");
 
             float cameraX = camera.getX();
             float cameraY = camera.getY();

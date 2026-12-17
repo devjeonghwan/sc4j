@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
@@ -38,7 +39,7 @@ import java.util.function.BooleanSupplier;
  * listeners ({@link #addListener}) hear the restart and every tick a seek runs.
  * <p>
  * The pause has two modes ({@link PauseMode}): a viewer pause that runs no tick, or a pause that keeps running ticks held paused
- * ({@link org.fogofwarlabs.sc4j.engine.game.tick.GameClock#holdTick()}). Paused ticks count as ticks.
+ * ({@link GameClock#holdTick()}). Paused ticks count as ticks.
  * <p>
  * A seek runs at once ({@link #seek}) or over several updates ({@link #requestSeek}), each update spending at most the seek budget
  * ({@link #setSeekBudget}) and running at least one tick. The playback runs no tick of its own while a requested seek runs. A seek or restart

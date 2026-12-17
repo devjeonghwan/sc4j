@@ -43,7 +43,7 @@ Copies in the build:
 
 The launcher shows a mod's icon in the mod list and on the mod's banner card.
 
-The banner card is 128 pixels high. The launcher scales the banner to cover it, centred, and crops the sides or the top and bottom.
+The banner card is 128 pixels high. The launcher scales the banner to cover it, centered, and crops the sides or the top and bottom.
 
 The launcher draws the icon, the mod name and the version line over the lower left of the banner, on a dark gradient. Keep that part dark.
 

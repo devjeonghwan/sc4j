@@ -205,7 +205,7 @@ final class WaitingDialogTest {
             Assertions.assertEquals(DROP_REQUEST_SECONDS, dialog.getCountdownSeconds(remote), "the row counts down to the drop request");
             Assertions.assertFalse(dialog.getDropButton().isEnabled(), "nobody may be dropped yet");
             Assertions.assertEquals(WIDTH / HALF_DIVISOR, dialog.getX() + dialog.getWidth() / HALF_DIVISOR,
-                                    "the dialog stands at the world's centre");
+                                    "the dialog stands at the world's center");
             Assertions.assertEquals((StandardHudLayout.RESOURCE_BAR_HEIGHT + HEIGHT - StandardHudLayout.PANEL_HEIGHT) / HALF_DIVISOR,
                                     dialog.getY() + dialog.getHeight() / HALF_DIVISOR);
             Assertions.assertTrue(dialog.getWidth() >=
@@ -277,11 +277,11 @@ final class WaitingDialogTest {
 
             Assertions.assertTrue(minimap.isDragging());
 
-            float centreX = camera.getX();
+            float centerX = camera.getX();
 
             screen.handleInput(InputEvent.createPointerMoved(minimap.getX(), minimap.getY()));
 
-            Assertions.assertNotEquals(centreX, camera.getX(), "the drag follows the pointer");
+            Assertions.assertNotEquals(centerX, camera.getX(), "the drag follows the pointer");
 
             float cameraX = camera.getX();
             float cameraY = camera.getY();

@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.List;
 
 /**
- * Tests that panel headers keep one height whatever their controls and their state, with the controls centred in them.
+ * Tests that panel headers keep one height whatever their controls and their state, with the controls centered in them.
  */
 final class PanelHeaderTest {
     private static final double SCENE_WIDTH = 600;
@@ -48,13 +48,13 @@ final class PanelHeaderTest {
         return root.lookupAll(HEADER_SELECTOR).stream().map(header -> header.getLayoutBounds().getHeight()).toList();
     }
 
-    private static void assertCentred(@NotNull Node header, @NotNull Node control) {
+    private static void assertCentered(@NotNull Node header, @NotNull Node control) {
         Bounds bounds = header.sceneToLocal(control.localToScene(control.getLayoutBounds()));
         Region region = (Region) header;
         double contentTop = region.snappedTopInset();
         double contentBottom = region.getHeight() - region.snappedBottomInset();
 
-        Assertions.assertEquals((contentTop + contentBottom) / 2, bounds.getCenterY(), TOLERANCE, "the control is centred in the header");
+        Assertions.assertEquals((contentTop + contentBottom) / 2, bounds.getCenterY(), TOLERANCE, "the control is centered in the header");
     }
 
     @ParameterizedTest
@@ -63,8 +63,8 @@ final class PanelHeaderTest {
         UiLanguage language = LauncherFxScenario.requireLanguage(languageCode);
 
         LauncherFxScenario.run(() -> {
-            Label count = LabelUtils.createLabel("3 peers", "text-caption");
-            Button button = ButtonUtils.createSmallButton("Peers", ButtonRole.SECONDARY);
+            Label count = LabelUtils.createLabel("3 nodes", "text-caption");
+            Button button = ButtonUtils.createSmallButton("Nodes", ButtonRole.SECONDARY);
             VBox titleOnly = PanelUtils.createPanel("TITLE", createBody());
             VBox withLabel = PanelUtils.createPanel("LABEL", createBody(), count);
             VBox withButton = PanelUtils.createPanel("BUTTON", createBody(), button);
@@ -77,12 +77,12 @@ final class PanelHeaderTest {
 
             Assertions.assertTrue(height > 0);
             Assertions.assertEquals(List.of(height, height, height), heights, "title only, label and button headers have one height");
-            assertCentred(withLabel.lookup(HEADER_SELECTOR), count);
-            assertCentred(withButton.lookup(HEADER_SELECTOR), button);
+            assertCentered(withLabel.lookup(HEADER_SELECTOR), count);
+            assertCentered(withButton.lookup(HEADER_SELECTOR), button);
 
             // The button's states and texts do not change the header's height.
             for (int toggle = 0; toggle < 4; toggle++) {
-                button.setText(toggle % 2 == 0 ? "Hide peers" : "Peers");
+                button.setText(toggle % 2 == 0 ? "Hide nodes" : "Nodes");
                 button.arm();
                 button.requestFocus();
 

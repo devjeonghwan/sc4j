@@ -202,16 +202,16 @@ final class LauncherShellTest {
     }
 
     /**
-     * Checks that a navigation entry's text is centred in the entry and that the entry is as wide as its text and padding.
+     * Checks that a navigation entry's text is centered in the entry and that the entry is as wide as its text and padding.
      */
-    private static void assertTextCentred(@NotNull ToggleButton button) {
+    private static void assertTextCentered(@NotNull ToggleButton button) {
         Bounds text = button.lookup(TEXT_SELECTOR).getBoundsInParent();
         Insets insets = button.getInsets();
 
         Assertions.assertEquals(insets.getLeft() + (button.getWidth() - insets.getLeft() - insets.getRight()) / 2, text.getCenterX(), TOLERANCE,
-                                button.getText() + " is centred horizontally");
+                                button.getText() + " is centered horizontally");
         Assertions.assertEquals(insets.getTop() + (button.getHeight() - insets.getTop() - insets.getBottom()) / 2, text.getCenterY(), TOLERANCE,
-                                button.getText() + " is centred vertically");
+                                button.getText() + " is centered vertically");
         Assertions.assertEquals(text.getWidth() + insets.getLeft() + insets.getRight(), button.getWidth(), TOLERANCE,
                                 button.getText() + " has no room for the dot");
     }
@@ -277,7 +277,7 @@ final class LauncherShellTest {
             assertAtRightEnd(bar, account);
 
             for (Node button : bar.lookupAll(NAVIGATION_SELECTOR)) {
-                assertTextCentred((ToggleButton) button);
+                assertTextCentered((ToggleButton) button);
             }
 
             // The dot of the Chat entry: shown on that entry only, and the entries keep their place.
@@ -291,7 +291,7 @@ final class LauncherShellTest {
                 boolean chat = ((ToggleButton) button).getText().equals(texts.get("nav.chat"));
 
                 Assertions.assertEquals(chat, button.lookup(DOT_BADGE_SELECTOR).isVisible(), ((ToggleButton) button).getText());
-                assertTextCentred((ToggleButton) button);
+                assertTextCentered((ToggleButton) button);
 
                 if (chat) {
                     assertDotAtTextCorner((ToggleButton) button);
@@ -451,7 +451,7 @@ final class LauncherShellTest {
     }
 
     @Test
-    void empty_mod_list_centres_its_wrapped_text(@TempDir @NotNull Path directory) throws Exception {
+    void empty_mod_list_centers_its_wrapped_text(@TempDir @NotNull Path directory) throws Exception {
         InstallLayout install = InstallLayout.of(directory.resolve(LONG_FOLDER_NAME).resolve(LONG_FOLDER_NAME));
 
         Files.createDirectories(install.getModsDirectory());
@@ -472,7 +472,7 @@ final class LauncherShellTest {
             shell.getRoot().applyCss();
             shell.getRoot().layout();
 
-            LauncherFxScenario.assertPlaceholderCentred((ListView<?>) shell.getRoot().lookup(".list-view"));
+            LauncherFxScenario.assertPlaceholderCentered((ListView<?>) shell.getRoot().lookup(".list-view"));
             Assertions.assertTrue(LauncherFxScenario.assertFooterInsets(shell.getRoot()) >= 1, "the list footer is checked");
 
             return null;

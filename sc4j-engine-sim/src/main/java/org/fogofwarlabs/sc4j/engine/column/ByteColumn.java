@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.column;
 
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +22,7 @@ public final class ByteColumn extends Column {
      *
      * @param key          the key the column is created for
      * @param defaultValue the default value
-     * @param length       the number of values, the pool capacity plus one, or the value count of a content table column
+     * @param length       the number of values, the highest entity index of the pool plus one, or the value count of a content table column
      */
     ByteColumn(@NotNull ColumnKey<ByteColumn> key, byte defaultValue, int length) {
         super(key);
@@ -34,7 +35,7 @@ public final class ByteColumn extends Column {
     }
 
     /**
-     * @return the number of values, the pool capacity plus one, or the value count of a content table column
+     * @return the number of values, the highest entity index of the pool plus one, or the value count of a content table column
      */
     @Override
     public int getLength() {
@@ -123,7 +124,7 @@ public final class ByteColumn extends Column {
     /**
      * Tests whether this column can be written concurrently with other parts of its game ({@link StateSnapshotWriter}): its
      * {@link #writeSnapshot} reads only the column's own values. A pool or a table whose columns all answer {@code true} can be written
-     * concurrently ({@link org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor#canCaptureConcurrently()}).
+     * concurrently ({@link SnapshotContributor#canCaptureConcurrently()}).
      *
      * @return {@code true}
      */

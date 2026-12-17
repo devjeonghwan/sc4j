@@ -149,7 +149,7 @@ public final class WaitingDialog extends UiLayer {
     }
 
     /**
-     * Lays the dialog out centred on a point, as large as its rows need, and enables the drop button while a person may drop an overdue
+     * Lays the dialog out centered on a point, as large as its rows need, and enables the drop button while a person may drop an overdue
      * participant; a dialog that does not wait gets no size.
      *
      * @param centerX the x of the point on the surface

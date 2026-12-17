@@ -66,7 +66,7 @@ import java.util.List;
  * and switched to another release from the Mods screen ({@link ModReleaseDialogs}); starting a mod that is not known to be its latest
  * release asks first ({@link ModReleaseState}).
  * <p>
- * Sizes are JavaFX logical units. The window opens at its saved bounds if they are on a screen, else centred on the primary screen; its size
+ * Sizes are JavaFX logical units. The window opens at its saved bounds if they are on a screen, else centered on the primary screen; its size
  * and smallest size are cut to the free area of that screen. Images are decoded for the largest display scale of the screens
  * ({@link ThemeUtils#getImageScale}); when the display changes, they are decoded again and the window is fitted to its screen
  * ({@link #fitDisplay}).
@@ -203,7 +203,7 @@ public final class LauncherWindow {
     }
 
     /**
-     * Places the window on a screen: at the saved bounds, or at the default size centred, cut to the screen's free area and moved inside it.
+     * Places the window on a screen: at the saved bounds, or at the default size centered, cut to the screen's free area and moved inside it.
      *
      * @param saved  the saved window state on this screen, or {@code null} for the default bounds
      * @param screen the free area (visual bounds) of the screen, in JavaFX screen coordinates

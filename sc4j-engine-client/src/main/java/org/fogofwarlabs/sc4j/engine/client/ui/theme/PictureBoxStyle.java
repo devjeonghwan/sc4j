@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Draws a box as a picture sliced by its borders ({@link PictureRenderer#drawSliced}): the corners keep their size and the edges and the centre
+ * Draws a box as a picture sliced by its borders ({@link PictureRenderer#drawSliced}): the corners keep their size and the edges and the center
  * stretch to the rectangle or repeat at the picture's size ({@link SliceFill#TILE}).
  * <p>
  * An optional fill picture lies under the sliced one, repeated at its own size over the rectangle from the canvas origin
@@ -23,7 +23,7 @@ public final class PictureBoxStyle implements BoxStyle {
     private final int color;
 
     /**
-     * Creates a {@link PictureBoxStyle} instance without fill and colour, with stretched edges and centre.
+     * Creates a {@link PictureBoxStyle} instance without fill and colour, with stretched edges and center.
      *
      * @param renderer the renderer that draws the picture on the canvas of the box
      * @param picture  the picture with its borders
@@ -33,7 +33,7 @@ public final class PictureBoxStyle implements BoxStyle {
     }
 
     /**
-     * Creates a {@link PictureBoxStyle} instance without fill, with stretched edges and centre.
+     * Creates a {@link PictureBoxStyle} instance without fill, with stretched edges and center.
      *
      * @param renderer the renderer that draws the picture on the canvas of the box
      * @param picture  the picture with its borders
@@ -49,7 +49,7 @@ public final class PictureBoxStyle implements BoxStyle {
      * @param renderer  the renderer that draws the pictures on the canvas of the box
      * @param fill      the picture repeated from the canvas origin under the sliced picture, or {@code null} for none
      * @param picture   the picture with its borders
-     * @param sliceFill how the edges and the centre of the sliced picture fill their parts
+     * @param sliceFill how the edges and the center of the sliced picture fill their parts
      * @param color     the packed {@code 0xRRGGBBAA} colour multiplied with the pictures, {@link PictureRenderer#OPAQUE_WHITE} for none
      */
     public PictureBoxStyle(@NotNull PictureRenderer renderer, @Nullable Picture fill, @NotNull Picture picture, @NotNull SliceFill sliceFill,
@@ -77,7 +77,7 @@ public final class PictureBoxStyle implements BoxStyle {
     }
 
     /**
-     * @return how the edges and the centre of the sliced picture fill their parts
+     * @return how the edges and the center of the sliced picture fill their parts
      */
     public @NotNull SliceFill getSliceFill() {
         return this.sliceFill;

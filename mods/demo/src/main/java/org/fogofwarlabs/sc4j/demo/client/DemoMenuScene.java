@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
@@ -16,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Shows one dialog of the demo's pack as a screen: the dialog is built from the pack each time the scene opens, drawn centred over a screen picture
+ * Shows one dialog of the demo's pack as a screen: the dialog is built from the pack each time the scene opens, drawn centered over a screen picture
  * of the demo's skin (by default the menu background), and takes the input; the pointer shows the arrow cursor and the menu music plays. A subclass
  * fills the dialog's controls and binds their handlers in the dialog's controller when it opens, and may draw over the screen, for example the
  * factions' emblems. The scene needs the dialog's size with a margin ({@link #getMinimumWidth}, {@link #getMinimumHeight}), so the client draws a
@@ -146,7 +145,7 @@ public abstract class DemoMenuScene implements ClientScene {
     }
 
     /**
-     * Draws the scene: the screen picture, the dialog, centred, and what the subclass draws over them.
+     * Draws the scene: the screen picture, the dialog, centered, and what the subclass draws over them.
      *
      * @param surface the surface
      * @throws IOException if a picture cannot be read
@@ -188,7 +187,7 @@ public abstract class DemoMenuScene implements ClientScene {
     }
 
     /**
-     * Draws two emblems beside the dialog, each centred in the free space between the dialog and the screen edge, at most
+     * Draws two emblems beside the dialog, each centered in the free space between the dialog and the screen edge, at most
      * {@value #EMBLEM_SIZE} pixels and smaller where the space is narrower.
      *
      * @param surface      the surface

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.timeline;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.jetbrains.annotations.NotNull;
 
@@ -15,7 +16,7 @@ import java.util.List;
  * <p>
  * The averages weigh each new measurement by {@code 1/}{@value #AVERAGE_WEIGHT}. The totals sum every time measured since the timeline was
  * created; the ticks re-simulated after restores are also summed on their own ({@link #getResimulationTotalNanos()}). A profile reads the
- * changes of the totals ({@link org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource}).
+ * changes of the totals ({@link TimelineProfileSource}).
  */
 public final class TimelineCosts {
     /**

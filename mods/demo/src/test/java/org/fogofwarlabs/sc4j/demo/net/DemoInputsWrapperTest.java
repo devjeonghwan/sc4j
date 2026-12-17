@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -141,7 +142,7 @@ final class DemoInputsWrapperTest {
 
         /**
          * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick never runs again; its effects are
-         * submitted with the tick {@link org.fogofwarlabs.sc4j.engine.simulation.TickEffects#SETUP_TICK}.
+         * submitted with the tick {@link TickEffects#SETUP_TICK}.
          *
          * @param game the game in its state after the setup tick
          */

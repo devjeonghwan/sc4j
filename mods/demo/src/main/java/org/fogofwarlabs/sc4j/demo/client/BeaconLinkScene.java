@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.demo.net.DemoLobby;
 import org.fogofwarlabs.sc4j.demo.net.DemoNetworkSettings;
 import org.fogofwarlabs.sc4j.demo.net.DemoRoomRules;
 import org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
@@ -115,9 +114,9 @@ public final class BeaconLinkScene extends DemoMenuScene {
      */
     public static final int CHANNEL_ID = 50;
     /**
-     * The id of the users tab of the side table.
+     * The id of the players tab of the side table.
      */
-    public static final int USERS_TAB_ID = 51;
+    public static final int PLAYERS_TAB_ID = 51;
     /**
      * The id of the channels tab of the side table.
      */
@@ -232,11 +231,11 @@ public final class BeaconLinkScene extends DemoMenuScene {
      * The room table's columns: name, map, players, turn rate, mod, state; and the side tables' columns.
      */
     private static final float @NotNull [] ROOM_COLUMNS = {0.205f, 0.19f, 0.135f, 0.17f, 0.16f, 0.14f};
-    private static final float @NotNull [] USER_COLUMNS = {0.47f, 0.28f, 0.25f};
+    private static final float @NotNull [] PLAYER_COLUMNS = {0.47f, 0.28f, 0.25f};
     private static final float @NotNull [] CHANNEL_COLUMNS = {0.75f, 0.25f};
     private static final @NotNull List<String> ROOM_HEADERS = List.of("Name", "Map", "Players", "Turn rate", "Mod", "Status");
-    private static final @NotNull List<String> USER_HEADERS = List.of("Name", "Mod", "Status");
-    private static final @NotNull List<String> CHANNEL_HEADERS = List.of("Channel", "Users");
+    private static final @NotNull List<String> PLAYER_HEADERS = List.of("Name", "Mod", "Status");
+    private static final @NotNull List<String> CHANNEL_HEADERS = List.of("Channel", "Players");
     private static final @NotNull List<String> FRIEND_HEADERS = List.of("Name", "Status", "Mod");
 
     /**
@@ -264,7 +263,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         /**
          * The players in the channel.
          */
-        USERS,
+        PLAYERS,
         /**
          * The known channels.
          */
@@ -323,7 +322,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         this.chat          = null;
         this.shownPresence = ONLINE_CHOICE;
 
-        this.sidePanel    = SidePanel.USERS;
+        this.sidePanel    = SidePanel.PLAYERS;
         this.sidePlayers  = List.of();
         this.sideChannels = List.of();
 
@@ -384,7 +383,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
 
         dialog.replaceWidget(controller.get(ROOMS_ID, ListBox.class), new TableBox(rowHeight, ROOM_COLUMNS, ROOM_HEADERS, true));
         dialog.replaceWidget(controller.get(CHAT_LOG_ID, ListBox.class), new ChatLogBox(ChannelChat.HISTORY));
-        this.showSidePanel(SidePanel.USERS);
+        this.showSidePanel(SidePanel.PLAYERS);
         this.bindButtons(controller);
 
         controller.get(NAME_ID, Label.class).setText(this.getDemo().getTaggedPlayerName());
@@ -415,7 +414,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         controller.bind(HOST_ID).onActivated(button -> this.openCreatePopup());
         controller.bind(JOIN_ID).onActivated(button -> this.join());
         controller.bind(REFRESH_ID).onActivated(button -> this.refresh());
-        controller.bind(USERS_TAB_ID).onActivated(button -> this.showSidePanel(SidePanel.USERS));
+        controller.bind(PLAYERS_TAB_ID).onActivated(button -> this.showSidePanel(SidePanel.PLAYERS));
         controller.bind(CHANNELS_TAB_ID).onActivated(button -> this.showSidePanel(SidePanel.CHANNELS));
         controller.bind(FRIENDS_TAB_ID).onActivated(button -> this.showSidePanel(SidePanel.FRIENDS));
         controller.bind(FIRST_ACTION_ID).onActivated(button -> this.runFirstAction());
@@ -813,9 +812,9 @@ public final class BeaconLinkScene extends DemoMenuScene {
         Widget side = controller.get(SIDE_ID, Widget.class);
         int rowHeight = this.getDemo().getFont().getLineHeight();
         TableBox table = switch (panel) {
-            case USERS -> new TableBox(rowHeight, USER_COLUMNS, USER_HEADERS, true);
+            case PLAYERS -> new TableBox(rowHeight, PLAYER_COLUMNS, PLAYER_HEADERS, true);
             case CHANNELS -> new TableBox(rowHeight, CHANNEL_COLUMNS, CHANNEL_HEADERS, false);
-            case FRIENDS -> new TableBox(rowHeight, USER_COLUMNS, FRIEND_HEADERS, false);
+            case FRIENDS -> new TableBox(rowHeight, PLAYER_COLUMNS, FRIEND_HEADERS, false);
         };
         Button first = controller.get(FIRST_ACTION_ID, Button.class);
         Button second = controller.get(SECOND_ACTION_ID, Button.class);
@@ -830,8 +829,8 @@ public final class BeaconLinkScene extends DemoMenuScene {
         second.setText(panel == SidePanel.FRIENDS ? "Remove" : "Add friend");
         second.setVisible(panel != SidePanel.CHANNELS);
 
-        for (int tab : new int[]{USERS_TAB_ID, CHANNELS_TAB_ID, FRIENDS_TAB_ID}) {
-            controller.get(tab, Button.class).setSelected(tab == USERS_TAB_ID + panel.ordinal());
+        for (int tab : new int[]{PLAYERS_TAB_ID, CHANNELS_TAB_ID, FRIENDS_TAB_ID}) {
+            controller.get(tab, Button.class).setSelected(tab == PLAYERS_TAB_ID + panel.ordinal());
         }
 
         if (this.chat != null) {
@@ -858,7 +857,7 @@ public final class BeaconLinkScene extends DemoMenuScene {
         }
 
         switch (this.sidePanel) {
-            case USERS -> {
+            case PLAYERS -> {
                 List<LinkPlayer> players = new ArrayList<>();
 
                 for (PlayerPresence member : current.getMembers()) {

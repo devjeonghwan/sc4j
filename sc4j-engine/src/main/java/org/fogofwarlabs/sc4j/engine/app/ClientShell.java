@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client.
  * <p>
- * It opens the platform's host and a window titled with the manifest's name in the player's locale, at the size and in the display mode of the
+ * It opens the platform's host and a window titled with the manifest's name in the user's locale, at the size and in the display mode of the
  * run's engine settings ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's
  * {@link GraphicsDevice}, the platform's audio (or silence without a usable output), the window's cursor surface and the window input (with the
  * client's double-press detector and input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}). It starts the mod's

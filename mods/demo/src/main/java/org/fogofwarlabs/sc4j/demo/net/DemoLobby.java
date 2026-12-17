@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -298,7 +299,7 @@ public final class DemoLobby<A> implements Closeable {
     /**
      * Joins a room over Beacon.Link: asks the room's host to let this machine join, with the password of a private room, and opens the lobby
      * on the session's network. The room takes the session; closing the room closes it. A wrong password ends the lobby refused
-     * ({@link org.fogofwarlabs.sc4j.net.discovery.JoinRefusal#WRONG_PASSWORD}).
+     * ({@link JoinRefusal#WRONG_PASSWORD}).
      *
      * @param session  the Beacon.Link session that found the room
      * @param room     the room, found by a search of the session

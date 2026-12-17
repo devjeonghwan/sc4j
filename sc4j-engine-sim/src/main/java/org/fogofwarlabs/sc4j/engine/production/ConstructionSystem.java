@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.production;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * Builds buildings with workers: a worker gets the order to construct a building at a site, walks there and places it by the placement rules
  * ({@link #getPlacementRules()}). The building stands under construction until the system's tick phase completes it or the construction is
  * cancelled. Commands and computer players order and cancel constructions through the player actions
- * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions}), which pass the request of the action
+ * ({@link PlayerActions}), which pass the request of the action
  * ({@link #orderConstruction(ActionRequest, Unit, UnitType, int, int, OrderType)}, {@link #cancelConstruction(ActionRequest, Unit)}).
  * <p>
  * The interface covers the state of the constructions (types, buildings, times, costs), their checks and their orders. The build-order steps
@@ -181,7 +182,7 @@ public interface ConstructionSystem extends GameSystem {
     boolean cancelConstruction(@NotNull Unit building);
 
     /**
-     * Cancels the construction of a building for the request of an action ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel} for
+     * Cancels the construction of a building for the request of an action ({@link PlayerActions#cancel} for
      * a building under construction), which has checked that the request's player owns the building. A preview request
      * ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose construction rules depend on the command that carries
      * the request overrides this method.

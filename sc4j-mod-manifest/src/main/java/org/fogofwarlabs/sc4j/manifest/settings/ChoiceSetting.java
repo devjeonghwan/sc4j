@@ -34,7 +34,7 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      * @param defaultValue  the option used when none is saved, or {@code null}
      * @param message       the localized message a form shows when a check fails, or {@code null} for the generic one
      * @param options       the allowed values, in the order the form shows them
-     * @param localeDefault whether the options name locales and the option of the player's locale is the default
+     * @param localeDefault whether the options name locales and the option of the user's locale is the default
      * @throws IllegalArgumentException if there is no option
      */
     public ChoiceSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
@@ -53,8 +53,8 @@ public final class ChoiceSetting extends SettingDefinition<String> {
      * @param defaultValue  the option used when none is saved, or {@code null}
      * @param message       the localized message a form shows when a check fails, or {@code null} for the generic one
      * @param options       the allowed values, in the order the form shows them
-     * @param localeDefault whether the options name locales and the option of the player's locale is the default
-     * @param locale        the player's locale the setting is resolved for, or {@code null}
+     * @param localeDefault whether the options name locales and the option of the user's locale is the default
+     * @param locale        the user's locale the setting is resolved for, or {@code null}
      * @throws IllegalArgumentException if there is no option
      */
     private ChoiceSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
@@ -101,14 +101,14 @@ public final class ChoiceSetting extends SettingDefinition<String> {
     }
 
     /**
-     * @return {@code true} if the options name locales and the option of the player's locale is the default, {@code false} otherwise
+     * @return {@code true} if the options name locales and the option of the user's locale is the default, {@code false} otherwise
      */
     public boolean isLocaleDefault() {
         return this.localeDefault;
     }
 
     /**
-     * @return the player's locale the setting is resolved for, or {@code null} if it is not resolved for a locale
+     * @return the user's locale the setting is resolved for, or {@code null} if it is not resolved for a locale
      */
     public @Nullable Locale getLocale() {
         return this.locale;
@@ -146,9 +146,9 @@ public final class ChoiceSetting extends SettingDefinition<String> {
     }
 
     /**
-     * Creates the same setting resolved for a player's locale: with {@code localeDefault} its default is the locale's option.
+     * Creates the same setting resolved for a user's locale: with {@code localeDefault} its default is the locale's option.
      *
-     * @param locale the player's locale
+     * @param locale the user's locale
      * @return the created setting
      */
     public @NotNull ChoiceSetting withLocale(@NotNull Locale locale) {

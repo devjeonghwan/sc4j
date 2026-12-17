@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.lifecycle;
 
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
 public interface UnitLifecycleListener {
     /**
      * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
+     * {@link UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
      *
      * @param unit the spawned unit
      */
@@ -24,7 +25,7 @@ public interface UnitLifecycleListener {
     }
 
     /**
-     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
+     * Called when a unit is complete ({@link UnitLifecycleState#COMPLETE}).
      *
      * @param unit the completed unit
      */
@@ -32,7 +33,7 @@ public interface UnitLifecycleListener {
     }
 
     /**
-     * Called when a complete unit is under construction again ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}),
+     * Called when a complete unit is under construction again ({@link UnitLifecycleState#UNDER_CONSTRUCTION}),
      * for example one that morphs into a building: it no longer counts as completed nor provides its capacity.
      *
      * @param unit the unit under construction again

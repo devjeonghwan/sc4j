@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -17,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Decides when a unit of a group sent to one point has arrived without standing on the point. Move behaviors ({@link MoveBehavior},
- * {@link org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior}) use it; it measures the unit bounds of the game ({@link Game#getUnitBounds()}).
+ * {@link AttackMoveBehavior}) use it; it measures the unit bounds of the game ({@link Game#getUnitBounds()}).
  * {@snippet :
  * GroupArrival arrival = new GroupArrival(96);
  * behaviors.register(move, new MoveBehavior(16, arrival));

@@ -37,15 +37,15 @@ public final class JoinProofUtils {
      * @param joinKey    the room's join key from its advertisement
      * @param host       the host's key
      * @param roomNumber the room number
-     * @param joiner     the guest's key
+     * @param guest      the guest's key
      * @param password   the password
      * @return the proof, or {@code null} if the join key is not a valid X25519 key
      */
     public static byte @Nullable [] create(@NotNull EphemeralKeyPair ephemeral, byte @NotNull [] joinKey,
-                                           @NotNull IdentityKey host, long roomNumber, @NotNull IdentityKey joiner, @NotNull String password) {
+                                           @NotNull IdentityKey host, long roomNumber, @NotNull IdentityKey guest, @NotNull String password) {
         byte[] secret = ephemeral.agree(joinKey);
 
-        return secret == null ? null : compute(secret, host, roomNumber, joiner, password);
+        return secret == null ? null : compute(secret, host, roomNumber, guest, password);
     }
 
     /**
@@ -55,21 +55,21 @@ public final class JoinProofUtils {
      * @param ephemeralKey the ephemeral key of the guest's offer
      * @param host         the host's key
      * @param roomNumber   the room number
-     * @param joiner       the guest's key
+     * @param guest        the guest's key
      * @param password     the room's password
      * @param proof        the proof of the offer, or {@code null} if it carries none
      * @return {@code true} if the proof is the password's, {@code false} otherwise
      */
     public static boolean verify(@NotNull EphemeralKeyPair joinKeyPair, byte @NotNull [] ephemeralKey,
-                                 @NotNull IdentityKey host, long roomNumber, @NotNull IdentityKey joiner, @NotNull String password,
+                                 @NotNull IdentityKey host, long roomNumber, @NotNull IdentityKey guest, @NotNull String password,
                                  byte @Nullable [] proof) {
         byte[] secret = proof == null ? null : joinKeyPair.agree(ephemeralKey);
 
-        return secret != null && MessageDigest.isEqual(compute(secret, host, roomNumber, joiner, password), proof);
+        return secret != null && MessageDigest.isEqual(compute(secret, host, roomNumber, guest, password), proof);
     }
 
     private static byte @NotNull [] compute(byte @NotNull [] secret,
-                                            @NotNull IdentityKey host, long roomNumber, @NotNull IdentityKey joiner, @NotNull String password) {
+                                            @NotNull IdentityKey host, long roomNumber, @NotNull IdentityKey guest, @NotNull String password) {
         try {
             Mac mac = Mac.getInstance(MAC);
 
@@ -77,7 +77,7 @@ public final class JoinProofUtils {
             mac.update(DOMAIN);
             mac.update(host.getBytes());
             mac.update(ByteBuffer.allocate(Integer.BYTES).putInt((int) roomNumber).array());
-            mac.update(joiner.getBytes());
+            mac.update(guest.getBytes());
 
             return mac.doFinal(password.getBytes(StandardCharsets.UTF_8));
         } catch (GeneralSecurityException exception) {

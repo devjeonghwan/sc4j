@@ -15,6 +15,8 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.mod.*;
+import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
+import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.TaskArguments;
 import org.fogofwarlabs.sc4j.engine.mod.task.TaskOutputUtils;
 import org.fogofwarlabs.sc4j.engine.mod.task.TickHashLog;
@@ -47,8 +49,8 @@ import java.util.concurrent.locks.LockSupport;
 
 /**
  * Plays a network game of the demo headless, one machine per runtime ({@code --task} {@value #NAME}), without window, audio and input. The
- * engine's default tasks play the demo's local games and replays ({@link org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask},
- * {@link org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask}); this task is the demo's own scenario of two runtimes:
+ * engine's default tasks play the demo's local games and replays ({@link SimulateTask},
+ * {@link PlayReplayTask}); this task is the demo's own scenario of two runtimes:
  * <ul>
  *     <li>with {@value #HOST_ARGUMENT} or the runtime's {@code --join}, it plays a network game of two machines on the loopback address: the
  *     host opens a room on any free port and writes its lobby port to the given file, the guest joins the room at the address

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.replay;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +12,7 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * Saves the replays of live games: the automatic file once at the end of each game ({@link #saveAtEnd}), the same file from the thread of a
- * {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} while a tick stalls ({@link #saveStalled}), and a copy under a chosen name
+ * {@link SimulationWatchdog} while a tick stalls ({@link #saveStalled}), and a copy under a chosen name
  * ({@link #saveCopy}). The mod names the file and writes the replay in its own format ({@link ReplayWriter}).
  */
 public final class ReplayAutosave {

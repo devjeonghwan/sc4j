@@ -50,7 +50,7 @@ import java.util.List;
  * <p>
  * The top bar, the console, the buttons and the menu panel are laid out from their pieces at the pieces' own resolution: the plate repeats
  * under the console's frame and the quiet texture under the top bar, the console's wells, the buttons and the menu panel, both from the canvas
- * origin; the frames, wells and button frames repeat their edges and centres ({@link SliceFill#TILE}). A HUD tooltip is the faction's slot
+ * origin; the frames, wells and button frames repeat their edges and centers ({@link SliceFill#TILE}). A HUD tooltip is the faction's slot
  * frame over its quiet texture, a HUD dialog the faction's panel over its quiet texture, each padded by its frame's border.
  */
 public final class DemoSkin implements AutoCloseable {
@@ -402,8 +402,8 @@ public final class DemoSkin implements AutoCloseable {
      *
      * @param canvas  the client's canvas, between its begin and end
      * @param faction the faction, or {@code null} to draw nothing
-     * @param centerX the centre column of the square
-     * @param centerY the centre row of the square
+     * @param centerX the center column of the square
+     * @param centerY the center row of the square
      * @param size    the side of the square
      * @throws IOException if the picture cannot be read
      */

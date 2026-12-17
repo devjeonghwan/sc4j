@@ -332,7 +332,16 @@ public enum AppText implements TranslatedText {
     /**
      * What a building worker does.
      */
-    ORDER_BUILDING;
+    ORDER_BUILDING,
+
+    /**
+     * The label of a button that answers a question with yes.
+     */
+    YES,
+    /**
+     * The label of a button that answers a question with no.
+     */
+    NO;
 
     private static final @NotNull String KEY_PREFIX = "app.";
 

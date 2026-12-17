@@ -409,7 +409,7 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 | join key | 32 | private rooms only |
 | mod data | 1 + n | length byte and at most 64 bytes |
 
-- **Mod data** (`RoomDescription.getModData`, engine package `discovery`): defined and documented by the mod, carried unread by peers and clients. The demo mod publishes one byte, its turn rate (`DemoRoomRules.describe`).
+- **Mod data** (`RoomDescription.getModData`, engine package `discovery`): defined and documented by the mod, carried unread by peers and clients. The engine default room rules of a mod publish one byte, the turn rate (`ModGames.createRoomRules` with `NetworkGameSettings.createTurnRateData`); the example mod uses them.
 - **Room key** (`RoomKey`): host key, host connection and room number. A higher sequence replaces a lower one; a withdrawal stays until its expiry.
 - Hosts refresh every 40 s with a 120 s expiry. Peers check topic, signature, expiry and host rate, and list a topic's rooms.
 - A client lists the rooms of its own fingerprint apart from the mod's other versions (with the refusal their hosts would give) and shows each room's mod id and version.

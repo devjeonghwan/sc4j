@@ -308,8 +308,9 @@ public final class LinkScene implements ClientScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Polls the session and shows its nodes; once a node registered it, carries out the room list's searches, shows the rooms that pass the
-     * filter and joins the launch's room if the first search that reaches a node finds it. A session whose network fails is closed and shows why in the status line.
+     * Polls the session and shows its nodes; from the first time a node registered it, carries out the room list's searches, also while no
+     * node is registered, shows the rooms that pass the filter and joins the launch's room if the first search that reaches a node finds it.
+     * A session whose network fails is closed and shows why in the status line.
      *
      * @param time the client time in milliseconds
      */
@@ -342,14 +343,12 @@ public final class LinkScene implements ClientScene {
         this.layer.getController().get(HOST_ID, Widget.class).setEnabled(registered && !this.standard.getGames().getMaps().isEmpty());
         this.layer.getController().get(JOIN_ID, Widget.class).setEnabled(registered);
 
-        if (!registered) {
-            return;
-        }
-
         RoomList<LinkParticipant> list = this.roomList;
 
         if (list == null) {
-            this.roomList = new RoomList<>(published, NetworkClock.SYSTEM, SEARCH_INTERVAL_MILLIS);
+            if (registered) {
+                this.roomList = new RoomList<>(published, NetworkClock.SYSTEM, SEARCH_INTERVAL_MILLIS);
+            }
 
             return;
         }

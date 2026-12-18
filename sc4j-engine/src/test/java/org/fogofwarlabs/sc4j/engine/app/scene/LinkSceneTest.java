@@ -36,11 +36,11 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * Tests the engine default Beacon.Link scene with clients of a node on 127.0.0.1: the menu offers it only to a run with a Beacon.Link; a room
- * hosted from the host popup is listed with its map, members, turn rate and state, becomes a recent map, and a join launch joins it by its id,
- * also after a first search that reached no node, after a launch whose room is gone says so; both members get ready and the host's Start
- * hands both rooms over to the network game scene at the room's turn rate. A private room needs a password to be hosted, the search text hides it, a wrong password is refused with the reason,
- * and after Leave the scene opens a new session and joins with the right one.
+ * Tests the engine default Beacon.Link scene with clients of a node on 127.0.0.1: the menu offers it only to a run with a Beacon.Link; a room hosted
+ * from the host popup is listed with its map, members, turn rate and state, becomes a recent map, and a join launch joins it by its id, also after a
+ * first search that reached no node, after a launch whose room is gone says so; both members get ready and the host's Start hands both rooms over to
+ * the network game scene at the room's turn rate. A private room needs a password to be hosted, the search text hides it, a wrong password is refused
+ * with the reason, and after Leave the scene opens a new session and joins with the right one.
  */
 final class LinkSceneTest {
     private static final long NODE_SEED = 20261218L;
@@ -217,10 +217,9 @@ final class LinkSceneTest {
                         node.poll(0L);
                     }
                 }, joiner);
-                LanClientScenario.runUntil("the node stops answering the joiner's first search", () -> !isRegistered(joinerList), joiner);
                 LanClientScenario.runUntil("the first search reaches no node", () -> readText(joinerList.getLayer(), LinkScene.STATUS_ID)
                                                                                      .equals(texts.get(AppText.LAN_SEARCH_FAILED)),
-                                           pollNode, joiner);
+                                           joiner);
                 LanClientScenario.runUntil("the launch joins the room", () -> joiner.getClient().getScenes().getScene() instanceof RoomScene,
                                            pollNode, host, lister, joiner);
 

@@ -51,9 +51,9 @@ final class StandardLookTest {
     void build_should_create_a_look_with_the_set_names_hotkeys_and_team_colors() {
         try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
              StandardLook look = new StandardLook.Builder(canvas, Locale.ENGLISH).setNames(type -> "Worker")
-                                                                                  .setHotkeys(StandardLookTest::createHotkeys)
-                                                                                  .setTeamColors(TEAM_COLORS)
-                                                                                  .build()) {
+                                                                                 .setHotkeys(StandardLookTest::createHotkeys)
+                                                                                 .setTeamColors(TEAM_COLORS)
+                                                                                 .build()) {
             Assertions.assertEquals("Worker", look.getNames().getName(WORKER));
             Assertions.assertEquals(Hotkey.of(Key.W), look.createHotkeys().findHotkey(WORKER));
             Assertions.assertNotSame(look.createHotkeys(), look.createHotkeys(), "every command card gets its own hotkeys");

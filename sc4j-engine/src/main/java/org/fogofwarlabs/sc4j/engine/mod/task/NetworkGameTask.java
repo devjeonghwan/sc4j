@@ -384,7 +384,7 @@ public final class NetworkGameTask implements HeadlessTask {
      * Joins the room at the address of the join target from a network on the loopback address.
      */
     private @NotNull RoomSession<InetSocketAddress> joinLan(@NotNull RoomSessionFactory factory, @NotNull JoinTarget join) throws ModException,
-                                                                                                                                 IOException {
+                                                                                                                                  IOException {
         InetSocketAddress address = join.findAddress();
 
         if (address == null) {

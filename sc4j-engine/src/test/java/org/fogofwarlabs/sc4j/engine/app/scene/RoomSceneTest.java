@@ -175,7 +175,7 @@ final class RoomSceneTest {
         NetworkGameSettings settings = new NetworkGameSettings(joiner.getClient().getRun().getGameDefinition().getTickRate());
         FailingNetwork network = new FailingNetwork(LanNetwork.open(new InetSocketAddress(LanClientScenario.LOOPBACK, ANY_PORT)));
         RoomSession<InetSocketAddress> session = standard.createRoomSessionFactory(settings).join(network, RoomJoin.direct(address, ""),
-                                                                                                 standard.getMemberName());
+                                                                                                  standard.getMemberName());
 
         joiner.start(new RoomScene(standard, session, joiner.createLanScene(ANY_PORT)));
 
@@ -220,7 +220,7 @@ final class RoomSceneTest {
 
     @Test
     void members_choose_a_faction_chat_get_ready_and_the_host_starts_the_game(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                      ModException {
+                                                                                                                       ModException {
         try (LanClientScenario host = new LanClientScenario(directory.resolve("host"), true);
              LanClientScenario joiner = new LanClientScenario(directory.resolve("joiner"), false)) {
             Room room = meet(host, joiner);
@@ -245,7 +245,7 @@ final class RoomSceneTest {
             }
 
             LanClientScenario.runUntil("the joiner's faction reaches the host", () -> findFaction(room.host, JOINER_SLOT) != null &&
-                                                                                       findFaction(room.joiner, JOINER_SLOT) != null,
+                                                                                      findFaction(room.joiner, JOINER_SLOT) != null,
                                        host, joiner);
 
             TableRow joinerRow = hostControls.get(RoomScene.MEMBERS_ID, TableBox.class).getRows().get(JOINER_SLOT);

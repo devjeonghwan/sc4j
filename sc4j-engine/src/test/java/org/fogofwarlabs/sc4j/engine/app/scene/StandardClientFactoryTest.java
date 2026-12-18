@@ -107,7 +107,7 @@ final class StandardClientFactoryTest {
 
     @Test
     void a_started_game_should_show_the_players_in_the_team_colors_of_the_factory_look(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                         ModException {
+                                                                                                                              ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
         MapModel map = createMap();
         StandardClientFactory factory = new StandardClientFactory(client -> new StandardLook.Builder(client.getCanvas(), Locale.ENGLISH)

@@ -21,11 +21,8 @@ import java.awt.*;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.Collection;
+import java.util.*;
 import java.util.List;
-import java.util.Locale;
-import java.util.TreeSet;
 import java.util.function.Supplier;
 
 /**

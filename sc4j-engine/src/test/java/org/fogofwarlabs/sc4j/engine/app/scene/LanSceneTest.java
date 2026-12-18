@@ -4,11 +4,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.ui.Label;
-import org.fogofwarlabs.sc4j.engine.client.ui.TableBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
@@ -88,7 +84,7 @@ final class LanSceneTest {
             RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
 
             LanClientScenario.runUntil("the host's room holds both members", () -> countMembers(hostRoom.getSession()) == PLAYER_COUNT &&
-                                                                                    countMembers(joinerRoom.getSession()) == PLAYER_COUNT,
+                                                                                   countMembers(joinerRoom.getSession()) == PLAYER_COUNT,
                                        host, joiner);
         }
     }

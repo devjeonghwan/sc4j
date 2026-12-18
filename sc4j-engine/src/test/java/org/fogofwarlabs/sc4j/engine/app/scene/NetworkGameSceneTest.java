@@ -165,7 +165,7 @@ final class NetworkGameSceneTest {
 
     @Test
     void two_clients_start_a_room_game_wait_for_each_other_chat_and_show_the_outcome(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                          ModException {
+                                                                                                                            ModException {
         try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME));
              GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME))) {
             StartedRooms rooms = startRooms(first, second);

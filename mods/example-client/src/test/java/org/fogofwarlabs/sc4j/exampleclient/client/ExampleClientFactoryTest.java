@@ -52,8 +52,8 @@ final class ExampleClientFactoryTest {
 
     @Test
     void title_scene_watches_a_computer_game_to_its_winner_and_returns_to_the_title(@TempDir @NotNull Path folder) throws IOException,
-                                                                                                                         ManifestException,
-                                                                                                                         ModException {
+                                                                                                                          ManifestException,
+                                                                                                                          ModException {
         try (ExampleClientScenario scenario = new ExampleClientScenario(folder)) {
             scenario.runFrame();
 
@@ -98,8 +98,8 @@ final class ExampleClientFactoryTest {
 
     @Test
     void title_scene_opens_the_engine_options_and_replay_list_and_comes_back(@TempDir @NotNull Path folder) throws IOException,
-                                                                                                                  ManifestException,
-                                                                                                                  ModException {
+                                                                                                                   ManifestException,
+                                                                                                                   ModException {
         try (ExampleClientScenario scenario = new ExampleClientScenario(folder)) {
             scenario.runFrame();
 

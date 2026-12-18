@@ -284,7 +284,7 @@ final class ModRoomRollbackTest {
             try (RoomSession<LinkParticipant> host = scenario.host(hostNetwork, new LinkRoomDirectory(hostNetwork), RoomGameScenario.PLAYER_COUNT,
                                                                    "host", scenario.getSettings(), lobbyClock)) {
                 RoomJoin<LinkParticipant> join = new LinkRoomDirectory(joinerNetwork).join(RoomGameScenario.findLinkRoom(link, joinerClient),
-                                                                                          RoomGameScenario.NO_PASSWORD);
+                                                                                           RoomGameScenario.NO_PASSWORD);
 
                 try (RoomSession<LinkParticipant> joiner = scenario.join(joinerNetwork, join, "joiner", scenario.getSettings(), lobbyClock)) {
                     ClientScenario.PollAction pollRooms = () -> {

@@ -64,9 +64,9 @@ public final class NetworkGameTaskScenario {
          * @throws SettingValuesException if the saved settings are missing or invalid
          */
         @NotNull ModHost open(@NotNull Path folder, @NotNull String @NotNull ... arguments) throws IOException,
-                                                                                                    ManifestException,
-                                                                                                    ModException,
-                                                                                                    SettingValuesException;
+                                                                                                   ManifestException,
+                                                                                                   ModException,
+                                                                                                   SettingValuesException;
     }
 
     /**

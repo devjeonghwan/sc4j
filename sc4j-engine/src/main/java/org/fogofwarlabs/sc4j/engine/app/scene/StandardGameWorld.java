@@ -5,12 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer;
-import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.*;
 import org.jetbrains.annotations.NotNull;
 
 /**

@@ -169,7 +169,7 @@ final class LinkSceneTest {
 
     @Test
     void a_hosted_room_is_listed_and_a_join_launch_joins_it_and_starts_the_game(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                        ModException {
+                                                                                                                         ModException {
         LaunchRequest goneJoin = new LaunchRequest.Builder().setJoin(JoinTarget.ofBeaconLinkRoom(GONE_ROOM_ID)).build();
 
         try (PeerSocket node = openNode();
@@ -194,7 +194,7 @@ final class LinkSceneTest {
             LinkScene listerList = lister.requireScene(LinkScene.class);
 
             LanClientScenario.runUntil("the launch's room is not found", () -> readText(listerList.getLayer(), LinkScene.STATUS_ID)
-                                                                                   .equals(texts.get(AppText.LINK_ROOM_GONE)),
+                                               .equals(texts.get(AppText.LINK_ROOM_GONE)),
                                        pollNode, host, lister);
             LanClientScenario.runUntil("the list shows the room", () -> !listerList.getShownRooms().isEmpty(), pollNode, host, lister);
 
@@ -218,7 +218,7 @@ final class LinkSceneTest {
                     }
                 }, joiner);
                 LanClientScenario.runUntil("the first search reaches no node", () -> readText(joinerList.getLayer(), LinkScene.STATUS_ID)
-                                                                                     .equals(texts.get(AppText.LAN_SEARCH_FAILED)),
+                                                   .equals(texts.get(AppText.LAN_SEARCH_FAILED)),
                                            joiner);
                 LanClientScenario.runUntil("the launch joins the room", () -> joiner.getClient().getScenes().getScene() instanceof RoomScene,
                                            pollNode, host, lister, joiner);

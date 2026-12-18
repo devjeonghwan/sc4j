@@ -7,11 +7,7 @@ import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.Label;
-import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
@@ -119,7 +115,7 @@ public final class SkirmishSetupScene implements ClientScene {
      * @param factions    the faction of each playing slot, {@code null} for none
      * @param seed        the seed of the game's random generator
      * @return the created {@link GameSetup} instance, with the offered setup's map, player count, options and capacities, or {@code null} if
-     * nobody plays a human slot
+     *         nobody plays a human slot
      * @throws IllegalArgumentException if the lists do not hold one choice for each playing slot
      */
     public static @Nullable GameSetup createSetup(@NotNull GameSetup offered, @NotNull List<@Nullable ControllerKind> controllers,

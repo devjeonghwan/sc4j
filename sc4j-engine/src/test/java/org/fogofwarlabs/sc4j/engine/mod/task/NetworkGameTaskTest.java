@@ -49,7 +49,7 @@ final class NetworkGameTaskTest {
         public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
             registration.registerGames(definition -> this.games);
             registration.registerReplayFormat(fileContext -> new EngineReplayFormat(fileContext.getIdentity(), this.games.getCommands(),
-                                                                                     this.games.getSetupCodec()));
+                                                                                    this.games.getSetupCodec()));
         }
 
         @Override

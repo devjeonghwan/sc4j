@@ -63,7 +63,7 @@ final class StandardOutcomeSceneTest {
 
     @Test
     void a_decided_local_game_shows_its_outcome_and_continue_returns_to_the_main_menu(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                         ModException {
+                                                                                                                             ModException {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             StandardMenuScene menu = scenario.addMenu();
             GameSceneScenario.RecordingLook look = scenario.getLook();

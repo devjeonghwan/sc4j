@@ -106,7 +106,7 @@ final class StandardLoadingSceneTest {
 
     @Test
     void loading_scene_closes_the_scene_whose_switch_still_waits_when_the_client_closes(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                          ModException {
+                                                                                                                               ModException {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);
             ClosedScene next = new ClosedScene(false);
@@ -148,7 +148,7 @@ final class StandardLoadingSceneTest {
 
     @Test
     void loading_scene_closes_a_scene_that_fails_to_open_and_shows_the_main_menu(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                      ModException {
+                                                                                                                        ModException {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             StandardMenuScene menu = scenario.addMenu();
             GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);

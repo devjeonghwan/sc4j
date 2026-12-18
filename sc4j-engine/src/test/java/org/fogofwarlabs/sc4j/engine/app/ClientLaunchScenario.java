@@ -184,7 +184,7 @@ public final class ClientLaunchScenario {
      * @throws IOException  if the storage folder cannot be created
      */
     public static @NotNull ModHost openHostWithGames(@NotNull Path folder, @NotNull MapSource maps, ModGames.@NotNull Factory games) throws ModException,
-                                                                                                                                              IOException {
+                                                                                                                                            IOException {
         return open(MANIFEST, folder, new ScenesMod(List.of(), List.of(), maps, games));
     }
 

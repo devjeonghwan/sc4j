@@ -2,12 +2,7 @@ package org.fogofwarlabs.sc4j.exampleclient.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.app.*;
-import org.fogofwarlabs.sc4j.engine.app.scene.ClientLook;
-import org.fogofwarlabs.sc4j.engine.app.scene.ClientMusic;
-import org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerUtils;
-import org.fogofwarlabs.sc4j.engine.app.scene.StandardClient;
-import org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup;
-import org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene;
+import org.fogofwarlabs.sc4j.engine.app.scene.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;

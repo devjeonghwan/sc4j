@@ -350,7 +350,7 @@ final class ModRoomLockstepTest {
                     BeaconLinkClient joinerClient = RoomGameScenario.openLinkClient(link, node, joinerType, scenario.getIdentity());
                     LinkNetwork joinerNetwork = new LinkNetwork(joinerClient);
                     RoomJoin<LinkParticipant> join = new LinkRoomDirectory(joinerNetwork).join(RoomGameScenario.findLinkRoom(link, joinerClient),
-                                                                                              RoomGameScenario.NO_PASSWORD);
+                                                                                               RoomGameScenario.NO_PASSWORD);
                     RoomSession<LinkParticipant> joiner = scenario.join(joinerNetwork, join, "joiner " + rooms.size(), scenario.getSettings(),
                                                                         lobbyClock);
 

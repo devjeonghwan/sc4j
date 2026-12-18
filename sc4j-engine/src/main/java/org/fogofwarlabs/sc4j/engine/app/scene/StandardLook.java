@@ -18,6 +18,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
+import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -169,26 +171,50 @@ public final class StandardLook implements ClientLook {
         java.awt.Font font = new java.awt.Font(FONT_NAME, java.awt.Font.PLAIN, FONT_SIZE);
         BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
         Graphics2D probeGraphics = probe.createGraphics();
+
+        probeGraphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
         FontMetrics metrics = probeGraphics.getFontMetrics(font);
+        FontRenderContext context = probeGraphics.getFontRenderContext();
         List<Integer> characters = collectCharacters(locale, texts, font);
-        int lineHeight = metrics.getAscent() + metrics.getDescent();
-        int cellWidth = metrics.getMaxAdvance() + CELL_MARGIN;
-        int rows = (characters.size() + SHEET_COLUMNS - 1) / SHEET_COLUMNS;
-        BufferedImage sheet = new BufferedImage(cellWidth * SHEET_COLUMNS, lineHeight * Math.max(rows, 1), BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = sheet.createGraphics();
-        List<FontGlyph> glyphs = new ArrayList<>(characters.size());
+        List<GlyphVector> shapes = new ArrayList<>(characters.size());
+        List<Rectangle> boxes = new ArrayList<>(characters.size());
+        int boxWidth = 0;
+        int boxHeight = 0;
 
         probeGraphics.dispose();
 
-        graphics.setFont(font);
+        for (int character : characters) {
+            GlyphVector shape = font.createGlyphVector(context, Character.toString(character));
+            Rectangle box = shape.getPixelBounds(context, 0, 0);
+
+            shapes.add(shape);
+            boxes.add(box);
+
+            if (!box.isEmpty()) {
+                boxWidth  = Math.max(boxWidth, box.width);
+                boxHeight = Math.max(boxHeight, box.height);
+            }
+        }
+
+        int lineHeight = metrics.getAscent() + metrics.getDescent();
+        int cellWidth = boxWidth + 2 * CELL_MARGIN;
+        int cellHeight = boxHeight + 2 * CELL_MARGIN;
+        int rows = (characters.size() + SHEET_COLUMNS - 1) / SHEET_COLUMNS;
+        BufferedImage sheet = new BufferedImage(cellWidth * SHEET_COLUMNS, cellHeight * Math.max(rows, 1), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = sheet.createGraphics();
+        List<FontGlyph> glyphs = new ArrayList<>(characters.size());
+
         graphics.setColor(new Color(TEXT_COLOR, true));
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
+        // Every glyph's pixel box starts a margin inside its cell, so no glyph reaches the cell of another.
         for (int index = 0; index < characters.size(); index++) {
             int cellX = index % SHEET_COLUMNS * cellWidth;
-            int cellY = index / SHEET_COLUMNS * lineHeight;
+            int cellY = index / SHEET_COLUMNS * cellHeight;
+            Rectangle box = boxes.get(index);
 
-            graphics.drawString(Character.toString(characters.get(index)), cellX, cellY + metrics.getAscent());
+            graphics.drawGlyphVector(shapes.get(index), cellX + CELL_MARGIN - box.x, cellY + CELL_MARGIN - box.y);
         }
 
         graphics.dispose();
@@ -202,9 +228,11 @@ public final class StandardLook implements ClientLook {
 
         for (int index = 0; index < characters.size(); index++) {
             int codePoint = characters.get(index);
+            Rectangle box = boxes.get(index);
 
-            glyphs.add(createGlyph(colors, sheet.getWidth(), codePoint, index % SHEET_COLUMNS * cellWidth, index / SHEET_COLUMNS * lineHeight,
-                                   cellWidth, lineHeight, metrics.charWidth(codePoint)));
+            glyphs.add(createGlyph(colors, sheet.getWidth(), codePoint, index % SHEET_COLUMNS * cellWidth, index / SHEET_COLUMNS * cellHeight,
+                                   cellWidth, cellHeight, CELL_MARGIN - box.x, CELL_MARGIN - box.y - metrics.getAscent(),
+                                   metrics.charWidth(codePoint)));
         }
 
         return new FontFace(lineHeight, sheet.getWidth(), PixelLayer.ofAlpha(coverage), glyphs);
@@ -242,7 +270,7 @@ public final class StandardLook implements ClientLook {
     }
 
     private static @NotNull FontGlyph createGlyph(int @NotNull [] colors, int sheetWidth, int codePoint, int cellX, int cellY,
-                                                  int cellWidth, int cellHeight, int advance) {
+                                                  int cellWidth, int cellHeight, int penX, int lineTop, int advance) {
         int left = cellWidth;
         int top = cellHeight;
         int right = -1;
@@ -263,7 +291,7 @@ public final class StandardLook implements ClientLook {
             return new FontGlyph(codePoint, advance, 0, 0, 0, 0, cellX, cellY);
         }
 
-        return new FontGlyph(codePoint, advance, left, top, right - left + 1, bottom - top + 1, cellX + left, cellY + top);
+        return new FontGlyph(codePoint, advance, left - penX, top - lineTop, right - left + 1, bottom - top + 1, cellX + left, cellY + top);
     }
 
 

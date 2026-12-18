@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
+import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,8 @@ import java.util.Locale;
 
 /**
  * Tests that the engine default look shows the names, hotkeys and team colours its builder sets, and the defaults of the look contract
- * otherwise, and that its font holds the characters of the texts a mod adds and draws pixel snapped by default.
+ * otherwise, and that its font holds the characters of the texts a mod adds, keeps a clear gap around every glyph of its image and draws pixel
+ * snapped by default.
  */
 final class StandardLookTest {
     private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x2060C0, 0xC04020);
@@ -29,12 +31,19 @@ final class StandardLookTest {
 
     private static final @NotNull UnitType WORKER = UnitType.KIND.create(ContentId.of("test", "worker"));
 
+    private static final @NotNull List<@NotNull Locale> FONT_LOCALES = List.of(Locale.ENGLISH, Locale.KOREAN);
+
     private static @NotNull CommandHotkeys createHotkeys() {
         CommandHotkeys hotkeys = new CommandHotkeys();
 
         hotkeys.setHotkey(WORKER, Hotkey.of(Key.W));
 
         return hotkeys;
+    }
+
+    private static boolean isTouching(@NotNull FontGlyph glyph, @NotNull FontGlyph other) {
+        return glyph.getImageX() - 1 < other.getImageX() + other.getWidth() && other.getImageX() < glyph.getImageX() + glyph.getWidth() + 1 &&
+               glyph.getImageY() - 1 < other.getImageY() + other.getHeight() && other.getImageY() < glyph.getImageY() + glyph.getHeight() + 1;
     }
 
 
@@ -79,6 +88,37 @@ final class StandardLookTest {
 
         Assertions.assertNotNull(withTexts.findGlyph(EXTRA_CHARACTER));
         Assertions.assertNull(withoutTexts.findGlyph(EXTRA_CHARACTER));
+    }
+
+    @Test
+    void create_font_face_should_keep_a_clear_gap_around_every_glyph() {
+        for (Locale locale : FONT_LOCALES) {
+            FontFace face = StandardLook.createFontFace(locale);
+            List<FontGlyph> glyphs = face.getGlyphs().stream().filter(glyph -> glyph.getWidth() > 0 && glyph.getHeight() > 0).toList();
+            boolean[] stored = new boolean[face.getPixels().getLength()];
+
+            for (FontGlyph glyph : glyphs) {
+                for (FontGlyph other : glyphs) {
+                    Assertions.assertFalse(glyph != other && isTouching(glyph, other),
+                                           () -> String.format("%s: glyph U+%04X touches glyph U+%04X", locale, glyph.getCodePoint(),
+                                                               other.getCodePoint()));
+                }
+
+                for (int y = glyph.getImageY(); y < glyph.getImageY() + glyph.getHeight(); y++) {
+                    for (int x = glyph.getImageX(); x < glyph.getImageX() + glyph.getWidth(); x++) {
+                        stored[y * face.getImageWidth() + x] = true;
+                    }
+                }
+            }
+
+            for (int offset = 0; offset < stored.length; offset++) {
+                int pixel = offset;
+
+                Assertions.assertTrue(stored[offset] || face.getPixels().getValue(offset) == 0,
+                                      () -> String.format("%s: pixel %d, %d of the glyph image is in no glyph", locale, pixel % face.getImageWidth(),
+                                                          pixel / face.getImageWidth()));
+            }
+        }
     }
 
     @Test

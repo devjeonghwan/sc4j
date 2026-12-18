@@ -19,7 +19,7 @@ import java.util.Locale;
 
 /**
  * Tests that the engine default look shows the names, hotkeys and team colours its builder sets, and the defaults of the look contract
- * otherwise, and that its font holds the characters of the texts a mod adds.
+ * otherwise, and that its font holds the characters of the texts a mod adds and draws pixel snapped by default.
  */
 final class StandardLookTest {
     private static final @NotNull List<@NotNull Integer> TEAM_COLORS = List.of(0x2060C0, 0xC04020);
@@ -88,6 +88,14 @@ final class StandardLookTest {
             BitmapFont font = Assertions.assertInstanceOf(BitmapFont.class, look.getFont());
 
             Assertions.assertNotNull(font.getFace().findGlyph(EXTRA_CHARACTER));
+        }
+    }
+
+    @Test
+    void the_font_of_a_look_draws_pixel_snapped_by_default() {
+        try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+             StandardLook look = new StandardLook(canvas, Locale.ENGLISH)) {
+            Assertions.assertTrue(look.getFont().getDefaultStyle().isPixelSnapped());
         }
     }
 }

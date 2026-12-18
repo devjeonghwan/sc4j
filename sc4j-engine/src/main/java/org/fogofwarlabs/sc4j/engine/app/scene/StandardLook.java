@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
+import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
@@ -29,9 +29,10 @@ import java.util.function.Supplier;
 /**
  * Holds how the engine's default scenes look without pictures of a mod: the default {@link ClientLook}. Its font is the JDK's logical
  * {@value #FONT_NAME} font rasterized at {@value #FONT_SIZE} pixels for the printable ASCII and Latin-1 characters, every character of the
- * engine's texts in the run's locale and every character of the texts a mod adds; the menus are drawn in the toolkit's plain colours, the world
- * without pictures ({@link StandardGameWorld}) and the scenes play no sound and no music. A {@link Builder} sets the mod's texts, the shown
- * names of the content, the hotkeys of the command card and the team colours; each one not set is none or the {@link ClientLook} default.
+ * engine's texts in the run's locale and every character of the texts a mod adds, drawn pixel snapped by default ({@link TextStyle#isPixelSnapped});
+ * the menus are drawn in the toolkit's plain colours, the world without pictures ({@link StandardGameWorld}) and the scenes play no sound and
+ * no music. A {@link Builder} sets the mod's texts, the shown names of the content, the hotkeys of the command card and the team colours; each
+ * one not set is none or the {@link ClientLook} default.
  */
 public final class StandardLook implements ClientLook {
     /**
@@ -284,7 +285,8 @@ public final class StandardLook implements ClientLook {
     }
 
     private StandardLook(@NotNull Builder builder) {
-        this.font = new BitmapFont(builder.canvas, createFontFace(builder.locale, builder.texts), TextColorHook.NONE);
+        this.font = new BitmapFont(builder.canvas, createFontFace(builder.locale, builder.texts), BitmapFont.NO_KERNING,
+                                   TextStyle.builder().setPixelSnapped(true).build());
 
         this.names      = builder.names;
         this.hotkeys    = builder.hotkeys;

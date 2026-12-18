@@ -2242,6 +2242,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public abstract void setClip(int, int, int, int);
   public default boolean supportsTeamColorMask();
   public default float getPixelScale();
+  public default float getPixelScaleY();
   public default void begin(int, int, int, int, int, int);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int);
@@ -2547,6 +2548,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.VertexLayout {
 public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas implements org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas {
   public boolean supportsTeamColorMask();
   public float getPixelScale();
+  public float getPixelScaleY();
   public int getHeight();
   public int getWidth();
   public java.awt.image.BufferedImage getImage();

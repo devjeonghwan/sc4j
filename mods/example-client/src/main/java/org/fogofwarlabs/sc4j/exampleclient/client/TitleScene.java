@@ -94,7 +94,7 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
 
         this.standard   = standard;
         this.title      = findTitle(standard.getClient().getRun());
-        this.titleStyle = TextStyle.builder().setScale(TITLE_SCALE).build();
+        this.titleStyle = TextStyle.builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
 
         this.layer   = MenuLayerUtils.create("title", standard.getLook().getTheme(), false, ExampleText.COMPUTER_GAME.get(locale), List.of(),
                                              List.of(ExampleText.WATCH.get(locale), texts.get(AppText.MENU_REPLAYS),

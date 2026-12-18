@@ -323,6 +323,16 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
+     * Returns the framebuffer pixels one drawing unit covers down in the current drawing.
+     *
+     * @return the pixels per drawing unit down
+     */
+    @Override
+    public float getPixelScaleY() {
+        return this.clipScaleY;
+    }
+
+    /**
      * Returns whether the canvas draws a texture with a team colour mask
      * ({@link #drawTexture(Texture, Texture, int, float, float, float, float, float, float, float, float, int)}).
      *

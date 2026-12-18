@@ -106,7 +106,7 @@ public final class StandardLoadingScene implements ClientScene {
         this.title      = mapName;
         this.players    = standard.getTexts().joinPlayers(names);
         this.faction    = findPersonFaction(players);
-        this.titleStyle = TextStyle.builder().setScale(TITLE_SCALE).build();
+        this.titleStyle = TextStyle.builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
 
         this.next = next;
 

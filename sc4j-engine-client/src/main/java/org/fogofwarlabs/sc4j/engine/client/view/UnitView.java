@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
-import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -10,8 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the state of one unit at each call: type, owner, position, bounds, order and its target, heading, motion, visual, and the facets of the
- * game's systems ({@link #find}, {@link UnitFacets}). The engine default is the unit view of {@link StandardGameView}.
+ * Reads the state of one unit at each call: type, owner, tags, movement layer, position, bounds, order and its target, heading, motion, visual, and
+ * the facets of the game's systems ({@link #find}, {@link UnitFacets}). The engine default is the unit view of {@link StandardGameView}.
  */
 public interface UnitView {
     /**
@@ -28,6 +26,25 @@ public interface UnitView {
      * @return the owner, or {@code null} for a free pool slot
      */
     @Nullable Player getOwner();
+
+    /**
+     * Checks whether the unit's type holds a tag. The default returns {@code false}.
+     *
+     * @param tag the tag
+     * @return {@code true} if the unit has a type that holds the tag, {@code false} otherwise
+     */
+    default boolean hasTag(@NotNull UnitTag tag) {
+        return false;
+    }
+
+    /**
+     * Finds the movement layer the unit moves on. The default returns {@code null}.
+     *
+     * @return the movement layer, or {@code null} for a free pool slot or a view that does not know it
+     */
+    default @Nullable MovementLayer findMovementLayer() {
+        return null;
+    }
 
     /**
      * @return the world x of the position
@@ -85,7 +102,7 @@ public interface UnitView {
     boolean isMoving();
 
     /**
-     * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its footprint)
+     * @return the visual type the unit shows, or {@code null} for none (a unit drawn as its shape)
      */
     @Nullable VisualType getVisualType();
 

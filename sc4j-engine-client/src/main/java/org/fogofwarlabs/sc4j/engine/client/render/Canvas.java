@@ -108,12 +108,21 @@ public interface Canvas {
     int getHeight();
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers in the current drawing. The default returns {@code 1}.
+     * Returns the framebuffer pixels one drawing unit covers across in the current drawing. The default returns {@code 1}.
      *
      * @return the pixels per drawing unit across
      */
     default float getPixelScale() {
         return 1;
+    }
+
+    /**
+     * Returns the framebuffer pixels one drawing unit covers down in the current drawing. The default returns {@link #getPixelScale}.
+     *
+     * @return the pixels per drawing unit down
+     */
+    default float getPixelScaleY() {
+        return this.getPixelScale();
     }
 
     /**

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -35,6 +36,10 @@ public final class StandardOrders {
             OrderTargetKind.NONE, OrderTargetKind.NONE, OrderTargetKind.POINT_OR_UNIT, OrderTargetKind.NONE, OrderTargetKind.UNIT,
             OrderTargetKind.POINT, OrderTargetKind.POINT, OrderTargetKind.NONE, OrderTargetKind.UNIT, OrderTargetKind.NONE, OrderTargetKind.POINT
     );
+    /**
+     * The default name of the move order type, whose namespace {@link #find(ContentSchema)} searches.
+     */
+    private static final @NotNull String MOVE_NAME = "move";
 
     /**
      * Creates a {@link StandardOrders} instance with new order types of the default names in a namespace.
@@ -51,6 +56,29 @@ public final class StandardOrders {
         }
 
         return new StandardOrders(types);
+    }
+
+    /**
+     * Creates a {@link StandardOrders} instance of the order types of the default names that a content declares in the namespace of its first
+     * order type named {@code move}.
+     *
+     * @param schema the content with the order types registered
+     * @return the created {@link StandardOrders} instance, or {@code null} if the content has no {@code move} order type or its namespace lacks a default name
+     */
+    public static @Nullable StandardOrders find(@NotNull ContentSchema schema) {
+        for (OrderType type : schema.getTypes(OrderType.KIND).getTypes()) {
+            if (!type.getId().getName().equals(MOVE_NAME)) {
+                continue;
+            }
+
+            try {
+                return find(schema, type.getId().getNamespace());
+            } catch (IllegalArgumentException exception) {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /**

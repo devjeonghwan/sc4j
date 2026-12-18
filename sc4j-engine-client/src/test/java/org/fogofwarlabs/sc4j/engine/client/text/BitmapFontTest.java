@@ -11,6 +11,8 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
@@ -38,6 +40,18 @@ final class BitmapFontTest {
     private static final float SCALE = 2;
     private static final float FRACTIONAL_LEFT = 4.4f;
     private static final float FRACTIONAL_TOP = 6.6f;
+    private static final float HALF_PIXEL_LEFT = 37.5f;
+    private static final float HALF_PIXEL_TOP = 12.5f;
+    private static final float FRACTIONAL_PIXEL_SCALE = 1.25f;
+    /**
+     * The framebuffer pixels per canvas unit down of a surface whose rounded logical height gives it another scale than across.
+     */
+    private static final float UNEVEN_PIXEL_SCALE_Y = 1.2508143f;
+    /**
+     * The largest distance of a framebuffer coordinate from a whole pixel that counts as whole, for float rounding.
+     */
+    private static final float WHOLE_PIXEL_TOLERANCE = 1e-3f;
+    private static final float HALF_PIXEL = 0.5f + WHOLE_PIXEL_TOLERANCE;
     /**
      * The arguments of a recorded glyph quad: left, top, width, height.
      */
@@ -71,7 +85,7 @@ final class BitmapFontTest {
     };
 
     /**
-     * Records the glyph quads a font draws, without a window.
+     * Records the glyph quads a font draws, without a window, at fixed framebuffer pixels per canvas unit.
      */
     private static final class RecordingCanvas {
         private final @NotNull List<float[]> quads;
@@ -79,7 +93,7 @@ final class BitmapFontTest {
 
         private final @NotNull Canvas canvas;
 
-        private RecordingCanvas() {
+        private RecordingCanvas(float pixelScaleX, float pixelScaleY) {
             this.quads  = new ArrayList<>();
             this.colors = new ArrayList<>();
 
@@ -87,6 +101,14 @@ final class BitmapFontTest {
                                                                (proxy, method, arguments) -> null);
 
             this.canvas = (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class}, (proxy, method, arguments) -> {
+                if (method.getName().equals("getPixelScale")) {
+                    return pixelScaleX;
+                }
+
+                if (method.getName().equals("getPixelScaleY")) {
+                    return pixelScaleY;
+                }
+
                 if (method.isDefault()) {
                     return InvocationHandler.invokeDefault(proxy, method, arguments);
                 }
@@ -137,6 +159,35 @@ final class BitmapFontTest {
                             List.of(new FontGlyph('A', ADVANCE * DETAIL_MULTIPLE, 0, 0, glyphSize, glyphSize, 0, 0)));
     }
 
+    /**
+     * Asserts that each glyph quad of {@code "AB A"} starts on a whole framebuffer pixel, at most half a pixel from its exact pen position.
+     *
+     * @param recording   the canvas the line was drawn on
+     * @param pixelScaleX the framebuffer pixels per canvas unit across
+     * @param pixelScaleY the framebuffer pixels per canvas unit down
+     */
+    private static void assertWholePixels(@NotNull RecordingCanvas recording, float pixelScaleX, float pixelScaleY) {
+        float[] exactLefts = {HALF_PIXEL_LEFT, HALF_PIXEL_LEFT + ADVANCE, HALF_PIXEL_LEFT + ADVANCE + ADVANCE + SPACE_ADVANCE};
+        float exactTop = HALF_PIXEL_TOP * pixelScaleY;
+
+        Assertions.assertEquals(exactLefts.length, recording.quads.size());
+
+        for (int index = 0; index < exactLefts.length; index++) {
+            float[] quad = recording.quads.get(index);
+            float pixelLeft = quad[0] * pixelScaleX;
+            float pixelTop = quad[1] * pixelScaleY;
+            String glyph = "glyph " + index;
+
+            Assertions.assertEquals(Math.round(pixelLeft), pixelLeft, WHOLE_PIXEL_TOLERANCE, glyph + " starts on a whole pixel across");
+            Assertions.assertEquals(Math.round(pixelTop), pixelTop, WHOLE_PIXEL_TOLERANCE, glyph + " starts on a whole pixel down");
+            Assertions.assertTrue(Math.abs(pixelLeft - exactLefts[index] * pixelScaleX) <= HALF_PIXEL, glyph + " moves at most half a pixel across");
+            Assertions.assertTrue(Math.abs(pixelTop - exactTop) <= HALF_PIXEL, glyph + " moves at most half a pixel down");
+            Assertions.assertEquals(GLYPH_SIZE, quad[2], glyph + " keeps its width");
+            Assertions.assertEquals(GLYPH_SIZE, quad[3], glyph + " keeps its height");
+        }
+    }
+
+
     @Test
     void find_drawn_multiple_should_pick_the_detail_face_for_the_pixels_per_unit() {
         ImageCanvas canvas = new ImageCanvas(CANVAS_UNITS * DETAIL_MULTIPLE, CANVAS_UNITS * DETAIL_MULTIPLE);
@@ -176,7 +227,7 @@ final class BitmapFontTest {
 
     @Test
     void draw_should_draw_glyphs_in_the_pen_color_after_color_codes() {
-        RecordingCanvas recording = new RecordingCanvas();
+        RecordingCanvas recording = new RecordingCanvas(1, 1);
 
         try (BitmapFont font = new BitmapFont(recording.canvas, createFace(), GREEN_CODE_HOOK)) {
             float pen = font.draw(recording.canvas, "A\u0001B", TEXT_LEFT, TEXT_TOP, RED);
@@ -190,7 +241,7 @@ final class BitmapFontTest {
     void draw_should_switch_back_after_a_restore_code_of_the_color_table() {
         TextColorTable table = TextColorTable.builder().setColor(GREEN_CODE, GREEN).setRestoreCode(RESTORE_CODE).build();
         TextStyle style = TextStyle.builder().setColors(table).build();
-        RecordingCanvas recording = new RecordingCanvas();
+        RecordingCanvas recording = new RecordingCanvas(1, 1);
 
         try (BitmapFont font = new BitmapFont(recording.canvas, createFace(), BitmapFont.NO_KERNING, style)) {
             font.draw(recording.canvas, "AB", TEXT_LEFT, TEXT_TOP, RED);
@@ -201,7 +252,7 @@ final class BitmapFontTest {
 
     @Test
     void measure_and_draw_should_apply_the_kerning_and_scale_of_the_style() {
-        RecordingCanvas recording = new RecordingCanvas();
+        RecordingCanvas recording = new RecordingCanvas(1, 1);
 
         try (BitmapFont font = new BitmapFont(recording.canvas, createFace(), KERNING, TextStyle.DEFAULT)) {
             Assertions.assertEquals(KERNING, font.getKerning());
@@ -228,7 +279,7 @@ final class BitmapFontTest {
 
     @Test
     void draw_should_place_glyphs_on_whole_pixels_when_pixel_snapped() {
-        RecordingCanvas recording = new RecordingCanvas();
+        RecordingCanvas recording = new RecordingCanvas(1, 1);
 
         try (BitmapFont font = new BitmapFont(recording.canvas, createFace(), BitmapFont.NO_KERNING, TextStyle.DEFAULT)) {
             TextStyle snapped = TextStyle.builder().setPixelSnapped(true).build();
@@ -242,6 +293,31 @@ final class BitmapFontTest {
                                          recording.quads.get(2));
             Assertions.assertArrayEquals(new float[]{Math.round(FRACTIONAL_LEFT + ADVANCE), Math.round(FRACTIONAL_TOP), GLYPH_SIZE, GLYPH_SIZE},
                                          recording.quads.get(3));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {1.0f, 1.25f, 2.0f})
+    void draw_should_start_snapped_glyphs_on_whole_framebuffer_pixels(float pixelScale) {
+        RecordingCanvas recording = new RecordingCanvas(pixelScale, pixelScale);
+
+        try (BitmapFont font = new BitmapFont(recording.canvas, createFace(), BitmapFont.NO_KERNING, TextStyle.DEFAULT)) {
+            TextStyle snapped = TextStyle.builder().setPixelSnapped(true).build();
+            float pen = font.draw(recording.canvas, "AB A", HALF_PIXEL_LEFT, HALF_PIXEL_TOP, RED, snapped);
+
+            Assertions.assertEquals(HALF_PIXEL_LEFT + font.measure("AB A"), pen, "the pen keeps its exact position");
+            assertWholePixels(recording, pixelScale, pixelScale);
+        }
+    }
+
+    @Test
+    void draw_should_snap_glyphs_down_by_the_pixel_scale_down() {
+        RecordingCanvas recording = new RecordingCanvas(FRACTIONAL_PIXEL_SCALE, UNEVEN_PIXEL_SCALE_Y);
+
+        try (BitmapFont font = new BitmapFont(recording.canvas, createFace(), BitmapFont.NO_KERNING, TextStyle.DEFAULT)) {
+            font.draw(recording.canvas, "AB A", HALF_PIXEL_LEFT, HALF_PIXEL_TOP, RED, TextStyle.builder().setPixelSnapped(true).build());
+
+            assertWholePixels(recording, FRACTIONAL_PIXEL_SCALE, UNEVEN_PIXEL_SCALE_Y);
         }
     }
 }

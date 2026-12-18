@@ -1,0 +1,234 @@
+package org.fogofwarlabs.sc4j.engine.app.scene;
+
+import org.fogofwarlabs.sc4j.engine.app.AppText;
+import org.fogofwarlabs.sc4j.engine.app.AppTexts;
+import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
+import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
+import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+/**
+ * Tests the notifications of the local player's units in a default session scene: ready, built and under attack, each once across a tick that
+ * runs again after a restore, the sound of a notification that the run again lacks stopped, and the under-attack throttle with its minimap ping.
+ */
+final class StandardNotificationsTest {
+    private static final long MICROSECONDS_PER_MILLISECOND = 1000;
+
+    /**
+     * Runs the ticks of an unconfirmed game scene and plays their effects.
+     */
+    private static final class TickDriver {
+        private final @NotNull SessionScene scene;
+        private final @NotNull Simulation simulation;
+        private final @NotNull Game game;
+        private final @NotNull Player person;
+
+        private TickDriver(@NotNull SessionScene scene) {
+            this.scene      = scene;
+            this.simulation = scene.getSession().getSimulation();
+            this.game       = scene.getSession().getGame();
+            this.person     = this.game.getPlayer(GameSceneScenario.PERSON_SLOT);
+        }
+
+        private int getTick() {
+            return this.game.getClock().getTick();
+        }
+
+
+        private void runTick() {
+            this.simulation.tick();
+            this.scene.getScreen().playEffects();
+        }
+
+        private void restore(@NotNull StateSnapshotBuffer snapshot) throws IOException {
+            this.simulation.restore(snapshot, false);
+        }
+
+        private @NotNull StateSnapshotBuffer capture() {
+            StateSnapshotBuffer snapshot = new StateSnapshotBuffer();
+
+            snapshot.capture(this.game, true);
+
+            return snapshot;
+        }
+
+        private @NotNull UnitView findKeep(@NotNull GameSceneScenario scenario) {
+            Unit keep = scenario.findUnit(this.scene, GameSceneScenario.PERSON_SLOT, scenario.getContent().getKeep());
+
+            return this.scene.getScreen().getView().getUnitView(keep);
+        }
+
+        private @NotNull Unit spawnNear(@NotNull UnitView place, @NotNull UnitType type) {
+            Unit unit = SkirmishScenario.spawnUnit(this.game, this.person, type, place.getX(), place.getY());
+
+            return Assertions.assertInstanceOf(Unit.class, unit, "The unit has no free place.");
+        }
+
+        private void damage(@NotNull Unit unit) {
+            CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
+
+            combat.setHitPoints(unit, combat.getHitPoints(unit) - FixedPointUtils.ONE);
+        }
+    }
+
+    @Test
+    void unit_ready_notifies_once_across_a_run_again_and_stops_when_the_unit_is_gone(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            TickDriver driver = new TickDriver(scenario.startUnconfirmedGame());
+            GameSceneScenario.RecordingLook look = scenario.getLook();
+            UnitType keeper = scenario.getContent().getKeeper();
+            String ready = scenario.getStandard().getTexts().format(AppText.NOTICE_READY, look.getNames().getName(keeper));
+
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(), look.getSounds(), "the units of the first tick are taken in without notifying");
+
+            UnitView keep = driver.findKeep(scenario);
+            StateSnapshotBuffer snapshot = driver.capture();
+
+            driver.spawnNear(keep, keeper);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNIT_READY), look.getSounds());
+            Assertions.assertTrue(scenario.getMessages(driver.scene).contains(ready), "the ready message shows");
+
+            driver.restore(snapshot);
+            driver.spawnNear(keep, keeper);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNIT_READY), look.getSounds(), "the run again with the unit notifies nothing twice");
+            Assertions.assertEquals(List.of(), look.getStoppedSounds());
+
+            driver.restore(snapshot);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNIT_READY), look.getStoppedSounds(), "the run again without the unit stops its sound");
+            Assertions.assertTrue(scenario.getMessages(driver.scene).contains(ready), "the message stays");
+        }
+    }
+
+    @Test
+    void construction_done_notifies_once_when_a_restore_runs_the_completion_again(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            TickDriver driver = new TickDriver(scenario.startUnconfirmedGame());
+            GameSceneScenario.RecordingLook look = scenario.getLook();
+            UnitType lodge = scenario.getContent().getLodge();
+            String built = scenario.getStandard().getTexts().format(AppText.NOTICE_BUILT, look.getNames().getName(lodge));
+
+            driver.runTick();
+
+            UnitView keep = driver.findKeep(scenario);
+            Unit building = driver.game.getUnitLifecycle().spawn(driver.person, lodge, keep.getX(), keep.getY(),
+                                                                 driver.game.getSystem(CollisionSystem.KEY));
+
+            Assertions.assertNotNull(building, "The lodge has no free place.");
+
+            driver.game.getUnitLifecycle().beginConstruction(building);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(), look.getSounds(), "a placed building is not ready");
+
+            StateSnapshotBuffer snapshot = driver.capture();
+
+            driver.game.getUnitLifecycle().complete(building);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.CONSTRUCTION_DONE), look.getSounds());
+            Assertions.assertTrue(scenario.getMessages(driver.scene).contains(built), "the built message shows");
+
+            driver.restore(snapshot);
+            driver.game.getUnitLifecycle().complete(building);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.CONSTRUCTION_DONE), look.getSounds(), "the run again notifies nothing twice");
+            Assertions.assertEquals(List.of(), look.getStoppedSounds(), "the run again keeps the notification");
+        }
+    }
+
+    @Test
+    void under_attack_notifies_at_most_once_per_interval_and_pings_the_minimap(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            TickDriver driver = new TickDriver(scenario.startUnconfirmedGame());
+            GameSceneScenario.RecordingLook look = scenario.getLook();
+            AppTexts texts = scenario.getStandard().getTexts();
+            int interval = (int) driver.game.getDefinition().getTickRate()
+                                            .toTicks(StandardNotifications.ATTACK_INTERVAL_MILLISECONDS * MICROSECONDS_PER_MILLISECOND);
+
+            driver.runTick();
+
+            UnitView keep = driver.findKeep(scenario);
+            MinimapPings pings = Assertions.assertInstanceOf(Minimap.class, driver.scene.getScreen().getHud().getMinimapDisplay()).getPings();
+            int attackTick = driver.getTick();
+
+            driver.damage(keep.getUnit());
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK), look.getSounds());
+            Assertions.assertTrue(scenario.getMessages(driver.scene).contains(texts.get(AppText.NOTICE_UNDER_ATTACK)), "the attack message shows");
+            Assertions.assertTrue(pings.isActive(0), "the attack pings the minimap");
+            Assertions.assertSame(MinimapPingKind.ALERT, pings.findKind(0));
+            Assertions.assertEquals(keep.getX(), pings.getX(0));
+            Assertions.assertEquals(keep.getY(), pings.getY(0));
+
+            while (driver.getTick() < attackTick + interval) {
+                driver.damage(keep.getUnit());
+                driver.runTick();
+            }
+
+            Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK), look.getSounds(), "the attacks within the interval notify nothing");
+
+            driver.damage(keep.getUnit());
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK, ClientSound.UNDER_ATTACK), look.getSounds(), "the interval ended");
+        }
+    }
+
+    @Test
+    void under_attack_throttle_forgets_the_attacks_of_ticks_that_run_again(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            TickDriver driver = new TickDriver(scenario.startUnconfirmedGame());
+            GameSceneScenario.RecordingLook look = scenario.getLook();
+
+            driver.runTick();
+
+            UnitView keep = driver.findKeep(scenario);
+            StateSnapshotBuffer snapshot = driver.capture();
+
+            driver.damage(keep.getUnit());
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK), look.getSounds());
+
+            driver.restore(snapshot);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK), look.getStoppedSounds(), "the run again without the attack stops its sound");
+
+            driver.damage(keep.getUnit());
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK, ClientSound.UNDER_ATTACK), look.getSounds(),
+                                    "an attack after the forgotten one notifies at once");
+        }
+    }
+}

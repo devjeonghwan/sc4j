@@ -2101,8 +2101,10 @@ public interface org.fogofwarlabs.sc4j.engine.file.GameFileFormat<S extends org.
   public abstract boolean matches(byte[]);
   public abstract java.lang.String getFileExtension();
   public abstract java.lang.String getName();
+  public default byte[] writeSave(org.fogofwarlabs.sc4j.engine.game.Game);
   public default org.fogofwarlabs.sc4j.engine.file.GamePlayback readPlayback(byte[]) throws java.io.IOException;
   public default org.fogofwarlabs.sc4j.engine.file.GameRecording createRecording(org.fogofwarlabs.sc4j.engine.file.RecordingStart, int);
+  public default org.fogofwarlabs.sc4j.engine.file.SavedGame readSave(byte[]) throws java.io.IOException;
   public static <F extends org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>> F find(java.util.List<? extends F>, byte[]);
 }
 
@@ -2176,6 +2178,12 @@ public final class org.fogofwarlabs.sc4j.engine.file.RecordingStart$Member {
   public org.fogofwarlabs.sc4j.engine.player.Player findPlayer();
 }
 
+public interface org.fogofwarlabs.sc4j.engine.file.SavedGame {
+  public abstract org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
+  public abstract void restore(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
+  public default org.fogofwarlabs.sc4j.engine.game.Game createGame(org.fogofwarlabs.sc4j.engine.game.GameFactory) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.file.StartDataKey<T> {
   public java.lang.Class<T> getType();
   public java.lang.String getName();
@@ -2184,6 +2192,7 @@ public final class org.fogofwarlabs.sc4j.engine.file.StartDataKey<T> {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.ControllerKind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.ControllerKind> {
+  public boolean isPlaying();
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind COMPUTER;
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind HUMAN;
   public static final org.fogofwarlabs.sc4j.engine.game.ControllerKind NEUTRAL;
@@ -4743,6 +4752,7 @@ public final class org.fogofwarlabs.sc4j.engine.rules.StandardOrders {
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getReturnResources();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getStop();
   public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders create(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders find(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema);
   public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders find(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema, java.lang.String);
   public void register(org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry);
 }
@@ -5033,7 +5043,7 @@ public final class org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.Up
   public org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.UpgradeLevelCondition(org.fogofwarlabs.sc4j.engine.content.type.UpgradeType, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.save.EngineSave {
+public final class org.fogofwarlabs.sc4j.engine.save.EngineSave implements org.fogofwarlabs.sc4j.engine.file.SavedGame {
   public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot getSnapshot();
@@ -5043,10 +5053,12 @@ public final class org.fogofwarlabs.sc4j.engine.save.EngineSave {
 public final class org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat implements org.fogofwarlabs.sc4j.engine.file.GameFileFormat<org.fogofwarlabs.sc4j.engine.file.GameFileSummary> {
   public boolean matches(byte[]);
   public byte[] write(org.fogofwarlabs.sc4j.engine.save.EngineSave);
+  public byte[] writeSave(org.fogofwarlabs.sc4j.engine.game.Game);
   public java.lang.String getFileExtension();
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.file.GameFileSummary readSummary(byte[]) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.file.SavedGame readSave(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.save.EngineSave createSave(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.save.EngineSave read(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat(org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec);
@@ -5245,6 +5257,7 @@ public interface org.fogofwarlabs.sc4j.engine.session.ReplayStart$Factory {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SessionFactory {
+  public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>);
   public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player);
   public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.simulation.TickInputs);
   public static org.fogofwarlabs.sc4j.engine.session.GameSession createLocal(org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandSink);

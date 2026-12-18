@@ -46,7 +46,7 @@ final class RoomListTest {
         }
 
         void completeLastSearch(@NotNull String roomName) {
-            this.searches.getLast().complete(new FoundRoom<>(HOST, this.searches.size(), new RoomDescription(roomName, "Ashen Ford", 1, CAPACITY)));
+            this.searches.getLast().complete(new FoundRoom<>(HOST, this.searches.size(), new RoomDescription(roomName, "Crossing", 1, CAPACITY)));
         }
 
 
@@ -155,9 +155,9 @@ final class RoomListTest {
                                                             List.of(otherNetwork.getLocalAddress(), hostNetwork.getLocalAddress()))) {
             List<LanRoomDirectory> directories = List.of(host, other, client);
 
-            other.publish(new RoomDescription("Newer duel", "Ashen Ford", 1, CAPACITY), "");
+            other.publish(new RoomDescription("Newer duel", "Crossing", 1, CAPACITY), "");
 
-            PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "Ashen Ford", 1, CAPACITY), "");
+            PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "Crossing", 1, CAPACITY), "");
             RoomList<InetSocketAddress> list = new RoomList<>(client);
 
             Assertions.assertTrue(list.getRooms().isEmpty(), "no room before a search completes");

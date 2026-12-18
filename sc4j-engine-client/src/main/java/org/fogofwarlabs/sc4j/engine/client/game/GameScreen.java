@@ -298,6 +298,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private @NotNull TerrainColors terrainColors;
         private @Nullable WorldLayer terrainLayer;
         private @Nullable WorldLayer unitLayer;
+        private boolean damagedUnitBarsShown;
 
         private @Nullable Camera camera;
         private @Nullable PartFactory<CameraDriver> cameraDriverFactory;
@@ -310,7 +311,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private @Nullable ScreenPointer pointer;
 
         /**
-         * Creates a {@link Builder} instance with the default terrain colours, the colour terrain layer, the footprint unit layer and the engine
+         * Creates a {@link Builder} instance with the default terrain colours, the colour terrain layer, the shape unit layer and the engine
          * parts.
          *
          * @param session    the session the screen shows
@@ -338,9 +339,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.names  = names;
             this.locale = locale;
 
-            this.terrainColors = new TerrainColors();
-            this.terrainLayer  = null;
-            this.unitLayer     = null;
+            this.terrainColors        = new TerrainColors();
+            this.terrainLayer         = null;
+            this.unitLayer            = null;
+            this.damagedUnitBarsShown = false;
 
             this.camera              = null;
             this.cameraDriverFactory = null;
@@ -384,11 +386,24 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * <p>
          * The caller closes a layer that holds resources.
          *
-         * @param unitLayer the layer, or {@code null} for the footprint {@link UnitLayer}
+         * @param unitLayer the layer, or {@code null} for the shapes and projectile dots of {@link UnitLayer#createStandardView}
          * @return this instance for chaining
          */
         public @NotNull Builder setUnitLayer(@Nullable WorldLayer unitLayer) {
             this.unitLayer = unitLayer;
+
+            return this;
+        }
+
+        /**
+         * Sets whether the engine selection layer also draws the bars of the damaged units that are not selected
+         * ({@link SelectionLayer#setDamagedUnitBarsShown}). The default unit layer always shows them.
+         *
+         * @param damagedUnitBarsShown {@code true} to draw the bars of damaged units, {@code false} to draw the bars of selected units only
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setDamagedUnitBarsShown(boolean damagedUnitBarsShown) {
+            this.damagedUnitBarsShown = damagedUnitBarsShown;
 
             return this;
         }
@@ -550,18 +565,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Creates the engine world view: terrain, units (footprints without a unit layer), selection, rally points, placement and fog.
+     * Creates the engine world view: terrain, units (shapes and projectile dots without a unit layer), selection with the unit bars, rally points,
+     * placement and fog.
      */
     private static @NotNull WorldView createStandardWorldView(@NotNull PartContext context,
-                                                              @NotNull WorldLayer terrainLayer, @Nullable WorldLayer unitLayer) {
+                                                              @NotNull WorldLayer terrainLayer, @Nullable WorldLayer unitLayer,
+                                                              boolean damagedUnitBarsShown) {
         Canvas canvas = context.getCanvas();
         GameView view = context.getView();
         ScreenSelection selection = context.getScreenSelection();
+        SelectionLayer selectionLayer = new SelectionLayer(canvas, view, selection.getSelection(), selection.getDrag());
         List<WorldLayer> worldLayers = new ArrayList<>();
 
+        selectionLayer.setDamagedUnitBarsShown(damagedUnitBarsShown || unitLayer == null);
+
         worldLayers.add(terrainLayer);
-        worldLayers.add(unitLayer != null ? unitLayer : new UnitLayer(canvas, view));
-        worldLayers.add(new SelectionLayer(canvas, view, selection.getSelection(), selection.getDrag()));
+        worldLayers.add(unitLayer != null ? unitLayer : UnitLayer.createStandardView(canvas, view));
+        worldLayers.add(selectionLayer);
         worldLayers.add(new RallyLayer(canvas, view, selection.getSelection()));
         worldLayers.add(context.getPlacement());
         worldLayers.add(new FogLayer(canvas, view));
@@ -689,6 +709,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         if (worldViewFactory == null) {
             WorldLayer givenTerrain = builder.terrainLayer;
             WorldLayer unitLayer = builder.unitLayer;
+            boolean damagedUnitBarsShown = builder.damagedUnitBarsShown;
             WorldLayer terrainLayer;
 
             if (givenTerrain != null) {
@@ -698,7 +719,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                 terrainLayer    = standardTerrain;
             }
 
-            worldViewFactory = parts -> createStandardWorldView(parts, terrainLayer, unitLayer);
+            worldViewFactory = parts -> createStandardWorldView(parts, terrainLayer, unitLayer, damagedUnitBarsShown);
         }
 
         this.session    = shownSession;

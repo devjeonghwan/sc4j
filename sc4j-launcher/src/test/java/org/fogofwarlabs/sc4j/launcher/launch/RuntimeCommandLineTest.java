@@ -84,9 +84,9 @@ final class RuntimeCommandLineTest {
     @Test
     void create_should_pass_the_user_node_list_once_saved_and_no_seeds_without_a_list(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
-        Path jar = directory.resolve("mods").resolve("demo.jar");
+        Path jar = directory.resolve("mods").resolve("example.jar");
 
-        Assertions.assertFalse(RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        Assertions.assertFalse(RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                          TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                  .getArguments().contains("--seeds"),
                                "without a list the peers file is the only seed source");
@@ -94,7 +94,7 @@ final class RuntimeCommandLineTest {
         Files.createDirectories(install.getBeaconLinkFiles().getNodesFile().getParent());
         Files.writeString(install.getBeaconLinkFiles().getNodesFile(), NODE_LIST);
 
-        List<String> arguments = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        List<String> arguments = RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                            TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                    .getArguments();
 
@@ -104,24 +104,24 @@ final class RuntimeCommandLineTest {
     @Test
     void create_should_ask_for_no_port_mapping_only_when_the_setting_is_off(@TempDir @NotNull Path directory) {
         InstallLayout install = InstallLayout.of(directory);
-        Path jar = directory.resolve("mods").resolve("demo.jar");
+        Path jar = directory.resolve("mods").resolve("example.jar");
 
-        Assertions.assertFalse(RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        Assertions.assertFalse(RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                          TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                  .getArguments().contains("--no-port-mapping"));
-        Assertions.assertEquals("--no-port-mapping", RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), false, null, null,
-                                                                               TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
+        Assertions.assertEquals("--no-port-mapping", RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), false, null,
+                                                                               null, TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                                        .getArguments().getLast());
     }
 
     @Test
     void create_should_pass_the_launcher_link_socket_and_its_token_only_in_the_environment(@TempDir @NotNull Path directory) {
         InstallLayout install = InstallLayout.of(directory);
-        Path jar = directory.resolve("mods").resolve("demo.jar");
+        Path jar = directory.resolve("mods").resolve("example.jar");
         LauncherLinkAddress link = LauncherLinkAddress.create(directory.resolve("userdata").resolve("run").resolve("launcher-1.sock"));
-        RuntimeCommandLine linked = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, link, null,
+        RuntimeCommandLine linked = RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, link, null,
                                                               TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true);
-        RuntimeCommandLine unlinked = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        RuntimeCommandLine unlinked = RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                                 TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true);
         List<String> arguments = linked.getArguments();
 
@@ -135,14 +135,14 @@ final class RuntimeCommandLineTest {
     @Test
     void create_should_pass_the_translation_preset_and_a_cpu_device_only_when_given(@TempDir @NotNull Path directory) {
         InstallLayout install = InstallLayout.of(directory);
-        Path jar = directory.resolve("mods").resolve("demo.jar");
-        List<String> translated = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null,
+        Path jar = directory.resolve("mods").resolve("example.jar");
+        List<String> translated = RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null,
                                                             "index-translate-2b", TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory, true)
                                                     .getArguments();
-        List<String> onCpu = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null,
+        List<String> onCpu = RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null,
                                                        "index-translate-2b", TranslationDevice.CPU, Locale.ENGLISH, directory, true)
                                                .getArguments();
-        List<String> untranslated = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        List<String> untranslated = RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                               TranslationDevice.CPU, Locale.ENGLISH, directory, true)
                                                       .getArguments();
 
@@ -156,10 +156,10 @@ final class RuntimeCommandLineTest {
 
     @Test
     void create_should_use_the_unix_java_program_outside_windows(@TempDir @NotNull Path directory) throws IOException {
-        Path jar = directory.resolve("mods").resolve("demo.jar");
+        Path jar = directory.resolve("mods").resolve("example.jar");
         InstallLayout install = InstallLayout.of(directory);
         Path java = writePrograms(install, directory.resolve("jdk"), "java");
-        RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                                    TranslationDevice.AUTOMATIC, Locale.ENGLISH, directory.resolve("jdk"), false);
 
         Assertions.assertEquals(java, commandLine.getProgram());
@@ -168,7 +168,7 @@ final class RuntimeCommandLineTest {
 
     @Test
     void create_should_report_each_missing_program_file(@TempDir @NotNull Path directory) throws IOException {
-        Path jar = directory.resolve("mods").resolve("demo.jar");
+        Path jar = directory.resolve("mods").resolve("example.jar");
         InstallLayout install = InstallLayout.of(directory);
         Path javaHome = directory.resolve("java");
         Path java = writePrograms(install, javaHome, "java.exe");
@@ -176,17 +176,17 @@ final class RuntimeCommandLineTest {
         Path libraries = install.getRuntimeDirectory().resolve("lib");
 
         Files.delete(libraries);
-        Assertions.assertEquals(libraries, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        Assertions.assertEquals(libraries, RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                                      TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true)
                                                              .getMissingProgram());
 
         Files.delete(launchFile);
-        Assertions.assertEquals(launchFile, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        Assertions.assertEquals(launchFile, RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                                       TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true)
                                                               .getMissingProgram());
 
         Files.delete(java);
-        Assertions.assertEquals(java, RuntimeCommandLine.create(install, "demo", jar, getAccountDirectory(install), true, null, null,
+        Assertions.assertEquals(java, RuntimeCommandLine.create(install, "example", jar, getAccountDirectory(install), true, null, null,
                                                                 TranslationDevice.AUTOMATIC, Locale.ENGLISH, javaHome, true)
                                                         .getMissingProgram());
     }

@@ -23,8 +23,9 @@ import java.util.*;
  * {@link RoomDirectory} of a {@link LanNetwork}. A search sends a query to the directory's query targets (by default the loopback address and
  * the broadcast address of every IPv4 interface, at the default port {@value LanNetwork#DEFAULT_PORT}, {@link #findBroadcastTargets}) every
  * {@value #QUERY_INTERVAL_MILLIS} ms and is complete {@value #SEARCH_MILLIS} ms after it started; every host there answers with its published
- * room. A found room's host is the answer's sender, where the room's lobby is reached. The directory publishes one room at a time; a join is
- * the host's address, since a local network checks no join itself.
+ * room. A found room's host is the answer's sender, where the room's lobby is reached; a room of this machine that answers at several of its
+ * addresses at one port, such as the loopback address and an interface address, is found once. The directory publishes one room at a time; a
+ * join is the host's address, since a local network checks no join itself.
  * <p>
  * Wire format, big-endian, inside the port's datagrams: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte) and the message type
  * (one byte); a query (type 1) has no body; a room (type 2) has the room's {@link SessionIdentity} in its wire form, the room name, the host's
@@ -138,7 +139,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
     }
 
     /**
-     * Holds one search: the rooms that answered its queries, by host.
+     * Holds one search: the rooms that answered its queries, one per host.
      */
     private static final class LanRoomSearch implements RoomSearch<InetSocketAddress> {
         private final @NotNull List<@NotNull FoundRoom<InetSocketAddress>> rooms;
@@ -200,7 +201,7 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         }
 
         private static void remove(@NotNull List<@NotNull FoundRoom<InetSocketAddress>> rooms, @NotNull InetSocketAddress host) {
-            rooms.removeIf(room -> room.getHost().equals(host));
+            rooms.removeIf(room -> isSameHost(room.getHost(), host));
         }
     }
 
@@ -238,6 +239,34 @@ public final class LanRoomDirectory implements RoomDirectory<InetSocketAddress> 
         }
 
         return List.copyOf(targets);
+    }
+
+    /**
+     * Tests whether two answers come from the same host: from the same address, or from one port at two addresses of this machine (loopback
+     * or interface addresses), as a room of this machine answers a query to the loopback address and one to a broadcast address.
+     *
+     * @param first  the first answer's sender
+     * @param second the second answer's sender
+     * @return {@code true} if both answers come from the same host, {@code false} otherwise
+     */
+    static boolean isSameHost(@NotNull InetSocketAddress first, @NotNull InetSocketAddress second) {
+        return first.equals(second) || (first.getPort() == second.getPort() && isLocal(first.getAddress()) && isLocal(second.getAddress()));
+    }
+
+    private static boolean isLocal(@Nullable InetAddress address) {
+        if (address == null) {
+            return false;
+        }
+
+        if (address.isLoopbackAddress() || address.isAnyLocalAddress()) {
+            return true;
+        }
+
+        try {
+            return NetworkInterface.getByInetAddress(address) != null;
+        } catch (SocketException exception) {
+            return false;
+        }
     }
 
 

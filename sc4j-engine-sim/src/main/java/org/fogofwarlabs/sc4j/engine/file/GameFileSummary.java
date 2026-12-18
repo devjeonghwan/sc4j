@@ -13,7 +13,7 @@ import java.util.List;
  */
 public class GameFileSummary {
     /**
-     * Returns the human and computer slots of a setup, in slot order.
+     * Returns the human and computer slots of a setup ({@link ControllerKind#isPlaying()}), in slot order.
      *
      * @param slots the slots of a game's setup
      * @return the playing slots
@@ -22,7 +22,7 @@ public class GameFileSummary {
         List<PlayerSlot> playing = new ArrayList<>(slots.size());
 
         for (PlayerSlot slot : slots) {
-            if (slot.getControllerKind() == ControllerKind.HUMAN || slot.getControllerKind() == ControllerKind.COMPUTER) {
+            if (slot.getControllerKind().isPlaying()) {
                 playing.add(slot);
             }
         }

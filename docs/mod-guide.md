@@ -2,7 +2,7 @@
 
 **English** | [한국어](mod-guide.ko.md)
 
-A mod is a game for the SC4J engine: one jar with the manifest `sc4j-mod.json`. Chapter 1 builds a first mod, chapter 2 shows how to do each task, chapter 3 explains the concepts and chapter 4 holds the reference tables. Each how-to names the demo classes ([`mods/demo/`](../mods/demo/)) that implement it.
+A mod is a game for the SC4J engine: one jar with the manifest `sc4j-mod.json`. Chapter 1 builds a first mod, chapter 2 shows how to do each task, chapter 3 explains the concepts and chapter 4 holds the reference tables. Each how-to names the example classes ([`mods/example/`](../mods/example/)) that implement it; [`mods/example-client/`](../mods/example-client/) is a mod with a client of its own.
 
 ## 1. Getting started
 
@@ -247,7 +247,7 @@ registration.registerResourceProvider(assets);
 
 Result: the content's types are registered for every game of the mod, and the client loads the pack's pictures, sounds and fonts. `PackAssets` is `Closeable`; the mod closes it in `close()`.
 
-Demo: [pack](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/content/DemoContent.java).
+Example: [pack](../mods/example/src/main/resources/example/pack/), [`ExampleContent`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/content/ExampleContent.java).
 
 #### 2.1.1 Declare units in content.json
 
@@ -257,32 +257,39 @@ Demo: [pack](../mods/demo/src/main/resources/demo/pack/), [`DemoContent`](../mod
 - A weapon's `targets` filter names the movement layers it hits (`{"layers": ["ground"]}`).
 - A `cost` needs `resourceKinds` and a start amount (`StandardRulesetSettings.Builder.setStartResources`, set before the map's units are placed).
 - A `capacityUsed` (`{"supply": 2}`) needs a `capacityKinds` section and a unit with `capacityProvided`.
-- `requirements` such as `"spearman": [{"actor": "keep"}]` let a building train a unit.
+- `requirements` such as `"north-soldier": [{"actor": "north-barracks"}]` let a building train a unit; `{"completed": "north-hall"}` needs a completed unit of that type.
 - A `sightRange` is in world units.
 
-Part of the demo's `content.json`:
+Part of the example's `content.json`:
 
 ```json
 {
   "format": 1,
   "resourceKinds": {
-    "gold": {"gatherAmount": 8, "gatherTime": 24}
+    "ore": {"gatherAmount": 8, "gatherTime": 24}
   },
   "capacityKinds": {
-    "supply": {"perFaction": true}
+    "food": {"perFaction": true}
   },
   "weapons": {
-    "pike": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}}
+    "sword": {"damage": 7, "cooldown": 22, "maximumRange": 20, "targets": {"layers": ["ground"]}}
   },
   "factions": {
-    "dawnhold": {"worker": "tiller", "townHall": "hearthstead", "capacityProvider": "larder", "resourceKinds": ["gold"], "startUnits": ["tiller", "tiller", "tiller", "tiller"]}
+    "north": {"worker": "north-worker", "townHall": "north-hall", "capacityProvider": "north-house", "resourceKinds": ["ore"],
+              "startUnits": ["north-worker", "north-worker", "north-worker", "north-worker"]}
   },
   "units": {
-    "hearthstead": {"faction": "dawnhold", "hitPoints": 600, "armor": 1, "sightRange": 256, "cost": {"gold": 400}, "buildTime": 600, "capacityProvided": {"supply": 10}, "collision": {"left": 47, "up": 47, "right": 47, "down": 47}, "footprint": {"width": 3, "height": 3}, "tags": ["structure", "resource-depot"], "visual": "hearthstead", "dyingTime": 240, "trains": ["tiller"]},
-    "pikeward": {"faction": "dawnhold", "motionProfile": "steady-stride", "hitPoints": 70, "armor": 1, "sightRange": 224, "targetAcquisitionRange": 160, "weapons": ["pike"], "cost": {"gold": 50}, "buildTime": 150, "capacityUsed": {"supply": 2}, "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard", "visual": "pikeward", "dyingTime": 64}
+    "north-hall": {"faction": "north", "hitPoints": 600, "armor": 1, "sightRange": 256, "cost": {"ore": 400}, "buildTime": 600,
+                   "capacityProvided": {"food": 10}, "collision": {"left": 47, "up": 47, "right": 47, "down": 47},
+                   "footprint": {"width": 3, "height": 3}, "tags": ["structure", "resource-depot"], "trains": ["north-worker"]},
+    "north-soldier": {"faction": "north", "motionProfile": "walk", "hitPoints": 70, "armor": 1, "sightRange": 224, "targetAcquisitionRange": 160,
+                      "weapons": ["sword"], "cost": {"ore": 50}, "buildTime": 150, "capacityUsed": {"food": 2},
+                      "collision": {"left": 7, "up": 7, "right": 7, "down": 7}, "idleOrder": "guard"}
   },
   "requirements": {
-    "tiller": [{"actor": "hearthstead"}]
+    "north-worker": [{"actor": "north-hall"}],
+    "north-barracks": [{"actor": "north-worker"}, {"completed": "north-hall"}],
+    "north-soldier": [{"actor": "north-barracks"}]
   }
 }
 ```
@@ -356,7 +363,7 @@ registration.getGameDefinition()
 
 Result: every game of the mod runs the standard systems and tick phases, with the mod's combat system in the position of the standard one. The mod's games use `ruleset.getCommands().getRegistry()` as their commands.
 
-Demo: [`DemoRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/rules/DemoRules.java).
+Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java).
 
 #### 2.2.1 Start from the standard ruleset
 
@@ -569,7 +576,7 @@ Sounds:
 - `Game.create(definition, setup)` resolves the map, creates and attaches the systems, runs the initializers (start resources, available units) and then the map populator.
 - The map populator places the map's content settings, its preplaced units (resource containers with their resources) and each faction's town hall and start units at the start locations, all through the unit lifecycle.
 
-Demo: [`DemoGames`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/game/DemoGames.java).
+Example: [`ExampleGames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/game/ExampleGames.java).
 
 #### 2.2.10 Triggers
 
@@ -647,7 +654,7 @@ sink.submit(player, train, train.create(game, building, type));
 
 Result: the command travels with the tick inputs, runs at the same tick on every machine and trains the unit through the player actions.
 
-Demo: [`DemoOrders`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/order/DemoOrders.java).
+Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/order/ExampleOrders.java) and the example's own command [`SetTickRateCommandType`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/order/SetTickRateCommandType.java).
 
 #### 2.3.1 Orders
 
@@ -718,7 +725,7 @@ Goal: maps for the mod's games, available in the storage from the first run.
 
 Result: the map is in `userdata/mods/<id>/maps/` and every game of the mod can be played on it.
 
-Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/DemoMaps.java).
+Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/map/ExampleMaps.java), [`crossing.json`](../mods/example/src/main/resources/example/maps/crossing.json).
 
 #### 2.4.1 Map model and grids
 
@@ -769,7 +776,7 @@ Demo: [`DemoMaps`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/map/Dem
 
 The client shows the world plane with `SquareProjection` (as it is; an isometric map's diamonds show as diamonds) or `IsometricProjection` (a square map turned into diamonds; its cell size is the map topology's cell width) and outlines cells by the topology's corners.
 
-Demo: [`DemoWorldUtils`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoWorldUtils.java).
+Example: [`ExampleWorld`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleWorld.java) of the example client; the default client's [`StandardGameWorld`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardGameWorld.java).
 
 #### 2.4.5 First-run content
 
@@ -802,7 +809,7 @@ private static void copySeeds(ModContext context) throws IOException {
 - Then the mod reads every `*.json` of `maps/` in file name order and skips invalid maps with a warning.
 - A new map gets a unique `name`, goes under `src/main/resources/<id>/seed/maps/` and into the list (`"maps/second-field.json"`).
 - A changed seed does not replace an existing copy: delete the copy or run with another `--storage`.
-- The demo reads its maps from the jar and keeps received maps beside them.
+- The example reads its maps from the jar and keeps received maps in its map folders (`FolderLobbyMaps`).
 
 ### 2.5 Client screens
 
@@ -816,7 +823,9 @@ Example code: `FirstScene` in [section 1.3](#13-the-mods-files).
 
 Result: a window run opens the first screen; `client.requestQuit()` ends the run.
 
-Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/) (`MainMenuScene`, `GameSetupScene`, `DemoGameScene`, `DemoGameScreen`, `ReplayViewerScene` over `GameFileListScene`, `NetworkScene`, `BeaconLinkScene`, ...).
+A mod with games may take the engine default client instead ([section 2.5.13](#2513-the-engine-default-client)).
+
+Example: an own client in the [example client package](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/) (`ExampleClientFactory`, `TitleScene`, `WatchScene`).
 
 #### 2.5.1 Client shell and scenes
 
@@ -836,7 +845,7 @@ Demo: [client package](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/cli
   - A handler that returns `true` takes the event and ends its route: no later handler, layer, layer drag or scene sees it.
   - One that returns `false` only follows the input, for example the pointer and button state, client-wide hotkeys or the key states a game records.
   - The handlers stay across scene switches until they are removed.
-- A mod with games and no client gets the engine default client (`StandardClientFactory`, `engine.app.scene`): main menu, skirmish setup, game, replay and options scenes in the look of a `ClientLook`, with the session commands `/speed`, `/pause`, `/resume` and `/leave` (`SessionCommands`). It records replays in the first replay format and plays any replay format that plays back.
+- A mod with games and no client gets the engine default client ([section 2.5.13](#2513-the-engine-default-client)).
 
 #### 2.5.2 Display and audio
 
@@ -865,7 +874,7 @@ Widgets:
 - The toolkit is built in code first. One widget base: `Widget` (id, name, bounds, shown, enabled, hover, press, focus, text, alignment, hotkey, default and cancel flags) and `Container` with a `Layout` (`GridLayout`, `LinearLayout`, or own bounds).
 - Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, over the models of `ui.model`.
 - Widgets have only this code API; they know no dialog file.
-- Building in code: `UiLayer layer = new UiLayer("menu", theme, false)`, add widgets with `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`, then bind their handlers (engine: `GameFileListScene`, `WaitingDialog`; the demo menus bind handlers to the widgets of their dialog files).
+- Building in code: `UiLayer layer = new UiLayer("menu", theme, false)`, add widgets with `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`, then bind their handlers (engine: `GameFileListScene`, `WaitingDialog`, and the default scenes through `MenuLayerBuilder`).
 
 Layers:
 
@@ -919,7 +928,7 @@ Options forms:
   - `register(SettingType, FieldViewFactory)` and `register(SettingKey<?>, FieldViewFactory)` for a game's own view; `findView(key)`.
 - A view binds when the panel joins a layer, passes each edit to its field, and `readValue()` reads what a widget shows; `ChoiceFieldView.ofValues` shows offered values in a combo box of a dialog file.
 - A dialog with widgets of its own holds its form in a `SettingsFormBinding`: `attachChoice(controller, box, key, values, names)` shows a field in a combo box of the dialog, and `apply(values)` reads every view and applies the form.
-- The demo's and the default options popups use it.
+- The default options popup (`StandardOptionsPopup`) uses it.
 
 #### 2.5.7 Dialog files and control kinds
 
@@ -1026,7 +1035,7 @@ Camera:
 
 World view:
 
-- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer` and `UnitLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
+- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer`, `UnitLayer` and `ProjectileLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
 - The terrain layers hear the game's terrain from their first draw until they are closed (`TerrainTileCache`, which a mod's own terrain layer uses the same way); the game screen creates the colour layer only for its own world view without a terrain layer.
 - A layer with timed visuals, for example a colour cycle that steps at interface ticks or an indicator that fades on the frame time, overrides `update(milliseconds, interfaceTicks)` (by default it updates nothing). `WorldView.update` runs the layers in order, and the game screen calls it at its parts step, so the layer needs no loop of its own.
 - `world.sprite` (`VisualSprite`, `VisualSprites`, `ImpactSprite`) and `world.pick` (`WorldPicker`, `SelectionBox`).
@@ -1055,7 +1064,7 @@ Client actions:
 
 `GameScreen` is the default in-game screen and the composition root of its parts, built with `new GameScreen.Builder(session, view, canvas, layers, font, projection, names, locale)` and then `build()`. Builder options:
 
-- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`.
+- `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)` for a camera the game created with its session, which the screen moves and lays out but does not own and leaves as it is when it closes.
 - `setPointer(pointer)` for a `ScreenPointer` of the game's own (a negative column while there is no pointer) whose position the edge scroll, the engine cursor resolver and the placement footprint follow, for example the system cursor by the game's own focus and window rules or a fixed pointer. By default it is the input route's last moved position (`screen.getPointer()`).
 
@@ -1101,6 +1110,36 @@ Update:
 - Audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again when it hears the volume rise, as a listener added after the player.
 - The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
+
+#### 2.5.13 The engine default client
+
+A mod that registers its games and no client gets the engine default client (`StandardClientFactory`, package `engine.app.scene`). A mod that keeps it with a look of its own registers it itself: `registration.registerClient(new StandardClientFactory(lookFactory))`.
+
+- The look is a `ClientLook`: font, theme, shown names, team colours, the game screen's world (`createWorld`, by default `StandardGameWorld`, shapes without pictures) and command card, sounds (`play(ClientSound)`), music (`playMusic(ClientMusic)`) and the pictures behind the loading and outcome scenes (`drawLoadingPicture`, `drawOutcomePicture`). The defaults play and draw nothing.
+- `StandardLook.Builder` makes the engine look with the mod's names (`setNames`), command card keys (`setHotkeys`) and team colours (`setTeamColors`).
+- `StandardClient` holds what the scenes share: the client, the games, the look, the engine texts, player names, setup descriptions, replay recording, saves, network rooms and button sounds.
+
+Scenes:
+
+- Main menu (`StandardMenuScene`): skirmish, load, local network, replays, options, quit.
+- Skirmish setup (`SkirmishSetupScene`): the map and, for each playing slot of the mod's setup, who plays it (you, computer or nobody) and its faction; a line describes the setup.
+- Loading (`StandardLoadingScene`): the map name and the players as text over the look's loading picture.
+- Game (`StandardGameScene`): a local game against the computer players with the production queue panel. The game menu pauses the game and has Save; `/speed`, `/pause`, `/resume` and `/leave` are its commands. The game records its replay in the run's first replay format.
+- Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
+- Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
+- Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back (`/seek`).
+- Options (`StandardOptionsPopup`): the engine settings sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed ([section 2.11.4](#2114-engine-settings)).
+- Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
+- Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
+- Notifications (`StandardNotifications`): unit ready, construction done and under attack, with the look's sounds.
+
+Own client:
+
+- A mod with scenes of its own creates a `StandardClient` with its look, sets its own main menu (`setMenu`) and opens engine scenes from its scenes, such as `StandardOptionsPopup.open`, `GameFileListScene.createReplayList` and `StandardReplayScene`.
+- `LocalGameScene` is the shared part of a local game scene: a new game from a setup or one loaded from a save, pacing at the game speed, the replay recording, the pause of the game menu. A subclass creates the session (`createSession(context, game)`, with or without a local player) and shows what follows the decided game (`onDecided(game, replay)`).
+- `ClientLook.createWorld` gives the game screen the mod's own world; `drawLoadingPicture`, `drawOutcomePicture` and `playMusic` give pictures and music to the engine scenes.
+
+Example: the default client in [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java) and [`ExampleLookFactory`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleLookFactory.java); an own client in the [example client package](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/) ([`ExampleClientFactory`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientFactory.java), [`TitleScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/TitleScene.java), [`WatchScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/WatchScene.java) over `LocalGameScene`, [`ExampleLook`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleLook.java), [`ExampleWorld`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleWorld.java)).
 
 ### 2.6 Computer players
 
@@ -1241,7 +1280,7 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 
 Result: the run records and plays replays in the engine format (`.sc4r`) and saves games in the engine save format; the files go to `replays/` and `saves/` of the storage.
 
-Demo: [`DemoMod`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoMod.java), `ReplayViewerScene` over the engine's `GameFileListScene`.
+Example: [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java) (the engine formats); the default client lists replays and saves with `GameFileListScene` ([section 2.5.13](#2513-the-engine-default-client)).
 
 #### 2.8.1 Replay and save formats
 
@@ -1259,6 +1298,12 @@ Recording:
 - The recorder also hears the session's commands the game does not run, such as a chat line, through `Simulation.recordSessionCommand` and `TickRecorder.recordSessionCommand`.
 - A network session hands it every departure of a member at the tick it takes effect (`DepartureCommandType`, a `DepartureCommand` of the kind and reason, with the member's player, none for an observer).
 - The mod records in its first replay format, `ModRun.findRecordingFormat()`, and `ModRun.writeReplay(recording, baseName)` writes the recording to the replay folder under the base name with the format's `getFileExtension()`.
+
+Saving:
+
+- A save format also saves and loads games: `writeSave(game)` writes the file of a game between ticks, `readSave(contents)` returns a `SavedGame` whose `createGame(games)` creates the game of its setup with the saved state.
+- The mod saves in its first save format: `ModRun.writeSave(game, baseName)` writes to the save folder under the base name with the format's `getFileExtension()`; `ModRun.readSave(file)` reads a file through the save format that recognizes it.
+- The engine default client saves a local game from the game menu (Save) and loads it from the main menu (Load, the list of `GameFileListScene.createSaveList`) into a `StandardGameScene`.
 
 Files:
 
@@ -1353,7 +1398,9 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 Result: other machines of the local network find the room, join it and play the game in lockstep; `game.poll()` runs the network every frame, and `game.start(seed)` starts the game once `lobby.isReadyToStart()`.
 
-Demo: [`DemoLobby`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoLobby.java), [`DemoRoomRules`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoRoomRules.java), [`DemoChat`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoChat.java), [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java), [`DemoNetworkSettings`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoNetworkSettings.java).
+The engine room parts do these steps for a mod's games ([section 2.9.4](#294-rooms-and-lobbies)): [`RoomSession`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/RoomSession.java), [`GameChat`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/GameChat.java), [`NetworkGameSettings`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/NetworkGameSettings.java), [`ModRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/room/ModRoomRules.java), and [`ModGames.createRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/ModGames.java) with `NetworkGameSettings.createTurnRateData`.
+
+Example: [`ExampleGames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/game/ExampleGames.java) keeps the default room rules; [`ExampleNetworkGameTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/game/ExampleNetworkGameTest.java) plays a room's game over UDP.
 
 #### 2.9.1 Modules
 
@@ -1421,6 +1468,17 @@ Lobbies:
 - A room the host announces without the guest ends its lobby with `CONNECTION_LOST`.
 - The host disconnects the address of a departed guest only when the guest did not close its connection itself and no other open guest connection comes from that address.
 
+Room sessions (package `engine.net.room`):
+
+- `RoomSessionFactory` hosts a room (`host`: a `LobbyHost`, published in a room directory if one is given) or joins one (`join`: a `LobbyGuest`) on any `GameNetwork` and gives a `RoomSession`.
+- A `RoomSession` is the `NetworkGame` over the lobby, with the links, timeouts and snapshot interval of its `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`getRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
+  - `reportReady()` reports the ready stage of the start barrier: the first tick waits for every machine, and a machine that does not report within the transport's drop time of a disconnected participant is removed.
+  - `runDueTicks(elapsedMilliseconds)` runs the due ticks, `isDecided()` tells a final outcome, `close()` closes the lobby and the network.
+- `GameChat` (`RoomSession.createChat()`) sends a line to every other machine (`send`) or to the member of a name (`sendTo`), at most 120 code points.
+- `NetworkGameSettings(tickRate)` gives the turn rates (`getTurnRates()`, `getDefaultTurnRate()`), the turn-based rules (`createTurnBasedRules(turnRate)`), link conditions, timeouts and the snapshot interval. `createTurnRateData()` publishes the turn rate as one byte of room mod data, and `readTurnRate(description)` reads it.
+- `ModRoomRules` (package `engine.mod.room`) are the room rules of a mod's games: the room slots from the playing slots of `ModGames.createSetup`, the members' factions, the map's neutral players, and the mod data from a `RoomModData` hook (`setModData`).
+- `ModGames.createRoomRules(settings)` gives the rules of the mod's rooms, which the default client and the `network-game` task use: by default `ModRoomRules` with `settings.createTurnRateData()`. A mod overrides it for rules of its own, such as a subclass with its own limits.
+
 Maps in the lobby:
 
 - `MapExchange` streams a missing map over the transfer port from the host's `LobbyMaps.openMap(map)` source into the receiver of the joiner's `LobbyMaps.createReceiver(map)`, so neither side holds the map in memory unless its source or receiver does.
@@ -1465,7 +1523,7 @@ Maps in the lobby:
 - Channels below 16 (`PeerMessages.FIRST_GAME_CHANNEL`) are the engine's, a message holds at most 65535 bytes, and the messages never drop a participant themselves.
 - `StartBarrier(messages, clock)` (package `game`): named stages the participants pass together before the first tick, for example a ready step.
   - `report(stage)`, `poll()` after the messages' poll, `isPassed(stage)` once every participant that did not depart reported it, `getAwaitedPeers(stage)`, `getWaitingMillis(stage)` (since this machine reported it).
-  - It never drops a participant: a game with a time limit removes the overdue ones (`PeerMessages.removePeer`; the demo does after the transport's drop time of a disconnected participant).
+  - It never drops a participant: a game with a time limit removes the overdue ones (`PeerMessages.removePeer`; `RoomSession` does after the transport's drop time of a disconnected participant).
 
 #### 2.9.7 Sessions, rollback and waiting
 
@@ -1581,7 +1639,7 @@ Play:
 - A peer the game keeps is `CONNECTING` while its channel reopens and `DISCONNECTED` while it is lost (`LinkOverlay.isLost`: a channel to it closed before it opened, for example after its program ended) until a channel to it opens.
 - `LobbyHost`, `LobbyGuest` and `NetworkGame` run as on the local network.
 
-Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java), `DemoNetworkTask`.
+Example: the `network-game` task over Beacon.Link (`--beaconlink-host`, `--beaconlink-join`, [`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java)); the default client shows a Beacon.Link room list next to the local network one.
 
 #### 2.9.11 Testing network code
 
@@ -1591,7 +1649,8 @@ Demo: `DemoLobby`, [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarla
   - `advance(millis)` moves its clock and polls the transports, and lost datagrams go through the transport's resends and redundant inputs.
   - The jitter and loss come from the seed, so a run repeats.
 - `InMemoryDatagramNetwork(clock, seed)` gives the same links to any protocol over datagram endpoints, and `DelayedDatagramLink` applies one `LinkConditions` to every datagram a link sends.
-- The demo's [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java) (`network-game`) plays the demo's network game of two runtimes: `--host` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`.
+- The engine task `network-game` ([`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java)) plays a mod's network game of two runtimes: `--host <file>` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`.
+- [`tools/determinism-check`](../tools/determinism-check/) runs it, `simulate` and `play-replay` in separate JVMs and compares their tick hashes, outcomes and replays (the root task `determinismCheck` on the example).
 
 ### 2.10 Beacon.Link community
 
@@ -1610,7 +1669,7 @@ community.joinChannel("my-mod").say("Hello");
 
 Result: the line reaches the channel's members; the listener hears their lines inside the session's `poll()`.
 
-Demo: [`DemoChat`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/net/DemoChat.java), [`BeaconLinkScene`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/BeaconLinkScene.java).
+The default client leaves community channels, whispers and friends to the launcher, whose chat uses this API ([`SessionChat`](../sc4j-launcher/src/main/java/org/fogofwarlabs/sc4j/launcher/session/SessionChat.java)).
 
 `BeaconLinkSession.getCommunity()` returns the `CommunitySession`:
 
@@ -1646,14 +1705,14 @@ Goal: settings the player sets in the launcher before the run, and options the m
 
 ```java
 Path dataFolder = context.getSettings().get(SettingKey.of("dataFolder", Path.class));
-IntegerSetting scrollSpeed = new IntegerSetting("scrollSpeed", LocalizedText.of(Map.of("en", "Scroll speed (%)")), null, false, 100, null, 50, 200);
+IntegerSetting cameraShake = new IntegerSetting("cameraShake", LocalizedText.of(Map.of("en", "Camera shake (%)")), null, false, 100, null, 0, 100);
 
-registration.registerOptions(SettingsSchema.of(List.of(scrollSpeed)));
+registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 ```
 
-Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the scroll speed is kept in `options.json` of the storage (`ModRun.getOptions()`).
+Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the camera shake is kept in `options.json` of the storage (`ModRun.getOptions()`).
 
-Demo: [`sc4j-mod.json`](../mods/demo/src/main/resources/sc4j-mod.json), [`DemoOptions`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/client/DemoOptions.java) (`DemoOptions.SCHEMA`).
+Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json) declares no settings; the default client's [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java) shows the engine settings in a `SettingsForm`.
 
 #### 2.11.1 Pre-run settings
 
@@ -1695,7 +1754,7 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 #### 2.11.4 Engine settings
 
-- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `soundVolume`, `musicVolume`; `ModManifest.getRunSettings()`).
+- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`; `ModManifest.getRunSettings()`).
 - A manifest may not use their keys.
 - The launcher shows the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
 - The run reads them by typed key: `get(EngineSettings.UI_SCALE)`.
@@ -1727,7 +1786,7 @@ context.getTranslator().translate(request).thenAccept(translation -> show(transl
 Result: with a translation model installed in the launcher the line arrives translated; without one the request answers `UNAVAILABLE` and the line stays as it is.
 
 - Engine HUD texts are text keys (`HudText`, catalog `hud.properties` with `hud_ko.properties`), read once per locale through the `TextCatalog` (`base.text`) into `HudTexts`, which `GameScreen` creates for the run's locale and hands to its widgets.
-- Content names come from the game's `ContentNames`.
+- Content names come from the game's `ContentNames` ([`ExampleNames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleNames.java) reads them from a text catalog, [`names.properties`](../mods/example/src/main/resources/example/texts/names.properties)).
 - `ModContext.getTranslator()` translates texts shown to the player with the translation model the user installed in the launcher, else the model the command line names (`--translation-preset`); without one every request answers `UNAVAILABLE`.
 - Translations are for display only.
 - A request may carry a `TranslationContext`: the kind of text, a description and a glossary per target language (`setTextKind`, `setDescription`, `addGlossaryEntry`), which models such as Index-Translate-2B use and NLLB ignores; build it once and reuse it.
@@ -1752,7 +1811,7 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 Result: the mod is booted through the engine's `ModHost` (no jar, no fakes) with its install in a scratch folder; `host.launch(...)`, `host.runTool(...)` or an offscreen client run against it.
 
-Demo: [`DemoModTest`](../mods/demo/src/test/java/org/fogofwarlabs/sc4j/demo/DemoModTest.java), [`DemoClientScenario`](../mods/demo/src/test/java/org/fogofwarlabs/sc4j/demo/client/DemoClientScenario.java).
+Example: [`ExampleModTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/ExampleModTest.java), [`ExampleClientScenario`](../mods/example-client/src/test/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientScenario.java) (an offscreen client).
 
 In the test's process:
 
@@ -1771,7 +1830,8 @@ Input scripts:
 Outside the test's process:
 
 - Install the jar into a scratch install, run `--task simulate` twice (`--record` once) and `--task play-replay` on the replay, and compare the tick hashes.
-- `--task network-test` checks a network game in one process.
+- `--task network-test` checks a network game in one process, and `--task network-game` plays one machine of a network game per runtime.
+- [`tools/determinism-check`](../tools/determinism-check/) does all of this in separate JVMs ([section 2.15](#215-a-mod-inside-this-repository)).
 
 The published test fixtures are listed in the [API policy](api-policy.md#1-what-the-api-is).
 
@@ -1803,7 +1863,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 Result: `sc4j-runtime --mod <jar> --task list-maps` runs the task without window, audio or input; `SC4J.bat tool my-mod maps` runs the tool and exits with its return value.
 
-Demo: [`DemoNetworkTask`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoNetworkTask.java), the `maps` tool of [`DemoMod`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoMod.java).
+Example: the `maps` tool of [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java); the example has no task of its own and runs the engine's default tasks ([section 4.3](#43-default-headless-tasks)).
 
 Tasks:
 
@@ -1822,16 +1882,16 @@ Mod tools:
 
 ### 2.15 A mod inside this repository
 
-Goal: a mod that builds against the engine projects of this repository, like the demo.
+Goal: a mod that builds against the engine projects of this repository, like the example mods.
 
-1. Put the mod under `mods/` with a `build.gradle` that applies the mod plugin, as [`mods/demo/build.gradle`](../mods/demo/build.gradle) does.
+1. Put the mod under `mods/` with a `build.gradle` that applies the mod plugin, as [`mods/example/build.gradle`](../mods/example/build.gradle) does.
 2. Build the development install with `.\gradlew.bat devInstall`.
 
 Result: the engine dependency is the engine projects, and the install is `build/dev-install/`.
 
-- The demo uses the same plugin as a mod of its own repository.
-- Its checks: `checkDemoNames` (names no other game) and `determinismCheck` (two runtime JVMs and the replay give the same tick hashes, [section 3.1](#31-determinism-shared-and-local-state)).
-- Its tests run the jar through `TestModHost` (`DemoModTest`) and the client offscreen (`DemoClientScenario`).
+- The example mods use the same plugin as a mod of its own repository.
+- Checks: `checkOtherGameNames` of every mod under `mods/` (names no other game) and the root `determinismCheck` on the example ([`tools/determinism-check`](../tools/determinism-check/): local, network, Beacon.Link, rollback and replay runs in separate JVMs give the same tick hashes, [section 3.1](#31-determinism-shared-and-local-state)).
+- Tests run the jar through `TestModHost` (`ExampleModTest`) and the own client offscreen (`ExampleClientScenario`).
 - `checkSimulationDeterminism` checks the engine's simulation packages by the rules of [section 3.1.1](#311-rules-for-simulation-code).
 
 ### 2.16 Release and list in the catalog
@@ -1884,7 +1944,7 @@ Mod simulation code (systems, behaviors, controllers) follows these rules:
 
 The client may use anything.
 
-Check it the way the demo's `determinismCheck` does: two `simulate` runs and `play-replay` of the replay give the same `Game.computeSharedStateHash` after every tick (`--tick-hashes`, [section 2.13](#213-write-tests)).
+Check it the way the root `determinismCheck` ([`tools/determinism-check`](../tools/determinism-check/)) does: two `simulate` runs and `play-replay` of the replay give the same `Game.computeSharedStateHash` after every tick (`--tick-hashes`, [section 2.13](#213-write-tests)).
 
 #### 3.1.2 State scopes
 
@@ -2002,7 +2062,7 @@ The mod host:
 - The engine's mod host (`ModHost`) creates the entry class (public no-argument constructor), calls `Mod.load(ModContext, ModRegistration)`, runs what was registered, and calls `Mod.close()`.
 - The runtime boots a mod jar through it; tests and tools boot a mod instance through it in their own process.
 
-`load` and `close` ([`DemoMod`](../mods/demo/src/main/java/org/fogofwarlabs/sc4j/demo/DemoMod.java)):
+`load` and `close` ([`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java)):
 
 - `load(ModContext, ModRegistration)`: open and check what the mod needs, then register. A `ModException` refuses the run; release what was opened before throwing.
 - `ModContext` gives:
@@ -2015,17 +2075,17 @@ The mod host:
 - The registration closes when `load` returns. Keep what the run needs in the objects you register; the run reaches the context through `ModRun.getContext()`.
 - `close()`: release in reverse order; called only when `load` returned.
 
-| Registration | What | Demo |
+| Registration | What | Example |
 |---|---|---|
-| `getGameDefinition()` | game definition ([section 2.2](#22-add-rules-and-systems)) | `DemoRules.define` |
-| `getContent()` | content registry ([section 3.3](#33-content-packs)) | `DemoContent.register` |
+| `getGameDefinition()` | game definition ([section 2.2](#22-add-rules-and-systems)) | `ExampleRules.define` |
+| `getContent()` | content registry ([section 3.3](#33-content-packs)) | `ExampleContent.register` |
 | `registerResourceProvider` | client resources | the pack |
 | `registerReplayFormat`, `registerSaveFormat` | replay and save formats ([section 2.8](#28-replays-and-saved-games)) | engine formats |
-| `registerGames` | the mod's games for the engine's default tasks ([section 2.14](#214-headless-tasks-and-mod-tools)) | `DemoModGames` |
+| `registerGames` | the mod's games for the engine's default tasks ([section 2.14](#214-headless-tasks-and-mod-tools)) | `ExampleGames` |
 | `registerPlaybackGames` | only the games of the mod's replays, for `play-replay` ([section 2.14](#214-headless-tasks-and-mod-tools)) | - |
-| `registerHeadlessTask` | an own `--task` ([section 2.14](#214-headless-tasks-and-mod-tools)) | `DemoNetworkTask` |
-| `registerClient` | the client's first screen ([section 2.5](#25-client-screens)) | `MainMenuScene` |
-| `registerOptions` | in-game options ([section 2.11.3](#2113-in-game-options)) | `DemoOptions.SCHEMA` |
+| `registerHeadlessTask` | an own `--task` ([section 2.14](#214-headless-tasks-and-mod-tools)) | - |
+| `registerClient` | the client's first screen ([section 2.5](#25-client-screens)) | `StandardClientFactory` with `ExampleLookFactory`; the example client: `ExampleClientFactory` |
+| `registerOptions` | in-game options ([section 2.11.3](#2113-in-game-options)) | - |
 | `registerLaunchOptions` | launch options of the client ([section 2.11.5](#2115-launch-options)) | - |
 | `registerTool` | code of a manifest tool ([section 2.14](#214-headless-tasks-and-mod-tools)) | the `maps` tool |
 | `addIdentityData` | identity data | - |
@@ -2062,7 +2122,7 @@ A standard data pack holds JSON definitions, PNG pictures and WAV sounds under o
   - `PackAnimationReader` (inside the content reader) reads its animations.
 - The resource formats (`pack.json`, sprite sheets, tilesets, fonts, pictures, files) are the Javadoc of package `org.fogofwarlabs.sc4j.engine.resource.pack` ([package-info](../sc4j-engine-asset/src/main/java/org/fogofwarlabs/sc4j/engine/resource/pack/package-info.java)).
 - The content and animation format is that of package `org.fogofwarlabs.sc4j.engine.pack` ([package-info](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/pack/package-info.java)).
-- The client reads every picture, sound, font and file through the registered `ResourceProvider`: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("pikeward"))`.
+- The client reads every picture, sound, font and file through the registered `ResourceProvider`: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"))`.
 - A `ResourceType<T>` is an open key with the model class of its resources; the engine types (`ResourceTypes`: sprite sheet, texture sheet, palette, tile graphics, tileset legend, picture, sound, string table, font, raw file) load the models of `sc4j-engine-asset`.
 - In `pack.json` each type reads one section (`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...) from resource ids to pack paths.
 
@@ -2075,10 +2135,10 @@ A standard data pack holds JSON definitions, PNG pictures and WAV sounds under o
 
 #### 3.3.3 Animations
 
-- An animation set is declared in `animationSets` and takes its animations from a sprite sheet of the pack (`"guard": {"spriteSheet": "pikeward"}`, by default the sheet of its own name).
+- An animation set is declared in `animationSets` and takes its animations from a sprite sheet of the pack (`"guard": {"spriteSheet": "soldier"}`, by default the sheet of its own name).
 - An animation named `idle`, `walk`, `attack`, `construct` or `death` is the animation of the engine kind of that name; `animationKinds` lists the kinds a pack adds (`["collapse"]`).
-- A visual type (`visuals`) names its sprite sheet (`spriteSheet`, by default its own name), the facing rows of the sheet (`facings`, default `1`) and its set (`"animationSet": "pikeward"`).
-- A unit type names its visual (`"visual": "pikeward"`), and so does the motion profile of a projectile.
+- A visual type (`visuals`) names its sprite sheet (`spriteSheet`, by default its own name), the facing rows of the sheet (`facings`, default `1`) and its set (`"animationSet": "soldier"`).
+- A unit type names its visual (`"visual": "soldier"`), and so does the motion profile of a projectile.
 - An animation plays sound types by content id (`{"sound": "hit"}`), so they are declared in `sounds` like any other type.
 - One instruction is one object with one keyword: `frame` (a column of the sheet; the client picks the facing row from the heading), `wait`, `waitRandom`, `jump`, `randomJump` with `chance`, `call`, `return`, `end`, `sound`, `attack` (the index of a weapon mount of the unit) and `move` (world units).
 - A mod adds instruction keywords with `PackContentReader.read(pack, schema, instructionTypes)`.
@@ -2106,7 +2166,7 @@ Content ids:
 - Every content element (unit type, weapon, faction, resource kind, order, stat, sound, visual, animation kind, program and set) has a `ContentId`, `namespace:name`, usually `my-mod:name` (lower-case letters, digits, `_`, `-`, `.`, and `/` in the name).
 - Data files, maps, saved games and diagnostics name elements by it.
 - `pack.json` declares the pack's `namespace`, and the files of the pack write bare names inside it.
-- Declare identities with `new UnitType(ContentId.of("my-mod", "tiller"))`; the engine's own (the engine stats) use the namespace `sc4j`.
+- Declare identities with `new UnitType(ContentId.of("my-mod", "worker"))`; the engine's own (the engine stats) use the namespace `sc4j`.
 
 Indices:
 
@@ -2195,7 +2255,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 
 ### 4.1 Manifest fields
 
-`sc4j-mod.json` sits at the jar root ([demo](../mods/demo/src/main/resources/sc4j-mod.json)) and is read without loading a class (`ModManifestReader`). A problem makes the mod `ERROR` in the launcher ([section 4.5](#45-launcher-status)).
+`sc4j-mod.json` sits at the jar root ([example](../mods/example/src/main/resources/sc4j-mod.json)) and is read without loading a class (`ModManifestReader`). A problem makes the mod `ERROR` in the launcher ([section 4.5](#45-launcher-status)).
 
 | Field | Required | Value |
 |---|---|---|
@@ -2246,6 +2306,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `simulate` | `--map`, `--seed`, `--ticks`, `--tick-hashes <file>`, `--outcome <file>`, `--record <file>` | a game of computer players until it ends or reaches the ticks |
 | `play-replay` | runtime `--replay`; `--tick-hashes`, `--outcome` | plays a replay back through its format (`readPlayback`) with the forward-only player the replay creates (`createPlayer(games, ReplayPlayer.FORWARD_ONLY)`); fails on a differing checkpoint |
 | `network-test` | `--map`, `--seed`, `--ticks`, `--rollback`, `--tick-hashes` | host (`LobbyHost`) and guest (`LobbyGuest`) as two `NetworkGame`s in one process over two loopback local networks (`NetworkTestTask.play` on any `GameNetwork`); fails when their hashes differ |
+| `network-game` | `--map`, `--seed`, `--ticks`, `--host <file>` or the runtime's `--join`, `--beaconlink-host`, `--beaconlink-join`, `--rollback`, `--jitter <ms>`, `--tick-hashes`, `--outcome` | one machine of a network game of two runtimes (`NetworkGameTask`): the computer players of the mod's room rules (`ModGames.createRoomRules`) play until the game is decided or reaches the ticks; both machines write the same replay |
 
 ### 4.4 Runtime command line
 
@@ -2326,5 +2387,5 @@ An install holds `launcher/`, `runtime/`, `mods/` and, once used, `userdata/`.
 
 - Use your own work or material licensed for redistribution in a mod (CC0, or a licence whose terms you meet).
 - Put the licence files and a notice into the jar, and the required notation into the manifest's `license` and `description`.
-- Demo: [`mods/demo/THIRD-PARTY.md`](../mods/demo/THIRD-PARTY.md), packed in `demo.jar`.
+- Example: the example mods hold no third-party files; their icons and banners are drawn from [`docs/branding/example-mod/`](branding/example-mod/) and [`docs/branding/example-client-mod/`](branding/example-client-mod/).
 - Never put files of another game's installation into a jar or repository; read them at run time through a directory setting ([section 2.11.2](#2112-directory-settings)).

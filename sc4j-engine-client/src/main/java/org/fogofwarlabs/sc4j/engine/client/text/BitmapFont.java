@@ -30,6 +30,10 @@ import java.util.List;
  * Detail faces are the same font at a whole multiple of its line height. Measuring uses the font's own face. Drawing uses the font's own face
  * while the canvas's {@link Canvas#getPixelScale} times the style's scale is at most {@code 1}. Above that, it uses the smallest detail face
  * whose multiple reaches that product, else the largest one, at the font's size. A glyph the detail face lacks draws from the font's own face.
+ * <p>
+ * A pixel snapped style ({@link TextStyle#isPixelSnapped}) rounds the left and top edge of each glyph to the nearest whole framebuffer pixel
+ * ({@link Canvas#getPixelScale}, {@link Canvas#getPixelScaleY}), so each atlas texel of a glyph drawn at one framebuffer pixel per font unit
+ * covers exactly one pixel. The pen keeps its exact position.
  */
 public final class BitmapFont implements Font, AutoCloseable {
     /**
@@ -326,8 +330,12 @@ public final class BitmapFont implements Font, AutoCloseable {
         float top = y + glyph.getOffsetY() * scale;
 
         if (pixelSnapped) {
-            left = Math.round(left);
-            top  = Math.round(top);
+            float pixelScaleX = canvas.getPixelScale();
+            float pixelScaleY = canvas.getPixelScaleY();
+
+            // Rounds in framebuffer pixels so the glyph's atlas texels start on whole pixels at any pixel scale.
+            left = Math.round(left * pixelScaleX) / pixelScaleX;
+            top  = Math.round(top * pixelScaleY) / pixelScaleY;
         }
 
         canvas.drawTexture(atlas,

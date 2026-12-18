@@ -4,16 +4,21 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.app.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 /**
- * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), watch a replay (the
- * engine's list of stored replays, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. The client keeps it open
- * while the other scenes show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
+ * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), load a saved game (the engine's
+ * list of saved games, then the {@link StandardLoadingScene} and the {@link StandardGameScene} that goes on with it; enabled for a run with a save
+ * format), play on a local network ({@link LanScene}) or over Beacon.Link ({@link LinkScene}; enabled for a run with a Beacon.Link), watch a replay
+ * (the engine's list of stored replays, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. Its buttons and those
+ * of the lists play the look's button sounds ({@link StandardClient#bindSounds}), and it plays the menu music each time it shows. The client keeps it
+ * open while the other scenes show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
  */
 public final class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
     /**
@@ -21,35 +26,103 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      */
     public static final int START_ID = MenuLayerUtils.FIRST_BUTTON_ID;
     /**
+     * The id of the load button.
+     */
+    public static final int LOAD_ID = START_ID + 1;
+    /**
+     * The id of the network button.
+     */
+    public static final int NETWORK_ID = START_ID + 2;
+    /**
+     * The id of the Beacon.Link button.
+     */
+    public static final int BEACON_LINK_ID = START_ID + 3;
+    /**
      * The id of the replays button.
      */
-    public static final int REPLAYS_ID = START_ID + 1;
+    public static final int REPLAYS_ID = START_ID + 4;
     /**
      * The id of the options button.
      */
-    public static final int OPTIONS_ID = START_ID + 2;
+    public static final int OPTIONS_ID = START_ID + 5;
     /**
      * The id of the quit button.
      */
-    public static final int QUIT_ID = START_ID + 3;
+    public static final int QUIT_ID = START_ID + 6;
+
+    private static final int DIALOG_MARGIN = 16;
+
+    /**
+     * Receives the choice made in the list of saved games: an opened entry goes on in the game scene, going back shows the menu again.
+     */
+    private static final class SaveListener implements GameFileListScene.Listener {
+        private final @NotNull StandardClient standard;
+
+        private SaveListener(@NotNull StandardClient standard) {
+            this.standard = standard;
+        }
+
+        /**
+         * Called when the user opens an entry.
+         * <p>
+         * Shows the loading scene of the saved game, then the game scene that goes on with it.
+         *
+         * @param entry the entry
+         */
+        @Override
+        public void onChosen(@NotNull GameFileEntry entry) {
+            GameFileSummary summary = entry.getSummary();
+            StandardGameScene game = new StandardGameScene(this.standard, entry.getPath());
+
+            this.standard.getClient().getScenes().replace(new StandardLoadingScene(this.standard, summary.getMapName(), summary.getPlayers(), game));
+        }
+
+        /**
+         * Called when the user leaves the list without choosing.
+         * <p>
+         * Shows the main menu again.
+         */
+        @Override
+        public void onCancelled() {
+            this.standard.showMenu();
+        }
+    }
 
     private final @NotNull StandardClient standard;
     private final @NotNull UiLayer layer;
 
     /**
-     * Creates a {@link StandardMenuScene} instance that owns the shared services of the default scenes.
+     * Creates a {@link StandardMenuScene} instance that owns the shared services of the default scenes: binds the button sounds
+     * ({@link StandardClient#bindSounds}) and each button to the scene it starts, the options popup or the end of the client.
      *
      * @param standard the shared services, closed with the scene
      */
     public StandardMenuScene(@NotNull StandardClient standard) {
         AppTexts texts = standard.getTexts();
+        SceneClient client = standard.getClient();
 
         this.standard = standard;
         this.layer    = MenuLayerUtils.create("main-menu", standard.getLook().getTheme(), false,
-                                              standard.getClient().getRun().getContext().getManifest().getName()
-                                                      .get(texts.getLocale().toLanguageTag()),
-                                              List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_REPLAYS),
-                                                                 texts.get(AppText.MENU_OPTIONS), texts.get(AppText.MENU_QUIT)));
+                                              client.getRun().getContext().getManifest().getName().get(texts.getLocale().toLanguageTag()),
+                                              List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_LOAD),
+                                                                 texts.get(AppText.MENU_NETWORK), texts.get(AppText.MENU_BEACON_LINK),
+                                                                 texts.get(AppText.MENU_REPLAYS), texts.get(AppText.MENU_OPTIONS),
+                                                                 texts.get(AppText.MENU_QUIT)));
+
+        LayerController controller = this.layer.getController();
+
+        this.layer.setMargin(DIALOG_MARGIN);
+        controller.get(LOAD_ID, Button.class).setEnabled(!client.getRun().getSaveFormats().isEmpty());
+        controller.get(BEACON_LINK_ID, Button.class).setEnabled(client.getRun().getServices().findBeaconLink() != null);
+
+        standard.bindSounds(this.layer);
+        controller.bind(START_ID).onActivated(button -> client.getScenes().replace(new SkirmishSetupScene(standard)));
+        controller.bind(LOAD_ID).onActivated(button -> client.getScenes().replace(this.createSaveList()));
+        controller.bind(NETWORK_ID).onActivated(button -> client.getScenes().replace(new LanScene(standard)));
+        controller.bind(BEACON_LINK_ID).onActivated(button -> client.getScenes().replace(new LinkScene(standard)));
+        controller.bind(REPLAYS_ID).onActivated(button -> client.getScenes().replace(this.createReplayList()));
+        controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(standard));
+        controller.bind(QUIT_ID).onActivated(button -> client.requestQuit());
     }
 
     /**
@@ -64,26 +137,36 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Binds each button to the scene it starts, the options popup or the end of the client.
+     * Plays the menu music ({@link ClientLook#playMusic}, {@link ClientMusic#MENU}).
      *
      * @param context the client's shared services
      */
     @Override
     public void open(@NotNull SceneClient context) {
-        StandardClient services = this.standard;
-        LayerController controller = this.layer.getController();
+        this.standard.getLook().playMusic(ClientMusic.MENU);
+    }
 
-        controller.bind(START_ID).onActivated(button -> context.getScenes().replace(new SkirmishSetupScene(services)));
-        controller.bind(REPLAYS_ID).onActivated(button -> context.getScenes().replace(this.createReplayList()));
-        controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(services));
-        controller.bind(QUIT_ID).onActivated(button -> context.requestQuit());
+    private @NotNull GameFileListScene createSaveList() {
+        StandardClient services = this.standard;
+        GameFileListScene list = GameFileListScene.createSaveList(services.getLook().getTheme(), services.getTexts(),
+                                                                  services.getClient().getRun().getGameDefinition().getTickRate(),
+                                                                  new SaveListener(services));
+
+        list.setPlayerNames(services::getPlayerName);
+        services.bindSounds(list.getLayer());
+
+        return list;
     }
 
     private @NotNull GameFileListScene createReplayList() {
         StandardClient services = this.standard;
+        GameFileListScene list = GameFileListScene.createReplayList(services.getLook().getTheme(), services.getTexts(),
+                                                                    services.getClient().getRun().getGameDefinition().getTickRate(), this);
 
-        return GameFileListScene.createReplayList(services.getLook().getTheme(), services.getTexts(),
-                                                  services.getClient().getRun().getGameDefinition().getTickRate(), this);
+        list.setPlayerNames(services::getPlayerName);
+        services.bindSounds(list.getLayer());
+
+        return list;
     }
 
     /**
@@ -93,6 +176,26 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      */
     @Override
     public void update(long time) {
+    }
+
+    /**
+     * Returns the logical width the scene needs to show whole: the menu's width with a margin on each side.
+     *
+     * @return the logical width the scene needs
+     */
+    @Override
+    public int getMinimumWidth() {
+        return this.layer.getMinimumWidth();
+    }
+
+    /**
+     * Returns the logical height the scene needs to show whole: the menu's height with a margin on each side.
+     *
+     * @return the logical height the scene needs
+     */
+    @Override
+    public int getMinimumHeight() {
+        return this.layer.getMinimumHeight();
     }
 
     /**

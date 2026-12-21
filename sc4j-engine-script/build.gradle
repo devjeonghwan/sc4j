@@ -215,6 +215,19 @@ tasks.named('processResources') {
     mustRunAfter updateQuickJsWasm
 }
 
+// The licence texts of the code that the QuickJS build holds: QuickJS-ng, wasi-libc, musl libc and cloudlibc. The module's jar, with
+// quickjs.wasm and quickjs-debug.wasm, carries them in META-INF/licenses/, next to LICENSE and NOTICE.
+def quickJsLicenseTexts = ['QuickJS-MIT.txt', 'wasi-libc-MIT.txt', 'musl-MIT.txt', 'cloudlibc-BSD-2-Clause.txt']
+
+tasks.named('jar', Jar) {
+    metaInf {
+        from(licenseTexts) {
+            include quickJsLicenseTexts
+            into 'licenses'
+        }
+    }
+}
+
 tasks.register('checkQuickJsWasm') {
     description = 'Builds quickjs.wasm and quickjs-debug.wasm twice in two folders and checks that both builds of each and its resource are the ' +
                   'same bytes.'
@@ -328,10 +341,10 @@ artifacts {
 
 // The staged files as published variants of the module, one natives jar per platform with the platform's classifier: the variant has the
 // usage sc4j-script-natives and the operating system family and architecture of the platform, and the mod plugin stages it for run and test
-// of a mod. Each jar carries the wasmtime licence text in META-INF/licenses/, next to LICENSE and NOTICE. The Gradle property
-// sc4j.scriptNatives.dir names a folder that holds the staged files of every platform in a subfolder named by its classifier, as the
-// release and snapshot workflows gather them from their runners; without it the build has the variant of this platform only, when it has
-// the wasmtime folder.
+// of a mod. Each jar carries the licence texts of the QuickJS build and the wasmtime licence text in META-INF/licenses/, next to LICENSE
+// and NOTICE. The Gradle property sc4j.scriptNatives.dir names a folder that holds the staged files of every platform in a subfolder named
+// by its classifier, as the release and snapshot workflows gather them from their runners; without it the build has the variant of this
+// platform only, when it has the wasmtime folder.
 def scriptNativesPlatforms = ['windows-x86_64': ['windows', 'x86-64', 'wasmtime.dll'],
                               'linux-x86_64'  : ['linux', 'x86-64', 'libwasmtime.so'],
                               'linux-arm64'   : ['linux', 'aarch64', 'libwasmtime.so'],
@@ -352,7 +365,7 @@ scriptNativesClassifiers.each { classifier ->
 
         metaInf {
             from(licenseTexts) {
-                include 'wasmtime-Apache-2.0-WITH-LLVM-exception.txt'
+                include quickJsLicenseTexts + 'wasmtime-Apache-2.0-WITH-LLVM-exception.txt'
                 into 'licenses'
             }
         }

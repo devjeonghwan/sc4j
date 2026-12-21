@@ -117,7 +117,7 @@ runtime, development install)
   Metal of the operating system, and on Windows the Microsoft Visual C++ runtime of the JavaCPP natives above.
 
 QuickJS-ng 0.18.0 (sc4j-engine-script: the sources in src/main/c/quickjs-ng, changed by quickjs-ng.patch, and their WebAssembly
-build quickjs.wasm in the module's jar)
+build quickjs.wasm in the module's jar; the module's jar and its natives jars carry the MIT and BSD texts below in META-INF/licenses/)
   MIT License. Text: licenses/QuickJS-MIT.txt.
   Sources: https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz (tag v0.18.0, commit
   d7215b0ad3fc2c562e8317fd9bca058fd4863804, SHA-256 28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd).

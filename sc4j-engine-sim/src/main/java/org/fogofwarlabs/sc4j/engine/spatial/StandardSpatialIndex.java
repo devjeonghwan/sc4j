@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -136,6 +137,8 @@ public class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the unit pool and the unit bounds, creates the buckets over the map's world bounds and registers a capacity listener on the unit pool.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -159,6 +162,8 @@ public class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener
         Arrays.fill(this.buckets, NOT_INDEXED);
 
         this.units.addCapacityListener(this::resizeSlots);
+
+        game.addStateContributor(SpatialIndex.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

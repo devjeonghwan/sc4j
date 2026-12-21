@@ -39,7 +39,7 @@ import java.util.List;
 
 /**
  * Tests the shared state hash in two-player network games of a mod's games: each machine runs a system that follows its local player, with the
- * machine scope ({@link GameDefinition.Builder#setSystemScope(SystemKey, StateScope)}). In a turn-based game and in a tick-stamped game in
+ * machine scope ({@link Game#addStateContributor(String, Object, StateScope)}). In a turn-based game and in a tick-stamped game in
  * delay mode and in rollback mode, with the second machine slower, the machines' full state hashes differ while their shared state hashes are
  * the same after every tick; they detect no desync and record the same replay, whose checkpoints hold the shared hashes and which plays back on
  * a game without the system. The same system left shared is reported as a desync by both machines.
@@ -65,12 +65,14 @@ final class ModRoomSharedHashTest {
         private static final long ROW_FACTOR = 1L << 20;
 
         private final int localSlot;
+        private final @NotNull StateScope scope;
 
         private @Nullable Player localPlayer;
         private long sight;
 
-        private LocalSightSystem(int localSlot) {
+        private LocalSightSystem(int localSlot, @NotNull StateScope scope) {
             this.localSlot = localSlot;
+            this.scope     = scope;
 
             this.localPlayer = null;
             this.sight       = 0L;
@@ -78,12 +80,16 @@ final class ModRoomSharedHashTest {
 
         /**
          * Resolves what this system uses from the game. Called once, after every system exists.
+         * <p>
+         * Registers this system as a part of the game's state with its scope.
          *
          * @param game the game
          */
         @Override
         public void attach(@NotNull Game game) {
             this.localPlayer = game.getPlayer(this.localSlot);
+
+            game.addStateContributor(LOCAL_SIGHT.getName(), this, this.scope);
         }
 
         /**
@@ -268,8 +274,7 @@ final class ModRoomSharedHashTest {
      */
     private static @NotNull GameDefinition createLocalDefinition(@NotNull RoomGameScenario scenario, int localSlot, boolean machineScoped) {
         return scenario.createDefinition()
-                       .useSystem(LOCAL_SIGHT, context -> new LocalSightSystem(localSlot))
-                       .setSystemScope(LOCAL_SIGHT, machineScoped ? StateScope.MACHINE : StateScope.SHARED)
+                       .useSystem(LOCAL_SIGHT, context -> new LocalSightSystem(localSlot, machineScoped ? StateScope.MACHINE : StateScope.SHARED))
                        .addTickPhase(LOCAL_SIGHT)
                        .build();
     }

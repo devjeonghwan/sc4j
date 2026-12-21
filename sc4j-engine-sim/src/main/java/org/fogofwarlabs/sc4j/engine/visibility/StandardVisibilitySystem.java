@@ -153,6 +153,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
      * <p>
      * Binds the unit pool, the content, the player relations and the map, creates the words for the player count, reads the elevation of every
      * cell and follows the capacity of the unit pool.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
@@ -196,6 +198,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         }
 
         this.units.addCapacityListener(this::resizeDetections);
+
+        game.addStateContributor(VisibilitySystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

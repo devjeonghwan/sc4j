@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.*;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -160,6 +161,7 @@ final class RollbackSessionTest {
     private static final class UnsnapshotSystem implements GameSystem, SnapshotContributor {
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(UNSNAPSHOT.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -193,6 +195,8 @@ final class RollbackSessionTest {
         @Override
         public void attach(@NotNull Game game) {
             this.game = game;
+
+            game.addStateContributor(GROWING.getName(), this, StateScope.SHARED);
         }
 
         @Override

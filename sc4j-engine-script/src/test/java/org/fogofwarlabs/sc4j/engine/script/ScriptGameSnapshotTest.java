@@ -128,6 +128,7 @@ final class ScriptGameSnapshotTest {
          */
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
         }
 
         /**

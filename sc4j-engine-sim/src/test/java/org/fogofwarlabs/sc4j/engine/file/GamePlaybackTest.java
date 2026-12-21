@@ -43,6 +43,7 @@ final class GamePlaybackTest {
 
         @Override
         public void attach(@NotNull Game game) {
+            game.addStateContributor(KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override

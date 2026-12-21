@@ -64,10 +64,13 @@ import java.util.Map;
  * {@link ScriptDebugger}; its memory, fuel and state hash differ from those of a machine of the release build.
  * <p>
  * State: the machine is a part of a game's state snapshot ({@link SnapshotContributor}) and state hash ({@link StateHashContributor}), which
- * is how a game rolls it back; a machine kept outside a game captures and restores its state in memory with a {@link ScriptSnapshot}. A
- * restore of a state whose memory is not smaller than the current one copies the memory in place, one with a smaller memory goes into the
- * spare store. Snapshots, the recovery point and the hash cover the memory above the stack of the Wasm code (the stack holds nothing between
- * calls), the state of the machine's own random generator and the slots of its handle pools.
+ * is how a game rolls it back. Its owner registers it with the game while the game's systems attach, with the scope of the machine
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#addStateContributor}): both state hashes hold a {@link StateScope#SHARED} machine, the full
+ * state hash only a {@link StateScope#MACHINE} one, and neither hash nor the snapshot a {@link StateScope#LOCAL} one. An owner may instead mix
+ * and write the machine as part of its own state. A machine kept outside a game captures and restores its state in memory with a
+ * {@link ScriptSnapshot}. A restore of a state whose memory is not smaller than the current one copies the memory in place, one with a smaller
+ * memory goes into the spare store. Snapshots, the recovery point and the hash cover the memory above the stack of the Wasm code (the stack
+ * holds nothing between calls), the state of the machine's own random generator and the slots of its handle pools.
  */
 public final class ScriptMachine implements SnapshotContributor, StateHashContributor, AutoCloseable {
     /**

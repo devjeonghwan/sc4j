@@ -112,6 +112,8 @@ final class ReplaceableSystemsTest {
 
             this.destinationX = new int[game.getPool(Unit.KIND).getCapacity() + 1];
             this.destinationY = new int[game.getPool(Unit.KIND).getCapacity() + 1];
+
+            game.addStateContributor(MovementSystem.KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override
@@ -215,6 +217,8 @@ final class ReplaceableSystemsTest {
             this.resourceKinds     = game.getContent().getDefinition().getTypes(ResourceKind.KIND);
             this.resourceKindCount = this.resourceKinds.getCount();
             this.amounts           = new int[game.getPlayerCount() * this.resourceKindCount];
+
+            game.addStateContributor(EconomySystem.KEY.getName(), this, StateScope.SHARED);
         }
 
         @Override

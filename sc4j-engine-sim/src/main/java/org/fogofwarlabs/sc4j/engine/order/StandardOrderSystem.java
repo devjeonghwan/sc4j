@@ -432,6 +432,8 @@ public class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, 
      * <p>
      * Registers and freezes the behaviors, creates the validator, binds the order columns of the units and creates the pool of queued orders
      * with the game's pool capacity {@link #QUEUED_ORDERS}.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -482,6 +484,8 @@ public class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, 
         this.queuedOperands     = queuedAllocator.getPool().getColumn(QUEUED_OPERAND);
 
         this.queuedTargetUnits.bind(unitPool);
+
+        game.addStateContributor(OrderSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

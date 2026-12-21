@@ -1247,7 +1247,8 @@ machine.run("main.js", "log('hello');");
 #### 2.7.4 스크립트 상태
 
 - 같은 설정의 모든 머신에서, 모든 플랫폼에서 같은 호출은 같은 결과, 메모리, 연료를 줍니다.
-- 스크립트 머신은 `SnapshotContributor`이자 `StateHashContributor`입니다: 게임이 이를 자기 상태에 더하며, 저장 게임, 리플레이 탐색, 롤백이 게임과 함께 복원합니다.
+- 스크립트 머신은 `SnapshotContributor`이자 `StateHashContributor`입니다: 이를 가진 시스템이 `attach`에서 머신의 범위로 게임에 등록하며(`Game.addStateContributor(name, machine, scope)`), 저장 게임, 리플레이 탐색, 롤백이 게임과 함께 복원합니다.
+  - `StateScope.SHARED` 머신은 두 상태 해시에, 로컬 플레이어만을 위해 도는 머신 같은 `StateScope.MACHINE` 머신은 전체 상태 해시에만 들어가고, `StateScope.LOCAL` 머신은 해시에도 스냅샷에도 들어가지 않습니다.
 - 게임의 난수 생성기를 줍니다(`setRandom(random)`): `Math.random()`마다 두 번 뽑으며, 틱 밖처럼 생성기가 거부하는 뽑기는 호출을 트랩으로 만듭니다.
 - 없으면 머신은 설정의 시드로 시작해 머신 자신의 상태에 두는 엔진 `PcgRandom`에서 뽑습니다.
 - 게임 밖에 둔 스크립트 머신은 `ScriptSnapshot`(`capture(machine)`, `restore(machine)`)으로 상태를 메모리에 담고 되돌립니다.
@@ -1364,12 +1365,20 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 
 - 저장 게임, 리플레이 탐색, 타임라인 복원은 상태 스냅샷(`StateSnapshot`)에서 게임을 다시 읽습니다.
 - 틱 사이에 상태를 가진 모드 게임의 모든 부분은 `StateHashContributor` 옆에 `SnapshotContributor`를 구현합니다.
-  - 값을 정해진 순서로 `StateSnapshotWriter`로 씁니다(`writeInt`, `writeLong`, `writeBoolean`, 배열 `writeInts`, `writeLongs`, `writeShorts`, `writeBooleans`, `writeBytes`, 참조 `writeType`, `writePlayer`).
+  - 값을 정해진 순서로 `StateSnapshotWriter`로 씁니다(`writeInt`, `writeLong`, `writeFloat`, `writeBoolean`, 배열 `writeInts`, `writeLongs`, `writeFloats`, `writeShorts`, `writeBooleans`, `writeBytes`, 참조 `writeType`, `writePlayer`).
   - 같은 순서로 `StateSnapshotReader`로 다시 읽습니다.
+  - `float`는 원시 비트로 쓰고 읽고 해시하므로(`writeFloat`, `readFloat`, `StateHash.mixFloat`) 모든 NaN 페이로드와 두 0이 그대로 돌아옵니다.
+- 개체별 상태는 시스템이 선언하는 열(`declareColumns`)이나 모드가 더하는 열(`GameDefinition.Builder.addColumn`)에 있으며, 풀이 이를 해시하고 스냅샷합니다.
+- 시스템은 그 밖의 상태를 `attach`에서 `Game.addStateContributor(name, part, scope)`로 등록하고, 게임은 등록된 부분을 등록 순서로 해시하고 쓰고 읽습니다.
+  - 게임은 부분을 그 계약이 말하는 곳에 둡니다: `StateHashContributor`는 상태 해시에, `SnapshotContributor`는 스냅샷에, `LocalSnapshotContributor`는 로컬 구역에, `LocalStateRebuilder`는 복원 뒤 재구성에 둡니다([3.1.2절](#312-상태-범위)).
+  - 범위는 어느 해시가 부분을 담는지 정합니다. `StateScope.LOCAL` 부분은 두 해시에도, 스냅샷의 공유 부분에도 들어가지 않습니다.
+  - 이름은 상태 해시 분해가 보여 주는 이름입니다. 게임 안에서 하나뿐이고, 게임 자신의 부분 이름(`clock`, `random`, `content`, `relations`, `outcome`, `terrain`)이 아니며 `content `나 `pool `로 시작하지 않습니다.
+  - 부분은 한 번만, 시스템과 훅이 붙는 동안에만 등록됩니다. 상태 해시는 그 뒤에만 계산됩니다.
+  - 같은 키로 다른 시스템을 바꾸는 시스템은 그 자리에 붙으므로 그 부분들도 그 자리를 지킵니다.
 - 어떤 게임에서 스냅샷 형태 없는 상태를 가진 부분은 거기서 `canSnapshot()`에 `false`를 답합니다.
-  - `Game.canSnapshot()`은 모든 시스템에 묻고, 복합 부분은 `SnapshotContributor.isSnapshotReady(part)`로 자기 부분에 묻습니다(`SnapshotContributor`가 아니면서 상태를 해시하는 부분도 스냅샷할 수 없음).
+  - `Game.canSnapshot()`은 등록된 모든 스냅샷 부분에 묻고, 복합 부분은 `SnapshotContributor.isSnapshotReady(part)`로 자기 부분에 묻습니다. `SnapshotContributor`가 아닌 등록된 상태 해시 부분도 스냅샷할 수 없게 합니다.
   - 스냅샷할 수 없는 게임은 모든 담기와 복원이 거부하므로 앞으로만 돕니다.
-- 배열은 같은 길이의 부분 자신의 배열로 읽거나(`readInts`, `readLongs`, `readShorts`, `readBooleans`, `readBytes`), 스냅샷이 길이를 정하는 새 배열로 읽습니다(`readIntArray`, `readByteArray`).
+- 배열은 같은 길이의 부분 자신의 배열로 읽거나(`readInts`, `readLongs`, `readFloats`, `readShorts`, `readBooleans`, `readBytes`), 스냅샷이 길이를 정하는 새 배열로 읽습니다(`readIntArray`, `readByteArray`).
   - 읽기는 그 길이를 아직 읽지 않은 바이트와 비교하므로, 깨진 길이는 배열을 만들기 전에 `IOException`으로 실패합니다.
 - 스냅샷이 크기를 정하는 다른 타입의 목록이나 배열은 그 크기의 무엇을 만들기 전에 `readCount(minimumItemSize)`(항목 하나의 최소 바이트)로 크기를 읽습니다(엔진 값 코덱 `SplashProfile.CODEC`, `LevelCost.CODEC`, `WeaponMount.LIST_CODEC`, `TargetFilter.CODEC`이 그렇게 함).
 - 게임에 없을 수 있는 부분(맵이나 설정에 따른 부분)은 값 앞에 있는지를 쓰고, `if (writer.writePresence(part)) { part.writeSnapshot(writer); }`, `if (reader.readPresence(part, "part name")) { part.readSnapshot(reader); }`로 읽습니다.
@@ -1967,7 +1976,7 @@ registration.registerTool("maps", (run, arguments) -> {
 | 공유 풀, 열, 시스템 | 기본값(`StateScope.SHARED`) | 들어감 | 들어감 | 공유 부분 |
 | 머신 풀 | `setPoolScope(kind, StateScope.MACHINE)` | 빠짐 | 들어감 | 공유 부분 |
 | 머신 열 | `ColumnKey.withScope(StateScope.MACHINE)` | 빠짐 | 들어감 | 공유 부분 |
-| 머신 시스템 | `StateHashContributor`에 `setSystemScope(key, StateScope.MACHINE)` | 빠짐 | 들어감 | 공유 부분 |
+| 시스템의 머신 부분 | `Game.addStateContributor(name, part, StateScope.MACHINE)` | 빠짐 | 들어감 | 공유 부분 |
 | 로컬 풀 | `setPoolScope(kind, StateScope.LOCAL)` | 빠짐 | 빠짐 | 빠짐, 복원 뒤 다시 만듦(`LocalStateRebuilder`) |
 | 로컬 열 | `ColumnKey.withScope(StateScope.LOCAL)` | 빠짐 | 빠짐 | 빠짐, 복원 뒤 다시 만듦(`LocalStateRebuilder`) |
 | 시스템의 로컬 값 | `LocalSnapshotContributor` | 빠짐 | 빠짐 | 로컬 구역 |
@@ -1995,7 +2004,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 시스템의 로컬 값:
 
-- 시스템은 `LocalSnapshotContributor`(`writeLocalSnapshot`, `readLocalSnapshot`)를 구현해 자기 로컬 값을 등록 순서로 로컬 구역에 둡니다.
+- 시스템은 `LocalSnapshotContributor`(`writeLocalSnapshot`, `readLocalSnapshot`)를 구현하고 등록해(`Game.addStateContributor`) 자기 로컬 값을 로컬 구역에 둡니다. 부분은 등록 순서로 쓰입니다.
 - 그러면 `LocalStateRebuilder`는 로컬 구역 밖의 로컬 상태만 다시 만듭니다.
 
 #### 3.1.3 롤백에서 머신별 상태
@@ -2003,13 +2012,13 @@ registration.registerTool("maps", (run, arguments) -> {
 로컬 상태 다시 만들기:
 
 - 로컬 개체는 공유 개체를 가리킬 수 있지만, 복원은 공유 풀을 세대와 함께 되돌리므로 틱이 다시 돌면 그 참조가 새 실행이 같은 슬롯에 둔 다른 개체를 가리킬 수 있습니다.
-- 로컬 상태를 가진 시스템은 `LocalStateRebuilder`를 구현하고, `rebuildLocalState()`에서 자기 로컬 개체와 로컬 열을 비우거나 다시 만듭니다.
+- 로컬 상태를 가진 시스템은 `LocalStateRebuilder`를 구현해 등록하고(`Game.addStateContributor`), `rebuildLocalState()`에서 자기 로컬 개체와 로컬 열을 비우거나 다시 만듭니다.
 - 게임은 스냅샷을 복원할 때마다(타임라인 복원, 저장 게임, 리플레이 시작) 값을 읽은 뒤, 틱 리스너가 `TickListener.onRestore`를 듣기 전에 이를 부릅니다.
 - 다시 만들기는 로컬 상태만 씁니다: 상태 해시를 검사하는 복원(저장 게임, 리플레이 시작, `ReplayPlayer`의 뒤로 탐색, 복원을 검사하는 타임라인)은 상태 해시가 담은 것과 달라지면 `IllegalStateException`으로 실패합니다.
 
 스냅샷의 로컬 구역:
 
-- 스냅샷은 공유 값 뒤에 로컬 구역을 가집니다: `LocalSnapshotContributor`인 시스템과 로컬 행동 저널의 위치(`Game.writeLocalSnapshot`). 어느 상태 해시도 이를 다루지 않습니다.
+- 스냅샷은 공유 값 뒤에 로컬 구역을 가집니다: 등록된 `LocalSnapshotContributor`와 로컬 행동 저널의 위치(`Game.writeLocalSnapshot`). 어느 상태 해시도 이를 다루지 않습니다.
 - `StateSnapshotBuffer.capture(game, hashed)`는 두 부분을 담고, `restore(game, checked)`는 둘을 읽습니다.
 - `restoreShared(game, checked)`는 공유 부분만 읽고, 이 기계의 로컬 상태는 그대로 두며, 나머지를 다시 만듭니다(`LocalStateRebuilder`).
 - 다른 기계로 가는 스냅샷은 로컬 구역을 빼고(`StateSnapshot.withoutLocalSection()`) `StateSnapshot.restoreShared(game)`로 복원합니다.
@@ -2039,8 +2048,8 @@ registration.registerTool("maps", (run, arguments) -> {
 - 기계가 자기 플레이어에게 보여 주는 것처럼 틱 코드가 실행 기계에 따라 쓰는 상태는 머신 범위의 부분에 있습니다:
   - 풀은 `GameDefinition.Builder.setPoolScope(kind, StateScope.MACHINE)`;
   - 열은 `ColumnKey.withScope(StateScope.MACHINE)`;
-  - `StateHashContributor`인 등록된 시스템은 `setSystemScope(systemKey, StateScope.MACHINE)`;
-  - `GameDefinition.getPoolScope`, `getSystemScope`, `Game.hasMachineState()`가 이를 알려 줍니다([3.1.2절](#312-상태-범위)이 모든 종류를 나열).
+  - 시스템이 등록하는 부분은 `Game.addStateContributor(name, part, StateScope.MACHINE)`;
+  - `GameDefinition.getPoolScope`와 `Game.hasMachineState()`가 이를 알려 줍니다([3.1.2절](#312-상태-범위)이 모든 종류를 나열).
 - `Game.computeSharedStateHash()`와 `Simulation.computeSharedTickHash()`는 머신 부분을 뺍니다.
 - 네트워크 세션은 그 해시를 주고받고 리플레이는 기록하고 검사하므로, 머신 부분이 다른 기계들도 동기를 유지합니다.
 - `Game.computeStateHash()`, 주기 해시(`Simulation.setHashListener`), 스냅샷과 그 검사는 전체 해시를 씁니다.

@@ -2250,6 +2250,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain findTerrain();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
   public static org.fogofwarlabs.sc4j.engine.game.Game create(org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.game.GameSetup);
+  public void addStateContributor(java.lang.String, java.lang.Object, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public void attachMap(org.fogofwarlabs.sc4j.engine.map.MapModel);
   public void readLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
@@ -2282,7 +2283,6 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public org.fogofwarlabs.sc4j.engine.random.RandomFactory getRandomFactory();
   public org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory getUnitBounds();
   public org.fogofwarlabs.sc4j.engine.state.StateScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
-  public org.fogofwarlabs.sc4j.engine.state.StateScope getSystemScope(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>);
   public org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory findTerrainStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
 }
 
@@ -2316,7 +2316,6 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setRandomFactory(org.fogofwarlabs.sc4j.engine.random.RandomFactory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setScratchSlot(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, boolean);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSlotPolicy(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy);
-  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setSystemScope(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.state.StateScope);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTerrainStorage(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage$Factory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setTickRate(org.fogofwarlabs.sc4j.engine.game.TickRate);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setUnitBounds(org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory);
@@ -5710,6 +5709,8 @@ public final class org.fogofwarlabs.sc4j.engine.state.StateHash {
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixBoolean(boolean);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixBooleans(boolean[], int, int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixBytes(byte[], int, int);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixFloat(float);
+  public org.fogofwarlabs.sc4j.engine.state.StateHash mixFloats(float[], int, int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixInts(int[], int, int);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixLong(long);
   public org.fogofwarlabs.sc4j.engine.state.StateHash mixLongs(long[], int, int);
@@ -5880,6 +5881,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotRead
   public boolean readPresence(java.lang.Object, java.lang.String) throws java.io.IOException;
   public byte[] readByteArray() throws java.io.IOException;
   public byte[] readConstantBytes() throws java.io.IOException;
+  public float readFloat() throws java.io.IOException;
   public int readCount(int) throws java.io.IOException;
   public int readInt() throws java.io.IOException;
   public int readLength(int) throws java.io.IOException;
@@ -5890,6 +5892,7 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotRead
   public void readBooleans(boolean[]) throws java.io.IOException;
   public void readByteRange(byte[], int, int) throws java.io.IOException;
   public void readBytes(byte[]) throws java.io.IOException;
+  public void readFloats(float[]) throws java.io.IOException;
   public void readInts(int[]) throws java.io.IOException;
   public void readLongs(long[]) throws java.io.IOException;
   public void readPart(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor) throws java.io.IOException;
@@ -5906,6 +5909,8 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWrit
   public void writeByteRange(byte[], int, int);
   public void writeBytes(byte[]);
   public void writeConstantBytes(byte[]);
+  public void writeFloat(float);
+  public void writeFloats(float[]);
   public void writeInt(int);
   public void writeInts(int[]);
   public void writeLong(long);

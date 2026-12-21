@@ -65,10 +65,13 @@ final class BeaconLinkClientTest {
     private static final long REFUSED_RETRY_MILLIS = 40_000L;
 
     /**
-     * The signals of the flood: more than the client remembers nonces of in a replay window.
+     * The signals of the flood: a quarter more than the client remembers nonces of node replies in a replay window.
      */
-    private static final int FLOOD_SIGNALS = 5000;
-    private static final int FLOODED_MINIMUM = 4200;
+    private static final int FLOOD_SIGNALS = NodeRequests.REPLY_REPLAY_CAPACITY * 5 / 4;
+    /**
+     * The flood signals the host must drop: a thirty-second more than it remembers nonces of node replies.
+     */
+    private static final int FLOODED_MINIMUM = NodeRequests.REPLY_REPLAY_CAPACITY * 33 / 32;
     private static final int FLOOD_BATCH = 25;
     private static final int FLOOD_LIMIT = 65_536;
     private static final byte @NotNull [] FLOOD_PAYLOAD = {1, 2, 3};

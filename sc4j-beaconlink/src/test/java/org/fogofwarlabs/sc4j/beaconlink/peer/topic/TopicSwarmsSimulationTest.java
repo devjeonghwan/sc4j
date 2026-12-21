@@ -262,6 +262,7 @@ final class TopicSwarmsSimulationTest {
     }
 
     @Test
+    @LargeSimulation
     void a_flooding_member_is_graylisted_and_honest_rooms_still_spread() {
         // The victim takes every graft: the flooder finds room in its mesh whatever the other members did.
         PeerConfiguration configuration = new PeerConfiguration.Builder().setProofDifficulty(PROOF_DIFFICULTY)

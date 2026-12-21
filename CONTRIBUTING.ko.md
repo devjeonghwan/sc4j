@@ -101,7 +101,7 @@ QuickJS 빌드 `quickjs.wasm`과 `quickjs-debug.wasm`은 저장소에 들어 있
 - 동작 변경에는 테스트를 함께 넣습니다.
 - 빌드 결과물, 로컬 경로, 게임 데이터는 커밋하지 않습니다.
 - 새 에셋은 모드에 담아 재배포할 수 있는 라이선스여야 합니다. 라이선스 파일과 고지문을 옆에 두고 [NOTICE](NOTICE)에 항목을 추가합니다.
-- CI는 `main`이나 `develop`으로 들어오는 모든 풀 리퀘스트에서 Windows, Linux, macOS의 테스트, 결정성 검사, 모드 이름 검사를 실행하고 QuickJS 빌드를 검사합니다. 병합 전에 `test` 검사가 통과해야 합니다.
+- CI는 `main`이나 `develop`으로 들어오는 모든 풀 리퀘스트에서 Windows, Linux, macOS의 테스트, 결정성 검사, 모드 이름 검사를 실행하고, Linux에서는 API 검사, Javadoc, 시뮬레이션 결정성 검사, 모드 플러그인 테스트도 실행하며, Windows와 Linux에서 QuickJS 빌드를 검사합니다. 병합 전에 `test` 검사가 통과해야 합니다.
 
 ## 릴리즈
 

@@ -1656,6 +1656,7 @@ Example: the `network-game` task over Beacon.Link (`--beaconlink-host`, `--beaco
   - The jitter and loss come from the seed, so a run repeats.
 - `InMemoryDatagramNetwork(clock, seed)` gives the same links to any protocol over datagram endpoints, and `DelayedDatagramLink` applies one `LinkConditions` to every datagram a link sends.
 - The engine task `network-game` ([`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java)) plays a mod's network game of two runtimes: `--host <file>` with the runtime's `--join`, and `--beaconlink-host`, `--beaconlink-join` with `--seed <host:port>`.
+- The mod plugin task `runBeaconLinkNode` runs a node on `127.0.0.1:7455`; runs with `--seed 127.0.0.1:7455` reach it ([section 4.2](#42-mod-plugin-tasks-and-settings)).
 - [`tools/determinism-check`](../tools/determinism-check/) runs it, `simulate` and `play-replay` in separate JVMs and compares their tick hashes, outcomes and replays (the root task `determinismCheck` on the example).
 
 ### 2.10 Beacon.Link community
@@ -2274,7 +2275,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 | `requires` | no | mods this mod builds on: `[{"id": "base-game", "version": "0.3.0"}]`; each must be installed once in a version with the same major, at major 0 also the same minor, and not lower; the runtime loads each required jar in its own class loader below the mod's, so the mod uses its classes without bundling them (the required mod's entry is not created), and the required jars are part of the run's identity |
 | `description`, `authors`, `website`, `license` | no | launcher mod details; `license` holds the notation your asset licences ask for |
 | `notices` | no | short legal notices per language like `name`: `[{"en": "Example Game is a trademark of Example Company.", "ko": "..."}]`; the About box lists them under the mod name, in the display language or English |
-| `images` | no | `icon`, `banner`, `screenshots`: PNG paths in the jar |
+| `images` | no | `icon`, `banner`, `screenshots`: PNG paths in the jar; the icon square (512 x 512), the banner about 7:1 (1740 x 256: the launcher shows it 128 high, scaled to cover the card and cropped), the screenshots 16:9 ([branding](branding/README.md#mod-art)) |
 | `settings` | no | pre-run settings ([section 2.11.1](#2111-pre-run-settings)) |
 | `engineDefaults` | no | the mod's defaults of engine settings: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`; each key an engine setting, each value one that passes the setting's checks; the launcher's form and the run use them while the player saved no value (`ModManifest.getEngineSettings()`) |
 | `engineSettings` | no | the engine settings the launcher's form shows after the mod's settings, in listed order: `["musicVolume", "uiScale"]`; each key an engine setting, listed once; none by default; the run and the in-game forms keep every engine setting (`ModManifest.getLauncherSettings()`) |
@@ -2297,9 +2298,12 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 | `installMod` | copies the jar into `<install>/mods/` (Gradle property `sc4j.install`, or `sc4jMod.install`) |
 | `prepareRun` | stages the native libraries of the engine runtime for `run` in `build/sc4j-run/natives` |
 | `prepareScriptNatives` | stages the script host natives for `run` and the mod's tests in `build/sc4j-run/script-natives` |
+| `runBeaconLinkNode` | runs a Beacon.Link node of the plugin's engine on `127.0.0.1:7455` with its state in `build/sc4j-run/beaconlink-node`, for tests of Beacon.Link rooms ([section 2.9.11](#2911-testing-network-code)); `--args` passes node options, a `--state` or `--bind` there replaces the default |
+| `<source set>Javadoc` | the Javadoc of each source set of `sc4jMod.sourceSets` other than `main` (`modJavadoc` for `mod`), unless its project has that task; `check` runs it |
 | `sc4jMod` | `id` (optional, must equal the manifest `id`; needed when a build task writes the manifest), `sourceSets` (more source sets in the jar), `install`, `licenses` (files of `META-INF/`, by default `LICENSE` and `NOTICE` of the root project) |
 
-- `jar`, `run` and `installMod` form the group `sc4j`.
+- `jar`, `run`, `runBeaconLinkNode` and `installMod` form the group `sc4j`.
+- The JVM of `run` and of the runtime prints warnings that LWJGL calls `sun.misc.Unsafe`; they do not stop the run.
 - `tasks.named('jar') { from(...) }` adds files.
 - A run-time library goes into the jar unless the runtime's `lib/` has it (LWJGL, FFmpeg, ...); check its licence ([section 4.8](#48-asset-licences)).
 

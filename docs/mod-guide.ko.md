@@ -1656,6 +1656,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
   - 지터와 손실은 시드에서 오므로 실행이 반복됩니다.
 - `InMemoryDatagramNetwork(clock, seed)`는 데이터그램 끝점 위의 어느 프로토콜에든 같은 링크를 주고, `DelayedDatagramLink`는 링크가 보내는 모든 데이터그램에 `LinkConditions` 하나를 적용합니다.
 - 엔진 태스크 `network-game`([`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java))은 런타임 둘로 모드의 네트워크 게임을 합니다: 런타임의 `--join`과 함께 `--host <file>`, `--seed <host:port>`와 함께 `--beaconlink-host`, `--beaconlink-join`.
+- 모드 플러그인 태스크 `runBeaconLinkNode`는 `127.0.0.1:7455`에서 노드를 돌립니다. `--seed 127.0.0.1:7455`로 돌린 실행이 그 노드에 닿습니다([4.2절](#42-모드-플러그인-태스크와-설정)).
 - [`tools/determinism-check`](../tools/determinism-check/)는 이것과 `simulate`, `play-replay`를 따로 된 JVM에서 돌리고 틱 해시, 결과, 리플레이를 비교합니다(예제에 대한 루트 태스크 `determinismCheck`).
 
 ### 2.10 Beacon.Link 커뮤니티
@@ -2274,7 +2275,7 @@ registration.registerTool("maps", (run, arguments) -> {
 | `requires` | 아니요 | 이 모드가 기반으로 하는 모드: `[{"id": "base-game", "version": "0.3.0"}]`. 각각 메이저가 같고, 메이저 0에서는 마이너도 같으며, 더 낮지 않은 버전으로 한 번 설치되어야 합니다. 런타임은 필요한 jar를 각각 모드의 클래스 로더 아래 자체 클래스 로더에서 읽으므로 모드는 그 클래스를 묶지 않고 씁니다(필요한 모드의 진입 클래스는 만들지 않음). 필요한 jar는 실행의 정체성에 속합니다 |
 | `description`, `authors`, `website`, `license` | 아니요 | 런처의 모드 정보. `license`는 에셋 라이선스가 요구하는 표기를 담습니다 |
 | `notices` | 아니요 | `name`처럼 언어별인 짧은 법적 고지: `[{"en": "Example Game is a trademark of Example Company.", "ko": "..."}]`. 정보 상자가 모드 이름 아래에 표시 언어나 영어로 나열합니다 |
-| `images` | 아니요 | `icon`, `banner`, `screenshots`: jar 안의 PNG 경로 |
+| `images` | 아니요 | `icon`, `banner`, `screenshots`: jar 안의 PNG 경로. 아이콘은 정사각형(512 x 512), 배너는 약 7:1(1740 x 256: 런처는 높이 128로 카드를 덮게 키우거나 줄여 잘라 보여 줌), 스크린숏은 16:9([브랜딩](branding/README.ko.md#모드-그림)) |
 | `settings` | 아니요 | 실행 전 설정([2.11.1절](#2111-실행-전-설정)) |
 | `engineDefaults` | 아니요 | 엔진 설정의 모드 기본값: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`. 키마다 엔진 설정이고 값마다 그 설정의 검사를 통과하는 값입니다. 플레이어가 값을 저장하지 않은 동안 런처의 폼과 실행이 씁니다(`ModManifest.getEngineSettings()`) |
 | `engineSettings` | 아니요 | 런처의 폼이 모드의 설정 뒤에 나열한 순서로 보여 주는 엔진 설정: `["musicVolume", "uiScale"]`. 키마다 엔진 설정이고 한 번씩 나열합니다. 기본은 없음. 실행과 게임 내 폼은 모든 엔진 설정을 유지합니다(`ModManifest.getLauncherSettings()`) |
@@ -2297,9 +2298,12 @@ registration.registerTool("maps", (run, arguments) -> {
 | `installMod` | jar를 `<install>/mods/`에 복사합니다(Gradle 속성 `sc4j.install`, 또는 `sc4jMod.install`) |
 | `prepareRun` | `run`용 엔진 런타임의 네이티브 라이브러리를 `build/sc4j-run/natives`에 준비합니다 |
 | `prepareScriptNatives` | `run`과 모드의 테스트용 스크립트 호스트 네이티브를 `build/sc4j-run/script-natives`에 준비합니다 |
+| `runBeaconLinkNode` | Beacon.Link 방 테스트용으로 플러그인 엔진의 Beacon.Link 노드를 `127.0.0.1:7455`에서 돌리고, 상태는 `build/sc4j-run/beaconlink-node`에 둡니다([2.9.11절](#2911-네트워크-코드-테스트)). `--args`는 노드 옵션을 넘기고, 거기의 `--state`나 `--bind`가 기본값을 대신합니다 |
+| `<소스 세트>Javadoc` | `sc4jMod.sourceSets` 중 `main`이 아닌 소스 세트마다의 Javadoc(`mod`는 `modJavadoc`). 그 프로젝트에 같은 태스크가 있으면 만들지 않습니다. `check`가 돌립니다 |
 | `sc4jMod` | `id`(선택, 매니페스트의 `id`와 같아야 함. 빌드 태스크가 매니페스트를 쓸 때 필요), `sourceSets`(jar에 넣을 다른 소스 세트), `install`, `licenses`(`META-INF/`의 파일, 기본값은 루트 프로젝트의 `LICENSE`와 `NOTICE`) |
 
-- `jar`, `run`, `installMod`가 그룹 `sc4j`를 이룹니다.
+- `jar`, `run`, `runBeaconLinkNode`, `installMod`가 그룹 `sc4j`를 이룹니다.
+- `run`과 런타임의 JVM은 LWJGL이 `sun.misc.Unsafe`를 부른다는 경고를 출력합니다. 실행을 멈추지 않습니다.
 - `tasks.named('jar') { from(...) }`은 파일을 더합니다.
 - 실행 시점 라이브러리는 런타임의 `lib/`가 가지지 않으면(LWJGL, FFmpeg, ...) jar에 들어갑니다. 그 라이선스를 확인합니다([4.8절](#48-에셋의-라이선스)).
 

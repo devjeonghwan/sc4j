@@ -1216,7 +1216,7 @@ machine.run("main.js", "log('hello');");
 - `evaluate(fileName, source)`는 전역 코드를 돌리고 완료 값을 돌려주며, `run(fileName, source)`는 돌리고 값을 버리고(함수로 끝나는 스크립트 파일), `call(name, arguments...)`는 전역 함수를 돌립니다.
 - `defineFunction(name, argumentCount, call -> ...)`는 스크립트에 호스트 함수를 주며, 함수는 `ScriptCall`에서 인자를 읽습니다(`getInt`, `getDouble`, `getBoolean`, `getString`, `getPlainValue`, `getObject`).
 - 모든 호출은 머신 자신의 스레드에서 돌고 호출자는 기다립니다. 호스트 함수는 머신을 다시 부를 수 있고, 호출이 도는 동안 다른 것은 머신을 부르지 않습니다.
-- 스크립트의 오류는 오류 이름과 스크립트 스택을 가진 `ScriptException`입니다.
+- 스크립트의 오류는 오류 이름, 오류 메시지, 스크립트 스택을 가진 `ScriptException`입니다.
 - `checkSyntax(fileName, source)`는 코드를 돌리지 않고 컴파일하며, `ScriptSyntaxProblem`(파일 이름, 오류 이름, 메시지, 줄, 열)을 돌려주고 컴파일되면 `null`입니다.
 
 값은 배열과 객체 안까지 두 방향 모두 한 규칙을 따릅니다:

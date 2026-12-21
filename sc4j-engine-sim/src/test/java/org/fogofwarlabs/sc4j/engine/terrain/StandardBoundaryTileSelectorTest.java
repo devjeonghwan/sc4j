@@ -8,7 +8,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +27,7 @@ final class StandardBoundaryTileSelectorTest {
 
     private static final int BOUNDARY_CASE_COUNT = 14;
     private static final int FULL_CASE = 15;
+    private static final int FIRST_AND_LAST_CORNER_CASE = 0b1001;
 
     private static final int LOWLAND_FIRST_TILE = 0;
     private static final int WATER_FIRST_TILE = 50;
@@ -35,7 +35,9 @@ final class StandardBoundaryTileSelectorTest {
     private static final int ROCK_VARIANTS = 2;
 
     private static final int MAP_SIZE = 5;
+    private static final int CORNER_GRID_SIZE = MAP_SIZE + 1;
     private static final int CENTER = 2;
+    private static final int BORDER = 2;
 
     private static final int SQUARE_CELL_SIZE = 32;
     private static final int DIAMOND_WIDTH = 64;
@@ -62,18 +64,43 @@ final class StandardBoundaryTileSelectorTest {
     }
 
     /**
-     * Creates a ground layer of lowland everywhere.
+     * Creates the corner grids of a square and a diamond map of {@value #MAP_SIZE} by {@value #MAP_SIZE} cells.
      */
-    private static @NotNull TerrainLayer createGrounds(@NotNull GridTopology grid) {
-        TerrainLayer grounds = new TerrainLayer(grid, TerrainLayerKey.TILE.getMaximumValue());
+    private static @NotNull List<@NotNull GridTopology> createCornerGrids() {
+        return List.of(new SquareGridTopology(SQUARE_CELL_SIZE, CORNER_GRID_SIZE, CORNER_GRID_SIZE),
+                       new IsometricGridTopology(DIAMOND_WIDTH, DIAMOND_HEIGHT, CORNER_GRID_SIZE, CORNER_GRID_SIZE));
+    }
 
-        for (int row = 0; row < grid.getRowCount(); row++) {
-            for (int column = 0; column < grid.getColumnCount(); column++) {
+    /**
+     * Creates a ground layer of lowland on every corner.
+     */
+    private static @NotNull TerrainLayer createGrounds(@NotNull GridTopology cornerGrid) {
+        TerrainLayer grounds = new TerrainLayer(cornerGrid, TerrainLayerKey.TILE.getMaximumValue());
+
+        for (int row = 0; row < cornerGrid.getRowCount(); row++) {
+            for (int column = 0; column < cornerGrid.getColumnCount(); column++) {
                 grounds.set(column, row, LOWLAND);
             }
         }
 
         return grounds;
+    }
+
+    /**
+     * Returns the corners of a cell that lie on the world position of the first corner of another cell, one bit per corner.
+     */
+    private static int findSharedCorners(@NotNull GridTopology cornerGrid, int column, int row, int cornerColumn, int cornerRow) {
+        int cornerX = cornerGrid.getCornerX(cornerColumn, cornerRow, 0);
+        int cornerY = cornerGrid.getCornerY(cornerColumn, cornerRow, 0);
+        int corners = 0;
+
+        for (int corner = 0; corner < cornerGrid.getCornerCount(); corner++) {
+            if (cornerGrid.getCornerX(column, row, corner) == cornerX && cornerGrid.getCornerY(column, row, corner) == cornerY) {
+                corners |= 1 << corner;
+            }
+        }
+
+        return corners;
     }
 
     /**
@@ -84,6 +111,13 @@ final class StandardBoundaryTileSelectorTest {
         int tile = corners == FULL_CASE ? 0 : 1 + lower * BOUNDARY_CASE_COUNT + corners - 1;
 
         return ROCK_FIRST_TILE + variant * countVariantTiles(ROCK_GROUND) + tile;
+    }
+
+    /**
+     * Returns the water tile of a case of its corners over lowland.
+     */
+    private static int selectWater(int corners) {
+        return WATER_FIRST_TILE + 1 + LOWLAND_GROUND * BOUNDARY_CASE_COUNT + corners - 1;
     }
 
 
@@ -100,70 +134,88 @@ final class StandardBoundaryTileSelectorTest {
     }
 
     @Test
-    void select_tile_should_draw_the_edge_of_a_higher_ground_into_the_cells_that_share_its_corners() {
-        TerrainLayer grounds = createGrounds(new SquareGridTopology(SQUARE_CELL_SIZE, MAP_SIZE, MAP_SIZE));
+    void select_tile_should_change_only_the_four_cells_around_a_raised_corner() {
+        for (GridTopology cornerGrid : createCornerGrids()) {
+            TerrainLayer grounds = createGrounds(cornerGrid);
+            int changedCells = 0;
 
-        grounds.set(CENTER, CENTER, ROCK);
+            grounds.set(CENTER, CENTER, ROCK);
 
-        Assertions.assertEquals(selectRock(CENTER, CENTER, LOWLAND_GROUND, FULL_CASE), this.selector.selectTile(grounds, CENTER, CENTER));
-        Assertions.assertEquals(selectRock(CENTER, CENTER - 1, LOWLAND_GROUND, 0b1100), this.selector.selectTile(grounds, CENTER, CENTER - 1));
-        Assertions.assertEquals(selectRock(CENTER + 1, CENTER, LOWLAND_GROUND, 0b1001), this.selector.selectTile(grounds, CENTER + 1, CENTER));
-        Assertions.assertEquals(selectRock(CENTER - 1, CENTER - 1, LOWLAND_GROUND, 0b0100), this.selector.selectTile(grounds, CENTER - 1, CENTER - 1));
-        Assertions.assertEquals(selectRock(CENTER + 1, CENTER + 1, LOWLAND_GROUND, 0b0001), this.selector.selectTile(grounds, CENTER + 1, CENTER + 1));
-        Assertions.assertEquals(LOWLAND_FIRST_TILE, this.selector.selectTile(grounds, 0, 0));
-        Assertions.assertEquals(LOWLAND_FIRST_TILE, this.selector.selectTile(grounds, MAP_SIZE - 1, CENTER));
-    }
+            for (int row = 0; row < MAP_SIZE; row++) {
+                for (int column = 0; column < MAP_SIZE; column++) {
+                    int corners = findSharedCorners(cornerGrid, column, row, CENTER, CENTER);
+                    int expected = corners == 0 ? LOWLAND_FIRST_TILE : selectRock(column, row, LOWLAND_GROUND, corners);
 
-    @Test
-    void select_tile_should_give_the_same_corner_cases_on_a_diamond_grid() {
-        GridTopology grid = new IsometricGridTopology(DIAMOND_WIDTH, DIAMOND_HEIGHT, MAP_SIZE, MAP_SIZE);
-        TerrainLayer grounds = createGrounds(grid);
-        List<Integer> neighbourCornerCounts = new ArrayList<>();
+                    Assertions.assertEquals(expected, this.selector.selectTile(grounds, column, row), cornerGrid + " " + column + ", " + row);
 
-        grounds.set(CENTER, CENTER, ROCK);
+                    if (corners != 0) {
+                        changedCells++;
+                    }
+                }
+            }
 
-        Assertions.assertEquals(selectRock(CENTER, CENTER, LOWLAND_GROUND, FULL_CASE), this.selector.selectTile(grounds, CENTER, CENTER));
-
-        for (int neighbour = 0; neighbour < grid.getNeighbourCount(); neighbour++) {
-            int column = grid.getNeighbourColumn(CENTER, CENTER, neighbour);
-            int row = grid.getNeighbourRow(CENTER, CENTER, neighbour);
-            int tile = this.selector.selectTile(grounds, column, row);
-            int corners = (tile - ROCK_FIRST_TILE) % countVariantTiles(ROCK_GROUND);
-
-            Assertions.assertEquals(selectRock(column, row, LOWLAND_GROUND, corners), tile);
-
-            neighbourCornerCounts.add(Integer.bitCount(corners));
+            Assertions.assertEquals(4, changedCells, cornerGrid.toString());
+            Assertions.assertEquals(selectRock(CENTER, CENTER, LOWLAND_GROUND, 0b0001), this.selector.selectTile(grounds, CENTER, CENTER));
+            Assertions.assertEquals(selectRock(CENTER - 1, CENTER, LOWLAND_GROUND, 0b0010), this.selector.selectTile(grounds, CENTER - 1, CENTER));
+            Assertions.assertEquals(selectRock(CENTER - 1, CENTER - 1, LOWLAND_GROUND, 0b0100), this.selector.selectTile(grounds, CENTER - 1, CENTER - 1));
+            Assertions.assertEquals(selectRock(CENTER, CENTER - 1, LOWLAND_GROUND, 0b1000), this.selector.selectTile(grounds, CENTER, CENTER - 1));
         }
-
-        Assertions.assertEquals(4, neighbourCornerCounts.stream().filter(count -> count == 2).count(), neighbourCornerCounts.toString());
-        Assertions.assertEquals(4, neighbourCornerCounts.stream().filter(count -> count == 1).count(), neighbourCornerCounts.toString());
-        Assertions.assertEquals(LOWLAND_FIRST_TILE, this.selector.selectTile(grounds, 0, MAP_SIZE - 1));
     }
 
     @Test
-    void select_tile_should_show_the_highest_ground_over_the_next_lower_ground_of_the_corners() {
-        TerrainLayer grounds = createGrounds(new SquareGridTopology(SQUARE_CELL_SIZE, MAP_SIZE, MAP_SIZE));
+    void select_tile_should_end_a_straight_border_on_the_edges_of_the_cells_across_it() {
+        for (GridTopology cornerGrid : createCornerGrids()) {
+            TerrainLayer grounds = createGrounds(cornerGrid);
 
-        grounds.set(CENTER, CENTER, ROCK);
-        grounds.set(CENTER - 1, CENTER, WATER);
+            for (int row = 0; row < CORNER_GRID_SIZE; row++) {
+                for (int column = 0; column <= BORDER; column++) {
+                    grounds.set(column, row, ROCK);
+                }
+            }
 
-        int rockOverWater = this.selector.selectTile(grounds, CENTER - 1, CENTER);
-        int waterOverLowland = WATER_FIRST_TILE + 1 + LOWLAND_GROUND * BOUNDARY_CASE_COUNT + 0b0110 - 1;
+            for (int row = 0; row < MAP_SIZE; row++) {
+                for (int column = 0; column < MAP_SIZE; column++) {
+                    int expected;
 
-        Assertions.assertEquals(selectRock(CENTER - 1, CENTER, WATER_GROUND, 0b0110), rockOverWater);
-        Assertions.assertNotEquals(selectRock(CENTER - 1, CENTER, LOWLAND_GROUND, 0b0110), rockOverWater);
-        Assertions.assertEquals(selectRock(CENTER - 1, CENTER - 1, WATER_GROUND, 0b0100), this.selector.selectTile(grounds, CENTER - 1, CENTER - 1));
-        Assertions.assertEquals(selectRock(CENTER, CENTER - 1, LOWLAND_GROUND, 0b1100), this.selector.selectTile(grounds, CENTER, CENTER - 1));
-        Assertions.assertEquals(waterOverLowland, this.selector.selectTile(grounds, CENTER - 2, CENTER));
+                    if (column < BORDER) {
+                        expected = selectRock(column, row, LOWLAND_GROUND, FULL_CASE);
+                    } else if (column == BORDER) {
+                        expected = selectRock(column, row, LOWLAND_GROUND, FIRST_AND_LAST_CORNER_CASE);
+                    } else {
+                        expected = LOWLAND_FIRST_TILE;
+                    }
+
+                    Assertions.assertEquals(expected, this.selector.selectTile(grounds, column, row), cornerGrid + " " + column + ", " + row);
+                }
+            }
+        }
+    }
+
+    @Test
+    void select_tile_should_show_the_highest_corner_ground_over_the_next_lower_one() {
+        TerrainLayer grounds = createGrounds(new SquareGridTopology(SQUARE_CELL_SIZE, CORNER_GRID_SIZE, CORNER_GRID_SIZE));
+
+        grounds.set(CENTER + 1, CENTER, WATER);
+        grounds.set(CENTER + 1, CENTER + 1, ROCK);
+        grounds.set(CENTER, CENTER + 1, ROCK);
+
+        int rockOverWater = this.selector.selectTile(grounds, CENTER, CENTER);
+
+        Assertions.assertEquals(selectRock(CENTER, CENTER, WATER_GROUND, 0b1100), rockOverWater);
+        Assertions.assertNotEquals(selectRock(CENTER, CENTER, LOWLAND_GROUND, 0b1100), rockOverWater);
+        Assertions.assertEquals(selectRock(CENTER + 1, CENTER, WATER_GROUND, 0b1000), this.selector.selectTile(grounds, CENTER + 1, CENTER));
+        Assertions.assertEquals(selectWater(0b0100), this.selector.selectTile(grounds, CENTER, CENTER - 1));
+        Assertions.assertEquals(selectWater(0b1000), this.selector.selectTile(grounds, CENTER + 1, CENTER - 1));
+        Assertions.assertEquals(selectRock(CENTER - 1, CENTER, LOWLAND_GROUND, 0b0100), this.selector.selectTile(grounds, CENTER - 1, CENTER));
+        Assertions.assertEquals(LOWLAND_FIRST_TILE, this.selector.selectTile(grounds, CENTER - 1, CENTER - 1));
     }
 
     @Test
     void select_tiles_should_fill_a_tile_layer_with_the_tile_of_every_cell() {
-        GridTopology grid = new SquareGridTopology(SQUARE_CELL_SIZE, MAP_SIZE, MAP_SIZE);
-        TerrainLayer grounds = createGrounds(grid);
-        TerrainLayer tiles = new TerrainLayer(grid, TerrainLayerKey.TILE.getMaximumValue());
+        TerrainLayer grounds = createGrounds(new SquareGridTopology(SQUARE_CELL_SIZE, CORNER_GRID_SIZE, CORNER_GRID_SIZE));
+        TerrainLayer tiles = new TerrainLayer(new SquareGridTopology(SQUARE_CELL_SIZE, MAP_SIZE, MAP_SIZE), TerrainLayerKey.TILE.getMaximumValue());
 
-        grounds.set(0, MAP_SIZE - 1, ROCK);
+        grounds.set(0, MAP_SIZE, ROCK);
 
         this.selector.selectTiles(grounds, tiles);
 
@@ -173,15 +225,15 @@ final class StandardBoundaryTileSelectorTest {
             }
         }
 
-        Assertions.assertEquals(selectRock(0, MAP_SIZE - 1, LOWLAND_GROUND, FULL_CASE), tiles.get(0, MAP_SIZE - 1));
-        Assertions.assertEquals(selectRock(1, MAP_SIZE - 1, LOWLAND_GROUND, 0b1001), tiles.get(1, MAP_SIZE - 1));
+        Assertions.assertEquals(selectRock(0, MAP_SIZE - 1, LOWLAND_GROUND, 0b1000), tiles.get(0, MAP_SIZE - 1));
+        Assertions.assertEquals(LOWLAND_FIRST_TILE, tiles.get(1, MAP_SIZE - 1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.selector.selectTiles(grounds, grounds));
-        Assertions.assertEquals(ROCK, grounds.get(0, MAP_SIZE - 1));
+        Assertions.assertEquals(ROCK, grounds.get(0, MAP_SIZE));
     }
 
     @Test
-    void select_tile_should_reject_grounds_without_tiles() {
-        TerrainLayer grounds = createGrounds(new SquareGridTopology(SQUARE_CELL_SIZE, MAP_SIZE, MAP_SIZE));
+    void select_tile_should_reject_grounds_without_tiles_and_cells_outside_the_map() {
+        TerrainLayer grounds = createGrounds(new SquareGridTopology(SQUARE_CELL_SIZE, CORNER_GRID_SIZE, CORNER_GRID_SIZE));
         TerrainLayer uneven = createGrounds(grounds.getGrid());
         Map<Character, int[]> unevenTiles = new LinkedHashMap<>();
 
@@ -198,5 +250,6 @@ final class StandardBoundaryTileSelectorTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> unevenSelector.selectTile(uneven, 0, 0));
         Assertions.assertEquals(0, unevenSelector.selectTile(uneven, MAP_SIZE - 1, MAP_SIZE - 1));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> this.selector.selectTile(grounds, MAP_SIZE, 0));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> this.selector.selectTile(grounds, 0, -1));
     }
 }

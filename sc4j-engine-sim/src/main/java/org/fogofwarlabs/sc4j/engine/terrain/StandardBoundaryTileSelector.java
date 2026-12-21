@@ -6,17 +6,20 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Engine default {@link BoundaryTileSelector}: a corner rule over the grounds of a {@link TilesetLegend}, for every grid topology whose cells share
- * corners with their neighbours ({@link GridTopology#getCornerX}, {@link GridTopology#getCornerY}), such as square and diamond cells.
+ * Engine default {@link BoundaryTileSelector}: a corner rule over the grounds of a {@link TilesetLegend}, for every grid topology whose corners
+ * form a grid of the same topology with one more column and row, such as square and diamond cells. Corner {@code k} of a cell is the cell of the
+ * corner grid that holds the position of corner {@code k} of the corner grid's own cell {@code (column, row)} ({@link GridTopology#getCornerX},
+ * {@link GridTopology#findColumn}, both of the corner grid): the corners of the cell
+ * {@code (column, row)} are {@code (column, row)}, {@code (column + 1, row)}, {@code (column + 1, row + 1)} and {@code (column, row + 1)} in
+ * the topology's clockwise order.
  * <p>
- * A ground is a tile code of the legend; the legend order is the ground order, the lowest ground first. Each corner of a cell takes the highest
- * ground of the cells of the grid that share the corner. The cell shows the highest ground of its corners over the highest ground of its other
- * corners, the lower ground: its case is the corners that have the highest ground, one bit per corner, bit {@code k} for the corner {@code k} of
- * the topology's clockwise order. A cell whose corners all have one ground shows the ground alone. Where three or more grounds meet at the corners
- * of a cell, the corners of the grounds below the lower ground show the lower ground.
+ * A ground is a tile code of the legend; the legend order is the ground order, the lowest ground first. A cell shows the highest ground of its
+ * corners over the highest ground of its other corners, the lower ground: its case is the corners that have the highest ground, one bit per
+ * corner, bit {@code k} for the corner {@code k} of the topology's clockwise order. A cell whose corners all have one ground shows the ground
+ * alone. Where three or more grounds meet at the corners of a cell, the corners of the grounds below the lower ground show the lower ground.
  * <p>
- * So the edge of a higher ground lies in the cells of lower grounds that share a corner with it: the drawn higher ground reaches half a cell
- * beyond its cells, and a change of the ground of a cell changes the tiles of the cell and of every cell that shares a corner with it.
+ * So a ground covers the cells whose corners all have it, and the boundary tiles lie only in the cells that have some of its corners: a change
+ * of the ground of a corner changes the tiles of the cells that share the corner and of no other cell.
  * <p>
  * The tiles of a ground in the legend are its variants one after another. A variant holds the tile of the ground alone, then for each lower
  * ground in ground order one boundary tile per case from {@code 1} up to the case with every bit but one set: the boundary tile of a case over a
@@ -49,22 +52,22 @@ public class StandardBoundaryTileSelector implements BoundaryTileSelector {
      * Selects the tile of a cell: the tile of the highest ground of the cell's corners over the highest ground of its other corners for the case
      * of the corners that have the highest ground.
      *
-     * @param grounds the grounds of the map's cells
+     * @param grounds the grounds of the corners, a layer over the corner grid of the map
      * @param column  the column of the cell
      * @param row     the row of the cell
      * @return the tile of the cell, {@code 0} or more
-     * @throws IndexOutOfBoundsException if the cell is outside the grid of the grounds
-     * @throws IllegalArgumentException  if a ground around the cell is not in the legend or its tile count is not a multiple of its variant size
+     * @throws IndexOutOfBoundsException if the cell is outside the map, the corner grid without its last column and row
+     * @throws IllegalArgumentException  if a ground of the cell's corners is not in the legend or its tile count is not a multiple of its variant size
      */
     @Override
     public int selectTile(@NotNull TerrainLayer grounds, int column, int row) {
-        GridTopology grid = grounds.getGrid();
+        GridTopology cornerGrid = grounds.getGrid();
 
-        if (!grid.contains(column, row)) {
-            throw Exceptions.newIndexOutOfBoundsException("The cell {0}, {1} lies outside the grid of the grounds.", column, row);
+        if (column < 0 || column >= cornerGrid.getColumnCount() - 1 || row < 0 || row >= cornerGrid.getRowCount() - 1) {
+            throw Exceptions.newIndexOutOfBoundsException("The cell {0}, {1} lies outside the map of the corner grid.", column, row);
         }
 
-        int cornerCount = grid.getCornerCount();
+        int cornerCount = cornerGrid.getCornerCount();
         int boundaryCaseCount = (1 << cornerCount) - 2;
         int[] cornerGrounds = new int[cornerCount];
         int highest = 0;
@@ -99,57 +102,39 @@ public class StandardBoundaryTileSelector implements BoundaryTileSelector {
     }
 
     /**
-     * Finds the ground of a corner of a cell: the highest ground of the cells of the grid that share the corner.
+     * Finds the ground of a corner of a cell: the ground of the cell of the corner grid that holds the position of the corner of the corner grid's
+     * own cell {@code (column, row)}.
      *
-     * @param grounds the grounds of the map's cells
+     * @param grounds the grounds of the corners, a layer over the corner grid of the map
      * @param column  the column of the cell
      * @param row     the row of the cell
      * @param corner  the corner, {@code 0} up to the corner count of the topology excluded
      * @return the position of the ground in the legend order
-     * @throws IllegalArgumentException if a ground of the cells is not in the legend
+     * @throws IllegalArgumentException if the ground of the corner is not in the legend
      */
     protected int findCornerGround(@NotNull TerrainLayer grounds, int column, int row, int corner) {
-        GridTopology grid = grounds.getGrid();
-        int cornerX = grid.getCornerX(column, row, corner);
-        int cornerY = grid.getCornerY(column, row, corner);
-        int ground = this.findGround(grounds, column, row);
+        GridTopology cornerGrid = grounds.getGrid();
+        int cornerX = cornerGrid.getCornerX(column, row, corner);
+        int cornerY = cornerGrid.getCornerY(column, row, corner);
 
-        for (int neighbour = 0; neighbour < grid.getNeighbourCount(); neighbour++) {
-            int neighbourColumn = grid.getNeighbourColumn(column, row, neighbour);
-            int neighbourRow = grid.getNeighbourRow(column, row, neighbour);
-
-            if (!grid.contains(neighbourColumn, neighbourRow)) {
-                continue;
-            }
-
-            for (int neighbourCorner = 0; neighbourCorner < grid.getCornerCount(); neighbourCorner++) {
-                if (grid.getCornerX(neighbourColumn, neighbourRow, neighbourCorner) == cornerX &&
-                    grid.getCornerY(neighbourColumn, neighbourRow, neighbourCorner) == cornerY) {
-                    ground = Math.max(ground, this.findGround(grounds, neighbourColumn, neighbourRow));
-
-                    break;
-                }
-            }
-        }
-
-        return ground;
+        return this.findGround(grounds, cornerGrid.findColumn(cornerX, cornerY), cornerGrid.findRow(cornerX, cornerY));
     }
 
     /**
-     * Finds the ground of a cell.
+     * Finds the ground of a corner.
      *
-     * @param grounds the grounds of the map's cells
-     * @param column  the column of the cell
-     * @param row     the row of the cell
-     * @return the position of the cell's ground in the legend order
-     * @throws IllegalArgumentException if the cell's ground is not in the legend
+     * @param grounds the grounds of the corners, a layer over the corner grid of the map
+     * @param column  the column of the corner in the corner grid
+     * @param row     the row of the corner in the corner grid
+     * @return the position of the corner's ground in the legend order
+     * @throws IllegalArgumentException if the corner's ground is not in the legend
      */
     protected int findGround(@NotNull TerrainLayer grounds, int column, int row) {
         char code = (char) grounds.get(column, row);
         int ground = this.legend.getCodes().indexOf(code);
 
         if (ground < 0) {
-            throw Exceptions.newIllegalArgumentException("The ground {0} of the cell {1}, {2} is not in the legend.", code, column, row);
+            throw Exceptions.newIllegalArgumentException("The ground {0} of the corner {1}, {2} is not in the legend.", code, column, row);
         }
 
         return ground;

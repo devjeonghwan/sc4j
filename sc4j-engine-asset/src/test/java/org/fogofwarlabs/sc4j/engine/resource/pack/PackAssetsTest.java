@@ -274,7 +274,7 @@ final class PackAssetsTest {
                 Assertions.assertEquals(OPAQUE | tileIndex, tiles.getPixels().getValue(tiles.getTileOffset(tileIndex) + TILE_SIZE + 1));
             }
 
-            Assertions.assertEquals("#.", legend.getCodes());
+            Assertions.assertEquals(".#", legend.getCodes());
             Assertions.assertEquals(2, legend.getTile('.', 1));
             Assertions.assertEquals(3, legend.getTile('#', 0));
         }

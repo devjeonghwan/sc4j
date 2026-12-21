@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -61,6 +63,10 @@ final class JsonMapLoaderTest {
                                                          """;
 
     private static final int SCOUT_HIT_POINTS = 55;
+    /**
+     * The walk divisions of the minimal map.
+     */
+    private static final int WALK_DIVISIONS = 4;
 
     private final @NotNull UnitType scout;
     private final @NotNull ResourceKind gold;
@@ -248,6 +254,43 @@ final class JsonMapLoaderTest {
         Assertions.assertEquals(5, elapsed.getTime());
         Assertions.assertSame(PlayerOutcome.VICTORY, victory.getOutcome());
         Assertions.assertSame(PlayerOutcome.DRAW, Assertions.assertInstanceOf(OutcomeAction.class, trigger.getRecords().getAction(1)).getOutcome());
+    }
+
+    @Test
+    void read_should_pass_a_mod_section_the_unsealed_terrain_and_the_map_builder() throws IOException {
+        JsonMapSections sections = new JsonMapSections.Builder().addSection("rocks", JsonMapLoaderTest::readRocks, map -> null).build();
+        JsonMapLoader loader = new JsonMapLoader(this.content, JsonTriggerTypes.STANDARD, sections);
+        String rocks = MINIMAL_MAP.formatted(", \"rocks\": [{\"column\": 0, \"row\": 1}]");
+        MapModel map = loader.read(rocks.getBytes(StandardCharsets.UTF_8), "rocks.json");
+
+        Assertions.assertTrue(map.getTerrain().isSealed());
+        Assertions.assertFalse(map.getTerrain().isBuildable(0, 1));
+        Assertions.assertTrue(map.getTerrain().isBuildable(1, 1));
+        Assertions.assertFalse(map.getTerrain().isPassable(MovementLayer.GROUND, 0, WALK_DIVISIONS));
+        Assertions.assertTrue(map.getTerrain().isPassable(MovementLayer.GROUND, WALK_DIVISIONS, WALK_DIVISIONS));
+        Assertions.assertThrows(IOException.class, () -> this.loader.read(rocks.getBytes(StandardCharsets.UTF_8), "rocks.json"));
+    }
+
+    /**
+     * Reads a test section of rocks, each a tile that units do not pass and buildings do not take.
+     */
+    private static void readRocks(@NotNull Object value, @NotNull String location, @NotNull TerrainGrid terrain, MapModel.@NotNull Builder map,
+                                  @NotNull PropertyReadContext types) throws IOException {
+        List<?> rocks = JsonObjectReader.toArray(value, location);
+
+        for (int index = 0; index < rocks.size(); index++) {
+            JsonObjectReader rock = JsonObjectReader.of(rocks.get(index), JsonObjectReader.getElementLocation(location, index));
+            int column = rock.getInt("column");
+            int row = rock.getInt("row");
+
+            terrain.setBuildable(column, row, false);
+
+            for (int walkRow = row * WALK_DIVISIONS; walkRow < (row + 1) * WALK_DIVISIONS; walkRow++) {
+                for (int walkColumn = column * WALK_DIVISIONS; walkColumn < (column + 1) * WALK_DIVISIONS; walkColumn++) {
+                    terrain.setPassable(MovementLayer.GROUND, walkColumn, walkRow, false);
+                }
+            }
+        }
     }
 
     private @NotNull MapModel read(@NotNull String extra) throws IOException {

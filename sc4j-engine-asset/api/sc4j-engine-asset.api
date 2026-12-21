@@ -201,6 +201,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend 
   public int selectTile(char, int, int);
   public java.lang.String getCodes();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend(java.util.Map<java.lang.Character, int[]>);
+  public static int selectVariant(int, int, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets implements org.fogofwarlabs.sc4j.engine.resource.ResourceProvider,java.io.Closeable {

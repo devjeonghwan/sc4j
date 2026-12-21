@@ -44,7 +44,7 @@ import java.io.IOException;
  * <p>
  * The size of the next wave is part of the state hash and the snapshot.
  */
-public final class StandardArmyStrategy implements ArmyStrategy, StateHashContributor, SnapshotContributor {
+public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor, SnapshotContributor {
     /**
      * The queue length below which a production building trains another unit.
      */

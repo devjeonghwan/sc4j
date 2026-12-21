@@ -459,6 +459,7 @@ Phases:
 - A system interface that runs per tick is a `TickPhase` (orders, production, research, construction, movement, collision, projectiles, visibility, triggers, computer players), only by its standard implementation.
   - The interfaces do not force a phase: `addTickPhase(KEY)` lists a system whose instance is a `TickPhase` (checked when a game is created), and a game that runs these steps inside its own sequence implements the interface alone.
   - A system with several points of the tick offers each as a phase on its interface, which a selector picks (`addTickPhase(KEY, selector)`).
+  - `addTickPhaseBefore(anchor, ...)` puts a phase right before the first phase of a listed system, `addTickPhaseAfter(anchor, ...)` after its last phase and the phases put after it before, for example a mod phase between two phases of `StandardRuleset`.
 - A `PhaseSchedule` names the tick kinds (running, paused, setup) and a period: `PhaseSchedule.RUNNING.withPeriod(8, 0)` runs in the ticks whose game time is a multiple of 8, which is how the computer players' decision interval and the trigger interval work.
 - Setup ticks (`Simulation.setupTick()`, before the first tick) run the phases whose schedule names them, such as `PhaseSchedule.RUNNING_AND_SETUP`.
   - The simulation's tick listeners hear each one (`TickListener.onSetupTick(game)`, a default that does nothing).
@@ -1742,7 +1743,7 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 #### 2.11.3 In-game options
 
-- Settings of the same model that the mod's options screen changes, registered in code with `registerOptions(SettingsSchema)` (every option with a default) and kept in `userdata/mods/<id>/options.json` (`ModRun.getOptions()`).
+- Settings of the same model that the mod's options screen changes, registered in code with `registerOptions(SettingsSchema)` (every required option with a default) and kept in `userdata/mods/<id>/options.json` (`ModRun.getOptions()`).
 - A value equal to its default is not saved.
 - Options declared in code may also take the types a manifest cannot declare, so a game keeps its whole client settings file in the options:
   - `EnumSetting`: a constant of an enumeration, saved in lower case.

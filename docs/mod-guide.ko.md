@@ -459,6 +459,7 @@ registration.getGameDefinition()
 - 틱마다 도는 시스템 인터페이스는 표준 구현에서만 `TickPhase`입니다(명령, 생산, 연구, 건설, 이동, 충돌, 투사체, 시야, 트리거, 컴퓨터 플레이어).
   - 인터페이스는 단계를 강제하지 않습니다: `addTickPhase(KEY)`는 인스턴스가 `TickPhase`인 시스템을 나열하고(게임을 만들 때 검사), 이 과정을 자기 순서 안에서 돌리는 게임은 인터페이스만 구현합니다.
   - 틱의 여러 지점을 가진 시스템은 지점마다 인터페이스에 단계를 두고, 선택자가 고릅니다(`addTickPhase(KEY, selector)`).
+  - `addTickPhaseBefore(anchor, ...)`는 나열된 시스템의 첫 단계 바로 앞에, `addTickPhaseAfter(anchor, ...)`는 그 시스템의 마지막 단계와 앞서 그 뒤에 넣은 단계들 뒤에 단계를 넣습니다. 예를 들어 `StandardRuleset`의 두 단계 사이에 모드 단계를 넣습니다.
 - `PhaseSchedule`은 틱 종류(진행, 일시정지, 준비)와 주기를 정합니다: `PhaseSchedule.RUNNING.withPeriod(8, 0)`은 게임 시간이 8의 배수인 틱에 돌며, 컴퓨터 플레이어의 결정 간격과 트리거 간격이 이렇게 동작합니다.
 - 준비 틱(`Simulation.setupTick()`, 첫 틱 전)은 일정이 준비 틱을 포함하는 단계를 돌립니다(`PhaseSchedule.RUNNING_AND_SETUP` 등).
   - 시뮬레이션의 틱 리스너는 그때마다 듣습니다(`TickListener.onSetupTick(game)`, 아무것도 하지 않는 기본 구현).
@@ -1742,7 +1743,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 
 #### 2.11.3 게임 내 옵션
 
-- 모드의 옵션 화면이 바꾸는 같은 모델의 설정이며, 코드에서 `registerOptions(SettingsSchema)`로 등록하고(모든 옵션에 기본값) `userdata/mods/<id>/options.json`에 보관합니다(`ModRun.getOptions()`).
+- 모드의 옵션 화면이 바꾸는 같은 모델의 설정이며, 코드에서 `registerOptions(SettingsSchema)`로 등록하고(필수 옵션마다 기본값) `userdata/mods/<id>/options.json`에 보관합니다(`ModRun.getOptions()`).
 - 기본값과 같은 값은 저장하지 않습니다.
 - 코드로 선언한 옵션은 매니페스트가 선언할 수 없는 타입도 받으므로, 게임은 클라이언트 설정 파일 전체를 옵션에 둡니다:
   - `EnumSetting`: 열거형의 상수, 소문자로 저장.

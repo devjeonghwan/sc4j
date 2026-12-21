@@ -24,7 +24,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class ReturnResourcesBehavior implements OrderBehavior<OrderContext> {
+public class ReturnResourcesBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull HarvestSystem harvest;
     private final @NotNull HarvestTrips trips;
     private final @NotNull OrderType gatherOrder;

@@ -38,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Determinism contract: the checks read the simulation state, draw no random value and allocate nothing.
  */
-public final class StandardPlacementRules implements PlacementRules {
+public class StandardPlacementRules implements PlacementRules {
     /**
      * The divisor that gives the half of a footprint.
      */

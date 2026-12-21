@@ -63,7 +63,7 @@ import java.util.List;
  * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener, TickPhase {
+public class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener, TickPhase {
     /**
      * The number of entries of a producer's queue in the {@link StandardRuleset}.
      */
@@ -240,7 +240,12 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     private @Nullable CollisionSystem placement;
     private @Nullable RallyPoints rallyPoints;
 
-    private StandardProductionSystem(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardProductionSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardProductionSystem(@NotNull Builder builder) {
         this.queueCapacity          = builder.queueCapacity;
         this.queueRefundPercent     = builder.queueRefundPercent;
         this.capacityHeldWhenQueued = builder.capacityHeldWhenQueued;
@@ -575,7 +580,7 @@ public final class StandardProductionSystem implements ProductionSystem, UnitLif
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up.
+     * Cancels one entry of a producer's queue; the later entries move up, each announced to the {@link #QUEUE_SLOT_MOVED} hooks.
      * <p>
      * Refunds the queue refund share of the entry's cost and the capacity the entry holds.
      *

@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * them ({@link ProjectileLayer}), and the bars of the damaged units ({@link SelectionLayer#setDamagedUnitBarsShown}). It uploads nothing; closing
  * it stops the terrain layer listening to the game's terrain.
  */
-public final class StandardGameWorld implements GameWorld {
+public class StandardGameWorld implements GameWorld {
     private final @NotNull WorldProjection projection;
     private final @NotNull TerrainColors terrainColors;
 

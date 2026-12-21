@@ -20,7 +20,7 @@ import java.util.function.Predicate;
  * It uses an {@link OrderedSelection} without capacity limit, a {@link WorldPicker} and a {@link SelectionBox}. Each update drops selected units
  * that left the game or the map or that the local player does not see.
  */
-public final class StandardScreenSelection implements ScreenSelection {
+public class StandardScreenSelection implements ScreenSelection {
     private final @NotNull GameView view;
 
     private final @NotNull OrderedSelection selection;

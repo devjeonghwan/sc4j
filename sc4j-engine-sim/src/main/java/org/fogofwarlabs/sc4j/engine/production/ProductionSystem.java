@@ -31,6 +31,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The engine default ({@link StandardProductionSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs
  * this step inside the sequence of another system implements the interface alone and calls its implementation from there.
+ * <p>
+ * Notifications: the front queue slot is announced to the {@link #QUEUE_SLOT_CLEARED} hooks when its unit is made and placed, and each entry
+ * that moves to an earlier slot after a cancel to the {@link #QUEUE_SLOT_MOVED} hooks.
  */
 public interface ProductionSystem extends GameSystem {
     /**
@@ -43,7 +46,7 @@ public interface ProductionSystem extends GameSystem {
     @NotNull HookPoint<QueueSlotMovedHook> QUEUE_SLOT_MOVED = HookPoint.of("production.queue-slot-moved", QueueSlotMovedHook.class,
                                                                            HookComposition.EVERY_IN_ORDER);
     /**
-     * The hook point called when a queue slot becomes empty because its entry is made or cannot be placed ({@link HookComposition#EVERY_IN_ORDER}).
+     * The hook point called when a queue slot becomes empty because its unit is made and placed ({@link HookComposition#EVERY_IN_ORDER}).
      */
     @NotNull HookPoint<QueueSlotClearedHook> QUEUE_SLOT_CLEARED = HookPoint.of("production.queue-slot-cleared", QueueSlotClearedHook.class,
                                                                                HookComposition.EVERY_IN_ORDER);
@@ -179,7 +182,7 @@ public interface ProductionSystem extends GameSystem {
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up.
+     * Cancels one entry of a producer's queue; the later entries move up, each announced to the {@link #QUEUE_SLOT_MOVED} hooks.
      *
      * @param producer the producing unit
      * @param slot     the queue slot

@@ -19,7 +19,7 @@ import java.io.IOException;
  * ({@link StandardClient#describe}), its game time and the file name of its stored replay, over the look's outcome picture
  * ({@link ClientLook#drawOutcomePicture}). Continue returns to the main menu ({@link StandardClient#showMenu}).
  */
-public final class StandardOutcomeScene implements ClientScene {
+public class StandardOutcomeScene implements ClientScene {
     /**
      * The id of the continue button.
      */

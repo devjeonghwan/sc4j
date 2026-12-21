@@ -64,7 +64,7 @@ import java.util.function.Function;
  * Determinism contract: the phase visits the units under construction in pool order; the system draws no random value and allocates nothing
  * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardConstructionSystem implements ConstructionSystem, ConstructionSteps, UnitLifecycleListener, TickPhase {
+public class StandardConstructionSystem implements ConstructionSystem, ConstructionSteps, UnitLifecycleListener, TickPhase {
     /**
      * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
      */
@@ -251,7 +251,12 @@ public final class StandardConstructionSystem implements ConstructionSystem, Con
     private @Nullable OrderSystem orders;
     private @Nullable CombatSystem combat;
 
-    private StandardConstructionSystem(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardConstructionSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardConstructionSystem(@NotNull Builder builder) {
         this.buildOrder         = builder.buildOrder;
         this.otherBuildOrders   = List.copyOf(builder.otherBuildOrders);
         this.siteCheckedOnOrder = builder.siteCheckedOnOrder;

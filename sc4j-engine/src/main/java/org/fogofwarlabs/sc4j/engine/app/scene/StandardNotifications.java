@@ -48,7 +48,7 @@ import java.util.Map;
  * ticks that run again. A notification that the run again of its tick lacks stops its sound if at least
  * {@link SoundEffectListener#DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS} of it is left; its message and its ping stay.
  */
-public final class StandardNotifications implements TickListener {
+public class StandardNotifications implements TickListener {
     /**
      * The game time between two under-attack notifications in milliseconds.
      */

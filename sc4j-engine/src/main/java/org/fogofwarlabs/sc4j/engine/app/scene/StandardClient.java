@@ -40,7 +40,7 @@ import java.util.List;
  * client's network rooms ({@link #createRoomSessionFactory}) and binds the button sounds of the menus and popups ({@link #bindSounds}). The main
  * menu owns it and closes it when the client ends.
  */
-public final class StandardClient implements AutoCloseable {
+public class StandardClient implements AutoCloseable {
     /**
      * The ticks between two state hash checkpoints of a recorded replay.
      */

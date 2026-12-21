@@ -60,7 +60,7 @@ import java.util.List;
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the projectiles move in pool order. Its
  * state is columns of the projectile pool, part of the state hash and the snapshot.
  */
-public final class StandardProjectileSystem implements ProjectileSystem, TickPhase {
+public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
     /**
      * The ticks a projectile flies at most in {@link StandardRuleset}.
      */

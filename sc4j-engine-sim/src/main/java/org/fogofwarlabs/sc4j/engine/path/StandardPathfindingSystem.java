@@ -63,7 +63,7 @@ import java.util.List;
  * same tick; nothing draws a random value, and nothing allocates after attach except when the unit pool's capacity changes. The paths are unit
  * columns, part of the unit pool's hash and snapshot; the clearance is derived and read again after a snapshot is read.
  */
-public final class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor, TerrainChangeListener {
+public class StandardPathfindingSystem implements PathfindingSystem, SnapshotContributor, TerrainChangeListener {
     /**
      * The number of waypoints a unit's path holds at most.
      */

@@ -28,7 +28,7 @@ import java.util.List;
  * the screen until the game's first frame. If the scene of the game fails to open, the loading scene closes it and shows the main menu again
  * ({@link StandardClient#showMenu}).
  */
-public final class StandardLoadingScene implements ClientScene {
+public class StandardLoadingScene implements ClientScene {
     private static final float TITLE_SCALE = 2;
     private static final float LINE_GAP = 12;
     private static final float HALF = 0.5f;

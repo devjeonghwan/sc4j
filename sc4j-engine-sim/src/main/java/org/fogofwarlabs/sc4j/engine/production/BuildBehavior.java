@@ -29,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class BuildBehavior implements OrderBehavior<OrderContext> {
+public class BuildBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull ConstructionSystem construction;
     private final @NotNull ConstructionSteps steps;
 

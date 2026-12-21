@@ -26,6 +26,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * An implementation with a motion model of its own gives no engine motion state ({@link #getMotionState()} is {@code null}); the engine parts
  * that read the motion state then give its projectiles no visual and move none of them.
+ * <p>
+ * Notifications: a projectile that ends is announced to the {@link #PROJECTILE_ENDED} hooks at its last position, before it leaves the
+ * projectile pool.
  */
 public interface ProjectileSystem extends GameSystem {
     /**

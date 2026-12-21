@@ -51,7 +51,7 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public final class StandardResearchSystem implements ResearchSystem, UnitLifecycleListener, TickPhase {
+public class StandardResearchSystem implements ResearchSystem, UnitLifecycleListener, TickPhase {
     /**
      * The unit column holding the tech index of a producer's research plus one, {@code 0} for none.
      */

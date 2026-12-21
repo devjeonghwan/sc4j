@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link ComputerSettings#getResourceSearchRange()}). The base trains a worker while the player has fewer than the worker target, the base's
  * queue is empty and it may train without waiting for capacity. Without a base it does nothing.
  */
-public final class StandardEconomyStrategy implements EconomyStrategy {
+public class StandardEconomyStrategy implements EconomyStrategy {
     /**
      * The queue length below which the base trains another worker.
      */

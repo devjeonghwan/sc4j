@@ -42,7 +42,7 @@ import java.util.Arrays;
  * the point and the unit's bounds. Queries change no simulation state, draw no random value and allocate nothing. The index contributes nothing
  * to the state hash; the snapshot holds the bucket of every unit.
  */
-public final class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener, SnapshotContributor {
+public class StandardSpatialIndex implements SpatialIndex, UnitLifecycleListener, SnapshotContributor {
     /**
      * The side of a bucket in world units when the mod names none.
      */

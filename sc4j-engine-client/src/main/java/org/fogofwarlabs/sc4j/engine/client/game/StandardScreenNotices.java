@@ -19,7 +19,7 @@ import java.util.List;
  * <p>
  * Each update tells at most one producer of the local player that started waiting. Message lines come from {@link HudTexts}.
  */
-public final class StandardScreenNotices implements ScreenNotices {
+public class StandardScreenNotices implements ScreenNotices {
     private final @NotNull GameView view;
     private final @NotNull HudTexts texts;
     private final @NotNull ContentNames names;

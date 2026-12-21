@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing; the hooks run in registration order until one answers.
  */
-public final class FollowBehavior implements OrderBehavior<OrderContext> {
+public class FollowBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull HookList<FollowTargetHook> hooks;
     private final int followRange;
 

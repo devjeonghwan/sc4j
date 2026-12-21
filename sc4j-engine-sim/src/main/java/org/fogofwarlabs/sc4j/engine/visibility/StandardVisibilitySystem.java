@@ -62,7 +62,7 @@ import java.util.Arrays;
  * words of a {@link PlayerSet}, are part of the state hash and the snapshot; the detection words follow the capacity of the unit pool
  * ({@link PoolCapacityListener}). The cloaked flags are a unit column.
  */
-public final class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase, TerrainChangeListener {
+public class StandardVisibilitySystem implements VisibilitySystem, StateHashContributor, SnapshotContributor, TickPhase, TerrainChangeListener {
     /**
      * The unit column of whether a unit is cloaked.
      */

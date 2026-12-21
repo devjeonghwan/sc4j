@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * container gathers, a unit on a unit it can attack attacks it, and every other press moves there. One order command goes out per selected unit
  * of the local player that is not a building; the selected producers of the player set their rally point there ({@link RallyAction}).
  */
-public final class StandardSmartAction implements CommandAction {
+public class StandardSmartAction implements CommandAction {
     private final @NotNull Game game;
     private final @NotNull StandardOrders orders;
     private final @NotNull IssueOrderCommandType command;

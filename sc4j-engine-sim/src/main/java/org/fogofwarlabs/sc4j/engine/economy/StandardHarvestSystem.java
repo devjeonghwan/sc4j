@@ -54,7 +54,7 @@ import java.util.List;
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns.
  */
-public final class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
+public class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
     /**
      * The gap in world units within which a worker gathers and delivers in {@link StandardRuleset}.
      */

@@ -35,7 +35,7 @@ import java.util.*;
  * A player's view comes from its player slot; a player without a player slot has no faction, its own index as team and colour index, and is
  * neutral. Unit and projectile views are kept per pool slot and created on first use; the unit and projectile lists are refilled at each call.
  */
-public final class StandardGameView implements GameView {
+public class StandardGameView implements GameView {
     /**
      * The default team colours by colour index, packed {@code 0xRRGGBB}.
      */
@@ -223,7 +223,13 @@ public final class StandardGameView implements GameView {
     private final @NotNull List<@NotNull ProjectileView> projectiles;
     private final @NotNull List<@NotNull ProjectileView> projectileList;
 
-    private StandardGameView(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardGameView} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     * @throws IllegalStateException if the game has no map
+     */
+    protected StandardGameView(@NotNull Builder builder) {
         Game game = builder.game;
         int unitCapacity = game.getPool(Unit.KIND).getCapacity();
         AnimationSystem animation = game.findSystem(AnimationSystem.KEY);

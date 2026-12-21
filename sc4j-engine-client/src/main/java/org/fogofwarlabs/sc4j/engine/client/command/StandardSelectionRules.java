@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  * the local player sees may be selected; the local player's own units join a multiple selection, any unit if there is no local player; units are
  * of one kind when they have the same owner and type. Every key is {@code 0}, so a full selection keeps its units.
  */
-public final class StandardSelectionRules implements SelectionRules<Unit> {
+public class StandardSelectionRules implements SelectionRules<Unit> {
     private final @NotNull GameView view;
 
     /**

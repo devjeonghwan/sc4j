@@ -41,7 +41,7 @@ import java.util.Set;
  *     <li>{@code name}, {@code tileset}: the map name and the name of its tileset graphics.</li>
  *     <li>{@code grid}: the map's topology, an object with {@code shape} ({@code "square"} or {@code "isometric"}), {@code cellWidth} and
  *     {@code cellHeight} (world units; equal for square cells, even for diamonds), {@code columns}, {@code rows} and {@code walkDivisions}, the walk
- *     cells along each side of a tile ({@link SquareGridTopology#subdivide}, {@link IsometricGridTopology#subdivide}).</li>
+ *     cells along each side of a tile ({@link GridTopology#subdivide}).</li>
  *     <li>{@code terrain}: {@code legend}, an object from one-character tile codes to {@code passable} (an array of the movement layers whose units
  *     pass the tile, such as {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
  *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row
@@ -226,8 +226,7 @@ public final class JsonMapLoader implements MapLoader {
         GridTopology walkGrid;
 
         try {
-            walkGrid = tileGrid instanceof SquareGridTopology squares ? squares.subdivide(walkDivisions)
-                                                                      : ((IsometricGridTopology) tileGrid).subdivide(walkDivisions);
+            walkGrid = tileGrid.subdivide(walkDivisions);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "{0}: invalid walk divisions {1}.", grid.getLocation("walkDivisions"), walkDivisions);
         }

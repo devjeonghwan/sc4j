@@ -631,6 +631,10 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerBuilder {
   public org.fogofwarlabs.sc4j.engine.client.ui.TextInput addInput(java.lang.String, int);
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer build();
   public static final int DEFAULT_WIDTH = 420;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> LABEL_WIDTH;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> MARGIN;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ROW_GAP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ROW_HEIGHT;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerUtils {

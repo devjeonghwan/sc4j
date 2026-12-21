@@ -25,7 +25,6 @@ final class SelectionGrid {
      * The count of a cell that shows one selected unit rather than a unit type of the overview.
      */
     private static final int NO_COUNT = -1;
-    private static final float CELL_GAP = 4;
     private static final float SMALLEST_CELL = 16;
     private static final float CELL_BAR_HEIGHT = 4;
     /**
@@ -113,8 +112,9 @@ final class SelectionGrid {
 
         this.layOutCells(units.size());
 
-        float pitchX = this.cellWidth + CELL_GAP;
-        float pitchY = this.cellSize + CELL_GAP;
+        float gap = this.getCellGap();
+        float pitchX = this.cellWidth + gap;
+        float pitchY = this.cellSize + gap;
         int columns = this.columnCount;
         float offsetX = pointerX - shown.getLeft() - SelectionPanel.PADDING;
         float offsetY = pointerY - shown.getTop() - SelectionPanel.PADDING;
@@ -147,8 +147,9 @@ final class SelectionGrid {
 
         float size = this.cellSize;
         float width = this.cellWidth;
-        float pitchX = width + CELL_GAP;
-        float pitchY = size + CELL_GAP;
+        float gap = theme.getSize(SelectionPanel.CELL_GAP);
+        float pitchX = width + gap;
+        float pitchY = size + gap;
         int columns = this.columnCount;
 
         for (int index = 0; index < units.size(); index++) {
@@ -281,6 +282,7 @@ final class SelectionGrid {
     private void layOutCells(int count) {
         SelectionPanel shown = this.panel;
         float size = this.getCellSize(count);
+        float gap = this.getCellGap();
         float innerWidth = shown.getWidth() - 2 * SelectionPanel.PADDING;
         float innerHeight = shown.getHeight() - 2 * SelectionPanel.PADDING;
 
@@ -289,14 +291,14 @@ final class SelectionGrid {
         this.columnCount = this.getColumnCount(size);
 
         for (int rows = 1; rows <= count; rows++) {
-            float height = (innerHeight - (rows - 1) * CELL_GAP) / rows;
+            float height = (innerHeight - (rows - 1) * gap) / rows;
 
             if (height < size) {
                 return;
             }
 
             int columns = (count + rows - 1) / rows;
-            float width = Math.min((innerWidth - (columns - 1) * CELL_GAP) / columns, height + SelectionPanel.PADDING + SelectionPanel.DETAILS_WIDTH);
+            float width = Math.min((innerWidth - (columns - 1) * gap) / columns, height + SelectionPanel.PADDING + SelectionPanel.DETAILS_WIDTH);
 
             if (width - height - SelectionPanel.PADDING >= CARD_TEXT_WIDTH) {
                 this.cellSize    = height;
@@ -326,10 +328,18 @@ final class SelectionGrid {
     }
 
     private int getColumnCount(float size) {
-        return Math.max((int) ((this.panel.getWidth() - 2 * SelectionPanel.PADDING + CELL_GAP) / (size + CELL_GAP)), 1);
+        float gap = this.getCellGap();
+
+        return Math.max((int) ((this.panel.getWidth() - 2 * SelectionPanel.PADDING + gap) / (size + gap)), 1);
     }
 
     private int getRowCount(float size) {
-        return Math.max((int) ((this.panel.getHeight() - 2 * SelectionPanel.PADDING + CELL_GAP) / (size + CELL_GAP)), 1);
+        float gap = this.getCellGap();
+
+        return Math.max((int) ((this.panel.getHeight() - 2 * SelectionPanel.PADDING + gap) / (size + gap)), 1);
+    }
+
+    private float getCellGap() {
+        return this.panel.getTheme().getSize(SelectionPanel.CELL_GAP);
     }
 }

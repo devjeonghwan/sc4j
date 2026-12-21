@@ -87,6 +87,8 @@ public class UiLayer extends Container {
     private @NotNull Placement placement;
     private float margin;
     private @Nullable UiSpace space;
+    private float surfaceWidth;
+    private float surfaceHeight;
 
     private boolean hoveringWhilePressed;
     private @NotNull MoveRouting moveRouting;
@@ -112,9 +114,11 @@ public class UiLayer extends Container {
     public UiLayer(@NotNull String name, @NotNull Theme theme, boolean modal) {
         this.modal = modal;
 
-        this.placement = Placement.FIXED;
-        this.margin    = 0;
-        this.space     = null;
+        this.placement     = Placement.FIXED;
+        this.margin        = 0;
+        this.space         = null;
+        this.surfaceWidth  = 0;
+        this.surfaceHeight = 0;
 
         this.hoveringWhilePressed = false;
         this.moveRouting          = MoveRouting.PRESS_HOLDER;
@@ -235,6 +239,20 @@ public class UiLayer extends Container {
     }
 
     /**
+     * @return the width of the surface or space the layer was last placed on ({@link #place}), {@code 0} before the first placement
+     */
+    public final float getSurfaceWidth() {
+        return this.surfaceWidth;
+    }
+
+    /**
+     * @return the height of the surface or space the layer was last placed on ({@link #place}), {@code 0} before the first placement
+     */
+    public final float getSurfaceHeight() {
+        return this.surfaceHeight;
+    }
+
+    /**
      * @return the theme its widgets draw in
      */
     @Override
@@ -340,12 +358,15 @@ public class UiLayer extends Container {
 
     /**
      * Places the layer on a surface as its placement says: a fixed layer stays, a centered layer moves to the center, a filling layer takes the
-     * whole surface.
+     * whole surface. The layer keeps the surface's size ({@link #getSurfaceHeight}).
      *
      * @param surfaceWidth  the surface width
      * @param surfaceHeight the surface height
      */
     public final void place(float surfaceWidth, float surfaceHeight) {
+        this.surfaceWidth  = surfaceWidth;
+        this.surfaceHeight = surfaceHeight;
+
         switch (this.placement) {
             case FIXED -> {
                 // A fixed layer keeps its position.

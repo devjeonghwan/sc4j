@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.Container;
 import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
@@ -60,11 +61,20 @@ public final class ReplayPanel extends Container implements ReplayControls {
      * The value of a position that is no button.
      */
     public static final int NO_BUTTON = -1;
+    /**
+     * The distance of the texts, the bar and the buttons from the panel's edges.
+     */
+    public static final @NotNull StyleKey<Float> PADDING = StyleKey.of("hud-replay-panel-padding", 6f);
+    /**
+     * The distance between the time line and the bar, and between two buttons; a press this near the bar still seeks.
+     */
+    public static final @NotNull StyleKey<Float> GAP = StyleKey.of("hud-replay-panel-gap", 4f);
+    /**
+     * The distance of a button's label from the button's edges.
+     */
+    public static final @NotNull StyleKey<Float> BUTTON_MARGIN = StyleKey.of("hud-replay-panel-button-margin", 4f);
 
-    private static final float PADDING = 6;
-    private static final float GAP = 4;
     private static final float BAR_HEIGHT = 8;
-    private static final float BUTTON_MARGIN = 4;
     private static final @NotNull String TIME_SEPARATOR = " / ";
 
     /**
@@ -203,11 +213,14 @@ public final class ReplayPanel extends Container implements ReplayControls {
      * @return the tick the bar shows there, not before the playback's tick when it plays forward only, or {@code -1} if the position is off the bar
      */
     public int findTickAt(float x, float y) {
-        float left = this.getLeft() + PADDING;
-        float width = Math.max(this.getWidth() - 2 * PADDING, 1);
+        Theme theme = this.getTheme();
+        float padding = theme.getSize(PADDING);
+        float gap = theme.getSize(GAP);
+        float left = this.getLeft() + padding;
+        float width = Math.max(this.getWidth() - 2 * padding, 1);
         float top = this.getTop() + this.getBarTop();
 
-        if (x < left || x >= left + width || y < top - GAP || y >= top + BAR_HEIGHT + GAP) {
+        if (x < left || x >= left + width || y < top - gap || y >= top + BAR_HEIGHT + gap) {
             return -1;
         }
 
@@ -269,9 +282,10 @@ public final class ReplayPanel extends Container implements ReplayControls {
         SimulationPacer pacer = this.player.getPacer();
         int tick = this.player.getTick();
         int endTick = this.getShownEndTick();
-        float left = x + PADDING;
-        float right = x + this.getWidth() - PADDING;
-        float top = y + PADDING;
+        float padding = theme.getSize(PADDING);
+        float left = x + padding;
+        float right = x + this.getWidth() - padding;
+        float top = y + padding;
 
         canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
         this.text.setLength(0);
@@ -328,8 +342,9 @@ public final class ReplayPanel extends Container implements ReplayControls {
         float buttonWidth = this.getButtonWidth();
         String slower = this.texts.get(HudText.REPLAY_SLOWER);
         String faster = this.texts.get(HudText.REPLAY_FASTER);
-        boolean slowerWide = this.font.measure(slower) + 2 * BUTTON_MARGIN <= buttonWidth;
-        boolean fasterWide = this.font.measure(faster) + 2 * BUTTON_MARGIN <= buttonWidth;
+        float margins = 2 * this.getTheme().getSize(BUTTON_MARGIN);
+        boolean slowerWide = this.font.measure(slower) + margins <= buttonWidth;
+        boolean fasterWide = this.font.measure(faster) + margins <= buttonWidth;
 
         shown.get(PAUSE_BUTTON).setText(this.texts.get(this.player.isPaused() ? HudText.REPLAY_PLAY : HudText.REPLAY_PAUSE));
         shown.get(SLOWER_BUTTON).setText(slowerWide ? slower : SLOWER_SHORT_LABEL);
@@ -338,13 +353,16 @@ public final class ReplayPanel extends Container implements ReplayControls {
     }
 
     private void placeButtons() {
+        Theme theme = this.getTheme();
         List<Widget> buttons = this.getChildren();
+        float padding = theme.getSize(PADDING);
+        float gap = theme.getSize(GAP);
         float buttonTop = this.getButtonTop();
         float buttonWidth = this.getButtonWidth();
         float buttonHeight = this.getButtonHeight();
 
         for (int index = 0; index < buttons.size(); index++) {
-            buttons.get(index).setBounds(PADDING + index * (buttonWidth + GAP), buttonTop, buttonWidth, buttonHeight);
+            buttons.get(index).setBounds(padding + index * (buttonWidth + gap), buttonTop, buttonWidth, buttonHeight);
         }
     }
 
@@ -360,18 +378,25 @@ public final class ReplayPanel extends Container implements ReplayControls {
     }
 
     private float getBarTop() {
-        return PADDING + this.font.getLineHeight() + GAP;
+        Theme theme = this.getTheme();
+
+        return theme.getSize(PADDING) + this.font.getLineHeight() + theme.getSize(GAP);
     }
 
     private float getButtonTop() {
-        return this.getBarTop() + BAR_HEIGHT + PADDING;
+        return this.getBarTop() + BAR_HEIGHT + this.getTheme().getSize(PADDING);
     }
 
     private float getButtonHeight() {
-        return Math.max(Math.min(this.font.getLineHeight() + 2 * BUTTON_MARGIN, this.getHeight() - PADDING - this.getButtonTop()), 0);
+        Theme theme = this.getTheme();
+        float labelHeight = this.font.getLineHeight() + 2 * theme.getSize(BUTTON_MARGIN);
+
+        return Math.max(Math.min(labelHeight, this.getHeight() - theme.getSize(PADDING) - this.getButtonTop()), 0);
     }
 
     private float getButtonWidth() {
-        return Math.max((this.getWidth() - 2 * PADDING - (BUTTON_COUNT - 1) * GAP) / BUTTON_COUNT, 0);
+        Theme theme = this.getTheme();
+
+        return Math.max((this.getWidth() - 2 * theme.getSize(PADDING) - (BUTTON_COUNT - 1) * theme.getSize(GAP)) / BUTTON_COUNT, 0);
     }
 }

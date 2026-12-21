@@ -32,6 +32,10 @@ public enum ProblemCode {
      */
     FIELD_VALUE("field.value"),
     /**
+     * An object has a field the reader does not know, such as a misspelt key.
+     */
+    FIELD_UNKNOWN("field.unknown"),
+    /**
      * The manifest {@code format} is not supported.
      */
     FORMAT_UNSUPPORTED("format.unsupported"),

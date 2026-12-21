@@ -85,7 +85,8 @@ public final class SettingsSchema {
     }
 
     /**
-     * Reads the manifest's {@code settings} list. Every problem is reported; the schema holds the entries without problems.
+     * Reads the manifest's {@code settings} list. Every problem is reported, a field that the entry's type does not know included; the schema
+     * holds the entries without problems.
      *
      * @param settings the parsed list, or {@code null} when the manifest has no settings
      * @param path     the path of the list in the manifest, such as {@code settings}
@@ -169,7 +170,15 @@ public final class SettingsSchema {
             case ENUM, DECIMAL, KEY_BINDINGS, LIST, PAIR, DECIMAL_PAIR -> null;
         };
 
-        return definition == null ? null : readDefault(entry, DEFAULT_FIELD, definition);
+        if (definition == null) {
+            return null;
+        }
+
+        SettingDefinition<?> withDefault = readDefault(entry, DEFAULT_FIELD, definition);
+
+        entry.checkNoOtherFields();
+
+        return withDefault;
     }
 
     /**
@@ -243,6 +252,14 @@ public final class SettingsSchema {
         List<String> programFolders = detect == null ? List.of() : readList(detect, PROGRAM_FOLDERS_FIELD);
         String sharedName = entry.readOptionalString(SHARED_FIELD);
         boolean valid = true;
+
+        if (check != null) {
+            check.checkNoOtherFields();
+        }
+
+        if (detect != null) {
+            detect.checkNoOtherFields();
+        }
 
         for (String containedPath : containedPaths) {
             if (!isRelativeInside(containedPath)) {

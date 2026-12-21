@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextCutUtils;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.ListModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.jetbrains.annotations.NotNull;
@@ -23,8 +24,11 @@ public final class TableBox extends Widget {
      * The selection of a table without a selected row.
      */
     public static final int NO_SELECTION = ListModel.NO_SELECTION;
-
-    private static final float TEXT_INSET = 3;
+    /**
+     * The least distance of a table's texts from its edges, and the distance of a column's text from the column's left edge; a larger field
+     * padding wins at the edges.
+     */
+    public static final @NotNull StyleKey<Float> TEXT_INSET = StyleKey.of("table-box-text-inset", 3f);
 
     private static final int BAR_COUNT = 5;
     private static final float BAR_WIDTH = 3;
@@ -268,15 +272,16 @@ public final class TableBox extends Widget {
                            float x, float top, float columnsWidth) {
         Font font = theme.get(FONT);
         StringBuilder shown = this.shownCell;
-        float inset = Math.max(TEXT_INSET, theme.getSize(FIELD_PADDING));
+        float columnInset = theme.getSize(TEXT_INSET);
+        float inset = FieldSkinUtils.getInset(theme, columnInset);
         float left = x;
         float textTop = top + (this.rowHeight - font.getLineHeight()) / HALF;
 
         for (int column = 0; column < this.columnShares.length && column < cells.size(); column++) {
             float columnWidth = columnsWidth * this.columnShares[column];
-            float room = columnWidth - (column == 0 ? BOTH_SIDES * inset : inset + TEXT_INSET);
+            float room = columnWidth - (column == 0 ? BOTH_SIDES * inset : inset + columnInset);
             String cell = cells.get(column);
-            float textLeft = left + (column == 0 ? inset : TEXT_INSET);
+            float textLeft = left + (column == 0 ? inset : columnInset);
 
             shown.setLength(0);
             shown.append(cell);

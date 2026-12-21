@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.entity.*;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
@@ -57,16 +58,16 @@ import java.util.*;
 /**
  * Holds what a mod registered for its games: the tick rate, the random generator, the pool capacities, the entity kinds with their factories,
  * slot policies, columns, pool scopes and whether their pools have a scratch slot, the maps and how a map is put into a game, the unit bounds,
- * the systems, the hooks, the tick phases, the initializers and the content. Every game of the mod is created from the same definition; the
- * definition is immutable.
+ * the systems, the hooks, the tick phases, the event listener factories, the initializers and the content. Every game of the mod is created from
+ * the same definition; the definition is immutable.
  */
 public final class GameDefinition {
     /**
      * Builds {@link GameDefinition} instances during the registration of a mod. Without registrations, a definition has
      * {@link TickRate#DEFAULT}, the {@link PcgRandom} generator, the entity kinds {@link Unit#KIND} and {@link Projectile#KIND} with their own
      * factories, {@link StandardSlotPolicy#REUSE_RECENT}, no column, shared pools without scratch slot, every pool capacity {@code 0}, no maps,
-     * the {@link StandardMapPopulator}, the {@link TableUnitBounds}, unit counts kept by the unit lifecycle, no system, hook, phase or initializer
-     * and an empty content.
+     * the {@link StandardMapPopulator}, the {@link TableUnitBounds}, unit counts kept by the unit lifecycle, no system, hook, phase, event listener
+     * factory or initializer and an empty content.
      * <p>
      * {@link #build()} closes the builder and builds the content ({@link ContentRegistry#build()}); later registrations fail and later builds
      * return the same definition. It registers, after the mod's systems, the default of every engine system the mod left out, in this order:
@@ -101,6 +102,7 @@ public final class GameDefinition {
         private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
+        private final @NotNull List<@NotNull EventListenerFactory> eventListeners;
         private final @NotNull List<@NotNull GameInitializer> initializers;
 
         private final @NotNull ContentRegistry content;
@@ -136,6 +138,7 @@ public final class GameDefinition {
             this.machineSystems = new ArrayList<>();
             this.hooks          = new HookRegistry();
             this.phases         = new TickPhaseList.Builder();
+            this.eventListeners = new ArrayList<>();
             this.initializers   = new ArrayList<>();
 
             this.content = new ContentRegistry();
@@ -693,6 +696,22 @@ public final class GameDefinition {
         }
 
         /**
+         * Appends a factory of event listeners that every game calls while it is created, after its systems and hooks are attached and before its
+         * initializers ({@link EventListenerFactory}). The listeners of the factories follow those the systems add in their attach, in
+         * registration order.
+         *
+         * @param factory the factory, shared by every game of the definition
+         * @return this instance for chaining
+         * @throws IllegalStateException if the builder is closed
+         */
+        public @NotNull Builder addEventListeners(@NotNull EventListenerFactory factory) {
+            this.requireOpen();
+            this.eventListeners.add(factory);
+
+            return this;
+        }
+
+        /**
          * Appends an initializer that every game runs once it is created, before its first tick ({@link GameInitializer}).
          *
          * @param initializer the initializer, shared by every game of the definition
@@ -750,7 +769,7 @@ public final class GameDefinition {
                                        Map.copyOf(this.terrainStorages),
                                        new SystemRegistry(this.systems), List.copyOf(this.machineSystems), new HookRegistry(this.hooks),
                                        new TickPhaseList.Builder(this.phases),
-                                       List.copyOf(this.initializers), this.content.build());
+                                       List.copyOf(this.eventListeners), List.copyOf(this.initializers), this.content.build());
 
             this.definition = built;
 
@@ -817,6 +836,7 @@ public final class GameDefinition {
     private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
+    private final @NotNull List<@NotNull EventListenerFactory> eventListeners;
     private final @NotNull List<@NotNull GameInitializer> initializers;
 
     private final @NotNull ContentDefinition content;
@@ -830,7 +850,7 @@ public final class GameDefinition {
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
                            @NotNull SystemRegistry systems, @NotNull List<@NotNull SystemKey<?>> machineSystems, @NotNull HookRegistry hooks,
-                           TickPhaseList.@NotNull Builder phases,
+                           TickPhaseList.@NotNull Builder phases, @NotNull List<@NotNull EventListenerFactory> eventListeners,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
         this.randomFactory  = randomFactory;
@@ -857,6 +877,7 @@ public final class GameDefinition {
         this.machineSystems = machineSystems;
         this.hooks          = hooks;
         this.phases         = phases;
+        this.eventListeners = eventListeners;
         this.initializers   = initializers;
 
         this.content = content;
@@ -1055,6 +1076,13 @@ public final class GameDefinition {
      */
     public int getTickPhaseCount() {
         return this.phases.getCount();
+    }
+
+    /**
+     * @return the factories of event listeners every game calls while it is created, in registration order
+     */
+    public @NotNull List<@NotNull EventListenerFactory> getEventListenerFactories() {
+        return this.eventListeners;
     }
 
     /**

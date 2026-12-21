@@ -532,6 +532,40 @@ final class UiLayerTest {
     }
 
     @Test
+    void a_combo_box_opens_its_list_above_itself_when_the_list_does_not_fit_below() {
+        UiLayer dialog = createDialog(false);
+        ComboBox combo = (ComboBox) requireControl(dialog, COMBO);
+
+        combo.setEntries(List.of("slow", "normal", "fast"));
+        combo.setSelection(2);
+        dialog.place(LAYER_SIZE, 100);
+        click(dialog, 105, 65);
+
+        Assertions.assertTrue(combo.isOpen());
+        Assertions.assertEquals(-3 * ROW_HEIGHT, combo.getListTop(), "80 above the box, 20 below it on the surface");
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createPointerMoved(115, 65)));
+        Assertions.assertEquals(1, combo.getHoveredEntry(), "the row under the pointer, in surface coordinates");
+
+        click(dialog, 105, 45);
+
+        Assertions.assertFalse(combo.isOpen());
+        Assertions.assertEquals(1, combo.getSelection(), "the press on the second row above the box");
+
+        dialog.place(LAYER_SIZE, LAYER_SIZE);
+        click(dialog, 105, 65);
+
+        Assertions.assertEquals(ROW_HEIGHT, combo.getListTop(), "the list fits below the box");
+        Assertions.assertEquals(ComboBox.NO_SELECTION, combo.getHoveredEntry());
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createPointerMoved(115, 95)));
+        Assertions.assertEquals(0, combo.getHoveredEntry());
+
+        dialog.handleKey(UiKey.DOWN);
+
+        Assertions.assertEquals(2, combo.getSelection());
+        Assertions.assertEquals(ComboBox.NO_SELECTION, combo.getHoveredEntry(), "the key change shows the selection");
+    }
+
+    @Test
     void hidden_or_disabled_controls_and_hidden_parents_take_no_presses() {
         UiLayer dialog = createDialog(false);
 

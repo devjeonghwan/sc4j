@@ -436,6 +436,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues {
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues createEmpty();
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues ofDefaults(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public void addListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
   public void removeListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
 }
@@ -483,6 +484,7 @@ public final class org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader {
   public org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader readOptionalObject(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder getProblems();
   public static org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader of(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
+  public void checkNoOtherFields();
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.validation.ProblemCode extends java.lang.Enum<org.fogofwarlabs.sc4j.manifest.validation.ProblemCode> {
@@ -493,6 +495,7 @@ public final class org.fogofwarlabs.sc4j.manifest.validation.ProblemCode extends
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode ENTRY_SYNTAX;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_MISSING;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_TYPE;
+  public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_UNKNOWN;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FIELD_VALUE;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode FORMAT_UNSUPPORTED;
   public static final org.fogofwarlabs.sc4j.manifest.validation.ProblemCode ID_SYNTAX;

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,21 +23,35 @@ public final class MenuLayerBuilder {
      * The width of a dialog without a set width.
      */
     public static final int DEFAULT_WIDTH = 420;
+    /**
+     * The room between a dialog's edges and its rows.
+     */
+    public static final @NotNull StyleKey<Float> MARGIN = StyleKey.of("menu-margin", 16f);
+    /**
+     * The height of a row and the gap below it.
+     */
+    public static final @NotNull StyleKey<Float> ROW_HEIGHT = StyleKey.of("menu-row-height", 32f);
+    /**
+     * The gap between two rows.
+     */
+    public static final @NotNull StyleKey<Float> ROW_GAP = StyleKey.of("menu-row-gap", 8f);
+    /**
+     * The width of a row's label.
+     */
+    public static final @NotNull StyleKey<Float> LABEL_WIDTH = StyleKey.of("menu-label-width", 160f);
 
     private static final int TITLE_ID = 1;
 
-    private static final int MARGIN = 16;
-    private static final int ROW_HEIGHT = 32;
-    private static final int ROW_GAP = 8;
-    private static final int FIELD_HEIGHT = ROW_HEIGHT - ROW_GAP;
-    private static final int LABEL_WIDTH = 160;
-
     private final int width;
+    private final float margin;
+    private final float rowHeight;
+    private final float rowGap;
+    private final float labelWidth;
 
     private final @NotNull UiLayer layer;
     private final @NotNull Panel panel;
 
-    private int top;
+    private float top;
     private int listCount;
     private @Nullable Button lastButton;
     private int buttonCount;
@@ -65,12 +80,16 @@ public final class MenuLayerBuilder {
     public MenuLayerBuilder(@NotNull String name, @NotNull Theme theme, boolean modal, @NotNull String title, int width) {
         Label shownTitle = new Label(title);
 
-        this.width = width;
+        this.width      = width;
+        this.margin     = theme.getSize(MARGIN);
+        this.rowHeight  = theme.getSize(ROW_HEIGHT);
+        this.rowGap     = theme.getSize(ROW_GAP);
+        this.labelWidth = theme.getSize(LABEL_WIDTH);
 
         this.layer = new UiLayer(name, theme, modal);
         this.panel = new Panel();
 
-        this.top         = MARGIN;
+        this.top         = this.margin;
         this.listCount   = 0;
         this.lastButton  = null;
         this.buttonCount = 0;
@@ -80,7 +99,11 @@ public final class MenuLayerBuilder {
 
         shownTitle.setId(TITLE_ID);
         shownTitle.setTextAlignment(TextAlignment.CENTER);
-        this.addRow(shownTitle, FIELD_HEIGHT);
+        this.addRow(shownTitle, this.getFieldHeight());
+    }
+
+    private float getFieldHeight() {
+        return this.rowHeight - this.rowGap;
     }
 
     /**
@@ -139,7 +162,7 @@ public final class MenuLayerBuilder {
 
         line.setTextAlignment(TextAlignment.CENTER);
 
-        return this.addRow(line, FIELD_HEIGHT);
+        return this.addRow(line, this.getFieldHeight());
     }
 
     /**
@@ -153,8 +176,9 @@ public final class MenuLayerBuilder {
      */
     public @NotNull TableBox addTable(int rowCount, float @NotNull [] columnShares, @NotNull List<@NotNull String> headers, boolean latencyShown) {
         int lineCount = headers.isEmpty() ? rowCount : rowCount + 1;
+        int lineHeight = Math.max(Math.round(this.getFieldHeight()), 1);
 
-        return this.addRow(new TableBox(FIELD_HEIGHT, columnShares, headers, latencyShown), lineCount * FIELD_HEIGHT);
+        return this.addRow(new TableBox(lineHeight, columnShares, headers, latencyShown), lineCount * lineHeight);
     }
 
     /**
@@ -166,7 +190,7 @@ public final class MenuLayerBuilder {
      * @return the widget
      */
     public <W extends Widget> @NotNull W addWidget(@NotNull W widget, int rowCount) {
-        return this.addRow(widget, rowCount * ROW_HEIGHT - ROW_GAP);
+        return this.addRow(widget, rowCount * this.rowHeight - this.rowGap);
     }
 
     /**
@@ -191,7 +215,7 @@ public final class MenuLayerBuilder {
         this.lastButton = button;
         this.buttonCount++;
 
-        return this.addRow(button, FIELD_HEIGHT);
+        return this.addRow(button, this.getFieldHeight());
     }
 
     /**
@@ -200,7 +224,7 @@ public final class MenuLayerBuilder {
      * @return the dialog's layer, centered
      */
     public @NotNull UiLayer build() {
-        int height = this.top + MARGIN;
+        float height = this.top + this.margin;
 
         this.panel.setBounds(0, 0, this.width, height);
         this.layer.setBounds(0, 0, this.width, height);
@@ -211,21 +235,23 @@ public final class MenuLayerBuilder {
     private <W extends Widget> @NotNull W addLabelledRow(@NotNull String label, @NotNull W control) {
         Label caption = new Label(label);
 
-        caption.setBounds(MARGIN, this.top, LABEL_WIDTH, FIELD_HEIGHT);
-        control.setBounds(MARGIN + LABEL_WIDTH, this.top, this.width - 2 * MARGIN - LABEL_WIDTH, FIELD_HEIGHT);
+        float fieldHeight = this.getFieldHeight();
+
+        caption.setBounds(this.margin, this.top, this.labelWidth, fieldHeight);
+        control.setBounds(this.margin + this.labelWidth, this.top, this.width - 2 * this.margin - this.labelWidth, fieldHeight);
         this.panel.add(caption);
         this.panel.add(control);
 
-        this.top += ROW_HEIGHT;
+        this.top += this.rowHeight;
 
         return control;
     }
 
-    private <W extends Widget> @NotNull W addRow(@NotNull W widget, int height) {
-        widget.setBounds(MARGIN, this.top, this.width - 2 * MARGIN, height);
+    private <W extends Widget> @NotNull W addRow(@NotNull W widget, float height) {
+        widget.setBounds(this.margin, this.top, this.width - 2 * this.margin, height);
         this.panel.add(widget);
 
-        this.top += height + ROW_GAP;
+        this.top += height + this.rowGap;
 
         return widget;
     }

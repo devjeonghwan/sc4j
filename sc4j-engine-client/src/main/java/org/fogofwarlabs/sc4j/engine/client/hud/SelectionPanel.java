@@ -34,6 +34,10 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
      * The skin of the selection panel: what it draws for the selection (portraits, stats, cards and cells) and for the overview.
      */
     public static final @NotNull StyleKey<WidgetSkin<SelectionPanel>> SKIN = StyleKey.of("hud-selection-panel-skin", SelectionPanel::drawPlain);
+    /**
+     * The distance between two cells or cards.
+     */
+    public static final @NotNull StyleKey<Float> CELL_GAP = StyleKey.of("hud-selection-panel-cell-gap", 4f);
 
     /**
      * The distance of the content from the panel's edges, and between a portrait and its texts, in logical units.

@@ -1280,6 +1280,8 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandCard extends o
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton findButtonAt(float, float);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandCard(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts, int, int);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> BUTTON_GAP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> PADDING;
   public void setButtons(java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton>);
   public void setGrid(int, int);
 }
@@ -1599,6 +1601,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel 
   public org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.engine.client.view.UnitView findShownUnit();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> BAR_GAP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> PADDING;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> SLOT_GAP;
   public void setCancelAction(org.fogofwarlabs.sc4j.engine.client.command.CancelAction);
 }
 
@@ -1630,6 +1635,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel extends o
   public static final int SLOWER_BUTTON = 1;
   public static final java.lang.String FASTER_SHORT_LABEL = "+";
   public static final java.lang.String SLOWER_SHORT_LABEL = "-";
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> BUTTON_MARGIN;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> GAP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> PADDING;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel$Viewer {
@@ -1645,6 +1653,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar extends o
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
   public org.fogofwarlabs.sc4j.engine.player.Player getViewedPlayer();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ENTRY_GAP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ICON_GAP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> ICON_INSET;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> PADDING;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.hud.ResourceBar>> SKIN;
   public void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String);
 }
@@ -1675,6 +1687,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel extend
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(float, float);
   public org.fogofwarlabs.sc4j.engine.player.Player getOverviewPlayer();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> CELL_GAP;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.hud.SelectionPanel>> SKIN;
   public void setOrderTexts(org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts);
   public void setOverviewPlayer(org.fogofwarlabs.sc4j.engine.player.Player);
@@ -2808,6 +2821,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox extends org
   public int getScrolledRows();
   public java.util.List<java.lang.String> getTexts();
   public org.fogofwarlabs.sc4j.engine.client.ui.ChatLogBox(int);
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public void addLine(java.lang.String, int);
   public void clear();
 }
@@ -2823,6 +2837,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.CheckBox extends org.fogofwa
   public final void setChecked(boolean);
   public final void setGroup(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.ui.CheckBox(java.lang.String, boolean);
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> MARK_INSET;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.CheckBox>> SKIN;
 }
 
@@ -2832,6 +2847,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ComboBox extends org.fogofwa
   protected void drawOverlay(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   protected void onFocusLost();
+  protected void onPointerMoved(float, float);
   protected void onPressCanceled();
   public boolean activate();
   public boolean contains(float, float);
@@ -2840,12 +2856,16 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ComboBox extends org.fogofwa
   public boolean isOverlayOpen();
   public boolean isPressable();
   public final boolean isOpen();
+  public final float getListHeight();
+  public final float getListTop();
+  public final int getHoveredEntry();
   public final int getSelection();
   public final java.util.List<java.lang.String> getEntries();
   public final void setEntries(java.util.List<java.lang.String>);
   public final void setSelection(int);
   public org.fogofwarlabs.sc4j.engine.client.ui.ComboBox();
   public static final int NO_SELECTION = -1;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ComboBox>> SKIN;
 }
 
@@ -2943,6 +2963,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ListBox extends org.fogofwar
   public final void setSelection(int);
   public org.fogofwarlabs.sc4j.engine.client.ui.ListBox();
   public static final int NO_SELECTION = -1;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ListBox>> SKIN;
 }
 
@@ -3007,6 +3028,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.TableBox extends org.f
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TableRow> getRows();
   public org.fogofwarlabs.sc4j.engine.client.ui.TableBox(int, float[], java.util.List<java.lang.String>, boolean);
   public static final int NO_SELECTION = -1;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public void setRows(java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TableRow>);
   public void setSelection(int);
 }
@@ -3044,6 +3066,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.TextInput extends org.fogofw
   public final int getCursor();
   public final org.fogofwarlabs.sc4j.engine.client.host.TextComposition getComposition();
   public org.fogofwarlabs.sc4j.engine.client.ui.TextInput(int);
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.TextInput>> SKIN;
   public void setText(java.lang.String);
 }
@@ -3104,6 +3127,8 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.UiLayer extends org.fogofwar
   public final boolean isModal();
   public final boolean takesPointerAt(float, float);
   public final float getMargin();
+  public final float getSurfaceHeight();
+  public final float getSurfaceWidth();
   public final int getMinimumHeight();
   public final int getMinimumWidth();
   public final int getModifiers();

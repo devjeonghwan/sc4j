@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
@@ -34,23 +35,31 @@ import java.util.List;
  * are drawn unavailable.
  */
 public final class CommandCard extends Container implements CommandDisplay {
-    private static final float PADDING = 6;
-    private static final float BUTTON_GAP = 4;
+    /**
+     * The distance of the buttons from the card's edges.
+     */
+    public static final @NotNull StyleKey<Float> PADDING = StyleKey.of("hud-command-card-padding", 6f);
+    /**
+     * The distance between two buttons.
+     */
+    public static final @NotNull StyleKey<Float> BUTTON_GAP = StyleKey.of("hud-command-card-button-gap", 4f);
 
     /**
      * Places each button's widget in its cell of the card's grid; a widget without a cell gets no room.
      */
     private final class CellLayout implements Layout {
         /**
-         * Sets the bounds of the card's buttons to their cells.
+         * Sets the bounds of the card's buttons to their cells, with the theme's padding and gap.
          *
          * @param container the card
          */
         @Override
         public void arrange(@NotNull Container container) {
             List<Widget> children = container.getChildren();
-            GridLayout shown = CommandCard.this.grid;
+            GridLayout shown = CommandCard.this.createGrid(CommandCard.this.grid.getColumns(), CommandCard.this.grid.getRows());
             int[] placed = CommandCard.this.cells;
+
+            CommandCard.this.grid = shown;
 
             for (int index = 0; index < children.size(); index++) {
                 Widget child = children.get(index);
@@ -101,7 +110,7 @@ public final class CommandCard extends Container implements CommandDisplay {
         this.costText = new StringBuilder();
         this.tooltip  = new Tooltip(font);
 
-        this.grid  = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
+        this.grid  = this.createGrid(columns, rows);
         this.cells = new int[0];
 
         this.setLayout(new CellLayout());
@@ -199,7 +208,7 @@ public final class CommandCard extends Container implements CommandDisplay {
             return;
         }
 
-        GridLayout resized = new GridLayout(columns, rows, PADDING, BUTTON_GAP);
+        GridLayout resized = this.createGrid(columns, rows);
         int[] placed = CommandDisplay.findCells(this.buttons, columns, rows);
 
         this.grid = resized;
@@ -376,5 +385,19 @@ public final class CommandCard extends Container implements CommandDisplay {
         }
 
         return text;
+    }
+
+    /**
+     * Creates a grid of buttons with the theme's padding and gap.
+     *
+     * @param columns the number of button columns
+     * @param rows    the number of button rows
+     * @return the grid
+     * @throws IllegalArgumentException if a count is not positive
+     */
+    private @NotNull GridLayout createGrid(int columns, int rows) {
+        Theme theme = this.getTheme();
+
+        return new GridLayout(columns, rows, theme.getSize(PADDING), theme.getSize(BUTTON_GAP));
     }
 }

@@ -27,14 +27,16 @@ public class ListBox extends Widget {
      * The look of lists.
      */
     public static final @NotNull StyleKey<WidgetSkin<ListBox>> SKIN = StyleKey.of("list-box-skin", ListBox::drawPlain);
-
-    private static final float TEXT_INSET = 3;
+    /**
+     * The least distance of a list's texts from its edges; a larger field padding wins.
+     */
+    public static final @NotNull StyleKey<Float> TEXT_INSET = StyleKey.of("list-box-text-inset", 3f);
 
     private static void drawPlain(@NotNull Canvas canvas, @NotNull Theme theme, @NotNull ListBox list, float x, float y) {
         Font font = theme.get(FONT);
         ListModel<String> model = list.model;
         int color = theme.getColor(list.isEnabled() ? TEXT_COLOR : DISABLED_TEXT_COLOR);
-        float inset = FieldSkinUtils.getInset(theme, TEXT_INSET);
+        float inset = FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET));
         int firstRow = model.getFirstRow();
         int lastRow = Math.min(model.getCount(), firstRow + list.getVisibleRowCount());
         float rowHeight = FieldSkinUtils.getRowHeight(theme);

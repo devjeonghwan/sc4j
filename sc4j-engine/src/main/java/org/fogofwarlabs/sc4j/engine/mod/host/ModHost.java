@@ -126,7 +126,7 @@ public final class ModHost implements AutoCloseable {
 
         WorkScope work = openWork(options, shutdownSteps);
         ModContext context = new ModContext(manifest, settings, files, options.getLocale(), options.getArguments(),
-                                            Logger.of(mod.getClass()), options.getTranslator(), work);
+                                            Logger.of(mod.getClass()), options.getTranslator(), options.getRuntimeStarter(), work);
         HostModRegistration registration = loadMod(mod, context, manifest);
 
         shutdownSteps.push(mod::close);

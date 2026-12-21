@@ -19,7 +19,8 @@ import java.util.Locale;
 
 /**
  * Holds what a mod host prepared for a mod's run: the validated manifest and pre-run settings, the mod's own files, the user's locale, the
- * mod's own arguments, a logger, a translator for texts shown to the player and the work scope of the run. The mod receives it in
+ * mod's own arguments, a logger, a translator for texts shown to the player, the starter of new runs of the runtime and the work scope of the
+ * run. The mod receives it in
  * {@link Mod#load}, and every part of the run reaches it through {@link ModRun#getContext()}.
  */
 public final class ModContext {
@@ -32,24 +33,26 @@ public final class ModContext {
 
     private final @NotNull Logger logger;
     private final @NotNull Translator translator;
+    private final @NotNull RuntimeStarter runtimeStarter;
     private final @NotNull WorkScope work;
 
     /**
      * Creates a {@link ModContext} instance; only the mod host creates it ({@link ModHost}).
      *
-     * @param manifest   the validated manifest
-     * @param settings   the validated pre-run settings
-     * @param files      the mod's files
-     * @param locale     the user's locale
-     * @param arguments  the mod's own arguments, copied
-     * @param logger     the logger of the mod
-     * @param translator the translator of the run
-     * @param work       the work scope of the run, which the mod host closes after the mod
+     * @param manifest       the validated manifest
+     * @param settings       the validated pre-run settings
+     * @param files          the mod's files
+     * @param locale         the user's locale
+     * @param arguments      the mod's own arguments, copied
+     * @param logger         the logger of the mod
+     * @param translator     the translator of the run
+     * @param runtimeStarter the starter of new runs of the runtime with the mod
+     * @param work           the work scope of the run, which the mod host closes after the mod
      */
     @ApiStatus.Internal
     public ModContext(@NotNull ModManifest manifest, @NotNull SettingValues settings, @NotNull ModFiles files,
                       @NotNull Locale locale, @NotNull List<@NotNull String> arguments,
-                      @NotNull Logger logger, @NotNull Translator translator, @NotNull WorkScope work) {
+                      @NotNull Logger logger, @NotNull Translator translator, @NotNull RuntimeStarter runtimeStarter, @NotNull WorkScope work) {
         this.manifest = manifest;
         this.settings = settings;
         this.files    = files;
@@ -57,9 +60,10 @@ public final class ModContext {
         this.locale    = locale;
         this.arguments = List.copyOf(arguments);
 
-        this.logger     = logger;
-        this.translator = translator;
-        this.work       = work;
+        this.logger         = logger;
+        this.translator     = translator;
+        this.runtimeStarter = runtimeStarter;
+        this.work           = work;
     }
 
     /**
@@ -135,6 +139,17 @@ public final class ModContext {
      */
     public @NotNull Translator getTranslator() {
         return this.translator;
+    }
+
+    /**
+     * Returns the starter of new runs of the runtime with the mod: the commands it creates start the runtime the way the running one was
+     * started, with the install, the mod and the mod's files. A run whose host sets none has the unavailable starter
+     * ({@link RuntimeStarter#unavailable()}).
+     *
+     * @return the starter of new runs of the runtime
+     */
+    public @NotNull RuntimeStarter getRuntimeStarter() {
+        return this.runtimeStarter;
     }
 
     /**

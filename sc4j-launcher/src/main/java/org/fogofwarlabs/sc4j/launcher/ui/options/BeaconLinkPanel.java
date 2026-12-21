@@ -11,6 +11,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
+import org.fogofwarlabs.sc4j.beaconlink.node.BeaconLinkNodeStatus;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.BootstrapState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
@@ -20,6 +21,7 @@ import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeStatus;
 import org.fogofwarlabs.sc4j.launcher.node.NodeRole;
 import org.fogofwarlabs.sc4j.launcher.node.NodeSettings;
 import org.fogofwarlabs.sc4j.launcher.ui.*;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,8 +32,8 @@ import java.util.List;
  * Shows the Beacon.Link panel of the Settings screen: the node setting ("Help other players connect", the automatic role, with a short help
  * text), the port mapping setting (the router opens the ports of the node and of the games) and the node's UDP port, applied with Apply,
  * which restarts the launcher's node, and the node's status, refreshed every second while the panel is shown: how far it joined the network
- * and its node counts, in the automatic role also its reachability from the Internet and its local and external addresses, or that another
- * launcher runs the node. Keys are automatic and never shown; the Nodes button shows and hides the node list.
+ * and its node counts, in the automatic role also its reachability from the Internet, its local and external addresses and the state of the
+ * router port mapping, or that another launcher runs the node. Keys are automatic and never shown; the Nodes button shows and hides the node list.
  */
 final class BeaconLinkPanel {
     private static final @NotNull Duration REFRESH_INTERVAL = Duration.seconds(1);
@@ -78,6 +80,7 @@ final class BeaconLinkPanel {
     private final @NotNull Label state;
     private final @NotNull Label reachability;
     private final @NotNull Label addresses;
+    private final @NotNull Label portMapping;
     private final @NotNull Label nodes;
 
     private final @NotNull Button advancedToggle;
@@ -112,6 +115,7 @@ final class BeaconLinkPanel {
         this.state        = LabelUtils.createParagraph("", "list-title");
         this.reachability = LabelUtils.createParagraph("", "text-caption");
         this.addresses    = LabelUtils.createLabel("", "text-caption", "text-mono");
+        this.portMapping  = LabelUtils.createLabel("", "text-caption");
         this.nodes        = LabelUtils.createLabel("", "text-caption");
 
         this.advancedToggle = ButtonUtils.createSmallButton(texts.get("beaconlink.advanced.show"), ButtonRole.SECONDARY);
@@ -127,7 +131,7 @@ final class BeaconLinkPanel {
         portRow = LayoutUtils.createRow(Spacing.M, LabelUtils.createLabel(texts.get("beaconlink.port"), "field-label"), this.port, apply);
         portRow.setAlignment(Pos.CENTER_LEFT);
         settings = LayoutUtils.createColumn(Spacing.S, this.helping, help, this.mapping, portRow);
-        status   = LayoutUtils.createColumn(Spacing.XS, this.state, this.reachability, this.addresses, this.nodes);
+        status   = LayoutUtils.createColumn(Spacing.XS, this.state, this.reachability, this.addresses, this.portMapping, this.nodes);
 
         this.root = PanelUtils.createPanel(texts.get("beaconlink.title"),
                                            PanelUtils.createPanelBody(settings, this.message, status),
@@ -185,7 +189,8 @@ final class BeaconLinkPanel {
 
     /**
      * Shows a state of the launcher's node: how far it joined the network and its node counts, and in the automatic role also its
-     * reachability and its addresses; or that another launcher runs the node, or why it does not run.
+     * reachability, its addresses and, with port mapping on, the state of the mapping; or that another launcher runs the node, or why it does
+     * not run.
      *
      * @param status        the node's state, or {@code null} if the node does not run in this launcher
      * @param heldElsewhere whether another launcher of the install runs the node
@@ -201,29 +206,37 @@ final class BeaconLinkPanel {
 
             setShown(this.reachability, false);
             setShown(this.addresses, false);
+            setShown(this.portMapping, false);
             setShown(this.nodes, false);
 
             return;
         }
 
+        BeaconLinkNodeStatus node = status.getNode();
+        PortMappingState mappingState = node.getPortMappingState();
         boolean automatic = status.getSettings().getRole() == NodeRole.AUTOMATIC;
 
-        setText(this.state, this.texts.describeBootstrapState(status.getBootstrapState()), getTone(status.getBootstrapState()));
-        this.nodes.setText(this.texts.format("beaconlink.nodes", status.getLiveNodeCount(), status.getLearnedPeerCount()));
+        setText(this.state, this.texts.describeBootstrapState(node.getBootstrapState()), getTone(node.getBootstrapState()));
+        this.nodes.setText(this.texts.format("beaconlink.nodes", node.getLiveNodeCount(), node.getLearnedPeerCount()));
         setShown(this.nodes, true);
         setShown(this.reachability, automatic);
         setShown(this.addresses, automatic);
+        setShown(this.portMapping, automatic && mappingState != null);
 
         if (!automatic) {
             return;
         }
 
-        InetSocketAddress observed = status.getObservedAddress();
+        InetSocketAddress observed = node.getObservedAddress();
         String observedText = observed == null ? this.texts.get("beaconlink.observed.unknown") : LauncherTexts.describeAddress(observed);
 
-        setText(this.reachability, this.texts.describeReachability(status.getReachability(), status.getLocalAddress().getPort()),
-                getTone(status.getReachability()));
-        this.addresses.setText(this.texts.format("beaconlink.addresses", LauncherTexts.describeAddress(status.getLocalAddress()), observedText));
+        setText(this.reachability, this.texts.describeReachability(node.getReachability(), node.getLocalAddress().getPort()),
+                getTone(node.getReachability()));
+        this.addresses.setText(this.texts.format("beaconlink.addresses", LauncherTexts.describeAddress(node.getLocalAddress()), observedText));
+
+        if (mappingState != null) {
+            this.portMapping.setText(this.texts.describePortMapping(mappingState, node.getPortMapping()));
+        }
     }
 
     private void showMessage(@Nullable String text) {

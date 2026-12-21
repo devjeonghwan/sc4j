@@ -14,6 +14,8 @@ import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,6 +42,7 @@ public final class LauncherTexts {
     private static final @NotNull String NODE_PING_KEY_PREFIX = "nodes.ping.";
     private static final @NotNull String REACHABILITY_KEY_PREFIX = "beaconlink.reachability.";
     private static final @NotNull String BOOTSTRAP_KEY_PREFIX = "beaconlink.bootstrap.";
+    private static final @NotNull String PORT_MAPPING_KEY_PREFIX = "beaconlink.mapping.";
     private static final @NotNull String ACCOUNT_PROBLEM_KEY_PREFIX = "accounts.problem.";
     private static final @NotNull String RELEASE_PROBLEM_KEY_PREFIX = "release.problem.";
 
@@ -274,6 +277,18 @@ public final class LauncherTexts {
      */
     public @NotNull String describeBootstrapState(@NotNull BootstrapState state) {
         return this.get(BOOTSTRAP_KEY_PREFIX + state.name().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Describes the state of the mapping of the launcher node's port on the routers.
+     *
+     * @param state   the state
+     * @param mapping the kept mapping, whose external address a {@link PortMappingState#MAPPED} state shows, or {@code null}
+     * @return the localized message
+     */
+    public @NotNull String describePortMapping(@NotNull PortMappingState state, @Nullable PortMapping mapping) {
+        return this.format(PORT_MAPPING_KEY_PREFIX + state.name().toLowerCase(Locale.ROOT),
+                           mapping == null ? "" : describeAddress(mapping.getExternalAddress()));
     }
 
     /**

@@ -6,6 +6,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
+import org.fogofwarlabs.sc4j.beaconlink.node.BeaconLinkNodeStatus;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.BootstrapState;
 import org.fogofwarlabs.sc4j.beaconlink.peer.reachability.Reachability;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.launcher.node.LauncherNodeStatus;
 import org.fogofwarlabs.sc4j.launcher.node.NodeRole;
 import org.fogofwarlabs.sc4j.launcher.node.NodeSettings;
 import org.fogofwarlabs.sc4j.launcher.ui.LauncherFxScenario;
+import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.*;
@@ -32,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Tests the status lines of the Beacon.Link panel per node role, with a node runner that is never started.
+ * Tests the status lines of the Beacon.Link panel per node role and port mapping state, with a node runner that is never started.
  */
 final class BeaconLinkPanelTest {
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
@@ -64,18 +66,20 @@ final class BeaconLinkPanelTest {
     @Test
     void the_off_role_shows_only_the_network_state_and_the_nodes(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.KOREAN);
-        List<String> shown = this.showStatus(directory, texts, createStatus(new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT)), false);
+        List<String> shown = this.showStatus(directory, texts, createStatus(new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), null),
+                                             false);
 
         Assertions.assertTrue(shown.contains(texts.describeBootstrapState(BootstrapState.CONNECTED)), shown::toString);
         Assertions.assertTrue(shown.contains(texts.format("beaconlink.nodes", LIVE_NODES, LEARNED_PEERS)), shown::toString);
         Assertions.assertFalse(shown.contains(texts.describeReachability(Reachability.NOT_REACHABLE, LOCAL_PORT)), shown::toString);
         Assertions.assertTrue(shown.stream().noneMatch(text -> text.contains(Integer.toString(LOCAL_PORT))), shown::toString);
+        Assertions.assertFalse(shown.contains(texts.describePortMapping(PortMappingState.NOT_AVAILABLE, null)), shown::toString);
     }
 
     @Test
-    void the_automatic_role_shows_the_help_the_reachability_and_the_addresses(@TempDir @NotNull Path directory) throws Exception {
+    void the_automatic_role_shows_the_help_the_reachability_the_addresses_and_the_port_mapping(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.KOREAN);
-        List<String> shown = this.showStatus(directory, texts, createStatus(NodeSettings.DEFAULT), false);
+        List<String> shown = this.showStatus(directory, texts, createStatus(NodeSettings.DEFAULT, PortMappingState.NOT_AVAILABLE), false);
 
         Assertions.assertTrue(shown.contains(texts.get("beaconlink.node.help")), shown::toString);
         Assertions.assertTrue(shown.contains(texts.describeBootstrapState(BootstrapState.CONNECTED)), shown::toString);
@@ -83,6 +87,16 @@ final class BeaconLinkPanelTest {
         Assertions.assertTrue(shown.contains(texts.describeReachability(Reachability.NOT_REACHABLE, LOCAL_PORT)), shown::toString);
         Assertions.assertTrue(shown.stream().anyMatch(text -> text.contains(Integer.toString(LOCAL_PORT)) &&
                                                               text.contains(Integer.toString(OBSERVED_PORT))), shown::toString);
+        Assertions.assertTrue(shown.contains(texts.describePortMapping(PortMappingState.NOT_AVAILABLE, null)), shown::toString);
+    }
+
+    @Test
+    void the_automatic_role_without_port_mapping_shows_no_port_mapping(@TempDir @NotNull Path directory) throws Exception {
+        LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
+        List<String> shown = this.showStatus(directory, texts, createStatus(NodeSettings.DEFAULT, null), false);
+
+        Assertions.assertTrue(shown.contains(texts.describeReachability(Reachability.NOT_REACHABLE, LOCAL_PORT)), shown::toString);
+        Assertions.assertTrue(shown.stream().noneMatch(text -> text.startsWith("Router port")), shown::toString);
     }
 
     @Test
@@ -94,9 +108,12 @@ final class BeaconLinkPanelTest {
         Assertions.assertFalse(shown.contains(texts.format("beaconlink.nodes", LIVE_NODES, LEARNED_PEERS)), shown::toString);
     }
 
-    private static @NotNull LauncherNodeStatus createStatus(@NotNull NodeSettings settings) {
-        return new LauncherNodeStatus(settings, new InetSocketAddress(LOOPBACK, LOCAL_PORT), new InetSocketAddress(LOOPBACK, OBSERVED_PORT),
-                                      Reachability.NOT_REACHABLE, BootstrapState.CONNECTED, LIVE_NODES, LEARNED_PEERS);
+    private static @NotNull LauncherNodeStatus createStatus(@NotNull NodeSettings settings, @Nullable PortMappingState mappingState) {
+        return new LauncherNodeStatus(settings, new BeaconLinkNodeStatus(new InetSocketAddress(LOOPBACK, LOCAL_PORT),
+                                                                         new InetSocketAddress(LOOPBACK, OBSERVED_PORT),
+                                                                         Reachability.NOT_REACHABLE, BootstrapState.CONNECTED,
+                                                                         LIVE_NODES, LEARNED_PEERS,
+                                                                         mappingState, null));
     }
 
     /**

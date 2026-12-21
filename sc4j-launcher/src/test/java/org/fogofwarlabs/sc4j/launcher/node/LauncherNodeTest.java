@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientBeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientConfiguration;
 import org.fogofwarlabs.sc4j.beaconlink.client.ClientSetup;
+import org.fogofwarlabs.sc4j.beaconlink.node.BeaconLinkNodeStatus;
 import org.fogofwarlabs.sc4j.beaconlink.peer.MeshPeer;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
@@ -25,6 +26,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.Envelope;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
+import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
@@ -75,7 +77,6 @@ final class LauncherNodeTest {
     private static final @NotNull String CHANNEL = "General";
     private static final @NotNull InetAddress MAPPED_ADDRESS = InetAddress.ofLiteral("203.0.113.7");
     private static final int MAPPING_LEASE_SECONDS = 3_600;
-    private static final long QUIET_MILLIS = 1_500L;
     private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Crossing", 1, 4);
 
     /**
@@ -296,19 +297,19 @@ final class LauncherNodeTest {
          * Waits until every tracked node ran a whole poll that started after the call, counting the status a node publishes after each poll.
          */
         private void awaitWholePolls() throws InterruptedException {
-            List<LauncherNodeStatus> seen = new ArrayList<>(this.nodes.size());
+            List<BeaconLinkNodeStatus> seen = new ArrayList<>(this.nodes.size());
             int[] endedPolls = new int[this.nodes.size()];
             int waitingNodes = this.nodes.size();
 
             for (LauncherNode node : this.nodes) {
-                seen.add(node.getStatus());
+                seen.add(node.getStatus().getNode());
             }
 
             while (waitingNodes > 0) {
                 Thread.sleep(POLL_CHECK_MILLIS);
 
                 for (int index = 0; index < this.nodes.size(); index++) {
-                    LauncherNodeStatus status = this.nodes.get(index).getStatus();
+                    BeaconLinkNodeStatus status = this.nodes.get(index).getStatus().getNode();
 
                     if (endedPolls[index] < POLLS_FOR_A_WHOLE_POLL && status != seen.get(index)) {
                         seen.set(index, status);
@@ -377,7 +378,7 @@ final class LauncherNodeTest {
     }
 
     private static boolean isFullPeer(@NotNull LauncherNode node) {
-        return node.getStatus().getReachability().isFullPeer();
+        return node.getStatus().getNode().getReachability().isFullPeer();
     }
 
     private static @NotNull Account createAccount(@NotNull Path folder, @NotNull String name) throws IOException {
@@ -519,7 +520,7 @@ final class LauncherNodeTest {
 
                 await(() -> isFullPeer(user), "the user's node is tested through the seed and the helper");
 
-                Assertions.assertEquals(Reachability.REACHABLE, user.getStatus().getReachability());
+                Assertions.assertEquals(Reachability.REACHABLE, user.getStatus().getNode().getReachability());
                 Assertions.assertEquals(NodeRole.AUTOMATIC, user.getStatus().getSettings().getRole());
                 Assertions.assertFalse(isFullPeer(helper), "the helper in the off role stays a leaf");
             }
@@ -546,10 +547,12 @@ final class LauncherNodeTest {
             try (LauncherNode user = this.start(userInstall, settings, createConfiguration())) {
                 Assertions.assertEquals(userAddress, user.getLocalAddress());
 
-                await(() -> user.getStatus().getReachability() == Reachability.NOT_REACHABLE, "the probe of the user's self-test never arrives");
+                await(() -> user.getStatus().getNode().getReachability() == Reachability.NOT_REACHABLE,
+                      "the probe of the user's self-test never arrives");
 
                 Assertions.assertFalse(isFullPeer(user));
-                Assertions.assertEquals(BootstrapState.CONNECTED, user.getStatus().getBootstrapState(), "a leaf takes part all the same");
+                Assertions.assertEquals(BootstrapState.CONNECTED, user.getStatus().getNode().getBootstrapState(),
+                                        "a leaf takes part all the same");
             }
         }
     }
@@ -575,10 +578,10 @@ final class LauncherNodeTest {
                 Assertions.assertNotEquals(settings.getPort(), user.getLocalAddress().getPort(), "the off role listens on a free port");
 
                 await(() -> isFullPeer(control) && seed.getLiveNodes().contains(userEndpoint) &&
-                            user.getStatus().getBootstrapState() == BootstrapState.CONNECTED,
+                            user.getStatus().getNode().getBootstrapState() == BootstrapState.CONNECTED,
                       "the control node is a full peer and the user's node is connected");
 
-                Assertions.assertEquals(Reachability.NOT_REACHABLE, user.getStatus().getReachability());
+                Assertions.assertEquals(Reachability.NOT_REACHABLE, user.getStatus().getNode().getReachability());
                 Assertions.assertFalse(isFullPeer(user));
                 Assertions.assertFalse(isFullPeer(helper));
             }
@@ -614,22 +617,23 @@ final class LauncherNodeTest {
     @Timeout(TEST_SECONDS)
     void the_node_maps_its_port_only_in_the_automatic_role_with_port_mapping_on(@TempDir @NotNull Path directory) throws IOException,
                                                                                                                          InterruptedException {
+        ManualProtocolClock clock = new ManualProtocolClock();
+
         try (GatewayScenario gateway = GatewayScenario.open(MAPPED_ADDRESS)) {
             NodeSettings automatic = new NodeSettings(NodeRole.AUTOMATIC, findFreePort());
 
             try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve("automatic")), automatic, LOOPBACK, createConfiguration(),
-                                                        ProtocolClock.SYSTEM, gateway.createConfiguration().build(), this.service.getRoot())) {
+                                                        clock, gateway.createConfiguration().build(), this.service.getRoot())) {
                 Assertions.assertNotNull(node);
-
-                await(() -> !gateway.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(), "the router maps the node's port");
-
-                Assertions.assertNull(node.getPortMapping(), "the loopback address the peers observe chooses no mapping");
+                Assertions.assertTrue(gateway.awaitRequestedLifetimes(MappingProtocol.PCP, lifetimes -> !lifetimes.isEmpty(), WAIT_MILLIS),
+                                      "the router maps the node's port: " + gateway.describeRequests());
+                Assertions.assertNull(node.getStatus().getNode().getPortMapping(), "the loopback address the peers observe chooses no mapping");
             }
 
-            await(() -> gateway.getRequestedLifetimes(MappingProtocol.PCP).size() > 1, "the router receives the release");
-
+            Assertions.assertTrue(gateway.awaitRequestedLifetimes(MappingProtocol.PCP, lifetimes -> lifetimes.size() > 1, WAIT_MILLIS),
+                                  "the router receives the release: " + gateway.describeRequests());
             Assertions.assertEquals(List.of(MAPPING_LEASE_SECONDS, 0), gateway.getRequestedLifetimes(MappingProtocol.PCP),
-                                    "the node's close releases the mapping");
+                                    "the node's close releases the mapping: " + gateway.describeRequests());
 
             int datagrams = gateway.getDatagramCount();
 
@@ -638,13 +642,10 @@ final class LauncherNodeTest {
 
             for (NodeSettings settings : unmapped) {
                 try (LauncherNode node = LauncherNode.start(InstallLayout.of(directory.resolve(settings.getRole().getName())), settings, LOOPBACK,
-                                                            createConfiguration(), ProtocolClock.SYSTEM, gateway.createConfiguration().build(),
+                                                            createConfiguration(), clock, gateway.createConfiguration().build(),
                                                             this.service.getRoot())) {
                     Assertions.assertNotNull(node);
-
-                    Thread.sleep(QUIET_MILLIS);
-
-                    Assertions.assertNull(node.getPortMapping());
+                    Assertions.assertNull(node.getStatus().getNode().getPortMappingState(), "the node runs no port mapper");
                 }
             }
 
@@ -681,9 +682,9 @@ final class LauncherNodeTest {
             writeSeeds(userInstall.getBeaconLinkFiles().getNodesFile(), seed.getLocalAddress());
 
             try (LauncherNode user = this.start(userInstall, new NodeSettings(NodeRole.OFF, NodeSettings.DEFAULT_PORT), createConfiguration())) {
-                await(() -> user.getStatus().getBootstrapState() == BootstrapState.CONNECTED && user.getLiveNodes().contains(seedEndpoint),
+                await(() -> user.getStatus().getNode().getBootstrapState() == BootstrapState.CONNECTED && user.getLiveNodes().contains(seedEndpoint),
                       "the node joins the seed");
-                await(() -> user.getStatus().getLearnedPeerCount() > 0, "the node learns the seed");
+                await(() -> user.getStatus().getNode().getLearnedPeerCount() > 0, "the node learns the seed");
             }
         }
 
@@ -697,9 +698,10 @@ final class LauncherNodeTest {
     @Timeout(TEST_SECONDS)
     void a_first_start_without_seeds_reports_that_no_node_is_known(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
         try (LauncherNode node = this.startAutomatic(InstallLayout.of(directory))) {
-            await(() -> node.getStatus().getBootstrapState() == BootstrapState.NO_NODES_KNOWN, "the start reports that it knows no node");
+            await(() -> node.getStatus().getNode().getBootstrapState() == BootstrapState.NO_NODES_KNOWN,
+                  "the start reports that it knows no node");
 
-            LauncherNodeStatus status = node.getStatus();
+            BeaconLinkNodeStatus status = node.getStatus().getNode();
 
             Assertions.assertEquals(Reachability.NOT_VERIFIED, status.getReachability());
             Assertions.assertEquals(0, status.getLiveNodeCount());

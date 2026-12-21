@@ -845,8 +845,8 @@ tasks.register('distribution', Zip) {
 def publishedModules = [
     'sc4j-base'                : 'Generic base of the SC4J engine and its mods: exceptions, logging, binary and JSON helpers, the session identity ' +
                                  'and small utilities.',
-    'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner and the installation ' +
-                                 'records of the computer.',
+    'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner, the installation ' +
+                                 'records of the computer, the package platforms and the start of runtime processes.',
     'sc4j-mod-manifest'        : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
     'sc4j-engine-core'         : 'SC4J engine core: fixed-point math, players and player sets.',
     'sc4j-engine-asset'        : 'SC4J engine assets: resource models of pictures, sounds and text, the typed resource provider and the ' +
@@ -869,8 +869,8 @@ def publishedModules = [
     'sc4j-engine'              : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
     'sc4j-beaconlink-protocol' : 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
     'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
-    'sc4j-beaconlink-node'     : 'Beacon.Link node of SC4J: the headless node program on the peer library, with its state folder and command ' +
-                                 'line.',
+    'sc4j-beaconlink-node'     : 'Beacon.Link node of SC4J: the headless node core on the peer library with its optional port mapping, and the ' +
+                                 'node program with its state folder and command line.',
     'sc4j-beaconlink-api'      : 'Beacon.Link interfaces of SC4J: sessions, rooms, participant channels, the overlay network and the community.',
     'sc4j-beaconlink-chat'     : 'Beacon.Link channel chat of SC4J: the chat presenter and the community texts by translation key.',
     'sc4j-beaconlink'          : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',

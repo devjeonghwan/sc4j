@@ -16,8 +16,8 @@ import java.time.Duration;
  * the node does not run (another launcher of the install holds it, or a broken key file).
  * <p>
  * While another launcher holds the node, it tries again every {@value #LOCK_RETRY_MILLIS} ms and takes the node once that launcher has
- * closed. A node that cannot start leaves the launcher running without it. Used from the user interface thread; the retries run on the
- * blocking lane of the runner's work scope.
+ * closed. A node that cannot start leaves the launcher running without it. Used from the user interface thread; the node and the retries run
+ * in a work scope of the runner's own, which its close closes.
  */
 public final class LauncherNodeRunner implements Closeable {
     /**
@@ -28,6 +28,7 @@ public final class LauncherNodeRunner implements Closeable {
     private static final @NotNull Logger LOGGER = Logger.of(LauncherNodeRunner.class);
 
     private static final @NotNull Duration LOCK_RETRY_DELAY = Duration.ofMillis(LOCK_RETRY_MILLIS);
+    private static final @NotNull String WORK_SCOPE_NAME = "launcher-node";
     private static final @NotNull String RETRY_LABEL = "sc4j-launcher-node-retry";
 
     private final @NotNull InstallLayout install;
@@ -48,12 +49,13 @@ public final class LauncherNodeRunner implements Closeable {
      * Creates a {@link LauncherNodeRunner} instance. The node starts with {@link #start()}.
      *
      * @param install the install
-     * @param work    the work scope of the node, its port mapping and the retries
+     * @param parent  the scope the runner's work scope opens in
+     * @throws IllegalStateException if the parent scope is closed
      */
-    public LauncherNodeRunner(@NotNull InstallLayout install, @NotNull WorkScope work) {
+    public LauncherNodeRunner(@NotNull InstallLayout install, @NotNull WorkScope parent) {
         this.install      = install;
         this.settingsFile = NodeSettingsFile.of(install);
-        this.work         = work;
+        this.work         = parent.openChild(WORK_SCOPE_NAME);
 
         this.retries = null;
 
@@ -101,7 +103,7 @@ public final class LauncherNodeRunner implements Closeable {
      * Starts the node with the saved settings and schedules the tries to take the node while another launcher holds it. A settings file that
      * cannot be read is logged and the default settings are used.
      *
-     * @throws IllegalStateException if the work scope is closed
+     * @throws IllegalStateException if the runner is closed
      */
     public synchronized void start() {
         try {
@@ -176,7 +178,7 @@ public final class LauncherNodeRunner implements Closeable {
 
 
     /**
-     * Stops the tries to take the node and the node.
+     * Stops the tries to take the node and the node, then closes the runner's work scope.
      */
     @Override
     public synchronized void close() {
@@ -190,5 +192,6 @@ public final class LauncherNodeRunner implements Closeable {
         }
 
         this.stopNode();
+        this.work.close();
     }
 }

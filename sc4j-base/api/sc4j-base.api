@@ -389,6 +389,7 @@ public abstract class org.fogofwarlabs.sc4j.base.work.WorkService implements jav
   public org.fogofwarlabs.sc4j.base.work.WorkSettings getSettings();
   public static org.fogofwarlabs.sc4j.base.work.WorkService create(org.fogofwarlabs.sc4j.base.work.WorkSettings);
   public void close();
+  public void closeOnShutdown();
 }
 
 public final class org.fogofwarlabs.sc4j.base.work.WorkSettings {

@@ -195,7 +195,8 @@ final class UpdateViewTest {
                                                                   this.service.getRoot());
         LauncherNodeRunner runner = new LauncherNodeRunner(install, this.service.getRoot());
 
-        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, runner, translation, new NoActions()).getRoot();
+        return new OptionsScreen(shell, texts, null, false, true, false, view, List.of(), null, runner, translation,
+                                 this.service.getRoot().getBlocking(), new NoActions()).getRoot();
     }
 
     @Test

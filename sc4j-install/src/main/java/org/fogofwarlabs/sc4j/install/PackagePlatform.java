@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.launcher.update;
+package org.fogofwarlabs.sc4j.install;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -8,8 +8,8 @@ import java.util.Locale;
 
 /**
  * Lists the platforms a user package is built for: an operating system and an architecture. A release carries one package per platform,
- * {@code SC4J-<version>-<id>.zip}, and a package names its platform in {@link PackageSwap#PACKAGE_PLATFORM_FILE}; the launcher updates only
- * from a package of the platform it runs on.
+ * {@code SC4J-<version>-<id>.zip}, and a package names its platform in its platform file; an update installs only a package of the platform
+ * it runs on. The operating system checks of an install ({@link #isWindows}, {@link #isMac}) read the JVM's names the same way.
  */
 public enum PackagePlatform {
     /**
@@ -54,7 +54,7 @@ public enum PackagePlatform {
         boolean x64 = X64_ARCHITECTURES.contains(processor);
         boolean arm64 = ARM64_ARCHITECTURES.contains(processor);
 
-        if (system.startsWith(WINDOWS_NAME_PREFIX)) {
+        if (isWindows(system)) {
             return x64 ? WINDOWS_X64 : null;
         }
 
@@ -62,7 +62,7 @@ public enum PackagePlatform {
             return x64 ? LINUX_X64 : arm64 ? LINUX_ARM64 : null;
         }
 
-        if (system.startsWith(MAC_NAME_PREFIX)) {
+        if (isMac(system)) {
             return x64 ? MACOS_X64 : arm64 ? MACOS_ARM64 : null;
         }
 
@@ -70,12 +70,46 @@ public enum PackagePlatform {
     }
 
     /**
-     * Finds the platform the launcher runs on.
+     * Finds the platform the JVM runs on.
      *
      * @return the platform, or {@code null} when no package is built for it
      */
     public static @Nullable PackagePlatform findCurrent() {
         return find(System.getProperty(OPERATING_SYSTEM_PROPERTY, ""), System.getProperty(ARCHITECTURE_PROPERTY, ""));
+    }
+
+    /**
+     * Tells whether an operating system as the JVM names it ({@code os.name}) is Windows, on any architecture.
+     *
+     * @param operatingSystem the operating system's name, such as {@code Windows 11}
+     * @return {@code true} if the name is a Windows name, {@code false} otherwise
+     */
+    public static boolean isWindows(@NotNull String operatingSystem) {
+        return operatingSystem.toLowerCase(Locale.ROOT).startsWith(WINDOWS_NAME_PREFIX);
+    }
+
+    /**
+     * @return {@code true} if the JVM runs on Windows, on any architecture, {@code false} otherwise
+     */
+    public static boolean isCurrentSystemWindows() {
+        return isWindows(System.getProperty(OPERATING_SYSTEM_PROPERTY, ""));
+    }
+
+    /**
+     * Tells whether an operating system as the JVM names it ({@code os.name}) is macOS, on any architecture.
+     *
+     * @param operatingSystem the operating system's name, such as {@code Mac OS X}
+     * @return {@code true} if the name is a macOS name, {@code false} otherwise
+     */
+    public static boolean isMac(@NotNull String operatingSystem) {
+        return operatingSystem.toLowerCase(Locale.ROOT).startsWith(MAC_NAME_PREFIX);
+    }
+
+    /**
+     * @return {@code true} if the JVM runs on macOS, on any architecture, {@code false} otherwise
+     */
+    public static boolean isCurrentSystemMac() {
+        return isMac(System.getProperty(OPERATING_SYSTEM_PROPERTY, ""));
     }
 
     /**

@@ -6,6 +6,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListProblem;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
@@ -184,12 +185,14 @@ public final class OptionsScreen {
      * @param nodesLoadProblem        why that list could not be read, or {@code null}
      * @param nodeRunner              the launcher's Beacon.Link node
      * @param translation             the launcher's translation, its presets and their downloads
+     * @param lane                    the lane that runs the work of the screen's dialogs
      * @param actions                 receives the changes
      */
     public OptionsScreen(@NotNull LauncherShell shell, @NotNull LauncherTexts texts, @Nullable UiLanguage language, boolean chatSoundMuted,
                          boolean highPerformanceGpu, boolean highPerformanceGpuShown, @NotNull UpdateView updateView,
                          @NotNull List<@NotNull ConfiguredNode> nodes, @Nullable NodeListProblem nodesLoadProblem,
-                         @NotNull LauncherNodeRunner nodeRunner, @NotNull LauncherTranslation translation, @NotNull Actions actions) {
+                         @NotNull LauncherNodeRunner nodeRunner, @NotNull LauncherTranslation translation, @NotNull WorkLane lane,
+                         @NotNull Actions actions) {
         VBox nodesPanel;
         VBox launcherColumn;
         VBox beaconLinkColumn;
@@ -227,7 +230,7 @@ public final class OptionsScreen {
         launcherColumn   = LayoutUtils.createColumn(Spacing.L,
                                                     this.createLauncherPanel(language, chatSoundMuted, highPerformanceGpu,
                                                                              highPerformanceGpuShown, updateView),
-                                                    new TranslationPanel(shell, texts, translation, actions).getRoot());
+                                                    new TranslationPanel(shell, texts, translation, lane, actions).getRoot());
         beaconLinkColumn = LayoutUtils.createColumn(Spacing.L, new BeaconLinkPanel(texts, nodeRunner, nodesPanel).getRoot(), nodesPanel);
         this.root        = LayoutUtils.createEqualColumns(Spacing.L, launcherColumn, beaconLinkColumn);
 

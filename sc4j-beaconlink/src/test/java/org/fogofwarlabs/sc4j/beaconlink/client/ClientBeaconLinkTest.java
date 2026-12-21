@@ -580,12 +580,12 @@ final class ClientBeaconLinkTest {
     void two_computers_see_each_other_by_their_account_names(@TempDir @NotNull Path directory) throws IOException {
         Path firstFolder = directory.resolve("first").resolve("beaconlink");
         Path secondFolder = directory.resolve("second").resolve("beaconlink");
-        Account raynor = createAccount(firstFolder, "Raynor", IdentityKeyPair.generate(new SecureRandom()));
-        Account kerrigan = createAccount(secondFolder, "Kerrigan", IdentityKeyPair.generate(new SecureRandom()));
+        Account rachel = createAccount(firstFolder, "Rachel", IdentityKeyPair.generate(new SecureRandom()));
+        Account kristina = createAccount(secondFolder, "Kristina", IdentityKeyPair.generate(new SecureRandom()));
         List<ConfiguredNode> seeds = this.openCommunityNode();
 
-        try (ClientBeaconLink firstRun = this.createLink(firstFolder, raynor, seeds);
-             ClientBeaconLink secondRun = this.createLink(secondFolder, kerrigan, seeds)) {
+        try (ClientBeaconLink firstRun = this.createLink(firstFolder, rachel, seeds);
+             ClientBeaconLink secondRun = this.createLink(secondFolder, kristina, seeds)) {
             BeaconLinkClient first = firstRun.open();
             BeaconLinkClient second = secondRun.open();
 
@@ -598,15 +598,15 @@ final class ClientBeaconLinkTest {
 
             this.scenario.await(() -> firstChannel.getMembers().size() == 2 && secondChannel.getMembers().size() == 2, "both list both players");
 
-            PlayerPresence seenKerrigan = findMember(firstChannel, kerrigan.getTaggedName());
-            PlayerPresence seenRaynor = findMember(secondChannel, raynor.getTaggedName());
+            PlayerPresence seenKristina = findMember(firstChannel, kristina.getTaggedName());
+            PlayerPresence seenRachel = findMember(secondChannel, rachel.getTaggedName());
 
-            Assertions.assertEquals(raynor.getTaggedName(), first.getCommunity().getSelf().getTaggedName());
-            Assertions.assertEquals(kerrigan.getTaggedName(), second.getCommunity().getSelf().getTaggedName());
-            Assertions.assertNotNull(seenKerrigan, "the first computer sees Kerrigan#tag");
-            Assertions.assertNotNull(seenRaynor, "the second computer sees Raynor#tag");
-            Assertions.assertEquals("Kerrigan", seenKerrigan.getName());
-            Assertions.assertEquals("Raynor", seenRaynor.getName());
+            Assertions.assertEquals(rachel.getTaggedName(), first.getCommunity().getSelf().getTaggedName());
+            Assertions.assertEquals(kristina.getTaggedName(), second.getCommunity().getSelf().getTaggedName());
+            Assertions.assertNotNull(seenKristina, "the first computer sees Kristina#tag");
+            Assertions.assertNotNull(seenRachel, "the second computer sees Rachel#tag");
+            Assertions.assertEquals("Kristina", seenKristina.getName());
+            Assertions.assertEquals("Rachel", seenRachel.getName());
 
             List<String> authors = new ArrayList<>();
 
@@ -618,7 +618,7 @@ final class ClientBeaconLinkTest {
             });
 
             Assertions.assertTrue(firstChannel.say("hello"));
-            this.scenario.await(() -> authors.contains(raynor.getTaggedName()), "the line arrives under the account name");
+            this.scenario.await(() -> authors.contains(rachel.getTaggedName()), "the line arrives under the account name");
         }
     }
 

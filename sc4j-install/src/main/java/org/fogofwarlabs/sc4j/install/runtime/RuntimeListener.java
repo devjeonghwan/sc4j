@@ -1,6 +1,5 @@
-package org.fogofwarlabs.sc4j.launcher.launch;
+package org.fogofwarlabs.sc4j.install.runtime;
 
-import org.fogofwarlabs.sc4j.runtime.link.RuntimeExitCode;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -18,7 +17,7 @@ public interface RuntimeListener {
     /**
      * Called once when the runtime process has ended, after its last output line.
      *
-     * @param status the process exit status ({@link RuntimeExitCode#fromStatus(int)})
+     * @param status the process exit status
      */
     void onExit(int status);
 }

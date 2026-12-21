@@ -869,6 +869,8 @@ def publishedModules = [
     'sc4j-engine'              : 'SC4J engine that mods compile against: the mod API and the client application over the engine modules.',
     'sc4j-beaconlink-protocol' : 'Beacon.Link wire protocol of SC4J: identities, the wire reader and writer, signed rooms and messages.',
     'sc4j-beaconlink-peer'     : 'Beacon.Link peer library of SC4J: the node roles that the launcher, the runtime and the node program run.',
+    'sc4j-beaconlink-node'     : 'Beacon.Link node of SC4J: the headless node program on the peer library, with its state folder and command ' +
+                                 'line.',
     'sc4j-beaconlink-api'      : 'Beacon.Link interfaces of SC4J: sessions, rooms, participant channels, the overlay network and the community.',
     'sc4j-beaconlink-chat'     : 'Beacon.Link channel chat of SC4J: the chat presenter and the community texts by translation key.',
     'sc4j-beaconlink'          : 'Beacon.Link client of SC4J: node sessions, rooms, participant channels and the overlay that a mod plays over.',
@@ -901,18 +903,41 @@ allprojects {
         dependsOn gradle.includedBuild('build-logic').task(':sc4j-mod-plugin:' + taskName)
     }
 }
-// The values of every POM: the project, its licence and the organization as its developer.
-def projectUrl = 'https://github.com/fogofwarlabs/sc4j'
-def projectLicense = [name: 'Apache-2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0.txt']
-def projectDeveloper = [id: 'fogofwarlabs', name: 'Fog of War Labs', url: 'https://fogofwarlabs.org']
-def projectScm = [url: projectUrl, connection: 'scm:git:' + projectUrl + '.git', developerConnection: 'scm:git:ssh://git@github.com/fogofwarlabs/sc4j.git']
-
 def centralAutomaticRelease = true
 def centralDeploymentValidation = DeploymentValidation.VALIDATED
 // A blank key counts as none.
 def signingKey = providers.gradleProperty('signingInMemoryKey').filter { key -> !key.isBlank() }
 // The variants of the test fixtures plugin, left out of the published component of the modules outside publishedTestFixtureModules.
 def testFixtureVariants = ['testFixturesApiElements', 'testFixturesRuntimeElements', 'testFixturesSourcesElements', 'testFixturesJavadocElements']
+// The Javadoc of the published test fixtures: the jar <module>-<version>-test-fixtures-javadoc.jar, published as the variant
+// testFixturesJavadocElements of the test fixtures capability, next to its sources.
+def addTestFixturesJavadocVariant = { Project module ->
+    def javadocJar = module.tasks.register('testFixturesJavadocJar', Jar) {
+        description = 'Assembles a jar archive containing the Javadoc of the test fixtures.'
+        group = 'documentation'
+        archiveClassifier = 'test-fixtures-javadoc'
+        from(module.tasks.named('testFixturesJavadoc'))
+    }
+    def javadocElements = module.configurations.consumable('testFixturesJavadocElements') {
+        description = 'javadoc elements for testFixtures.'
+        attributes { AttributeContainer attributes ->
+            attributes.attribute(Usage.USAGE_ATTRIBUTE, module.objects.named(Usage, Usage.JAVA_RUNTIME))
+            attributes.attribute(Category.CATEGORY_ATTRIBUTE, module.objects.named(Category, Category.DOCUMENTATION))
+            attributes.attribute(Bundling.BUNDLING_ATTRIBUTE, module.objects.named(Bundling, Bundling.EXTERNAL))
+            attributes.attribute(DocsType.DOCS_TYPE_ATTRIBUTE, module.objects.named(DocsType, DocsType.JAVADOC))
+        }
+        outgoing.capability(module.group.toString() + ':' + module.name + '-test-fixtures:' + module.version.toString())
+        outgoing.artifact(javadocJar)
+    }
+    module.components.java.addVariantsFromConfiguration(javadocElements.get()) { variant ->
+        variant.mapToMavenScope('compile')
+        variant.mapToOptional()
+    }
+    // The POM has no test fixtures; only the module metadata names the variant.
+    module.publishing.publications.withType(MavenPublication).configureEach { publication ->
+        publication.suppressPomMetadataWarningsFor('testFixturesJavadocElements')
+    }
+}
 
 publishedModules.each { artifactId, moduleDescription ->
     project(':' + artifactId) { module ->
@@ -926,28 +951,11 @@ publishedModules.each { artifactId, moduleDescription ->
                 if (signingKey.isPresent()) {
                     signAllPublications()
                 }
+                // The plugin takes the URL, the licence, the developer and the source repository of the POM from the POM_* keys of
+                // gradle.properties.
                 pom {
                     name = artifactId
                     description = moduleDescription
-                    url = projectUrl
-                    licenses {
-                        license {
-                            name = projectLicense.name
-                            url = projectLicense.url
-                        }
-                    }
-                    developers {
-                        developer {
-                            id = projectDeveloper.id
-                            name = projectDeveloper.name
-                            url = projectDeveloper.url
-                        }
-                    }
-                    scm {
-                        url = projectScm.url
-                        connection = projectScm.connection
-                        developerConnection = projectScm.developerConnection
-                    }
                 }
             }
             // The POM and the module metadata name the resolved versions, also of the dependencies a platform manages.
@@ -961,6 +969,7 @@ publishedModules.each { artifactId, moduleDescription ->
         }
         module.plugins.withId('java-test-fixtures') {
             if (module.name in publishedTestFixtureModules) {
+                addTestFixturesJavadocVariant(module)
                 return
             }
             module.afterEvaluate {

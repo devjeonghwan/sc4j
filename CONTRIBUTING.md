@@ -101,7 +101,7 @@ Follow the surrounding code and these rules.
 - Behavior changes come with tests.
 - Commit no build output, local paths or game data.
 - New assets need a licence that allows redistribution in a mod. Put the licence files and a notice next to them and add an entry to [NOTICE](NOTICE).
-- CI runs the tests, the determinism check and the mod name check on Windows, Linux and macOS and checks the QuickJS build for every pull request into `main` or `develop`. A merge needs the check `test` to pass.
+- CI runs the tests, the determinism check and the mod name check on Windows, Linux and macOS, on Linux also the API checks, the Javadoc, the simulation determinism check and the mod plugin tests, and checks the QuickJS build on Windows and Linux for every pull request into `main` or `develop`. A merge needs the check `test` to pass.
 
 ## Releases
 

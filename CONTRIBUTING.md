@@ -51,7 +51,7 @@ Run the commands as in the [README](README.md#quick-start).
 | `.\gradlew.bat :sc4j-engine-sim:test` | the tests of one module |
 | `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | one test class |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | builds and unpacks the user package and starts its runtime headless |
-| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | Beacon.Link simulations of about a thousand peers (minutes each) |
+| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | Beacon.Link simulations on the in-memory network, up to about a thousand peers (seconds to minutes each) |
 | `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest` | the script host tests on wasmtime |
 
 The OpenGL and GLFW checks of `sc4j-engine-client-lwjgl` open a hidden window while the Gradle property `sc4j.render.smoke` is `true` (the default in `gradle.properties`). `-Psc4j.render.smoke=false` turns them off; on macOS they are always off.

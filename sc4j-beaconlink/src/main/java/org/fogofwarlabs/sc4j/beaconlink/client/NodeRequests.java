@@ -22,7 +22,7 @@ final class NodeRequests {
     /**
      * The most remembered nonces of node replies, in all and of one node.
      */
-    private static final int REPLY_REPLAY_CAPACITY = 4096;
+    static final int REPLY_REPLAY_CAPACITY = 4096;
     private static final int REPLY_REPLAY_NODE_CAPACITY = 1024;
 
 

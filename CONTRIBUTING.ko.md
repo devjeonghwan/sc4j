@@ -51,7 +51,7 @@
 | `.\gradlew.bat :sc4j-engine-sim:test` | 모듈 하나의 테스트 |
 | `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | 테스트 클래스 하나 |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | 사용자 패키지를 만들어 풀고 그 런타임을 헤드리스로 시작 |
-| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | 피어 약 천 개의 Beacon.Link 시뮬레이션(각각 몇 분) |
+| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | 메모리 안 네트워크의 Beacon.Link 시뮬레이션, 피어 최대 약 천 개(각각 몇 초에서 몇 분) |
 | `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest` | wasmtime 위의 스크립트 호스트 테스트 |
 
 `sc4j-engine-client-lwjgl`의 OpenGL, GLFW 검사는 Gradle 속성 `sc4j.render.smoke`가 `true`(`gradle.properties`의 기본값)인 동안 숨은 창을 엽니다. `-Psc4j.render.smoke=false`로 끄며, macOS에서는 늘 꺼져 있습니다.

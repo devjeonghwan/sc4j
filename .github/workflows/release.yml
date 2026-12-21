@@ -67,7 +67,7 @@ jobs:
     name: package (${{ matrix.platform }})
     needs: version
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - platform: windows-x64

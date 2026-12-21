@@ -16,6 +16,8 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.*;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
@@ -52,10 +54,11 @@ import java.util.Map;
  * <p>
  * {@link #create} builds the parts in this order: pool capacities (the definition's, replaced by the setup's), random generator, game clock,
  * content tables, players, player relations, map ({@link #findMap}), systems, terrain ({@link #getTerrain}), unit bounds, column declarations
- * ({@link GameSystem#declareColumns}), pools, reference column bindings, hooks, game outcome, unit lifecycle, player actions, tick phases and
- * tick runner. It then attaches the systems and the hooks that are systems, runs the definition's initializers and, for a game with a map, the
- * map populator ({@link MapPopulator}). Each step over systems, hooks or entity kinds follows registration
- * order. A game that builds its own map attaches it during creation ({@link #attachMap}).
+ * ({@link GameSystem#declareColumns}), pools, reference column bindings, event bus, hooks, game outcome, unit lifecycle, player actions, tick
+ * phases and tick runner. It then attaches the systems and the hooks that are systems, calls the definition's event listener factories
+ * ({@link EventListenerFactory}), runs the definition's initializers and, for a game with a map, the map populator ({@link MapPopulator}), and
+ * closes the registration of event listeners ({@link EventBus#closeRegistration()}). Each step over systems, hooks, event listener factories or
+ * entity kinds follows registration order. A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
  * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
  * teams; every other pair is neutral. The players of non-neutral slots are the participants of the game outcome.
@@ -64,7 +67,7 @@ import java.util.Map;
  * a default for every required engine system the mod leaves out ({@link GameDefinition.Builder#build()}).
  * <p>
  * {@link #computeStateHash()} mixes the game clock, the random generator state, the content tables, the player relations, the game outcome, the
- * terrain, the pools in kind registration order and the {@link StateHashContributor} systems in registration order, each in a
+ * event bus, the terrain, the pools in kind registration order and the {@link StateHashContributor} systems in registration order, each in a
  * {@link StateScope#MACHINE} pass ({@link StateHashContributor#contributeStateHash}). Taken between ticks with the clock at tick {@code n}, it
  * is the state hash of tick {@code n}. {@link #computeSharedStateHash()} mixes the same parts in a {@link StateScope#SHARED} pass without the
  * {@link StateScope#MACHINE} pools and systems ({@link GameDefinition#getSystemScope}); in that pass the other parts leave out what they hold
@@ -85,16 +88,17 @@ import java.util.Map;
  */
 public final class Game implements SnapshotSubject {
     /**
-     * The number of state hash parts before the pools, the terrain included: clock, random, content, relations, outcome and terrain
+     * The number of state hash parts before the pools, the terrain included: clock, random, content, relations, outcome, events and terrain
      * ({@link #computeSharedStateHashBreakdown()}).
      */
-    private static final int FIXED_HASH_PART_COUNT = 6;
+    private static final int FIXED_HASH_PART_COUNT = 7;
 
     private static final @NotNull String CLOCK_HASH_PART = "clock";
     private static final @NotNull String RANDOM_HASH_PART = "random";
     private static final @NotNull String CONTENT_HASH_PART = "content";
     private static final @NotNull String RELATIONS_HASH_PART = "relations";
     private static final @NotNull String OUTCOME_HASH_PART = "outcome";
+    private static final @NotNull String EVENTS_HASH_PART = "events";
     private static final @NotNull String TERRAIN_HASH_PART = "terrain";
     private static final @NotNull String CONTENT_HASH_PART_PREFIX = "content ";
     private static final @NotNull String CONTENT_PLAYER_HASH_PART_PREFIX = "content player ";
@@ -345,7 +349,9 @@ public final class Game implements SnapshotSubject {
 
             game.hashParts.setKeepingScope(machineState ? StateScope.SHARED : StateScope.MACHINE);
 
+            game.addEventListeners();
             game.runInitializers();
+            game.events.closeRegistration();
         } catch (RuntimeException | Error failure) {
             game.closeAttachedSystems(failure);
 
@@ -457,6 +463,7 @@ public final class Game implements SnapshotSubject {
     private final @NotNull LocalSnapshotContributor @NotNull [] localContributors;
     private final @NotNull LocalStateRebuilder @NotNull [] localStateRebuilders;
 
+    private final @NotNull EventBus events;
     private final @NotNull HookTable hooks;
     private final @NotNull GameOutcome outcome;
     private final @NotNull UnitLifecycle unitLifecycle;
@@ -527,6 +534,7 @@ public final class Game implements SnapshotSubject {
 
         this.bindReferences();
 
+        this.events        = new EventBus();
         this.hooks         = definition.createHooks(setup, this.map, this.systems);
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
         this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, definition.isCountingUnits(),
@@ -711,6 +719,23 @@ public final class Game implements SnapshotSubject {
 
         for (int index = this.systems.getAttachedCount() - 1; index >= 0; index--) {
             closeAttachedSystem(this.systems.get(index), closed, failure);
+        }
+    }
+
+    /**
+     * Calls the definition's event listener factories in registration order with the context of the attached systems.
+     */
+    private void addEventListeners() {
+        List<EventListenerFactory> factories = this.definition.getEventListenerFactories();
+
+        if (factories.isEmpty()) {
+            return;
+        }
+
+        SystemContext context = this.systems.createContext(this.setup, this.map);
+
+        for (EventListenerFactory factory : factories) {
+            factory.addListeners(context, this.events);
         }
     }
 
@@ -1094,6 +1119,13 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * @return the event bus of the game, where systems add their listeners in their attach and initializers while the game is created
+     */
+    public @NotNull EventBus getEvents() {
+        return this.events;
+    }
+
+    /**
      * Returns the hooks of a point, for use in {@link GameSystem#attach} rather than per tick.
      *
      * @param <H>   the hook interface
@@ -1218,6 +1250,8 @@ public final class Game implements SnapshotSubject {
         recorder.endPart(hash, RELATIONS_HASH_PART, this.relations);
         this.outcome.contributeStateHash(hash, scope);
         recorder.endPart(hash, OUTCOME_HASH_PART, this.outcome);
+        this.events.contributeStateHash(hash, scope);
+        recorder.endPart(hash, EVENTS_HASH_PART, this.events);
 
         if (gameTerrain != null) {
             gameTerrain.contributeStateHash(hash, scope);
@@ -1249,11 +1283,11 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Computes the shared state hash with the hash of each of its parts, in the order of the shared state hash: {@code clock}, {@code random},
-     * {@code content}, {@code relations}, {@code outcome} and {@code terrain} (for a game with terrain), then {@code pool <kind name>} for each
-     * {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. After {@code content} come its tables and their
-     * shared columns, each hashed alone as the shared state hash holds it: {@code content <kind name>} for the type table of each content kind,
-     * then {@code content player <kind name>} for each player table, each table followed by {@code <table name> <property name>} for each of its
-     * {@link StateScope#SHARED} columns. The parts a system names of its own hash are left out
+     * {@code content}, {@code relations}, {@code outcome}, {@code events} and {@code terrain} (for a game with terrain), then
+     * {@code pool <kind name>} for each {@link StateScope#SHARED} pool and {@code system <key name>} for each shared system. After {@code content}
+     * come its tables and their shared columns, each hashed alone as the shared state hash holds it: {@code content <kind name>} for the type table
+     * of each content kind, then {@code content player <kind name>} for each player table, each table followed by
+     * {@code <table name> <property name>} for each of its {@link StateScope#SHARED} columns. The parts a system names of its own hash are left out
      * ({@link #computeDetailedSharedStateHashBreakdown()}). Changes no state.
      *
      * @return the created breakdown of the current state
@@ -1314,6 +1348,7 @@ public final class Game implements SnapshotSubject {
 
         parts.add(RELATIONS_HASH_PART, this.relations);
         parts.add(OUTCOME_HASH_PART, this.outcome);
+        parts.add(EVENTS_HASH_PART, this.events);
 
         GameTerrain gameTerrain = this.terrain;
 
@@ -1434,6 +1469,7 @@ public final class Game implements SnapshotSubject {
         writer.writePart(this.content);
         writer.writePart(this.relations);
         writer.writePart(this.outcome);
+        writer.writePart(this.events);
 
         GameTerrain gameTerrain = this.terrain;
 
@@ -1473,6 +1509,7 @@ public final class Game implements SnapshotSubject {
         reader.readPart(this.content);
         reader.readPart(this.relations);
         reader.readPart(this.outcome);
+        reader.readPart(this.events);
 
         GameTerrain gameTerrain = this.terrain;
 

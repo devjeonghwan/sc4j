@@ -2092,6 +2092,68 @@ public abstract class org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolic
   public void initialize(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.event.EventBus implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  public <E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> org.fogofwarlabs.sc4j.engine.event.EventChannel<E> getChannel(org.fogofwarlabs.sc4j.engine.event.EventType<E>);
+  public <E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> org.fogofwarlabs.sc4j.engine.event.Subscription addListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.GameEventListener<? super E>);
+  public <E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> org.fogofwarlabs.sc4j.engine.event.Subscription addListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.GameEventListener<? super E>, boolean);
+  public <E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> void removeListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.GameEventListener<? super E>);
+  public boolean canCaptureConcurrently();
+  public boolean isRegistering();
+  public org.fogofwarlabs.sc4j.engine.event.EventBus();
+  public org.fogofwarlabs.sc4j.engine.event.Subscription addListener(java.util.List<org.fogofwarlabs.sc4j.engine.event.EventType<? extends org.fogofwarlabs.sc4j.engine.event.PostEvent>>, org.fogofwarlabs.sc4j.engine.event.GameEventListener<? super org.fogofwarlabs.sc4j.engine.event.PostEvent>);
+  public void closeRegistration();
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
+  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.event.EventChannel<E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> {
+  public E prepare();
+  public boolean isListened();
+  public org.fogofwarlabs.sc4j.engine.event.EventType<E> getType();
+  public static final int MAXIMUM_DEPTH = 32;
+  public void publish(E);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.event.EventListenerFactory {
+  public abstract void addListeners(org.fogofwarlabs.sc4j.engine.game.system.SystemContext, org.fogofwarlabs.sc4j.engine.event.EventBus);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.event.EventType<E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> {
+  public boolean isPre();
+  public java.lang.Class<E> getEventClass();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static <E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> org.fogofwarlabs.sc4j.engine.event.EventType<E> post(java.lang.String, java.lang.Class<E>, java.util.function.Supplier<? extends E>);
+  public static <E extends org.fogofwarlabs.sc4j.engine.event.PreEvent> org.fogofwarlabs.sc4j.engine.event.EventType<E> pre(java.lang.String, java.lang.Class<E>, java.util.function.Supplier<? extends E>);
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.event.GameEvent {
+  protected final void checkDispatching();
+  protected final void checkFilling();
+  protected org.fogofwarlabs.sc4j.engine.event.GameEvent();
+  public final boolean isDispatching();
+  public final boolean isFilling();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.event.GameEventListener<E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> {
+  public abstract void onEvent(E);
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.event.PostEvent extends org.fogofwarlabs.sc4j.engine.event.GameEvent {
+  protected org.fogofwarlabs.sc4j.engine.event.PostEvent();
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.event.PreEvent extends org.fogofwarlabs.sc4j.engine.event.GameEvent {
+  protected org.fogofwarlabs.sc4j.engine.event.PreEvent();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.event.Subscription extends java.lang.AutoCloseable {
+  public abstract boolean isEnabled();
+  public abstract void close();
+  public abstract void setEnabled(boolean);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.file.GameFileContext {
   public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.file.GameFileContext(org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider);
@@ -2225,6 +2287,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition getContentDefinition();
   public org.fogofwarlabs.sc4j.engine.content.table.GameContent getContent();
   public org.fogofwarlabs.sc4j.engine.content.type.TypeResolver getTypes();
+  public org.fogofwarlabs.sc4j.engine.event.EventBus getEvents();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition getDefinition();
   public org.fogofwarlabs.sc4j.engine.game.GameOutcome getOutcome();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
@@ -2269,6 +2332,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition {
   public int getTickPhaseCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>> getColumns(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>> getEntityKinds();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.event.EventListenerFactory> getEventListenerFactories();
   public java.util.List<org.fogofwarlabs.sc4j.engine.game.GameInitializer> getInitializers();
   public java.util.List<org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey> getPoolCapacityKeys();
   public java.util.List<org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey> getTerrainLayers();
@@ -2302,6 +2366,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition build();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addColumn(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>, org.fogofwarlabs.sc4j.engine.column.ColumnKey<?>);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addEntityKind(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addEventListeners(org.fogofwarlabs.sc4j.engine.event.EventListenerFactory);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addInitializer(org.fogofwarlabs.sc4j.engine.game.GameInitializer);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTerrainLayer(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);

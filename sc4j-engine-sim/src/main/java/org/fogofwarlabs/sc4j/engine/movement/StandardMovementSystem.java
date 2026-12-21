@@ -56,7 +56,7 @@ import org.jetbrains.annotations.Nullable;
  * allocates nothing. The operations change only the given unit and its path and allocate nothing. The motion state and the followed units are
  * columns of the unit pool, part of its hash and snapshot.
  */
-public final class StandardMovementSystem implements MovementSystem, UnitLifecycleListener, TickPhase {
+public class StandardMovementSystem implements MovementSystem, UnitLifecycleListener, TickPhase {
     /**
      * The unit column of the unit each unit follows, none for a unit that does not follow.
      */

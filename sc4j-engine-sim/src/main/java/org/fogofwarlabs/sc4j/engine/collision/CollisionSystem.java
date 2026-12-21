@@ -19,6 +19,8 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * An implementation that resolves overlaps is also a {@link TickPhase} listed by the system's key. A game without collision system gets
  * {@link NoCollision}.
+ * <p>
+ * Notifications: an implementation that lets units block each other asks the {@link #BLOCKING} hooks whether a colliding unit blocks.
  */
 public interface CollisionSystem extends GameSystem, UnitPlacement {
     /**

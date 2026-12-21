@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  * <p>
  * The picker reads the event's position, so it takes the coordinates of the events the issuer receives ({@link InputEvent#createAt}).
  */
-public final class StandardCommandIssuer implements CommandIssuer {
+public class StandardCommandIssuer implements CommandIssuer {
     /**
      * The modifiers the key bindings of an issuer compare: Control, Alt and Super, not Shift.
      */

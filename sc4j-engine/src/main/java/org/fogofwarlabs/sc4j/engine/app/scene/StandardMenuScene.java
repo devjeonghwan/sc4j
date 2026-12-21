@@ -20,7 +20,7 @@ import java.util.List;
  * of the lists play the look's button sounds ({@link StandardClient#bindSounds}), and it plays the menu music each time it shows. The client keeps it
  * open while the other scenes show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
  */
-public final class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
+public class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
     /**
      * The id of the start button.
      */
@@ -97,6 +97,8 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      *
      * @param standard the shared services, closed with the scene
      */
+    // The scene binds its load and replay buttons to its own list scenes before a subclass constructs.
+    @SuppressWarnings("this-escape")
     public StandardMenuScene(@NotNull StandardClient standard) {
         AppTexts texts = standard.getTexts();
         SceneClient client = standard.getClient();

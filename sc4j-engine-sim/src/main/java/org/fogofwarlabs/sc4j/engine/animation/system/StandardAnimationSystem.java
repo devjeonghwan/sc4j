@@ -50,7 +50,7 @@ import java.util.List;
  * The programs run on the {@link AnimationRunner} unless the builder sets another interpreter ({@link Builder#setInterpreter}). The visual
  * state is pool columns, hashed and snapshotted with them.
  */
-public final class StandardAnimationSystem implements AnimationSystem, TickPhase {
+public class StandardAnimationSystem implements AnimationSystem, TickPhase {
     /**
      * The number of return positions each call stack holds unless the builder sets another capacity.
      */
@@ -182,7 +182,12 @@ public final class StandardAnimationSystem implements AnimationSystem, TickPhase
     private @Nullable TypeTable<VisualType> visualTypes;
     private @Nullable AnimationInterpreter interpreter;
 
-    private StandardAnimationSystem(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardAnimationSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardAnimationSystem(@NotNull Builder builder) {
         VisualColumns resetColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.ON_ALLOCATE);
         VisualColumns keptColumns = new VisualColumns(builder.callStackCapacity, ColumnReset.KEEP);
 

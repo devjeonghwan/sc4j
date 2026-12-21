@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * ({@link WeaponFire#fireWeapon(Unit, int, Unit)}), the engine default {@link WeaponEffects}. Fires nothing for an entity that is no unit, a
  * unit that is not in the game or has no target unit, or a game without combat system.
  */
-public final class StandardWeaponEffects implements WeaponEffects {
+public class StandardWeaponEffects implements WeaponEffects {
     private @Nullable CombatSystem combat;
     private @Nullable OrderSystem orders;
 

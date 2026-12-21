@@ -20,7 +20,7 @@ import java.net.InetSocketAddress;
  * {@link LanScene} when it is left, or the {@link LinkScene} of a launch that joins a Beacon.Link room, which joins the room once a search
  * finds it.
  */
-public final class StandardClientFactory implements ClientFactory {
+public class StandardClientFactory implements ClientFactory {
     /**
      * Creates the look of the default scenes on a client.
      */

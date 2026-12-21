@@ -266,13 +266,13 @@ public interface org.fogofwarlabs.sc4j.engine.animation.effect.SoundValueTaker {
   public static final org.fogofwarlabs.sc4j.engine.animation.effect.SoundValueTaker NONE;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects {
+public class org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.MovementEffects {
   public org.fogofwarlabs.sc4j.engine.animation.effect.StandardMovementEffects(org.fogofwarlabs.sc4j.engine.movement.MotionModel);
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
   public void move(org.fogofwarlabs.sc4j.engine.animation.Animated, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects {
+public class org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects {
   public int getCount();
   public int getTick();
   public int getX(int);
@@ -287,7 +287,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.effect.StandardSoundEf
   public void playSound(org.fogofwarlabs.sc4j.engine.animation.Animated, org.fogofwarlabs.sc4j.engine.content.type.SoundType);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.animation.effect.StandardWeaponEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.WeaponEffects {
+public class org.fogofwarlabs.sc4j.engine.animation.effect.StandardWeaponEffects implements org.fogofwarlabs.sc4j.engine.animation.effect.WeaponEffects {
   public org.fogofwarlabs.sc4j.engine.animation.effect.StandardWeaponEffects();
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
   public void fireWeapon(org.fogofwarlabs.sc4j.engine.animation.Animated, int);
@@ -421,7 +421,8 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.ProjectileVisua
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem implements org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem implements org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem(org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem$Builder);
   public <S extends org.fogofwarlabs.sc4j.engine.animation.AnimationService> S findService(java.lang.Class<S>);
   public boolean isPlaying(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public boolean play(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
@@ -541,7 +542,7 @@ public final class org.fogofwarlabs.sc4j.engine.collision.NoCollision implements
   public void run(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem implements org.fogofwarlabs.sc4j.engine.collision.CollisionSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem implements org.fogofwarlabs.sc4j.engine.collision.CollisionSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean findFreePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public boolean isBlocking(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isPushable(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -680,12 +681,12 @@ public final class org.fogofwarlabs.sc4j.engine.column.ValueColumn<V> extends or
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.combat.AttackBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.combat.AttackBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.combat.AttackBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem, int);
   public org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem, int, org.fogofwarlabs.sc4j.engine.order.GroupArrival);
   public void start(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -708,12 +709,12 @@ public interface org.fogofwarlabs.sc4j.engine.combat.DamageScaleHook {
   public abstract int scaleDamage(org.fogofwarlabs.sc4j.engine.content.type.DamageKind, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.combat.GuardBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.combat.GuardBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.combat.GuardBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.combat.HoldPositionBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.combat.HoldPositionBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.combat.HoldPositionBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem);
   public void start(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -731,7 +732,7 @@ public interface org.fogofwarlabs.sc4j.engine.combat.MissHook {
   public abstract org.fogofwarlabs.sc4j.engine.combat.MissAnswer answerMiss(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.combat.CombatSystem, int);
   public static final org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.IntColumn> PATROL_ORIGIN_X;
   public static final org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.IntColumn> PATROL_ORIGIN_Y;
@@ -746,7 +747,8 @@ public final class org.fogofwarlabs.sc4j.engine.combat.SplashTargets extends jav
   public static org.fogofwarlabs.sc4j.engine.combat.SplashTargets[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem implements org.fogofwarlabs.sc4j.engine.combat.CombatSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener {
+public class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem implements org.fogofwarlabs.sc4j.engine.combat.CombatSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener {
+  protected org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem(org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder);
   public boolean canAttack(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -969,7 +971,7 @@ public interface org.fogofwarlabs.sc4j.engine.computer.EconomyStrategy extends o
 public interface org.fogofwarlabs.sc4j.engine.computer.ResearchStrategy extends org.fogofwarlabs.sc4j.engine.computer.ComputerStrategy {
 }
 
-public final class org.fogofwarlabs.sc4j.engine.computer.StandardArmyStrategy implements org.fogofwarlabs.sc4j.engine.computer.ArmyStrategy,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public class org.fogofwarlabs.sc4j.engine.computer.StandardArmyStrategy implements org.fogofwarlabs.sc4j.engine.computer.ArmyStrategy,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public int getWaveSize();
   public org.fogofwarlabs.sc4j.engine.computer.StandardArmyStrategy(org.fogofwarlabs.sc4j.engine.computer.ComputerSettings);
@@ -979,13 +981,13 @@ public final class org.fogofwarlabs.sc4j.engine.computer.StandardArmyStrategy im
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.computer.StandardBuildStrategy implements org.fogofwarlabs.sc4j.engine.computer.BuildStrategy {
+public class org.fogofwarlabs.sc4j.engine.computer.StandardBuildStrategy implements org.fogofwarlabs.sc4j.engine.computer.BuildStrategy {
   public boolean findBuildSite(org.fogofwarlabs.sc4j.engine.computer.ComputerContext, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public org.fogofwarlabs.sc4j.engine.computer.StandardBuildStrategy();
   public void decide(org.fogofwarlabs.sc4j.engine.computer.ComputerContext);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerController implements org.fogofwarlabs.sc4j.engine.computer.ComputerController,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public class org.fogofwarlabs.sc4j.engine.computer.StandardComputerController implements org.fogofwarlabs.sc4j.engine.computer.ComputerController,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public boolean canSnapshot();
   public boolean hasMachineState();
@@ -1004,7 +1006,7 @@ public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerControl
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem implements org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem implements org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean canCaptureConcurrently();
   public boolean canSnapshot();
   public boolean hasMachineState();
@@ -1020,12 +1022,12 @@ public final class org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerS
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.computer.StandardEconomyStrategy implements org.fogofwarlabs.sc4j.engine.computer.EconomyStrategy {
+public class org.fogofwarlabs.sc4j.engine.computer.StandardEconomyStrategy implements org.fogofwarlabs.sc4j.engine.computer.EconomyStrategy {
   public org.fogofwarlabs.sc4j.engine.computer.StandardEconomyStrategy();
   public void decide(org.fogofwarlabs.sc4j.engine.computer.ComputerContext);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.computer.StandardResearchStrategy implements org.fogofwarlabs.sc4j.engine.computer.ResearchStrategy {
+public class org.fogofwarlabs.sc4j.engine.computer.StandardResearchStrategy implements org.fogofwarlabs.sc4j.engine.computer.ResearchStrategy {
   public org.fogofwarlabs.sc4j.engine.computer.StandardResearchStrategy(org.fogofwarlabs.sc4j.engine.computer.ComputerContext);
   public void decide(org.fogofwarlabs.sc4j.engine.computer.ComputerContext);
 }
@@ -1758,7 +1760,7 @@ public interface org.fogofwarlabs.sc4j.engine.economy.EconomySystem extends org.
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.economy.EconomySystem> KEY;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.economy.GatherBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.economy.GatherBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.economy.GatherBehavior(org.fogofwarlabs.sc4j.engine.economy.HarvestSystem, org.fogofwarlabs.sc4j.engine.content.type.OrderType, int);
   public void start(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -1785,13 +1787,13 @@ public interface org.fogofwarlabs.sc4j.engine.economy.HarvestTrips {
   public abstract void setGatherTarget(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.economy.ReturnResourcesBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.economy.ReturnResourcesBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.economy.ReturnResourcesBehavior(org.fogofwarlabs.sc4j.engine.economy.HarvestSystem, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
   public void start(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem implements org.fogofwarlabs.sc4j.engine.economy.EconomySystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public class org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem implements org.fogofwarlabs.sc4j.engine.economy.EconomySystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canAfford(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost);
   public boolean canCaptureConcurrently();
   public boolean hasCapacityFor(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
@@ -1818,7 +1820,7 @@ public final class org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem im
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem implements org.fogofwarlabs.sc4j.engine.economy.HarvestSystem,org.fogofwarlabs.sc4j.engine.economy.HarvestTrips,org.fogofwarlabs.sc4j.engine.collision.BlockingHook {
+public class org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem implements org.fogofwarlabs.sc4j.engine.economy.HarvestSystem,org.fogofwarlabs.sc4j.engine.economy.HarvestTrips,org.fogofwarlabs.sc4j.engine.collision.BlockingHook {
   public boolean gather(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isInReach(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int deliver(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -2046,6 +2048,7 @@ public interface org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener {
 
 public interface org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth {
   public abstract int getGrownCapacity(int);
+  public default boolean acceptsRequests();
   public static final org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth FIXED;
   public static final org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth ON_REQUEST;
   public static org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth ofStep(int, int);
@@ -2290,6 +2293,10 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public <H> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addHook(org.fogofwarlabs.sc4j.engine.hook.HookPoint<H>, org.fogofwarlabs.sc4j.engine.hook.HookFactory<? extends H>);
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhaseAfter(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhaseAfter(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhaseBefore(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhaseBefore(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder useSystem(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.system.SystemFactory<? extends S>);
   public org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition build();
@@ -2298,6 +2305,8 @@ public final class org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder {
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addInitializer(org.fogofwarlabs.sc4j.engine.game.GameInitializer);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTerrainLayer(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhase(org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhaseAfter(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
+  public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder addTickPhaseBefore(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setCountingUnits(boolean);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setMapPopulator(org.fogofwarlabs.sc4j.engine.map.MapPopulator);
   public org.fogofwarlabs.sc4j.engine.game.GameDefinition$Builder setMaps(org.fogofwarlabs.sc4j.engine.map.MapSource);
@@ -2585,9 +2594,15 @@ public final class org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList {
 public final class org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder {
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
   public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder addAfter(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder addAfter(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder addBefore(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>);
+  public <S extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem> org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder addBefore(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.system.SystemKey<S>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<? super S>);
   public int getCount();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList build(org.fogofwarlabs.sc4j.engine.game.system.SystemSet);
   public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder add(org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder addAfter(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder addBefore(org.fogofwarlabs.sc4j.engine.game.system.SystemKey<?>, org.fogofwarlabs.sc4j.engine.game.tick.TickPhase);
   public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder clear();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder(org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList$Builder);
@@ -3078,7 +3093,7 @@ public final class org.fogofwarlabs.sc4j.engine.map.RectangleRegion implements o
   public org.fogofwarlabs.sc4j.engine.map.RectangleRegion(java.lang.String, int, int, int, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.map.StandardMapPopulator implements org.fogofwarlabs.sc4j.engine.map.MapPopulator {
+public class org.fogofwarlabs.sc4j.engine.map.StandardMapPopulator implements org.fogofwarlabs.sc4j.engine.map.MapPopulator {
   public org.fogofwarlabs.sc4j.engine.map.StandardMapPopulator();
   public void populate(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.map.MapModel);
 }
@@ -3247,6 +3262,7 @@ public interface org.fogofwarlabs.sc4j.engine.map.grid.GridTopology {
   public abstract int getRowCount();
   public abstract int getWorldHeight();
   public abstract int getWorldWidth();
+  public abstract org.fogofwarlabs.sc4j.engine.map.grid.GridTopology subdivide(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology implements org.fogofwarlabs.sc4j.engine.map.grid.GridTopology {
@@ -3272,6 +3288,7 @@ public final class org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology i
   public int getRowCount();
   public int getWorldHeight();
   public int getWorldWidth();
+  public org.fogofwarlabs.sc4j.engine.map.grid.GridTopology subdivide(int);
   public org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology subdivide(int);
   public org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology(int, int, int, int);
 }
@@ -3300,6 +3317,7 @@ public final class org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology impl
   public int getRowCount();
   public int getWorldHeight();
   public int getWorldWidth();
+  public org.fogofwarlabs.sc4j.engine.map.grid.GridTopology subdivide(int);
   public org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology subdivide(int);
   public org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology(int, int, int);
 }
@@ -3491,7 +3509,7 @@ public interface org.fogofwarlabs.sc4j.engine.movement.MovementSystem extends or
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.movement.MovementSystem> KEY;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep implements org.fogofwarlabs.sc4j.engine.movement.MotionStep {
+public class org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep implements org.fogofwarlabs.sc4j.engine.movement.MotionStep {
   public int getFixedPositionX();
   public int getFixedPositionY();
   public int getPositionX();
@@ -3509,7 +3527,7 @@ public final class org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep impl
   public void setStoppingMovement(boolean);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem implements org.fogofwarlabs.sc4j.engine.movement.MovementSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem implements org.fogofwarlabs.sc4j.engine.movement.MovementSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean isAtDestination(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.movement.MotionState getMotionState();
   public org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem(org.fogofwarlabs.sc4j.engine.movement.MotionModel);
@@ -3547,7 +3565,7 @@ public final class org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules {
   public org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules(org.fogofwarlabs.sc4j.engine.content.table.GameContent);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.order.FollowBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.order.FollowBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.order.FollowBehavior(org.fogofwarlabs.sc4j.engine.hook.HookList<org.fogofwarlabs.sc4j.engine.order.FollowTargetHook>, int);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
@@ -3592,7 +3610,7 @@ public final class org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType impl
   public void write(org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.order.MoveBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.order.MoveBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.order.MoveBehavior(int);
   public org.fogofwarlabs.sc4j.engine.order.MoveBehavior(int, org.fogofwarlabs.sc4j.engine.order.GroupArrival);
   public void start(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -3701,7 +3719,7 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderValidator {
   public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implements org.fogofwarlabs.sc4j.engine.order.OrderSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implements org.fogofwarlabs.sc4j.engine.order.OrderSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean canCaptureConcurrently();
   public boolean hasMachineState();
   public int getFreeOrderCount();
@@ -3736,12 +3754,12 @@ public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderSystem implem
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.order.StandardOrderValidator implements org.fogofwarlabs.sc4j.engine.order.OrderValidator {
+public class org.fogofwarlabs.sc4j.engine.order.StandardOrderValidator implements org.fogofwarlabs.sc4j.engine.order.OrderValidator {
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
   public org.fogofwarlabs.sc4j.engine.order.StandardOrderValidator(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.order.StopBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.order.StopBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.order.StopBehavior();
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
@@ -3793,7 +3811,7 @@ public interface org.fogofwarlabs.sc4j.engine.path.PathfindingSystem extends org
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.path.PathfindingSystem> KEY;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem implements org.fogofwarlabs.sc4j.engine.path.PathfindingSystem,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener {
+public class org.fogofwarlabs.sc4j.engine.path.StandardPathfindingSystem implements org.fogofwarlabs.sc4j.engine.path.PathfindingSystem,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener {
   public boolean canCaptureConcurrently();
   public boolean getWaypoint(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public boolean isReachable(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
@@ -3859,7 +3877,7 @@ public final class org.fogofwarlabs.sc4j.engine.production.AttachedFootprint {
   public org.fogofwarlabs.sc4j.engine.production.AttachedFootprint(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.BuildBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+public class org.fogofwarlabs.sc4j.engine.production.BuildBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.production.BuildBehavior(org.fogofwarlabs.sc4j.engine.production.ConstructionSystem, int, boolean);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
@@ -4194,7 +4212,8 @@ public final class org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommandT
   public void write(org.fogofwarlabs.sc4j.engine.production.SetRallyPointCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem implements org.fogofwarlabs.sc4j.engine.production.ConstructionSystem,org.fogofwarlabs.sc4j.engine.production.ConstructionSteps,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem implements org.fogofwarlabs.sc4j.engine.production.ConstructionSystem,org.fogofwarlabs.sc4j.engine.production.ConstructionSteps,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem(org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem$Builder);
   public boolean cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isNearSite(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
   public boolean isSiteCheckedOnOrder();
@@ -4231,7 +4250,7 @@ public final class org.fogofwarlabs.sc4j.engine.production.StandardConstructionS
   public org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem$Builder();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.StandardPlacementRules implements org.fogofwarlabs.sc4j.engine.production.PlacementRules {
+public class org.fogofwarlabs.sc4j.engine.production.StandardPlacementRules implements org.fogofwarlabs.sc4j.engine.production.PlacementRules {
   public boolean isPlacementBlocker(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getFootprintHeight(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public int getFootprintWidth(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
@@ -4243,7 +4262,8 @@ public final class org.fogofwarlabs.sc4j.engine.production.StandardPlacementRule
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem implements org.fogofwarlabs.sc4j.engine.production.ProductionSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem implements org.fogofwarlabs.sc4j.engine.production.ProductionSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem(org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem$Builder);
   public boolean cancel(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
   public boolean isCapacityHeldWhenQueued();
   public boolean isQueueStarted(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -4279,7 +4299,7 @@ public final class org.fogofwarlabs.sc4j.engine.production.StandardProductionSys
   public org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem$Builder(int);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.StandardRallyPoints implements org.fogofwarlabs.sc4j.engine.production.RallyPoints {
+public class org.fogofwarlabs.sc4j.engine.production.StandardRallyPoints implements org.fogofwarlabs.sc4j.engine.production.RallyPoints {
   public boolean getRallyPoint(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict setRallyPoint(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
@@ -4297,7 +4317,7 @@ public final class org.fogofwarlabs.sc4j.engine.production.StandardRallyPoints i
   public void sendToRallyPoint(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem implements org.fogofwarlabs.sc4j.engine.production.ResearchSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem implements org.fogofwarlabs.sc4j.engine.production.ResearchSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean cancelResearch(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isResearching(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getResearchRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -4517,7 +4537,7 @@ public interface org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem extend
   public static final org.fogofwarlabs.sc4j.engine.hook.HookPoint<org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndHook> PROJECTILE_ENDED;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem implements org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem implements org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public boolean launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getActiveCount();
   public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.Projectile);
@@ -4825,7 +4845,7 @@ public final class org.fogofwarlabs.sc4j.engine.rules.StandardOrders {
   public void register(org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.rules.StandardRuleset {
+public class org.fogofwarlabs.sc4j.engine.rules.StandardRuleset {
   public org.fogofwarlabs.sc4j.engine.rules.StandardCommands getCommands();
   public org.fogofwarlabs.sc4j.engine.rules.StandardRuleset(org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings);
   public org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings getSettings();
@@ -5613,7 +5633,7 @@ public interface org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex extends org.f
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex> KEY;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex implements org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public class org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex implements org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex,org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public int getBucketSize();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findNearest(int, int, int, org.fogofwarlabs.sc4j.engine.spatial.UnitFilter);
@@ -6142,7 +6162,7 @@ public interface org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory {
   public abstract org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger create(org.fogofwarlabs.sc4j.engine.trigger.Trigger, int, org.fogofwarlabs.sc4j.engine.player.Player);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger implements org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public class org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger implements org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public boolean isDone();
   public boolean isRepeating();
@@ -6163,7 +6183,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger i
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerRegions implements org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerRegions implements org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public boolean isMovable(org.fogofwarlabs.sc4j.engine.map.WorldRegion);
   public int getCount();
@@ -6177,7 +6197,8 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerRegions i
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem implements org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+public class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem implements org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem(org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder);
   public boolean canCaptureConcurrently();
   public boolean canSnapshot();
   public boolean hasMachineState();
@@ -6208,7 +6229,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Bu
   public org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerSystem$Builder();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerTimers implements org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+public class org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerTimers implements org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public int get(int);
   public int getCount();
@@ -6454,7 +6475,7 @@ public final class org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility 
   public void updateSight(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem implements org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener {
+public class org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem implements org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener {
   public boolean canCaptureConcurrently();
   public boolean isDetected(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isExplored(org.fogofwarlabs.sc4j.engine.player.Player, int, int);

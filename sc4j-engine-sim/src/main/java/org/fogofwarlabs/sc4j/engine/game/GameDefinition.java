@@ -548,6 +548,114 @@ public final class GameDefinition {
         }
 
         /**
+         * Inserts a phase object directly before the first listed phase of a registered system.
+         *
+         * @param anchor the key of the system the phase runs before
+         * @param phase  the phase, shared by every game of the definition
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder addTickPhaseBefore(@NotNull SystemKey<?> anchor, @NotNull TickPhase phase) {
+            this.requireOpen();
+            this.phases.addBefore(anchor, phase);
+
+            return this;
+        }
+
+        /**
+         * Inserts a registered system that is also a {@link TickPhase} directly before the first listed phase of another registered system; the
+         * game checks the type when it is created.
+         *
+         * @param <S>    the system type
+         * @param anchor the key of the system the phase runs before
+         * @param key    the key of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseBefore(@NotNull SystemKey<?> anchor, @NotNull SystemKey<S> key) {
+            this.requireOpen();
+            this.phases.addBefore(anchor, key);
+
+            return this;
+        }
+
+        /**
+         * Inserts a phase of a registered system directly before the first listed phase of another registered system: the selector picks the
+         * phase of each game's instance of the system once, when the game is created.
+         *
+         * @param <S>      the system type
+         * @param anchor   the key of the system the phase runs before
+         * @param key      the key of the system
+         * @param selector selects the phase of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseBefore(@NotNull SystemKey<?> anchor,
+                                                                          @NotNull SystemKey<S> key, @NotNull TickPhaseSelector<? super S> selector) {
+            this.requireOpen();
+            this.phases.addBefore(anchor, key, selector);
+
+            return this;
+        }
+
+        /**
+         * Inserts a phase object after the last listed phase of a registered system and the phases inserted after that system before.
+         *
+         * @param anchor the key of the system the phase runs after
+         * @param phase  the phase, shared by every game of the definition
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public @NotNull Builder addTickPhaseAfter(@NotNull SystemKey<?> anchor, @NotNull TickPhase phase) {
+            this.requireOpen();
+            this.phases.addAfter(anchor, phase);
+
+            return this;
+        }
+
+        /**
+         * Inserts a registered system that is also a {@link TickPhase} after the last listed phase of another registered system and the phases
+         * inserted after that system before; the game checks the type when it is created.
+         *
+         * @param <S>    the system type
+         * @param anchor the key of the system the phase runs after
+         * @param key    the key of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseAfter(@NotNull SystemKey<?> anchor, @NotNull SystemKey<S> key) {
+            this.requireOpen();
+            this.phases.addAfter(anchor, key);
+
+            return this;
+        }
+
+        /**
+         * Inserts a phase of a registered system after the last listed phase of another registered system and the phases inserted after that
+         * system before: the selector picks the phase of each game's instance of the system once, when the game is created.
+         *
+         * @param <S>      the system type
+         * @param anchor   the key of the system the phase runs after
+         * @param key      the key of the system
+         * @param selector selects the phase of the system
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if no phase of the anchor system is listed
+         * @throws IllegalStateException    if the builder is closed
+         */
+        public <S extends GameSystem> @NotNull Builder addTickPhaseAfter(@NotNull SystemKey<?> anchor,
+                                                                         @NotNull SystemKey<S> key, @NotNull TickPhaseSelector<? super S> selector) {
+            this.requireOpen();
+            this.phases.addAfter(anchor, key, selector);
+
+            return this;
+        }
+
+        /**
          * Adds a terrain layer of the mod's own, such as a ground cover layer: every game with a map has the layer in its terrain
          * ({@link GameTerrain}), with the map's values if the map's terrain has the layer and {@code 0}
          * otherwise. Adding a layer again has no effect.

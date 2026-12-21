@@ -59,7 +59,7 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: the operations and the phase draw no random value and allocate nothing; candidates are visited in spatial index order,
  * pushed units in pool order. The remembered slides and previous positions are unit columns, part of the unit pool's hash and snapshot.
  */
-public final class StandardCollisionSystem implements CollisionSystem, TickPhase {
+public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     /**
      * The default distance in world units at which a free position is searched.
      */

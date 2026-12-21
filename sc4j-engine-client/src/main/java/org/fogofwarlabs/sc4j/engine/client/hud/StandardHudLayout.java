@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * command display gets no room while the HUD does not command. The message display covers the free part of the world, {@link #MESSAGE_MARGIN} in
  * from its edges. An empty role takes its room all the same.
  */
-public final class StandardHudLayout implements HudLayout {
+public class StandardHudLayout implements HudLayout {
     /**
      * The height of the resource bar in logical units.
      */

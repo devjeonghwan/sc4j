@@ -33,7 +33,7 @@ import java.util.*;
  * uses shows without hotkey; hotkeys are compared with the modifiers of {@link StandardCommandIssuer#COMPARED_MODIFIERS} and a character as its
  * {@link Hotkey#findDefaultKey}.
  */
-public final class StandardCommandCardSource implements CommandCardSource {
+public class StandardCommandCardSource implements CommandCardSource {
     /**
      * Builds {@link StandardCommandCardSource} instances.
      */
@@ -213,7 +213,12 @@ public final class StandardCommandCardSource implements CommandCardSource {
     private final @NotNull Map<@NotNull UnitType, @NotNull ConstructAction> constructActions;
     private final @NotNull Map<@NotNull TechType, @NotNull ResearchAction> techActions;
 
-    private StandardCommandCardSource(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardCommandCardSource} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardCommandCardSource(@NotNull Builder builder) {
         Game game = builder.game;
         SetRallyPointCommandType rallying = builder.rallying;
 

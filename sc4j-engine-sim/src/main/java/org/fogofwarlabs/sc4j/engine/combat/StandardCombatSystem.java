@@ -65,7 +65,7 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: the system draws no random value and allocates nothing after it is attached; the miss and damage scale hooks run in
  * registration order. Its state is in its unit columns, part of the unit pool's state hash.
  */
-public final class StandardCombatSystem implements CombatSystem, UnitLifecycleListener {
+public class StandardCombatSystem implements CombatSystem, UnitLifecycleListener {
     /**
      * The point that changes the damage of a weapon hit after armor by the weapon's damage kind ({@link HookComposition#CHAINED}). It runs only
      * for a weapon with a damage kind.
@@ -170,7 +170,12 @@ public final class StandardCombatSystem implements CombatSystem, UnitLifecycleLi
         this(new Builder());
     }
 
-    private StandardCombatSystem(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardCombatSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardCombatSystem(@NotNull Builder builder) {
         this.splashTargets = builder.splashTargets;
         this.minimumDamage = builder.minimumDamage;
 

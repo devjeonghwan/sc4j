@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns, which the
  * unit pool mixes into the state hash.
  */
-public final class StandardRallyPoints implements RallyPoints {
+public class StandardRallyPoints implements RallyPoints {
     /**
      * The unit column holding whether a producer has a rally point.
      */

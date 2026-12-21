@@ -48,7 +48,7 @@ import java.util.List;
  * snapshotted when they are a {@link SnapshotContributor}; otherwise the game's simulation state covers them. One that cannot snapshot or
  * that hashes state without a snapshot makes the system unable to snapshot.
  */
-public final class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
+public class StandardTriggerSystem implements TriggerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
      * The number of timers unless the builder sets another.
      */
@@ -360,7 +360,12 @@ public final class StandardTriggerSystem implements TriggerSystem, StateHashCont
     private @NotNull RunningTrigger @NotNull [] running;
     private @NotNull TriggerWait @NotNull [] waits;
 
-    private StandardTriggerSystem(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardTriggerSystem} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardTriggerSystem(@NotNull Builder builder) {
         TriggerTimers builderTimers = builder.timers;
         TriggerRegions builderRegions = builder.regions;
 

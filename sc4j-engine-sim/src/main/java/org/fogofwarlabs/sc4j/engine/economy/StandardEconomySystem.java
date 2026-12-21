@@ -40,7 +40,7 @@ import java.io.IOException;
  * Determinism contract: the system mixes the amounts, then the provided and the used capacities into the state hash, each in player order, then
  * capacity kind order, then faction order for a kind that counts per faction.
  */
-public final class StandardEconomySystem implements EconomySystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
+public class StandardEconomySystem implements EconomySystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
     /**
      * The capacity slot of a kind that counts per faction for a unit without faction.
      */

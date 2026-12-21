@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * no music. A {@link Builder} sets the mod's texts, the shown names of the content, the hotkeys of the command card and the team colours; each
  * one not set is none or the {@link ClientLook} default.
  */
-public final class StandardLook implements ClientLook {
+public class StandardLook implements ClientLook {
     /**
      * The JDK logical font the look rasterizes.
      */
@@ -309,7 +309,12 @@ public final class StandardLook implements ClientLook {
         this(new Builder(canvas, locale));
     }
 
-    private StandardLook(@NotNull Builder builder) {
+    /**
+     * Creates a {@link StandardLook} instance with the settings of a builder.
+     *
+     * @param builder the builder
+     */
+    protected StandardLook(@NotNull Builder builder) {
         this.font = new BitmapFont(builder.canvas, createFontFace(builder.locale, builder.texts), BitmapFont.NO_KERNING,
                                    TextStyle.builder().setPixelSnapped(true).build());
 

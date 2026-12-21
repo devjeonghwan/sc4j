@@ -22,7 +22,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Determinism contract: the behavior draws no random value and allocates nothing.
  */
-public final class AttackBehavior implements OrderBehavior<OrderContext> {
+public class AttackBehavior implements OrderBehavior<OrderContext> {
     private final @NotNull CombatSystem combat;
 
     /**

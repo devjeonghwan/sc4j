@@ -31,7 +31,7 @@ import java.util.List;
  * <p>
  * The system draws no random value itself and allocates nothing per tick.
  */
-public final class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor, TickPhase {
+public class StandardComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor, SnapshotContributor, TickPhase {
     private final @NotNull ComputerControllerFactory factory;
     private final @NotNull PhaseSchedule schedule;
 

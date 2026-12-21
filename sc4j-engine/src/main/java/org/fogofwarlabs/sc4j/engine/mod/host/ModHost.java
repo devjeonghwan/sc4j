@@ -286,7 +286,7 @@ public final class ModHost implements AutoCloseable {
      * @param manifest the manifest of the mod
      * @param file     the options file
      * @return the values of the options
-     * @throws ModException if an option has the key of a setting, or an option has no default
+     * @throws ModException if an option has the key of a setting, or the file's values and the defaults both fail the options' checks
      * @throws IOException  if the file cannot be read
      */
     private static @NotNull SettingValues readOptions(@NotNull SettingsSchema schema, @NotNull ModManifest manifest,

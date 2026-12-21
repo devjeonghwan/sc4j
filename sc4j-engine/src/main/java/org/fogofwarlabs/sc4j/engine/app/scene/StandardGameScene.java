@@ -21,7 +21,7 @@ import java.nio.file.Path;
  * first human slot. The HUD's queue region holds the engine {@link ProductionQueuePanel}, whose slots cancel their entries. When the game is
  * decided the scene ends and the {@link StandardOutcomeScene} shows the local player's outcome.
  */
-public final class StandardGameScene extends LocalGameScene {
+public class StandardGameScene extends LocalGameScene {
     private static @NotNull PlayerSlot findPersonSlot(@NotNull GameSetup setup) {
         for (PlayerSlot slot : setup.getPlayers()) {
             if (slot.getControllerKind() == ControllerKind.HUMAN) {

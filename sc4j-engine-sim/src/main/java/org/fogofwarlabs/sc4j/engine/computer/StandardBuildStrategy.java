@@ -29,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
  * A building is ordered from the player's first worker in pool order that is not building and may build it
  * ({@link PlayerActions#checkConstruction}), at the first free site around the base ({@link #findBuildSite}).
  */
-public final class StandardBuildStrategy implements BuildStrategy {
+public class StandardBuildStrategy implements BuildStrategy {
     /**
      * The distance in rings from the base at which the building search starts.
      */

@@ -76,7 +76,7 @@ import java.util.function.Function;
  * random value and allocate nothing. A freed queued order is reused first. The order columns are part of the unit pool's hash and snapshot; the
  * system hashes and snapshots its pool of queued orders.
  */
-public final class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor, TickPhase {
+public class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor, TickPhase {
     /**
      * The pool capacity of the queued orders of a game.
      */

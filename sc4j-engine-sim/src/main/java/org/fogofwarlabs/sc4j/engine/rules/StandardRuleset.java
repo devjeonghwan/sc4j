@@ -77,7 +77,7 @@ import java.util.function.BiConsumer;
  * <p>
  * The commands are the settings' {@link StandardCommands} ({@link #getCommands()}).
  */
-public final class StandardRuleset {
+public class StandardRuleset {
     /**
      * The keys of the tick phases in their canonical order.
      */

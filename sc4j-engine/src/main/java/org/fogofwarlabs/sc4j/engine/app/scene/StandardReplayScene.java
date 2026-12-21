@@ -40,7 +40,7 @@ import java.util.List;
  * ({@link StandardClient#getPlayerName}), and the camera starts on its first resource depot. Slash commands: the session commands and
  * {@code /seek} (a game time).
  */
-public final class StandardReplayScene extends SessionScene implements ReplayPanel.Viewer, ReplayPlayer.Listener {
+public class StandardReplayScene extends SessionScene implements ReplayPanel.Viewer, ReplayPlayer.Listener {
     /**
      * The ticks between two state snapshots of the playback.
      */

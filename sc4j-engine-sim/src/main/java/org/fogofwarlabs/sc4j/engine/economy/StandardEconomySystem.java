@@ -102,6 +102,8 @@ public class StandardEconomySystem implements EconomySystem, UnitLifecycleListen
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -143,6 +145,8 @@ public class StandardEconomySystem implements EconomySystem, UnitLifecycleListen
         this.amounts  = new int[this.playerCount * this.resourceKindCount];
         this.provided = new int[this.playerCount * slotCount];
         this.used     = new int[this.playerCount * slotCount];
+
+        game.addStateContributor(EconomySystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

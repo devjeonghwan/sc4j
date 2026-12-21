@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.movement.UnitLayerRules;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -243,6 +244,8 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Computes the clearance of the terrain for every movement layer with pathing and creates its search.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no map
@@ -295,6 +298,8 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
         this.waypointY       = pool.getColumn(WAYPOINTS_Y);
 
         pool.addCapacityListener(this::resizeStructures);
+
+        game.addStateContributor(PathfindingSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

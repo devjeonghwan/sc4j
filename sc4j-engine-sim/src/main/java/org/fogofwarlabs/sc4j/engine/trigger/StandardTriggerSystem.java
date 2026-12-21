@@ -417,6 +417,8 @@ public class StandardTriggerSystem implements TriggerSystem, StateHashContributo
      * <p>
      * Creates the context and the running triggers in run order, and collects each distinct wait once, in the order of its first running
      * trigger.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      */
@@ -458,6 +460,8 @@ public class StandardTriggerSystem implements TriggerSystem, StateHashContributo
 
         this.running = created.toArray(new RunningTrigger[0]);
         this.waits   = createdWaits.toArray(new TriggerWait[0]);
+
+        game.addStateContributor(TriggerSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

@@ -1247,7 +1247,8 @@ Budgets:
 #### 2.7.4 Script state
 
 - The same calls give the same results, memory and fuel on every machine with the same settings, on every platform.
-- A script machine is a `SnapshotContributor` and `StateHashContributor`: a game adds it to its state, and a saved game, a replay seek or a rollback restores it with the game.
+- A script machine is a `SnapshotContributor` and `StateHashContributor`: the system that holds it registers it with the game in `attach` with the scope of the machine (`Game.addStateContributor(name, machine, scope)`), and a saved game, a replay seek or a rollback restores it with the game.
+  - A `StateScope.SHARED` machine is in both state hashes, a `StateScope.MACHINE` one, such as a machine that runs for the local player only, in the full state hash only, and a `StateScope.LOCAL` one in neither hash nor the snapshot.
 - Give it the game's random generator (`setRandom(random)`): each `Math.random()` takes two draws from it, and a draw that the generator refuses, such as one outside a tick, traps the call.
 - Without one the machine draws from its own engine `PcgRandom`, seeded from the settings' seed and kept in the machine's own state.
 - A script machine kept outside a game captures and restores its state in memory with a `ScriptSnapshot` (`capture(machine)`, `restore(machine)`).
@@ -1364,12 +1365,20 @@ Seeks over several updates:
 
 - A saved game, a replay seek and a timeline restore read a game back from a state snapshot (`StateSnapshot`).
 - Every part of a mod's game with state between ticks implements `SnapshotContributor` beside `StateHashContributor`.
-  - It writes its values in a fixed order through `StateSnapshotWriter` (`writeInt`, `writeLong`, `writeBoolean`, the arrays `writeInts`, `writeLongs`, `writeShorts`, `writeBooleans`, `writeBytes`, the references `writeType`, `writePlayer`).
+  - It writes its values in a fixed order through `StateSnapshotWriter` (`writeInt`, `writeLong`, `writeFloat`, `writeBoolean`, the arrays `writeInts`, `writeLongs`, `writeFloats`, `writeShorts`, `writeBooleans`, `writeBytes`, the references `writeType`, `writePlayer`).
   - It reads them back in the same order through `StateSnapshotReader`.
+  - A `float` is written, read and hashed as its raw bits (`writeFloat`, `readFloat`, `StateHash.mixFloat`), so every NaN payload and both zeros come back as they were.
+- Per-entity state lives in the columns a system declares (`declareColumns`) or a mod adds (`GameDefinition.Builder.addColumn`); the pools hash and snapshot them.
+- A system registers its other state in `attach` with `Game.addStateContributor(name, part, scope)`, and the game hashes, writes and reads the registered parts in registration order.
+  - The game puts the part where its contracts say: the state hashes for a `StateHashContributor`, the snapshot for a `SnapshotContributor`, the local section for a `LocalSnapshotContributor`, the rebuild after a restore for a `LocalStateRebuilder` ([section 3.1.2](#312-state-scopes)).
+  - The scope says which hashes hold it; a `StateScope.LOCAL` part is in neither hash nor the shared part of the snapshot.
+  - The name is the one the state hash breakdowns show; it is unique in the game and is none of the game's own part names (`clock`, `random`, `content`, `relations`, `outcome`, `terrain`) and does not start with `content ` or `pool `.
+  - A part is registered once, and only while the systems and hooks attach; the state hashes are computed only after that.
+  - A system that replaces another under the same key attaches at its place, so its parts keep that place.
 - A part that keeps state without a snapshot form in some games answers `false` from `canSnapshot()` there.
-  - `Game.canSnapshot()` asks every system, and a composite asks its parts through `SnapshotContributor.isSnapshotReady(part)` (a part that hashes its state without being a `SnapshotContributor` cannot either).
+  - `Game.canSnapshot()` asks every registered snapshot part, and a composite asks its parts through `SnapshotContributor.isSnapshotReady(part)`; a registered part of the state hash that is no `SnapshotContributor` cannot snapshot either.
   - A game that cannot snapshot runs forward only, as every capture and restore refuses it.
-- An array is read into the part's own array of the same length (`readInts`, `readLongs`, `readShorts`, `readBooleans`, `readBytes`) or into a new one whose length the snapshot decides (`readIntArray`, `readByteArray`).
+- An array is read into the part's own array of the same length (`readInts`, `readLongs`, `readFloats`, `readShorts`, `readBooleans`, `readBytes`) or into a new one whose length the snapshot decides (`readIntArray`, `readByteArray`).
   - The reader checks that length against the bytes not read yet, so a broken length fails with an `IOException` before any array is created.
 - A list or array of another type whose size the snapshot decides reads its size with `readCount(minimumItemSize)`, the fewest bytes one item takes, before it creates anything of that size (the engine value codecs `SplashProfile.CODEC`, `LevelCost.CODEC`, `WeaponMount.LIST_CODEC` and `TargetFilter.CODEC` do).
 - A part that a game may lack (one that depends on the map or the setup) writes whether it exists in front of its values, `if (writer.writePresence(part)) { part.writeSnapshot(writer); }`, and reads it with `if (reader.readPresence(part, "part name")) { part.readSnapshot(reader); }`.
@@ -1967,7 +1976,7 @@ For tick code that reads or writes per-machine state, such as what this machine 
 | Shared pool, column or system | the default (`StateScope.SHARED`) | in | in | shared part |
 | Machine pool | `setPoolScope(kind, StateScope.MACHINE)` | out | in | shared part |
 | Machine column | `ColumnKey.withScope(StateScope.MACHINE)` | out | in | shared part |
-| Machine system | `setSystemScope(key, StateScope.MACHINE)` on a `StateHashContributor` | out | in | shared part |
+| Machine part of a system | `Game.addStateContributor(name, part, StateScope.MACHINE)` | out | in | shared part |
 | Local pool | `setPoolScope(kind, StateScope.LOCAL)` | out | out | out, rebuilt after a restore (`LocalStateRebuilder`) |
 | Local column | `ColumnKey.withScope(StateScope.LOCAL)` | out | out | out, rebuilt after a restore (`LocalStateRebuilder`) |
 | Local values of a system | `LocalSnapshotContributor` | out | out | local section |
@@ -1995,7 +2004,7 @@ Column scopes:
 
 Local values of systems:
 
-- A system keeps local values of its own in the local section by implementing `LocalSnapshotContributor` (`writeLocalSnapshot`, `readLocalSnapshot`), in registration order.
+- A system keeps local values of its own in the local section by implementing `LocalSnapshotContributor` (`writeLocalSnapshot`, `readLocalSnapshot`) and registering it (`Game.addStateContributor`); the parts are written in registration order.
 - `LocalStateRebuilder` then rebuilds only the local state outside the local section.
 
 #### 3.1.3 Per-machine state under rollback
@@ -2003,13 +2012,13 @@ Local values of systems:
 Rebuilding local state:
 
 - A local entity may refer to a shared one, but a restore brings the shared pools back with their generations, so once the ticks run again such a reference may name another entity that the new run put in the same slot.
-- The system that owns the local state implements `LocalStateRebuilder` and clears or rebuilds its local entities and local columns in `rebuildLocalState()`.
+- The system that owns the local state implements `LocalStateRebuilder`, registers it (`Game.addStateContributor`) and clears or rebuilds its local entities and local columns in `rebuildLocalState()`.
 - The game calls it after every restore of a snapshot (a timeline restore, a saved game, a replay start), once the values are read and before the tick listeners hear `TickListener.onRestore`.
 - The rebuild writes only local state: a restore that checks the state hash (a saved game, a replay start, a seek back of a `ReplayPlayer`, a timeline that checks its restores) fails with an `IllegalStateException` when the state hash is no longer the captured one.
 
 The local section of a snapshot:
 
-- After the shared values a snapshot holds the local section: the systems that are `LocalSnapshotContributor`s and the position of the local action journal (`Game.writeLocalSnapshot`); no state hash covers it.
+- After the shared values a snapshot holds the local section: the registered `LocalSnapshotContributor`s and the position of the local action journal (`Game.writeLocalSnapshot`); no state hash covers it.
 - `StateSnapshotBuffer.capture(game, hashed)` captures both parts and `restore(game, checked)` reads both.
 - `restoreShared(game, checked)` reads only the shared part, keeps this machine's local state and rebuilds the rest (`LocalStateRebuilder`).
 - A snapshot that goes to another machine leaves the local section out (`StateSnapshot.withoutLocalSection()`) and is restored with `StateSnapshot.restoreShared(game)`.
@@ -2039,8 +2048,8 @@ Drivers and effects:
 - State that the tick code writes by the machine it runs on, such as what a machine shows for its own player, lives in a part of the machine scope:
   - `GameDefinition.Builder.setPoolScope(kind, StateScope.MACHINE)` for a pool;
   - `ColumnKey.withScope(StateScope.MACHINE)` for a column;
-  - `setSystemScope(systemKey, StateScope.MACHINE)` for a registered system that is a `StateHashContributor`;
-  - `GameDefinition.getPoolScope`, `getSystemScope` and `Game.hasMachineState()` tell them ([section 3.1.2](#312-state-scopes) lists every kind).
+  - `Game.addStateContributor(name, part, StateScope.MACHINE)` for a part a system registers;
+  - `GameDefinition.getPoolScope` and `Game.hasMachineState()` tell them ([section 3.1.2](#312-state-scopes) lists every kind).
 - `Game.computeSharedStateHash()` and `Simulation.computeSharedTickHash()` leave the machine parts out.
 - The network sessions exchange that hash and the replays record and check it, so machines whose machine parts differ stay in sync.
 - `Game.computeStateHash()`, the periodic hashes (`Simulation.setHashListener`), the snapshots and their checks keep the full hash.

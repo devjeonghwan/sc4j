@@ -95,6 +95,8 @@ public class StandardComputerPlayerSystem implements ComputerPlayerSystem, State
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Creates the controller of every computer player slot of the game setup, in ascending slot index order.
+     * <p>
+     * Registers this system as a part of the game's state under the name of its key.
      *
      * @param game the game
      * @throws IllegalStateException if the factory returns a controller of another player
@@ -123,6 +125,8 @@ public class StandardComputerPlayerSystem implements ComputerPlayerSystem, State
 
         this.controllers         = created.toArray(new ComputerController[0]);
         this.controllersByPlayer = byPlayer;
+
+        game.addStateContributor(ComputerPlayerSystem.KEY.getName(), this, StateScope.SHARED);
     }
 
     /**

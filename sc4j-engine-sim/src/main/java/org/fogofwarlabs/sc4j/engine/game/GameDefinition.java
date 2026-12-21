@@ -42,7 +42,6 @@ import org.fogofwarlabs.sc4j.engine.spatial.ScanningSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.TableUnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBoundsFactory;
-import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
@@ -99,7 +98,6 @@ public final class GameDefinition {
         private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
         private final @NotNull SystemRegistry systems;
-        private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
         private final @NotNull HookRegistry hooks;
         private final TickPhaseList.@NotNull Builder phases;
         private final @NotNull List<@NotNull EventListenerFactory> eventListeners;
@@ -135,7 +133,6 @@ public final class GameDefinition {
             this.terrainStorages = new LinkedHashMap<>();
 
             this.systems        = new SystemRegistry();
-            this.machineSystems = new ArrayList<>();
             this.hooks          = new HookRegistry();
             this.phases         = new TickPhaseList.Builder();
             this.eventListeners = new ArrayList<>();
@@ -367,41 +364,6 @@ public final class GameDefinition {
         public @NotNull Builder setPoolScope(@NotNull EntityKind<?> kind, @NotNull StateScope scope) {
             this.requireOpen();
             this.poolScopes.set(this.requireKindIndex(kind), scope);
-
-            return this;
-        }
-
-        /**
-         * Sets the scope of the state hash part of a registered system ({@link StateScope},
-         * {@link StateHashContributor}). A {@link StateScope#MACHINE} part is left out of the shared state
-         * hash ({@link Game#computeSharedStateHash()}): the game asks the system for the full pass only. It is kept in the full state hash
-         * ({@link Game#computeStateHash()}) and the state snapshot. A shared system that holds part of its state as machine state keeps the
-         * shared scope and leaves that part out of its shared pass
-         * ({@link StateHashContributor#hasMachineState()}). The scope stays when the system's factory is
-         * replaced. {@link Game#create} rejects a machine scope of a system that contributes no state hash part.
-         *
-         * @param key   the key of the registered system
-         * @param scope the scope of the system's state hash part, {@link StateScope#SHARED} or {@link StateScope#MACHINE}
-         * @return this instance for chaining
-         * @throws IllegalArgumentException if the system is not registered or the scope is {@link StateScope#LOCAL}
-         * @throws IllegalStateException    if the builder is closed
-         */
-        public @NotNull Builder setSystemScope(@NotNull SystemKey<?> key, @NotNull StateScope scope) {
-            this.requireOpen();
-
-            if (!this.systems.contains(key)) {
-                throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
-            }
-
-            if (scope == StateScope.LOCAL) {
-                throw Exceptions.newIllegalArgumentException("The state hash part of the system {0} cannot be local.", key);
-            }
-
-            this.machineSystems.remove(key);
-
-            if (scope == StateScope.MACHINE) {
-                this.machineSystems.add(key);
-            }
 
             return this;
         }
@@ -767,7 +729,7 @@ public final class GameDefinition {
                                        this.maps, this.mapPopulator, this.unitBounds, this.countingUnits,
                                        List.copyOf(this.terrainLayers),
                                        Map.copyOf(this.terrainStorages),
-                                       new SystemRegistry(this.systems), List.copyOf(this.machineSystems), new HookRegistry(this.hooks),
+                                       new SystemRegistry(this.systems), new HookRegistry(this.hooks),
                                        new TickPhaseList.Builder(this.phases),
                                        List.copyOf(this.eventListeners), List.copyOf(this.initializers), this.content.build());
 
@@ -833,7 +795,6 @@ public final class GameDefinition {
     private final @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages;
 
     private final @NotNull SystemRegistry systems;
-    private final @NotNull List<@NotNull SystemKey<?>> machineSystems;
     private final @NotNull HookRegistry hooks;
     private final TickPhaseList.@NotNull Builder phases;
     private final @NotNull List<@NotNull EventListenerFactory> eventListeners;
@@ -849,7 +810,7 @@ public final class GameDefinition {
                            @Nullable MapSource maps, @NotNull MapPopulator mapPopulator, @NotNull UnitBoundsFactory unitBounds, boolean countingUnits,
                            @NotNull List<@NotNull TerrainLayerKey> terrainLayers,
                            @NotNull Map<@NotNull TerrainLayerKey, TerrainStorage.@NotNull Factory> terrainStorages,
-                           @NotNull SystemRegistry systems, @NotNull List<@NotNull SystemKey<?>> machineSystems, @NotNull HookRegistry hooks,
+                           @NotNull SystemRegistry systems, @NotNull HookRegistry hooks,
                            TickPhaseList.@NotNull Builder phases, @NotNull List<@NotNull EventListenerFactory> eventListeners,
                            @NotNull List<@NotNull GameInitializer> initializers, @NotNull ContentDefinition content) {
         this.tickRate       = tickRate;
@@ -874,7 +835,6 @@ public final class GameDefinition {
         this.terrainStorages = terrainStorages;
 
         this.systems        = systems;
-        this.machineSystems = machineSystems;
         this.hooks          = hooks;
         this.phases         = phases;
         this.eventListeners = eventListeners;
@@ -991,21 +951,6 @@ public final class GameDefinition {
      */
     public @NotNull StateScope getPoolScope(@NotNull EntityKind<?> kind) {
         return this.poolScopes.get(this.requireKindIndex(kind));
-    }
-
-    /**
-     * Returns the scope of the state hash part of a registered system ({@link Builder#setSystemScope}).
-     *
-     * @param key the key of the registered system
-     * @return the scope of the system's state hash part, {@link StateScope#SHARED} unless another is set
-     * @throws IllegalArgumentException if the system is not registered
-     */
-    public @NotNull StateScope getSystemScope(@NotNull SystemKey<?> key) {
-        if (!this.systems.contains(key)) {
-            throw Exceptions.newIllegalArgumentException("The system {0} is not registered.", key);
-        }
-
-        return this.machineSystems.contains(key) ? StateScope.MACHINE : StateScope.SHARED;
     }
 
     /**

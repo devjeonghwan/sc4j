@@ -1210,7 +1210,7 @@ Calls:
 - `evaluate(fileName, source)` runs global code and returns its completion value; `run(fileName, source)` runs it and drops the value (a script file that ends with a function); `call(name, arguments...)` runs a global function.
 - `defineFunction(name, argumentCount, call -> ...)` gives scripts a host function, which reads its arguments from the `ScriptCall` (`getInt`, `getDouble`, `getBoolean`, `getString`, `getPlainValue`, `getObject`).
 - Every call runs on the machine's own thread and the caller waits; a host function may call the machine again, and nothing else calls it while a call runs.
-- An error of a script is a `ScriptException` with its error name and script stack.
+- An error of a script is a `ScriptException` with its error name, error message and script stack.
 - `checkSyntax(fileName, source)` compiles code without running it and returns its `ScriptSyntaxProblem` (file name, error name, message, line, column), `null` if it compiles.
 
 Values follow one rule in both directions, also inside arrays and objects:

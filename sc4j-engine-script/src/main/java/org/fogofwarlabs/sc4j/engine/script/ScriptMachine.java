@@ -1721,12 +1721,14 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         }
 
         String errorName = this.readStringProperty(exception, NAME_PROPERTY);
+        String errorMessage = this.readStringProperty(exception, MESSAGE_PROPERTY);
         String stack = ScriptValueUtils.getTag(exception) == ScriptValueUtils.TAG_OBJECT ? this.readStringProperty(exception, STACK_PROPERTY)
                                                                                          : this.findThrownStack(exception);
 
         this.releaseException(exception, kept);
 
-        return uncatchable ? new ScriptMemoryException(errorName, message, stack) : new ScriptException(errorName, message, stack, null);
+        return uncatchable ? new ScriptMemoryException(errorName, errorMessage, message, stack)
+                           : new ScriptException(errorName, errorMessage, message, stack, null);
     }
 
     /**
@@ -1814,13 +1816,15 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Throws the error of a host function's exception in the running script, of the type of its error name ({@code Error} for none) with its
-     * message, and returns the exception value for the host function to return.
+     * Throws the error of a host function's exception in the running script, of the type of its error name with its error message, or an
+     * {@code Error} with its message for any other name or none, and returns the exception value for the host function to return.
      */
     private long throwScriptError(@NotNull ScriptException exception) {
         MachineInstance target = this.current;
         ScriptErrorType type = ScriptErrorType.findType(exception.getErrorName());
-        byte[] bytes = String.valueOf(exception.getMessage()).getBytes(StandardCharsets.UTF_8);
+        String errorMessage = exception.getErrorMessage();
+        String message = type != null && errorMessage != null ? errorMessage : String.valueOf(exception.getMessage());
+        byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
         long address = this.writeText(bytes);
         long error = target.throwError.call((type != null ? type : ScriptErrorType.ERROR).getCode(), address, bytes.length);
 

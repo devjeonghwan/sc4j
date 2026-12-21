@@ -606,7 +606,7 @@ Records and running triggers:
 - The wait of a running trigger is a `TriggerWait` (`getWait()`): its own in `StandardRunningTrigger`, or, in the game's own running triggers, one that an owner wider than the trigger shares, such as all triggers of a player.
   - `canStartWait()` tells whether a wait action can start a wait now, so the owner's wait blocks the wait actions of its other triggers.
   - The system counts a shared wait down once (it takes each wait once at attach, by identity).
-- A game's own condition or action is a class implementing the interface; its map format builds it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)))`, `new JsonMapLoader(schema, types)`.
+- A game's own condition or action is a class implementing the interface; its map format reads and writes it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)), writer)`, where the writer writes the fields of a `SwitchCondition` and declines other conditions, then `new JsonMapLoader(schema, types, sections)`.
 
 Regions:
 
@@ -771,6 +771,11 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
   - A `create-units` action names its `unitType` and `location`.
   - A `move-location` action names its `destination` and the unit filter of the unit it centers on.
   - A `set-relation` action names its `otherPlayer` and `relation` (`ally`, `neutral`, `enemy`).
+- A mod adds its own top-level fields as sections: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`, passed to `JsonMapLoader` and `JsonMapWriter`.
+  - The reader runs after the engine fields, before the map is built: it stores its data with `MapModel.Builder.set(MapDataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
+  - The writer returns the section's JSON value from the map, or `null` to leave it out.
+- Write maps with `new JsonMapWriter(types, sections).write(map, file)`; `JsonMapLoader` reads the file back into an equal map. Victory rules are written as triggers; content settings are not written.
+  - The written legend is the legend the map was read with (`StandardMapData.getLegend()`); the sections change the terrain again when the file is read.
 
 #### 2.4.4 Projection
 

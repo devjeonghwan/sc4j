@@ -48,6 +48,20 @@ public final class PlayerSelector {
     }
 
     /**
+     * Returns the player slot the selector names.
+     *
+     * @return the player slot index, at least {@code 0}
+     * @throws IllegalStateException if the selector names the player whose triggers run
+     */
+    public int getSlotIndex() {
+        if (this.isCurrent()) {
+            throw Exceptions.newIllegalStateException("The selector names the player whose triggers run, not a slot.");
+        }
+
+        return this.slotIndex;
+    }
+
+    /**
      * Returns the player the selector names in a running trigger.
      *
      * @param context the context of the evaluation

@@ -3050,6 +3050,10 @@ public interface org.fogofwarlabs.sc4j.engine.map.MapSource {
   public abstract org.fogofwarlabs.sc4j.engine.map.MapModel require(org.fogofwarlabs.sc4j.engine.game.GameSetup);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.map.MapWriter {
+  public abstract void write(org.fogofwarlabs.sc4j.engine.map.MapModel, java.nio.file.Path) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.map.PreplacedUnit {
   public int getOwnerSlotIndex();
   public int getResourceAmount();
@@ -3096,8 +3100,16 @@ public interface org.fogofwarlabs.sc4j.engine.map.format.json.JsonActionReader {
   public abstract org.fogofwarlabs.sc4j.engine.trigger.TriggerAction read(org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerFields) throws java.io.IOException;
 }
 
+public interface org.fogofwarlabs.sc4j.engine.map.format.json.JsonActionWriter {
+  public abstract boolean write(org.fogofwarlabs.sc4j.engine.trigger.TriggerAction, org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerFieldWriter) throws java.io.IOException;
+}
+
 public interface org.fogofwarlabs.sc4j.engine.map.format.json.JsonConditionReader {
   public abstract org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition read(org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerFields) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.map.format.json.JsonConditionWriter {
+  public abstract boolean write(org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition, org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerFieldWriter) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader implements org.fogofwarlabs.sc4j.engine.map.MapLoader {
@@ -3105,8 +3117,49 @@ public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader im
   public org.fogofwarlabs.sc4j.engine.map.MapModel read(byte[], java.lang.String) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema);
   public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema, org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema, org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes, org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections);
   public static final int VERSION = 1;
   public static final java.lang.String FORMAT = "sc4j-map";
+}
+
+public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections {
+  public java.util.Set<java.lang.String> getNames();
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonSectionReader findReader(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonSectionWriter findWriter(java.lang.String);
+  public static final org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections STANDARD;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections$Builder {
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections build();
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections$Builder addSection(java.lang.String, org.fogofwarlabs.sc4j.engine.map.format.json.JsonSectionReader, org.fogofwarlabs.sc4j.engine.map.format.json.JsonSectionWriter);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapWriter implements org.fogofwarlabs.sc4j.engine.map.MapWriter {
+  public byte[] write(org.fogofwarlabs.sc4j.engine.map.MapModel) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapWriter();
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapWriter(org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes, org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections);
+  public void write(org.fogofwarlabs.sc4j.engine.map.MapModel, java.nio.file.Path) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.map.format.json.JsonSectionReader {
+  public abstract void read(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid, org.fogofwarlabs.sc4j.engine.map.MapModel$Builder, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.map.format.json.JsonSectionWriter {
+  public abstract java.lang.Object write(org.fogofwarlabs.sc4j.engine.map.MapModel) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerFieldWriter {
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerFieldWriter(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.map.RectangleRegion>);
+  public void set(java.lang.String, java.lang.Object);
+  public void setComparison(java.lang.String, org.fogofwarlabs.sc4j.engine.trigger.Comparison);
+  public void setInt(java.lang.String, int);
+  public void setPlayer(java.lang.String, org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector);
+  public void setRegion(java.lang.String, org.fogofwarlabs.sc4j.engine.map.WorldRegion) throws java.io.IOException;
+  public void setText(java.lang.String, java.lang.String);
+  public void setType(java.lang.String, org.fogofwarlabs.sc4j.engine.content.type.ContentType);
+  public void setUnitFilter(org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerFields {
@@ -3124,16 +3177,20 @@ public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerField
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes {
+  public java.util.Set<java.lang.String> getActionNames();
+  public java.util.Set<java.lang.String> getConditionNames();
   public org.fogofwarlabs.sc4j.engine.map.format.json.JsonActionReader findAction(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonActionWriter findActionWriter(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.map.format.json.JsonConditionReader findCondition(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonConditionWriter findConditionWriter(java.lang.String);
   public static final org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes STANDARD;
   public static org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes$Builder createStandardBuilder();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes$Builder {
   public org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes build();
-  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes$Builder addAction(java.lang.String, org.fogofwarlabs.sc4j.engine.map.format.json.JsonActionReader);
-  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes$Builder addCondition(java.lang.String, org.fogofwarlabs.sc4j.engine.map.format.json.JsonConditionReader);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes$Builder addAction(java.lang.String, org.fogofwarlabs.sc4j.engine.map.format.json.JsonActionReader, org.fogofwarlabs.sc4j.engine.map.format.json.JsonActionWriter);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes$Builder addCondition(java.lang.String, org.fogofwarlabs.sc4j.engine.map.format.json.JsonConditionReader, org.fogofwarlabs.sc4j.engine.map.format.json.JsonConditionWriter);
   public org.fogofwarlabs.sc4j.engine.map.format.json.JsonTriggerTypes$Builder();
 }
 
@@ -3141,9 +3198,20 @@ public final class org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData 
   public java.lang.String getTilesetName();
   public java.util.List<org.fogofwarlabs.sc4j.engine.map.RectangleRegion> getLocations();
   public java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger> getTriggers();
+  public java.util.Map<java.lang.Character, org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapTile> getLegend();
   public org.fogofwarlabs.sc4j.engine.map.RectangleRegion findLocation(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData(java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.map.RectangleRegion>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger>);
+  public org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData(java.lang.String, java.util.Map<java.lang.Character, org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapTile>, java.util.List<org.fogofwarlabs.sc4j.engine.map.RectangleRegion>, java.util.List<org.fogofwarlabs.sc4j.engine.trigger.Trigger>);
   public static final org.fogofwarlabs.sc4j.engine.map.MapDataKey<org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapData> KEY;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapTile {
+  public boolean equals(java.lang.Object);
+  public boolean isBuildable();
+  public int getElevation();
+  public int hashCode();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.MovementLayer> getPassableLayers();
+  public org.fogofwarlabs.sc4j.engine.map.format.json.StandardMapTile(java.util.List<org.fogofwarlabs.sc4j.engine.content.type.MovementLayer>, boolean, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.map.grid.CellRange {
@@ -5828,6 +5896,11 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWrit
   public void writeType(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.terrain.BoundaryTileSelector {
+  public abstract int selectTile(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer, int, int);
+  public default void selectTiles(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer, org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.terrain.GameTerrain implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public boolean isBuildable(int, int);
@@ -5863,6 +5936,14 @@ public final class org.fogofwarlabs.sc4j.engine.terrain.GameTerrain implements o
   public void setElevation(int, int, int);
   public void setPassable(org.fogofwarlabs.sc4j.engine.content.type.MovementLayer, int, int, boolean);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+}
+
+public class org.fogofwarlabs.sc4j.engine.terrain.StandardBoundaryTileSelector implements org.fogofwarlabs.sc4j.engine.terrain.BoundaryTileSelector {
+  protected int findCornerGround(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer, int, int, int);
+  protected int findGround(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer, int, int);
+  public int selectTile(org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer, int, int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend getLegend();
+  public org.fogofwarlabs.sc4j.engine.terrain.StandardBoundaryTileSelector(org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener {
@@ -6030,6 +6111,7 @@ public final class org.fogofwarlabs.sc4j.engine.trigger.Comparison extends java.
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector {
   public boolean isCurrent();
+  public int getSlotIndex();
   public org.fogofwarlabs.sc4j.engine.player.Player resolve(org.fogofwarlabs.sc4j.engine.trigger.TriggerContext);
   public static final org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector CURRENT;
   public static org.fogofwarlabs.sc4j.engine.trigger.PlayerSelector ofSlot(int);

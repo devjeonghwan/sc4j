@@ -606,7 +606,7 @@ registration.getGameDefinition()
 - 실행 중인 트리거의 대기는 `TriggerWait`입니다(`getWait()`): `StandardRunningTrigger`에서는 자기 것이고, 게임 자신의 실행 중인 트리거에서는 한 플레이어의 모든 트리거처럼 트리거보다 넓은 소유자가 함께 쓰는 것일 수 있습니다.
   - `canStartWait()`은 대기 행동이 지금 대기를 시작할 수 있는지 알려 주므로, 소유자의 대기는 다른 트리거의 대기 행동을 막습니다.
   - 시스템은 함께 쓰는 대기를 한 번만 줄입니다(`attach`에서 각 대기를 동일성으로 한 번 받음).
-- 게임 자신의 조건이나 행동은 인터페이스를 구현한 클래스이며, 맵 형식이 이름으로 만듭니다: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)))`, `new JsonMapLoader(schema, types)`.
+- 게임 자신의 조건이나 행동은 인터페이스를 구현한 클래스이며, 맵 형식이 이름으로 읽고 씁니다: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)), writer)`에서 writer는 `SwitchCondition`의 필드를 쓰고 다른 조건은 거절합니다. 그다음 `new JsonMapLoader(schema, types, sections)`입니다.
 
 영역:
 
@@ -771,6 +771,11 @@ sink.submit(player, train, train.create(game, building, type));
   - `create-units` 행동은 `unitType`과 `location`을 정합니다.
   - `move-location` 행동은 `destination`과 중심을 둘 유닛의 유닛 필터를 정합니다.
   - `set-relation` 행동은 `otherPlayer`와 `relation`(`ally`, `neutral`, `enemy`)을 정합니다.
+- 모드는 자기 최상위 필드를 절로 더합니다: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`를 `JsonMapLoader`와 `JsonMapWriter`에 넘깁니다.
+  - reader는 엔진 필드 뒤, 맵을 만들기 전에 돕니다: 데이터를 `MapModel.Builder.set(MapDataKey, value)`로 두고 지형을 바꿀 수 있습니다(장식 아래 통행 `TerrainGrid.setPassable`, `setBuildable`).
+  - writer는 맵에서 절의 JSON 값을 돌려주고, 뺄 때는 `null`입니다.
+- 맵은 `new JsonMapWriter(types, sections).write(map, file)`로 씁니다. `JsonMapLoader`가 같은 맵으로 다시 읽습니다. 승리 규칙은 트리거로 쓰고 콘텐츠 설정은 쓰지 않습니다.
+  - 쓰는 범례는 맵을 읽은 범례입니다(`StandardMapData.getLegend()`). 절은 파일을 읽을 때 지형을 다시 바꿉니다.
 
 #### 2.4.4 투영
 

@@ -27,7 +27,8 @@ import java.util.List;
 
 /**
  * Tests the unit separation of the {@link StandardCollisionSystem}: stacked idle units spread and settle, a moving unit pushes an idle unit
- * aside, a unit slides along a building, and the listeners of {@link UnitBlockingEvent} decide which units block.
+ * aside, a unit slides along a building, an immovable unit stays, the listeners of {@link UnitBlockingEvent} decide which units block, and the
+ * listeners of {@link UnitPushingEvent} decide which units a push moves.
  */
 final class StandardCollisionSystemTest {
     private static final int UNIT_LIMIT = 8;
@@ -206,6 +207,52 @@ final class StandardCollisionSystemTest {
         Assertions.assertTrue(collision.isBlocking(mover, building));
         Assertions.assertFalse(collision.isBlocking(mover, mover));
         Assertions.assertEquals(List.of("first 2 true", "second 2 false", "first 3 true", "second 3 false"), answers);
+    }
+
+    @Test
+    void push_listeners_hear_the_rule_answer_and_keep_a_pair_overlapping() {
+        List<PushKind> answers = new ArrayList<>();
+        Game game = this.createGame((context, events) -> events.addListener(UnitPushingEvent.TYPE, event -> {
+            answers.add(event.getPush());
+            event.setPush(PushKind.NONE);
+        }));
+        Unit first = this.createUnit(game, this.soldier, 100, 100);
+        Unit second = this.createUnit(game, this.soldier, 100, 100);
+
+        this.runTicks(game, STILL_TICKS);
+
+        Assertions.assertEquals(PushKind.BOTH, answers.getFirst(), "two idle units share the push");
+        Assertions.assertEquals(100, first.getPositionX());
+        Assertions.assertEquals(100, second.getPositionX());
+        Assertions.assertEquals(100, first.getPositionY());
+        Assertions.assertEquals(100, second.getPositionY());
+    }
+
+    @Test
+    void a_push_answered_for_one_unit_moves_only_that_unit() {
+        Game game = this.createGame((context, events) -> events.addListener(UnitPushingEvent.TYPE, event -> event.setPush(PushKind.UNIT)));
+        Unit first = this.createUnit(game, this.soldier, 100, 100);
+        Unit second = this.createUnit(game, this.soldier, 100, 100);
+
+        this.runTicks(game, FRAME_LIMIT);
+
+        Assertions.assertEquals(100, second.getPositionX());
+        Assertions.assertEquals(100, second.getPositionY());
+        Assertions.assertFalse(this.overlapsBeyondTolerance(game.getUnitBounds(), first, second));
+    }
+
+    @Test
+    void an_immovable_unit_is_not_pushed() {
+        Game game = this.createGame();
+        Unit first = this.createUnit(game, this.soldier, 100, 100);
+        Unit second = this.createUnit(game, this.soldier, 100, 100);
+
+        game.getSystem(MovementSystem.KEY).setImmovable(first, true);
+        this.runTicks(game, FRAME_LIMIT);
+
+        Assertions.assertEquals(100, first.getPositionX());
+        Assertions.assertEquals(100, first.getPositionY());
+        Assertions.assertFalse(this.overlapsBeyondTolerance(game.getUnitBounds(), first, second));
     }
 
     @Test

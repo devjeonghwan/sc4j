@@ -53,8 +53,10 @@ import org.jetbrains.annotations.Nullable;
  * ({@link Unit#isInWorld()}), can move, is not immovable, has collision and is no structure ({@link UnitLayerRules}). For every pushable unit in pool
  * order, the blocking units that overlap it (at most {@value #MAXIMUM_CONTACTS}) are pushed apart along the axis of the smaller overlap by at most
  * the push distance; idle pairs within {@value #IDLE_OVERLAP_TOLERANCE} world units stay, an idle unit gives way to a moving one, and a moving unit
- * that runs head-on into an obstacle steers around it. A push never carries a unit farther than its top speed from its position at the previous phase
- * end, onto a walk cell its layer does not pass, or into a unit that cannot be pushed; a unit on such a cell first moves to the nearest passable one.
+ * that runs head-on into an obstacle steers around it. Each overlapping pair asks the listeners of {@link UnitPushingEvent} which units the push
+ * moves; without an answer these rules decide, and a pair a listener answers {@link PushKind#NONE} is neither pushed nor steered. A push never
+ * carries a unit farther than its top speed from its position at the previous phase end, onto a walk cell its layer does not pass, or into a unit
+ * that cannot be pushed; a unit on such a cell first moves to the nearest passable one.
  * Positions change through {@link MovementSystem#place}; a pushed idle unit stops ({@link MovementSystem#stop}).
  * <p>
  * Determinism contract: the operations and the phase draw no random value and allocate nothing; candidates are visited in spatial index order,
@@ -158,6 +160,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     private @Nullable TerrainLayer @NotNull [] passabilities;
 
     private @Nullable EventChannel<UnitBlockingEvent> blocking;
+    private @Nullable EventChannel<UnitPushingEvent> pushing;
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable MovementSystem movement;
     private @Nullable EntityPool<Unit> units;
@@ -211,6 +214,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
         this.passabilities = new TerrainLayer[0];
 
         this.blocking     = null;
+        this.pushing      = null;
         this.spatialIndex = null;
         this.movement     = null;
         this.units        = null;
@@ -244,8 +248,9 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit bounds, the map's topology, the terrain and the passability of every movement layer, the channel of
-     * {@link UnitBlockingEvent}, the spatial index, the movement system, the unit pool with its columns, and the unit type table.
+     * Binds the unit bounds, the map's topology, the terrain and the passability of every movement layer, the channels of
+     * {@link UnitBlockingEvent} and {@link UnitPushingEvent}, the spatial index, the movement system, the unit pool with its columns, and the unit
+     * type table.
      *
      * @param game the game
      */
@@ -267,6 +272,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
         }
 
         this.blocking     = game.getEvents().getChannel(UnitBlockingEvent.TYPE);
+        this.pushing      = game.getEvents().getChannel(UnitPushingEvent.TYPE);
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.movement     = game.getSystem(MovementSystem.KEY);
         this.units        = game.getPool(Unit.KIND);
@@ -380,25 +386,6 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     }
 
     /**
-     * Makes a unit immovable for other units: pushing does not move it until it moves again by itself.
-     * <p>
-     * Sets the unit's next speed to {@code 0}, stops it, sets its destination to its position and marks it immovable
-     * ({@link MotionState#isImmovable}).
-     *
-     * @param unit the unit
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public void makeImmovable(@NotNull Unit unit) {
-        MovementSystem attachedMovement = requireAttached(this.movement);
-
-        this.getMotion().setNextSpeed(unit, 0);
-        attachedMovement.stop(unit);
-        attachedMovement.setDestination(unit, unit.getPositionX(), unit.getPositionY());
-        this.getMotion().setImmovable(unit, true);
-    }
-
-    /**
      * Runs this phase of the current tick.
      * <p>
      * Sets the kept position of a unit farther from it than its top speed allows to the unit's current position. Then pushes overlapping units
@@ -464,7 +451,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
      * the one behind gives way, and otherwise each takes half, the lower slot the larger half. A pair of pushable units is resolved once, from
      * its lower slot. The push goes away from the other unit's position; for equal positions the lower slot goes towards the lower coordinate.
      * A moving unit that runs head-on into an obstacle steers around it ({@link #slideAround}); two moving units that meet each go to their
-     * right-hand side.
+     * right-hand side. Each pair asks which units the push moves ({@link #pushApart}); a pair pushed by no unit is not steered either.
      */
     private void separate(@NotNull SpatialIndex index, @NotNull Unit unit) {
         UnitList found = this.contacts;
@@ -509,12 +496,12 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
             boolean unitIdle = this.isIdle(unit);
 
             if (!otherPushable) {
-                this.push(unit, horizontal, sign * push, other);
+                if (this.pushApart(unit, other, false, horizontal, sign, push, PushKind.UNIT)) {
+                    int slide = unitIdle ? NO_SLIDE : this.slideAround(unit, other, horizontal, previousSlide);
 
-                int slide = unitIdle ? NO_SLIDE : this.slideAround(unit, other, horizontal, previousSlide);
-
-                if (slide != NO_SLIDE) {
-                    requireAttached(this.slides).set(slot, slide);
+                    if (slide != NO_SLIDE) {
+                        requireAttached(this.slides).set(slot, slide);
+                    }
                 }
 
                 continue;
@@ -523,36 +510,67 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
             boolean otherIdle = this.isIdle(other);
 
             if (unitIdle && otherIdle && (horizontal ? overlapX : overlapY) <= IDLE_OVERLAP_TOLERANCE) {
+                this.pushApart(unit, other, true, horizontal, sign, push, PushKind.NONE);
+
                 continue;
             }
 
             if (unitIdle && !otherIdle) {
-                this.push(unit, horizontal, sign * push, other);
-                this.slideAround(other, unit, horizontal, NO_SLIDE);
+                if (this.pushApart(unit, other, true, horizontal, sign, push, PushKind.UNIT)) {
+                    this.slideAround(other, unit, horizontal, NO_SLIDE);
+                }
             } else if (otherIdle && !unitIdle) {
-                this.push(other, horizontal, -sign * push, unit);
+                if (this.pushApart(unit, other, true, horizontal, sign, push, PushKind.OTHER_UNIT)) {
+                    int slide = this.slideAround(unit, other, horizontal, previousSlide);
 
-                int slide = this.slideAround(unit, other, horizontal, previousSlide);
-
-                if (slide != NO_SLIDE) {
-                    requireAttached(this.slides).set(slot, slide);
+                    if (slide != NO_SLIDE) {
+                        requireAttached(this.slides).set(slot, slide);
+                    }
                 }
             } else if (!unitIdle && this.isFollowing(unit, other)) {
-                this.push(unit, horizontal, sign * push, other);
+                this.pushApart(unit, other, true, horizontal, sign, push, PushKind.UNIT);
             } else if (!unitIdle && this.isFollowing(other, unit)) {
-                this.push(other, horizontal, -sign * push, unit);
-            } else {
+                this.pushApart(unit, other, true, horizontal, sign, push, PushKind.OTHER_UNIT);
+            } else if (this.pushApart(unit, other, true, horizontal, sign, push, PushKind.BOTH) && !unitIdle) {
+                this.passRight(unit, other, horizontal);
+                this.passRight(other, unit, horizontal);
+            }
+        }
+    }
+
+    /**
+     * Asks the listeners of {@link UnitPushingEvent} which of two overlapping units the push moves, then pushes them apart along the push axis:
+     * the unit by the push in the direction of the sign, the other unit the other way, or with {@link PushKind#BOTH} the other unit the smaller
+     * half and the unit the rest. A unit that cannot be pushed is not moved.
+     *
+     * @return {@code true} if the answer pushes a unit, {@code false} for {@link PushKind#NONE}
+     */
+    private boolean pushApart(@NotNull Unit unit, @NotNull Unit other, boolean otherPushable, boolean horizontal, int sign, int push,
+                              @NotNull PushKind rule) {
+        PushKind kind = UnitPushingEvent.askListeners(requireAttached(this.pushing), unit, other, rule);
+
+        switch (kind) {
+            case UNIT -> this.push(unit, horizontal, sign * push, other);
+            case OTHER_UNIT -> {
+                if (otherPushable) {
+                    this.push(other, horizontal, -sign * push, unit);
+                }
+            }
+            case BOTH -> {
                 int otherShare = push / PUSH_SHARE_DIVISOR;
 
                 this.push(unit, horizontal, sign * (push - otherShare), other);
-                this.push(other, horizontal, -sign * otherShare, unit);
 
-                if (!unitIdle) {
-                    this.passRight(unit, other, horizontal);
-                    this.passRight(other, unit, horizontal);
+                if (otherPushable) {
+                    this.push(other, horizontal, -sign * otherShare, unit);
                 }
             }
+            case NONE -> {
+                return false;
+            }
         }
+
+        return true;
     }
 
     private boolean isIdle(@NotNull Unit unit) {

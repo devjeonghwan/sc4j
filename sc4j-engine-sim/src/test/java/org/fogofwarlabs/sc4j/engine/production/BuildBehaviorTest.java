@@ -170,7 +170,7 @@ final class BuildBehaviorTest {
         Unit hall = this.createUnit(game, this.hall, 100, 100);
         GridTopology grid = rules.findSiteGrid();
 
-        game.getSystem(MovementSystem.KEY).requireMotionState().setImmovable(worker, true);
+        game.getSystem(MovementSystem.KEY).setImmovable(worker, true);
 
         Assertions.assertNotNull(grid);
 

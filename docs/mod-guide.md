@@ -464,7 +464,11 @@ Phases:
 - Setup ticks (`Simulation.setupTick()`, before the first tick) run the phases whose schedule names them, such as `PhaseSchedule.RUNNING_AND_SETUP`.
   - The simulation's tick listeners hear each one (`TickListener.onSetupTick(game)`, a default that does nothing).
   - A listener added before the setup ticks submits the effects a setup tick raised with the tick `TickEffects.SETUP_TICK`, which the journal never keeps for a rollback and plays at its next play step like any tick's effects (`SoundEffectListener` and `ProductionWaitListener` do so).
-- `MovementSystem.getMotionState()` is `null` for a system with its own motion model; the standard behaviors use `requireMotionState()`.
+- The motion state of a movement system (`MotionState`, `MovementSystem.getMotionState()`) is internal to the engine; a game changes motion with the `MovementSystem` change methods.
+- `MovementSystem` changes motion at once with `translate(unit, dx, dy)` (position, destination and waypoint together), `setHeading(unit, direction)` and `setSpeed(unit, speed)`; a system that cannot throws `UnsupportedOperationException`.
+- `MovementSystem.setImmovable(unit, true)` stops a unit where it is and makes it hold its position (`isImmovable`): the standard collision does not push it and the standard placement counts it as a blocker; a destination or `setImmovable(unit, false)` ends it.
+- `PathfindingSystem.hasRoom(unit, x, y)` and `isClear(unit, fromX, fromY, toX, toY)` answer for the unit's size and movement layer; `StraightLinePathfinding` answers `true`.
+- A unit in the game off the map (`Unit.isInWorld()` is `false`) runs no order behavior and is no path obstacle.
 - `ProjectileSystem.getMotionState()` is `null` the same way for a projectile system with its own motion model, and for `InstantHitProjectiles`, which flies none.
   - The projectile visual binding then gives its projectiles no visual, `StandardMovementEffects` moves none of them and `StandardGameView` shows none, so the game draws and moves them itself.
   - `StandardProjectileSystem` also runs beside a movement system without motion state: a projectile that starts on its target from such a source faces up, the heading a new motion state starts with.
@@ -482,6 +486,7 @@ Systems with resources:
 - Listeners run in registration order; a pre event calls every listener, also after one cancelled it, so a listener that cares checks `isCancelled()` and a later listener may change the answer.
 - A system interface says which events every implementation publishes; a Standard system's class description names its own.
 - Engine events of the simulation: the unit lifecycle (below), `UnitBlockingEvent` (`setBlocking`, also asked by searches and previews), `UnitDamagingEvent` (`setDamage`), `WeaponHittingEvent` (cancel = miss), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent` and `TriggerMessageSentEvent`.
+- Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
 - Without a listener every Standard system behaves the same and fills no event.
 
 #### 2.2.6 Unit lifecycle
@@ -641,7 +646,7 @@ Regions:
 - A whole entity kind of the mod's own (`addEntityKind`) with its columns and systems; systems read the used slots in allocation order with `EntityPool.getFirstUsed`/`getNextUsed`.
 - Damage layers before hit points (shields, armour plates): a `DamageLayer` added per unit type with `ContentRegistry.addDamageLayer`, shared by every game and given the game at each call. The standard combat system asks layers in chain order, and the HUD shows a bar per layer.
 - Terrain kinds: a `MovementLayer` of the mod's own (`content.register(naval)`, `MovementLayerProperties.PATHING`, `COLLISION`) whose units pass the walk cells the map names in its legend (`"passable": ["my-mod:naval"]`). The path finding keeps one clearance per layer with pathing, so a naval unit paths over water only.
-- Movement: own code over `MotionModel` and a `MotionState` (the motion columns of a kind, `MotionState.declareColumns`), an own algorithm over the same state that may move the prospective `MotionStep`, or an own movement system.
+- Movement: a subclass of `StandardMovementSystem` (its motion step over `MotionModel` and `MotionStep`), a `UnitSteppingEvent` listener that moves or cancels the prospective step, or an own movement system.
 
 ### 2.3 Add commands and orders
 
@@ -673,6 +678,9 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
   - A behavior reads it with `OrderSystem.findOrderOperand(unit)` (`null` from a system that keeps none).
 - `OrderSystem.issue(request, unit, type, target, queued)` runs the system's `OrderValidator` (default `StandardOrderValidator`: target kind, queueable, interruptible, the `ISSUE_ORDER` requirement) and returns the `ActionVerdict`: `QUEUE_FULL` for a queued order, a preview too, when no queued order is left.
 - Commands and computer players reach it through `PlayerActions.issueOrder`, which checks the owner first.
+- The standard order system asks `OrderIssuingEvent` for an order the validator allowed and gives the order as the listeners left it, without a second check; a preview asks no listener.
+- It announces a given order with `OrderIssuedEvent` (issued or assigned; a replacing order once it started) and an order not given with `OrderRefusedEvent` (validator, listener or `QUEUE_FULL`).
+- `OrderSystem.getQueuedOrders(unit)` reads the orders after the current one, first to last, as read-only `QueuedOrder`s (`getType`, `getTargetX`, `getTargetY`, `findTargetUnit`, `findOperand`).
 - A behavior or system moves a unit to its next order unchecked with `assignOrder(unit, type, target)` and appends an order unchecked with `assignOrder(unit, type, target, true)`.
 - `checkAssignment(unit, type, target, queued)` answers the same without giving the order (the standard system: `QUEUE_FULL` for a queued order when no queued order is left).
 - A game's own order system implements the form with `queued`, which the form without it calls (an override of the form without it gives the same result), and overrides `checkAssignment` when it refuses an assigned order.
@@ -2212,7 +2220,7 @@ Indices:
 
 #### 3.4.2 Columns and references
 
-- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (`MovementSystem.getMotionState()`: speeds, headings as `Direction`s, `MovementFlags`, destination), the orders of the order system (`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
+- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (speeds, headings as `Direction`s, `MovementFlags`, destination; internal to the engine), the orders of the order system (`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
 - A reference to another entity is an `EntityRefColumn` (`EntityRefColumn.key(name, Unit.KIND, reset)`): stored as one 64-bit value (slot index and generation, 32 bits each, `EntityRef.encode`), hashed and snapshotted with the pool, read as `null` once the entity is freed.
 - A mod's own per-entity state is a column it declares the same way in its own system, or one it adds with `GameDefinition.Builder.addColumn(kind, key)`.
 

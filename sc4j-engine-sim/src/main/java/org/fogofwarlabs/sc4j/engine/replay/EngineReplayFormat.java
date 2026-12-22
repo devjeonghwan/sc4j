@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -35,9 +36,9 @@ import java.util.function.LongSupplier;
  * ({@link GameSetupCodec#write}), the end tick (four bytes), a byte {@value #START_SNAPSHOT} and the start snapshot
  * ({@link StateSnapshot#write}) or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order. Each record is a kind byte and the
  * ticks since the previous record (four bytes; the first counts from the start tick). A command ({@value #COMMAND_RECORD}) adds the player's
- * slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint ({@value #CHECKPOINT_RECORD})
- * adds the shared state hash of its tick (eight bytes). The end record ({@value #END_RECORD}, kind byte only) closes the records; the last
- * four bytes are the CRC-32 of everything before them.
+ * slot index (one byte), the command id (two bytes; {@link DepartureCommandType#ID} is a departure), the payload length (two bytes) and the
+ * payload; a checkpoint ({@value #CHECKPOINT_RECORD}) adds the shared state hash of its tick (eight bytes). The end record
+ * ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are the CRC-32 of everything before them.
  */
 public final class EngineReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -438,7 +439,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
                     int playerIndex = input.readUnsignedByte();
                     int typeId = input.readUnsignedShort();
                     byte[] payload = new byte[input.readUnsignedShort()];
-                    CommandType<?> type = this.commands.find(typeId);
+                    CommandType<?> type = typeId == DepartureCommandType.ID ? DepartureCommandType.INSTANCE : this.commands.find(typeId);
 
                     input.readFully(payload);
 

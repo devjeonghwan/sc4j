@@ -3,11 +3,16 @@ package org.fogofwarlabs.sc4j.engine.replay;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.*;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommand;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -21,12 +26,29 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tests that the {@link EngineReplayFormat} writes and reads a recorded game and refuses foreign, damaged or newer files.
+ * Tests that the {@link EngineReplayFormat} writes and reads a recorded game, its departures included, and refuses foreign, damaged or newer
+ * files.
  */
 final class EngineReplayFormatTest {
     private static final int TICK_COUNT = 700;
     private static final int TRUNCATED_BYTES = 9;
     private static final int FORMAT_VERSION_OFFSET = 5;
+
+    /**
+     * Keeps every command handed over, as its player and its type id.
+     */
+    private static final class CommandLog implements CommandSink {
+        private final @NotNull List<@NotNull String> lines;
+
+        private CommandLog() {
+            this.lines = new ArrayList<>();
+        }
+
+        @Override
+        public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            this.lines.add(player + " " + type.getId());
+        }
+    }
 
     private final @NotNull ReplayGameScenario scenario;
     private final @NotNull EngineReplayFormat format;
@@ -54,6 +76,24 @@ final class EngineReplayFormatTest {
         Assertions.assertEquals(ReplayGameScenario.ORDER_TICKS.length, read.getCommandCount());
         Assertions.assertEquals((TICK_COUNT - 1) / ReplayGameScenario.CHECKPOINT_INTERVAL, read.getCheckpointCount());
         Assertions.assertArrayEquals(contents, this.format.write(read));
+    }
+
+    @Test
+    void read_should_return_a_recorded_departure_as_a_command_of_its_player() throws IOException {
+        Game game = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
+        Player person = game.getPlayer(ReplayGameScenario.SCOUT_SLOT);
+        ReplayRecorder recorder = this.format.createRecorder(game, ReplayGameScenario.CHECKPOINT_INTERVAL);
+        CommandLog log = new CommandLog();
+
+        recorder.recordTick(0, game::computeStateHash);
+        recorder.submit(person, DepartureCommandType.INSTANCE, DepartureCommand.INSTANCE);
+
+        EngineReplay read = this.format.read(this.format.write(recorder.createReplay()));
+
+        read.createInputs().submitInputs(game, 0, log);
+
+        Assertions.assertEquals(1, read.getCommandCount());
+        Assertions.assertEquals(List.of(person + " " + DepartureCommandType.ID), log.lines);
     }
 
     @Test

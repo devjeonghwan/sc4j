@@ -481,7 +481,8 @@ public final class Game implements SnapshotSubject {
             }
         }
 
-        this.relations = new PlayerRelations(this.players);
+        this.events    = new EventBus();
+        this.relations = new PlayerRelations(this.players, this.events.getChannel(PlayerRelationChangedEvent.TYPE));
 
         this.setRelations(setup.getPlayers());
 
@@ -521,7 +522,6 @@ public final class Game implements SnapshotSubject {
 
         this.bindReferences();
 
-        this.events        = new EventBus();
         this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.events.getChannel(PlayerOutcomeDecidedEvent.TYPE));
         this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, definition.isCountingUnits(),
                                                this.events);

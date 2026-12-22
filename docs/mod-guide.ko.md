@@ -259,6 +259,7 @@ registration.registerResourceProvider(assets);
 - `capacityUsed`(`{"supply": 2}`)에는 `capacityKinds` 절과 `capacityProvided`를 가진 유닛이 필요합니다.
 - `"north-soldier": [{"actor": "north-barracks"}]` 같은 `requirements`로 건물이 유닛을 훈련할 수 있고, `{"completed": "north-hall"}`은 그 타입의 완성된 유닛을 요구합니다.
 - `sightRange`는 월드 단위입니다.
+- `detector`는 `detectionRange`(월드 단위) 안의 은폐 유닛을 탐지하며, 없으면 시야 범위 안을 탐지합니다.
 
 예제 `content.json`의 일부:
 
@@ -481,7 +482,7 @@ registration.getGameDefinition()
 - 시스템은 `attach`에서 리스너를 더합니다(`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`). 다른 리스너는 `GameDefinition.Builder.addEventListeners((context, events) -> ...)`에서 오며, 시스템 뒤에 붙습니다.
 - 리스너는 등록 순서로 불립니다. 사전 이벤트는 한 리스너가 취소한 뒤에도 모든 리스너를 부르므로, 신경 쓰는 리스너는 `isCancelled()`를 확인하고 뒤 리스너가 답을 바꿀 수 있습니다.
 - 시스템 인터페이스는 모든 구현이 내는 이벤트를 말하고, Standard 시스템의 클래스 설명은 그 시스템만의 이벤트를 말합니다.
-- 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitDamagingEvent`(`setDamage`), `WeaponHittingEvent`(취소 = 빗나감), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent`, `TriggerMessageSentEvent`.
+- 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitDamagingEvent`(`setDamage`), `WeaponHittingEvent`(취소 = 빗나감), `UnitConcealingEvent`(`setConcealed`, `setDetectingPlayers`), `PlayerOutcomeDecidedEvent`, `PlayerRelationChangedEvent`, `PlayerDepartedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent`, `TriggerMessageSentEvent`.
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 
 #### 2.2.6 유닛 생명주기
@@ -515,8 +516,11 @@ registration.getGameDefinition()
 
 - `game.getRelations()`(`PlayerRelations`)는 플레이어끼리의 관계입니다: `isAlly`, `isEnemy`, `sharesVision`, 그리고 `PlayerSet`인 `getAllies`/`getEnemies`/`getVisionRecipients`.
 - 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀: 적, 중립 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
+- 한 쌍의 변경마다 `PlayerRelationChangedEvent`(플레이어, 다른 플레이어, 변경 뒤의 관계와 시야 공유)로 알리며, 설정의 관계는 알리지 않습니다.
 - 전투, 시야, 트리거, 컴퓨터 플레이어가 관계를 읽으며, 사본을 가진 시스템은 없습니다.
 - `game.getOutcome()`(`GameOutcome`)은 플레이어마다 `PlayerOutcome`, `decide(player, outcome)`, `isGameOver()`를 가지며, 각 결정은 `PlayerOutcomeDecidedEvent`로 알립니다.
+- 플레이어를 맡은 참가자가 네트워크 게임을 떠나면 게임은 모든 기계가 합의한 틱에 `PlayerDepartedEvent`를 듣고, 리플레이도 다시 듣습니다. 엔진은 아무것도 정하지 않으며 게임의 리스너가 정합니다(예: `decide(player, PlayerOutcome.DEFEAT)`).
+  - 게임이 필요한 리스너는 초기화기에서 더합니다(`GameDefinition.Builder.addInitializer`, `game.getEvents().addListener(...)`). [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java)가 이렇게 떠난 플레이어를 패배시킵니다.
 
 #### 2.2.8 애니메이션과 효과
 
@@ -1308,7 +1312,10 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 - `RecordingStart`는 파일 머리에 들어갈 게임, 세션 구성원(순서대로, 이름과 플레이어와 함께), 네트워크 세션의 규칙, `StartDataKey`별 게임 자신의 시작 데이터를 가집니다.
   - 세션 없는 게임은 `RecordingStart.of(game)`, 네트워크 게임은 `NetworkGameStart.createRecordingStart(game)`이며, `with(key, value)`로 모드의 데이터를 더합니다.
 - 기록기는 채팅 줄처럼 게임이 돌리지 않는 세션 커맨드도 `Simulation.recordSessionCommand`와 `TickRecorder.recordSessionCommand`로 듣습니다.
-- 네트워크 세션은 구성원의 이탈마다 그것이 적용되는 틱에 기록기에 넘깁니다(`DepartureCommandType`, 종류와 이유를 가진 `DepartureCommand`, 구성원의 플레이어와 함께, 관전자는 없음).
+- 네트워크 세션은 플레이어의 이탈을 그것이 적용되는 틱의 그 플레이어 입력에 넣습니다: 플레이어의 커맨드처럼 실행되고 기록되며 `PlayerDepartedEvent`를 알리는 `DepartureCommandType`의 커맨드(`DepartureCommand`, 페이로드 없음)입니다.
+  - 그 id `DepartureCommandType.ID`는 어떤 `CommandRegistry`도 갖지 않는 id(`CommandRegistry.MAXIMUM_ID_COUNT`)이므로, 턴 작성기는 그것을 넣지 않고 참가자가 그 id로 보낸 턴은 거부됩니다.
+  - 관전자의 이탈은 플레이어 없는 세션 커맨드로 기록기에 닿습니다.
+  - 구성원이 떠난 방식과 이유는 세션에 남습니다(`PeerDeparture`, `PeerDepartureListener`). 이것은 기계마다 다를 수 있습니다.
 - 모드는 첫 리플레이 형식 `ModRun.findRecordingFormat()`으로 기록하며, `ModRun.writeReplay(recording, baseName)`은 기록을 리플레이 폴더에 기본 이름과 형식의 `getFileExtension()`으로 씁니다.
 
 저장:

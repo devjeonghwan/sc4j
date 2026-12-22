@@ -1305,8 +1305,10 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 기록:
 
 - 리플레이 형식은 기록도 합니다: `createRecording(start, checkpointInterval)`, 시뮬레이션의 기록기로 정하는 `GameRecording`, 또는 네트워크 게임이면 `NetworkGameFactory.createRecorder(start)`가 돌려주는 것.
-- `RecordingStart`는 파일 머리에 들어갈 게임, 세션 구성원(순서대로, 이름과 플레이어와 함께), 네트워크 세션의 규칙, `StartDataKey`별 게임 자신의 시작 데이터를 가집니다.
+- `RecordingStart`는 파일 머리에 들어갈 게임, 세션 구성원(순서대로, 이름과 플레이어와 함께), 네트워크 세션의 규칙, 녹화 시각, `StartDataKey`별 게임 자신의 시작 데이터를 가집니다.
   - 세션 없는 게임은 `RecordingStart.of(game)`, 네트워크 게임은 `NetworkGameStart.createRecordingStart(game)`이며, `with(key, value)`로 모드의 데이터를 더합니다.
+  - 시뮬레이션은 시계를 읽지 않습니다: 앱이 녹화 시각을 넣습니다(`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`. 없으면 `GameFileSummary.NO_RECORDING_TIME`). 기본 로컬 게임 장면은 지금 시각을 넣습니다. 네트워크 게임은 시작과 함께 오는 호스트의 시작 시각(`NetworkGameStart.getStartMillis()`)을 넣으므로 모든 기계가 같은 리플레이를 씁니다. `simulate` 태스크는 넣지 않으므로 모든 실행이 같은 리플레이를 씁니다.
+- `GameFileSummary`는 맵, 틱, 플레이어 말고도 세션 구성원(`getMembers()`: 이름과 슬롯, 관전자는 슬롯 없음)과 녹화 시각(`getRecordingMillis()`)을 가집니다. 엔진 리플레이 형식은 둘 다 쓰고, 자기 형식은 요약의 생성자에 넘깁니다.
 - 기록기는 채팅 줄처럼 게임이 돌리지 않는 세션 커맨드도 `Simulation.recordSessionCommand`와 `TickRecorder.recordSessionCommand`로 듣습니다.
 - 네트워크 세션은 구성원의 이탈마다 그것이 적용되는 틱에 기록기에 넘깁니다(`DepartureCommandType`, 종류와 이유를 가진 `DepartureCommand`, 구성원의 플레이어와 함께, 관전자는 없음).
 - 모드는 첫 리플레이 형식 `ModRun.findRecordingFormat()`으로 기록하며, `ModRun.writeReplay(recording, baseName)`은 기록을 리플레이 폴더에 기본 이름과 형식의 `getFileExtension()`으로 씁니다.
@@ -1467,12 +1469,14 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 방 상태:
 
-- `RoomState`(패키지 `lobby`)는 `GameSetup`의 초안이며 모든 구성원에게 같습니다: 맵, `RoomSlot`(`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`. 팀, 색, 진영), `RoomMember`(슬롯 없는 구성원은 관전), 수용 인원, `GameOptions`, `SessionRules`.
-- `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`.
+- `RoomState`(패키지 `lobby`)는 `GameSetup`의 초안이며 모든 구성원에게 같습니다: 맵, `RoomSlot`(`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`. 팀, 색, 진영, 슬롯 옵션), `RoomMember`(슬롯 없는 구성원은 관전), 수용 인원, `GameOptions`, `SessionRules`.
+  - 사본은 한 부분만 바꿉니다: `withSlot`, `withSlots`, `withCapacity`, `withMap`, `withOptions`, `withRules`, `withMember`, `withJoined`, `withoutMember`.
+- `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`, `slotOption(slot, option, value)`와 `slotOptions(slot, values)`(슬롯 자신의 `GameOptions`. 이미 가진 것에 합쳐짐. 설정 코덱이 쓰고 `RoomRules.createSetup`이 읽음).
 - 호스트만: `slotState`, `swapSlots(first, second)`(두 슬롯이 차지한 것을 맞바꾸고 각자 팀, 색, 진영은 유지. 옮겨진 구성원은 준비 상태가 아님), `map`, `option`, `options`, `rules`.
 - `RoomRules`(기본값 `StandardRoomRules`. 모드가 상속함)가 정합니다:
   - `allows`;
-  - `resolve`: 허용된 변경에 호스트가 적용할 변경. 예를 들어 호스트가 고른 슬롯에 놓는 팀 요청이나 맞바꾸기. 기본은 변경 그대로, 없으면 `null`;
+  - `resolve`: 허용된 변경에 호스트가 둘 방. 예를 들어 호스트가 고른 슬롯에 놓는 팀 요청이나 맞바꾸기. 기본은 변경 그대로가 주는 방, 없으면 `null`;
+  - 참가와 떠남도 규칙을 거칩니다(호스트만 만드는 `RoomChange.join()`, `RoomChange.leave()`): 규칙이 거부하거나 구성원 없는 방으로 정한 참가는 `JoinRefusal.ROOM_FULL`로 거부되고, 떠남은 거부되지 않습니다;
   - `isReadyToStart`, `createSetup(room, seed)`;
   - 공개하는 맵 이름(`describeMap`, 기본값은 방의 `MapReference` 이름. 방 목록이 보여 줌)과 공개하는 모드 데이터(`describe`).
 - 모드의 옵션(턴 속도, 게임 속도)은 네트워크의 방 데이터가 아니라 방을 거칩니다.
@@ -1482,6 +1486,8 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 - `LobbyHost(network, clock, identity, setupCodec, maps, rules, room, name, password)`와 `LobbyGuest(network, join, clock, identity, setupCodec, maps, name)`: 둘 다 네트워크의 로비 포트 위의 `GameLobby<A>`이자 엔진 기본 `GameStartSource<A>`입니다.
 - `request(RoomChange)`, `sendChat(text)`, `getChat()`, 호스트의 `kick(peer)`, `publish(directory, roomName)`(설명을 최신으로 유지하고 시작 때 거둠), `isReadyToStart()`, `start(seed)`(`NetworkGameStart`).
+- `addListener(LobbyListener)`, `removeListener`: 리스너는 알린 방(`onRoomChanged(previous, current)`), 들어오고 나간 구성원, 구성원의 맵 상태와 진행, 채팅 줄, 로비 상태, 시작을 로비 자신의 호출 안에서, 리스너를 더한 순서로 듣습니다.
+- `NetworkGameStart.withRoom(room)`은 다른 방을 가진 시작을 줍니다. 예를 들어 게임 자신의 규칙이 시작 때 자리를 정한 방입니다. 세션 id, 방 키, 설정, 경로는 그대로입니다.
 - `JoinCheck`는 다른 프로토콜, 다른 정체성, 시작했거나 가득 찬 방, 틀린 비밀번호를 거부합니다(`JoinRefusal`).
 - `getFailure()`(`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`)는 참가가 끝난 이유를 알려 줍니다.
 - 손님은 닿지 않는 구성원에 최대 `LobbyGuest.MEMBER_RETRY_MILLIS`마다 한 번 다시 연결하며, 앞선 구성원이 `LobbyGuest.MEMBER_TIMEOUT_MILLIS` 동안 닿지 않을 때만 `MEMBER_UNREACHABLE`로 떠납니다.
@@ -1491,8 +1497,9 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 방 세션(패키지 `engine.net.room`):
 
 - `RoomSessionFactory`는 아무 `GameNetwork` 위에서 방을 열거나(`host`: `LobbyHost`, 방 디렉터리가 주어지면 거기에 게시) 방에 참가하고(`join`: `LobbyGuest`) `RoomSession`을 줍니다.
-- `RoomSession`은 로비 위의 `NetworkGame`이며, 링크, 타임아웃, 스냅샷 간격은 `NetworkGameSettings`를 따르고, 시작된 게임을 `RoomSessionFactory`에 준 리플레이 형식으로 기록하거나 기록하지 않습니다(`getRecording()`; `StandardClient.createRoomSessionFactory`는 실행의 첫 리플레이 형식을 줍니다).
-  - `reportReady()`는 시작 장벽의 준비 단계를 보고합니다: 첫 틱은 모든 기계를 기다리고, 연결이 끊긴 참가자의 전송 탈락 시간 안에 보고하지 않은 기계는 빠집니다.
+- `RoomSession`은 로비 위의 `NetworkGame`이며 부품은 `NetworkGameFactory`, 기본은 `StandardNetworkGameFactory`에서 옵니다: 링크, 타임아웃, 스냅샷 간격은 `NetworkGameSettings`를 따르고, 시작된 게임을 `RoomSessionFactory`에 준 리플레이 형식으로 기록하거나 기록하지 않습니다(`getRecording()`; `StandardClient.createRoomSessionFactory`는 실행의 첫 리플레이 형식을 줍니다).
+  - `RoomGames.createNetworkGameFactory(settings, clock, format)`가 방마다 팩토리를 줍니다. 모드는 예를 들어 `StandardNetworkGameFactory`의 하위 클래스로 이를 재정의합니다.
+  - `reportReady()`는 시작 장벽의 준비 단계를 보고합니다: 첫 틱은 모든 기계를 기다리고, 설정의 준비 탈락 시간(`NetworkGameSettings.getReadyDropMillis()`, 기본은 연결이 끊긴 참가자의 전송 탈락 시간. `withReadyDropMillis`) 안에 보고하지 않은 기계는 빠집니다.
   - `runDueTicks(elapsedMilliseconds)`는 때가 된 틱을 돌리고, `isDecided()`는 결과가 확정됐는지 알리며, `close()`는 로비와 네트워크를 닫습니다.
 - `GameChat`(`RoomSession.createChat()`)은 다른 모든 기계(`send`)나 이름으로 고른 구성원(`sendTo`)에게 최대 120 코드 포인트의 줄을 보냅니다.
 - `NetworkGameSettings(tickRate)`는 턴 속도(`getTurnRates()`, `getDefaultTurnRate()`), 턴 기반 규칙(`createTurnBasedRules(turnRate)`), 링크 조건, 타임아웃, 스냅샷 간격을 줍니다. `createTurnRateData()`는 턴 속도를 방 모드 데이터 1바이트로 게시하고, `readTurnRate(description)`는 그것을 읽습니다.
@@ -1528,6 +1535,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 - 호스트 로비에서 `start(seed)`. `runTick()`, `update()`.
 - `leave()`(`DepartureReason.LEAVE`), `leave(reason)`: 다른 기계는 이탈과 함께 이유를 받습니다. 게임이 생기기 전에는 전송으로 떠나므로 다른 기계는 탈락이 아니라 이탈을 받고, 게임은 만들어지지 않습니다.
 - `isFinished()`, `finish()`(이탈이 확인될 때까지 답함, 최대 2초).
+- `addDesyncListener(listener)`와 `addDepartureListener(listener)`(그리고 `remove` 메서드)는 세션이 찾은 디싱크와 받은 이탈을 리스너를 더한 순서로 듣습니다. 팩토리의 `createSession`은 이들을 부르는 두 수신자를 받습니다.
 - 떠날 때나 그 뒤에 실패하는 네트워크(닫힌 네트워크 등)는 이탈을 바로 끝냅니다(`leave`와 `poll()`은 던지지 않고, `isFinished()`는 `true`).
 - `GameSource`는 `createGame(setup)`과 `getCommands()`를 줍니다.
 - 팩토리는 선택적으로 게임을 만드는 시각, 게임과 메시지 링크, 시간 제한, 세션의 확장 지점, 기록기, 그리고 자기 전송, 시뮬레이션, 입력 래퍼, 세션, 대기 정책을 줍니다.
@@ -1543,7 +1551,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 - 16(`PeerMessages.FIRST_GAME_CHANNEL`) 아래의 채널은 엔진의 것이고, 메시지는 최대 65535바이트이며, 메시지는 스스로 참가자를 탈락시키지 않습니다.
 - `StartBarrier(messages, clock)`(패키지 `game`): 참가자가 첫 틱 전에 함께 지나는 이름 있는 단계. 예를 들어 준비 단계입니다.
   - `report(stage)`, 메시지 폴링 뒤의 `poll()`, 떠나지 않은 모든 참가자가 알리면 `isPassed(stage)`, `getAwaitedPeers(stage)`, `getWaitingMillis(stage)`(이 기계가 알린 뒤부터).
-  - 장벽은 참가자를 탈락시키지 않습니다: 시간 한도를 가진 게임이 늦은 참가자를 뺍니다(`PeerMessages.removePeer`. `RoomSession`은 연결이 끊긴 참가자의 전송 탈락 시간 뒤에 뺌).
+  - 장벽은 참가자를 탈락시키지 않습니다: 시간 한도를 가진 게임이 늦은 참가자를 뺍니다(`PeerMessages.removePeer`. `RoomSession`은 설정의 준비 탈락 시간 뒤에 뺌).
 
 #### 2.9.7 세션, 롤백, 대기
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameOption;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
@@ -16,11 +17,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Asks to change a room ({@link RoomState}): a member takes a slot or observes, says it is ready, or chooses the faction, team or colour of its
- * slot; the host also opens, closes or gives a slot to a computer player, sets the faction, team or colour of a computer slot, swaps what holds
- * two slots, and changes the map, the game options and the session rules.
+ * Asks to change a room ({@link RoomState}): a member takes a slot or observes, says it is ready, or chooses the faction, team, colour or slot
+ * options of its slot; the host also opens, closes or gives a slot to a computer player, sets the values of a computer slot, swaps what holds
+ * two slots, and changes the map, the game options and the session rules. The host itself makes the join ({@link Join}) and the leave
+ * ({@link Leave}) of a member, which no member requests.
  * <p>
- * The host applies a change only if its {@link RoomRules} allow it ({@link RoomRules#allows}), as the rules resolve it
+ * The host applies a change only if its {@link RoomRules} allow it ({@link RoomRules#allows}), as the rules resolve it into the resulting room
  * ({@link RoomRules#resolve}); the engine's default checks are {@link #isAllowed}. A change that affects a member's slot clears the member's
  * ready flag; a change of the map, the options or the rules clears every ready flag.
  */
@@ -36,6 +38,7 @@ public abstract sealed class RoomChange {
     static final int OPTIONS_CODE = 9;
     static final int RULES_CODE = 10;
     static final int SWAP_SLOTS_CODE = 11;
+    static final int SLOT_OPTIONS_CODE = 12;
 
     /**
      * Asks for a member to play an open slot; its former slot opens.
@@ -446,6 +449,59 @@ public abstract sealed class RoomChange {
     }
 
     /**
+     * Sets slot options of a slot, keeping its others. The setup codec must know the options and their values.
+     */
+    public static final class SetSlotOptions extends SlotChange {
+        private final @NotNull GameOptions values;
+
+        SetSlotOptions(int slotIndex, @NotNull GameOptions values) {
+            super(slotIndex);
+
+            this.values = values;
+        }
+
+        /**
+         * @return the option values to set
+         */
+        public @NotNull GameOptions getValues() {
+            return this.values;
+        }
+
+        /**
+         * Changes the slot.
+         *
+         * @param slot the slot
+         * @return the changed slot
+         */
+        @Override
+        @NotNull RoomSlot change(@NotNull RoomSlot slot) {
+            GameOptions.Builder builder = new GameOptions.Builder();
+
+            SetOptions.copy(slot.getOptions(), builder);
+            SetOptions.copy(this.values, builder);
+
+            return slot.withOptions(builder.build());
+        }
+
+        /**
+         * @return the change's code on the wire
+         */
+        @Override
+        int getCode() {
+            return SLOT_OPTIONS_CODE;
+        }
+
+        /**
+         * Writes the change's body after its code.
+         */
+        @Override
+        void writeBody(@NotNull GameSetupCodec codec, @NotNull DataOutput output) throws IOException {
+            output.writeShort(this.getSlotIndex());
+            codec.writeOptions(this.values, output);
+        }
+    }
+
+    /**
      * Opens or closes a slot no member plays, or gives it to a computer player; only the host.
      */
     public static final class SetSlotState extends RoomChange {
@@ -824,6 +880,116 @@ public abstract sealed class RoomChange {
     }
 
     /**
+     * Lets a member join the room: it takes the first open slot, or observes if no slot is open. The host makes it for a guest it accepts; no
+     * member requests it.
+     */
+    public static final class Join extends RoomChange {
+        Join() {
+        }
+
+        /**
+         * @return {@code false}: the host makes the change for the joining member, which no member requests
+         */
+        @Override
+        boolean isRequestable() {
+            return false;
+        }
+
+        /**
+         * Checks the change by the engine's default rules.
+         *
+         * @param room   the room
+         * @param member the joining member, of a participant the room does not have
+         * @return {@code true} if the room is not full and does not have the participant, {@code false} otherwise
+         */
+        @Override
+        public boolean isAllowed(@NotNull RoomState room, @NotNull RoomMember member) {
+            return !room.isFull() && room.findMember(member.getPeer()) == null;
+        }
+
+        /**
+         * Applies the change to a room without checking it.
+         *
+         * @param room   the room
+         * @param member the joining member
+         * @return the changed room
+         */
+        @Override
+        public @NotNull RoomState apply(@NotNull RoomState room, @NotNull RoomMember member) {
+            return room.withJoined(member);
+        }
+
+        /**
+         * Refuses the code on the wire: the change is not sent.
+         *
+         * @throws IllegalStateException always
+         */
+        @Override
+        int getCode() {
+            throw Exceptions.newIllegalStateException("A join is made by the host and not sent.");
+        }
+
+        /**
+         * Refuses the body on the wire: the change is not sent.
+         *
+         * @throws IllegalStateException always
+         */
+        @Override
+        void writeBody(@NotNull GameSetupCodec codec, @NotNull DataOutput output) {
+            throw Exceptions.newIllegalStateException("A join is made by the host and not sent.");
+        }
+    }
+
+    /**
+     * Lets a member leave the room: its slot opens. The host makes it when a guest's connection ends or the host removes the guest
+     * ({@link LobbyHost#kick}); no member requests it, and the rules cannot refuse it.
+     */
+    public static final class Leave extends RoomChange {
+        Leave() {
+        }
+
+        /**
+         * @return {@code false}: the host makes the change for the leaving member, which no member requests
+         */
+        @Override
+        boolean isRequestable() {
+            return false;
+        }
+
+        /**
+         * Applies the change to a room without checking it.
+         *
+         * @param room   the room
+         * @param member the leaving member
+         * @return the changed room
+         */
+        @Override
+        public @NotNull RoomState apply(@NotNull RoomState room, @NotNull RoomMember member) {
+            return room.withoutMember(member.getPeer());
+        }
+
+        /**
+         * Refuses the code on the wire: the change is not sent.
+         *
+         * @throws IllegalStateException always
+         */
+        @Override
+        int getCode() {
+            throw Exceptions.newIllegalStateException("A leave is made by the host and not sent.");
+        }
+
+        /**
+         * Refuses the body on the wire: the change is not sent.
+         *
+         * @throws IllegalStateException always
+         */
+        @Override
+        void writeBody(@NotNull GameSetupCodec codec, @NotNull DataOutput output) {
+            throw Exceptions.newIllegalStateException("A leave is made by the host and not sent.");
+        }
+    }
+
+    /**
      * Creates a {@link RoomChange} instance for a member to play an open slot.
      *
      * @param slot the slot, one of the room's
@@ -883,6 +1049,30 @@ public abstract sealed class RoomChange {
      */
     public static @NotNull RoomChange color(@NotNull RoomSlot slot, int colorIndex) {
         return new SetColor(slot.getIndex(), colorIndex);
+    }
+
+    /**
+     * Creates a {@link RoomChange} instance of a slot option.
+     *
+     * @param <T>    the value type
+     * @param slot   the slot, one of the room's
+     * @param option the option
+     * @param value  the value
+     * @return the created {@link RoomChange} instance
+     */
+    public static <T> @NotNull RoomChange slotOption(@NotNull RoomSlot slot, @NotNull GameOption<T> option, @NotNull T value) {
+        return new SetSlotOptions(slot.getIndex(), new GameOptions.Builder().set(option, value).build());
+    }
+
+    /**
+     * Creates a {@link RoomChange} instance of slot options.
+     *
+     * @param slot   the slot, one of the room's
+     * @param values the option values to set
+     * @return the created {@link RoomChange} instance
+     */
+    public static @NotNull RoomChange slotOptions(@NotNull RoomSlot slot, @NotNull GameOptions values) {
+        return new SetSlotOptions(slot.getIndex(), values);
     }
 
     /**
@@ -949,6 +1139,24 @@ public abstract sealed class RoomChange {
         return new SetRules(rules);
     }
 
+    /**
+     * Creates a {@link RoomChange} instance of a member's join, as the host makes it ({@link Join}).
+     *
+     * @return the created {@link RoomChange} instance
+     */
+    public static @NotNull RoomChange join() {
+        return new Join();
+    }
+
+    /**
+     * Creates a {@link RoomChange} instance of a member's leave, as the host makes it ({@link Leave}).
+     *
+     * @return the created {@link RoomChange} instance
+     */
+    public static @NotNull RoomChange leave() {
+        return new Leave();
+    }
+
 
     private RoomChange() {
     }
@@ -961,9 +1169,16 @@ public abstract sealed class RoomChange {
     }
 
     /**
+     * @return {@code true} if a member may request the change, {@code false} for a change only the host makes for a member ({@link Join}, {@link Leave})
+     */
+    boolean isRequestable() {
+        return true;
+    }
+
+    /**
      * Checks the change by the engine's default rules: the slot exists and is open, the member owns the slot (the host also a slot no member
      * plays), a ready member has the map, a colour is free, a slot of a member is not opened, closed or given away, two swapped slots exist and
-     * differ, and the rules fit the room message. Who may make a host change is the lobby's check.
+     * differ, the rules fit the room message, and a joining member finds the room not full. Who may make a host change is the lobby's check.
      *
      * @param room   the room
      * @param member the member that asks

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
@@ -163,7 +164,7 @@ final class LobbyTest {
      */
     private static final class TeamPickingRules extends StandardRoomRules {
         @Override
-        public @Nullable RoomChange resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+        public @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
             RoomMember host = room.getHost();
 
             if (change instanceof RoomChange.Observe) {
@@ -171,12 +172,12 @@ final class LobbyTest {
             }
 
             if (!(change instanceof RoomChange.SetTeam team) || host != null && host.getPeer() == member.getPeer()) {
-                return change;
+                return change.apply(room, member);
             }
 
             for (RoomSlot slot : room.getSlots()) {
                 if (slot.getState() == SlotState.OPEN && slot.getTeam() == team.getTeam()) {
-                    return RoomChange.takeSlot(slot);
+                    return RoomChange.takeSlot(slot).apply(room, member);
                 }
             }
 
@@ -199,6 +200,80 @@ final class LobbyTest {
             String title = this.titles.get(room.getMap().getName());
 
             return title == null ? super.describeMap(room) : title;
+        }
+    }
+
+    /**
+     * Holds rules that refuse a join into a room of two members, and give the slot of a member that leaves to a computer.
+     */
+    private static final class SeatingRules extends StandardRoomRules {
+        private static final int MEMBER_LIMIT = 2;
+
+        @Override
+        public @Nullable RoomState resolve(@NotNull RoomState room, @NotNull RoomMember member, @NotNull RoomChange change) {
+            if (change instanceof RoomChange.Join && room.getMembers().size() >= MEMBER_LIMIT) {
+                return null;
+            }
+
+            RoomSlot slot = room.findSlot(member);
+            RoomState changed = change.apply(room, member);
+
+            if (!(change instanceof RoomChange.Leave) || slot == null) {
+                return changed;
+            }
+
+            return changed.withSlot(Objects.requireNonNull(changed.findSlot(slot.getIndex())).withState(SlotState.COMPUTER));
+        }
+    }
+
+    /**
+     * Keeps what a lobby tells its listeners, except the rooms, as lines.
+     */
+    private static final class EventListener implements LobbyListener<InetSocketAddress> {
+        private final @NotNull List<@NotNull String> events;
+
+        private int roomCount;
+        private @Nullable RoomState firstPrevious;
+
+        private EventListener() {
+            this.events = new ArrayList<>();
+
+            this.roomCount     = 0;
+            this.firstPrevious = null;
+        }
+
+        @Override
+        public void onRoomChanged(@Nullable RoomState previous, @NotNull RoomState current) {
+            if (this.roomCount == 0) {
+                this.firstPrevious = previous;
+            }
+
+            this.roomCount++;
+        }
+
+        @Override
+        public void onMemberLeft(@NotNull RoomState room, @NotNull RoomMember member) {
+            this.events.add("left " + member.getName());
+        }
+
+        @Override
+        public void onMemberJoined(@NotNull RoomState room, @NotNull RoomMember member) {
+            this.events.add("joined " + member.getName());
+        }
+
+        @Override
+        public void onChatLine(@NotNull LobbyChatLine line) {
+            this.events.add("chat " + line.getText());
+        }
+
+        @Override
+        public void onLobbyStateChanged(@NotNull LobbyState previous, @NotNull LobbyState current) {
+            this.events.add(previous + " " + current);
+        }
+
+        @Override
+        public void onStarted(@NotNull NetworkGameStart<InetSocketAddress> start) {
+            this.events.add("started");
         }
     }
 
@@ -745,6 +820,9 @@ final class LobbyTest {
         Assertions.assertSame(recordedGame.getPlayer(SCOUT_SLOT), recordingStart.getMembers().getFirst().findPlayer());
         Assertions.assertTrue(recordingStart.getMembers().get(1).isObserver());
         Assertions.assertSame(guestStart.getRules(), recordingStart.findRules());
+        Assertions.assertNotEquals(GameFileSummary.NO_RECORDING_TIME, hostStart.getStartMillis(), "the host's start holds its start time");
+        Assertions.assertEquals(hostStart.getStartMillis(), guestStart.getStartMillis(), "every machine takes the host's start time");
+        Assertions.assertEquals(hostStart.getStartMillis(), recordingStart.getRecordingMillis(), "the replay records the start time");
 
         NetworkGameStart<InetSocketAddress> rebuilt = new NetworkGameStart<>(guestStart.getSessionId(), null, guestStart.getRules(),
                                                                              guestStart.getSetup(), guestStart.getRoom(), guestStart.getRoutes(),
@@ -1397,6 +1475,160 @@ final class LobbyTest {
         Assertions.assertNotNull(failure);
         Assertions.assertEquals(LobbyFailureKind.CONNECTION_LOST, failure.getKind());
         Assertions.assertNull(guest.getLocalMember(), "the guest holds no slot of the announced room");
+    }
+
+    @Test
+    void listeners_hear_the_members_chat_lines_states_and_start_of_their_lobby() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        EventListener hostEvents = new EventListener();
+        EventListener guestEvents = new EventListener();
+        EventListener leavingEvents = new EventListener();
+        EventListener removed = new EventListener();
+        List<LobbyState> startedStates = new ArrayList<>();
+
+        host.addListener(hostEvents);
+        host.addListener(removed);
+        host.removeListener(removed);
+
+        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+
+        guest.addListener(guestEvents);
+        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+
+        for (GameLobby<InetSocketAddress> lobby : List.of(host, guest)) {
+            lobby.addListener(new LobbyListener<>() {
+                @Override
+                public void onStarted(@NotNull NetworkGameStart<InetSocketAddress> start) {
+                    startedStates.add(lobby.getLobbyState());
+                }
+            });
+        }
+
+        LobbyGuest<InetSocketAddress> leaving = this.join(host, identity, this.hostMaps, "");
+
+        leaving.addListener(leavingEvents);
+        this.pollUntil(() -> guest.getRoom().getMembers().size() == 3 && leaving.getLobbyState() == LobbyState.OPEN);
+        leaving.close();
+        this.pollUntil(() -> guest.getRoom().getMembers().size() == 2);
+
+        guest.sendChat("good luck");
+        this.pollUntil(() -> guest.getChat().size() == 1);
+        guest.request(RoomChange.ready(true));
+        host.request(RoomChange.ready(true));
+        this.pollUntil(host::isReadyToStart);
+        host.start(LockstepGameScenario.SEED);
+        this.pollUntil(() -> guest.getLobbyState() == LobbyState.STARTED);
+
+        Assertions.assertEquals(List.of("joined guest 1", "joined guest 2", "left guest 2", "chat good luck", "started", "OPEN STARTED"),
+                                hostEvents.events);
+        Assertions.assertEquals(List.of("JOINING OPEN", "joined guest 2", "left guest 2", "chat good luck", "started", "OPEN STARTED"),
+                                guestEvents.events, "a guest hears the members that join after it");
+        Assertions.assertEquals(List.of(LobbyState.STARTED, LobbyState.STARTED), startedStates, "the lobby is started when its listeners hear it");
+        Assertions.assertEquals("OPEN CLOSED", leavingEvents.events.getLast(), "a guest that closes its lobby hears the closed state");
+        Assertions.assertNull(guestEvents.firstPrevious, "a guest's first room has no room before it");
+        Assertions.assertTrue(hostEvents.roomCount > 0);
+        Assertions.assertEquals(List.of(), removed.events, "a removed listener hears nothing");
+    }
+
+    @Test
+    void the_rules_resolve_joins_and_leaves_into_the_room_the_host_keeps() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "", new SeatingRules());
+        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> guest.getLobbyState() == LobbyState.OPEN);
+
+        LobbyGuest<InetSocketAddress> refused = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> refused.getLobbyState() == LobbyState.REFUSED);
+
+        Assertions.assertEquals(JoinRefusal.ROOM_FULL, refused.getRefusal(), "a join the rules refuse is refused as a full room");
+        Assertions.assertEquals(2, host.getRoom().getMembers().size());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> guest.request(RoomChange.join()), "only the host makes a join");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> host.request(RoomChange.leave()), "only the host makes a leave");
+
+        guest.close();
+        this.pollUntil(() -> host.getRoom().getMembers().size() == 1);
+
+        Assertions.assertEquals(SlotState.COMPUTER, requireSlot(host, SECOND_SLOT).getState(), "the rules give the left member's slot to a computer");
+    }
+
+    @Test
+    void slot_options_reach_every_member_and_a_start_takes_another_room() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "");
+        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> guest.getRoom() != null && guest.getRoom().getMembers().size() == 2);
+
+        Assertions.assertTrue(host.request(RoomChange.slotOption(requireSlot(host, FIRST_SLOT), GOLD, STARTING_GOLD)));
+        Assertions.assertFalse(host.request(RoomChange.slotOption(requireSlot(host, SECOND_SLOT), GOLD, STARTING_GOLD)),
+                               "the host does not change the slot of a guest");
+
+        guest.request(RoomChange.slotOption(requireSlot(guest, SECOND_SLOT), GOLD, STARTING_GOLD + 1));
+        this.pollUntil(() -> requireSlot(guest, SECOND_SLOT).getOption(GOLD) == STARTING_GOLD + 1);
+
+        Assertions.assertEquals(STARTING_GOLD, requireSlot(guest, FIRST_SLOT).getOption(GOLD), "the room message carries the slot options");
+        Assertions.assertEquals(GameOptions.DEFAULTS.get(GOLD), host.getRoom().getOptions().get(GOLD), "the room's own options stay");
+
+        guest.request(RoomChange.ready(true));
+        host.request(RoomChange.ready(true));
+        this.pollUntil(host::isReadyToStart);
+
+        NetworkGameStart<InetSocketAddress> hostStart = host.start(LockstepGameScenario.SEED);
+
+        this.pollUntil(() -> guest.getLobbyState() == LobbyState.STARTED);
+
+        NetworkGameStart<InetSocketAddress> started = Objects.requireNonNull(guest.getStart());
+        RoomMember member = started.getRoom().getMembers().get(1);
+        RoomMember renamed = new RoomMember(member.getPeer(), "renamed", member.isReady(), member.getMapState(), member.getMapProgress());
+        NetworkGameStart<InetSocketAddress> changed = started.withRoom(started.getRoom().withMember(renamed));
+        Game game = this.scenario.createGame(changed.getSetup());
+
+        Assertions.assertEquals("renamed", changed.createRecordingStart(game).getMembers().get(1).getName(), "the start takes the other room");
+        Assertions.assertEquals(started.getSessionId(), changed.getSessionId());
+        Assertions.assertSame(started.getLocalPeer(), changed.getLocalPeer());
+        Assertions.assertEquals(started.getRoutes(), changed.getRoutes());
+        Assertions.assertEquals(started.getStartMillis(), changed.getStartMillis());
+        Assertions.assertTrue(started.isAuthenticatedByRoomKey(), "the game datagrams of a local network carry the room key tag");
+        Assertions.assertTrue(changed.isAuthenticatedByRoomKey(), "the start with another room keeps the room key");
+
+        DatagramLockstepTransport<InetSocketAddress> hostTransport = hostStart.createTransport(host.getNetwork(), this.clock, TIMEOUTS);
+        DatagramLockstepTransport<InetSocketAddress> guestTransport = changed.createTransport(guest.getNetwork(), this.clock, TIMEOUTS);
+        List<LockstepGameScenario.Machine> machines = List.of(this.createMachine(hostStart, hostTransport, NO_ORDER),
+                                                              this.createMachine(changed, guestTransport, NO_ORDER));
+
+        LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
+            this.clock.advance(ROUND_MILLIS);
+            hostTransport.poll();
+            guestTransport.poll();
+        });
+
+        Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes(), "the host takes the tagged turns of the guest");
+    }
+
+    @Test
+    void the_room_on_the_map_it_is_on_keeps_the_map_answers_and_starts_again() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 2, "");
+        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> findMapState(host, 1) == LobbyMapState.PRESENT);
+        guest.request(RoomChange.ready(true));
+        host.request(RoomChange.ready(true));
+        this.pollUntil(host::isReadyToStart);
+
+        Assertions.assertTrue(host.request(RoomChange.map(host.getRoom().getMap())));
+        Assertions.assertFalse(host.isReadyToStart(), "the map change clears the readiness");
+        Assertions.assertEquals(LobbyMapState.PRESENT, host.getLocalMember().getMapState());
+        Assertions.assertEquals(LobbyMapState.PRESENT, findMapState(host, 1), "the guest's answer for the same map stays");
+
+        guest.request(RoomChange.ready(true));
+        host.request(RoomChange.ready(true));
+        this.pollUntil(host::isReadyToStart);
+        host.start(LockstepGameScenario.SEED);
+        this.pollUntil(() -> guest.getLobbyState() == LobbyState.STARTED);
     }
 
     private @NotNull List<@NotNull RoomSlot> createDuelSlots() {

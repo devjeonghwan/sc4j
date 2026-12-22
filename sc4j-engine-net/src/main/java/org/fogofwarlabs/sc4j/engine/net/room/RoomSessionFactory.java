@@ -19,7 +19,8 @@ import java.io.IOException;
 /**
  * Creates the rooms of one machine on any {@link GameNetwork}: a hosted room ({@link LobbyHost}), published in a room directory if one is
  * given, or a joined room ({@link LobbyGuest}), each as a {@link RoomSession} with this machine's work scope, clock, session identity, games,
- * network settings and replay format. A created room owns its network; a room that cannot be created closes its network.
+ * network settings and replay format; the games create each room's factory of its network game parts
+ * ({@link RoomGames#createNetworkGameFactory}). A created room owns its network; a room that cannot be created closes its network.
  */
 public final class RoomSessionFactory {
     private final @NotNull WorkScope work;
@@ -85,7 +86,8 @@ public final class RoomSessionFactory {
             throw exception;
         }
 
-        RoomSession<A> session = new RoomSession<>(this.work, lobby, this.clock, this.games, this.settings, this.format);
+        RoomSession<A> session = new RoomSession<>(this.work, lobby, this.clock, this.games, this.settings,
+                                                   this.games.createNetworkGameFactory(this.settings, this.clock, this.format));
 
         if (directory == null) {
             return session;
@@ -123,6 +125,7 @@ public final class RoomSessionFactory {
             throw exception;
         }
 
-        return new RoomSession<>(this.work, lobby, this.clock, this.games, this.settings, this.format);
+        return new RoomSession<>(this.work, lobby, this.clock, this.games, this.settings,
+                                 this.games.createNetworkGameFactory(this.settings, this.clock, this.format));
     }
 }

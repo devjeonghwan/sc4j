@@ -268,8 +268,9 @@ final class LobbyCodec<A> {
     /**
      * Writes a room: the map, the capacity (one byte), the session rules, the game options, the slot count (one byte) and per slot its index
      * (two bytes), its state (one byte, {@link SlotState#getCode()}), its member's peer number (two bytes, {@code 0xFFFF} for none), its team and
-     * colour index (two bytes each) and its faction, then the member count (one byte) and per member its peer number (two bytes), its name
-     * (modified UTF-8), its ready flag (one byte), its map state (one byte, {@link LobbyMapState#getCode()}) and its map progress (one byte).
+     * colour index (two bytes each), its faction and its slot options, then the member count (one byte) and per member its peer number (two
+     * bytes), its name (modified UTF-8), its ready flag (one byte), its map state (one byte, {@link LobbyMapState#getCode()}) and its map
+     * progress (one byte).
      */
     void writeRoom(@NotNull RoomState room, @NotNull DataOutput output) throws IOException {
         this.setupCodec.writeMap(room.getMap(), output);
@@ -287,6 +288,7 @@ final class LobbyCodec<A> {
             output.writeShort(slot.getTeam());
             output.writeShort(slot.getColorIndex());
             this.setupCodec.writeFaction(slot.getFaction(), output);
+            this.setupCodec.writeOptions(slot.getOptions(), output);
         }
 
         output.writeByte(room.getMembers().size());
@@ -324,12 +326,13 @@ final class LobbyCodec<A> {
                 int team = input.readUnsignedShort();
                 int colorIndex = input.readUnsignedShort();
                 Faction faction = this.setupCodec.readFaction(input);
+                GameOptions slotOptions = this.setupCodec.readOptions(input);
 
                 if (state == null) {
                     throw Exceptions.newIOException("Invalid state of the slot {0}.", slotIndex);
                 }
 
-                slots.add(new RoomSlot(slotIndex, state, member == NO_MEMBER ? null : peers.apply(member), team, colorIndex, faction));
+                slots.add(new RoomSlot(slotIndex, state, member == NO_MEMBER ? null : peers.apply(member), team, colorIndex, faction, slotOptions));
             }
 
             int memberCount = input.readUnsignedByte();
@@ -384,6 +387,7 @@ final class LobbyCodec<A> {
             case RoomChange.OPTIONS_CODE -> new RoomChange.SetOptions(this.setupCodec.readOptions(input));
             case RoomChange.RULES_CODE -> new RoomChange.SetRules(readRules(input));
             case RoomChange.SWAP_SLOTS_CODE -> new RoomChange.SwapSlots(input.readUnsignedShort(), input.readUnsignedShort());
+            case RoomChange.SLOT_OPTIONS_CODE -> new RoomChange.SetSlotOptions(input.readUnsignedShort(), this.setupCodec.readOptions(input));
             default -> null;
         };
     }

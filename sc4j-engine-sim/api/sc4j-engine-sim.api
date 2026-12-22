@@ -2186,10 +2186,24 @@ public class org.fogofwarlabs.sc4j.engine.file.GameFileSummary {
   public int getPlayerCount();
   public int getTick();
   public java.lang.String getMapName();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member> getMembers();
   public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayers();
+  public long getRecordingMillis();
   public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, int);
   public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member>, long);
+  public static final long NO_RECORDING_TIME = -9223372036854775808l;
   public static java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> findPlayingSlots(java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member {
+  public boolean equals(java.lang.Object);
+  public boolean isObserver();
+  public int hashCode();
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member(java.lang.String, org.fogofwarlabs.sc4j.engine.game.PlayerSlot);
+  public org.fogofwarlabs.sc4j.engine.game.PlayerSlot findSlot();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.file.GamePlayback {
@@ -2226,6 +2240,8 @@ public final class org.fogofwarlabs.sc4j.engine.file.RecordingStart {
   public <T> T get(org.fogofwarlabs.sc4j.engine.file.StartDataKey<T>);
   public <T> org.fogofwarlabs.sc4j.engine.file.RecordingStart with(org.fogofwarlabs.sc4j.engine.file.StartDataKey<T>, T);
   public java.util.List<org.fogofwarlabs.sc4j.engine.file.RecordingStart$Member> getMembers();
+  public long getRecordingMillis();
+  public org.fogofwarlabs.sc4j.engine.file.RecordingStart withRecordingMillis(long);
   public org.fogofwarlabs.sc4j.engine.file.RecordingStart$Member findMember(org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.game.Game getGame();
   public org.fogofwarlabs.sc4j.engine.session.SessionRules findRules();
@@ -2236,6 +2252,7 @@ public final class org.fogofwarlabs.sc4j.engine.file.RecordingStart$Builder {
   public <T> org.fogofwarlabs.sc4j.engine.file.RecordingStart$Builder set(org.fogofwarlabs.sc4j.engine.file.StartDataKey<T>, T);
   public org.fogofwarlabs.sc4j.engine.file.RecordingStart build();
   public org.fogofwarlabs.sc4j.engine.file.RecordingStart$Builder addMember(java.lang.String, org.fogofwarlabs.sc4j.engine.player.Player);
+  public org.fogofwarlabs.sc4j.engine.file.RecordingStart$Builder setRecordingMillis(long);
   public org.fogofwarlabs.sc4j.engine.file.RecordingStart$Builder setRules(org.fogofwarlabs.sc4j.engine.session.SessionRules);
   public org.fogofwarlabs.sc4j.engine.file.RecordingStart$Builder(org.fogofwarlabs.sc4j.engine.game.Game);
 }
@@ -4705,6 +4722,8 @@ public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplay implements o
   public int getCommandCount();
   public int getEndTick();
   public int getStartTick();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member> getMembers();
+  public long getRecordingMillis();
   public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.file.PlaybackInputs createInputs();
   public org.fogofwarlabs.sc4j.engine.game.GameSetup getSetup();
@@ -4725,6 +4744,7 @@ public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat implem
   public org.fogofwarlabs.sc4j.engine.file.GameRecording createRecording(org.fogofwarlabs.sc4j.engine.file.RecordingStart, int);
   public org.fogofwarlabs.sc4j.engine.replay.EngineReplay read(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat(org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.game.GameSetupCodec);
+  public org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder createRecorder(org.fogofwarlabs.sc4j.engine.file.RecordingStart, int);
   public org.fogofwarlabs.sc4j.engine.replay.ReplayRecorder createRecorder(org.fogofwarlabs.sc4j.engine.game.Game, int);
   public static final java.lang.String FILE_EXTENSION = "sc4r";
   public static final java.lang.String NAME = "SC4J engine replay";

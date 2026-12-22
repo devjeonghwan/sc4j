@@ -1305,8 +1305,10 @@ Example: [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exam
 Recording:
 
 - A replay format also records: `createRecording(start, checkpointInterval)`, a `GameRecording` set as the simulation's recorder, or returned by `NetworkGameFactory.createRecorder(start)` for a network game.
-- The `RecordingStart` holds the game, the session's members in order with their names and players, the network session's rules and the game's own start data by `StartDataKey` for the file header.
+- The `RecordingStart` holds the game, the session's members in order with their names and players, the network session's rules, the recording time and the game's own start data by `StartDataKey` for the file header.
   - `RecordingStart.of(game)` for a game without session, `NetworkGameStart.createRecordingStart(game)` for a network game; `with(key, value)` adds the mod's data.
+  - The simulation reads no clock: the app sets the recording time (`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`; `GameFileSummary.NO_RECORDING_TIME` for none); the default local game scene uses the current time; a network game records the host's start time (`NetworkGameStart.getStartMillis()`, sent with the start), so every machine writes the same replay; the `simulate` task sets none, so every run writes the same replay.
+- `GameFileSummary` holds, beside the map, tick and players, the session's members (`getMembers()`: name and slot, none for an observer) and the recording time (`getRecordingMillis()`); the engine replay format writes both, a format of its own passes them to the summary's constructor.
 - The recorder also hears the session's commands the game does not run, such as a chat line, through `Simulation.recordSessionCommand` and `TickRecorder.recordSessionCommand`.
 - A network session hands it every departure of a member at the tick it takes effect (`DepartureCommandType`, a `DepartureCommand` of the kind and reason, with the member's player, none for an observer).
 - The mod records in its first replay format, `ModRun.findRecordingFormat()`, and `ModRun.writeReplay(recording, baseName)` writes the recording to the replay folder under the base name with the format's `getFileExtension()`.
@@ -1467,12 +1469,14 @@ Room directories:
 
 Room state:
 
-- `RoomState` (package `lobby`) is the draft of the `GameSetup`, the same on every member: map, `RoomSlot`s (`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`; team, colour, faction), `RoomMember`s (a member without slot observes), capacity, `GameOptions`, `SessionRules`.
-- `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`.
+- `RoomState` (package `lobby`) is the draft of the `GameSetup`, the same on every member: map, `RoomSlot`s (`SlotState` `OPEN`, `CLOSED`, `HUMAN`, `COMPUTER`; team, colour, faction, slot options), `RoomMember`s (a member without slot observes), capacity, `GameOptions`, `SessionRules`.
+  - Its copies take one part changed: `withSlot`, `withSlots`, `withCapacity`, `withMap`, `withOptions`, `withRules`, `withMember`, `withJoined`, `withoutMember`.
+- `RoomChange.takeSlot`, `observe`, `ready`, `faction`, `team`, `color`, `slotOption(slot, option, value)` and `slotOptions(slot, values)` (the slot's own `GameOptions`, merged into the ones it has; the setup codec writes them, `RoomRules.createSetup` reads them).
 - Host only: `slotState`, `swapSlots(first, second)` (the two slots exchange what holds them and each keeps its team, colour and faction; a moved member is not ready), `map`, `option`, `options`, `rules`.
 - `RoomRules` (default `StandardRoomRules`; a mod extends it) decides:
   - `allows`;
-  - `resolve`: the change the host applies for an allowed one, for example a team request placed in the slot the host picks, or a swap; by default the change itself, `null` for none;
+  - `resolve`: the room the host keeps for an allowed change, for example a team request placed in the slot the host picks, or a swap; by default the room the change itself gives, `null` for none;
+  - a join and a leave pass the rules too (`RoomChange.join()`, `RoomChange.leave()`, which only the host makes): a join they refuse, or resolve into a room without the member, is refused as `JoinRefusal.ROOM_FULL`; a leave is never refused;
   - `isReadyToStart`, `createSetup(room, seed)`;
   - the published map name (`describeMap`, by default the name of the room's `MapReference`; a room list shows it) and the published mod data (`describe`).
 - A mod's options (turn rate, game speed) go through the room, never through a network's room data.
@@ -1482,6 +1486,8 @@ Lobbies:
 
 - `LobbyHost(network, clock, identity, setupCodec, maps, rules, room, name, password)` and `LobbyGuest(network, join, clock, identity, setupCodec, maps, name)`: both `GameLobby<A>` on the network's lobby port and the engine default `GameStartSource<A>`.
 - `request(RoomChange)`, `sendChat(text)`, `getChat()`, host `kick(peer)`, `publish(directory, roomName)` (keeps the description current, withdraws at the start), `isReadyToStart()`, `start(seed)` (`NetworkGameStart`).
+- `addListener(LobbyListener)`, `removeListener`: a listener hears the announced rooms (`onRoomChanged(previous, current)`), the members that join and leave, a member's map state and progress, the chat lines, the lobby's state and the start, inside the lobby's own calls, in the order the listeners were added.
+- `NetworkGameStart.withRoom(room)` gives the start with another room, for example the room a game's own rules seat at the start; the session id, room key, setup and routes stay.
 - `JoinCheck` refuses another protocol, identity, a started or full room and a wrong password (`JoinRefusal`).
 - `getFailure()` (`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`) says why a join ended.
 - A guest connects unreachable members again at most once per `LobbyGuest.MEMBER_RETRY_MILLIS` and leaves with `MEMBER_UNREACHABLE` only when an earlier member stays unreachable for `LobbyGuest.MEMBER_TIMEOUT_MILLIS`.
@@ -1491,8 +1497,9 @@ Lobbies:
 Room sessions (package `engine.net.room`):
 
 - `RoomSessionFactory` hosts a room (`host`: a `LobbyHost`, published in a room directory if one is given) or joins one (`join`: a `LobbyGuest`) on any `GameNetwork` and gives a `RoomSession`.
-- A `RoomSession` is the `NetworkGame` over the lobby, with the links, timeouts and snapshot interval of its `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`getRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
-  - `reportReady()` reports the ready stage of the start barrier: the first tick waits for every machine, and a machine that does not report within the transport's drop time of a disconnected participant is removed.
+- A `RoomSession` is the `NetworkGame` over the lobby with the parts of its `NetworkGameFactory`, by default a `StandardNetworkGameFactory`: the links, timeouts and snapshot interval of the `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`getRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
+  - `RoomGames.createNetworkGameFactory(settings, clock, format)` gives each room's factory; a mod overrides it, for example with a subclass of `StandardNetworkGameFactory`.
+  - `reportReady()` reports the ready stage of the start barrier: the first tick waits for every machine, and a machine that does not report within the settings' ready drop time (`NetworkGameSettings.getReadyDropMillis()`, by default the transport's drop time of a disconnected participant; `withReadyDropMillis`) is removed.
   - `runDueTicks(elapsedMilliseconds)` runs the due ticks, `isDecided()` tells a final outcome, `close()` closes the lobby and the network.
 - `GameChat` (`RoomSession.createChat()`) sends a line to every other machine (`send`) or to the member of a name (`sendTo`), at most 120 code points.
 - `NetworkGameSettings(tickRate)` gives the turn rates (`getTurnRates()`, `getDefaultTurnRate()`), the turn-based rules (`createTurnBasedRules(turnRate)`), link conditions, timeouts and the snapshot interval. `createTurnRateData()` publishes the turn rate as one byte of room mod data, and `readTurnRate(description)` reads it.
@@ -1531,6 +1538,7 @@ Maps in the lobby:
 - A network that fails at the leave or after it, such as a closed one, ends the departure at once (`leave` and `poll()` do not throw, `isFinished()` is `true`).
 - The `GameSource` gives `createGame(setup)` and `getCommands()`.
 - The factory optionally gives the time the game is created, the game and message links, the timeouts, the session's extension points, the recorder and its own transport, simulation, inputs wrapper, session and wait policy.
+- `addDesyncListener(listener)` and `addDepartureListener(listener)` (with their `remove` methods) hear the desyncs the session detects and the departures it takes, in the order the listeners were added; the factory's `createSession` gets the two receivers that call them.
 - After the start `getMessages()` and `getStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
   - A participant the session dropped is removed from the messages; one that left departs from them by its own leave after its last messages (or is removed 2 s after the session took its departure); `leave()` leaves them too.
 - The frame profile of a client, or of a headless loop through a `SessionProfile`, reports the session's statistics (`NetworkSession.getStatistics()`) through a `SessionProfileSource` (package `profile`): tick, confirmed tick, input mode and delay, rollbacks, resimulated ticks, mispredictions and held ticks.
@@ -1543,7 +1551,7 @@ Maps in the lobby:
 - Channels below 16 (`PeerMessages.FIRST_GAME_CHANNEL`) are the engine's, a message holds at most 65535 bytes, and the messages never drop a participant themselves.
 - `StartBarrier(messages, clock)` (package `game`): named stages the participants pass together before the first tick, for example a ready step.
   - `report(stage)`, `poll()` after the messages' poll, `isPassed(stage)` once every participant that did not depart reported it, `getAwaitedPeers(stage)`, `getWaitingMillis(stage)` (since this machine reported it).
-  - It never drops a participant: a game with a time limit removes the overdue ones (`PeerMessages.removePeer`; `RoomSession` does after the transport's drop time of a disconnected participant).
+  - It never drops a participant: a game with a time limit removes the overdue ones (`PeerMessages.removePeer`; `RoomSession` does after the settings' ready drop time).
 
 #### 2.9.7 Sessions, rollback and waiting
 

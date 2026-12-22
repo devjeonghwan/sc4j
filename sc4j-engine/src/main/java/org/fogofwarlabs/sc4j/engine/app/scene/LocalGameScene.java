@@ -28,8 +28,10 @@ import java.nio.file.Path;
  * <p>
  * The game runs its ticks through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the
  * speed, which starts at the game speed of the run's engine settings ({@link EngineSettings#GAME_SPEED}). It records its replay
- * ({@link StandardClient#createRecording}) and stores it once, when the game is decided or left. The game menu pauses the game while it is open;
- * {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. Once the game is decided it runs no more ticks.
+ * ({@link StandardClient#createRecording}) with the local person as the session's member ({@link StandardClient#getMemberName()}), an observer
+ * in a session without local player, and the current time, and stores it once, when the game is decided or left. The game menu pauses the
+ * game while it is open; {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. Once the game is
+ * decided it runs no more ticks.
  */
 public abstract class LocalGameScene extends SessionScene {
     /**
@@ -136,7 +138,10 @@ public abstract class LocalGameScene extends SessionScene {
         StandardClient standard = this.getStandard();
         Game created = this.start.createGame(context);
         GameSession started = this.createSession(context, created);
-        GameRecording startedRecording = standard.createRecording(RecordingStart.of(created));
+        RecordingStart recordingStart = new RecordingStart.Builder(created).addMember(standard.getMemberName(), started.getLocalPlayer())
+                                                                           .setRecordingMillis(System.currentTimeMillis())
+                                                                           .build();
+        GameRecording startedRecording = standard.createRecording(recordingStart);
 
         if (startedRecording != null) {
             started.getSimulation().setRecorder(startedRecording);

@@ -135,7 +135,7 @@ final class ChannelChatTest {
     }
 
     @Test
-    void open_should_stay_in_the_joined_channel_and_log_its_recent_lines() {
+    void open_should_stay_in_the_joined_channel_and_log_its_recent_lines_as_backlog() {
         RecordingCommunitySession.Channel joined = (RecordingCommunitySession.Channel) this.community.joinChannel("SC4J");
 
         joined.receiveLine(this.kira, ChatLineKind.SAY, "gg");
@@ -144,9 +144,13 @@ final class ChannelChatTest {
 
         chat.addLog(this.log, false);
         chat.open();
+        joined.receiveLine(this.kira, ChatLineKind.SAY, "rematch?");
 
         Assertions.assertSame(joined, chat.getChannel());
-        Assertions.assertEquals(List.of("INFO Channel: SC4J", "SAY " + this.kira.getTaggedName() + ": gg"), this.describeEntries());
+        Assertions.assertEquals(List.of("INFO Channel: SC4J", "SAY " + this.kira.getTaggedName() + ": gg",
+                                        "SAY " + this.kira.getTaggedName() + ": rematch?"),
+                                this.describeEntries());
+        Assertions.assertEquals(List.of(false, true, false), this.entries.stream().map(ChatEntry::isBacklog).toList());
     }
 
     @Test
@@ -368,6 +372,20 @@ final class ChannelChatTest {
 
         Assertions.assertEquals(List.of("ERROR 알 수 없는 명령: /dance", "ERROR 너무 김"), this.describeEntries());
         Assertions.assertTrue(this.requireChannel(FIRST_CHANNEL).getSaid().isEmpty());
+    }
+
+    @Test
+    void set_locale_should_write_the_later_texts_of_the_chat_and_its_whispers_in_the_new_locale() {
+        ChannelChat chat = this.openChat(ENGLISH);
+
+        chat.submit("/dance");
+        chat.setLocale(KOREAN);
+        chat.submit("/dance");
+        chat.submit("/r Hi");
+
+        Assertions.assertEquals(KOREAN, chat.getLocale());
+        Assertions.assertEquals(List.of("ERROR Unknown command: /dance", "ERROR 알 수 없는 명령: /dance", "ERROR 답장할 귓속말 없음"),
+                                this.describeEntries());
     }
 
     @Test

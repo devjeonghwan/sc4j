@@ -984,7 +984,8 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModContext {
   public org.fogofwarlabs.sc4j.base.log.Logger getLogger();
   public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.engine.map.storage.MapFolders createMapFolders();
-  public org.fogofwarlabs.sc4j.engine.mod.ModContext(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.install.ModFiles, java.util.Locale, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.base.log.Logger, org.fogofwarlabs.sc4j.translate.Translator, org.fogofwarlabs.sc4j.base.work.WorkScope);
+  public org.fogofwarlabs.sc4j.engine.mod.ModContext(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.install.ModFiles, java.util.Locale, java.util.List<java.lang.String>, org.fogofwarlabs.sc4j.base.log.Logger, org.fogofwarlabs.sc4j.translate.Translator, org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter, org.fogofwarlabs.sc4j.base.work.WorkScope);
+  public org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter getRuntimeStarter();
   public org.fogofwarlabs.sc4j.install.ModFiles getFiles();
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getSettings();
@@ -1082,6 +1083,11 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ReplayRequest {
   public static org.fogofwarlabs.sc4j.engine.mod.ReplayRequest find(java.nio.file.Path, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>) throws java.io.IOException;
 }
 
+public interface org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter {
+  public abstract org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand$Builder createCommand(java.util.List<java.lang.String>);
+  public static org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter unavailable();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource extends org.fogofwarlabs.sc4j.engine.mod.host.ModSource {
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
   public static org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource of(org.fogofwarlabs.sc4j.manifest.ModManifest, org.fogofwarlabs.sc4j.engine.mod.Mod);
@@ -1113,6 +1119,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.catalog.ReleaseStatus getReleaseStatus();
   public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform getClientPlatform();
+  public org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter getRuntimeStarter();
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory getBeaconLinkFactory();
   public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
   public org.fogofwarlabs.sc4j.install.ModFiles getFiles();
@@ -1136,6 +1143,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder 
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setLocale(java.util.Locale);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setParentClassLoader(java.lang.ClassLoader);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setReleaseStatus(org.fogofwarlabs.sc4j.catalog.ReleaseStatus);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setRuntimeStarter(org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setSettings(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTranslator(org.fogofwarlabs.sc4j.translate.Translator);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setWork(org.fogofwarlabs.sc4j.base.work.WorkScope);

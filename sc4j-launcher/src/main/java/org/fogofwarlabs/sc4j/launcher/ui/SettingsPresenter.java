@@ -172,7 +172,7 @@ final class SettingsPresenter {
         return new OptionsScreen(this.window.getShell(), texts, settings.getLanguage(), settings.isChatSoundMuted(),
                                  settings.isHighPerformanceGpu(), this.services.getGraphicsPreference().isSupported(), shownUpdate,
                                  this.controller.getNodes(), this.controller.getNodesProblem(), this.services.getNodeRunner(),
-                                 this.services.getTranslation(), actions);
+                                 this.services.getTranslation(), this.services.getBackgroundLane(), actions);
     }
 
     /**
@@ -217,6 +217,7 @@ final class SettingsPresenter {
     void openLauncherUpdate(@NotNull LauncherRelease available) {
         new LauncherUpdateDialog(this.window.getShell(), this.window.getTexts(), this.window.getImageScale(), this.services.getLauncherUpdater(),
                                  available, this.services.getVersion(), this.window.getRunning(),
-                                 () -> this.controller.getUpdates().skip(available), this.window::closeForUpdate).open();
+                                 () -> this.controller.getUpdates().skip(available), this.window::closeForUpdate,
+                                 this.services.getBackgroundLane()).open();
     }
 }

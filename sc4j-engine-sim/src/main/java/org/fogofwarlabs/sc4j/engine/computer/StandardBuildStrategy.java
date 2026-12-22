@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -17,14 +18,16 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Builds the buildings of a computer player by simple rules: the engine default {@link BuildStrategy}. With a base, it builds the capacity
- * provider if the free capacity of a kind it provides is below the margin ({@link ComputerSettings#getCapacityMargin()}) and none is being
- * built, then one building of each production type the player has none of, in content order, until the player has the target number of
- * production buildings ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base it does nothing.
+ * provider if the free capacity of a kind it provides is below the margin ({@link ComputerSettings#getCapacityMargin()}), the provided capacity
+ * is below its limit ({@link EconomySystem#getCapacityLimit}) and none is being built, then one building of each production type the player
+ * has none of, in content order, until the player has the target number of production buildings
+ * ({@link ComputerSettings#getProductionBuildingTarget()}). Without a base it does nothing.
  * <p>
  * A building is ordered from the player's first worker in pool order that is not building and may build it
  * ({@link PlayerActions#checkConstruction}), at the first free site around the base ({@link #findBuildSite}).
@@ -93,7 +96,7 @@ public class StandardBuildStrategy implements BuildStrategy {
         int stepY = map != null ? lattice.getCellHeight() : rules.getSiteStep(type);
         ComputerSettings settings = context.getSettings();
         Unit container = context.getHarvest().findResourceContainer(null, base.getPositionX(), base.getPositionY(),
-                                                                    settings.getResourceSearchRange());
+                                                                    settings.getResourceSearchRange(), UnitFilter.ANY);
 
         for (int ring = FIRST_BUILD_RING; ring <= settings.getBuildRadius(); ring++) {
             for (int cell = 0; cell < lattice.getRingCellCount(ring); cell++) {
@@ -181,10 +184,11 @@ public class StandardBuildStrategy implements BuildStrategy {
         }
 
         for (CapacityKind kind : context.getCapacityKinds()) {
-            int free = context.getEconomy().getCapacityProvided(player, kind, context.getFaction()) -
-                       context.getEconomy().getCapacityUsed(player, kind, context.getFaction());
+            int provided = context.getEconomy().getCapacityProvided(player, kind, context.getFaction());
+            int free = provided - context.getEconomy().getCapacityUsed(player, kind, context.getFaction());
 
             if (context.getUnitTypes().get(UnitProperties.CAPACITY_PROVIDED, provider, kind) > 0 &&
+                provided < context.getEconomy().getCapacityLimit(player, kind, context.getFaction()) &&
                 free < context.getSettings().getCapacityMargin()) {
                 this.build(context, provider, base);
 

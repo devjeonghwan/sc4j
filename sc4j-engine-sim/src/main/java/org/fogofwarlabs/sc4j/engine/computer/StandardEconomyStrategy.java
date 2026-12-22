@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -56,7 +57,7 @@ public class StandardEconomyStrategy implements EconomyStrategy {
                 continue;
             }
 
-            Unit container = context.getHarvest().findResourceContainer(null, base.getPositionX(), base.getPositionY(), searchRange);
+            Unit container = context.getHarvest().findResourceContainer(null, base.getPositionX(), base.getPositionY(), searchRange, UnitFilter.ANY);
 
             if (container == null) {
                 return;

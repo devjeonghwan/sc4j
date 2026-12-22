@@ -1,15 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.projectile;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Announces that a projectile ended, at its last position, after its hit was dealt and before it leaves the projectile pool.
+ * Announces that a projectile ended, at its last position, after its hit was dealt and before it leaves the projectile pool: who is credited with
+ * it, its target and whether it hit.
  */
 public final class ProjectileEndedEvent extends PostEvent {
     /**
@@ -19,7 +21,9 @@ public final class ProjectileEndedEvent extends PostEvent {
                                                                                        ProjectileEndedEvent::new);
 
     private @Nullable Projectile projectile;
-    private @Nullable WeaponType weapon;
+    private final @NotNull DamageCredit credit;
+    private @Nullable Unit targetUnit;
+
     private boolean hit;
 
     /**
@@ -27,8 +31,10 @@ public final class ProjectileEndedEvent extends PostEvent {
      */
     private ProjectileEndedEvent() {
         this.projectile = null;
-        this.weapon     = null;
-        this.hit        = false;
+        this.credit     = new DamageCredit();
+        this.targetUnit = null;
+
+        this.hit = false;
     }
 
     /**
@@ -46,14 +52,21 @@ public final class ProjectileEndedEvent extends PostEvent {
     }
 
     /**
-     * @return the weapon that launched the projectile, or {@code null} if the content has none of the stored index
+     * @return who is credited with the projectile: the source unit while it lives, the source's owner at the launch and the weapon
      */
-    public @Nullable WeaponType getWeapon() {
-        return this.weapon;
+    public @NotNull DamageCredit getCredit() {
+        return this.credit;
     }
 
     /**
-     * @return {@code true} if the projectile arrived and hit, {@code false} if it vanished without hitting
+     * @return the target unit while it is a target, or {@code null} for a projectile launched at a point or whose target is gone
+     */
+    public @Nullable Unit getTargetUnit() {
+        return this.targetUnit;
+    }
+
+    /**
+     * @return {@code true} if the projectile arrived and hit, {@code false} if it vanished or was removed without hitting
      */
     public boolean isHit() {
         return this.hit;
@@ -64,15 +77,18 @@ public final class ProjectileEndedEvent extends PostEvent {
      * Fills the event.
      *
      * @param projectile the projectile
-     * @param weapon     the weapon that launched it, or {@code null} if the content has none of the stored index
+     * @param credit     who is credited with the projectile
+     * @param targetUnit the target unit, or {@code null} for none
      * @param hit        whether the projectile arrived and hit
      * @throws IllegalStateException if the event is not open for filling
      */
-    public void set(@NotNull Projectile projectile, @Nullable WeaponType weapon, boolean hit) {
+    public void set(@NotNull Projectile projectile, @NotNull DamageCredit credit, @Nullable Unit targetUnit, boolean hit) {
         this.checkFilling();
 
         this.projectile = projectile;
-        this.weapon     = weapon;
-        this.hit        = hit;
+        this.credit.set(credit);
+        this.targetUnit = targetUnit;
+
+        this.hit = hit;
     }
 }

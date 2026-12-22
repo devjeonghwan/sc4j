@@ -682,22 +682,23 @@ public final class org.fogofwarlabs.sc4j.engine.column.ValueColumn<V> extends or
 
 public class org.fogofwarlabs.sc4j.engine.combat.AttackBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.combat.AttackBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem);
+  public org.fogofwarlabs.sc4j.engine.combat.AttackBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem, org.fogofwarlabs.sc4j.engine.combat.TargetPursuit);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public class org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
   public org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem, int);
   public org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem, int, org.fogofwarlabs.sc4j.engine.order.GroupArrival);
+  public org.fogofwarlabs.sc4j.engine.combat.AttackMoveBehavior(org.fogofwarlabs.sc4j.engine.combat.CombatSystem, int, org.fogofwarlabs.sc4j.engine.order.GroupArrival, org.fogofwarlabs.sc4j.engine.combat.TargetPursuit);
   public void start(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.combat.CombatSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.combat.Targeting,org.fogofwarlabs.sc4j.engine.combat.WeaponFire {
-  public abstract boolean pursueTarget(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getHitPoints(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getKillCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getMaximumHitPoints(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract void dealDamage(org.fogofwarlabs.sc4j.engine.entity.Unit, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract void dealDamage(org.fogofwarlabs.sc4j.engine.entity.Unit, int, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit);
   public abstract void dealWeaponDamage(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void setHitPoints(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
   public default void dealWeaponDamageAt(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
@@ -734,26 +735,24 @@ public class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem implements
   protected org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem(org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder);
   protected void onUnitSpawned(org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent);
   public boolean canAttack(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isInRange(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public boolean pursueTarget(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getHitPoints(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getKillCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getMaximumHitPoints(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public int getMountCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public int getRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
-  public int getTargetMount(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount> getMounts(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem();
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findTarget(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount findTargetMount(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public static final org.fogofwarlabs.sc4j.engine.column.ColumnKey<org.fogofwarlabs.sc4j.engine.column.IntColumn> KILL_COUNT;
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
-  public void dealDamage(org.fogofwarlabs.sc4j.engine.entity.Unit, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void dealDamage(org.fogofwarlabs.sc4j.engine.entity.Unit, int, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit);
   public void dealWeaponDamage(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void dealWeaponDamageAt(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
   public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
   public void setHitPoints(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public void setRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder {
@@ -763,28 +762,64 @@ public final class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Buil
   public org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder();
 }
 
+public class org.fogofwarlabs.sc4j.engine.combat.TargetPursuit {
+  public boolean pursue(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.combat.TargetPursuit();
+}
+
 public interface org.fogofwarlabs.sc4j.engine.combat.Targeting {
   public abstract boolean canAttack(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract boolean isInRange(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract int getTargetMount(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findTarget(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount findTargetMount(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.combat.UnitDamagedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean isLethal();
+  public int getAbsorbedDamage();
+  public int getDamage();
+  public int getPreviousHitPoints();
+  public org.fogofwarlabs.sc4j.engine.content.type.DamageKind getDamageKind();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
+  public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.combat.UnitDamagedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit, org.fogofwarlabs.sc4j.engine.content.type.DamageKind, int, int, int, boolean);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.combat.UnitDamagingEvent extends org.fogofwarlabs.sc4j.engine.event.PreEvent {
   public int getDamage();
   public org.fogofwarlabs.sc4j.engine.content.type.DamageKind getDamageKind();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
+  public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.combat.UnitDamagingEvent> TYPE;
-  public void reset(org.fogofwarlabs.sc4j.engine.content.type.DamageKind, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public void reset(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit, org.fogofwarlabs.sc4j.engine.content.type.DamageKind, int);
   public void setDamage(int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.combat.WeaponFire {
-  public abstract boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, int, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract int getMountCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public abstract int getRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public abstract boolean fireWeapon(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int getRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount> getMounts(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract void setRemainingCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.combat.WeaponFiredEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getAttackerUnit();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
+  public org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount getMount();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.combat.WeaponFiredEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Projectile);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.combat.WeaponFiringEvent extends org.fogofwarlabs.sc4j.engine.event.PreEvent {
+  public boolean isCancelled();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getAttackerUnit();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
+  public org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount getMount();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.combat.WeaponFiringEvent> TYPE;
+  public void reset(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void setCancelled(boolean);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.combat.WeaponHittingEvent extends org.fogofwarlabs.sc4j.engine.event.PreEvent {
@@ -795,6 +830,16 @@ public final class org.fogofwarlabs.sc4j.engine.combat.WeaponHittingEvent extend
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.combat.WeaponHittingEvent> TYPE;
   public void reset(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void setCancelled(boolean);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.combat.WeaponRangingEvent extends org.fogofwarlabs.sc4j.engine.event.PreEvent {
+  public int getRange();
+  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getAttackerUnit();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.combat.WeaponRangingEvent> TYPE;
+  public void reset(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public void setRange(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.command.CommandInput {
@@ -4616,40 +4661,66 @@ public final class org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource im
 }
 
 public final class org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles implements org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
-  public boolean launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getActiveCount();
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType findWeapon(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
+  public org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findSourceUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.movement.MotionState getMotionState();
+  public org.fogofwarlabs.sc4j.engine.player.Player findSourcePlayer(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles();
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void remove(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public void run(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
   public boolean isHit();
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon();
   public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
+  public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent> TYPE;
-  public void set(org.fogofwarlabs.sc4j.engine.entity.Projectile, org.fogofwarlabs.sc4j.engine.content.type.WeaponType, boolean);
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Projectile, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit, org.fogofwarlabs.sc4j.engine.entity.Unit, boolean);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.projectile.ProjectileLaunchedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public int getTargetX();
+  public int getTargetY();
+  public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
+  public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.projectile.ProjectileLaunchedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Projectile, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
-  public abstract boolean launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getActiveCount();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public abstract org.fogofwarlabs.sc4j.engine.content.type.WeaponType findWeapon(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public abstract org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
+  public abstract org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findSourceUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public abstract org.fogofwarlabs.sc4j.engine.movement.MotionState getMotionState();
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player findSourcePlayer(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public abstract void remove(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem> KEY;
 }
 
 public class org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem implements org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
-  public boolean launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getActiveCount();
-  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public org.fogofwarlabs.sc4j.engine.content.type.WeaponType findWeapon(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
+  public org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findSourceUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.movement.MotionState getMotionState();
+  public org.fogofwarlabs.sc4j.engine.player.Player findSourcePlayer(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem(int, org.fogofwarlabs.sc4j.engine.movement.MotionModel);
   public static final int DEFAULT_MAXIMUM_FLIGHT_TIME = 120;
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
   public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
+  public void remove(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public void run(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 

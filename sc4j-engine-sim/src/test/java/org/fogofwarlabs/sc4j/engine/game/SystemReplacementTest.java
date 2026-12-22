@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -29,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
 import org.jetbrains.annotations.NotNull;
@@ -37,6 +39,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Tests that the engine default parts work over a mod's own combat, production and harvest systems: the map placement fills the mod's
@@ -51,7 +54,6 @@ final class SystemReplacementTest {
     private static final int RALLY_Y = 300;
 
     private static final int LETHAL_DAMAGE = 1 << 20;
-    private static final int NO_MOUNT = -1;
     private static final int NO_RESOURCE_KIND = 0;
 
     private static final @NotNull ColumnKey<IntColumn> HIT_POINTS = ColumnKey.ofInt("test.hit-points", 0, ColumnReset.ON_ALLOCATE);
@@ -59,13 +61,17 @@ final class SystemReplacementTest {
     private static final @NotNull ColumnKey<IntColumn> RESOURCE_AMOUNT = ColumnKey.ofInt("test.resource-amount", 0, ColumnReset.ON_ALLOCATE);
 
     /**
-     * Keeps whole hit points per unit, attacks every enemy in reach with one point of damage and kills through the unit lifecycle.
+     * Keeps whole hit points per unit, gives units no weapon mounts and kills through the unit lifecycle.
      */
     private static final class MinimalCombatSystem implements CombatSystem {
+        private final @NotNull DamageCredit credit;
+
         private @Nullable Game game;
         private @Nullable IntColumn hitPoints;
 
         private MinimalCombatSystem() {
+            this.credit = new DamageCredit();
+
             this.game      = null;
             this.hitPoints = null;
         }
@@ -125,8 +131,8 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public int getTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
-            return NO_MOUNT;
+        public @Nullable WeaponMount findTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
+            return null;
         }
 
         @Override
@@ -135,55 +141,40 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public int getMountCount(@NotNull Unit unit) {
-            return 0;
+        public @NotNull List<@NotNull WeaponMount> getMounts(@NotNull Unit unit) {
+            return List.of();
         }
 
         @Override
-        public @Nullable WeaponType getWeapon(@NotNull Unit unit, int mountIndex) {
-            return null;
+        public int getRemainingCooldown(@NotNull Unit unit, @NotNull WeaponMount mount) {
+            throw Exceptions.newIllegalArgumentException("The unit {0} has no weapon mounts.", unit);
         }
 
         @Override
-        public int getRemainingCooldown(@NotNull Unit unit, int mountIndex) {
-            return 0;
+        public void setRemainingCooldown(@NotNull Unit unit, @NotNull WeaponMount mount, int ticks) {
+            throw Exceptions.newIllegalArgumentException("The unit {0} has no weapon mounts.", unit);
         }
 
         @Override
-        public boolean fireWeapon(@NotNull Unit unit, @NotNull Unit targetUnit) {
-            if (!this.canAttack(unit, targetUnit)) {
-                return false;
-            }
-
-            this.dealDamage(targetUnit, 1, unit);
-
-            return true;
-        }
-
-        @Override
-        public boolean fireWeapon(@NotNull Unit unit, int mountIndex, @NotNull Unit targetUnit) {
-            return this.fireWeapon(unit, targetUnit);
-        }
-
-        @Override
-        public boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit) {
+        public boolean fireWeapon(@NotNull Unit unit, @NotNull WeaponMount mount, @NotNull Unit targetUnit) {
             return false;
         }
 
         @Override
-        public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit) {
+        public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable DamageCredit credit) {
             int left = this.getHitPoints(targetUnit) - amount;
 
             this.setHitPoints(targetUnit, Math.max(0, left));
 
             if (left <= 0) {
-                requireValue(this.game).getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH);
+                requireValue(this.game).getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH, credit);
             }
         }
 
         @Override
         public void dealWeaponDamage(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit) {
-            this.dealDamage(targetUnit, 1, attackerUnit);
+            this.credit.set(attackerUnit, attackerUnit != null ? attackerUnit.getOwner() : null, weapon);
+            this.dealDamage(targetUnit, 1, this.credit);
         }
     }
 

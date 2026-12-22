@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -141,7 +142,8 @@ final class StandardCombatView implements CombatView {
      */
     @Override
     public int getWeaponDamage() {
-        WeaponType weapon = this.combat.getMountCount(this.unit) > 0 ? this.combat.getWeapon(this.unit, 0) : null;
+        List<WeaponMount> mounts = this.combat.getMounts(this.unit);
+        WeaponType weapon = !mounts.isEmpty() ? mounts.get(0).getWeapon() : null;
 
         return weapon != null ? this.game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.DAMAGE, weapon) : 0;
     }

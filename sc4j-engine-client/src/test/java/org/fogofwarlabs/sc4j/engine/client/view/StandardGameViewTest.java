@@ -374,7 +374,7 @@ final class StandardGameViewTest {
             Unit target = SkirmishScenario.spawnUnit(game, game.getPlayer(1), post, SCOUT_X + count * TARGET_SPACING, SCOUT_Y);
 
             Assertions.assertNotNull(target);
-            Assertions.assertTrue(projectiles.launch(bow, archer, target));
+            Assertions.assertNotNull(projectiles.launch(bow, archer, target));
 
             targets.add(target);
         }

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderBehavior;
 import org.fogofwarlabs.sc4j.engine.order.OrderContext;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -70,8 +71,14 @@ public class HoldPositionBehavior implements OrderBehavior<OrderContext> {
             context.getOrders().setOrderTargetUnit(unit, target);
         }
 
-        if (target != null) {
-            this.combat.fireWeapon(unit, target);
+        if (target == null) {
+            return;
+        }
+
+        WeaponMount mount = this.combat.findTargetMount(unit, target);
+
+        if (mount != null) {
+            this.combat.fireWeapon(unit, mount, target);
         }
     }
 }

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
@@ -57,10 +58,10 @@ final class ValuePropertyTest {
         StateSnapshot snapshot = StateSnapshot.capture(game);
         long hash = game.computeStateHash();
         WeaponType weapon = mounts.getFirst().getWeapon();
-        TargetFilter ownOnly = new TargetFilter.Builder().addRelation(TargetRelation.OWN).build();
+        TargetFilter airOnly = new TargetFilter.Builder().addLayer(MovementLayer.AIR).build();
         TargetFilter original = game.getContent().getTable(WeaponType.KIND).get(WeaponProperties.TARGETS, weapon);
 
-        game.getContent().getTable(WeaponType.KIND).set(WeaponProperties.TARGETS, weapon, ownOnly);
+        game.getContent().getTable(WeaponType.KIND).set(WeaponProperties.TARGETS, weapon, airOnly);
 
         Assertions.assertFalse(combat.canAttack(attacker, target), "the combat sees the game's filter");
         Assertions.assertNotEquals(hash, game.computeStateHash());
@@ -68,7 +69,7 @@ final class ValuePropertyTest {
 
         units.set(UnitProperties.WEAPONS, spearman, List.of());
 
-        Assertions.assertEquals(-1, combat.getTargetMount(attacker, target));
+        Assertions.assertNull(combat.findTargetMount(attacker, target));
 
         snapshot.restore(game);
 

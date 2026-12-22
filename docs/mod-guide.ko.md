@@ -431,8 +431,15 @@ registration.getGameDefinition()
 
 역할:
 
-- 전투에는 표적 역할(`Targeting`: `canAttack`, `isInRange`, `getTargetMount`, `findTarget`)과 무기 역할(`WeaponFire`: 마운트, `getRemainingCooldown`, `fireWeapon(unit, target)`, 마운트를 지정하는 애니메이션용 `fireWeapon(unit, mountIndex, target)`)이 있습니다.
-- 투사체는 무기를 알려 주고(`ProjectileSystem.getWeapon`) 끝을 `ProjectileEndedEvent`로 알립니다(명중 또는 소멸).
+- 전투에는 표적 역할(`Targeting`: `canAttack`, `isInRange`, `findTargetMount`, `findTarget`)과 무기 역할(`WeaponFire`: `getMounts`, 마운트별 `getRemainingCooldown`과 `setRemainingCooldown`, `fireWeapon(unit, mount, target)`)이 있습니다.
+  - 마운트는 유닛 종류 `weapons`의 `WeaponMount` 개체이고 동일성으로 비교합니다. 마운트 번호를 쓰는 애니메이션은 `getMounts(unit)`에서 꺼냅니다.
+  - `canAttack`은 관계를 보지 않습니다. 공격 지시는 무기가 고르는 어느 유닛이든, 자기 유닛도 표적으로 삼을 수 있습니다.
+  - `findTarget`(지키기, 공격 이동, 위치 고수)은 주인이 보는 유닛 중 관계를 고르는 마운트가 있는 유닛(필터가 관계를 적지 않으면 적)만, 무기의 최소 사거리와 표적 획득 거리 사이에서 잡습니다.
+  - 엔진 기본 우클릭(`StandardSmartAction`)은 적 유닛만 공격하고 나머지에는 이동합니다.
+  - 공격과 공격 이동 동작은 사거리 밖 표적을 `TargetPursuit`로 쫓습니다. 다른 추격으로 만든 동작은 그 규칙으로 다가갑니다.
+  - `dealDamage(target, amount, credit)`는 `DamageCredit`(또는 `null`)을 받습니다. 제거 이벤트가 싣는 공적과 같습니다.
+- 투사체: `launch`는 `Projectile` 또는 `null`을 돌려줍니다. `launch(weapon, source, x, y)`는 지점으로 날립니다(선택, `UnsupportedOperationException`). `remove(projectile)`는 명중 없이 끝냅니다. `findWeapon`, `findSourceUnit`, `findSourcePlayer`, `findTargetUnit`는 날고 있는 투사체를 읽습니다.
+- 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 false)은 공격하지도, 투사체를 쏘지도, 표적이 되지도 않습니다.
 - 채집은 읽기 전용 뷰입니다: 자원 종류와 양, `findResourceContainer`, `findDropOff`, `isInReach`, `getGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정합니다.
   - 맵 채우기 `setResources`가 있습니다.
   - 일꾼 행동의 선택 단계가 있습니다: `findTrips()`, `setGatherTarget`, `gather`, `deliver`를 가진 `HarvestTrips`.
@@ -480,8 +487,11 @@ registration.getGameDefinition()
 - 시스템은 일어난 일을 게임의 이벤트 버스(`game.getEvents()`)에 이벤트로 냅니다: 사후 이벤트는 일어난 일을 알리고, 사전 이벤트는 일어나기 전에 묻습니다.
 - 시스템은 `attach`에서 리스너를 더합니다(`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`). 다른 리스너는 `GameDefinition.Builder.addEventListeners((context, events) -> ...)`에서 오며, 시스템 뒤에 붙습니다.
 - 리스너는 등록 순서로 불립니다. 사전 이벤트는 한 리스너가 취소한 뒤에도 모든 리스너를 부르므로, 신경 쓰는 리스너는 `isCancelled()`를 확인하고 뒤 리스너가 답을 바꿀 수 있습니다.
-- 시스템 인터페이스는 모든 구현이 내는 이벤트를 말하고, Standard 시스템의 클래스 설명은 그 시스템만의 이벤트를 말합니다.
-- 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitDamagingEvent`(`setDamage`), `WeaponHittingEvent`(취소 = 빗나감), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent`, `TriggerMessageSentEvent`.
+- 시스템 인터페이스는 구현이 자기 규칙에 그 자리가 있을 때 내는 이벤트를 말하고, Standard 시스템의 클래스 설명은 그 시스템이 내는 이벤트를 말합니다.
+- 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `TriggerMessageSentEvent`와 전투 이벤트:
+  - `WeaponRangingEvent`(`setRange`, 사거리 미리보기도 물음), `WeaponFiringEvent`(취소 = 발사 없음, 재사용 대기시간 없음), `WeaponFiredEvent`(투사체를 쏜 뒤, 그 투사체 또는 즉시 명중이면 `null`), `WeaponHittingEvent`(취소 = 빗나감);
+  - `UnitDamagingEvent`(`setDamage`, 모든 피해, 공적과 피해 종류 또는 `null`), `UnitDamagedEvent`(피해, 흡수된 피해, 이전 체력, 치명 여부. 치명타가 유닛을 제거하기 전);
+  - `ProjectileLaunchedEvent`, `ProjectileEndedEvent`(명중 또는 소멸), 둘 다 발사 유닛, 발사 플레이어, 무기의 공적을 싣습니다.
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 
 #### 2.2.6 유닛 생명주기
@@ -551,7 +561,7 @@ registration.getGameDefinition()
 - 명령어는 컨텍스트로 애니메이션 개체에 작용합니다(`context.getAnimated()`, 개체, 시각 타입, 프레임, `showFrame`을 가진 `Animated`. `context.getCallStack()`).
 - 게임의 나머지에는 인터페이스로 찾는 효과 서비스로 닿습니다(`context.require(SoundEffects.class)`).
 - 엔진 서비스는 `SoundEffects`, `MovementEffects`, `WeaponEffects`(`FireWeapon`은 유닛의 무기 마운트 인덱스를 받음)이며, 기본값은 `StandardSoundEffects`, `StandardMovementEffects(motionModel)`, `StandardWeaponEffects`입니다.
-- `StandardWeaponEffects`는 지정한 마운트를 전투 시스템으로 발사합니다(재사용 대기시간과 사거리를 검사하는 `fireWeapon(unit, mountIndex, target)`).
+- `StandardWeaponEffects`는 `getMounts(unit)`에서 그 번호의 마운트를 전투 시스템으로 발사합니다(재사용 대기시간과 사거리를 검사하는 `fireWeapon(unit, mount, target)`).
 - 오버레이와 다른 자식 시각은 게임 자신의 종류의 개체이며, 자기 명령어와 서비스를 가집니다.
 - 게임은 자기 `AnimationService` 인터페이스를 선언하고, `new AnimationServices.Builder().add(TorchEffects.class, torches)`로 구현을 등록하고, 자기 명령어에서 호출해 효과를 더합니다. 엔진 인터페이스는 바뀌지 않습니다.
 

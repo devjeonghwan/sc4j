@@ -431,8 +431,15 @@ Everything one engine part asks of another is on the system interface, so a mod'
 
 Roles:
 
-- Combat has a targeting role (`Targeting`: `canAttack`, `isInRange`, `getTargetMount`, `findTarget`) and a weapon role (`WeaponFire`: mounts, `getRemainingCooldown`, `fireWeapon(unit, target)`, and `fireWeapon(unit, mountIndex, target)` for an animation that names its mount).
-- Projectiles tell their weapon (`ProjectileSystem.getWeapon`) and announce their end with `ProjectileEndedEvent` (hit or vanished).
+- Combat has a targeting role (`Targeting`: `canAttack`, `isInRange`, `findTargetMount`, `findTarget`) and a weapon role (`WeaponFire`: `getMounts`, `getRemainingCooldown` and `setRemainingCooldown` per mount, `fireWeapon(unit, mount, target)`).
+  - A mount is a `WeaponMount` object of the unit type's `weapons`, compared by identity; an animation that names a mount index takes it from `getMounts(unit)`.
+  - `canAttack` does not look at relations: an attack order may target any unit the weapon selects, own units included.
+  - `findTarget` (guard, attack-move, hold position) takes only units the owner sees, with a mount that selects the relation (enemies unless a filter lists relations), between the weapon's minimum range and the acquisition range.
+  - The engine default right click (`StandardSmartAction`) attacks enemy units only and moves on others.
+  - The attack and attack-move behaviors pursue a target out of range with a `TargetPursuit`; a behavior created with another pursuit closes in by its rule.
+  - `dealDamage(target, amount, credit)` takes a `DamageCredit` (or `null`), the same credit the removal events carry.
+- Projectiles: `launch` returns the `Projectile` or `null`; `launch(weapon, source, x, y)` flies at a point (optional, `UnsupportedOperationException`); `remove(projectile)` ends one without a hit; `findWeapon`, `findSourceUnit`, `findSourcePlayer`, `findTargetUnit` read one in flight.
+- Units in the game off the map (`Unit.isInWorld()` false) neither attack, launch nor are targets.
 - Harvest is a read-only view: resource kinds and amounts, `findResourceContainer`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in.
   - It has the map fill `setResources`.
   - It has the optional trip steps of the worker behaviors: `findTrips()`, a `HarvestTrips` with `setGatherTarget`, `gather`, `deliver`.
@@ -480,8 +487,11 @@ Systems with resources:
 - A system publishes what happens as events on the game's event bus (`game.getEvents()`): a post event says what happened, a pre event asks before it happens.
 - A system adds its listeners in its `attach` (`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`); other listeners come from `GameDefinition.Builder.addEventListeners((context, events) -> ...)`, after the systems.
 - Listeners run in registration order; a pre event calls every listener, also after one cancelled it, so a listener that cares checks `isCancelled()` and a later listener may change the answer.
-- A system interface says which events every implementation publishes; a Standard system's class description names its own.
-- Engine events of the simulation: the unit lifecycle (below), `UnitBlockingEvent` (`setBlocking`, also asked by searches and previews), `UnitDamagingEvent` (`setDamage`), `WeaponHittingEvent` (cancel = miss), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent` and `TriggerMessageSentEvent`.
+- A system interface says which events an implementation publishes at the points where its rules have them; a Standard system's class description names those it publishes.
+- Engine events of the simulation: the unit lifecycle (below), `UnitBlockingEvent` (`setBlocking`, also asked by searches and previews), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `TriggerMessageSentEvent` and the combat events:
+  - `WeaponRangingEvent` (`setRange`, also asked by range previews), `WeaponFiringEvent` (cancel = no shot, no cooldown), `WeaponFiredEvent` (after the launch, with the projectile or `null` for a hit at once), `WeaponHittingEvent` (cancel = miss);
+  - `UnitDamagingEvent` (`setDamage`, every damage with its credit and damage kind or `null`), `UnitDamagedEvent` (damage, absorbed damage, previous hit points, lethal; before a lethal hit removes the unit);
+  - `ProjectileLaunchedEvent` and `ProjectileEndedEvent` (hit or vanished), both with the credit of source unit, source player and weapon.
 - Without a listener every Standard system behaves the same and fills no event.
 
 #### 2.2.6 Unit lifecycle
@@ -551,7 +561,7 @@ Effects:
 - Instructions act on the animated entity through the context (`context.getAnimated()`, an `Animated`: entity, visual type, frame, `showFrame`; `context.getCallStack()`).
 - They reach the rest of the game through effect services they look up by interface (`context.require(SoundEffects.class)`).
 - The engine services are `SoundEffects`, `MovementEffects` and `WeaponEffects` (`FireWeapon` takes a weapon mount index of the unit), with the defaults `StandardSoundEffects`, `StandardMovementEffects(motionModel)` and `StandardWeaponEffects`.
-- `StandardWeaponEffects` fires the named mount through the combat system (`fireWeapon(unit, mountIndex, target)`, which checks its cooldown and range).
+- `StandardWeaponEffects` fires the mount of the index in `getMounts(unit)` through the combat system (`fireWeapon(unit, mount, target)`, which checks its cooldown and range).
 - Overlays and other child visuals are entities of a game's own kind, with its own instruction and service.
 - A game adds an effect by declaring its own `AnimationService` interface, registering an implementation in `new AnimationServices.Builder().add(TorchEffects.class, torches)` and calling it from its own instruction; no engine interface changes.
 

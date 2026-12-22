@@ -269,6 +269,8 @@ final class UnitContainmentSystemsTest {
         Unit archer = spawn(game, game.getPlayer(0), this.scenario.getArcher(), CARGO_X, CARGO_Y);
         Unit enemy = spawn(game, game.getPlayer(1), this.scenario.getSpearman(), CARGO_X + NEARBY, CARGO_Y);
 
+        ((TickPhase) game.getSystem(VisibilitySystem.KEY)).run(game);
+
         Assertions.assertTrue(combat.canAttack(archer, enemy));
         Assertions.assertSame(enemy, combat.findTarget(archer));
 

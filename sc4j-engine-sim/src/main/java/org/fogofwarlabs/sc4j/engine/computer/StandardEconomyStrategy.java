@@ -52,7 +52,7 @@ public class StandardEconomyStrategy implements EconomyStrategy {
         int searchRange = context.getSettings().getResourceSearchRange();
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() != player || unit.getType() != worker || !context.isIdle(unit)) {
+            if (unit.getOwner() != player || unit.getType() != worker || !unit.isInWorld() || !context.isIdle(unit)) {
                 continue;
             }
 

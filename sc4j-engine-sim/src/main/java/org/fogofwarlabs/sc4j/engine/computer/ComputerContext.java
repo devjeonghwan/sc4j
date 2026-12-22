@@ -285,8 +285,8 @@ public final class ComputerContext {
 
 
     /**
-     * Counts the player's units by type and finds the base for a new decision. Buildings under construction and buildings a worker is ordered
-     * to build count as well.
+     * Counts the player's units on the map by type and finds the base for a new decision. Buildings under construction and buildings a worker is
+     * ordered to build count as well.
      */
     public void refresh() {
         EntityPool<Unit> units = this.game.getPool(Unit.KIND);
@@ -297,13 +297,13 @@ public final class ComputerContext {
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             UnitType type = unit.getType();
 
-            if (unit.getOwner() != this.player || type == null) {
+            if (unit.getOwner() != this.player || type == null || !unit.isInWorld()) {
                 continue;
             }
 
             this.counts[this.unitTypes.indexOf(type)]++;
 
-            UnitType planned = this.construction.getConstructionType(unit);
+            UnitType planned = this.construction.findConstructionType(unit);
 
             if (planned != null && this.construction.getConstructedBuilding(unit) == null) {
                 this.counts[this.unitTypes.indexOf(planned)]++;

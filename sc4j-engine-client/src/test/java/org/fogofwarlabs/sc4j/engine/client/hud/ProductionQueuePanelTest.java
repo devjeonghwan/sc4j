@@ -180,7 +180,7 @@ final class ProductionQueuePanelTest {
     private static @NotNull Unit placeBuilding(@NotNull ConstructionSystem construction, @NotNull Unit worker, @NotNull SkirmishScenario content) {
         for (int step = 1; step <= SITE_TRIES; step++) {
             int offset = step * SkirmishScenario.TILE_SIZE;
-            Unit building = construction.requireSteps().placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
+            Unit building = construction.placeBuilding(worker, content.getKeep(), KEEP_X + offset, KEEP_Y + offset);
 
             if (building != null) {
                 return building;

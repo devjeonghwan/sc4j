@@ -143,8 +143,9 @@ public final class ExampleRules {
     }
 
     /**
-     * Defines the example's games on an open game definition: the tick rate, the maps, the engine default ruleset, the content and the example's
-     * numbers of the combat, production, construction and harvest systems ({@link GameDefinition.Builder#useSystem}).
+     * Defines the example's games on an open game definition: the tick rate, the maps, the engine default ruleset, the content, the example's
+     * numbers of the combat, production, construction and harvest systems ({@link GameDefinition.Builder#useSystem}) and the production pause
+     * ({@link ProductionPause}).
      *
      * @param builder the open game definition builder of the example's games
      */
@@ -161,6 +162,7 @@ public final class ExampleRules {
                        .setBuildOrder(this.content.getOrders().getStandardOrders().getBuild())
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
-               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH));
+               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH))
+               .useSystem(ProductionPause.KEY, context -> new ProductionPause());
     }
 }

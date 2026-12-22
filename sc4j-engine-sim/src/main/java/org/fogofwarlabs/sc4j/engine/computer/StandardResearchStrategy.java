@@ -53,7 +53,7 @@ public class StandardResearchStrategy implements ResearchStrategy {
         for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
             UnitType type = producer.getType();
 
-            if (producer.getOwner() != player || type == null || !producer.isComplete() ||
+            if (producer.getOwner() != player || type == null || !producer.isInWorld() || !producer.isComplete() ||
                 !context.getUnitTypes().has(UnitProperties.TAGS, type, UnitTag.STRUCTURE)) {
                 continue;
             }

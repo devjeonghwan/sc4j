@@ -15,23 +15,27 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Trains units in the queue of each producing unit: the unit types to make, one entry after the other. Commands and computer players add and
- * cancel entries through the player actions ({@link PlayerActions}), which pass the request of the
- * action ({@link #enqueueUnit(ActionRequest, Unit, UnitType)}, {@link #cancel(ActionRequest, Unit, int)}). The system's tick phase advances the
- * queues and spawns the units they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem} and
- * rally points the {@link RallyPoints}.
+ * cancel entries through the player actions ({@link PlayerActions}), which pass the request of the action
+ * ({@link #enqueueUnit(ActionRequest, Unit, UnitType)}, {@link #cancelTraining(ActionRequest, Unit, int)}). The system's tick phase advances
+ * the queues and spawns the units they make. Research is the {@link ResearchSystem}, construction by workers the {@link ConstructionSystem}
+ * and rally points the {@link RallyPoints}.
  * <p>
  * Queue slots count from {@code 0}, the entry in progress first. {@link #checkTraining} holds the rules that {@link #enqueueUnit(Unit, UnitType)}
  * applies. A game without a production system gets {@link NoProduction}.
  * <p>
- * Determinism contract: an enqueue checks the entry, then spends its cost, and changes nothing when the check fails; {@link #cancel(Unit, int)}
- * refunds the implementation's documented share; an operation with a preview request changes nothing; the operations draw no random value and
- * allocate nothing. The queries and checks change nothing.
+ * Determinism contract: an enqueue checks the entry, then spends its cost, and changes nothing when the check fails;
+ * {@link #cancelTraining(Unit, int)} refunds the implementation's documented share; an operation with a preview request changes nothing; the
+ * operations draw no random value and allocate nothing. The queries and checks change nothing.
  * <p>
  * The engine default ({@link StandardProductionSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs
  * this step inside the sequence of another system implements the interface alone and calls its implementation from there.
  * <p>
- * Events: an implementation announces the front queue slot when its unit is made and placed ({@link QueueEntryClearedEvent}), and each entry
- * that moves to an earlier slot after a cancel ({@link QueueEntryMovedEvent}).
+ * Events: an implementation announces each added entry ({@link QueueEntryAddedEvent}), each emptied slot with its cause
+ * ({@link QueueEntryClearedEvent}: the unit was made and placed, the entry was cancelled), each entry that moves to an earlier slot
+ * ({@link QueueEntryMovedEvent}) and each made unit after its entry left the queue ({@link UnitProducedEvent}). An implementation that advances
+ * queues by ticks asks before each advance, also before the front entry starts ({@link ProductionAdvancingEvent}).
+ * <p>
+ * Units off the map ({@link Unit#isInWorld()}) do not advance their queue.
  */
 public interface ProductionSystem extends GameSystem {
     /**
@@ -80,6 +84,17 @@ public interface ProductionSystem extends GameSystem {
      * @return the remaining ticks, {@code 0} if the front entry has not started or the queue is empty
      */
     int getQueueRemainingTime(@NotNull Unit producer);
+
+    /**
+     * Sets the ticks the started front entry of a producer's queue still needs. Changes nothing for a producer whose front entry has not started.
+     * An implementation that keeps no remaining time throws {@link UnsupportedOperationException}.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     * @throws IllegalArgumentException      if the ticks are negative
+     * @throws UnsupportedOperationException if the implementation keeps no remaining time
+     */
+    void setQueueRemainingTime(@NotNull Unit producer, int time);
 
     /**
      * Returns the total ticks of the front entry of a producer's queue.
@@ -170,33 +185,33 @@ public interface ProductionSystem extends GameSystem {
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up, each announced ({@link QueueEntryMovedEvent}).
+     * Cancels one entry of a producer's queue; the slot is announced ({@link QueueEntryClearedEvent}) and the later entries move up, each
+     * announced ({@link QueueEntryMovedEvent}).
      *
      * @param producer the producing unit
      * @param slot     the queue slot
      * @return {@code true} if an entry was cancelled, {@code false} if the slot is empty
      */
-    boolean cancel(@NotNull Unit producer, int slot);
+    boolean cancelTraining(@NotNull Unit producer, int slot);
 
     /**
-     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancel}
-     * for a producer that is not under construction), which has checked that the request's player owns the producer; the later entries move up.
-     * A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose production rules depend on the
-     * command that carries the request overrides this method.
+     * Cancels one entry of a producer's queue for the request of an action ({@link PlayerActions#cancelTraining}), which has checked that the
+     * request's player owns the producer; the later entries move up. A preview request ({@link ActionRequest#isPreview()}) is only checked and
+     * changes nothing. A game whose production rules depend on the command that carries the request overrides this method.
      * <p>
      * The default answers a preview by whether the slot holds an entry ({@link #getQueueLength}) and cancels the entry of an executing request
-     * ({@link #cancel(Unit, int)}).
+     * ({@link #cancelTraining(Unit, int)}).
      *
      * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
      * @param producer the producing unit
      * @param slot     the queue slot
      * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} for an empty slot, else why not
      */
-    default @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
+    default @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
         if (request.isPreview()) {
             return slot >= 0 && slot < this.getQueueLength(producer) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
         }
 
-        return this.cancel(producer, slot) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+        return this.cancelTraining(producer, slot) ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
     }
 }

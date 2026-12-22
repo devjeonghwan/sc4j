@@ -390,6 +390,24 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     }
 
     /**
+     * Sets the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     *
+     * @param unit    the unit
+     * @param operand the new operand, or {@code null} for none
+     * @throws IllegalArgumentException if the operand is not registered in the game content
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public void setOrderOperand(@NotNull Unit unit, @Nullable ContentType operand) {
+        int operandIndex = requireAttached(this.content).requireIndex(operand);
+        int operandKindIndex = this.getOperandKindIndex(operand);
+        int index = unit.getIndex();
+
+        requireAttached(this.operandKinds).set(index, operandKindIndex);
+        requireAttached(this.operands).set(index, operandIndex);
+    }
+
+    /**
      * Returns the number of orders queued after a unit's current order.
      *
      * @param unit the unit

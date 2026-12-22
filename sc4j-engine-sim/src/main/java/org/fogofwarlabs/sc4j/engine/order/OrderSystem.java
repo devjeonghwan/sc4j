@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.order;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.GroupOrder;
@@ -103,6 +104,20 @@ public interface OrderSystem extends GameSystem {
      * @param targetUnit the new target unit, or {@code null} for the target point
      */
     void setOrderTargetUnit(@NotNull Unit unit, @Nullable Unit targetUnit);
+
+    /**
+     * Sets the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * <p>
+     * The default throws {@link UnsupportedOperationException}: the system keeps no operand.
+     *
+     * @param unit    the unit
+     * @param operand the new operand, or {@code null} for none
+     * @throws IllegalArgumentException      if the operand is not registered in the game content
+     * @throws UnsupportedOperationException if the system keeps no operand
+     */
+    default void setOrderOperand(@NotNull Unit unit, @Nullable ContentType operand) {
+        throw Exceptions.newUnsupportedOperationException("The order system {0} keeps no order operand.", this.getClass().getName());
+    }
 
     /**
      * Returns the number of orders queued after a unit's current order.

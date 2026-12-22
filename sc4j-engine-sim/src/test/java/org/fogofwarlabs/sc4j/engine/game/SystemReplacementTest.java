@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.economy.GatherBehavior;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
@@ -28,7 +29,7 @@ import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
 import org.jetbrains.annotations.NotNull;
@@ -188,25 +189,26 @@ final class SystemReplacementTest {
     }
 
     /**
-     * Makes a unit at once at its producer when it is queued, free of cost, and sends it to the producer's rally point; it has no queue.
+     * Makes a unit at once at its producer when it is queued, free of cost, and announces it ({@link UnitProducedEvent}), on which the rally
+     * points send it to the producer's rally point; it has no queue.
      */
     private static final class InstantProductionSystem implements ProductionSystem, TickPhase {
         private @Nullable Game game;
-        private @Nullable RallyPoints rallyPoints;
+        private @Nullable EventChannel<UnitProducedEvent> produced;
 
         private int madeCount;
 
         private InstantProductionSystem() {
-            this.game        = null;
-            this.rallyPoints = null;
+            this.game     = null;
+            this.produced = null;
 
             this.madeCount = 0;
         }
 
         @Override
         public void attach(@NotNull Game game) {
-            this.game        = game;
-            this.rallyPoints = game.getSystem(RallyPoints.KEY);
+            this.game     = game;
+            this.produced = game.getEvents().getChannel(UnitProducedEvent.TYPE);
         }
 
         @Override
@@ -232,6 +234,10 @@ final class SystemReplacementTest {
         @Override
         public int getQueueRemainingTime(@NotNull Unit producer) {
             return 0;
+        }
+
+        @Override
+        public void setQueueRemainingTime(@NotNull Unit producer, int time) {
         }
 
         @Override
@@ -276,16 +282,24 @@ final class SystemReplacementTest {
             Unit unit = requireValue(this.game).getUnitLifecycle().spawn(owner, type, producer.getPositionX(), producer.getPositionY());
 
             if (unit != null) {
+                EventChannel<UnitProducedEvent> channel = requireValue(this.produced);
+
                 requireValue(this.game).getUnitLifecycle().complete(unit);
-                requireValue(this.rallyPoints).sendToRallyPoint(producer, unit);
                 this.madeCount++;
+
+                if (channel.isListened()) {
+                    UnitProducedEvent event = channel.prepare();
+
+                    event.set(producer, unit);
+                    channel.publish(event);
+                }
             }
 
             return verdict;
         }
 
         @Override
-        public boolean cancel(@NotNull Unit producer, int slot) {
+        public boolean cancelTraining(@NotNull Unit producer, int slot) {
             return false;
         }
 

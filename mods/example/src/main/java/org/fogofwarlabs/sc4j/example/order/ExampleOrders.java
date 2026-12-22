@@ -9,23 +9,29 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the order types of the example, the engine default order types its pack content declares ({@link StandardOrders}), and its command
- * stream: the engine default commands ({@link StandardCommands}) and the example's own tick rate command ({@link SetTickRateCommandType}, at
- * {@value #TICK_RATE_COMMAND_ID}). The engine default ruleset gives the order types their behaviors.
+ * stream: the engine default commands ({@link StandardCommands}), the example's own tick rate command ({@link SetTickRateCommandType}, at
+ * {@value #TICK_RATE_COMMAND_ID}) and its pause command ({@link PauseProductionCommandType}, at {@value #PAUSE_COMMAND_ID}). The engine default
+ * ruleset gives the order types their behaviors.
  */
 public final class ExampleOrders {
     /**
      * The id of the tick rate command in the example's command stream.
      */
     public static final int TICK_RATE_COMMAND_ID = StandardCommands.FIRST_MOD_ID;
+    /**
+     * The id of the pause command in the example's command stream.
+     */
+    public static final int PAUSE_COMMAND_ID = TICK_RATE_COMMAND_ID + 1;
 
     private final @NotNull StandardOrders orders;
 
     private final @NotNull SetTickRateCommandType tickRateCommand;
+    private final @NotNull PauseProductionCommandType pauseCommand;
     private final @NotNull StandardCommands commands;
 
     /**
-     * Creates an {@link ExampleOrders} instance with the order types of the example's pack content, the engine default commands and the tick
-     * rate command.
+     * Creates an {@link ExampleOrders} instance with the order types of the example's pack content, the engine default commands, the tick
+     * rate command and the pause command.
      *
      * @param schema    the content with the pack's types registered
      * @param namespace the namespace of the example's pack
@@ -35,7 +41,8 @@ public final class ExampleOrders {
         this.orders = StandardOrders.find(schema, namespace);
 
         this.tickRateCommand = new SetTickRateCommandType(TICK_RATE_COMMAND_ID);
-        this.commands        = new StandardCommands.Builder().addCommand(this.tickRateCommand).build();
+        this.pauseCommand    = new PauseProductionCommandType(PAUSE_COMMAND_ID);
+        this.commands        = new StandardCommands.Builder().addCommand(this.tickRateCommand).addCommand(this.pauseCommand).build();
     }
 
     /**
@@ -57,6 +64,13 @@ public final class ExampleOrders {
      */
     public @NotNull SetTickRateCommandType getTickRateCommand() {
         return this.tickRateCommand;
+    }
+
+    /**
+     * @return the pause command type of the example's command stream
+     */
+    public @NotNull PauseProductionCommandType getPauseCommand() {
+        return this.pauseCommand;
     }
 
     /**

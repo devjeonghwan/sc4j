@@ -437,18 +437,25 @@ registration.getGameDefinition()
   - 맵 채우기 `setResources`가 있습니다.
   - 일꾼 행동의 선택 단계가 있습니다: `findTrips()`, `setGatherTarget`, `gather`, `deliver`를 가진 `HarvestTrips`.
   - 일꾼이 자기 명령으로 채집하는 게임은 `null`을 돌려주며, 그러면 표준 규칙 세트는 채집과 반납 행동을 등록하지 않습니다.
-- 건설은 검사와 명령을 가진 뷰입니다: `isNearSite`, `checkConstruction`, 건물 타입을 피연산자로 가진 표적의 `orderConstruction(request, worker, type, x, y, orderType)`, `isSiteCheckedOnOrder()`(명령이 부지를 검사하는지, `StandardConstructionSystem.Builder.setSiteCheckedOnOrder`).
-  - 커맨드가 다른 명령으로 짓는 게임은 `PlayerActions.build(request, worker, type, x, y, orderType)`로 커맨드마다 명령을 넘깁니다. `null`이나 명령 없는 형태는 시스템이 고른 명령을 씁니다.
+- 건설은 평범한 명령입니다: `isNearSite`, `checkConstruction`, 건물 타입을 피연산자로 가진 표적의 `orderConstruction(request, worker, type, x, y, orderType, queued)`(`findConstructionType`, `setConstructionType`). 명령은 받을 때 부지를 검사하고, `queued`면 일꾼의 명령 뒤에서 기다립니다.
+  - 커맨드가 다른 명령으로 짓는 게임은 `PlayerActions.build(request, worker, type, x, y, orderType, queued)`로 커맨드마다 명령을 넘깁니다. `null`이나 명령 없는 형태는 시스템이 고른 명령을 씁니다.
   - 표준 시스템은 설정의 건설 명령(`setBuildOrder`, `addBuildOrder`)을 주고 다른 것은 거부합니다.
-  - `BuildBehavior`의 선택 단계: `findSteps()`, `placeBuilding`, `setConstructedBuilding`, `clearConstruction`을 가진 `ConstructionSteps`. `null`이면 건설 행동을 등록하지 않습니다.
-  - 그 `PlacementRules`: 점유 영역, `PlacementVerdict`를 주는 `checkSite`, 배치 방해물, 탐색의 부지 간격.
+  - `BuildBehavior`는 명령이 시작할 때 부지를 다시 검사하고 시스템의 단계로 건물을 놓습니다: `placeBuilding`, `attachBuilder`, `detachBuilder`.
+  - `setConstructionRemainingTime(building, time)`은 남은 시간을 바꾸고, `ConstructionAdvancingEvent`는 한 틱에 건물이 얼마나 나아가는지 정합니다(`setAmount`, 취소 = 진행 없음).
+  - 이벤트: `ConstructionStartedEvent`, `ConstructionCompletedEvent`, `ConstructionCancelledEvent`.
+  - 그 `PlacementRules`: 점유 영역, `PlacementVerdict`를 주는 `checkSite`, 배치 방해물, 탐색의 부지 간격. 맵 밖 유닛은 부지를 막지 않습니다.
 - 부지 검사는 건설자를 받습니다(`checkSite(builder, type, x, y, viewer)`, `checkCell(builder, ...)`).
   - 부지로 가거나 건물이 되는 건설자(일꾼 등)는 부지를 막지 않고, 그대로 남는 건설자(건물 등)는 막습니다.
-  - 규칙은 부지와 함께 오는 점유 영역(애드온 등)을 줄 수 있습니다: `findAttachedFootprint(builder, type)`, 어느 타입의 오프셋 위치 `AttachedFootprint`. 클라이언트의 배치 레이어가 부지와 함께 그립니다.
+  - `SiteCheckingEvent`는 표준 규칙이 놓을 수 있다고 본 부지에 게임 자신의 거부를 더합니다(`setRefusal(verdict)`). 미리 보기도 묻으므로 리스너는 아무것도 바꾸지 않습니다.
   - 표준 건설 시스템은 게임이 주는 규칙으로 검사합니다(`StandardConstructionSystem.Builder.setPlacementRulesFactory(game -> ...)`, 기본값 `StandardPlacementRules`).
   - 게임 자신의 거부는 `PlacementVerdict.ofRefusal(name)` 상수이며 `getPlacement()`와 함께 `ActionVerdict.Reason.INVALID_SITE`로 보고됩니다. 클라이언트는 게임의 `ContentNames.findSiteRefusalText(refusal)`이 주는 텍스트를 보여 줍니다.
 - 집결 지점은 점이나 유닛입니다(`RallyPoints.setRallyTarget(producer, target)`, `findRallyTarget(producer)`, `PlayerActions.setRallyTarget`, `SetRallyPointCommandType.create(game, producer, target)`).
-  - 만들어진 유닛은 표적 유닛으로 가는 집결 명령을 받고, 게임을 떠난 표적은 마지막으로 정한 자리에 점을 남깁니다.
+  - 만들어진 유닛은 표적 유닛으로 가는 집결 명령을 받고(`StandardRallyPoints`가 `UnitProducedEvent`를 들음), 게임을 떠난 표적은 마지막으로 정한 자리에 점을 남깁니다.
+- 생산과 연구:
+  - `setQueueRemainingTime(producer, time)`과 `setResearchRemainingTime(producer, time)`은 시작한 항목과 연구의 남은 시간을 바꿉니다.
+  - `ProductionAdvancingEvent`와 `ResearchAdvancingEvent`는 한 틱에 얼마나 나아가는지 정합니다(`setAmount`, 취소 = 진행 없음).
+  - 이벤트: `QueueEntryAddedEvent`, `ClearCause`(`PRODUCED`, `CANCELLED` 또는 게임 자신의 것)를 가진 `QueueEntryClearedEvent`, `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
+  - 표준 생산은 만든 유닛을 생산자 둘레의 빈 위치에 놓습니다. 맵 밖 생산자는 대기열과 연구를 멈춥니다.
   - 클라이언트는 생산자의 소유자가 유닛을 보는 동안만 유닛 위의 집결 지점을 보여 주고, 아니면 소유자가 마지막으로 본 자리에 보여 줍니다.
 - 인터페이스는 클라이언트와 컴퓨터 플레이어가 읽는 읽기 전용 질의를 가집니다: 대기열 길이와 용량, 대기열 항목, 연구, 건설의 남은 시간과 전체 시간, 용량 대기, 비용, 재사용 대기시간, 처치 수, 최대 체력.
 - 시스템과 함께 쓰는 검사도 가집니다: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction`, `checkRallyPoint`는 `ActionVerdict`(허용, 또는 소유자, 완성, 요구 조건, 자원, 용량, 가득 찬 대기열, 바쁨, 표적, 부지 같은 거부 이유)를 돌려주며, 행동도 같은 검사를 거칩니다.
@@ -481,7 +488,7 @@ registration.getGameDefinition()
 - 시스템은 `attach`에서 리스너를 더합니다(`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`). 다른 리스너는 `GameDefinition.Builder.addEventListeners((context, events) -> ...)`에서 오며, 시스템 뒤에 붙습니다.
 - 리스너는 등록 순서로 불립니다. 사전 이벤트는 한 리스너가 취소한 뒤에도 모든 리스너를 부르므로, 신경 쓰는 리스너는 `isCancelled()`를 확인하고 뒤 리스너가 답을 바꿀 수 있습니다.
 - 시스템 인터페이스는 모든 구현이 내는 이벤트를 말하고, Standard 시스템의 클래스 설명은 그 시스템만의 이벤트를 말합니다.
-- 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitDamagingEvent`(`setDamage`), `WeaponHittingEvent`(취소 = 빗나감), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent`, `TriggerMessageSentEvent`.
+- 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitDamagingEvent`(`setDamage`), `WeaponHittingEvent`(취소 = 빗나감), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent`, `TriggerMessageSentEvent`. 생산, 연구, 건설은 자기 이벤트를 가집니다(위).
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 
 #### 2.2.6 유닛 생명주기
@@ -692,7 +699,7 @@ sink.submit(player, train, train.create(game, building, type));
 
 생산 행동:
 
-- `train`, `research`, `upgrade`, `cancel`, `cancelResearch`는 `build`처럼 요청을 생산, 연구, 건설 시스템에 넘깁니다: `ProductionSystem.enqueueUnit(request, producer, type)`과 `cancel(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)`, `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
+- `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction`, `cancelResearch`는 `build`처럼 요청을 생산, 연구, 건설 시스템에 넘깁니다: `ProductionSystem.enqueueUnit(request, producer, type)`과 `cancelTraining(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)`, `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
 - `checkTraining`, `checkResearch`, `checkUpgrade`는 요청의 미리 보기를 넘깁니다.
 - 자기 커맨드 검사나 기술과 업그레이드를 따로 취소하는 커맨드처럼 생산 규칙이 커맨드에 따라 다른 게임은 이 형태들을 재정의하며, 플레이어 행동 옆에 따로 경로를 두지 않습니다.
 - 기본 구현은 미리 보기에 시스템의 검사(`checkTraining`, `checkResearch`, `checkUpgrade`, 취소는 취소할 것이 있는지)로 답하고, 실행 요청에는 요청 없는 형태를 돌립니다.
@@ -1166,9 +1173,9 @@ HUD 위젯:
 - 커맨드의 규칙 밖에서 고른 명령은 `PlayerActions.assignOrder`를 거치며, `queued`가 있으면 유닛의 명령 뒤에 붙입니다.
 - 기본값: `StandardComputerController`(`ComputerSettings`)를 가진 `StandardComputerPlayerSystem`. 시스템의 결정 간격(`new StandardComputerPlayerSystem(factory, 8)`)이 단계의 주기입니다.
 - 기본 컨트롤러는 `ComputerContext`를 새로 고칩니다: 플레이어의 유닛 수, 본진, 아는 것(`VisibilitySystem.isUnitVisible`을 거치는 `isKnown`, 또는 `ComputerSettings.Builder.setOmniscient(true)`면 전부).
-- 네 전략을 순서대로 돌립니다:
+- 네 전략을 순서대로 돌리며, 맵 밖 유닛은 빼놓습니다:
   - `EconomyStrategy`: 쉬는 일꾼이 채집하고, 일꾼을 훈련합니다.
-  - `BuildStrategy`: 용량 제공 건물과 생산 건물.
+  - `BuildStrategy`: 용량 제공 건물과 생산 건물. 그 타입을 내놓고(`getConstructionOffers`) 지을 수 있는 자기 유닛이면 누구든 짓습니다. 부지가 거부되면 다음 부지를, 그다음 건설자를 씁니다.
   - `ResearchStrategy`: 연구할 수 있는 첫 기술이나 업그레이드 레벨.
   - `ArmyStrategy`: 전투 유닛을 훈련하고, 웨이브가 가장 가까운 아는 적 건물이나 유닛으로, 없으면 보이지 않는 적 시작 위치로, 그것도 없으면 가장 가까운 탐색하지 않은 셀로 공격 이동합니다.
 - 게임은 어느 것이든 바꿉니다: `ComputerStrategyFactory`와 함께 `StandardComputerController.createFactory(settings, economy, build, research, army)`.

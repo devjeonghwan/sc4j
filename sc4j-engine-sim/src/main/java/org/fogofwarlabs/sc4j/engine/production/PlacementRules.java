@@ -13,9 +13,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Positions are world units; the footprint is centered on the site. A check with a viewer counts only the blockers the viewer sees; a check
  * without viewer counts every unit. A check may name the unit that places the building ({@code builder}): a builder that goes to the site or
- * becomes the building does not block its own site, one that stays where it stands does. The rules may also decide by the builder, for
- * example which footprint comes with the site ({@link #findAttachedFootprint}). A site that a game's own rules refuse gets the game's own verdict
- * ({@link PlacementVerdict#ofRefusal}).
+ * becomes the building does not block its own site, one that stays where it stands does. A site that a game's own rules refuse gets the game's
+ * own verdict ({@link PlacementVerdict#ofRefusal}); a game adds such refusals as listeners of {@link SiteCheckingEvent}, which the site check of
+ * an implementation publishes for a site it finds placeable ({@link SiteCheckingEvent#askListeners}).
+ * <p>
+ * Units off the map ({@link Unit#isInWorld()}) block no site.
  * <p>
  * Determinism contract: the checks read the simulation state, change nothing, draw no random value and allocate nothing.
  */
@@ -59,19 +61,6 @@ public interface PlacementRules {
      * @return the grid, or {@code null} if sites do not line up on cells
      */
     @Nullable GridTopology findSiteGrid();
-
-    /**
-     * Finds the second footprint that comes with a building's site ({@link AttachedFootprint}), which may depend on the builder.
-     * <p>
-     * The default returns {@code null}: no site has an attached footprint.
-     *
-     * @param builder the unit that places the building, or {@code null} for a site without builder
-     * @param type    the building type
-     * @return the attached footprint, or {@code null} if the site has none
-     */
-    default @Nullable AttachedFootprint findAttachedFootprint(@Nullable Unit builder, @NotNull UnitType type) {
-        return null;
-    }
 
 
     /**

@@ -6,6 +6,8 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolCapacityListener;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent;
@@ -35,7 +37,8 @@ import java.util.Arrays;
  *}
  * <p>
  * The index inserts spawned units, removes removed units and reinserts units that change type ({@link UnitSpawnedEvent}, {@link UnitRemovedEvent},
- * {@link UnitTypeChangedEvent}). It follows the unit pool's capacity ({@link PoolCapacityListener}).
+ * {@link UnitTypeChangedEvent}). It removes a unit that leaves the map ({@link UnitEnteredContainerEvent}) and inserts it when it comes back
+ * ({@link UnitExitedContainerEvent}); a unit off the map is not in the index. It follows the unit pool's capacity ({@link PoolCapacityListener}).
  * <p>
  * Determinism contract: a query visits the buckets row by row from the top, each row from the left, and the units of a bucket in ascending pool
  * slot order; a rectangle query returns the accepted units in that order, a nearest query the first nearest one by the Euclidean distance between
@@ -135,7 +138,8 @@ public class StandardSpatialIndex implements SpatialIndex, SnapshotContributor {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool and the unit bounds, creates the buckets over the map's world bounds and registers a capacity listener on the unit pool.
+     * Binds the unit pool and the unit bounds, creates the buckets over the map's world bounds, registers a capacity listener on the unit pool and
+     * listens to the units that leave and come back onto the map.
      * <p>
      * Registers this system as a part of the game's state under the name of its key.
      *
@@ -169,6 +173,8 @@ public class StandardSpatialIndex implements SpatialIndex, SnapshotContributor {
         events.addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
         events.addListener(UnitTypeChangedEvent.TYPE, this::onUnitTypeChanged);
         events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
+        events.addListener(UnitEnteredContainerEvent.TYPE, this::onUnitEnteredContainer);
+        events.addListener(UnitExitedContainerEvent.TYPE, this::onUnitExitedContainer);
     }
 
     /**
@@ -222,26 +228,52 @@ public class StandardSpatialIndex implements SpatialIndex, SnapshotContributor {
     }
 
     /**
-     * Removes the unit.
+     * Removes a unit on the map.
      *
      * @param event the event of the removed unit
-     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit on the map
      */
     protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
-        this.remove(event.getUnit());
+        Unit unit = event.getUnit();
+
+        if (unit.isInWorld()) {
+            this.remove(unit);
+        }
     }
 
     /**
-     * Removes the unit and inserts it with the bounds of its new type.
+     * Removes a unit on the map and inserts it with the bounds of its new type.
      *
      * @param event the event of the unit with its new type
-     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit on the map
      */
     protected void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
         Unit unit = event.getUnit();
 
-        this.remove(unit);
-        this.insert(unit);
+        if (unit.isInWorld()) {
+            this.remove(unit);
+            this.insert(unit);
+        }
+    }
+
+    /**
+     * Removes the unit, which left the map.
+     *
+     * @param event the event of the unit that left the map
+     * @throws IllegalStateException if the system is not attached or the index does not hold the unit
+     */
+    protected void onUnitEnteredContainer(@NotNull UnitEnteredContainerEvent event) {
+        this.remove(event.getUnit());
+    }
+
+    /**
+     * Inserts the unit, which came back onto the map, with its bounds.
+     *
+     * @param event the event of the unit that came back onto the map
+     * @throws IllegalStateException if the system is not attached or the index holds the unit
+     */
+    protected void onUnitExitedContainer(@NotNull UnitExitedContainerEvent event) {
+        this.insert(event.getUnit());
     }
 
     /**

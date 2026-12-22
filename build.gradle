@@ -100,6 +100,8 @@ def forbiddenSimulationApis = [
     'an identity hash code'       : ~/\bidentityHashCode\b/,
     'floating point'              : ~/\b(float|double|Float|Double)\b/
 ]
+// Exempt from the 'floating point' rule only: these files store floats bit-exactly through their raw int bits and do no float arithmetic.
+def floatingPointExemptFiles = ['state/StateHash.java', 'state/snapshot/StateSnapshotReader.java', 'state/snapshot/StateSnapshotWriter.java']
 
 configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module ->
     def simulationFiles = files(simulationPackages.collect { name ->
@@ -114,7 +116,10 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
         outputs.file(report)
         doLast {
             def problems = []
+            def engineRoot = module.file('src/main/java/org/fogofwarlabs/sc4j/engine')
             simulationFiles.each { file ->
+                def relativePath = engineRoot.toPath().relativize(file.toPath()).toString().replace('\\', '/')
+                def floatingPointExempt = floatingPointExemptFiles.contains(relativePath)
                 def text = file.getText('UTF-8')
                 def matcher = commentsAndLiterals.matcher(text)
                 def code = new StringBuilder()
@@ -124,7 +129,7 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
                 matcher.appendTail(code)
                 code.toString().split('\n', -1).eachWithIndex { line, index ->
                     forbiddenSimulationApis.each { name, pattern ->
-                        if (line =~ pattern) {
+                        if (line =~ pattern && !(floatingPointExempt && name == 'floating point')) {
                             problems << file.path + ':' + (index + 1) + ': ' + name + ': ' + line.trim()
                         }
                     }

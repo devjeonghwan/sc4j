@@ -8,7 +8,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Decides what each player sees: sight of units, explored and visible areas, cloaking and detection. Positions and ranges are world units.
+ * Decides what each player sees: sight of units, explored and visible areas, cloaking and detection. Positions and ranges are world units. A
+ * unit in the game off the map ({@link Unit#isInWorld()}) gives no sight, detects no unit and is seen by no player ({@link #isUnitVisible}).
  * <p>
  * Sight changes when {@link #updateSight} or the system's phase runs. The queries read the state of the last update, change nothing, draw no
  * random value and allocate nothing. Players are visited in ascending slot index order. The engine default is {@link OmniscientVisibility}.

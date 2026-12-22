@@ -7,10 +7,12 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Keeps units apart: which units block each other, where a unit can be put down near a position ({@link UnitPlacement}), and which units
- * cannot be pushed. Positions are world units.
+ * cannot be pushed. Positions are world units. A unit in the game off the map ({@link Unit#isInWorld()}) is not pushed and blocks no other unit's
+ * placement or push.
  * <p>
  * Determinism contract: the operations run at their caller's point of the tick, draw no random value and allocate nothing; {@link #isBlocking}
  * and {@link #findFreePosition} change no unit. Candidate units are visited in spatial index order.
@@ -48,6 +50,24 @@ public interface CollisionSystem extends GameSystem, UnitPlacement {
      */
     @Override
     boolean findFreePosition(@NotNull Unit unit, int x, int y, @NotNull MutablePoint position);
+
+    /**
+     * Finds a free position for a unit that comes out of another unit near a position, such as a unit a producer makes or a unit that exits a
+     * container ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#exitContainer(Unit, int, int, UnitPlacement)}): a position the unit
+     * can stand at, within the implementation's search area. A caller passes it as the {@link UnitPlacement} of a spawn or an exit.
+     * <p>
+     * Without an override it ignores the source and finds the position as {@link #findFreePosition(Unit, int, int, MutablePoint)} does.
+     *
+     * @param unit     the unit to put down
+     * @param x        the x coordinate to search around
+     * @param y        the y coordinate to search around
+     * @param source   the unit the unit comes out of, or {@code null} for none
+     * @param position receives the found position
+     * @return {@code true} if a free position was found and written, {@code false} otherwise
+     */
+    default boolean findFreePosition(@NotNull Unit unit, int x, int y, @Nullable Unit source, @NotNull MutablePoint position) {
+        return this.findFreePosition(unit, x, y, position);
+    }
 
     /**
      * Makes a unit immovable for other units: pushing does not move it until it moves again by itself.

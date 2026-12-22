@@ -62,9 +62,9 @@ final class CombatTargeting implements Targeting {
     /**
      * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
      * <p>
-     * The target must be another unit with hit points above {@code 0}, both units must have an owner, the unit's owner must detect the target
-     * ({@link VisibilitySystem#isDetected}), and a mount of the unit must have filters that select the target and its owner's relation (an enemy
-     * unless a filter lists the relations).
+     * The target must be another unit with hit points above {@code 0}, both units must have an owner, neither unit may be in the game off the map
+     * ({@link Unit#isInWorld()}), the unit's owner must detect the target ({@link VisibilitySystem#isDetected}), and a mount of the unit must have
+     * filters that select the target and its owner's relation (an enemy unless a filter lists the relations).
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -73,6 +73,10 @@ final class CombatTargeting implements Targeting {
     @Override
     public boolean canAttack(@NotNull Unit unit, @Nullable Unit targetUnit) {
         if (targetUnit == null || targetUnit == unit || this.health.getHitPoints(targetUnit) <= 0 || this.getRelation(unit, targetUnit) == null) {
+            return false;
+        }
+
+        if (unit.isInGame() && !unit.isInWorld() || targetUnit.isInGame() && !targetUnit.isInWorld()) {
             return false;
         }
 
@@ -161,7 +165,7 @@ final class CombatTargeting implements Targeting {
      * go in index order ({@link SpatialIndex#findNearest}).
      *
      * @param unit the searching unit
-     * @return the target, or {@code null} if no unit is in range or the unit has no type or owner
+     * @return the target, or {@code null} if no unit is in range, the unit has no type or owner or it is in the game off the map
      */
     @Override
     public @Nullable Unit findTarget(@NotNull Unit unit) {
@@ -169,7 +173,7 @@ final class CombatTargeting implements Targeting {
         Player owner = unit.getOwner();
         int typeIndex = this.tables.getTypeIndex(unit);
 
-        if (type == null || owner == null || typeIndex == TypeRegistry.NO_INDEX) {
+        if (type == null || owner == null || typeIndex == TypeRegistry.NO_INDEX || unit.isInGame() && !unit.isInWorld()) {
             return null;
         }
 

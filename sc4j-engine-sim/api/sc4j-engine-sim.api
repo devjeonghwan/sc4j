@@ -517,6 +517,7 @@ public interface org.fogofwarlabs.sc4j.engine.collision.CollisionSystem extends 
   public abstract boolean findFreePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public abstract boolean isBlocking(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void makeImmovable(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default boolean findFreePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.collision.CollisionSystem> KEY;
 }
 
@@ -530,6 +531,7 @@ public final class org.fogofwarlabs.sc4j.engine.collision.NoCollision implements
 }
 
 public class org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem implements org.fogofwarlabs.sc4j.engine.collision.CollisionSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  public boolean findFreePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public boolean findFreePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   public boolean isBlocking(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isPushable(org.fogofwarlabs.sc4j.engine.entity.Unit);
@@ -1916,11 +1918,16 @@ public class org.fogofwarlabs.sc4j.engine.entity.Unit extends org.fogofwarlabs.s
   public boolean canCaptureConcurrently();
   public final boolean isComplete();
   public final boolean isInGame();
+  public final boolean isInWorld();
   public final int getReleaseTime();
   public final int getTypeIndex();
   public final org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
+  public final org.fogofwarlabs.sc4j.engine.entity.Unit findContainer();
+  public final org.fogofwarlabs.sc4j.engine.entity.Unit findOutermostContainer();
   public final org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState getLifecycleState();
   public final org.fogofwarlabs.sc4j.engine.player.Player getOwner();
+  public final void setContainer(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public final void setInWorld(boolean);
   public final void setLifecycleState(org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState);
   public final void setOwner(org.fogofwarlabs.sc4j.engine.player.Player);
   public final void setReleaseTime(int);
@@ -2715,7 +2722,23 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitConstructionRestar
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle {
+public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findContainer();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findContainer();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  public boolean canCaptureConcurrently();
+  public boolean exitContainer(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement);
   public org.fogofwarlabs.sc4j.engine.entity.Unit spawn(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.entity.Unit spawn(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement);
   public org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle(org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.table.GameContent, org.fogofwarlabs.sc4j.engine.game.tick.GameClock, boolean, org.fogofwarlabs.sc4j.engine.event.EventBus);
@@ -2723,6 +2746,10 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle {
   public void announceSpawn(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public void beginConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void complete(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void contributeStateHash(org.fogofwarlabs.sc4j.engine.state.StateHash, org.fogofwarlabs.sc4j.engine.state.StateScope);
+  public void enterContainer(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void exitContainer(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
+  public void readSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
   public void release(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void releaseDyingUnits();
   public void remove(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause);
@@ -2732,6 +2759,7 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle {
   public void restartConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void setType(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public void transfer(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.player.Player);
+  public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
@@ -3599,6 +3627,8 @@ public class org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep implements
 }
 
 public class org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem implements org.fogofwarlabs.sc4j.engine.movement.MovementSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected void onUnitEnteredContainer(org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent);
+  protected void onUnitExitedContainer(org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent);
   protected void onUnitOwnerChanged(org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent);
   protected void onUnitRemoved(org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent);
   protected void onUnitSpawned(org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent);
@@ -5708,6 +5738,8 @@ public interface org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex extends org.f
 }
 
 public class org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex implements org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
+  protected void onUnitEnteredContainer(org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent);
+  protected void onUnitExitedContainer(org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent);
   protected void onUnitRemoved(org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent);
   protected void onUnitSpawned(org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent);
   protected void onUnitTypeChanged(org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent);

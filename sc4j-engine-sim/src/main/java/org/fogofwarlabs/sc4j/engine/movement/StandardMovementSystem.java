@@ -17,6 +17,8 @@ import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
@@ -43,7 +45,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The system declares the motion columns of the units ({@link MotionState}) and the column of the unit each unit follows. A spawned unit gets
  * the motion profile of its type ({@link UnitProperties#MOTION_PROFILE}) and its speed ({@link #recalculateSpeed}); a unit that changes type
- * gets the new type's motion profile and speed; a unit that is removed or changes owner stops ({@link #stop}).
+ * gets the new type's motion profile and speed; a unit that is removed or changes owner stops ({@link #stop}). A unit in the game off the map
+ * ({@link Unit#isInWorld()}) does not move: it stops when it leaves the map ({@link UnitEnteredContainerEvent}) and stands at the position it
+ * comes back at ({@link UnitExitedContainerEvent}). A unit that follows a unit off the map heads for the position of that unit's outermost
+ * container ({@link Unit#findOutermostContainer()}).
  * <p>
  * A unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows the path of the {@link PathfindingSystem}: before each
  * motion step away from its destination, the path is updated ({@link PathfindingSystem#updatePath}) and the waypoint and direction target become
@@ -53,9 +58,9 @@ import org.jetbrains.annotations.Nullable;
  * The motion step of a tick tracks a followed unit's position, follows the path, calculates the step, commits it, turns the unit and relocates
  * a moved unit in the game's spatial index.
  * <p>
- * Determinism contract: the motion step runs once per running tick for every unit of the pool in pool order, draws no random value and
- * allocates nothing. The operations change only the given unit and its path and allocate nothing. The motion state and the followed units are
- * columns of the unit pool, part of its hash and snapshot.
+ * Determinism contract: the motion step runs once per running tick for every unit of the pool but the units in the game off the map, in pool
+ * order, draws no random value and allocates nothing. The operations change only the given unit and its path and allocate nothing. The motion
+ * state and the followed units are columns of the unit pool, part of its hash and snapshot.
  */
 public class StandardMovementSystem implements MovementSystem, TickPhase {
     /**
@@ -146,7 +151,8 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the pathfinding system and the spatial index.
+     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the pathfinding system and the spatial index,
+     * and listens to the units that leave and come back onto the map.
      *
      * @param game the game
      */
@@ -174,6 +180,8 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
         events.addListener(UnitTypeChangedEvent.TYPE, this::onUnitTypeChanged);
         events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
+        events.addListener(UnitEnteredContainerEvent.TYPE, this::onUnitEnteredContainer);
+        events.addListener(UnitExitedContainerEvent.TYPE, this::onUnitExitedContainer);
     }
 
     /**
@@ -395,9 +403,35 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     }
 
     /**
+     * Stops the unit, which left the map.
+     *
+     * @param event the event of the unit that left the map
+     * @throws IllegalStateException if the system is not attached
+     */
+    protected void onUnitEnteredContainer(@NotNull UnitEnteredContainerEvent event) {
+        this.stop(event.getUnit());
+    }
+
+    /**
+     * Makes the unit, which came back onto the map, stand at its position: its exact position becomes its position and it stops.
+     *
+     * @param event the event of the unit that came back onto the map
+     * @throws IllegalStateException if the system is not attached
+     */
+    protected void onUnitExitedContainer(@NotNull UnitExitedContainerEvent event) {
+        Unit unit = event.getUnit();
+        MotionState state = requireAttached(this.motion);
+
+        state.setFixedPositionX(unit, unit.getPositionX() << FixedPointUtils.FRACTION_BITS);
+        state.setFixedPositionY(unit, unit.getPositionY() << FixedPointUtils.FRACTION_BITS);
+
+        this.stop(unit);
+    }
+
+    /**
      * Runs this phase of the current tick.
      * <p>
-     * Runs the motion step of every unit of the pool in pool order.
+     * Runs the motion step of every unit of the pool in pool order, except the units in the game off the map.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -410,7 +444,9 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         EntityRefColumn<Unit> attachedTargets = requireAttached(this.targetUnits);
 
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            this.update(state, attachedProperties, attachedTargets, unit);
+            if (unit.isInWorld() || !unit.isInGame()) {
+                this.update(state, attachedProperties, attachedTargets, unit);
+            }
         }
     }
 
@@ -433,12 +469,15 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         Unit targetUnit = targets.get(unit.getIndex());
 
         if (targetUnit != null) {
-            state.setMovementDestinationX(unit, targetUnit.getPositionX());
-            state.setMovementDestinationY(unit, targetUnit.getPositionY());
-            state.setMovementWaypointX(unit, targetUnit.getPositionX());
-            state.setMovementWaypointY(unit, targetUnit.getPositionY());
-            state.setDirectionTargetX(unit, targetUnit.getPositionX());
-            state.setDirectionTargetY(unit, targetUnit.getPositionY());
+            Unit outermost = targetUnit.findOutermostContainer();
+            Unit followed = outermost != null ? outermost : targetUnit;
+
+            state.setMovementDestinationX(unit, followed.getPositionX());
+            state.setMovementDestinationY(unit, followed.getPositionY());
+            state.setMovementWaypointX(unit, followed.getPositionX());
+            state.setMovementWaypointY(unit, followed.getPositionY());
+            state.setDirectionTargetX(unit, followed.getPositionX());
+            state.setDirectionTargetY(unit, followed.getPositionY());
         }
 
         if (requireAttached(this.layerRules).hasPathing(unit.getType())) {

@@ -368,7 +368,7 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 #### 2.2.1 Start from the standard ruleset
 
 - `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, triggers, computer players, animations.
-- It also registers the harvest system's `UnitBlockingEvent` listener, the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
+- It also registers the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
 - `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers, how a map's triggers are found, start resources.
 - It also takes the mod's own behaviors (`addBehaviors`) and commands (`StandardCommands.Builder.addCommand`, ids from `StandardCommands.FIRST_MOD_ID`).
 - The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases name keys.
@@ -433,10 +433,11 @@ Roles:
 
 - Combat has a targeting role (`Targeting`: `canAttack`, `isInRange`, `getTargetMount`, `findTarget`) and a weapon role (`WeaponFire`: mounts, `getRemainingCooldown`, `fireWeapon(unit, target)`, and `fireWeapon(unit, mountIndex, target)` for an animation that names its mount).
 - Projectiles tell their weapon (`ProjectileSystem.getWeapon`) and announce their end with `ProjectileEndedEvent` (hit or vanished).
-- Harvest is a read-only view: resource kinds and amounts, `findResourceContainer`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in.
-  - It has the map fill `setResources`.
-  - It has the optional trip steps of the worker behaviors: `findTrips()`, a `HarvestTrips` with `setGatherTarget`, `gather`, `deliver`.
-  - A game whose workers gather by orders of its own returns `null`, and the standard ruleset then registers no gather and return behaviors.
+- Economy holds each player's amounts (`setAmount`, `spend`, `refund`) and capacities; `setCapacityLimit(player, kind, faction, limit)` caps a capacity, and the provided capacity counts up to it (`getCapacityProvided`, `hasCapacityFor`). Every change of an amount publishes `ResourceAmountChangedEvent` (player, kind, previous and new amount); `spend` and `refund` change every amount of the cost before the first event.
+- Harvest holds what containers hold and workers carry: resource kinds and amounts, `findResourceContainer(kind, x, y, range, filter)` with a `UnitFilter`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in, and units off the map take no part.
+  - Its changes are the map fill `setResources` and the trip steps of the worker behaviors: `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`; `gather` and `deliver` publish `ResourcesGatheredEvent` and `ResourcesDeliveredEvent`.
+  - A game whose workers gather by orders of its own throws `UnsupportedOperationException` from the trip steps and registers its own gather and return behaviors after the standard ruleset's.
+  - `StandardHarvestSystem` listens to `UnitBlockingEvent` itself and lets two harvesting workers pass each other.
 - Construction is a view with its checks and orders: `isNearSite`, `checkConstruction`, `orderConstruction(request, worker, type, x, y, orderType)`, whose target carries the building type as operand, and `isSiteCheckedOnOrder()` (whether the order checks the site, `StandardConstructionSystem.Builder.setSiteCheckedOnOrder`).
   - A game whose commands build by different orders passes each command's order with `PlayerActions.build(request, worker, type, x, y, orderType)`; `null` or the form without order takes the order the system chooses.
   - The standard system gives the build orders of its settings (`setBuildOrder`, `addBuildOrder`) and refuses any other.

@@ -368,7 +368,7 @@ registration.getGameDefinition()
 #### 2.2.1 표준 규칙 세트에서 시작
 
 - `StandardRuleset.define(builder)`는 엔진의 표준 시스템을 정해진 순서로 등록합니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 요구 조건, 전투, 투사체, 집결 지점, 생산, 연구, 건설, 채집, 명령, 트리거, 컴퓨터 플레이어, 애니메이션.
-- 채집 시스템의 `UnitBlockingEvent` 리스너, 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, `StandardOrders`의 엔진 행동, 시작 자원 초기화도 등록합니다.
+- 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, `StandardOrders`의 엔진 행동, 시작 자원 초기화도 등록합니다.
 - `StandardRulesetSettings`는 여러 부분이 함께 쓰는 것을 줍니다: 풀, 이동 모델, 요구 조건, 건설 거리, 도착과 집단 도착, 자원 탐색 범위, 컴퓨터 설정과 결정 간격, 트리거 간격과 타이머, 추가 트리거, 맵의 트리거를 찾는 방법, 시작 자원.
 - 모드 자신의 행동(`addBehaviors`)과 커맨드(`StandardCommands.Builder.addCommand`, id는 `StandardCommands.FIRST_MOD_ID`부터)도 받습니다.
 - 모드는 호출 뒤에 어느 부분이든 키로 바꿉니다: `useSystem(CombatSystem.KEY, ...)`은 자리를 유지하고, 단계는 키를 가리킵니다.
@@ -433,10 +433,11 @@ registration.getGameDefinition()
 
 - 전투에는 표적 역할(`Targeting`: `canAttack`, `isInRange`, `getTargetMount`, `findTarget`)과 무기 역할(`WeaponFire`: 마운트, `getRemainingCooldown`, `fireWeapon(unit, target)`, 마운트를 지정하는 애니메이션용 `fireWeapon(unit, mountIndex, target)`)이 있습니다.
 - 투사체는 무기를 알려 주고(`ProjectileSystem.getWeapon`) 끝을 `ProjectileEndedEvent`로 알립니다(명중 또는 소멸).
-- 채집은 읽기 전용 뷰입니다: 자원 종류와 양, `findResourceContainer`, `findDropOff`, `isInReach`, `getGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정합니다.
-  - 맵 채우기 `setResources`가 있습니다.
-  - 일꾼 행동의 선택 단계가 있습니다: `findTrips()`, `setGatherTarget`, `gather`, `deliver`를 가진 `HarvestTrips`.
-  - 일꾼이 자기 명령으로 채집하는 게임은 `null`을 돌려주며, 그러면 표준 규칙 세트는 채집과 반납 행동을 등록하지 않습니다.
+- 경제는 플레이어마다 자원 양(`setAmount`, `spend`, `refund`)과 용량을 가집니다. `setCapacityLimit(player, kind, faction, limit)`는 용량의 상한을 정하고, 제공 용량은 상한까지만 셉니다(`getCapacityProvided`, `hasCapacityFor`). 양이 바뀔 때마다 `ResourceAmountChangedEvent`(플레이어, 종류, 이전 양과 지금 양)를 냅니다. `spend`와 `refund`는 비용의 양을 모두 바꾼 뒤 첫 이벤트를 냅니다.
+- 채집은 자원 컨테이너가 가진 것과 일꾼이 나르는 것을 가집니다: 자원 종류와 양, `UnitFilter`를 받는 `findResourceContainer(kind, x, y, range, filter)`, `findDropOff`, `isInReach`, `getGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정하고, 맵 밖의 유닛은 채집에서 빠집니다.
+  - 변경은 맵 채우기 `setResources`와 일꾼 행동의 단계 `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`이며, `gather`와 `deliver`는 `ResourcesGatheredEvent`와 `ResourcesDeliveredEvent`를 냅니다.
+  - 일꾼이 자기 명령으로 채집하는 게임은 단계에서 `UnsupportedOperationException`을 던지고, 표준 규칙 세트 뒤에 자기 채집과 반납 행동을 등록합니다.
+  - `StandardHarvestSystem`은 스스로 `UnitBlockingEvent`를 듣고, 채집하는 일꾼 둘이 서로 지나가게 합니다.
 - 건설은 검사와 명령을 가진 뷰입니다: `isNearSite`, `checkConstruction`, 건물 타입을 피연산자로 가진 표적의 `orderConstruction(request, worker, type, x, y, orderType)`, `isSiteCheckedOnOrder()`(명령이 부지를 검사하는지, `StandardConstructionSystem.Builder.setSiteCheckedOnOrder`).
   - 커맨드가 다른 명령으로 짓는 게임은 `PlayerActions.build(request, worker, type, x, y, orderType)`로 커맨드마다 명령을 넘깁니다. `null`이나 명령 없는 형태는 시스템이 고른 명령을 씁니다.
   - 표준 시스템은 설정의 건설 명령(`setBuildOrder`, `addBuildOrder`)을 주고 다른 것은 거부합니다.

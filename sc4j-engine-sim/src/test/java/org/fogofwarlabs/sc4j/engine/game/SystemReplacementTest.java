@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
-import org.fogofwarlabs.sc4j.engine.economy.GatherBehavior;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
@@ -26,10 +25,14 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.StopBehavior;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
+import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardTriggerUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,6 +40,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Tests that the engine default parts work over a mod's own combat, production and harvest systems: the map placement fills the mod's
@@ -342,6 +346,11 @@ final class SystemReplacementTest {
         }
 
         @Override
+        public void setCarried(@NotNull Unit worker, @Nullable ResourceKind kind, int amount) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system has no workers.");
+        }
+
+        @Override
         public @Nullable ResourceKind getCarriedKind(@NotNull Unit worker) {
             return null;
         }
@@ -352,11 +361,11 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range) {
+        public @Nullable Unit findResourceContainer(@Nullable ResourceKind kind, int x, int y, int range, @NotNull UnitFilter filter) {
             EntityPool<Unit> pool = requireValue(this.game).getPool(Unit.KIND);
 
             for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-                if (this.getResourceAmount(unit) > 0) {
+                if (this.getResourceAmount(unit) > 0 && filter.accepts(unit)) {
                     return unit;
                 }
             }
@@ -375,8 +384,23 @@ final class SystemReplacementTest {
         }
 
         @Override
+        public void setGatherTarget(@NotNull Unit worker, @Nullable Unit container) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system runs no gathering trips.");
+        }
+
+        @Override
         public boolean isInReach(@NotNull Unit worker, @NotNull Unit target) {
             return true;
+        }
+
+        @Override
+        public boolean gather(@NotNull Unit worker, @NotNull Unit container) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system runs no gathering trips.");
+        }
+
+        @Override
+        public int deliver(@NotNull Unit worker, @NotNull Unit dropOff) {
+            throw Exceptions.newUnsupportedOperationException("The minimal harvest system runs no gathering trips.");
         }
     }
 
@@ -443,13 +467,17 @@ final class SystemReplacementTest {
     }
 
     @Test
-    void a_harvest_view_without_trips_refuses_the_trip_operations() throws IOException {
+    void a_harvest_view_without_trips_refuses_the_trip_steps_and_filters_its_search() throws IOException {
         Game game = this.createGame();
         HarvestSystem harvest = game.getSystem(HarvestSystem.KEY);
+        Unit mine = this.findUnit(game, game.getPlayer(2), this.scenario.getGoldMine());
+        Unit keep = this.findUnit(game, game.getPlayer(0), this.scenario.getKeep());
 
-        Assertions.assertNull(harvest.findTrips());
-        Assertions.assertThrows(IllegalStateException.class, harvest::requireTrips);
-        Assertions.assertThrows(IllegalStateException.class, () -> new GatherBehavior(harvest, this.scenario.getMove(), 0));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.setGatherTarget(keep, mine));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.gather(keep, mine));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.deliver(keep, keep));
+        Assertions.assertNotNull(harvest.findResourceContainer(null, 0, 0, Integer.MAX_VALUE, UnitFilter.ANY));
+        Assertions.assertNull(harvest.findResourceContainer(null, 0, 0, Integer.MAX_VALUE, unit -> false), "the filter rejects every container");
     }
 
     private @NotNull Game createGame() throws IOException {
@@ -461,7 +489,16 @@ final class SystemReplacementTest {
                 .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
                 .setSeed(SEED)
                 .build();
-        GameDefinition definition = this.scenario.createDefinition(map, StandardTriggerUtils.createAnnihilation())
+        StandardOrders orders = this.scenario.createSettings().build().getOrders();
+        StandardRulesetSettings settings = this.scenario.createSettings()
+                                                        .addTriggers(StandardTriggerUtils.createAnnihilation())
+                                                        .setMapTriggers(mapModel -> List.of())
+                                                        .addBehaviors((game, behaviors) -> {
+                                                            behaviors.register(orders.getGather(), new StopBehavior());
+                                                            behaviors.register(orders.getReturnResources(), new StopBehavior());
+                                                        })
+                                                        .build();
+        GameDefinition definition = this.scenario.createDefinition(map, settings)
                                                  .useSystem(CombatSystem.KEY, context -> new MinimalCombatSystem())
                                                  .useSystem(ProductionSystem.KEY, context -> new InstantProductionSystem())
                                                  .useSystem(HarvestSystem.KEY, context -> new MinimalHarvestSystem())

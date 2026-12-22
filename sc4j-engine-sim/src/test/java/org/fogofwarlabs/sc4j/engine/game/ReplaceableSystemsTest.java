@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
@@ -312,6 +313,16 @@ final class ReplaceableSystemsTest {
         @Override
         public int getCapacityUsed(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
             return 0;
+        }
+
+        @Override
+        public int getCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+            return NO_CAPACITY_LIMIT;
+        }
+
+        @Override
+        public void setCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int limit) {
+            throw Exceptions.newUnsupportedOperationException("The ledger economy has no capacity limit.");
         }
 
         @Override

@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitConstructionRestartedEvent;
@@ -28,10 +29,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * Holds the resources and capacities of every player in flat arrays: the default {@link EconomySystem}. The arrays are sized on attach from
- * the player count, the resource kinds, the capacity kinds and the factions, and start at {@code 0}.
+ * the player count, the resource kinds, the capacity kinds and the factions, and start at {@code 0}, the capacity limits at
+ * {@link EconomySystem#NO_CAPACITY_LIMIT}.
  * {@snippet :
  * builder.useSystem(EconomySystem.KEY, context -> new StandardEconomySystem());
  *}
@@ -43,8 +46,11 @@ import java.io.IOException;
  * The system follows the unit lifecycle events ({@link UnitSpawnedEvent}, {@link UnitCompletedEvent}, {@link UnitConstructionRestartedEvent},
  * {@link UnitOwnerChangedEvent}, {@link UnitTypeChangedEvent}, {@link UnitRemovedEvent}).
  * <p>
- * Determinism contract: the system mixes the amounts, then the provided and the used capacities into the state hash, each in player order, then
- * capacity kind order, then faction order for a kind that counts per faction.
+ * A change of an amount publishes a {@link ResourceAmountChangedEvent} only while the event has a listener.
+ * <p>
+ * Determinism contract: the system mixes the amounts, then the provided capacities, the used capacities and the capacity limits into the state
+ * hash, each in player order, then capacity kind order, then faction order for a kind that counts per faction. The provided capacities are mixed
+ * as counted, without the limit.
  */
 public class StandardEconomySystem implements EconomySystem, StateHashContributor, SnapshotContributor {
     /**
@@ -70,6 +76,8 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
     private @Nullable IntColumn capacitiesProvided;
     private @Nullable IntColumn capacitiesUsed;
 
+    private @Nullable EventChannel<ResourceAmountChangedEvent> amountChanged;
+
     private int playerCount;
     private int resourceKindCount;
     private int capacityKindCount;
@@ -80,6 +88,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
     private int @NotNull [] amounts;
     private int @NotNull [] provided;
     private int @NotNull [] used;
+    private int @NotNull [] limits;
 
     /**
      * Creates a {@link StandardEconomySystem} instance that holds no value until it is attached.
@@ -94,6 +103,8 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         this.capacitiesProvided = null;
         this.capacitiesUsed     = null;
 
+        this.amountChanged = null;
+
         this.playerCount       = 0;
         this.resourceKindCount = 0;
         this.capacityKindCount = 0;
@@ -104,12 +115,13 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         this.amounts  = new int[0];
         this.provided = new int[0];
         this.used     = new int[0];
+        this.limits   = new int[0];
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Registers this system as a part of the game's state under the name of its key.
+     * Registers this system as a part of the game's state under the name of its key, then its listeners of the unit lifecycle events.
      *
      * @param game the game
      */
@@ -141,6 +153,8 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         this.capacitiesProvided = unitTable.getColumn(UnitProperties.CAPACITY_PROVIDED);
         this.capacitiesUsed     = unitTable.getColumn(UnitProperties.CAPACITY_USED);
 
+        this.amountChanged = game.getEvents().getChannel(ResourceAmountChangedEvent.TYPE);
+
         this.playerCount       = game.getPlayerCount();
         this.resourceKindCount = content.getTypes(ResourceKind.KIND).getCount();
         this.capacityKindCount = capacities.getCount();
@@ -151,6 +165,9 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         this.amounts  = new int[this.playerCount * this.resourceKindCount];
         this.provided = new int[this.playerCount * slotCount];
         this.used     = new int[this.playerCount * slotCount];
+        this.limits   = new int[this.playerCount * slotCount];
+
+        Arrays.fill(this.limits, NO_CAPACITY_LIMIT);
 
         game.addStateContributor(EconomySystem.KEY.getName(), this, StateScope.SHARED);
 
@@ -185,7 +202,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
      */
     @Override
     public void setAmount(@NotNull Player player, @NotNull ResourceKind resourceKind, int amount) {
-        this.amounts[this.getAmountIndex(player, resourceKind)] = amount;
+        this.changeAmount(player, resourceKind, amount);
     }
 
     /**
@@ -208,6 +225,8 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
 
     /**
      * Takes a cost from a player if the player can pay all of it.
+     * <p>
+     * Takes every amount of the cost first, then publishes the changes in the order of the cost's entries.
      *
      * @param player the player
      * @param cost   the cost
@@ -219,39 +238,37 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
             return false;
         }
 
-        for (int index = 0; index < cost.getCount(); index++) {
-            this.amounts[this.getAmountIndex(player, cost.getKind(index))] -= cost.getAmount(index);
-        }
+        this.addCost(player, cost, -1);
 
         return true;
     }
 
     /**
      * Gives a cost back to a player, for example when production is cancelled.
+     * <p>
+     * Gives every amount of the cost back first, then publishes the changes in the order of the cost's entries.
      *
      * @param player the player
      * @param cost   the cost
      */
     @Override
     public void refund(@NotNull Player player, @NotNull ResourceCost cost) {
-        for (int index = 0; index < cost.getCount(); index++) {
-            this.amounts[this.getAmountIndex(player, cost.getKind(index))] += cost.getAmount(index);
-        }
+        this.addCost(player, cost, 1);
     }
 
     /**
-     * Returns the capacity of a kind the units of a player provide.
+     * Returns the capacity of a kind the units of a player provide, counted up to the limit of the capacity.
      *
      * @param player  the player
      * @param kind    the capacity kind
      * @param faction the faction of a kind that counts per faction; ignored for any other kind
-     * @return the provided capacity, {@code 0} for a kind that counts per faction without a faction
+     * @return the provided capacity, at most the limit, {@code 0} for a kind that counts per faction without a faction
      */
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
         int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
 
-        return slot != NO_SLOT ? this.provided[slot] : 0;
+        return slot != NO_SLOT ? Math.min(this.provided[slot], this.limits[slot]) : 0;
     }
 
     /**
@@ -267,6 +284,44 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
 
         return slot != NO_SLOT ? this.used[slot] : 0;
+    }
+
+    /**
+     * Returns the most capacity of a kind the units of a player provide.
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction; ignored for any other kind
+     * @return the limit, {@link #NO_CAPACITY_LIMIT} for a capacity without limit or a kind that counts per faction without a faction
+     */
+    @Override
+    public int getCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction) {
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        return slot != NO_SLOT ? this.limits[slot] : NO_CAPACITY_LIMIT;
+    }
+
+    /**
+     * Sets the most capacity of a kind the units of a player provide; the provided capacity counts up to it ({@link #getCapacityProvided},
+     * {@link #hasCapacityFor}).
+     *
+     * @param player  the player
+     * @param kind    the capacity kind
+     * @param faction the faction of a kind that counts per faction, for which {@code null} changes nothing; ignored for any other kind
+     * @param limit   the limit, at least {@code 0}, or {@link #NO_CAPACITY_LIMIT} for none
+     * @throws IllegalArgumentException if the limit is negative
+     */
+    @Override
+    public void setCapacityLimit(@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction, int limit) {
+        if (limit < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid capacity limit: {0}", limit);
+        }
+
+        int slot = this.getCapacitySlot(player, this.requireCapacityKindIndex(kind), this.getFactionIndex(faction));
+
+        if (slot != NO_SLOT) {
+            this.limits[slot] = limit;
+        }
     }
 
     /**
@@ -334,7 +389,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if one more unit stays within the provided capacity of every kind, {@code false} otherwise
+     * @return {@code true} if one more unit stays within the provided capacity of every kind, counted up to its limit, {@code false} otherwise
      */
     @Override
     public boolean hasCapacityFor(@NotNull Player player, @NotNull UnitType type) {
@@ -346,7 +401,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
             int amount = amounts.get(typeIndex * this.capacityKindCount + kind);
             int slot = amount > 0 ? this.getCapacitySlot(player, kind, factionIndex) : NO_SLOT;
 
-            if (slot != NO_SLOT && this.used[slot] + amount > this.provided[slot]) {
+            if (slot != NO_SLOT && this.used[slot] + amount > Math.min(this.provided[slot], this.limits[slot])) {
                 return false;
             }
         }
@@ -365,6 +420,49 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
             if (slot != NO_SLOT) {
                 values[slot] += count * amount;
             }
+        }
+    }
+
+    /**
+     * Adds a cost to the amounts of a player, {@code -1} times to take it and {@code 1} times to give it back, then publishes the change of each
+     * entry with an amount other than {@code 0}.
+     */
+    private void addCost(@NotNull Player player, @NotNull ResourceCost cost, int sign) {
+        EventChannel<ResourceAmountChangedEvent> channel = requireAttached(this.amountChanged);
+
+        for (int index = 0; index < cost.getCount(); index++) {
+            this.amounts[this.getAmountIndex(player, cost.getKind(index))] += sign * cost.getAmount(index);
+        }
+
+        for (int index = 0; index < cost.getCount() && channel.isListened(); index++) {
+            ResourceKind kind = cost.getKind(index);
+            int change = sign * cost.getAmount(index);
+
+            if (change != 0) {
+                int amount = this.getAmount(player, kind);
+                ResourceAmountChangedEvent event = channel.prepare();
+
+                event.set(player, kind, amount - change, amount);
+                channel.publish(event);
+            }
+        }
+    }
+
+    /**
+     * Sets the amount of a resource kind a player holds and publishes the change if the amount differs.
+     */
+    private void changeAmount(@NotNull Player player, @NotNull ResourceKind resourceKind, int amount) {
+        int index = this.getAmountIndex(player, resourceKind);
+        int previousAmount = this.amounts[index];
+        EventChannel<ResourceAmountChangedEvent> channel = requireAttached(this.amountChanged);
+
+        this.amounts[index] = amount;
+
+        if (previousAmount != amount && channel.isListened()) {
+            ResourceAmountChangedEvent event = channel.prepare();
+
+            event.set(player, resourceKind, previousAmount, amount);
+            channel.publish(event);
         }
     }
 
@@ -514,7 +612,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the amounts, the provided and the used capacities.
+     * Mixes this part of the simulation state into the hash: the amounts, the provided and the used capacities, and the capacity limits.
      *
      * @param hash  the hash being computed
      * @param scope the scope of the pass, {@link StateScope#SHARED} for the shared state hash or {@link StateScope#MACHINE} for the full one
@@ -524,6 +622,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         hash.mixArray(this.amounts);
         hash.mixArray(this.provided);
         hash.mixArray(this.used);
+        hash.mixArray(this.limits);
     }
 
     /**
@@ -544,7 +643,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
     }
 
     /**
-     * Writes this part of the simulation state: the resource amounts, then the capacities provided and used.
+     * Writes this part of the simulation state: the resource amounts, then the capacities provided and used, then the capacity limits.
      *
      * @param writer the writer of the snapshot
      */
@@ -553,6 +652,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         writer.writeInts(this.amounts);
         writer.writeInts(this.provided);
         writer.writeInts(this.used);
+        writer.writeInts(this.limits);
     }
 
     /**
@@ -566,6 +666,7 @@ public class StandardEconomySystem implements EconomySystem, StateHashContributo
         reader.readInts(this.amounts);
         reader.readInts(this.provided);
         reader.readInts(this.used);
+        reader.readInts(this.limits);
     }
 
     /**

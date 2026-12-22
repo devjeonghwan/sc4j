@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
-import org.fogofwarlabs.sc4j.engine.collision.UnitBlockingEvent;
 import org.fogofwarlabs.sc4j.engine.combat.*;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
@@ -17,7 +16,6 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.economy.*;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
@@ -47,9 +45,8 @@ import java.util.function.BiConsumer;
 
 /**
  * Defines a complete engine game on a game definition: the engine default systems in their canonical order with their default numbers, the tick
- * phases, the event listener of the harvest system, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the
- * start resources, configured by {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the
- * same position:
+ * phases, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the start resources, configured by
+ * {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the same position:
  * {@snippet :
  * StandardRuleset ruleset = new StandardRuleset(new StandardRulesetSettings.Builder(StandardOrders.find(schema, "my-mod")).build());
  *
@@ -65,18 +62,17 @@ import java.util.function.BiConsumer;
  * {@link StandardProductionSystem}, {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order),
  * {@link StandardHarvestSystem}, {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the
  * map's regions), {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and
- * projectile visuals, the engine default sound, movement and weapon effects). A {@link StandardHarvestSystem} listens to
- * {@link UnitBlockingEvent} ({@link StandardHarvestSystem#onUnitBlocking}).
+ * projectile visuals, the engine default sound, movement and weapon effects).
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
  * projectiles, visibility, triggers, animations.
  * <p>
  * The behaviors ({@link StandardOrders}): guard ({@link GuardBehavior} with the attack order), move ({@link MoveBehavior}), stop
  * ({@link StopBehavior}), attack ({@link AttackBehavior}), attack-move ({@link AttackMoveBehavior}), patrol ({@link PatrolBehavior}), hold position
- * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order) and return resources ({@link ReturnResourcesBehavior} with
- * the gather order) for a harvest system with gathering trips ({@link HarvestSystem#findTrips()}), and build ({@link BuildBehavior}) for a
- * construction system with build-order steps ({@link ConstructionSystem#findSteps()}); moves and attack-moves end for a unit that arrives with its
- * group ({@link GroupArrival}) when the settings give a group arrival distance. The settings' own registrations run after them.
+ * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order), return resources ({@link ReturnResourcesBehavior} with
+ * the gather order) and build ({@link BuildBehavior}) for a construction system with build-order steps ({@link ConstructionSystem#findSteps()});
+ * moves and attack-moves end for a unit that arrives with its group ({@link GroupArrival}) when the settings give a group arrival distance. The
+ * settings' own registrations run after them.
  * <p>
  * The commands are the settings' {@link StandardCommands} ({@link #getCommands()}).
  */
@@ -123,8 +119,8 @@ public class StandardRuleset {
 
 
     /**
-     * Defines the ruleset's games on an open game definition: the pool capacities, the systems, the event listener, the tick phases and the
-     * initializer of the start resources. Content, maps and the tick rate are not set.
+     * Defines the ruleset's games on an open game definition: the pool capacities, the systems, the tick phases and the initializer of the start
+     * resources. Content, maps and the tick rate are not set.
      *
      * @param builder the open game definition builder
      * @throws IllegalStateException if the builder is closed
@@ -163,22 +159,11 @@ public class StandardRuleset {
                ))
                .useSystem(AnimationSystem.KEY, context -> this.createAnimations());
 
-        builder.addEventListeners(StandardRuleset::addHarvestListener);
-
         for (SystemKey<?> key : TICK_PHASES) {
             builder.addTickPhase(key);
         }
 
         builder.addInitializer(this::prepare);
-    }
-
-    /**
-     * Lets a {@link StandardHarvestSystem} of a game answer {@link UnitBlockingEvent}; another harvest system gets no listener.
-     */
-    private static void addHarvestListener(@NotNull SystemContext context, @NotNull EventBus events) {
-        if (context.require(HarvestSystem.KEY) instanceof StandardHarvestSystem harvest) {
-            events.addListener(UnitBlockingEvent.TYPE, harvest::onUnitBlocking);
-        }
     }
 
     /**
@@ -203,11 +188,8 @@ public class StandardRuleset {
         behaviors.register(orders.getAttackMove(), new AttackMoveBehavior(combat, arrivalDistance, groupArrival));
         behaviors.register(orders.getPatrol(), new PatrolBehavior(game, combat, arrivalDistance));
         behaviors.register(orders.getHoldPosition(), new HoldPositionBehavior(combat));
-
-        if (harvest.findTrips() != null) {
-            behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
-            behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
-        }
+        behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
+        behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
 
         if (construction.findSteps() != null) {
             behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));

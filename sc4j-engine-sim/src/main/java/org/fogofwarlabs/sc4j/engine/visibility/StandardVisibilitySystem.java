@@ -51,7 +51,8 @@ import java.util.Arrays;
  * ({@link PlayerRelations#getVisionRecipients}). A sight spreads from the unit's cell ring by ring ({@link GridTopology#getRingColumn}): a cell is
  * revealed if its center lies within the sight range, it lies no higher than the walk cell the unit stands on, and a neighbour of it on an
  * inner ring was revealed by the same sight. The elevation of a cell is the highest elevation of the walk cells whose centers lie in it; terrain
- * changes update it ({@link TerrainChangeListener}).
+ * changes update it ({@link TerrainChangeListener}). A unit in the game off the map ({@link Unit#isInWorld()}) gives no sight, detects nothing
+ * and is seen by no player.
  * <p>
  * A cloaked unit is detected by its owner and the players its owner shares its vision with. After each phase it is also detected by the vision
  * recipients of the owner of every complete detector (a unit whose type has the tag {@link UnitTag#DETECTOR}) whose sight range reaches the
@@ -274,6 +275,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
 
     /**
      * Checks whether a player sees a unit: the unit is in the player's sight and, if it is cloaked, detected by the player.
+     * <p>
+     * A unit in the game off the map is seen by no player.
      *
      * @param player the player
      * @param unit   the unit
@@ -282,6 +285,10 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
      */
     @Override
     public boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit) {
+        if (unit.isInGame() && !unit.isInWorld()) {
+            return false;
+        }
+
         return this.isVisible(player, unit.getPositionX(), unit.getPositionY()) && this.isDetected(player, unit);
     }
 
@@ -341,7 +348,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
     /**
      * Updates the sight a unit gives its owner after it moved, changed type or changed its sight range.
      * <p>
-     * Reveals the unit's sight to the vision recipients of its owner. A unit without an owner or sight, or outside the map, reveals nothing.
+     * Reveals the unit's sight to the vision recipients of its owner. A unit without an owner or sight, outside the map's bounds or in the game
+     * off the map, reveals nothing.
      *
      * @param unit the unit
      * @throws IllegalStateException if the system is not attached
@@ -357,7 +365,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         int column = topology.findColumn(x, y);
         int row = topology.findRow(x, y);
 
-        if (owner == null || sightRange <= 0 || !topology.contains(column, row)) {
+        if (owner == null || sightRange <= 0 || !topology.contains(column, row) || unit.isInGame() && !unit.isInWorld()) {
             return;
         }
 
@@ -605,7 +613,8 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
     }
 
     /**
-     * Adds to the detection words of a cloaked unit the vision recipients of the owner of every complete detector whose sight range reaches it.
+     * Adds to the detection words of a cloaked unit the vision recipients of the owner of every complete detector on the map whose sight range
+     * reaches it.
      */
     private void detect(@NotNull EntityPool<Unit> pool, @NotNull Unit unit) {
         GameContent attachedContent = requireAttached(this.content);
@@ -616,7 +625,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
             UnitType type = detector.getType();
             Player owner = detector.getOwner();
 
-            if (type == null || owner == null || !detector.isComplete() ||
+            if (type == null || owner == null || !detector.isComplete() || !detector.isInWorld() ||
                 !attachedContent.getTable(UnitType.KIND).has(UnitProperties.TAGS, type, UnitTag.DETECTOR)) {
                 continue;
             }

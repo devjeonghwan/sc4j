@@ -16,14 +16,25 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerUnitFilter;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Removes the units a filter names, in pool order, up to a limit, with {@link RemovalCause#REMOVED} ({@link UnitLifecycle#remove}). It does
- * nothing when the filter's player selector names no player of the game, and always finishes.
+ * Removes the units a filter names, in pool order, up to a limit, with {@link RemovalCause#REMOVED} ({@link UnitLifecycle#remove}); the units
+ * inside a removed unit go with it and do not count towards the limit. It does nothing when the filter's player selector names no player of the
+ * game, and always finishes.
  */
 public final class RemoveUnitsAction implements TriggerAction {
     /**
      * The limit that removes every unit the filter names.
      */
     public static final int ALL_UNITS = -1;
+
+    private static boolean isInside(@NotNull Unit unit, @NotNull Unit container) {
+        for (Unit holder = unit.findContainer(); holder != null; holder = holder.findContainer()) {
+            if (holder == container) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private final @NotNull TriggerUnitFilter units;
     private final int limit;
@@ -83,6 +94,10 @@ public final class RemoveUnitsAction implements TriggerAction {
             Unit next = pool.getNextUsed(unit);
 
             if (this.units.matches(table, owner, area, unit)) {
+                while (next != null && isInside(next, unit)) {
+                    next = pool.getNextUsed(next);
+                }
+
                 game.getUnitLifecycle().remove(unit, RemovalCause.REMOVED);
 
                 removed++;

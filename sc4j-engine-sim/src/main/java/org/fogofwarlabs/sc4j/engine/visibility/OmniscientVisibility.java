@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Implements {@link VisibilitySystem} without fog: every point is visible and explored, every unit visible and detected, no unit has a sight
- * range, and cloaking hides nothing. Keeps no state; its phase does nothing.
+ * Implements {@link VisibilitySystem} without fog: every point is visible and explored, every unit visible but a unit in the game off the map
+ * ({@link Unit#isInWorld()}), every unit detected, no unit has a sight range, and cloaking hides nothing. Keeps no state; its phase does nothing.
  */
 public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
     /**
@@ -59,11 +59,11 @@ public final class OmniscientVisibility implements VisibilitySystem, TickPhase {
      *
      * @param player the player
      * @param unit   the unit
-     * @return {@code true}
+     * @return {@code false} if the unit is in the game off the map, {@code true} otherwise
      */
     @Override
     public boolean isUnitVisible(@NotNull Player player, @NotNull Unit unit) {
-        return true;
+        return unit.isInWorld() || !unit.isInGame();
     }
 
     /**

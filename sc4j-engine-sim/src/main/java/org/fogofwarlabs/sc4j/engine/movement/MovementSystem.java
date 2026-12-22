@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * Moves units: destinations, target following, stopping, turning and speed. It uses the pathfinding and collision systems.
  * <p>
  * Units are the entities of the unit pool ({@link Unit#KIND}). Positions are world units. The motion of the units is the {@link MotionState}
- * the implementation declares as unit columns.
+ * the implementation declares as unit columns. A unit in the game off the map ({@link Unit#isInWorld()}) is not moved.
  * <p>
  * Determinism contract: the motion step runs once per unit and running tick, in pool order, and draws random values only from the game's
  * random generator with the sources the implementation documents. The operations of the interface change only the moved unit's movement

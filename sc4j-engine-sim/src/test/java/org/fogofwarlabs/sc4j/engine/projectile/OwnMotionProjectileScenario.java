@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,7 +39,22 @@ public final class OwnMotionProjectileScenario {
         }
 
         @Override
-        public @Nullable WeaponType getWeapon(@NotNull Projectile projectile) {
+        public @Nullable WeaponType findWeapon(@NotNull Projectile projectile) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Unit findSourceUnit(@NotNull Projectile projectile) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Player findSourcePlayer(@NotNull Projectile projectile) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Unit findTargetUnit(@NotNull Projectile projectile) {
             return null;
         }
 
@@ -48,8 +64,20 @@ public final class OwnMotionProjectileScenario {
         }
 
         @Override
-        public boolean launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit) {
-            return false;
+        public @Nullable Projectile launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, @NotNull Unit targetUnit) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Projectile launch(@NotNull WeaponType weapon, @NotNull Unit sourceUnit, int targetX, int targetY) {
+            throw Exceptions.newUnsupportedOperationException("The projectiles fly only at units.");
+        }
+
+        @Override
+        public void remove(@NotNull Projectile projectile) {
+            if (this.requireProjectiles().getPool().isAllocated(projectile.getIndex())) {
+                this.requireProjectiles().free(projectile);
+            }
         }
 
         private @NotNull Projectile place(int x, int y) {

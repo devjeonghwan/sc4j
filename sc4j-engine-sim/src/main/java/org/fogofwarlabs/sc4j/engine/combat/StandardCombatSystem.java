@@ -13,18 +13,21 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
-import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
+import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Attacks and deals damage with the weapon mounts of the unit types: the engine default {@link CombatSystem}. It declares unit columns for the
@@ -34,22 +37,26 @@ import org.jetbrains.annotations.Nullable;
  *}
  * <p>
  * Hit points and the points of damage layers have {@link FixedPointUtils#FRACTION_BITS} fraction bits; table values are whole points. A unit can
- * attack only a target its owner detects ({@link VisibilitySystem#isDetected}), with the first mount of its type ({@link UnitProperties#WEAPONS})
- * whose weapon filter ({@link WeaponProperties#TARGETS}) and mount filter select the target's type and its owner's relation: an enemy
- * ({@link PlayerRelations#isEnemy}) unless a filter lists relations. A unit without type or owner is never a target. The range is the Euclidean
- * distance between the unit bounds ({@link Game#getUnitBounds()}), from the weapon's minimum range up to its maximum range after the
- * {@link Stat#WEAPON_RANGE} modifiers. A mount is ready again after the weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN} modifiers, at
- * least one tick. A unit acquires the nearest unit it can attack within its target acquisition range after the
- * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}). The modifiers are those of the content's {@link ContentRules}. A weapon
- * with a projectile launches it with the game's projectile system ({@link #fireWeapon}).
+ * attack a target its owner detects ({@link VisibilitySystem#isDetected}) with a mount of its type ({@link UnitProperties#WEAPONS}) whose weapon
+ * filter ({@link WeaponProperties#TARGETS}) and mount filter select the target's type; the relation of the owners does not count, so an attack
+ * order may pick a unit of the attacker's own owner. The unit attacks with the first mount whose filters also select the relation of the target's
+ * owner (an enemy, {@link PlayerRelations#isEnemy}, unless a filter lists relations), or else with the first mount for the target's type. A unit
+ * without type or owner is never a target. The range is the Euclidean distance between the unit bounds ({@link Game#getUnitBounds()}), from the
+ * weapon's minimum range up to its maximum range after the {@link Stat#WEAPON_RANGE} modifiers and the listeners of {@link WeaponRangingEvent}. A
+ * mount is ready again after the weapon's cooldown after the {@link Stat#WEAPON_COOLDOWN} modifiers, at least one tick; the listeners of
+ * {@link WeaponFiringEvent} may hold a ready mount back, and every shot is announced ({@link WeaponFiredEvent}). A unit acquires on its own the
+ * nearest unit it can attack, sees ({@link VisibilitySystem#isUnitVisible}) and has a mount for with the relation of its owner, between the
+ * minimum range of that mount's weapon and its target acquisition range after the {@link Stat#TARGET_ACQUISITION_RANGE} modifiers
+ * ({@link #findTarget}). The modifiers are those of the content's {@link ContentRules}. A weapon with a projectile launches it with the game's
+ * projectile system ({@link #fireWeapon}).
  * <p>
  * A weapon hit ({@link #dealWeaponDamage}) first asks whether it misses ({@link WeaponHittingEvent}); a missed hit deals no damage. The damage is the
  * weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor. The damage layers of the hit unit's type
  * ({@link ContentRules#getDamageLayers}) absorb their parts in chain order ({@link DamageLayer#absorbDamage}); the armor ({@link Stat#ARMOR}) is
- * taken off the rest, down to {@code 0}; for a weapon with a damage kind the listeners change the rest ({@link UnitDamagingEvent}); a hit no
- * layer absorbed any of deals at least the minimum damage ({@link Builder#setMinimumDamage}). A unit whose hit points run out is removed
- * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEATH} and the credit of the attacker), and a living attacker counts the kill in its
- * {@link #KILL_COUNT} column.
+ * taken off the rest, down to {@code 0}; the listeners change the rest ({@link UnitDamagingEvent}); a hit no layer absorbed any of deals at least
+ * the minimum damage ({@link Builder#setMinimumDamage}). Damage without weapon ({@link #dealDamage}) asks the same listeners. Each damage is
+ * announced ({@link UnitDamagedEvent}); a unit whose hit points run out is then removed ({@link UnitLifecycle#remove} with
+ * {@link RemovalCause#DEATH} and the credit of the attacker), and a living attacker counts the kill in its {@link #KILL_COUNT} column.
  * <p>
  * A weapon with a splash profile ({@link WeaponProperties#SPLASH}) hits every unit whose bounds lie within its outermost ring around the point
  * of the hit, with the share of the first ring that reaches the unit. The weapon's filter and the {@link SplashTargets} of the settings select
@@ -271,42 +278,31 @@ public class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the number of weapon mounts of a unit: the mounts of its type.
+     * Returns the weapon mounts of a unit, in the order the unit chooses among them.
+     * <p>
+     * The mounts are those of the unit's type ({@link UnitProperties#WEAPONS}).
      *
      * @param unit the unit
-     * @return the mount count, {@code 0} for a unit without type
+     * @return the mounts, unmodifiable, empty for a unit without type
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public int getMountCount(@NotNull Unit unit) {
-        return requireAttached(this.weapons).getMountCount(unit);
-    }
-
-    /**
-     * Returns the weapon of one mount of a unit.
-     *
-     * @param unit       the unit
-     * @param mountIndex the mount index
-     * @return the weapon, or {@code null} if the unit has no mount of the index
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public @Nullable WeaponType getWeapon(@NotNull Unit unit, int mountIndex) {
-        return requireAttached(this.weapons).getWeapon(unit, mountIndex);
+    public @NotNull List<@NotNull WeaponMount> getMounts(@NotNull Unit unit) {
+        return requireAttached(this.weapons).getMounts(unit);
     }
 
     /**
      * Returns how many ticks a mount of a unit still needs before it is ready.
      *
-     * @param unit       the unit
-     * @param mountIndex the mount index
+     * @param unit  the unit
+     * @param mount the mount, one of the unit's mounts
      * @return the remaining ticks, {@code 0} if the mount is ready
-     * @throws IllegalArgumentException if the game has no ready tick of the mount index
+     * @throws IllegalArgumentException if the mount is not one of the unit's mounts
      * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public int getRemainingCooldown(@NotNull Unit unit, int mountIndex) {
-        return requireAttached(this.weapons).getRemainingCooldown(unit, mountIndex);
+    public int getRemainingCooldown(@NotNull Unit unit, @NotNull WeaponMount mount) {
+        return requireAttached(this.weapons).getRemainingCooldown(unit, mount);
     }
 
 
@@ -322,11 +318,12 @@ public class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Checks whether a unit can attack a target at all: it has a weapon for the target and the target can be attacked.
+     * Checks whether a unit can attack a target at all, for example the target of an attack order a player picked: it has a weapon for the
+     * target and the target can be attacked.
      * <p>
      * The target must be another unit with hit points above {@code 0}, both units must have an owner, neither unit may be in the game off the map
      * ({@link Unit#isInWorld()}), the unit's owner must detect the target ({@link VisibilitySystem#isDetected}), and a mount of the unit must have
-     * filters that select the target and its owner's relation (an enemy unless a filter lists the relations).
+     * filters that select the target's type. The relation of the owners does not count.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit, or {@code null} for none
@@ -352,26 +349,28 @@ public class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Returns the weapon mount a unit attacks a target with.
+     * Finds the weapon mount a unit attacks a target with.
      * <p>
-     * The mount is the first mount of the unit's type whose weapon filter and mount filter select the target's type.
+     * The mount is the first mount of the unit's type whose weapon filter and mount filter select the target's type and the relation of its owner
+     * (an enemy unless a filter lists the relations), or else the first mount whose filters select the target's type.
      *
      * @param unit       the attacking unit
      * @param targetUnit the target unit
-     * @return the mount index, or {@code -1} if the unit has no mount for the target or either unit has no type
+     * @return the mount, or {@code null} if the unit has no mount for the target or either unit has no type
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public int getTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
-        return requireAttached(this.targeting).getTargetMount(unit, targetUnit);
+    public @Nullable WeaponMount findTargetMount(@NotNull Unit unit, @NotNull Unit targetUnit) {
+        return requireAttached(this.targeting).findTargetMount(unit, targetUnit);
     }
 
     /**
      * Finds the target a unit acquires on its own, for example a guarding unit or a unit that moves attacking.
      * <p>
-     * The target is the nearest unit the unit can attack ({@link #canAttack}) within its target acquisition range after the
-     * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers, in world units, measured to the unit bounds of the game's spatial index; equally near units
-     * go in index order ({@link SpatialIndex#findNearest}).
+     * The target is the nearest unit the unit can attack ({@link #canAttack}) that its owner sees ({@link VisibilitySystem#isUnitVisible}) and that
+     * a mount selects with the relation of its owner (an enemy unless a filter lists the relations). The distance between the unit bounds must lie
+     * between the minimum range of that mount's weapon and the unit's target acquisition range after the {@link Stat#TARGET_ACQUISITION_RANGE}
+     * modifiers, in world units; equally near units go in spatial index order ({@link SpatialIndex#findInRectangle}).
      *
      * @param unit the searching unit
      * @return the target, or {@code null} if no unit is in range, the unit has no type or owner or it is in the game off the map
@@ -383,87 +382,54 @@ public class StandardCombatSystem implements CombatSystem {
     }
 
     /**
-     * Keeps a unit after the target of its attack: it moves towards the target until the target is in range. The pursuit ends when the unit
-     * arrives without reaching the target or another system takes the unit over.
-     * <p>
-     * The pursuit stops a unit that has the target in range ({@link MovementSystem#stop}) and makes it immovable
-     * ({@link MovementSystem#setImmovable}); otherwise it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it
-     * movable again. The pursuit ends for a unit that cannot move (top speed {@code 0}).
+     * Sets how many ticks a mount of a unit still needs before it is ready, for example to share a cooldown between two mounts.
      *
-     * @param unit       the attacking unit
-     * @param targetUnit the target unit
-     * @return {@code true} if the pursuit goes on, {@code false} if it ended
-     * @throws IllegalStateException if the system is not attached
+     * @param unit  the unit
+     * @param mount the mount, one of the unit's mounts
+     * @param ticks the remaining ticks, {@code 0} to make the mount ready
+     * @throws IllegalArgumentException if the mount is not one of the unit's mounts or the ticks are negative
+     * @throws IllegalStateException    if the system is not attached
      */
     @Override
-    public boolean pursueTarget(@NotNull Unit unit, @NotNull Unit targetUnit) {
-        Game attachedGame = requireAttached(this.game);
-        MovementSystem movement = attachedGame.getSystem(MovementSystem.KEY);
-
-        if (this.isInRange(unit, targetUnit)) {
-            movement.stop(unit);
-            movement.setImmovable(unit, true);
-
-            return true;
-        }
-
-        if (movement.requireMotionState().getTopSpeed(unit) == 0) {
-            return false;
-        }
-
-        movement.setTargetUnit(unit, targetUnit);
-
-        return true;
-    }
-
-    /**
-     * Fires the mount a unit attacks a target with if the mount is ready and the target can be attacked and is in range; the mount then waits
-     * for its weapon's cooldown.
-     * <p>
-     * A weapon with a projectile launches it with the game's projectile system ({@link ProjectileSystem#launch}), which hits on arrival; a weapon
-     * without one, or whose projectile is not launched, hits the target at once ({@link #dealWeaponDamage}).
-     *
-     * @param unit       the attacking unit
-     * @param targetUnit the target unit
-     * @return {@code true} if the weapon fired, {@code false} otherwise
-     * @throws IllegalStateException if the system is not attached
-     */
-    @Override
-    public boolean fireWeapon(@NotNull Unit unit, @NotNull Unit targetUnit) {
-        return requireAttached(this.weapons).fireWeapon(unit, targetUnit);
+    public void setRemainingCooldown(@NotNull Unit unit, @NotNull WeaponMount mount, int ticks) {
+        requireAttached(this.weapons).setRemainingCooldown(unit, mount, ticks);
     }
 
     /**
      * Fires one mount of a unit at a target if the mount is ready, its weapon selects the target, the target can be attacked and is within the
      * range of that weapon; the mount then waits for its weapon's cooldown.
      * <p>
-     * The mount launches the weapon's projectile or hits at once, as {@link #fireWeapon(Unit, Unit)} does.
+     * Events: asks {@link WeaponFiringEvent} before the shot, which a listener cancels, and announces {@link WeaponFiredEvent} after the cooldown
+     * started and the projectile was launched, before a weapon without a launched projectile deals its hit.
+     * <p>
+     * A weapon with a projectile launches it with the game's projectile system ({@link ProjectileSystem#launch(WeaponType, Unit, Unit)}), which hits
+     * on arrival; a weapon without one, or whose projectile is not launched, hits the target at once ({@link #dealWeaponDamage}).
      *
      * @param unit       the attacking unit
-     * @param mountIndex the mount index
+     * @param mount      the mount, one of the unit's mounts
      * @param targetUnit the target unit
-     * @return {@code true} if the weapon fired, {@code false} otherwise, also for a mount index the unit does not have
+     * @return {@code true} if the weapon fired, {@code false} otherwise, also for a mount that is not one of the unit's mounts
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean fireWeapon(@NotNull Unit unit, int mountIndex, @NotNull Unit targetUnit) {
-        return requireAttached(this.weapons).fireWeapon(unit, mountIndex, targetUnit);
+    public boolean fireWeapon(@NotNull Unit unit, @NotNull WeaponMount mount, @NotNull Unit targetUnit) {
+        return requireAttached(this.weapons).fireWeapon(unit, mount, targetUnit);
     }
 
     /**
      * Deals damage to a unit, ignoring armor and damage layers; a unit whose hit points run out dies.
      * <p>
-     * The damage has {@link FixedPointUtils#FRACTION_BITS} fraction bits; a living attacker counts the kill, and a unit without hit points
-     * takes none.
+     * The damage has {@link FixedPointUtils#FRACTION_BITS} fraction bits; the listeners of {@link UnitDamagingEvent} change it, a living credited
+     * attacker counts the kill, and a unit without hit points takes none.
      *
-     * @param targetUnit   the damaged unit
-     * @param amount       the damage, in the implementation's fixed-point unit
-     * @param attackerUnit the attacking unit, or {@code null} without attacker
+     * @param targetUnit the damaged unit
+     * @param amount     the damage, in the implementation's fixed-point unit
+     * @param credit     who is credited with the damage and a death it causes, or {@code null} for nobody
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit) {
-        requireAttached(this.health).dealDamage(targetUnit, amount, attackerUnit, null);
+    public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable DamageCredit credit) {
+        requireAttached(this.health).dealDamage(targetUnit, amount, credit);
     }
 
     /**

@@ -62,9 +62,9 @@ final class ProjectileLandingTest {
         Unit leaving = this.createUnit(game, 1, 130, 140);
         Unit neighbor = this.createUnit(game, 1, 140, 150);
 
-        Assertions.assertTrue(projectiles.launch(this.sling, attacker, standing));
-        Assertions.assertTrue(projectiles.launch(this.sling, attacker, leaving));
-        Assertions.assertTrue(projectiles.launch(this.mortar, attacker, neighbor));
+        Assertions.assertNotNull(projectiles.launch(this.sling, attacker, standing));
+        Assertions.assertNotNull(projectiles.launch(this.sling, attacker, leaving));
+        Assertions.assertNotNull(projectiles.launch(this.mortar, attacker, neighbor));
 
         leaving.setPosition(130, 240);
         neighbor.setPosition(130, 140);

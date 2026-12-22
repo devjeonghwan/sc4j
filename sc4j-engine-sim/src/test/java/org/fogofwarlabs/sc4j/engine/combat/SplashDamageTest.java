@@ -112,7 +112,7 @@ final class SplashDamageTest {
     }
 
     @Test
-    void neutral_and_undetected_units_cannot_be_attacked() {
+    void neutral_units_can_be_attacked_and_undetected_units_cannot() {
         Game game = this.createGame(new StandardCombatSystem.Builder(), this.createWholeSplash());
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
@@ -120,7 +120,7 @@ final class SplashDamageTest {
         Unit enemy = this.createUnit(game, 1, this.dummy, 0, 20);
 
         Assertions.assertFalse(game.getRelations().isEnemy(game.getPlayer(0), game.getPlayer(2)));
-        Assertions.assertFalse(combat.canAttack(attacker, neutral));
+        Assertions.assertTrue(combat.canAttack(attacker, neutral));
         Assertions.assertTrue(combat.canAttack(attacker, enemy));
 
         game.getSystem(VisibilitySystem.KEY).setCloaked(enemy, true);

@@ -240,8 +240,10 @@ final class StandardProjectileSystemTest {
         Assertions.assertSame(motion.getDirectionResolution().get(UP_HEADING_STEP), motion.getTargetHeading(projectile));
     }
 
-    private void recordEnd(@NotNull Projectile projectile, @Nullable WeaponType weapon, boolean hit) {
-        this.ends.add((weapon != null ? weapon.getId().toString() : "none") + (hit ? " hit" : " vanished"));
+    private void recordEnd(@NotNull ProjectileEndedEvent event) {
+        WeaponType weapon = event.getWeapon();
+
+        this.ends.add((weapon != null ? weapon.getId().toString() : "none") + (event.isHit() ? " hit" : " vanished"));
     }
 
     private @NotNull Projectile findProjectile(@NotNull Game game) {
@@ -276,7 +278,7 @@ final class StandardProjectileSystemTest {
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(maximumFlightTime, SkirmishScenario.MOTION_MODEL))
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addHook(ProjectileSystem.PROJECTILE_ENDED, context -> this::recordEnd)
+                .addEventListeners((context, events) -> events.addListener(ProjectileEndedEvent.TYPE, this::recordEnd))
                 .addTickPhase(StandardProjectileSystemTest::updateOrders)
                 .addTickPhase(ProjectileSystem.KEY)
                 .addTickPhase(MovementSystem.KEY);

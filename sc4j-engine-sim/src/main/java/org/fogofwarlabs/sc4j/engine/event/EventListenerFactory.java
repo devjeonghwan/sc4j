@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Adds event listeners to a new game ({@link org.fogofwarlabs.sc4j.engine.game.GameDefinition.Builder#addEventListeners}). The game calls the
- * factories in registration order while it is created, after its systems and hooks are attached and before its initializers.
+ * factories in registration order while it is created, after its systems are attached and before its initializers.
  * <p>
  * The factory calls {@link EventBus#addListener} itself and passes a returned {@link Subscription} to a listener object that controls its own
  * registration. A system that listens is taken from the context ({@link SystemContext#require}) and registered by a method reference.

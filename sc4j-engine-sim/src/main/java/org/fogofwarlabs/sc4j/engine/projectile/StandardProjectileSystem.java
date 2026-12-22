@@ -20,10 +20,10 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.*;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
@@ -101,7 +101,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
     private @Nullable CombatSystem combat;
     private @Nullable MovementSystem movement;
 
-    private @Nullable HookList<ProjectileEndHook> endedHooks;
+    private @Nullable EventChannel<ProjectileEndedEvent> ended;
 
     private @Nullable IntColumn weapons;
     private @Nullable EntityRefColumn<Unit> sourceUnits;
@@ -135,7 +135,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
         this.combat   = null;
         this.movement = null;
 
-        this.endedHooks = null;
+        this.ended = null;
 
         this.weapons     = null;
         this.sourceUnits = null;
@@ -199,7 +199,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Claims the allocator of the projectile pool and binds its motion state and columns, the motion profile table, the combat and movement
-     * systems and the {@link ProjectileSystem#PROJECTILE_ENDED} hooks.
+     * systems and the channel of {@link ProjectileEndedEvent}.
      *
      * @param game the game
      * @throws IllegalStateException if the game has no combat system or no movement system
@@ -219,7 +219,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
         this.combat   = game.getSystem(CombatSystem.KEY);
         this.movement = game.getSystem(MovementSystem.KEY);
 
-        this.endedHooks = game.getHooks(PROJECTILE_ENDED);
+        this.ended = game.getEvents().getChannel(ProjectileEndedEvent.TYPE);
 
         this.weapons     = pool.getColumn(WEAPON);
         this.sourceUnits = pool.getColumn(SOURCE_UNIT);
@@ -387,14 +387,16 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
     }
 
     /**
-     * Announces the end of a projectile to the {@link ProjectileSystem#PROJECTILE_ENDED} hooks in registration order and frees its pool slot.
+     * Announces the end of a projectile ({@link ProjectileEndedEvent}) and frees its pool slot.
      */
     private void end(@NotNull Projectile projectile, boolean hit) {
-        HookList<ProjectileEndHook> hooks = requireAttached(this.endedHooks);
-        WeaponType weapon = this.getWeapon(projectile);
+        EventChannel<ProjectileEndedEvent> channel = requireAttached(this.ended);
 
-        for (int index = 0; index < hooks.size(); index++) {
-            hooks.get(index).onProjectileEnded(projectile, weapon, hit);
+        if (channel.isListened()) {
+            ProjectileEndedEvent event = channel.prepare();
+
+            event.set(projectile, this.getWeapon(projectile), hit);
+            channel.publish(event);
         }
 
         requireAttached(this.projectiles).free(projectile);

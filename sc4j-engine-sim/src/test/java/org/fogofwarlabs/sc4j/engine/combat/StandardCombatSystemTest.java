@@ -13,9 +13,9 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.movement.StandardMovementSystem;
@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -112,24 +113,29 @@ final class StandardCombatSystemTest {
     }
 
     /**
-     * Records the units that leave the game.
+     * Records the units that leave the game and the credit of each removal.
      */
-    private static final class RemovalRecorder implements GameSystem, UnitLifecycleListener {
+    private static final class RemovalRecorder implements GameSystem {
         private static final @NotNull SystemKey<RemovalRecorder> KEY = SystemKey.of("removal-recorder", RemovalRecorder.class);
 
         private final @NotNull List<@NotNull Unit> removedUnits;
+        private final @NotNull List<@NotNull List<@Nullable Object>> credits;
 
-        private RemovalRecorder(@NotNull List<@NotNull Unit> removedUnits) {
+        private RemovalRecorder(@NotNull List<@NotNull Unit> removedUnits, @NotNull List<@NotNull List<@Nullable Object>> credits) {
             this.removedUnits = removedUnits;
+            this.credits      = credits;
         }
 
         @Override
         public void attach(@NotNull Game game) {
+            game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
         }
 
-        @Override
-        public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
-            this.removedUnits.add(unit);
+        private void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+            DamageCredit credit = event.getCredit();
+
+            this.removedUnits.add(event.getUnit());
+            this.credits.add(Arrays.asList(credit.getAttackerUnit(), credit.getAttackerPlayer(), credit.getWeapon()));
         }
     }
 
@@ -159,6 +165,7 @@ final class StandardCombatSystemTest {
     private final @NotNull BarrierLayer barrier;
 
     private final @NotNull List<@NotNull Unit> removedUnits;
+    private final @NotNull List<@NotNull List<@Nullable Object>> credits;
 
     StandardCombatSystemTest() {
         this.humans    = new Faction(ContentId.of("test", "humans"));
@@ -178,6 +185,7 @@ final class StandardCombatSystemTest {
         this.barrier   = new BarrierLayer(this.soldier);
 
         this.removedUnits = new ArrayList<>();
+        this.credits      = new ArrayList<>();
     }
 
     @Test
@@ -209,7 +217,7 @@ final class StandardCombatSystemTest {
     }
 
     @Test
-    void damage_scale_hooks_change_the_damage_of_their_kind() {
+    void damaging_listeners_change_the_damage_of_their_kind() {
         Game game = this.createGame();
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, this.launcher, 0, 10, 10);
@@ -240,8 +248,25 @@ final class StandardCombatSystemTest {
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(target.getIndex()));
         Assertions.assertNull(target.getOwner());
         Assertions.assertEquals(List.of(target), this.removedUnits);
+        Assertions.assertEquals(List.of(Arrays.asList(null, null, null)), this.credits);
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(1), this.soldier));
         Assertions.assertEquals(0, economy.getCapacityUsed(game.getPlayer(1), this.supply, this.humans));
+    }
+
+    @Test
+    void a_lethal_weapon_hit_credits_the_attacker_its_owner_and_the_weapon() {
+        Game game = this.createGame();
+        CombatSystem combat = game.getSystem(CombatSystem.KEY);
+        Unit attacker = this.createUnit(game, this.soldier, 0, 10, 10);
+        Unit target = this.createUnit(game, this.soldier, 1, 20, 10);
+
+        this.barrier.setPoints(game, target, 0);
+        combat.dealDamage(target, combat.getHitPoints(target) - 1, null);
+        combat.dealWeaponDamage(this.rifle, attacker, target);
+
+        Assertions.assertEquals(List.of(target), this.removedUnits);
+        Assertions.assertEquals(List.of(Arrays.asList(attacker, game.getPlayer(0), this.rifle)), this.credits);
+        Assertions.assertEquals(1, combat.getKillCount(attacker));
     }
 
     @Test
@@ -350,8 +375,8 @@ final class StandardCombatSystemTest {
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(HALF_POINT).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addHook(StandardCombatSystem.DAMAGE_SCALE, context -> this::halveExplosiveDamage)
-                .useSystem(RemovalRecorder.KEY, context -> new RemovalRecorder(this.removedUnits))
+                .addEventListeners((context, events) -> events.addListener(UnitDamagingEvent.TYPE, this::halveExplosiveDamage))
+                .useSystem(RemovalRecorder.KEY, context -> new RemovalRecorder(this.removedUnits, this.credits))
                 .addTickPhase(StandardCombatSystemTest::updateOrders)
                 .addTickPhase(MovementSystem.KEY);
 
@@ -410,7 +435,9 @@ final class StandardCombatSystemTest {
         behaviors.register(this.attack, new AttackBehavior((StandardCombatSystem) game.getSystem(CombatSystem.KEY)));
     }
 
-    private int halveExplosiveDamage(@NotNull DamageKind kind, @NotNull Unit target, int damage) {
-        return kind == this.explosive ? damage / 2 : damage;
+    private void halveExplosiveDamage(@NotNull UnitDamagingEvent event) {
+        if (event.getDamageKind() == this.explosive) {
+            event.setDamage(event.getDamage() / 2);
+        }
     }
 }

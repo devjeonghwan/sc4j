@@ -9,9 +9,14 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitConstructionRestartedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -34,13 +39,14 @@ import java.io.IOException;
  * The capacities of a unit type ({@link UnitProperties#CAPACITY_PROVIDED}, {@link UnitProperties#CAPACITY_USED}) and its faction
  * ({@link UnitProperties#FACTION}) are read from the game's unit type table at every call.
  * <p>
- * A unit uses its type's capacity from its spawn and provides it once complete, until it leaves the game; an owner or type change moves both
- * ({@link UnitLifecycleListener}).
+ * A unit uses its type's capacity from its spawn and provides it once complete, until it leaves the game; an owner or type change moves both.
+ * The system follows the unit lifecycle events ({@link UnitSpawnedEvent}, {@link UnitCompletedEvent}, {@link UnitConstructionRestartedEvent},
+ * {@link UnitOwnerChangedEvent}, {@link UnitTypeChangedEvent}, {@link UnitRemovedEvent}).
  * <p>
  * Determinism contract: the system mixes the amounts, then the provided and the used capacities into the state hash, each in player order, then
  * capacity kind order, then faction order for a kind that counts per faction.
  */
-public class StandardEconomySystem implements EconomySystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor {
+public class StandardEconomySystem implements EconomySystem, StateHashContributor, SnapshotContributor {
     /**
      * The capacity slot of a kind that counts per faction for a unit without faction.
      */
@@ -147,6 +153,15 @@ public class StandardEconomySystem implements EconomySystem, UnitLifecycleListen
         this.used     = new int[this.playerCount * slotCount];
 
         game.addStateContributor(EconomySystem.KEY.getName(), this, StateScope.SHARED);
+
+        EventBus events = game.getEvents();
+
+        events.addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
+        events.addListener(UnitCompletedEvent.TYPE, this::onUnitCompleted);
+        events.addListener(UnitConstructionRestartedEvent.TYPE, this::onUnitConstructionRestarted);
+        events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
+        events.addListener(UnitTypeChangedEvent.TYPE, this::onUnitTypeChanged);
+        events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
     }
 
     /**
@@ -413,29 +428,25 @@ public class StandardEconomySystem implements EconomySystem, UnitLifecycleListen
     }
 
     /**
-     * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
-     * <p>
      * Adds the capacity the unit's type uses to its owner.
      *
-     * @param unit the spawned unit
+     * @param event the event of the spawned unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onSpawned(@NotNull Unit unit) {
+    protected void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+        Unit unit = event.getUnit();
+
         this.addCapacities(unit.getOwner(), unit.getType(), false, 1);
     }
 
     /**
-     * Called when a unit is complete ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#COMPLETE}).
-     * <p>
      * Adds the capacity the unit's type provides to its owner.
      *
-     * @param unit the completed unit
+     * @param event the event of the completed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onCompleted(@NotNull Unit unit) {
+    protected void onUnitCompleted(@NotNull UnitCompletedEvent event) {
+        Unit unit = event.getUnit();
         Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
@@ -445,17 +456,13 @@ public class StandardEconomySystem implements EconomySystem, UnitLifecycleListen
     }
 
     /**
-     * Called when a complete unit is under construction again
-     * ({@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a building: it no
-     * longer counts as completed nor provides its capacity.
-     * <p>
      * Takes the capacity the unit's type provides from its owner.
      *
-     * @param unit the unit under construction again
+     * @param event the event of the unit under construction again
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onConstructionRestarted(@NotNull Unit unit) {
+    protected void onUnitConstructionRestarted(@NotNull UnitConstructionRestartedEvent event) {
+        Unit unit = event.getUnit();
         Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
@@ -465,49 +472,43 @@ public class StandardEconomySystem implements EconomySystem, UnitLifecycleListen
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
      * Takes the capacity the unit uses, and the capacity it provides if it is complete, from its owner.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param event the event of the removed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        Unit unit = event.getUnit();
+
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), -1);
     }
 
     /**
-     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
-     * player for.
-     * <p>
      * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous owner to the new one; a unit without
      * owner uses and provides none.
      *
-     * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
+     * @param event the event of the unit with its new owner
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
+    protected void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
+        Unit unit = event.getUnit();
+        Player previousOwner = event.getPreviousOwner();
+
         this.addCapacities(previousOwner, unit.getType(), unit.isComplete(), -1);
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
-     * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
-     * <p>
      * Moves the capacity the unit uses, and the capacity it provides if it is complete, from the previous type to the new one; no type uses
      * and provides none.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before, or {@code null} if it had none
+     * @param event the event of the unit with its new type
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
+    protected void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
+        Unit unit = event.getUnit();
+        UnitType previousType = event.getPreviousType();
+
         this.addCapacities(unit.getOwner(), previousType, unit.isComplete(), -1);
         this.addCapacities(unit.getOwner(), unit.getType(), unit.isComplete(), 1);
     }

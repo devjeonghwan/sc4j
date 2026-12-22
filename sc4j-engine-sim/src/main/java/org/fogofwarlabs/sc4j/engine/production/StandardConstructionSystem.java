@@ -22,8 +22,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitConstructionRestartedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
@@ -64,7 +64,7 @@ import java.util.function.Function;
  * Determinism contract: the phase visits the units under construction in pool order; the system draws no random value and allocates nothing
  * after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public class StandardConstructionSystem implements ConstructionSystem, ConstructionSteps, UnitLifecycleListener, TickPhase {
+public class StandardConstructionSystem implements ConstructionSystem, ConstructionSteps, TickPhase {
     /**
      * The unit column holding the ticks a building under construction still needs, {@code 0} for a complete unit.
      */
@@ -439,6 +439,8 @@ public class StandardConstructionSystem implements ConstructionSystem, Construct
 
         this.orders = game.getSystem(OrderSystem.KEY);
         this.combat = game.getSystem(CombatSystem.KEY);
+
+        game.getEvents().addListener(UnitConstructionRestartedEvent.TYPE, this::onUnitConstructionRestarted);
     }
 
     /**
@@ -678,16 +680,13 @@ public class StandardConstructionSystem implements ConstructionSystem, Construct
     }
 
     /**
-     * Called when a complete unit is under construction again ({@link UnitLifecycleState#UNDER_CONSTRUCTION}), for example one that morphs into a
-     * building: it no longer counts as completed nor provides its capacity.
-     * <p>
      * Gives the unit the build time of its type; its hit points stay and grow from there.
      *
-     * @param unit the unit under construction again
+     * @param event the event of the unit under construction again
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onConstructionRestarted(@NotNull Unit unit) {
+    protected void onUnitConstructionRestarted(@NotNull UnitConstructionRestartedEvent event) {
+        Unit unit = event.getUnit();
         UnitType type = unit.getType();
 
         if (type != null) {

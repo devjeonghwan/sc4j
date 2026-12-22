@@ -1,0 +1,77 @@
+package org.fogofwarlabs.sc4j.engine.production;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventType;
+import org.fogofwarlabs.sc4j.engine.event.PostEvent;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Announces that a queue entry of a producer moved from one slot to another, for example to an earlier slot after a cancel.
+ */
+public final class QueueEntryMovedEvent extends PostEvent {
+    /**
+     * The type of the event.
+     */
+    public static final @NotNull EventType<QueueEntryMovedEvent> TYPE = EventType.post("production.entry-moved", QueueEntryMovedEvent.class,
+                                                                                       QueueEntryMovedEvent::new);
+
+    private @Nullable Unit producer;
+    private int slot;
+    private int sourceSlot;
+
+    /**
+     * Creates a {@link QueueEntryMovedEvent} instance that is not filled.
+     */
+    private QueueEntryMovedEvent() {
+        this.producer   = null;
+        this.slot       = 0;
+        this.sourceSlot = 0;
+    }
+
+    /**
+     * @return the producing unit
+     * @throws IllegalStateException if the event is not filled
+     */
+    public @NotNull Unit getProducer() {
+        Unit filled = this.producer;
+
+        if (filled == null) {
+            throw Exceptions.newIllegalStateException("The event {0} is not filled.", TYPE);
+        }
+
+        return filled;
+    }
+
+    /**
+     * @return the slot that received the entry
+     */
+    public int getSlot() {
+        return this.slot;
+    }
+
+    /**
+     * @return the slot the entry left
+     */
+    public int getSourceSlot() {
+        return this.sourceSlot;
+    }
+
+
+    /**
+     * Fills the event.
+     *
+     * @param producer   the producing unit
+     * @param slot       the slot that received the entry
+     * @param sourceSlot the slot the entry left
+     * @throws IllegalStateException if the event is not open for filling
+     */
+    public void set(@NotNull Unit producer, int slot, int sourceSlot) {
+        this.checkFilling();
+
+        this.producer   = producer;
+        this.slot       = slot;
+        this.sourceSlot = sourceSlot;
+    }
+}

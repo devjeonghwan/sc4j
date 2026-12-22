@@ -9,9 +9,9 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Fires the weapon mounts of units: the weapon role of {@link StandardCombatSystem}. It keeps the ready tick of each mount in a unit column,
- * fires a mount through the projectile system or at once, and applies the miss hooks and the splash around a hit.
+ * fires a mount through the projectile system or at once, and asks whether a hit misses and applies the splash around a hit.
  */
 final class CombatWeapons implements WeaponFire {
     /**
@@ -41,7 +41,7 @@ final class CombatWeapons implements WeaponFire {
     private final @NotNull GameClock clock;
     private final @NotNull IntColumn readyTicks;
 
-    private final @NotNull HookList<MissHook> missHooks;
+    private final @NotNull EventChannel<WeaponHittingEvent> hitting;
     private final @NotNull ProjectileSystem projectiles;
     private final @NotNull SpatialIndex spatialIndex;
     private final @NotNull UnitBounds bounds;
@@ -77,7 +77,7 @@ final class CombatWeapons implements WeaponFire {
         this.clock      = game.getClock();
         this.readyTicks = readyTicks;
 
-        this.missHooks    = game.getHooks(StandardCombatSystem.MISS);
+        this.hitting      = game.getEvents().getChannel(WeaponHittingEvent.TYPE);
         this.projectiles  = game.getSystem(ProjectileSystem.KEY);
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.bounds       = game.getUnitBounds();
@@ -216,9 +216,9 @@ final class CombatWeapons implements WeaponFire {
     }
 
     /**
-     * Deals the damage of one hit of a weapon at a point: a hit the miss hooks miss deals nothing; otherwise the target alone takes the whole
-     * damage, or with a splash weapon the target takes at least the share of the innermost ring and every other unit around the point the
-     * splash reaches takes the share of the first ring that reaches its bounds.
+     * Deals the damage of one hit of a weapon at a point: a hit a listener cancels ({@link WeaponHittingEvent}) deals nothing; otherwise the target
+     * alone takes the whole damage, or with a splash weapon the target takes at least the share of the innermost ring and every other unit around the
+     * point the splash reaches takes the share of the first ring that reaches its bounds.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives
@@ -308,15 +308,18 @@ final class CombatWeapons implements WeaponFire {
     }
 
     private boolean isMiss(@NotNull WeaponType weapon, @Nullable Unit attackerUnit, @NotNull Unit targetUnit) {
-        for (int index = 0; index < this.missHooks.size(); index++) {
-            MissAnswer answer = this.missHooks.get(index).answerMiss(weapon, attackerUnit, targetUnit);
+        EventChannel<WeaponHittingEvent> channel = this.hitting;
 
-            if (answer != MissAnswer.NONE) {
-                return answer == MissAnswer.MISS;
-            }
+        if (!channel.isListened()) {
+            return false;
         }
 
-        return false;
+        WeaponHittingEvent event = channel.prepare();
+
+        event.reset(weapon, attackerUnit, targetUnit);
+        channel.publish(event);
+
+        return event.isCancelled();
     }
 
     /**

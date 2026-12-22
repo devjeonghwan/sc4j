@@ -10,16 +10,13 @@ import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
@@ -47,12 +44,13 @@ import org.jetbrains.annotations.Nullable;
  * {@link Stat#TARGET_ACQUISITION_RANGE} modifiers ({@link #findTarget}). The modifiers are those of the content's {@link ContentRules}. A weapon
  * with a projectile launches it with the game's projectile system ({@link #fireWeapon}).
  * <p>
- * A weapon hit ({@link #dealWeaponDamage}) first asks the {@link #MISS} hooks whether it misses; a missed hit deals no damage. The damage is the
+ * A weapon hit ({@link #dealWeaponDamage}) first asks whether it misses ({@link WeaponHittingEvent}); a missed hit deals no damage. The damage is the
  * weapon damage after the {@link Stat#WEAPON_DAMAGE} modifiers times the damage factor. The damage layers of the hit unit's type
  * ({@link ContentRules#getDamageLayers}) absorb their parts in chain order ({@link DamageLayer#absorbDamage}); the armor ({@link Stat#ARMOR}) is
- * taken off the rest, down to {@code 0}; the {@link #DAMAGE_SCALE} hooks change the rest by the weapon's damage kind; a hit no layer absorbed any
- * of deals at least the minimum damage ({@link Builder#setMinimumDamage}). A unit whose hit points run out is removed
- * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEATH}), and a living attacker counts the kill in its {@link #KILL_COUNT} column.
+ * taken off the rest, down to {@code 0}; for a weapon with a damage kind the listeners change the rest ({@link UnitDamagingEvent}); a hit no
+ * layer absorbed any of deals at least the minimum damage ({@link Builder#setMinimumDamage}). A unit whose hit points run out is removed
+ * ({@link UnitLifecycle#remove} with {@link RemovalCause#DEATH} and the credit of the attacker), and a living attacker counts the kill in its
+ * {@link #KILL_COUNT} column.
  * <p>
  * A weapon with a splash profile ({@link WeaponProperties#SPLASH}) hits every unit whose bounds lie within its outermost ring around the point
  * of the hit, with the share of the first ring that reaches the unit. The weapon's filter and the {@link SplashTargets} of the settings select
@@ -62,21 +60,10 @@ import org.jetbrains.annotations.Nullable;
  * A spawned unit gets the hit points of its type after the {@link Stat#HIT_POINTS} modifiers and every damage layer of its type full
  * ({@link DamageLayer#getMaximumPoints}).
  * <p>
- * Determinism contract: the system draws no random value and allocates nothing after it is attached; the miss and damage scale hooks run in
- * registration order. Its state is in its unit columns, part of the unit pool's state hash.
+ * Determinism contract: the system draws no random value and allocates nothing after it is attached; it publishes its events in hit order.
+ * Its state is in its unit columns, part of the unit pool's state hash.
  */
-public class StandardCombatSystem implements CombatSystem, UnitLifecycleListener {
-    /**
-     * The point that changes the damage of a weapon hit after armor by the weapon's damage kind ({@link HookComposition#CHAINED}). It runs only
-     * for a weapon with a damage kind.
-     */
-    public static final @NotNull HookPoint<DamageScaleHook> DAMAGE_SCALE = HookPoint.of("combat.damage-scale", DamageScaleHook.class,
-                                                                                        HookComposition.CHAINED);
-    /**
-     * The point that decides whether a hit misses its target ({@link HookComposition#FIRST_ANSWER}); without an answer the hit hits.
-     */
-    public static final @NotNull HookPoint<MissHook> MISS = HookPoint.of("combat.miss", MissHook.class, HookComposition.FIRST_ANSWER);
-
+public class StandardCombatSystem implements CombatSystem {
     /**
      * The unit column holding the number of units a unit killed, {@code 0} for a spawned unit.
      */
@@ -211,8 +198,8 @@ public class StandardCombatSystem implements CombatSystem, UnitLifecycleListener
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type, and binds the unit columns, the
-     * hooks, the visibility system, the spatial index and the projectile system.
+     * Resolves the mounts and filters of every unit type and the filter and splash profile of every weapon type, binds the unit columns, the
+     * channels of its events, the visibility system, the spatial index and the projectile system, and listens to {@link UnitSpawnedEvent}.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of {@link #declareColumns} or a mount or a filter names an unregistered type
@@ -230,6 +217,8 @@ public class StandardCombatSystem implements CombatSystem, UnitLifecycleListener
         this.targeting = unitTargeting;
         this.weapons   = new CombatWeapons(game, tables, unitHealth, unitTargeting, this.splashTargets,
                                            units.getColumn(requireAttached(this.readyTicks)));
+
+        game.getEvents().addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
     }
 
     /**
@@ -323,17 +312,14 @@ public class StandardCombatSystem implements CombatSystem, UnitLifecycleListener
 
 
     /**
-     * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
-     * <p>
-     * Gives the unit the hit points of its type after its owner's {@link Stat#HIT_POINTS} modifiers and fills every damage layer of its type.
+     * Gives a spawned unit the hit points of its type after its owner's {@link Stat#HIT_POINTS} modifiers and fills every damage layer of its
+     * type.
      *
-     * @param unit the spawned unit
+     * @param event the event of the spawned unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onSpawned(@NotNull Unit unit) {
-        requireAttached(this.health).fill(unit);
+    protected void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+        requireAttached(this.health).fill(event.getUnit());
     }
 
     /**
@@ -478,15 +464,16 @@ public class StandardCombatSystem implements CombatSystem, UnitLifecycleListener
      */
     @Override
     public void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit) {
-        requireAttached(this.health).dealDamage(targetUnit, amount, attackerUnit);
+        requireAttached(this.health).dealDamage(targetUnit, amount, attackerUnit, null);
     }
 
     /**
      * Deals the damage of one hit of a weapon to a unit: the weapon's damage after the attacker's modifiers, reduced by the unit's damage layers
      * ({@link DamageLayer}) and armor by the rules of the implementation, then {@link #dealDamage}.
      * <p>
-     * The hit applies the miss hooks, the weapon damage and factor, the splash share, the damage layers, armor, the damage scale hooks and
-     * the minimum damage; without attacker the weapon's table damage counts. A splash weapon hits around the target's position.
+     * The hit applies the miss question ({@link WeaponHittingEvent}), the weapon damage and factor, the splash share, the damage layers, armor, the
+     * damage question ({@link UnitDamagingEvent}) and the minimum damage; without attacker the weapon's table damage counts. A splash weapon hits
+     * around the target's position.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives
@@ -502,8 +489,8 @@ public class StandardCombatSystem implements CombatSystem, UnitLifecycleListener
      * Deals the damage of one hit of a weapon at a point: the hit of {@link #dealWeaponDamage} on the target, if there is one, and, for an
      * implementation with splash damage, the units around the point.
      * <p>
-     * With a target, the miss hooks decide first whether the hit misses. The hit then reaches the target alone, or with a splash weapon also
-     * every unit around the point the splash reaches.
+     * With a target, the listeners of {@link WeaponHittingEvent} decide first whether the hit misses. The hit then reaches the target alone, or with
+     * a splash weapon also every unit around the point the splash reaches.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives

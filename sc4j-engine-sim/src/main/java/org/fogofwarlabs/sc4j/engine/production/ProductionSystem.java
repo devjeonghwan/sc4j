@@ -11,8 +11,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -32,24 +30,14 @@ import org.jetbrains.annotations.NotNull;
  * The engine default ({@link StandardProductionSystem}) is also a {@link TickPhase} that the mod lists by the system's key. A game that runs
  * this step inside the sequence of another system implements the interface alone and calls its implementation from there.
  * <p>
- * Notifications: the front queue slot is announced to the {@link #QUEUE_SLOT_CLEARED} hooks when its unit is made and placed, and each entry
- * that moves to an earlier slot after a cancel to the {@link #QUEUE_SLOT_MOVED} hooks.
+ * Events: an implementation announces the front queue slot when its unit is made and placed ({@link QueueEntryClearedEvent}), and each entry
+ * that moves to an earlier slot after a cancel ({@link QueueEntryMovedEvent}).
  */
 public interface ProductionSystem extends GameSystem {
     /**
      * The key of the production system.
      */
     @NotNull SystemKey<ProductionSystem> KEY = SystemKey.of("production", ProductionSystem.class);
-    /**
-     * The hook point called when a queue entry moves to an earlier slot after a cancel ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    @NotNull HookPoint<QueueSlotMovedHook> QUEUE_SLOT_MOVED = HookPoint.of("production.queue-slot-moved", QueueSlotMovedHook.class,
-                                                                           HookComposition.EVERY_IN_ORDER);
-    /**
-     * The hook point called when a queue slot becomes empty because its unit is made and placed ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    @NotNull HookPoint<QueueSlotClearedHook> QUEUE_SLOT_CLEARED = HookPoint.of("production.queue-slot-cleared", QueueSlotClearedHook.class,
-                                                                               HookComposition.EVERY_IN_ORDER);
 
     /**
      * Returns how many entries a producer's queue holds at most.
@@ -182,7 +170,7 @@ public interface ProductionSystem extends GameSystem {
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up, each announced to the {@link #QUEUE_SLOT_MOVED} hooks.
+     * Cancels one entry of a producer's queue; the later entries move up, each announced ({@link QueueEntryMovedEvent}).
      *
      * @param producer the producing unit
      * @param slot     the queue slot

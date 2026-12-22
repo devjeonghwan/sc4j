@@ -23,9 +23,9 @@ import org.jetbrains.annotations.NotNull;
  * A system that holds resources outside the game implements {@link AutoCloseable}; {@link Game#create} closes it only if the creation fails
  * after the attach began. A created game closes none of its systems.
  * <p>
- * The interface of a system holds its contract: the state it owns, what each operation does and the notifications it gives through the hook
- * points it declares. The class description of an implementation holds the rules of that implementation. An operation that changes state and
- * that an implementation cannot carry out throws {@link UnsupportedOperationException}; no system implementation of the engine throws it.
+ * The interface of a system holds its contract: the state it owns, what each operation does and the events it publishes. The class description of an
+ * implementation holds the rules of that implementation. An operation that changes state and that an implementation cannot carry out throws
+ * {@link UnsupportedOperationException}; no system implementation of the engine throws it.
  */
 public interface GameSystem {
     /**

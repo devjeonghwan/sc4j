@@ -3,8 +3,6 @@ package org.fogofwarlabs.sc4j.engine.game;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
-import org.fogofwarlabs.sc4j.engine.collision.BlockingHook;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -23,7 +21,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
@@ -63,7 +61,7 @@ final class SystemReplacementTest {
     /**
      * Keeps whole hit points per unit, attacks every enemy in reach with one point of damage and kills through the unit lifecycle.
      */
-    private static final class MinimalCombatSystem implements CombatSystem, UnitLifecycleListener {
+    private static final class MinimalCombatSystem implements CombatSystem {
         private @Nullable Game game;
         private @Nullable IntColumn hitPoints;
 
@@ -81,10 +79,13 @@ final class SystemReplacementTest {
         public void attach(@NotNull Game game) {
             this.game      = game;
             this.hitPoints = game.getPool(Unit.KIND).getColumn(HIT_POINTS);
+
+            game.getEvents().addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
         }
 
-        @Override
-        public void onSpawned(@NotNull Unit unit) {
+        private void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+            Unit unit = event.getUnit();
+
             this.setHitPoints(unit, this.getMaximumHitPoints(unit));
         }
 
@@ -295,9 +296,9 @@ final class SystemReplacementTest {
 
     /**
      * Holds the resources of containers in two unit columns: a harvest view without gathering trips, so the engine default gather and return
-     * orders do nothing. Harvesting workers do not block each other.
+     * orders do nothing.
      */
-    private static final class MinimalHarvestSystem implements HarvestSystem, BlockingHook {
+    private static final class MinimalHarvestSystem implements HarvestSystem {
         private @Nullable Game game;
         private @Nullable IntColumn kinds;
         private @Nullable IntColumn amounts;
@@ -376,11 +377,6 @@ final class SystemReplacementTest {
         @Override
         public boolean isInReach(@NotNull Unit worker, @NotNull Unit target) {
             return true;
-        }
-
-        @Override
-        public @NotNull CollisionAnswer answerBlocking(@NotNull Unit unit, @NotNull Unit otherUnit) {
-            return CollisionAnswer.NONE;
         }
     }
 

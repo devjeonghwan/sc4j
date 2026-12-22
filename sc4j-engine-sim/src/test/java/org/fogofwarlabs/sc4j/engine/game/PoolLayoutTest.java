@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -49,7 +49,7 @@ final class PoolLayoutTest {
     /**
      * Keeps the per-game state of the game's own unit layout and hears the unit lifecycle.
      */
-    private static final class NativeUnits implements GameSystem, UnitLifecycleListener {
+    private static final class NativeUnits implements GameSystem {
         private final @NotNull List<@NotNull Integer> spawnedSlots;
 
         private @Nullable FreeListPolicy policy;
@@ -71,11 +71,7 @@ final class PoolLayoutTest {
 
         @Override
         public void attach(@NotNull Game game) {
-        }
-
-        @Override
-        public void onSpawned(@NotNull Unit unit) {
-            this.spawnedSlots.add(unit.getIndex());
+            game.getEvents().addListener(UnitSpawnedEvent.TYPE, event -> this.spawnedSlots.add(event.getUnit().getIndex()));
         }
     }
 

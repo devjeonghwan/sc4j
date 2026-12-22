@@ -6,8 +6,9 @@ import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
+import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -20,8 +21,8 @@ import java.util.List;
 
 /**
  * Keeps the health of the units of the {@link StandardCombatSystem}: hit points and kill counts in unit columns, the damage layers of a spawned
- * unit, the damage of one hit through damage layers, armor, the damage scale hooks and the minimum damage, and the death of a unit through the
- * unit lifecycle.
+ * unit, the damage of one hit through damage layers, armor, the listeners of {@link UnitDamagingEvent} and the minimum damage, and the death of a
+ * unit through the unit lifecycle with the credit of the attacker.
  */
 final class CombatHealth {
     /**
@@ -37,9 +38,10 @@ final class CombatHealth {
     private final @NotNull IntColumn killCounts;
 
     private final @NotNull IntColumn armors;
-    private final @NotNull HookList<DamageScaleHook> damageScaleHooks;
+    private final @NotNull EventChannel<UnitDamagingEvent> damaging;
 
     private final @NotNull DamageHit hit;
+    private final @NotNull DamageCredit credit;
 
     /**
      * Creates a {@link CombatHealth} instance over the unit columns of a game.
@@ -58,10 +60,11 @@ final class CombatHealth {
         this.hitPoints  = hitPoints;
         this.killCounts = killCounts;
 
-        this.armors           = tables.getUnitTable().getColumn(UnitProperties.ARMOR);
-        this.damageScaleHooks = game.getHooks(StandardCombatSystem.DAMAGE_SCALE);
+        this.armors   = tables.getUnitTable().getColumn(UnitProperties.ARMOR);
+        this.damaging = game.getEvents().getChannel(UnitDamagingEvent.TYPE);
 
-        this.hit = new DamageHit();
+        this.hit    = new DamageHit();
+        this.credit = new DamageCredit();
     }
 
     /**
@@ -130,14 +133,15 @@ final class CombatHealth {
     }
 
     /**
-     * Deals damage, ignoring armor and damage layers. A unit whose hit points run out is removed with {@link RemovalCause#DEATH}, and a living
-     * attacker counts the kill. A unit without hit points takes none.
+     * Deals damage, ignoring armor and damage layers. A unit whose hit points run out is removed with {@link RemovalCause#DEATH} and the credit of
+     * the attacking unit, its owner and the weapon, and a living attacker counts the kill. A unit without hit points takes none.
      *
      * @param targetUnit   the damaged unit
      * @param amount       the damage in the engine's fixed-point format
      * @param attackerUnit the attacking unit, or {@code null} without attacker
+     * @param weapon       the weapon of the damage, or {@code null} without one
      */
-    void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit) {
+    void dealDamage(@NotNull Unit targetUnit, int amount, @Nullable Unit attackerUnit, @Nullable WeaponType weapon) {
         int targetHitPoints = this.getHitPoints(targetUnit);
 
         if (targetHitPoints <= 0) {
@@ -156,12 +160,14 @@ final class CombatHealth {
             this.killCounts.set(attackerUnit.getIndex(), this.killCounts.get(attackerUnit.getIndex()) + 1);
         }
 
-        this.game.getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH);
+        this.credit.set(attackerUnit, attackerUnit != null ? attackerUnit.getOwner() : null, weapon);
+        this.game.getUnitLifecycle().remove(targetUnit, RemovalCause.DEATH, this.credit);
     }
 
     /**
      * Deals one hit's share of a weapon's damage to a unit: the weapon damage after the attacker's modifiers times the damage factor and the
-     * share, reduced by the unit's damage layers and armor, changed by the damage scale hooks and raised to the minimum damage.
+     * share, reduced by the unit's damage layers and armor, changed by the listeners of {@link UnitDamagingEvent} for a weapon with a damage kind
+     * and raised to the minimum damage.
      *
      * @param weapon       the weapon
      * @param attackerUnit the attacking unit, or {@code null} if it no longer lives
@@ -207,17 +213,21 @@ final class CombatHealth {
 
         damage = damage > armor ? damage - armor : 0;
 
-        if (damageKind != null) {
-            for (int index = 0; index < this.damageScaleHooks.size(); index++) {
-                damage = this.damageScaleHooks.get(index).scaleDamage(damageKind, targetUnit, damage);
-            }
+        EventChannel<UnitDamagingEvent> channel = this.damaging;
+
+        if (damageKind != null && channel.isListened()) {
+            UnitDamagingEvent event = channel.prepare();
+
+            event.reset(damageKind, targetUnit, damage);
+            channel.publish(event);
+            damage = event.getDamage();
         }
 
         if (absorbed == 0 && damage < this.minimumDamage) {
             damage = this.minimumDamage;
         }
 
-        this.dealDamage(targetUnit, damage, attackerUnit);
+        this.dealDamage(targetUnit, damage, attackerUnit, weapon);
     }
 
     /**

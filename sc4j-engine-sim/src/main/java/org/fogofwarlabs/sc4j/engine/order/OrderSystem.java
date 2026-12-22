@@ -11,8 +11,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,12 +42,6 @@ public interface OrderSystem extends GameSystem {
      * The key of the order system.
      */
     @NotNull SystemKey<OrderSystem> KEY = SystemKey.of("orders", OrderSystem.class);
-
-    /**
-     * The hook point at which a following unit may use its target instead of following it, for example by entering it
-     * ({@link HookComposition#FIRST_ANSWER}; without an answer the unit follows). {@link FollowBehavior} asks it in each update.
-     */
-    @NotNull HookPoint<FollowTargetHook> FOLLOW_TARGET = HookPoint.of("order.follow-target", FollowTargetHook.class, HookComposition.FIRST_ANSWER);
 
     /**
      * Returns the current order type of a unit.

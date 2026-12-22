@@ -7,8 +7,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,21 +25,14 @@ import org.jetbrains.annotations.Nullable;
  * An implementation with a motion model of its own gives no engine motion state ({@link #getMotionState()} is {@code null}); the engine parts
  * that read the motion state then give its projectiles no visual and move none of them.
  * <p>
- * Notifications: a projectile that ends is announced to the {@link #PROJECTILE_ENDED} hooks at its last position, before it leaves the
- * projectile pool.
+ * Events: an implementation announces a projectile that ends ({@link ProjectileEndedEvent}) when it arrived and its hit is dealt, or when it
+ * vanishes without hitting; at its last position, before it leaves the projectile pool.
  */
 public interface ProjectileSystem extends GameSystem {
     /**
      * The key of the projectile system.
      */
     @NotNull SystemKey<ProjectileSystem> KEY = SystemKey.of("projectiles", ProjectileSystem.class);
-
-    /**
-     * The point at which a projectile ends: when it arrived and its hit is dealt, or when it vanishes without hitting; at its last position,
-     * before it leaves the projectile pool ({@link HookComposition#EVERY_IN_ORDER}).
-     */
-    @NotNull HookPoint<ProjectileEndHook> PROJECTILE_ENDED = HookPoint.of("projectile.ended", ProjectileEndHook.class,
-                                                                          HookComposition.EVERY_IN_ORDER);
 
     /**
      * @return the number of projectiles in flight

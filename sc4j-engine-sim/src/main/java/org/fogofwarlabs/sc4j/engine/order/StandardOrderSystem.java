@@ -15,17 +15,17 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolicy;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
-import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.pool.PoolCapacityKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -66,8 +66,8 @@ import java.util.function.Function;
  * ({@link UnitProperties#IDLE_ORDER}) at the unit's position. An order that becomes current is started ({@link OrderBehavior#start}). The update
  * runs the behavior of the current order type; a unit without order type or behavior does nothing.
  * <p>
- * On the unit lifecycle ({@link UnitLifecycleListener}), a completed unit gets its idle order, a unit that changes owner loses its orders and
- * gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
+ * On the unit lifecycle events ({@link UnitCompletedEvent}, {@link UnitOwnerChangedEvent}, {@link UnitRemovedEvent}), a completed unit gets its
+ * idle order, a unit that changes owner loses its orders and gets its idle order, and a removed unit loses its orders ({@link #removeOrders}).
  * <p>
  * As a phase, the system updates every allocated unit in ascending pool slot order; a unit freed during the phase before its turn is skipped,
  * a unit allocated during the phase in a later pool slot is updated.
@@ -76,7 +76,7 @@ import java.util.function.Function;
  * random value and allocate nothing. A freed queued order is reused first. The order columns are part of the unit pool's hash and snapshot; the
  * system hashes and snapshots its pool of queued orders.
  */
-public class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, StateHashContributor, SnapshotContributor, TickPhase {
+public class StandardOrderSystem implements OrderSystem, StateHashContributor, SnapshotContributor, TickPhase {
     /**
      * The pool capacity of the queued orders of a game.
      */
@@ -486,6 +486,12 @@ public class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, 
         this.queuedTargetUnits.bind(unitPool);
 
         game.addStateContributor(OrderSystem.KEY.getName(), this, StateScope.SHARED);
+
+        EventBus events = game.getEvents();
+
+        events.addListener(UnitCompletedEvent.TYPE, this::onUnitCompleted);
+        events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
+        events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
     }
 
     /**
@@ -698,44 +704,34 @@ public class StandardOrderSystem implements OrderSystem, UnitLifecycleListener, 
     }
 
     /**
-     * Called when a unit is complete ({@link UnitLifecycleState#COMPLETE}).
-     * <p>
      * Gives the unit its idle order ({@link #finishOrder}).
      *
-     * @param unit the completed unit
+     * @param event the event of the completed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onCompleted(@NotNull Unit unit) {
-        this.finishOrder(unit);
+    protected void onUnitCompleted(@NotNull UnitCompletedEvent event) {
+        this.finishOrder(event.getUnit());
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
      * Removes the unit's orders ({@link #removeOrders}).
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param event the event of the removed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
-        this.removeOrders(unit);
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        this.removeOrders(event.getUnit());
     }
 
     /**
-     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
-     * player for.
-     * <p>
      * Replaces the unit's orders with its idle order ({@link #removeOrders}, {@link #finishOrder}).
      *
-     * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
+     * @param event the event of the unit with its new owner
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
+    protected void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
+        Unit unit = event.getUnit();
+
         this.removeOrders(unit);
         this.finishOrder(unit);
     }

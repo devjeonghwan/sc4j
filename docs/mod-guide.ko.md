@@ -368,10 +368,10 @@ registration.getGameDefinition()
 #### 2.2.1 표준 규칙 세트에서 시작
 
 - `StandardRuleset.define(builder)`는 엔진의 표준 시스템을 정해진 순서로 등록합니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 요구 조건, 전투, 투사체, 집결 지점, 생산, 연구, 건설, 채집, 명령, 트리거, 컴퓨터 플레이어, 애니메이션.
-- 채집 막힘 훅, 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, `StandardOrders`의 엔진 행동, 시작 자원 초기화도 등록합니다.
+- 채집 시스템의 `UnitBlockingEvent` 리스너, 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, `StandardOrders`의 엔진 행동, 시작 자원 초기화도 등록합니다.
 - `StandardRulesetSettings`는 여러 부분이 함께 쓰는 것을 줍니다: 풀, 이동 모델, 요구 조건, 건설 거리, 도착과 집단 도착, 자원 탐색 범위, 컴퓨터 설정과 결정 간격, 트리거 간격과 타이머, 추가 트리거, 맵의 트리거를 찾는 방법, 시작 자원.
 - 모드 자신의 행동(`addBehaviors`)과 커맨드(`StandardCommands.Builder.addCommand`, id는 `StandardCommands.FIRST_MOD_ID`부터)도 받습니다.
-- 모드는 호출 뒤에 어느 부분이든 키로 바꿉니다: `useSystem(CombatSystem.KEY, ...)`은 자리를 유지하고, 단계와 훅은 키를 가리킵니다.
+- 모드는 호출 뒤에 어느 부분이든 키로 바꿉니다: `useSystem(CombatSystem.KEY, ...)`은 자리를 유지하고, 단계는 키를 가리킵니다.
 
 #### 2.2.2 게임 정의
 
@@ -383,7 +383,7 @@ registration.getGameDefinition()
   - 클라이언트는 명목 틱 속도로 게임 시간을 보여 줍니다.
 - 개체 종류와 그 풀 용량: `setPoolCapacity(Unit.KIND, 400)`, `setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 800)`([3.4절](#34-게임-모델-개체와-풀)).
 - `useSystem(KEY, factory)`로 자리마다 시스템 하나. 엔진의 것은 `Standard*` 클래스입니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 연구, 건설, 집결 지점, 명령, 트리거, 컴퓨터 플레이어, 애니메이션. 어느 것이든 같은 인터페이스의 클래스로 바꿀 수 있습니다.
-- 훅(`addHook`)과 순서대로의 틱 단계(`addTickPhase`).
+- 이벤트 리스너(`addEventListeners`)와 순서대로의 틱 단계(`addTickPhase`).
 - 게임을 하는 맵(`setMaps(MapSource)`, 예를 들어 `MapCatalog`).
 - 맵을 새 게임에 넣는 방법(`setMapPopulator`, 기본값 `StandardMapPopulator`).
 - 모든 시스템이 함께 쓰는 유닛 경계(`setUnitBounds(game -> ...)`): 게임의 시스템이 생긴 뒤 한 번 만들어지며, 기본값은 유닛 테이블 위의 `TableUnitBounds`이고, `game.getUnitBounds()`로 읽습니다.
@@ -432,7 +432,7 @@ registration.getGameDefinition()
 역할:
 
 - 전투에는 표적 역할(`Targeting`: `canAttack`, `isInRange`, `getTargetMount`, `findTarget`)과 무기 역할(`WeaponFire`: 마운트, `getRemainingCooldown`, `fireWeapon(unit, target)`, 마운트를 지정하는 애니메이션용 `fireWeapon(unit, mountIndex, target)`)이 있습니다.
-- 투사체는 무기를 알려 주고(`ProjectileSystem.getWeapon`) `ProjectileSystem.PROJECTILE_ENDED` 훅으로 끝납니다(명중 또는 소멸).
+- 투사체는 무기를 알려 주고(`ProjectileSystem.getWeapon`) 끝을 `ProjectileEndedEvent`로 알립니다(명중 또는 소멸).
 - 채집은 읽기 전용 뷰입니다: 자원 종류와 양, `findResourceContainer`, `findDropOff`, `isInReach`, `getGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정합니다.
   - 맵 채우기 `setResources`가 있습니다.
   - 일꾼 행동의 선택 단계가 있습니다: `findTrips()`, `setGatherTarget`, `gather`, `deliver`를 가진 `HarvestTrips`.
@@ -472,14 +472,17 @@ registration.getGameDefinition()
 자원을 가진 시스템:
 
 - 스크립트 머신처럼 게임 밖의 자원을 가진 시스템은 `AutoCloseable`을 구현합니다.
-- 시스템 붙이기가 시작된 뒤 `Game.create`가 실패하면, `attach`가 호출된 모든 시스템(실패한 것과 시스템인 훅 포함)을 붙인 역순으로 한 번씩 닫고, 닫다가 난 실패는 던진 실패에 suppressed로 더합니다.
+- 시스템 붙이기가 시작된 뒤 `Game.create`가 실패하면, `attach`가 호출된 모든 시스템(실패한 것 포함)을 붙인 역순으로 한 번씩 닫고, 닫다가 난 실패는 던진 실패에 suppressed로 더합니다.
 - 만들어진 게임은 시스템을 닫지 않으므로 그 소유자가 시스템이 가진 것을 풉니다.
 
-#### 2.2.5 훅
+#### 2.2.5 이벤트
 
-- 시스템 인터페이스에 선언한 훅 지점은 모든 구현이 호출합니다.
-- 한 구현만 호출하는 지점(`StandardCombatSystem.DAMAGE_SCALE`, `MISS`, `StandardTriggerSystem.MESSAGE`)은 그 구현에 선언합니다.
-- 훅 인터페이스를 구현한 시스템은 키로 등록합니다: `addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY)`.
+- 시스템은 일어난 일을 게임의 이벤트 버스(`game.getEvents()`)에 이벤트로 냅니다: 사후 이벤트는 일어난 일을 알리고, 사전 이벤트는 일어나기 전에 묻습니다.
+- 시스템은 `attach`에서 리스너를 더합니다(`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`). 다른 리스너는 `GameDefinition.Builder.addEventListeners((context, events) -> ...)`에서 오며, 시스템 뒤에 붙습니다.
+- 리스너는 등록 순서로 불립니다. 사전 이벤트는 한 리스너가 취소한 뒤에도 모든 리스너를 부르므로, 신경 쓰는 리스너는 `isCancelled()`를 확인하고 뒤 리스너가 답을 바꿀 수 있습니다.
+- 시스템 인터페이스는 모든 구현이 내는 이벤트를 말하고, Standard 시스템의 클래스 설명은 그 시스템만의 이벤트를 말합니다.
+- 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitDamagingEvent`(`setDamage`), `WeaponHittingEvent`(취소 = 빗나감), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent`, `TriggerMessageSentEvent`.
+- 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 
 #### 2.2.6 유닛 생명주기
 
@@ -488,21 +491,23 @@ registration.getGameDefinition()
 - `spawn(owner, type, x, y)`, 또는 충돌 시스템처럼 점에 가장 가까운 빈 위치를 주는 `UnitPlacement`와 함께.
 - `complete(unit)`, `beginConstruction(unit)`.
 - `restartConstruction(unit)`: 건물로 변하는 유닛처럼, 완성된 유닛을 다시 건설 중으로 만듭니다. 다시 완성될 때까지 완성 수와 제공 용량에서 빠지며, 표준 건설 시스템이 그 타입의 건설 시간 동안 짓습니다.
-- `remove(unit, RemovalCause)`: `DEATH`, `CANCELLED`, `DEPLETED`, `REMOVED`, 또는 모드 자신의 원인.
+- `remove(unit, RemovalCause)`: `DEATH`, `CANCELLED`, `DEPLETED`, `REMOVED`, 또는 모드 자신의 원인. `remove(unit, cause, credit)`은 공로도 이름 붙입니다(`DamageCredit`: 공격 유닛, 그 소유자, 무기).
 - `transfer(unit, newOwner)`: 게임에 플레이어가 없는 소유자(중립이나 원본 소유자 슬롯)는 `null`이며, 그 유닛은 어느 플레이어에게도 세지 않습니다.
-- `setType(unit, type)`: `null`이면 유닛이 타입을 잃습니다. 게임 자신의 유닛 타입 값이 콘텐츠를 벗어날 때 씁니다. 리스너는 `onTypeChanged`로 들으며, 이전 타입은 `null`일 수 있습니다.
+- `setType(unit, type)`: `null`이면 유닛이 타입을 잃습니다. 게임 자신의 유닛 타입 값이 콘텐츠를 벗어날 때 씁니다. 리스너는 `UnitTypeChangedEvent`로 들으며, 이전 타입은 `null`일 수 있습니다.
 
 죽는 유닛:
 
 - 죽은 유닛은 죽음을 재생하는 동안 타입의 `dyingTime`(또는 `remove(unit, cause, ticks)`의 죽는 시간)만큼 `DYING`으로 남습니다.
-- 모든 리스너가 제거를 들었고 슬롯은 은퇴했으므로(`EntityAllocator.retire`) 게임 반복과 참조는 그 유닛을 보지 못합니다. 그동안 애니메이션 시스템은 `AnimationKind.DEATH`를 재생하고 클라이언트는 그립니다(`GameView.getDyingUnits()`).
-- 슬롯은 해제 시각에 이른 틱의 끝이나 `release(unit)`에서 풀립니다.
+- 모든 리스너가 제거(`UnitRemovedEvent`)를 들었고 슬롯은 은퇴했으므로(`EntityAllocator.retire`) 게임 반복과 참조는 그 유닛을 보지 못합니다. 그동안 애니메이션 시스템은 `AnimationKind.DEATH`를 재생하고 클라이언트는 그립니다(`GameView.getDyingUnits()`).
+- 슬롯은 해제 시각에 이른 틱의 끝이나 `release(unit)`에서 풀립니다. 바로 앞에 `UnitReleasedEvent`가 알리며, 죽는 시간 없이 제거한 유닛도 같습니다.
 - `removeUntilReleased(unit, cause)`로 제거한 유닛은 해제 시각이 없으며, 예를 들어 그 유닛이 돌리는 죽음 애니메이션이 끝날 때 게임이 `release(unit)`을 부를 때까지 죽는 중으로 남습니다.
 
 리스너와 수:
 
 - 자기 순서에서 유닛을 두 단계로 할당하는 게임(풀 배치가 받는 할당기로)은 유닛마다 `announceSpawn(unit, owner, type)`으로 알린 뒤(게임에 플레이어가 없는 소유자는 `null`) 완성하거나 건설을 시작합니다. 리스너와 플레이어 행동은 생성된 유닛처럼 봅니다.
-- `UnitLifecycleListener`를 구현한 모든 시스템(`onSpawned`, `onCompleted`, `onConstructionRestarted`, `onRemoved`, 이전 소유자가 `null`일 수 있는 `onOwnerChanged`, `onTypeChanged`)은 등록 순서로 각 단계를 듣고 유닛별 상태를 직접 관리합니다: 경제는 유닛이 쓰고 제공하는 용량을 세고, 공간 색인은 유닛을 넣고 빼고, 명령은 대기 명령을 주고, 생산은 대기열을 비웁니다.
+- 생명주기는 각 단계를 냅니다: `UnitSpawnedEvent`, `UnitCompletedEvent`, `UnitConstructionRestartedEvent`, `UnitOwnerChangedEvent`(이전 소유자, `null`일 수 있음), `UnitTypeChangedEvent`, `UnitRemovedEvent`(원인, 공로), `UnitReleasedEvent`.
+- 제거 전에는 `UnitRemovingEvent`로 묻습니다. 취소된 제거는 리스너가 남긴 대로 유닛을 게임에 두며, `UnitRemovedEvent`는 따르지 않습니다.
+- 시스템은 등록 순서로 듣고 유닛별 상태를 직접 관리합니다: 경제는 유닛이 쓰고 제공하는 용량을 세고, 공간 색인은 유닛을 넣고 빼고, 명령은 대기 명령을 주고, 생산은 대기열을 비웁니다.
 - 생명주기가 플레이어의 유닛 수(`PlayerProperties.UNIT_COUNT`, `COMPLETED_UNIT_COUNT`)를 관리합니다. 게임이 자기 규칙으로 관리하면(`GameDefinition.Builder.setCountingUnits(false)`) 두 열을 직접 씁니다.
 - 트리거, 맵 배치, 생산은 생명주기로 유닛을 만들므로, 기본 시스템을 바꾼 모드도 생성, 제거, 수, 승리를 유지하고 자기 시스템도 같은 방법으로 듣습니다.
 
@@ -511,7 +516,7 @@ registration.getGameDefinition()
 - `game.getRelations()`(`PlayerRelations`)는 플레이어끼리의 관계입니다: `isAlly`, `isEnemy`, `sharesVision`, 그리고 `PlayerSet`인 `getAllies`/`getEnemies`/`getVisionRecipients`.
 - 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀: 적, 중립 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
 - 전투, 시야, 트리거, 컴퓨터 플레이어가 관계를 읽으며, 사본을 가진 시스템은 없습니다.
-- `game.getOutcome()`(`GameOutcome`)은 플레이어마다 `PlayerOutcome`, `decide(player, outcome)`, `isGameOver()`를 가지며, `GameOutcome.PLAYER_DECIDED` 훅이 각 결정을 듣습니다.
+- `game.getOutcome()`(`GameOutcome`)은 플레이어마다 `PlayerOutcome`, `decide(player, outcome)`, `isGameOver()`를 가지며, 각 결정은 `PlayerOutcomeDecidedEvent`로 알립니다.
 
 #### 2.2.8 애니메이션과 효과
 
@@ -1373,7 +1378,7 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
   - 게임은 부분을 그 계약이 말하는 곳에 둡니다: `StateHashContributor`는 상태 해시에, `SnapshotContributor`는 스냅샷에, `LocalSnapshotContributor`는 로컬 구역에, `LocalStateRebuilder`는 복원 뒤 재구성에 둡니다([3.1.2절](#312-상태-범위)).
   - 범위는 어느 해시가 부분을 담는지 정합니다. `StateScope.LOCAL` 부분은 두 해시에도, 스냅샷의 공유 부분에도 들어가지 않습니다.
   - 이름은 상태 해시 분해가 보여 주는 이름입니다. 게임 안에서 하나뿐이고, 게임 자신의 부분 이름(`clock`, `random`, `content`, `relations`, `outcome`, `terrain`)이 아니며 `content `나 `pool `로 시작하지 않습니다.
-  - 부분은 한 번만, 시스템과 훅이 붙는 동안에만 등록됩니다. 상태 해시는 그 뒤에만 계산됩니다.
+  - 부분은 한 번만, 시스템이 붙는 동안에만 등록됩니다. 상태 해시는 그 뒤에만 계산됩니다.
   - 같은 키로 다른 시스템을 바꾸는 시스템은 그 자리에 붙으므로 그 부분들도 그 자리를 지킵니다.
 - 어떤 게임에서 스냅샷 형태 없는 상태를 가진 부분은 거기서 `canSnapshot()`에 `false`를 답합니다.
   - `Game.canSnapshot()`은 등록된 모든 스냅샷 부분에 묻고, 복합 부분은 `SnapshotContributor.isSnapshotReady(part)`로 자기 부분에 묻습니다. `SnapshotContributor`가 아닌 등록된 상태 해시 부분도 스냅샷할 수 없게 합니다.

@@ -21,8 +21,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.jetbrains.annotations.NotNull;
@@ -46,12 +45,12 @@ import org.jetbrains.annotations.Nullable;
  * for the owner; a finished upgrade raises the owner's level to its level unless the owner has that level already or it is above the owner's
  * maximum level. Cancelling refunds the refund share of the cost ({@link #StandardResearchSystem(int)}, the whole cost by default).
  * <p>
- * A producer that leaves the game ({@link UnitLifecycleListener}) loses its research and its spent cost.
+ * A producer that leaves the game ({@link UnitRemovedEvent}) loses its research and its spent cost.
  * <p>
  * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public class StandardResearchSystem implements ResearchSystem, UnitLifecycleListener, TickPhase {
+public class StandardResearchSystem implements ResearchSystem, TickPhase {
     /**
      * The unit column holding the tech index of a producer's research plus one, {@code 0} for none.
      */
@@ -278,6 +277,8 @@ public class StandardResearchSystem implements ResearchSystem, UnitLifecycleList
         this.researchUpgrades = pool.getColumn(RESEARCH_UPGRADE);
         this.researchLevels   = pool.getColumn(RESEARCH_LEVEL);
         this.remainingTimes   = pool.getColumn(RESEARCH_REMAINING_TIME);
+
+        game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
     }
 
     /**
@@ -437,16 +438,14 @@ public class StandardResearchSystem implements ResearchSystem, UnitLifecycleList
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
      * Ends the research of the unit; its spent cost is lost.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param event the event of the removed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        Unit unit = event.getUnit();
+
         this.clearResearch(unit.getIndex());
     }
 

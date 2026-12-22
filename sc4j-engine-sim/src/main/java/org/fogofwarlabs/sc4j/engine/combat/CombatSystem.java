@@ -12,8 +12,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Decides and carries out attacks: the targeting role ({@link Targeting}: whether a unit can attack and reach a target, which target it acquires),
- * the weapon role ({@link WeaponFire}: the mounts, their cooldowns, firing), pursuing an attack target, hit points and dealing damage. Damage
- * types, armor, splash and retaliation are rules of the implementation or its hooks. Enemies are given by the player relations of the game
+ * the weapon role ({@link WeaponFire}: the mounts, their cooldowns, firing), pursuing an attack target, hit points and dealing damage. Damage types,
+ * armor, splash and retaliation are rules of the implementation or of its event listeners. Enemies are given by the player relations of the game
  * ({@link PlayerRelations}).
  * <p>
  * Determinism contract: the checks read the simulation state only, draw no random value and allocate nothing. {@link #pursueTarget} and

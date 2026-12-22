@@ -368,10 +368,10 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 #### 2.2.1 Start from the standard ruleset
 
 - `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, triggers, computer players, animations.
-- It also registers the harvest blocking hook, the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
+- It also registers the harvest system's `UnitBlockingEvent` listener, the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
 - `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers, how a map's triggers are found, start resources.
 - It also takes the mod's own behaviors (`addBehaviors`) and commands (`StandardCommands.Builder.addCommand`, ids from `StandardCommands.FIRST_MOD_ID`).
-- The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases and hooks name keys.
+- The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases name keys.
 
 #### 2.2.2 The game definition
 
@@ -383,7 +383,7 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
   - Clients show game time by the nominal tick rate.
 - The entity kinds and their pool capacities: `setPoolCapacity(Unit.KIND, 400)`, `setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 800)` ([section 3.4](#34-the-game-model-entities-and-pools)).
 - One system per slot with `useSystem(KEY, factory)`. The engine's are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, research, construction, rally points, orders, triggers, computer players, animations. Any can be replaced by a class of the same interface.
-- Hooks (`addHook`) and tick phases in order (`addTickPhase`).
+- Event listeners (`addEventListeners`) and tick phases in order (`addTickPhase`).
 - The maps the games are played on (`setMaps(MapSource)`, for example a `MapCatalog`).
 - How a map is put into a new game (`setMapPopulator`, default `StandardMapPopulator`).
 - The unit bounds every system shares (`setUnitBounds(game -> ...)`): created once the game's systems exist, default `TableUnitBounds` over the unit table, read with `game.getUnitBounds()`.
@@ -432,7 +432,7 @@ Everything one engine part asks of another is on the system interface, so a mod'
 Roles:
 
 - Combat has a targeting role (`Targeting`: `canAttack`, `isInRange`, `getTargetMount`, `findTarget`) and a weapon role (`WeaponFire`: mounts, `getRemainingCooldown`, `fireWeapon(unit, target)`, and `fireWeapon(unit, mountIndex, target)` for an animation that names its mount).
-- Projectiles tell their weapon (`ProjectileSystem.getWeapon`) and end through the `ProjectileSystem.PROJECTILE_ENDED` hooks (hit or vanished).
+- Projectiles tell their weapon (`ProjectileSystem.getWeapon`) and announce their end with `ProjectileEndedEvent` (hit or vanished).
 - Harvest is a read-only view: resource kinds and amounts, `findResourceContainer`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in.
   - It has the map fill `setResources`.
   - It has the optional trip steps of the worker behaviors: `findTrips()`, a `HarvestTrips` with `setGatherTarget`, `gather`, `deliver`.
@@ -472,14 +472,17 @@ Phases:
 Systems with resources:
 
 - A system that holds resources outside the game, such as a script machine, implements `AutoCloseable`.
-- When `Game.create` fails once the attach of the systems began, it closes every system whose attach was called (the failed one and the hooks that are systems included) in reverse attach order, each once, and adds a failure while closing to the thrown one as suppressed.
+- When `Game.create` fails once the attach of the systems began, it closes every system whose attach was called (the failed one included) in reverse attach order, each once, and adds a failure while closing to the thrown one as suppressed.
 - A created game closes none of its systems, so its owner releases what they hold.
 
-#### 2.2.5 Hooks
+#### 2.2.5 Events
 
-- A hook point declared on a system interface is called by every implementation.
-- A point only one implementation calls (`StandardCombatSystem.DAMAGE_SCALE`, `MISS`, `StandardTriggerSystem.MESSAGE`) is declared on it.
-- A system that implements a hook interface is registered by its key: `addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY)`.
+- A system publishes what happens as events on the game's event bus (`game.getEvents()`): a post event says what happened, a pre event asks before it happens.
+- A system adds its listeners in its `attach` (`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`); other listeners come from `GameDefinition.Builder.addEventListeners((context, events) -> ...)`, after the systems.
+- Listeners run in registration order; a pre event calls every listener, also after one cancelled it, so a listener that cares checks `isCancelled()` and a later listener may change the answer.
+- A system interface says which events every implementation publishes; a Standard system's class description names its own.
+- Engine events of the simulation: the unit lifecycle (below), `UnitBlockingEvent` (`setBlocking`, also asked by searches and previews), `UnitDamagingEvent` (`setDamage`), `WeaponHittingEvent` (cancel = miss), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent` and `TriggerMessageSentEvent`.
+- Without a listener every Standard system behaves the same and fills no event.
 
 #### 2.2.6 Unit lifecycle
 
@@ -488,21 +491,23 @@ Systems with resources:
 - `spawn(owner, type, x, y)`, or with a `UnitPlacement`, such as the collision system, for the free position nearest to the point.
 - `complete(unit)`, `beginConstruction(unit)`.
 - `restartConstruction(unit)`: a complete unit under construction again, such as a unit that morphs into a building. It leaves the completed counts and provided capacity until it is completed again; the standard construction system builds it for its type's build time.
-- `remove(unit, RemovalCause)`: `DEATH`, `CANCELLED`, `DEPLETED`, `REMOVED`, or a cause of the mod's own.
+- `remove(unit, RemovalCause)`: `DEATH`, `CANCELLED`, `DEPLETED`, `REMOVED`, or a cause of the mod's own; `remove(unit, cause, credit)` also names who is credited (`DamageCredit`: attacking unit, its owner, weapon).
 - `transfer(unit, newOwner)`: `null` for an owner the game has no player for, such as a neutral or raw owner slot; the unit then counts towards no player.
-- `setType(unit, type)`: `null` moves the unit to no type, for a game whose own type value of a unit leaves the content; the listeners hear it with `onTypeChanged`, whose previous type may be `null`.
+- `setType(unit, type)`: `null` moves the unit to no type, for a game whose own type value of a unit leaves the content; the listeners hear it with `UnitTypeChangedEvent`, whose previous type may be `null`.
 
 Dying units:
 
 - A unit that dies stays `DYING` for its type's `dyingTime` (or the dying time of `remove(unit, cause, ticks)`) to play its death.
-- Every listener heard its removal and its slot is retired (`EntityAllocator.retire`), so no gameplay iteration and no reference sees it, while the animation system plays `AnimationKind.DEATH` and the client draws it (`GameView.getDyingUnits()`).
-- The slot is freed at the end of the tick its release time is reached, or by `release(unit)`.
+- Every listener heard its removal (`UnitRemovedEvent`) and its slot is retired (`EntityAllocator.retire`), so no gameplay iteration and no reference sees it, while the animation system plays `AnimationKind.DEATH` and the client draws it (`GameView.getDyingUnits()`).
+- The slot is freed at the end of the tick its release time is reached, or by `release(unit)`; `UnitReleasedEvent` announces it just before, as it does for a unit removed without dying time.
 - A unit removed with `removeUntilReleased(unit, cause)` has no release time and stays dying until the game calls `release(unit)`, for example when the death animation it runs ends.
 
 Listeners and counts:
 
 - A game whose own sequence allocates units in two steps (with the allocator its pool layout gets) announces each one with `announceSpawn(unit, owner, type)` (`null` owner for an owner the game has no player for), then completes it or begins its construction; the listeners and the player actions see it like a spawned unit.
-- Every system that implements `UnitLifecycleListener` (`onSpawned`, `onCompleted`, `onConstructionRestarted`, `onRemoved`, `onOwnerChanged` with a previous owner that may be `null`, `onTypeChanged`) hears each step in registration order and keeps its own per-unit state: the economy counts the capacity a unit uses and provides, the spatial index inserts and removes the unit, the orders give the idle order, production clears its queue.
+- The lifecycle publishes each step: `UnitSpawnedEvent`, `UnitCompletedEvent`, `UnitConstructionRestartedEvent`, `UnitOwnerChangedEvent` (previous owner, may be `null`), `UnitTypeChangedEvent`, `UnitRemovedEvent` (cause, credit) and `UnitReleasedEvent`.
+- Before a removal it asks `UnitRemovingEvent`; a cancelled removal keeps the unit in the game as the listeners left it, and no `UnitRemovedEvent` follows.
+- Systems listen in registration order and keep their own per-unit state: the economy counts the capacity a unit uses and provides, the spatial index inserts and removes the unit, the orders give the idle order, production clears its queue.
 - The lifecycle keeps the unit counts of the players (`PlayerProperties.UNIT_COUNT`, `COMPLETED_UNIT_COUNT`), unless the game keeps them under its own rules (`GameDefinition.Builder.setCountingUnits(false)`) and writes the two columns itself.
 - Triggers, map placement and production spawn through it, so a mod that replaces a default system keeps spawning, removal, counts and victory, and its own system listens the same way.
 
@@ -511,7 +516,7 @@ Listeners and counts:
 - `game.getRelations()` (`PlayerRelations`) says how players treat each other: `isAlly`, `isEnemy`, `sharesVision`, and `getAllies`/`getEnemies`/`getVisionRecipients` as `PlayerSet`s.
 - The game sets them from the setup (one team: allies sharing vision; other teams: enemies; neutral slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
 - Combat, visibility, triggers and computer players read them; no system keeps a copy.
-- `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; its `GameOutcome.PLAYER_DECIDED` hooks hear each decision.
+- `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; each decision is announced with `PlayerOutcomeDecidedEvent`.
 
 #### 2.2.8 Animations and effects
 
@@ -1373,7 +1378,7 @@ Seeks over several updates:
   - The game puts the part where its contracts say: the state hashes for a `StateHashContributor`, the snapshot for a `SnapshotContributor`, the local section for a `LocalSnapshotContributor`, the rebuild after a restore for a `LocalStateRebuilder` ([section 3.1.2](#312-state-scopes)).
   - The scope says which hashes hold it; a `StateScope.LOCAL` part is in neither hash nor the shared part of the snapshot.
   - The name is the one the state hash breakdowns show; it is unique in the game and is none of the game's own part names (`clock`, `random`, `content`, `relations`, `outcome`, `terrain`) and does not start with `content ` or `pool `.
-  - A part is registered once, and only while the systems and hooks attach; the state hashes are computed only after that.
+  - A part is registered once, and only while the systems attach; the state hashes are computed only after that.
   - A system that replaces another under the same key attaches at its place, so its parts keep that place.
 - A part that keeps state without a snapshot form in some games answers `false` from `canSnapshot()` there.
   - `Game.canSnapshot()` asks every registered snapshot part, and a composite asks its parts through `SnapshotContributor.isSnapshotReady(part)`; a registered part of the state hash that is no `SnapshotContributor` cannot snapshot either.

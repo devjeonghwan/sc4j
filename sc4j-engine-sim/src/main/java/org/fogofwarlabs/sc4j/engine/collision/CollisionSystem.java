@@ -4,8 +4,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.jetbrains.annotations.NotNull;
@@ -20,18 +18,13 @@ import org.jetbrains.annotations.NotNull;
  * An implementation that resolves overlaps is also a {@link TickPhase} listed by the system's key. A game without collision system gets
  * {@link NoCollision}.
  * <p>
- * Notifications: an implementation that lets units block each other asks the {@link #BLOCKING} hooks whether a colliding unit blocks.
+ * Events: an implementation that lets units block each other asks whether a colliding unit blocks ({@link UnitBlockingEvent#askListeners}).
  */
 public interface CollisionSystem extends GameSystem, UnitPlacement {
     /**
      * The key of the collision system.
      */
     @NotNull SystemKey<CollisionSystem> KEY = SystemKey.of("collision", CollisionSystem.class);
-    /**
-     * The hook point asked for two colliding units: a hook may decide that the other unit blocks or passes ({@link HookComposition#FIRST_ANSWER});
-     * without an answer it blocks.
-     */
-    @NotNull HookPoint<BlockingHook> BLOCKING = HookPoint.of("collision.blocking", BlockingHook.class, HookComposition.FIRST_ANSWER);
 
     /**
      * Checks whether one unit blocks the movement of another.

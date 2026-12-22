@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -132,7 +132,7 @@ public final class EventBus implements StateHashContributor, SnapshotContributor
      * Creates an {@link EventBus} instance without listeners, open for registration.
      */
     public EventBus() {
-        this.channels = new IdentityHashMap<>();
+        this.channels = new LinkedHashMap<>();
 
         this.registrationChannels  = new EventChannel<?>[0];
         this.registrationPositions = new int[0];

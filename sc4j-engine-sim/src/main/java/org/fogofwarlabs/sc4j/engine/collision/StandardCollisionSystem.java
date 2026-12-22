@@ -10,10 +10,10 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
@@ -42,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
  *        .addTickPhase(CollisionSystem.KEY);
  *}
  * <p>
- * Blocking: a placed unit other than the moving unit blocks it unless a {@link CollisionSystem#BLOCKING} hook answers otherwise. A position is
+ * Blocking: a placed unit other than the moving unit blocks it unless a listener answers otherwise ({@link UnitBlockingEvent}). A position is
  * free for a unit when no blocking unit overlaps its bounds there and every walk cell under its bounds is passable for its movement layer (a
  * layer without pathing ignores the terrain). The free position search tries the requested position, then the positions on the rings of the
  * map's topology around it ({@link GridTopology#getRingColumn}), scaled to the unit's size, up to the search distance; without a map it uses a
@@ -156,7 +156,7 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     private @NotNull GridTopology searchLattice;
     private @Nullable TerrainLayer @NotNull [] passabilities;
 
-    private @Nullable HookList<BlockingHook> blockingHooks;
+    private @Nullable EventChannel<UnitBlockingEvent> blocking;
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable MovementSystem movement;
     private @Nullable EntityPool<Unit> units;
@@ -209,11 +209,11 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
         this.searchLattice = PLAIN_LATTICE;
         this.passabilities = new TerrainLayer[0];
 
-        this.blockingHooks = null;
-        this.spatialIndex  = null;
-        this.movement      = null;
-        this.units         = null;
-        this.layerRules    = null;
+        this.blocking     = null;
+        this.spatialIndex = null;
+        this.movement     = null;
+        this.units        = null;
+        this.layerRules   = null;
 
         this.searchedUnit = null;
         this.pushSource   = null;
@@ -243,8 +243,8 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit bounds, the map's topology, the terrain and the passability of every movement layer, the {@link CollisionSystem#BLOCKING}
-     * hooks, the spatial index, the movement system, the unit pool with its columns, and the unit type table.
+     * Binds the unit bounds, the map's topology, the terrain and the passability of every movement layer, the channel of
+     * {@link UnitBlockingEvent}, the spatial index, the movement system, the unit pool with its columns, and the unit type table.
      *
      * @param game the game
      */
@@ -265,11 +265,11 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
             }
         }
 
-        this.blockingHooks = game.getHooks(CollisionSystem.BLOCKING);
-        this.spatialIndex  = game.getSystem(SpatialIndex.KEY);
-        this.movement      = game.getSystem(MovementSystem.KEY);
-        this.units         = game.getPool(Unit.KIND);
-        this.layerRules    = new UnitLayerRules(game.getContent());
+        this.blocking     = game.getEvents().getChannel(UnitBlockingEvent.TYPE);
+        this.spatialIndex = game.getSystem(SpatialIndex.KEY);
+        this.movement     = game.getSystem(MovementSystem.KEY);
+        this.units        = game.getPool(Unit.KIND);
+        this.layerRules   = new UnitLayerRules(game.getContent());
 
         this.slides   = this.units.getColumn(SLIDE);
         this.originsX = this.units.getColumn(ORIGIN_X);
@@ -286,21 +286,13 @@ public class StandardCollisionSystem implements CollisionSystem, TickPhase {
      */
     @Override
     public boolean isBlocking(@NotNull Unit unit, @NotNull Unit otherUnit) {
-        HookList<BlockingHook> hooks = requireAttached(this.blockingHooks);
+        EventChannel<UnitBlockingEvent> channel = requireAttached(this.blocking);
 
         if (otherUnit == unit || !this.getBounds().isPlaced(otherUnit)) {
             return false;
         }
 
-        for (int index = 0; index < hooks.size(); index++) {
-            CollisionAnswer answer = hooks.get(index).answerBlocking(unit, otherUnit);
-
-            if (answer != CollisionAnswer.NONE) {
-                return answer == CollisionAnswer.BLOCKS;
-            }
-        }
-
-        return true;
+        return UnitBlockingEvent.askListeners(channel, unit, otherUnit, true);
     }
 
     /**

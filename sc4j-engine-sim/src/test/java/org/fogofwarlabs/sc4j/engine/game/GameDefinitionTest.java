@@ -139,7 +139,6 @@ final class GameDefinitionTest {
         Assertions.assertInstanceOf(NoResearch.class, game.getSystem(ResearchSystem.KEY));
         Assertions.assertInstanceOf(NoConstruction.class, game.getSystem(ConstructionSystem.KEY));
         Assertions.assertInstanceOf(NoRallyPoints.class, game.getSystem(RallyPoints.KEY));
-        Assertions.assertEquals(0, definition.getHookCount());
         Assertions.assertEquals(0, definition.getTickPhaseCount());
     }
 

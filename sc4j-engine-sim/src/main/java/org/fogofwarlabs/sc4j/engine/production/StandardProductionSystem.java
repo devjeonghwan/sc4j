@@ -17,14 +17,15 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
@@ -52,18 +53,18 @@ import java.util.List;
  * it ({@link #isWaitingForCapacity}); with {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue, which then requires it. The
  * front entry takes the unit type's build time, at least one tick. Then the unit is spawned at the nearest free position the collision system
  * finds and completed ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}), the held capacity passes to the unit, the slot is announced
- * ({@link ProductionSystem#QUEUE_SLOT_CLEARED}), the next entry moves up and the unit is sent to the producer's rally point
+ * ({@link QueueEntryClearedEvent}), the next entry moves up and the unit is sent to the producer's rally point
  * ({@link RallyPoints#sendToRallyPoint}). A unit without a free position is tried again the next tick. Cancelling an entry refunds the refund
  * share of its cost ({@link Builder#setQueueRefundPercent}, the whole cost by default) and its held capacity; each later entry moves up one slot
- * ({@link ProductionSystem#QUEUE_SLOT_MOVED}).
+ * ({@link QueueEntryMovedEvent}).
  * <p>
- * A producer that leaves the game ({@link UnitLifecycleListener}) loses its queue and the spent cost and gives back the held capacity. A producer
+ * A producer that leaves the game ({@link UnitRemovedEvent}) loses its queue and the spent cost and gives back the held capacity. A producer
  * that changes owner keeps its queue; the held capacity moves to the new owner.
  * <p>
  * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
  * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
  */
-public class StandardProductionSystem implements ProductionSystem, UnitLifecycleListener, TickPhase {
+public class StandardProductionSystem implements ProductionSystem, TickPhase {
     /**
      * The number of entries of a producer's queue in the {@link StandardRuleset}.
      */
@@ -227,8 +228,8 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
 
     private @Nullable EntityPool<Unit> units;
 
-    private @Nullable HookList<QueueSlotClearedHook> slotClearedHooks;
-    private @Nullable HookList<QueueSlotMovedHook> slotMovedHooks;
+    private @Nullable EventChannel<QueueEntryClearedEvent> entryCleared;
+    private @Nullable EventChannel<QueueEntryMovedEvent> entryMoved;
 
     private @Nullable IntColumn lengths;
     private @Nullable BooleanColumn started;
@@ -260,8 +261,8 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
 
         this.units = null;
 
-        this.slotClearedHooks = null;
-        this.slotMovedHooks   = null;
+        this.entryCleared = null;
+        this.entryMoved   = null;
 
         this.lengths        = null;
         this.started        = null;
@@ -446,8 +447,8 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the queue hooks, the unit pool with this system's
-     * columns ({@link #declareColumns}), the collision system and the rally points.
+     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the channels of the queue events, the unit pool with this
+     * system's columns ({@link #declareColumns}), the collision system and the rally points.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system or an entry column of its queue capacity
@@ -464,8 +465,8 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
 
         this.units = pool;
 
-        this.slotClearedHooks = game.getHooks(QUEUE_SLOT_CLEARED);
-        this.slotMovedHooks   = game.getHooks(QUEUE_SLOT_MOVED);
+        this.entryCleared = game.getEvents().getChannel(QueueEntryClearedEvent.TYPE);
+        this.entryMoved   = game.getEvents().getChannel(QueueEntryMovedEvent.TYPE);
 
         this.lengths        = pool.getColumn(QUEUE_LENGTH);
         this.started        = pool.getColumn(QUEUE_STARTED);
@@ -479,6 +480,11 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
         for (int slot = 0; slot < this.queueCapacity; slot++) {
             this.entries[slot] = pool.getColumn(QUEUE_ENTRIES.get(slot));
         }
+
+        EventBus events = game.getEvents();
+
+        events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
+        events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
     }
 
     /**
@@ -580,7 +586,7 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up, each announced to the {@link #QUEUE_SLOT_MOVED} hooks.
+     * Cancels one entry of a producer's queue; the later entries move up, each announced ({@link QueueEntryMovedEvent}).
      * <p>
      * Refunds the queue refund share of the entry's cost and the capacity the entry holds.
      *
@@ -621,16 +627,13 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
      * Ends the queue of the unit without announcing the emptied slots; the capacity its entries hold is given back and their spent cost is lost.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param event the event of the removed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        Unit unit = event.getUnit();
         IntColumn queueLengths = requireAttached(this.lengths);
         Player owner = unit.getOwner();
         int index = unit.getIndex();
@@ -650,17 +653,14 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
     }
 
     /**
-     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
-     * player for.
-     * <p>
      * Moves the capacity the unit's queue entries hold from the previous owner to the new one; the queue goes on. A unit without owner holds none.
      *
-     * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
+     * @param event the event of the unit with its new owner
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
+    protected void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
+        Unit unit = event.getUnit();
+        Player previousOwner = event.getPreviousOwner();
         Player owner = unit.getOwner();
 
         if (previousOwner != null) {
@@ -758,12 +758,15 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
             return;
         }
 
-        HookList<QueueSlotClearedHook> hooks = requireAttached(this.slotClearedHooks);
+        EventChannel<QueueEntryClearedEvent> channel = requireAttached(this.entryCleared);
 
         startedEntries.set(index, false);
 
-        for (int hook = 0; hook < hooks.size(); hook++) {
-            hooks.get(hook).onQueueSlotCleared(producer, 0);
+        if (channel.isListened()) {
+            QueueEntryClearedEvent event = channel.prepare();
+
+            event.set(producer, 0);
+            channel.publish(event);
         }
 
         this.removeEntry(producer, 0);
@@ -790,15 +793,18 @@ public class StandardProductionSystem implements ProductionSystem, UnitLifecycle
 
     private void removeEntry(@NotNull Unit producer, int slot) {
         IntColumn queueLengths = requireAttached(this.lengths);
-        HookList<QueueSlotMovedHook> hooks = requireAttached(this.slotMovedHooks);
+        EventChannel<QueueEntryMovedEvent> channel = requireAttached(this.entryMoved);
         int index = producer.getIndex();
         int length = queueLengths.get(index);
 
         for (int moved = slot + 1; moved < length; moved++) {
             this.entries[moved - 1].set(index, this.entries[moved].get(index));
 
-            for (int hook = 0; hook < hooks.size(); hook++) {
-                hooks.get(hook).onQueueSlotMoved(producer, moved - 1, moved);
+            if (channel.isListened()) {
+                QueueEntryMovedEvent event = channel.prepare();
+
+                event.set(producer, moved - 1, moved);
+                channel.publish(event);
             }
         }
 

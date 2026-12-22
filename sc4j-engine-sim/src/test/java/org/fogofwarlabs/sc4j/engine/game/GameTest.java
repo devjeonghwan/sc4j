@@ -15,8 +15,6 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
@@ -61,15 +59,12 @@ final class GameTest {
     private static final @NotNull SystemKey<GameSystem> PLAIN = SystemKey.of("plain", GameSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> FIRST_CLOSING = SystemKey.of("first closing", ClosingSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> SECOND_CLOSING = SystemKey.of("second closing", ClosingSystem.class);
-    private static final @NotNull SystemKey<AttachCountingSystem> ATTACH_COUNTING = SystemKey.of("attach counting", AttachCountingSystem.class);
     private static final @NotNull SystemKey<ClosingSystem> THIRD_CLOSING = SystemKey.of("third closing", ClosingSystem.class);
     private static final @NotNull SystemKey<RegisteringSystem> FIRST_REGISTERING = SystemKey.of("first registering", RegisteringSystem.class);
     private static final @NotNull SystemKey<RegisteringSystem> SECOND_REGISTERING = SystemKey.of("second registering", RegisteringSystem.class);
 
     private static final @NotNull Consumer<@NotNull Game> NO_REGISTRATION = game -> {
     };
-
-    private static final @NotNull HookPoint<ProbeHook> PROBE = HookPoint.of("test.probe", ProbeHook.class, HookComposition.EVERY_IN_ORDER);
 
     private static final @NotNull EntityKind<ColumnMarker> MARKER_KIND = new EntityKind<>("markers", ColumnMarker::new);
     private static final int MARKER_CAPACITY = 4;
@@ -329,15 +324,9 @@ final class GameTest {
     }
 
     /**
-     * Marks a hook of the probe point.
-     */
-    private interface ProbeHook {
-    }
-
-    /**
      * Records its close in a shared list; its attach or its close fails on request.
      */
-    private static final class ClosingSystem implements GameSystem, ProbeHook, AutoCloseable {
+    private static final class ClosingSystem implements GameSystem, AutoCloseable {
         private final @NotNull String name;
         private final @NotNull List<@NotNull String> closes;
 
@@ -366,18 +355,6 @@ final class GameTest {
             if (this.closeFailing) {
                 throw Exceptions.newIOException(this.name);
             }
-        }
-    }
-
-    /**
-     * Counts its attaches.
-     */
-    private static final class AttachCountingSystem implements GameSystem, ProbeHook {
-        private int attaches;
-
-        @Override
-        public void attach(@NotNull Game game) {
-            this.attaches++;
         }
     }
 
@@ -962,8 +939,6 @@ final class GameTest {
         GameDefinition definition = new GameDefinition.Builder()
                 .useSystem(FIRST_CLOSING, context -> new ClosingSystem("first", closes, false, true))
                 .useSystem(SECOND_CLOSING, context -> new ClosingSystem("second", closes, false, false))
-                .addHook(PROBE, context -> new ClosingSystem("hook", closes, false, false))
-                .addHook(PROBE, SECOND_CLOSING)
                 .addInitializer(game -> {
                     throw Exceptions.newIllegalArgumentException("initializer");
                 })
@@ -971,22 +946,10 @@ final class GameTest {
         IllegalArgumentException failure = Assertions.assertThrows(IllegalArgumentException.class, () -> Game.create(definition, createSetup(SEED)));
 
         Assertions.assertEquals("initializer", failure.getMessage());
-        Assertions.assertEquals(List.of("hook", "second", "first"), closes, "the hooks before the systems, a system that is a hook as a system");
+        Assertions.assertEquals(List.of("second", "first"), closes);
         Assertions.assertEquals(1, failure.getSuppressed().length);
         Assertions.assertInstanceOf(IOException.class, failure.getSuppressed()[0]);
         Assertions.assertEquals("first", failure.getSuppressed()[0].getMessage());
-    }
-
-    @Test
-    void a_system_registered_as_a_hook_should_attach_once() {
-        GameDefinition definition = new GameDefinition.Builder()
-                .useSystem(ATTACH_COUNTING, context -> new AttachCountingSystem())
-                .addHook(PROBE, ATTACH_COUNTING)
-                .build();
-        Game game = Game.create(definition, createSetup(SEED));
-
-        Assertions.assertEquals(1, game.getSystem(ATTACH_COUNTING).attaches);
-        Assertions.assertSame(game.getSystem(ATTACH_COUNTING), game.getHooks(PROBE).get(0));
     }
 
     @Test

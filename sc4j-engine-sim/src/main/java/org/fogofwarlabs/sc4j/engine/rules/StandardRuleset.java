@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
+import org.fogofwarlabs.sc4j.engine.collision.UnitBlockingEvent;
 import org.fogofwarlabs.sc4j.engine.combat.*;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.economy.*;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
@@ -44,9 +46,10 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
- * Defines a complete engine game on a game definition: the engine default systems in their canonical order with their default numbers, the
- * tick phases, the hooks, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the start resources,
- * configured by {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the same position:
+ * Defines a complete engine game on a game definition: the engine default systems in their canonical order with their default numbers, the tick
+ * phases, the event listener of the harvest system, the pool capacities, the engine behaviors of the order types of {@link StandardOrders} and the
+ * start resources, configured by {@link StandardRulesetSettings}. Registering a system key again after {@link #define} replaces the system at the
+ * same position:
  * {@snippet :
  * StandardRuleset ruleset = new StandardRuleset(new StandardRulesetSettings.Builder(StandardOrders.find(schema, "my-mod")).build());
  *
@@ -55,15 +58,15 @@ import java.util.function.BiConsumer;
  *        .useSystem(ProjectileSystem.KEY, context -> new MyProjectileSystem());
  *}
  * <p>
- * The systems in registration order, which is also the order of the unit lifecycle listeners:
+ * The systems in registration order, which is also the order in which they listen to the unit lifecycle events:
  * {@link StandardSpatialIndex}, {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem},
  * {@link StandardVisibilitySystem}, {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements,
  * {@link StandardCombatSystem}, {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point),
  * {@link StandardProductionSystem}, {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order),
  * {@link StandardHarvestSystem}, {@link StandardOrderSystem}, {@link StandardTriggerSystem} (the settings' triggers, then the map's, which move the
  * map's regions), {@link StandardComputerPlayerSystem} with {@link StandardComputerController}s and {@link StandardAnimationSystem} (unit and
- * projectile visuals, the engine default sound, movement and weapon effects). The harvest system is the collision system's
- * {@link CollisionSystem#BLOCKING} hook.
+ * projectile visuals, the engine default sound, movement and weapon effects). A {@link StandardHarvestSystem} listens to
+ * {@link UnitBlockingEvent} ({@link StandardHarvestSystem#onUnitBlocking}).
  * <p>
  * The tick phases, in order ({@link #getTickPhases()}): computer players, orders, construction, production, research, movement, collision,
  * projectiles, visibility, triggers, animations.
@@ -120,8 +123,8 @@ public class StandardRuleset {
 
 
     /**
-     * Defines the ruleset's games on an open game definition: the pool capacities, the systems, the hook, the tick phases and the initializer of
-     * the start resources. Content, maps and the tick rate are not set.
+     * Defines the ruleset's games on an open game definition: the pool capacities, the systems, the event listener, the tick phases and the
+     * initializer of the start resources. Content, maps and the tick rate are not set.
      *
      * @param builder the open game definition builder
      * @throws IllegalStateException if the builder is closed
@@ -160,13 +163,22 @@ public class StandardRuleset {
                ))
                .useSystem(AnimationSystem.KEY, context -> this.createAnimations());
 
-        builder.addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY);
+        builder.addEventListeners(StandardRuleset::addHarvestListener);
 
         for (SystemKey<?> key : TICK_PHASES) {
             builder.addTickPhase(key);
         }
 
         builder.addInitializer(this::prepare);
+    }
+
+    /**
+     * Lets a {@link StandardHarvestSystem} of a game answer {@link UnitBlockingEvent}; another harvest system gets no listener.
+     */
+    private static void addHarvestListener(@NotNull SystemContext context, @NotNull EventBus events) {
+        if (context.require(HarvestSystem.KEY) instanceof StandardHarvestSystem harvest) {
+            events.addListener(UnitBlockingEvent.TYPE, harvest::onUnitBlocking);
+        }
     }
 
     /**

@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.economy;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.collision.BlockingHook;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.collision.UnitBlockingEvent;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -37,7 +35,11 @@ import java.util.List;
  * {@link HarvestSystem}. The reach is measured between the unit bounds of the game ({@link UnitBounds#getGap}).
  * {@snippet :
  * builder.useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(4))
- *        .addHook(CollisionSystem.BLOCKING, HarvestSystem.KEY);
+ *        .addEventListeners((context, events) -> {
+ *            StandardHarvestSystem harvest = (StandardHarvestSystem) context.require(HarvestSystem.KEY);
+ *
+ *            events.addListener(UnitBlockingEvent.TYPE, harvest::onUnitBlocking);
+ *        });
  *}
  * <p>
  * One trip takes the gather time of the container's resource kind in ticks ({@link ResourceKindProperties#GATHER_TIME}, at least one). The
@@ -50,11 +52,12 @@ import java.util.List;
  * ({@link EconomySystem#setAmount}). Searches use the Euclidean distance between unit positions and visit the unit pool in allocation order
  * ({@link EntityPool#getFirstUsed()}); the first of equally near units is found.
  * <p>
- * As a {@link CollisionSystem#BLOCKING} hook, the system lets two harvesting workers pass each other and gives no answer for any other pair.
+ * As a listener of {@link UnitBlockingEvent} ({@link #onUnitBlocking}), the system lets two harvesting workers pass each other and leaves any
+ * other pair as it is.
  * <p>
  * Determinism contract: the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns.
  */
-public class StandardHarvestSystem implements HarvestSystem, HarvestTrips, BlockingHook {
+public class StandardHarvestSystem implements HarvestSystem, HarvestTrips {
     /**
      * The gap in world units within which a worker gathers and delivers in {@link StandardRuleset}.
      */
@@ -327,18 +330,16 @@ public class StandardHarvestSystem implements HarvestSystem, HarvestTrips, Block
     }
 
     /**
-     * Answers whether another unit blocks the movement of a unit. Called only for units that collide.
-     * <p>
-     * Two harvesting workers pass each other; any other pair gets no answer.
+     * Lets two harvesting workers pass each other; any other pair keeps the answer it has. A game registers it as a listener of
+     * {@link UnitBlockingEvent}, as the class description shows.
      *
-     * @param unit      the moving unit
-     * @param otherUnit the unit in the way
-     * @return {@link CollisionAnswer#BLOCKS} or {@link CollisionAnswer#PASSES}, or {@link CollisionAnswer#NONE} if this hook gives no answer
+     * @param event the event of two colliding units
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public @NotNull CollisionAnswer answerBlocking(@NotNull Unit unit, @NotNull Unit otherUnit) {
-        return this.isHarvesting(unit) && this.isHarvesting(otherUnit) ? CollisionAnswer.PASSES : CollisionAnswer.NONE;
+    public void onUnitBlocking(@NotNull UnitBlockingEvent event) {
+        if (this.isHarvesting(event.getUnit()) && this.isHarvesting(event.getOtherUnit())) {
+            event.setBlocking(false);
+        }
     }
 
     /**

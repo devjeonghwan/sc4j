@@ -140,6 +140,12 @@ final class SplashDamageTest {
         return new SplashProfile.Builder().addRing(OUTER_RADIUS, WHOLE_SHARE).build();
     }
 
+    private void answerHitting(@NotNull WeaponHittingEvent event) {
+        if (this.missing) {
+            event.setCancelled(true);
+        }
+    }
+
     private @NotNull Game createGame(StandardCombatSystem.@NotNull Builder combat, @NotNull SplashProfile splash) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 8)
@@ -147,7 +153,7 @@ final class SplashDamageTest {
                 .useSystem(CombatSystem.KEY, context -> combat.build())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
-                .addHook(StandardCombatSystem.MISS, context -> (weapon, attacker, target) -> this.missing ? MissAnswer.MISS : MissAnswer.NONE);
+                .addEventListeners((context, events) -> events.addListener(WeaponHittingEvent.TYPE, this::answerHitting));
 
         TargetFilter groundTargets = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
         List<WeaponMount> catapultMounts = List.of(WeaponMount.of(this.bomb));

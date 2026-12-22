@@ -509,8 +509,10 @@ final class StandardProductionSystemTest {
                 .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(this.move))
                 .useSystem(ProductionSystem.KEY, context -> settings.apply(new StandardProductionSystem.Builder(queueCapacity)).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
-                .addHook(ProductionSystem.QUEUE_SLOT_CLEARED, context -> (producer, slot) -> this.slotEvents.add("cleared " + slot))
-                .addHook(ProductionSystem.QUEUE_SLOT_MOVED, context -> this::recordSlotMoved)
+                .addEventListeners((context, events) -> {
+                    events.addListener(QueueEntryClearedEvent.TYPE, event -> this.slotEvents.add("cleared " + event.getSlot()));
+                    events.addListener(QueueEntryMovedEvent.TYPE, this::recordSlotMoved);
+                })
                 .addTickPhase(StandardProductionSystemTest::updateOrders)
                 .addTickPhase(ProductionSystem.KEY)
                 .addTickPhase(MovementSystem.KEY);
@@ -583,8 +585,8 @@ final class StandardProductionSystemTest {
         behaviors.register(this.move, new MoveBehavior(0));
     }
 
-    private void recordSlotMoved(@NotNull Unit producer, int slot, int sourceSlot) {
-        this.slotEvents.add("moved " + sourceSlot + " to " + slot);
+    private void recordSlotMoved(@NotNull QueueEntryMovedEvent event) {
+        this.slotEvents.add("moved " + event.getSourceSlot() + " to " + event.getSlot());
     }
 
     private static void updateOrders(@NotNull Game game) {

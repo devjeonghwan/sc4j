@@ -21,11 +21,7 @@ import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.system.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
-import org.fogofwarlabs.sc4j.engine.hook.HookList;
-import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
-import org.fogofwarlabs.sc4j.engine.hook.HookTable;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -55,11 +51,11 @@ import java.util.Map;
  * <p>
  * {@link #create} builds the parts in this order: pool capacities (the definition's, replaced by the setup's), random generator, game clock,
  * content tables, players, player relations, map ({@link #findMap}), systems, terrain ({@link #getTerrain}), unit bounds, column declarations
- * ({@link GameSystem#declareColumns}), pools, reference column bindings, event bus, hooks, game outcome, unit lifecycle, player actions, tick
- * phases and tick runner. It then attaches the systems and the hooks that are systems, which register the parts of the state they hold
+ * ({@link GameSystem#declareColumns}), pools, reference column bindings, event bus, game outcome, unit lifecycle, player actions, tick phases
+ * and tick runner. It then attaches the systems, which register the parts of the state they hold and their event listeners
  * ({@link #addStateContributor}), calls the definition's event listener factories ({@link EventListenerFactory}), runs the definition's
  * initializers and, for a game with a map, the map populator ({@link MapPopulator}), and closes the registration of event listeners
- * ({@link EventBus#closeRegistration()}). Each step over systems, hooks, event listener factories or entity kinds follows registration order.
+ * ({@link EventBus#closeRegistration()}). Each step over systems, event listener factories or entity kinds follows registration order.
  * A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
  * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
@@ -326,15 +322,15 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Creates a {@link Game} instance from a definition and a setup in the order of the class description, attaches its systems and hooks and
+     * Creates a {@link Game} instance from a definition and a setup in the order of the class description, attaches its systems and
      * runs the definition's initializers ({@link GameInitializer}) in registration order inside an active random range.
      * <p>
      * The definition or setup is rejected if a phase system, a column's entity kind or a referenced content type is not registered, a link
      * column refers to a pool of a later scope than its own ({@link StateScope}) or a zero-based pool has a scratch slot. It is also rejected if
-     * a system or hook registers a part of the state that fulfils no state contract, a part or a part name twice or a reserved part name
+     * a system registers a part of the state that fulfils no state contract, a part or a part name twice or a reserved part name
      * ({@link #addStateContributor}).
      * <p>
-     * A failure after the attach began closes every attached system and hook system that implements {@link AutoCloseable}, the failing one
+     * A failure after the attach began closes every attached system that implements {@link AutoCloseable}, the failing one
      * included, in reverse attach order; close failures are added as suppressed. A created game closes none of its systems.
      *
      * @param definition the definition the mod registered
@@ -370,12 +366,10 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes an attached system or hook once if it is a system that implements {@link AutoCloseable}. A close failure is added to
-     * {@code failure} as suppressed.
+     * Closes an attached system once if it implements {@link AutoCloseable}. A close failure is added to {@code failure} as suppressed.
      */
-    private static void closeAttachedSystem(@NotNull Object attached, @NotNull List<@NotNull Object> closed, @NotNull Throwable failure) {
-        if (!(attached instanceof GameSystem) || !(attached instanceof AutoCloseable closeable) ||
-            closed.stream().anyMatch(other -> other == attached)) {
+    private static void closeAttachedSystem(@NotNull GameSystem attached, @NotNull List<@NotNull GameSystem> closed, @NotNull Throwable failure) {
+        if (!(attached instanceof AutoCloseable closeable) || closed.stream().anyMatch(other -> other == attached)) {
             return;
         }
 
@@ -451,7 +445,6 @@ public final class Game implements SnapshotSubject {
     private final int sharedPartCount;
 
     private final @NotNull EventBus events;
-    private final @NotNull HookTable hooks;
     private final @NotNull GameOutcome outcome;
     private final @NotNull UnitLifecycle unitLifecycle;
     private final @NotNull PlayerActions playerActions;
@@ -525,10 +518,9 @@ public final class Game implements SnapshotSubject {
         this.bindReferences();
 
         this.events        = new EventBus();
-        this.hooks         = definition.createHooks(setup, this.map, this.systems);
-        this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.hooks.get(GameOutcome.PLAYER_DECIDED));
+        this.outcome       = new GameOutcome(this.findParticipants(setup.getPlayers()), this.events.getChannel(PlayerOutcomeDecidedEvent.TYPE));
         this.unitLifecycle = new UnitLifecycle(this.claimAllocator(Unit.KIND), this.content, this.clock, definition.isCountingUnits(),
-                                               collectSystems(this.systems, UnitLifecycleListener.class));
+                                               this.events);
         this.playerActions = new PlayerActions(this);
         this.tickRunner    = new TickRunner(this, definition.createTickPhases(this.systems));
 
@@ -544,7 +536,6 @@ public final class Game implements SnapshotSubject {
 
         try {
             this.systems.attach(this);
-            this.hooks.attach(this);
         } catch (RuntimeException | Error failure) {
             this.closeAttachedSystems(failure);
 
@@ -714,15 +705,11 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
-     * Closes every attached system and every attached hook that is a system and implements {@link AutoCloseable}, in reverse attach order and
-     * each object once. Close failures are added to {@code failure} as suppressed.
+     * Closes every attached system that implements {@link AutoCloseable}, in reverse attach order and each object once. Close failures are
+     * added to {@code failure} as suppressed.
      */
     private void closeAttachedSystems(@NotNull Throwable failure) {
-        List<Object> closed = new ArrayList<>();
-
-        for (int index = this.hooks.getAttachedCount() - 1; index >= 0; index--) {
-            closeAttachedSystem(this.hooks.get(index), closed, failure);
-        }
+        List<GameSystem> closed = new ArrayList<>();
 
         for (int index = this.systems.getAttachedCount() - 1; index >= 0; index--) {
             closeAttachedSystem(this.systems.get(index), closed, failure);
@@ -1072,7 +1059,7 @@ public final class Game implements SnapshotSubject {
     /**
      * Attaches the map of a game that builds its map from its own setup or systems. Creates the game's terrain with the definition's terrain
      * layers ({@link #getTerrain}), subscribes every {@link TerrainChangeListener} system in registration order and runs the map populator after
-     * the initializers. Called from the attach of a system or hook or from an initializer; the systems attached before the call see no map.
+     * the initializers. Called from the attach of a system or from an initializer; the systems attached before the call see no map.
      *
      * @param map the map of the game
      * @throws IllegalStateException if the game has a map already or its initializers ran
@@ -1099,14 +1086,14 @@ public final class Game implements SnapshotSubject {
      * both state hashes and the shared values of the snapshot. The state hash breakdowns and the snapshot diagnostics name the part by its name
      * ({@link StateHashBreakdown}, {@link #getSnapshotPartName}).
      * <p>
-     * Called from the attach of a system or of a hook that is a system ({@link GameSystem#attach}). A system that registers its own state there
+     * Called from the attach of a system ({@link GameSystem#attach}). A system that registers its own state there
      * keeps its place in the system registration order, also when it replaces another system under the same key.
      *
      * @param name  the name of the part, unique in the game; not a name of the game's own parts and not starting with {@code "content "} or {@code "pool "}
      * @param part  the part, such as a system, a listener or a script machine
      * @param scope the scope of the part
      * @throws IllegalArgumentException if the part fulfils no state contract, or the part or its name is registered already or reserved
-     * @throws IllegalStateException    if the systems and hooks of the game are attached
+     * @throws IllegalStateException    if the systems of the game are attached
      */
     public void addStateContributor(@NotNull String name, @NotNull Object part, @NotNull StateScope scope) {
         this.requireAttaching();
@@ -1147,13 +1134,13 @@ public final class Game implements SnapshotSubject {
 
     private void requireAttaching() {
         if (!this.attaching) {
-            throw Exceptions.newIllegalStateException("The state parts of a game are registered while its systems and hooks attach.");
+            throw Exceptions.newIllegalStateException("The state parts of a game are registered while its systems attach.");
         }
     }
 
     private void requireAttached() {
         if (this.attaching) {
-            throw Exceptions.newIllegalStateException("The state hashes of a game are computed once its systems and hooks are attached.");
+            throw Exceptions.newIllegalStateException("The state hashes of a game are computed once its systems are attached.");
         }
     }
 
@@ -1197,17 +1184,6 @@ public final class Game implements SnapshotSubject {
      */
     public @NotNull EventBus getEvents() {
         return this.events;
-    }
-
-    /**
-     * Returns the hooks of a point, for use in {@link GameSystem#attach} rather than per tick.
-     *
-     * @param <H>   the hook interface
-     * @param point the hook point
-     * @return the hooks of the point in registration order, empty if the mod registered none
-     */
-    public <H> @NotNull HookList<H> getHooks(@NotNull HookPoint<H> point) {
-        return this.hooks.get(point);
     }
 
     /**
@@ -1281,11 +1257,10 @@ public final class Game implements SnapshotSubject {
      * Checks whether the game has a {@link StateScope#MACHINE} pool, a {@link StateScope#MACHINE} column or an entity that holds machine state
      * in a shared pool ({@link EntityPool#hasMachineState()}), a {@link StateScope#MACHINE} column of a content table
      * ({@link GameContent#hasMachineState()}), a registered {@link StateScope#MACHINE} part or a registered shared part that holds machine state
-     * ({@link #addStateContributor}, {@link StateHashContributor#hasMachineState()}). The game checks once, after its systems and hooks are
-     * attached.
+     * ({@link #addStateContributor}, {@link StateHashContributor#hasMachineState()}). The game checks once, after its systems are attached.
      *
      * @return {@code true} if the shared state hash leaves a part of the full one out, {@code false} otherwise
-     * @throws IllegalStateException if the systems and hooks of the game are attaching
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public boolean hasMachineState() {
         this.requireAttached();
@@ -1299,7 +1274,7 @@ public final class Game implements SnapshotSubject {
      * runs the game with the same inputs. Allocates nothing.
      *
      * @return the shared state hash
-     * @throws IllegalStateException if the systems and hooks of the game are attaching
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public long computeSharedStateHash() {
         return this.computeStateHash(StateScope.SHARED);
@@ -1311,7 +1286,7 @@ public final class Game implements SnapshotSubject {
      * Mixes the parts in the order of the class description and allocates nothing.
      *
      * @return the state hash
-     * @throws IllegalStateException if the systems and hooks of the game are attaching
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     @Override
     public long computeStateHash() {
@@ -1386,7 +1361,7 @@ public final class Game implements SnapshotSubject {
      * ({@link #computeDetailedSharedStateHashBreakdown()}). Changes no state.
      *
      * @return the created breakdown of the current state
-     * @throws IllegalStateException if the systems and hooks of the game are attaching
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public @NotNull StateHashBreakdown computeSharedStateHashBreakdown() {
         return this.computeSharedStateHashBreakdown(this.computeSharedStateHash());
@@ -1403,7 +1378,7 @@ public final class Game implements SnapshotSubject {
      *
      * @param sharedStateHash the shared state hash of the current state ({@link #computeSharedStateHash()})
      * @return the created breakdown of the current state
-     * @throws IllegalStateException if the systems and hooks of the game are attaching
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     @ApiStatus.Internal
     public @NotNull StateHashBreakdown computeSharedStateHashBreakdown(long sharedStateHash) {
@@ -1417,7 +1392,7 @@ public final class Game implements SnapshotSubject {
      * {@code <registered name> <part name>}. Hashes every named part alone, so it costs more than the breakdown without them. Changes no state.
      *
      * @return the created breakdown of the current state
-     * @throws IllegalStateException if the systems and hooks of the game are attaching
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public @NotNull StateHashBreakdown computeDetailedSharedStateHashBreakdown() {
         return this.createSharedStateHashBreakdown(this.computeSharedStateHash(), HashPartDetail.DETAILED);
@@ -1431,7 +1406,7 @@ public final class Game implements SnapshotSubject {
      * hash. Changes no state.
      *
      * @return the created breakdown of the current state
-     * @throws IllegalStateException if the systems and hooks of the game are attaching
+     * @throws IllegalStateException if the systems of the game are attaching
      */
     public @NotNull StateHashBreakdown computeDetailedStateHashBreakdown() {
         long stateHash = this.computeStateHash();

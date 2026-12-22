@@ -11,15 +11,16 @@ import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
+import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
-import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
@@ -56,7 +57,7 @@ import org.jetbrains.annotations.Nullable;
  * allocates nothing. The operations change only the given unit and its path and allocate nothing. The motion state and the followed units are
  * columns of the unit pool, part of its hash and snapshot.
  */
-public class StandardMovementSystem implements MovementSystem, UnitLifecycleListener, TickPhase {
+public class StandardMovementSystem implements MovementSystem, TickPhase {
     /**
      * The unit column of the unit each unit follows, none for a unit that does not follow.
      */
@@ -166,6 +167,13 @@ public class StandardMovementSystem implements MovementSystem, UnitLifecycleList
 
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.pathfinding  = game.getSystem(PathfindingSystem.KEY);
+
+        EventBus events = game.getEvents();
+
+        events.addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
+        events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
+        events.addListener(UnitTypeChangedEvent.TYPE, this::onUnitTypeChanged);
+        events.addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved);
     }
 
     /**
@@ -328,16 +336,13 @@ public class StandardMovementSystem implements MovementSystem, UnitLifecycleList
     }
 
     /**
-     * Called when a unit is spawned: it has its owner, type and position and is
-     * {@link UnitLifecycleState#SPAWNED}; its pool columns hold their reset values.
-     * <p>
      * Gives the unit the motion profile of its type, makes it stand at its position and recalculates its speed.
      *
-     * @param unit the spawned unit
+     * @param event the event of the spawned unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onSpawned(@NotNull Unit unit) {
+    protected void onUnitSpawned(@NotNull UnitSpawnedEvent event) {
+        Unit unit = event.getUnit();
         MotionState state = requireAttached(this.motion);
         int positionX = unit.getPositionX();
         int positionY = unit.getPositionY();
@@ -357,46 +362,34 @@ public class StandardMovementSystem implements MovementSystem, UnitLifecycleList
     }
 
     /**
-     * Called when a unit leaves the game, before its slot is freed: it still has its owner, its type and the lifecycle state it had.
-     * <p>
      * Stops the unit.
      *
-     * @param unit  the removed unit
-     * @param cause why the unit leaves the game
+     * @param event the event of the removed unit
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onRemoved(@NotNull Unit unit, @NotNull RemovalCause cause) {
-        this.stop(unit);
+    protected void onUnitRemoved(@NotNull UnitRemovedEvent event) {
+        this.stop(event.getUnit());
     }
 
     /**
-     * Called when a unit has a new owner: a player of the game, or none ({@link Unit#getOwner()} is {@code null}) for an owner the game has no
-     * player for.
-     * <p>
      * Stops the unit.
      *
-     * @param unit          the unit with its new owner
-     * @param previousOwner the owner the unit had before, or {@code null} if no player owned it
+     * @param event the event of the unit with its new owner
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onOwnerChanged(@NotNull Unit unit, @Nullable Player previousOwner) {
-        this.stop(unit);
+    protected void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
+        this.stop(event.getUnit());
     }
 
     /**
-     * Called when a unit in the game has a new type, for example one that morphs into another, or moves to or from no type
-     * ({@link UnitLifecycle#setType}): the new type ({@link Unit#getType()}) is {@code null} for no type.
-     * <p>
      * Gives the unit the motion profile of its new type, none for no type, and recalculates its speed.
      *
-     * @param unit         the unit with its new type
-     * @param previousType the type the unit had before, or {@code null} if it had none
+     * @param event the event of the unit with its new type
      * @throws IllegalStateException if the system is not attached
      */
-    @Override
-    public void onTypeChanged(@NotNull Unit unit, @Nullable UnitType previousType) {
+    protected void onUnitTypeChanged(@NotNull UnitTypeChangedEvent event) {
+        Unit unit = event.getUnit();
+
         this.setMotionProfile(unit);
         this.recalculateSpeed(unit);
     }

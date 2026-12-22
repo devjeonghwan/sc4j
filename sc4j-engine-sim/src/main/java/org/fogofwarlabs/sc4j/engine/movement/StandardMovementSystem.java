@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityRefColumn;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
@@ -25,11 +26,13 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
+import org.fogofwarlabs.sc4j.engine.path.PathFailedEvent;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,10 +56,15 @@ import org.jetbrains.annotations.Nullable;
  * A unit on a movement layer with pathing ({@link UnitLayerRules#hasPathing}) follows the path of the {@link PathfindingSystem}: before each
  * motion step away from its destination, the path is updated ({@link PathfindingSystem#updatePath}) and the waypoint and direction target become
  * the path's current waypoint ({@link PathfindingSystem#getWaypoint}). The unit heads through a waypoint short of its destination without
- * braking ({@link MovementFlag#MOVING}). A unit whose destination cannot be reached stops. Other units move straight.
+ * braking ({@link MovementFlag#MOVING}). A unit whose destination cannot be reached stops, unless a listener of {@link PathFailedEvent} gave it
+ * another destination or unit to follow: that unit keeps it, steps toward the waypoint the change set and follows a path from its next motion
+ * step. Other units move straight.
  * <p>
- * The motion step of a tick tracks a followed unit's position, follows the path, calculates the step, commits it, turns the unit and relocates
- * a moved unit in the game's spatial index.
+ * The motion step of a tick tracks a followed unit's position, follows the path, calculates the step, asks the listeners of
+ * {@link UnitSteppingEvent} about it, commits it, turns the unit and relocates a moved unit in the game's spatial index. A step a listener moves
+ * reaches the listener's position exactly; a cancelled step keeps the unit's position and exact position.
+ * <p>
+ * An immovable unit ({@link #isImmovable}) keeps the flag of the motion state ({@link MotionState#isImmovable}); a destination clears it.
  * <p>
  * Determinism contract: the motion step runs once per running tick for every unit of the pool but the units in the game off the map, in pool
  * order, draws no random value and allocates nothing. The operations change only the given unit and its path and allocate nothing. The motion
@@ -69,7 +77,7 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     private static final @NotNull ColumnKey<EntityRefColumn<Unit>> TARGET_UNIT = EntityRefColumn.key("movement.target-unit", Unit.KIND,
                                                                                                      ColumnReset.ON_ALLOCATE);
     /**
-     * The distance in world units of the direction target {@link #turnTo} sets ahead of a unit.
+     * The distance in world units of the direction target {@link #turnTo} and {@link #setHeading} set ahead of a unit.
      */
     private static final int TURN_TARGET_DISTANCE = 256;
 
@@ -99,6 +107,8 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     private @Nullable SpatialIndex spatialIndex;
     private @Nullable PathfindingSystem pathfinding;
 
+    private @Nullable EventChannel<UnitSteppingEvent> stepping;
+
     /**
      * Creates a {@link StandardMovementSystem} instance; it moves nothing until it is attached.
      *
@@ -122,6 +132,8 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
 
         this.spatialIndex = null;
         this.pathfinding  = null;
+
+        this.stepping = null;
     }
 
     /**
@@ -129,6 +141,7 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
+    @ApiStatus.Internal
     public @NotNull MotionState getMotionState() {
         return requireAttached(this.motion);
     }
@@ -151,8 +164,8 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the pathfinding system and the spatial index,
-     * and listens to the units that leave and come back onto the map.
+     * Binds the unit pool with its motion state and followed-unit column, the motion profile table, the pathfinding system, the spatial index
+     * and the channel of {@link UnitSteppingEvent}, and listens to the unit lifecycle.
      *
      * @param game the game
      */
@@ -175,6 +188,8 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         this.pathfinding  = game.getSystem(PathfindingSystem.KEY);
 
         EventBus events = game.getEvents();
+
+        this.stepping = events.getChannel(UnitSteppingEvent.TYPE);
 
         events.addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
         events.addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
@@ -204,6 +219,29 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         state.setFixedPositionY(unit, y << FixedPointUtils.FRACTION_BITS);
 
         requireAttached(this.spatialIndex).relocate(unit, changeX, changeY);
+    }
+
+    /**
+     * Moves a unit by an offset together with where it heads: its position as {@link #place} puts it, and its destination, its waypoint and the
+     * point it turns towards by the same offset. The speed and the heading stay.
+     *
+     * @param unit    the unit in the game
+     * @param offsetX the horizontal offset in world units
+     * @param offsetY the vertical offset in world units
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void translate(@NotNull Unit unit, int offsetX, int offsetY) {
+        MotionState state = requireAttached(this.motion);
+
+        this.place(unit, unit.getPositionX() + offsetX, unit.getPositionY() + offsetY);
+
+        state.setMovementDestinationX(unit, state.getMovementDestinationX(unit) + offsetX);
+        state.setMovementDestinationY(unit, state.getMovementDestinationY(unit) + offsetY);
+        state.setMovementWaypointX(unit, state.getMovementWaypointX(unit) + offsetX);
+        state.setMovementWaypointY(unit, state.getMovementWaypointY(unit) + offsetY);
+        state.setDirectionTargetX(unit, state.getDirectionTargetX(unit) + offsetX);
+        state.setDirectionTargetY(unit, state.getDirectionTargetY(unit) + offsetY);
     }
 
     /**
@@ -287,6 +325,45 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     }
 
     /**
+     * Turns a unit to a direction at once, without moving it: its heading and its target heading become the direction.
+     * <p>
+     * The desired movement direction becomes the direction too and the direction target a point ahead of the unit in that direction, as
+     * {@link #turnTo} sets it, so a unit that stands on its waypoint keeps facing the direction.
+     *
+     * @param unit      the unit
+     * @param direction the direction, of the resolution of the motion state ({@link MotionState#getDirectionResolution()})
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void setHeading(@NotNull Unit unit, @NotNull Direction direction) {
+        MotionState state = requireAttached(this.motion);
+        int step = direction.getStep();
+
+        state.setHeading(unit, direction);
+        state.setTargetHeading(unit, direction);
+        state.setDesiredMovementDirection(unit, direction);
+        state.setDirectionTargetX(unit, unit.getPositionX() + this.motionModel.getVectorX(step, TURN_TARGET_DISTANCE));
+        state.setDirectionTargetY(unit, unit.getPositionY() + this.motionModel.getVectorY(step, TURN_TARGET_DISTANCE));
+    }
+
+    /**
+     * Sets the speed a unit moves at now; its next motion step accelerates or brakes from it.
+     * <p>
+     * The current and the next speed become the speed and the velocity follows.
+     *
+     * @param unit  the unit
+     * @param speed the speed in fixed-point world units per tick
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void setSpeed(@NotNull Unit unit, int speed) {
+        MotionState state = requireAttached(this.motion);
+
+        this.motionModel.setSpeed(state, unit, speed);
+        state.setNextSpeed(unit, speed);
+    }
+
+    /**
      * Checks whether a unit stands at its destination.
      *
      * @param unit the unit
@@ -298,6 +375,40 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         MotionState state = requireAttached(this.motion);
 
         return this.motionModel.isAtMovementDestination(state, unit) && state.getCurrentSpeed(unit) == 0;
+    }
+
+    /**
+     * Checks whether a unit holds its position: the collision system does not push it and a building site does not count on it to move away.
+     *
+     * @param unit the unit
+     * @return {@code true} if the unit is immovable, {@code false} otherwise
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public boolean isImmovable(@NotNull Unit unit) {
+        return requireAttached(this.motion).isImmovable(unit);
+    }
+
+    /**
+     * Sets whether a unit holds its position. Making a unit immovable stops it where it is; it stays immovable until it gets a destination
+     * ({@link #setDestination}, {@link #setTargetUnit}) or is set movable.
+     * <p>
+     * An immovable unit is stopped ({@link #stop}) and given its position as destination ({@link #setDestination}) before it is marked.
+     *
+     * @param unit      the unit
+     * @param immovable whether the unit holds its position
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void setImmovable(@NotNull Unit unit, boolean immovable) {
+        MotionState state = requireAttached(this.motion);
+
+        if (immovable) {
+            this.stop(unit);
+            this.setDestination(unit, unit.getPositionX(), unit.getPositionY());
+        }
+
+        state.setImmovable(unit, immovable);
     }
 
     /**
@@ -488,6 +599,7 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
         int previousY = unit.getPositionY();
 
         this.motionModel.update(this.step, state, unit, attachedProperties);
+        this.askStep(state, unit);
         this.step.commit(state, unit);
         this.motionModel.updateFacing(state, unit, attachedProperties);
 
@@ -497,19 +609,56 @@ public class StandardMovementSystem implements MovementSystem, TickPhase {
     }
 
     /**
+     * Asks the listeners of {@link UnitSteppingEvent} about the calculated step of a unit: a moved step reaches the listener's position, a
+     * cancelled step keeps the unit where it is.
+     */
+    private void askStep(@NotNull MotionState state, @NotNull Unit unit) {
+        EventChannel<UnitSteppingEvent> channel = requireAttached(this.stepping);
+
+        if (!channel.isListened()) {
+            return;
+        }
+
+        StandardMotionStep calculated = this.step;
+        UnitSteppingEvent event = channel.prepare();
+
+        event.reset(unit, calculated.getPositionX(), calculated.getPositionY());
+        channel.publish(event);
+
+        if (event.isCancelled()) {
+            calculated.setPositionX(unit.getPositionX());
+            calculated.setPositionY(unit.getPositionY());
+            calculated.setFixedPositionX(state.getFixedPositionX(unit));
+            calculated.setFixedPositionY(state.getFixedPositionY(unit));
+        } else if (event.getPositionX() != calculated.getPositionX() || event.getPositionY() != calculated.getPositionY()) {
+            calculated.setPositionX(event.getPositionX());
+            calculated.setPositionY(event.getPositionY());
+            calculated.setFixedPositionX(event.getPositionX() << FixedPointUtils.FRACTION_BITS);
+            calculated.setFixedPositionY(event.getPositionY() << FixedPointUtils.FRACTION_BITS);
+        }
+    }
+
+    /**
      * Brings the path of a unit that is away from its destination up to date and heads the unit to the path's current waypoint; a unit
-     * whose destination cannot be reached stops.
+     * whose destination cannot be reached stops, unless the path update gave it another destination or unit to follow.
      */
     private void followPath(@NotNull MotionState state, @NotNull Unit unit, @NotNull PathfindingSystem attachedPathfinding) {
         if (this.motionModel.isAtMovementDestination(state, unit)) {
             return;
         }
 
+        EntityRefColumn<Unit> targets = requireAttached(this.targetUnits);
         int destinationX = state.getMovementDestinationX(unit);
         int destinationY = state.getMovementDestinationY(unit);
+        Unit targetUnit = targets.get(unit.getIndex());
 
         if (!attachedPathfinding.updatePath(unit, destinationX, destinationY)) {
-            this.stop(unit);
+            boolean unchanged = state.getMovementDestinationX(unit) == destinationX && state.getMovementDestinationY(unit) == destinationY
+                                && targets.get(unit.getIndex()) == targetUnit;
+
+            if (unchanged) {
+                this.stop(unit);
+            }
 
             return;
         }

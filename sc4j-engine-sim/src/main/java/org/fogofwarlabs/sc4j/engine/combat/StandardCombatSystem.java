@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
@@ -388,7 +387,7 @@ public class StandardCombatSystem implements CombatSystem {
      * arrives without reaching the target or another system takes the unit over.
      * <p>
      * The pursuit stops a unit that has the target in range ({@link MovementSystem#stop}) and makes it immovable
-     * ({@link CollisionSystem#makeImmovable}); otherwise it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it
+     * ({@link MovementSystem#setImmovable}); otherwise it moves the unit after the target ({@link MovementSystem#setTargetUnit}), which makes it
      * movable again. The pursuit ends for a unit that cannot move (top speed {@code 0}).
      *
      * @param unit       the attacking unit
@@ -403,7 +402,7 @@ public class StandardCombatSystem implements CombatSystem {
 
         if (this.isInRange(unit, targetUnit)) {
             movement.stop(unit);
-            attachedGame.getSystem(CollisionSystem.KEY).makeImmovable(unit);
+            movement.setImmovable(unit, true);
 
             return true;
         }

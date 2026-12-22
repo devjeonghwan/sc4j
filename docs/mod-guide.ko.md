@@ -465,7 +465,11 @@ registration.getGameDefinition()
 - 준비 틱(`Simulation.setupTick()`, 첫 틱 전)은 일정이 준비 틱을 포함하는 단계를 돌립니다(`PhaseSchedule.RUNNING_AND_SETUP` 등).
   - 시뮬레이션의 틱 리스너는 그때마다 듣습니다(`TickListener.onSetupTick(game)`, 아무것도 하지 않는 기본 구현).
   - 준비 틱 전에 더한 리스너는 준비 틱이 낸 효과를 틱 `TickEffects.SETUP_TICK`으로 제출합니다. 저널은 이를 롤백용으로 보관하지 않고, 다른 틱의 효과처럼 다음 재생 단계에서 재생합니다(`SoundEffectListener`와 `ProductionWaitListener`가 이렇게 합니다).
-- 자기 이동 모델을 가진 시스템의 `MovementSystem.getMotionState()`는 `null`입니다. 표준 행동은 `requireMotionState()`를 씁니다.
+- 이동 시스템의 이동 상태(`MotionState`, `MovementSystem.getMotionState()`)는 엔진 내부입니다. 게임은 `MovementSystem` 변경 메서드로 이동을 바꿉니다.
+- `MovementSystem`은 `translate(unit, dx, dy)`(위치, 목적지, 경유점을 함께), `setHeading(unit, direction)`, `setSpeed(unit, speed)`로 이동을 바로 바꿉니다. 못 하는 시스템은 `UnsupportedOperationException`을 던집니다.
+- `MovementSystem.setImmovable(unit, true)`는 유닛을 그 자리에 세우고 자리를 지키게 합니다(`isImmovable`): 표준 충돌은 밀지 않고 표준 배치는 막는 유닛으로 셉니다. 목적지나 `setImmovable(unit, false)`가 이를 끝냅니다.
+- `PathfindingSystem.hasRoom(unit, x, y)`와 `isClear(unit, fromX, fromY, toX, toY)`는 유닛의 크기와 이동 층으로 답합니다. `StraightLinePathfinding`은 `true`로 답합니다.
+- 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 `false`)은 명령 행동을 돌리지 않고 경로 장애물이 아닙니다.
 - 자기 이동 모델을 가진 투사체 시스템과, 투사체를 날리지 않는 `InstantHitProjectiles`의 `ProjectileSystem.getMotionState()`도 같은 방식으로 `null`입니다.
   - 그러면 투사체 시각 바인딩은 투사체에 시각을 주지 않고, `StandardMovementEffects`는 움직이지 않으며, `StandardGameView`는 보여 주지 않으므로 게임이 직접 그리고 움직입니다.
   - `StandardProjectileSystem`은 이동 상태가 없는 이동 시스템 옆에서도 돕니다: 그런 발사원에서 표적 위에서 시작하는 투사체는 새 이동 상태가 시작하는 방향인 위쪽을 봅니다.
@@ -483,6 +487,7 @@ registration.getGameDefinition()
 - 리스너는 등록 순서로 불립니다. 사전 이벤트는 한 리스너가 취소한 뒤에도 모든 리스너를 부르므로, 신경 쓰는 리스너는 `isCancelled()`를 확인하고 뒤 리스너가 답을 바꿀 수 있습니다.
 - 시스템 인터페이스는 모든 구현이 내는 이벤트를 말하고, Standard 시스템의 클래스 설명은 그 시스템만의 이벤트를 말합니다.
 - 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitDamagingEvent`(`setDamage`), `WeaponHittingEvent`(취소 = 빗나감), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent`, `TriggerMessageSentEvent`.
+- 명령, 이동, 충돌, 경로: `OrderIssuingEvent`(`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent`(`setPosition`, 취소 = 유닛이 그 자리에 있음), `UnitPushingEvent`(`PushKind`로 `setPush`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`), `PathFailedEvent`.
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 
 #### 2.2.6 유닛 생명주기
@@ -642,7 +647,7 @@ registration.getGameDefinition()
 - 열과 시스템을 가진 모드 자신의 개체 종류 전체(`addEntityKind`). 시스템은 사용 중인 슬롯을 할당 순서로 `EntityPool.getFirstUsed`/`getNextUsed`로 읽습니다.
 - 체력 앞의 피해 계층(보호막, 장갑판): 유닛 타입마다 `ContentRegistry.addDamageLayer`로 더한 `DamageLayer`로, 모든 게임이 함께 쓰며 호출마다 게임을 받습니다. 표준 전투 시스템은 사슬 순서로 계층에 묻고, HUD는 계층마다 막대를 보여 줍니다.
 - 지형 종류: 모드 자신의 `MovementLayer`(`content.register(naval)`, `MovementLayerProperties.PATHING`, `COLLISION`). 그 유닛은 맵이 범례에서 정한 걷기 셀을 지납니다(`"passable": ["my-mod:naval"]`). 길 찾기는 길 찾기가 있는 계층마다 여유 공간 하나를 두므로, 해상 유닛은 물 위로만 길을 찾습니다.
-- 이동: `MotionModel`과 `MotionState`(종류의 이동 열, `MotionState.declareColumns`) 위의 자기 코드, 예상 `MotionStep`을 옮길 수 있는 같은 상태 위의 자기 알고리즘, 또는 자기 이동 시스템.
+- 이동: `StandardMovementSystem`의 하위 클래스(`MotionModel`과 `MotionStep` 위의 이동 걸음), 예상 걸음을 옮기거나 취소하는 `UnitSteppingEvent` 리스너, 또는 자기 이동 시스템.
 
 ### 2.3 커맨드와 명령 추가
 
@@ -674,6 +679,9 @@ sink.submit(player, train, train.create(game, building, type));
   - 행동은 `OrderSystem.findOrderOperand(unit)`으로 읽습니다(가지지 않는 시스템은 `null`).
 - `OrderSystem.issue(request, unit, type, target, queued)`는 시스템의 `OrderValidator`(기본값 `StandardOrderValidator`: 표적 종류, 대기 가능, 중단 가능, `ISSUE_ORDER` 요구 조건)를 돌리고 `ActionVerdict`를 돌려줍니다. 대기 명령이 더 남지 않으면 대기 명령(미리 보기 포함)은 `QUEUE_FULL`입니다.
 - 커맨드와 컴퓨터 플레이어는 먼저 소유자를 검사하는 `PlayerActions.issueOrder`로 닿습니다.
+- 표준 명령 시스템은 검증기가 허락한 명령을 `OrderIssuingEvent`로 묻고, 리스너가 남긴 대로 다시 검사하지 않고 줍니다. 미리 보기는 리스너에게 묻지 않습니다.
+- 준 명령은 `OrderIssuedEvent`(내린 명령과 맡긴 명령. 바꾸는 명령은 시작한 뒤)로, 주지 않은 명령은 `OrderRefusedEvent`(검증기, 리스너, `QUEUE_FULL`)로 알립니다.
+- `OrderSystem.getQueuedOrders(unit)`은 현재 명령 뒤의 명령을 처음부터 끝까지 읽기 전용 `QueuedOrder`(`getType`, `getTargetX`, `getTargetY`, `findTargetUnit`, `findOperand`)로 읽습니다.
 - 행동이나 시스템은 검사 없이 `assignOrder(unit, type, target)`로 유닛을 다음 명령으로 옮기고, `assignOrder(unit, type, target, true)`로 명령을 뒤에 붙입니다.
 - `checkAssignment(unit, type, target, queued)`는 명령을 주지 않고 같은 답을 합니다(표준 시스템: 대기 명령이 더 남지 않으면 대기 명령은 `QUEUE_FULL`).
 - 게임 자신의 명령 시스템은 `queued`가 있는 형태를 구현하고(없는 형태가 이를 부르며, 없는 형태를 재정의해도 결과는 같아야 함), 주어진 명령을 거부할 때는 `checkAssignment`를 재정의합니다.
@@ -2221,7 +2229,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 #### 3.4.2 열과 참조
 
-- 시스템이 개체마다 가지는 것은 모두 그 시스템이 선언한 열입니다(`GameSystem.declareColumns(ColumnRegistrar)`): 이동 시스템의 이동 상태(`MovementSystem.getMotionState()`: 속도, `Direction`인 방향, `MovementFlags`, 목적지), 명령 시스템의 명령(`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), 전투 시스템의 체력(`CombatSystem.getHitPoints(unit)`), 경로, 공간 색인 노드, 생산, 채집.
+- 시스템이 개체마다 가지는 것은 모두 그 시스템이 선언한 열입니다(`GameSystem.declareColumns(ColumnRegistrar)`): 이동 시스템의 이동 상태(속도, `Direction`인 방향, `MovementFlags`, 목적지. 엔진 내부), 명령 시스템의 명령(`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), 전투 시스템의 체력(`CombatSystem.getHitPoints(unit)`), 경로, 공간 색인 노드, 생산, 채집.
 - 다른 개체에 대한 참조는 `EntityRefColumn`(`EntityRefColumn.key(name, Unit.KIND, reset)`)입니다: 64비트 값 하나로 저장되고(슬롯 인덱스와 세대 각 32비트, `EntityRef.encode`), 풀과 함께 해시와 스냅샷에 들어가며, 개체가 풀리면 `null`로 읽힙니다.
 - 모드 자신의 개체별 상태는 자기 시스템에서 같은 방법으로 선언한 열이거나, `GameDefinition.Builder.addColumn(kind, key)`로 더한 열입니다.
 

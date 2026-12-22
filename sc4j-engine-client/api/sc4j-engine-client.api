@@ -3923,7 +3923,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLaye
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker);
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findBuilder();
-  public org.fogofwarlabs.sc4j.engine.production.AttachedFootprint findAttachedFootprint();
   public org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite();
   public static final int BLOCKED_GHOST_COLOR = -8355680;
   public static final int GHOST_COLOR = -96;

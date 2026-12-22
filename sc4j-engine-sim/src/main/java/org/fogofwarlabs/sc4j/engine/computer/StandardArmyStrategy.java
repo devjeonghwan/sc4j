@@ -165,7 +165,7 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
         for (Unit producer = units.getFirstUsed(); producer != null; producer = units.getNextUsed(producer)) {
             UnitType type = producer.getType();
 
-            if (producer.getOwner() != player || type == null || !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
+            if (producer.getOwner() != player || type == null || !producer.isInWorld() || !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) ||
                 !producer.isComplete() || context.getProduction().getQueueLength(producer) >= QUEUE_TARGET) {
                 continue;
             }
@@ -192,7 +192,7 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
         int idle = 0;
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == player && context.isFighter(unit) && context.isIdle(unit)) {
+            if (unit.getOwner() == player && unit.isInWorld() && context.isFighter(unit) && context.isIdle(unit)) {
                 idle++;
                 firstIdle = firstIdle != null ? firstIdle : unit;
             }
@@ -210,7 +210,7 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
         }
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == player && context.isFighter(unit) && context.isIdle(unit)) {
+            if (unit.getOwner() == player && unit.isInWorld() && context.isFighter(unit) && context.isIdle(unit)) {
                 context.getActions().issueOrder(context.getRequest(), unit, context.getSettings().getAttackMoveOrder(),
                                                 context.getScratchTarget().setPoint(this.targetPoint.getX(), this.targetPoint.getY()), false);
             }
@@ -278,7 +278,7 @@ public class StandardArmyStrategy implements ArmyStrategy, StateHashContributor,
             UnitType type = unit.getType();
             Player owner = unit.getOwner();
 
-            if (type == null || owner == null || !relations.isEnemy(player, owner) ||
+            if (type == null || owner == null || !unit.isInWorld() || !relations.isEnemy(player, owner) ||
                 building && !table.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) || known && !context.isKnown(unit)) {
                 continue;
             }

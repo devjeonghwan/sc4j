@@ -1,7 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
-import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.AttackBehavior;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.combat.GuardBehavior;
@@ -10,10 +11,12 @@ import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
@@ -37,6 +40,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
 
 /**
@@ -54,6 +58,9 @@ final class StandardProductionSystemTest {
     private static final int SOLDIER_TIME = 10;
     private static final int SOLDIER_SUPPLY = 2;
     private static final int HALL_SUPPLY = 10;
+
+    private static final int GATE_EXTENT = 16;
+    private static final int COLLISION_SEARCH_DISTANCE = 64;
 
     private static final int SMALL_QUEUE_CAPACITY = 3;
     private static final int LARGE_QUEUE_CAPACITY = 8;
@@ -76,6 +83,7 @@ final class StandardProductionSystemTest {
     private final @NotNull UnitType hall;
     private final @NotNull UnitType barracks;
     private final @NotNull UnitType academy;
+    private final @NotNull UnitType gate;
 
     private final @NotNull UnitType soldier;
     private final @NotNull UnitType knight;
@@ -98,6 +106,7 @@ final class StandardProductionSystemTest {
         this.hall     = new UnitType(ContentId.of("test", "hall"));
         this.barracks = new UnitType(ContentId.of("test", "barracks"));
         this.academy  = new UnitType(ContentId.of("test", "academy"));
+        this.gate     = new UnitType(ContentId.of("test", "gate"));
 
         this.soldier = new UnitType(ContentId.of("test", "soldier"));
         this.knight  = new UnitType(ContentId.of("test", "knight"));
@@ -133,7 +142,7 @@ final class StandardProductionSystemTest {
 
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(1, production.getQueueLength(producer));
-        Assertions.assertEquals(List.of("cleared 0", "moved 1 to 0"), this.slotEvents);
+        Assertions.assertEquals(List.of("cleared 0 produced", "moved 1 to 0"), this.slotEvents);
 
         this.runTicks(game, SOLDIER_TIME);
 
@@ -160,8 +169,8 @@ final class StandardProductionSystemTest {
         production.enqueueUnit(producer, this.soldier);
         this.runTicks(game, 1);
 
-        Assertions.assertTrue(production.cancel(producer, 0));
-        Assertions.assertFalse(production.cancel(producer, 0));
+        Assertions.assertTrue(production.cancelTraining(producer, 0));
+        Assertions.assertFalse(production.cancelTraining(producer, 0));
         Assertions.assertEquals(2 * SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
 
@@ -169,8 +178,8 @@ final class StandardProductionSystemTest {
         production.enqueueUnit(producer, this.soldier);
         this.slotEvents.clear();
 
-        Assertions.assertTrue(production.cancel(producer, 0));
-        Assertions.assertEquals(List.of("moved 1 to 0"), this.slotEvents);
+        Assertions.assertTrue(production.cancelTraining(producer, 0));
+        Assertions.assertEquals(List.of("cleared 0 cancelled", "moved 1 to 0"), this.slotEvents);
         Assertions.assertEquals(1, production.getQueueLength(producer));
         Assertions.assertSame(this.soldier, production.getQueuedType(producer, 0));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> production.getQueuedType(producer, 1));
@@ -200,15 +209,114 @@ final class StandardProductionSystemTest {
     }
 
     @Test
-    void a_queue_capacity_declares_its_entry_columns() {
-        ColumnTable columns = this.createGame(SMALL_QUEUE_CAPACITY, UnaryOperator.identity()).getPool(Unit.KIND).getColumns();
+    void a_queue_capacity_lies_between_one_and_the_maximum() {
+        Game game = this.createGame(SMALL_QUEUE_CAPACITY, UnaryOperator.identity());
+        Unit producer = this.createBase(game, game.getPlayer(0));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new StandardProductionSystem.Builder(0));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> new StandardProductionSystem.Builder(StandardProductionSystem.MAXIMUM_QUEUE_CAPACITY + 1));
-        Assertions.assertTrue(columns.contains(StandardProductionSystem.QUEUE_LENGTH));
-        Assertions.assertTrue(columns.contains(StandardProductionSystem.QUEUE_ENTRIES.get(SMALL_QUEUE_CAPACITY - 1)));
-        Assertions.assertFalse(columns.contains(StandardProductionSystem.QUEUE_ENTRIES.get(SMALL_QUEUE_CAPACITY)));
+        Assertions.assertEquals(SMALL_QUEUE_CAPACITY, game.getSystem(ProductionSystem.KEY).getQueueCapacity(producer));
+    }
+
+    @Test
+    void the_production_events_tell_the_added_entry_and_the_produced_unit() {
+        List<String> events = new ArrayList<>();
+        List<Unit> producedUnits = new ArrayList<>();
+        Game game = this.createGame((context, bus) -> {
+            bus.addListener(QueueEntryAddedEvent.TYPE, event -> events.add("added " + event.getSlot()));
+            bus.addListener(UnitProducedEvent.TYPE, event -> {
+                events.add("produced");
+                producedUnits.add(event.getProducer());
+                producedUnits.add(event.getUnit());
+            });
+        });
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        Unit producer = this.createBase(game, player);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST);
+        production.enqueueUnit(producer, this.soldier);
+        production.enqueueUnit(producer, this.soldier);
+        this.runTicks(game, SOLDIER_TIME);
+
+        Assertions.assertEquals(List.of("added 0", "added 1", "produced"), events);
+        Assertions.assertEquals(List.of(producer, this.findUnit(game, this.soldier)), producedUnits);
+    }
+
+    @Test
+    void the_advancing_event_and_the_remaining_time_set_the_progress_of_a_queue() {
+        AtomicBoolean holding = new AtomicBoolean(true);
+        Game game = this.createGame((context, events) -> events.addListener(ProductionAdvancingEvent.TYPE,
+                                                                            event -> event.setCancelled(holding.get())));
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        Unit producer = this.createBase(game, player);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
+        production.enqueueUnit(producer, this.soldier);
+        this.runTicks(game, SOLDIER_TIME);
+
+        Assertions.assertFalse(production.isQueueStarted(producer), "a held queue does not start");
+
+        holding.set(false);
+        this.runTicks(game, 1);
+
+        Assertions.assertTrue(production.isQueueStarted(producer));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> production.setQueueRemainingTime(producer, -1));
+
+        production.setQueueRemainingTime(producer, 1);
+
+        Assertions.assertEquals(1, production.getQueueRemainingTime(producer));
+
+        this.runTicks(game, 1);
+
+        Assertions.assertEquals(0, production.getQueueLength(producer));
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
+    }
+
+    @Test
+    void a_producer_off_the_map_holds_its_queue() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        Unit producer = this.createBase(game, player);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
+        production.enqueueUnit(producer, this.soldier);
+        game.getUnitLifecycle().enterContainer(producer, null);
+        this.runTicks(game, 2 * SOLDIER_TIME);
+
+        Assertions.assertFalse(production.isQueueStarted(producer));
+        Assertions.assertEquals(1, production.getQueueLength(producer));
+        Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
+    }
+
+    @Test
+    void a_produced_unit_comes_out_around_its_producer() {
+        Game game = this.createGame(SkirmishScenario.QUEUE_CAPACITY, UnaryOperator.identity(), (context, events) -> {
+        }, definition -> definition.useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(COLLISION_SEARCH_DISTANCE)));
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+
+        this.createBase(game, player);
+
+        Unit producer = SkirmishScenario.spawnUnit(game, player, this.gate, 200, 200);
+
+        Assertions.assertNotNull(producer);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(producer, this.soldier));
+
+        this.runTicks(game, SOLDIER_TIME);
+
+        Unit trained = this.findUnit(game, this.soldier);
+        int distanceX = Math.abs(trained.getPositionX() - producer.getPositionX());
+        int distanceY = Math.abs(trained.getPositionY() - producer.getPositionY());
+
+        Assertions.assertTrue(Math.max(distanceX, distanceY) > GATE_EXTENT, "the unit stands outside the producer's outline");
+        Assertions.assertTrue(Math.max(distanceX, distanceY) <= GATE_EXTENT + COLLISION_SEARCH_DISTANCE);
     }
 
     @Test
@@ -228,7 +336,7 @@ final class StandardProductionSystemTest {
 
         Assertions.assertTrue(production.isQueueStarted(producer));
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
-        Assertions.assertTrue(production.cancel(producer, 1));
+        Assertions.assertTrue(production.cancelTraining(producer, 1));
         Assertions.assertEquals(SOLDIER_COST * HALF_REFUND_PERCENT / PERCENT, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans),
                                 "a waiting entry holds no supply");
@@ -236,7 +344,7 @@ final class StandardProductionSystemTest {
                                 List.of(production.getQueuedType(producer, 0), production.getQueuedType(producer, 1)));
         Assertions.assertTrue(production.isQueueStarted(producer), "the started front entry goes on");
 
-        Assertions.assertTrue(production.cancel(producer, 0));
+        Assertions.assertTrue(production.cancelTraining(producer, 0));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans),
                                 "the started entry gives its supply back");
         Assertions.assertEquals(SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
@@ -265,7 +373,7 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(HALL_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
 
-        Assertions.assertTrue(production.cancel(producer, fitting - 1));
+        Assertions.assertTrue(production.cancelTraining(producer, fitting - 1));
         Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
 
         this.runTicks(game, SOLDIER_TIME);
@@ -494,7 +602,22 @@ final class StandardProductionSystemTest {
         return this.createGame(SkirmishScenario.QUEUE_CAPACITY, UnaryOperator.identity());
     }
 
+    private @NotNull Game createGame(@NotNull EventListenerFactory listeners) {
+        return this.createGame(SkirmishScenario.QUEUE_CAPACITY, UnaryOperator.identity(), listeners);
+    }
+
     private @NotNull Game createGame(int queueCapacity, @NotNull UnaryOperator<StandardProductionSystem.@NotNull Builder> settings) {
+        return this.createGame(queueCapacity, settings, (context, events) -> {
+        });
+    }
+
+    private @NotNull Game createGame(int queueCapacity, @NotNull UnaryOperator<StandardProductionSystem.@NotNull Builder> settings,
+                                     @NotNull EventListenerFactory listeners) {
+        return this.createGame(queueCapacity, settings, listeners, UnaryOperator.identity());
+    }
+
+    private @NotNull Game createGame(int queueCapacity, @NotNull UnaryOperator<StandardProductionSystem.@NotNull Builder> settings,
+                                     @NotNull EventListenerFactory listeners, @NotNull UnaryOperator<GameDefinition.@NotNull Builder> systems) {
         DeclarativeRequirements requirements = new DeclarativeRequirements.Builder()
                 .requireBuild(this.knight, Requirement.allOf(new CompletedUnitCondition(this.academy)))
                 .build();
@@ -510,9 +633,11 @@ final class StandardProductionSystemTest {
                 .useSystem(ProductionSystem.KEY, context -> settings.apply(new StandardProductionSystem.Builder(queueCapacity)).build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                 .addEventListeners((context, events) -> {
-                    events.addListener(QueueEntryClearedEvent.TYPE, event -> this.slotEvents.add("cleared " + event.getSlot()));
+                    events.addListener(QueueEntryClearedEvent.TYPE,
+                                       event -> this.slotEvents.add("cleared " + event.getSlot() + " " + event.getCause()));
                     events.addListener(QueueEntryMovedEvent.TYPE, this::recordSlotMoved);
                 })
+                .addEventListeners(listeners)
                 .addTickPhase(StandardProductionSystemTest::updateOrders)
                 .addTickPhase(ProductionSystem.KEY)
                 .addTickPhase(MovementSystem.KEY);
@@ -539,6 +664,7 @@ final class StandardProductionSystemTest {
                                                      .build());
         builder.getContent().register(this.barracks, this.createBuilding().build());
         builder.getContent().register(this.academy, this.createBuilding().build());
+        builder.getContent().register(this.gate, this.createBuilding().set(UnitProperties.COLLISION, CollisionShape.box(GATE_EXTENT)).build());
         builder.getContent().register(this.soldier, this.createFighter().build());
         builder.getContent().register(this.knight, this.createFighter().build());
         builder.getContent().register(this.peasant, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.FACTION, this.humans)
@@ -550,7 +676,7 @@ final class StandardProductionSystemTest {
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
                 .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
                 .build();
-        Game game = Game.create(builder.build(), setup);
+        Game game = Game.create(systems.apply(builder).build(), setup);
 
         for (int index = 0; index < game.getPlayerCount(); index++) {
             game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, game.getPlayer(index), this.soldier, true);

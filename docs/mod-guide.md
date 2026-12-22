@@ -446,18 +446,25 @@ Roles:
   - Its changes are the map fill `setResources` and the trip steps of the worker behaviors: `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`; `gather` and `deliver` publish `ResourcesGatheredEvent` and `ResourcesDeliveredEvent`.
   - A game whose workers gather by orders of its own throws `UnsupportedOperationException` from the trip steps and registers its own gather and return behaviors after the standard ruleset's.
   - `StandardHarvestSystem` listens to `UnitBlockingEvent` itself and lets two harvesting workers pass each other.
-- Construction is a view with its checks and orders: `isNearSite`, `checkConstruction`, `orderConstruction(request, worker, type, x, y, orderType)`, whose target carries the building type as operand, and `isSiteCheckedOnOrder()` (whether the order checks the site, `StandardConstructionSystem.Builder.setSiteCheckedOnOrder`).
-  - A game whose commands build by different orders passes each command's order with `PlayerActions.build(request, worker, type, x, y, orderType)`; `null` or the form without order takes the order the system chooses.
+- Construction is an ordinary order: `isNearSite`, `checkConstruction`, `orderConstruction(request, worker, type, x, y, orderType, queued)`, whose target carries the building type as operand (`findConstructionType`, `setConstructionType`). The order checks the site when it is given; with `queued` it waits after the worker's orders.
+  - A game whose commands build by different orders passes each command's order with `PlayerActions.build(request, worker, type, x, y, orderType, queued)`; `null` or the form without order takes the order the system chooses.
   - The standard system gives the build orders of its settings (`setBuildOrder`, `addBuildOrder`) and refuses any other.
-  - The optional steps of `BuildBehavior`: `findSteps()`, a `ConstructionSteps` with `placeBuilding`, `setConstructedBuilding`, `clearConstruction`; `null` registers no build behavior.
-  - Its `PlacementRules`: footprint, `checkSite` with a `PlacementVerdict`, placement blockers, the site step of searches.
+  - `BuildBehavior` checks the site again when the order starts and places the building through the system's steps: `placeBuilding`, `attachBuilder`, `detachBuilder`.
+  - `setConstructionRemainingTime(building, time)` changes the time left; `ConstructionAdvancingEvent` sets how far a tick advances a building (`setAmount`, cancel = no progress).
+  - Events: `ConstructionStartedEvent`, `ConstructionCompletedEvent`, `ConstructionCancelledEvent`.
+  - Its `PlacementRules`: footprint, `checkSite` with a `PlacementVerdict`, placement blockers, the site step of searches. Units off the map block no site.
 - A site check names its builder (`checkSite(builder, type, x, y, viewer)`, `checkCell(builder, ...)`).
   - A builder that goes to the site or becomes the building, such as a worker, does not block it; one that stays, such as a building, does.
-  - The rules may give a footprint that comes with the site, such as an add-on: `findAttachedFootprint(builder, type)`, an `AttachedFootprint` of a type at an offset, which the client's placement layer draws with the site.
+  - `SiteCheckingEvent` adds a game's own refusals to a site the standard rules find placeable (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing.
   - The standard construction system checks with the rules the game supplies (`StandardConstructionSystem.Builder.setPlacementRulesFactory(game -> ...)`, `StandardPlacementRules` by default).
   - A game's own refusal is a `PlacementVerdict.ofRefusal(name)` constant, reported as `ActionVerdict.Reason.INVALID_SITE` with `getPlacement()`; the client shows the text the game's `ContentNames.findSiteRefusalText(refusal)` gives for it.
 - A rally point is a point or a unit (`RallyPoints.setRallyTarget(producer, target)`, `findRallyTarget(producer)`, `PlayerActions.setRallyTarget`, `SetRallyPointCommandType.create(game, producer, target)`).
-  - Made units get the rally order on the target unit, and a target that left the game leaves the point where it was last set.
+  - Made units get the rally order on the target unit (`StandardRallyPoints` listens to `UnitProducedEvent`), and a target that left the game leaves the point where it was last set.
+- Production and research:
+  - `setQueueRemainingTime(producer, time)` and `setResearchRemainingTime(producer, time)` change the time left of the started entry and the research.
+  - `ProductionAdvancingEvent` and `ResearchAdvancingEvent` set how far a tick advances them (`setAmount`, cancel = no progress).
+  - Events: `QueueEntryAddedEvent`, `QueueEntryClearedEvent` with its `ClearCause` (`PRODUCED`, `CANCELLED` or a game's own), `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
+  - The standard production places a made unit at a free position around its producer. Producers off the map hold their queue and research.
   - The client shows a rally point on a unit only while the producer's owner sees the unit, else where the owner last saw it.
 - The interfaces carry the read-only queries the client and computer players read: queue length and capacity, remaining and total time of a queue entry, a research and a construction, waiting for capacity, costs, cooldowns, kill counts, maximum hit points.
 - They carry the checks they share with the systems: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction` and `checkRallyPoint` return an `ActionVerdict` (allowed, or why not: owner, completion, requirement, resource, capacity, full queue, busy, target, site), and the actions apply the same check.
@@ -499,6 +506,7 @@ Systems with resources:
   - `UnitDamagingEvent` (`setDamage`, every damage with its credit and damage kind or `null`), `UnitDamagedEvent` (damage, absorbed damage, previous hit points, lethal; before a lethal hit removes the unit);
   - `ProjectileLaunchedEvent` and `ProjectileEndedEvent` (hit or vanished), both with the credit of source unit, source player and weapon.
 - Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
+- Production, research and construction have their own events (above).
 - Without a listener every Standard system behaves the same and fills no event.
 
 #### 2.2.6 Unit lifecycle
@@ -715,7 +723,7 @@ Requests:
 
 Production actions:
 
-- `train`, `research`, `upgrade`, `cancel` and `cancelResearch` hand the request on to the production, research and construction systems, as `build` does: `ProductionSystem.enqueueUnit(request, producer, type)` and `cancel(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)` and `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
+- `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction` and `cancelResearch` hand the request on to the production, research and construction systems, as `build` does: `ProductionSystem.enqueueUnit(request, producer, type)` and `cancelTraining(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)` and `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
 - `checkTraining`, `checkResearch` and `checkUpgrade` hand them the request's preview.
 - A game whose production rules depend on the command, such as its own command checks or separate commands that cancel a tech and an upgrade, overrides these forms and needs no path of its own beside the player actions.
 - Their defaults answer a preview with the system's check (`checkTraining`, `checkResearch`, `checkUpgrade`; for a cancel, whether there is something to cancel) and run the form without request for an executing request.
@@ -1189,9 +1197,9 @@ Result: `ControllerKind.COMPUTER` slots run on every machine of a network game, 
 - An order it chooses outside the rules of the commands takes `PlayerActions.assignOrder`, which with `queued` appends it after the unit's orders.
 - Default: `StandardComputerPlayerSystem` with `StandardComputerController` (`ComputerSettings`); the system's decision interval (`new StandardComputerPlayerSystem(factory, 8)`) is the period of its phase.
 - The default controller refreshes a `ComputerContext`: the player's unit counts, its base, what it knows (`isKnown` through `VisibilitySystem.isUnitVisible`, or everything with `ComputerSettings.Builder.setOmniscient(true)`).
-- It runs four strategies in order:
+- It runs four strategies in order; units off the map are left out:
   - `EconomyStrategy`: idle workers gather, workers are trained.
-  - `BuildStrategy`: capacity provider and production buildings.
+  - `BuildStrategy`: capacity provider and production buildings, built by any own unit that offers the type (`getConstructionOffers`) and may build it; a refused site tries the next site, then the next builder.
   - `ResearchStrategy`: the first tech or upgrade level it may research.
   - `ArmyStrategy`: fighters are trained; waves attack-move to the nearest known enemy building or unit, else to an enemy start location it does not see, else to the nearest unexplored cell.
 - A game replaces any of them: `StandardComputerController.createFactory(settings, economy, build, research, army)` with `ComputerStrategyFactory`s.

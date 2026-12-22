@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityRef;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
@@ -16,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Cancels one queue entry of a player's producing unit ({@link ProductionSystem#cancel(ActionRequest, Unit, int)}) or the construction of a
+ * Cancels one queue entry of a player's producing unit ({@link ProductionSystem#cancelTraining(ActionRequest, Unit, int)}) or the construction of a
  * building under construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}). A mod registers it in its
  * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
@@ -25,9 +26,10 @@ import java.io.IOException;
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the queue
- * slot (one byte). Executing a command does nothing for a producer whose pool slot is freed or reused. Otherwise it cancels through
- * {@link PlayerActions#cancel}: a unit the issuing player does not own is refused, a building under construction cancels its construction
- * whatever the slot, any other unit cancels the entry in the slot, and an empty slot does nothing.
+ * slot (one byte). Executing a command does nothing for a producer whose pool slot is freed or reused. Otherwise it cancels by the producer's
+ * lifecycle state: a building under construction cancels its construction whatever the slot ({@link PlayerActions#cancelConstruction}), any
+ * other unit cancels the entry in the slot ({@link PlayerActions#cancelTraining}); a unit the issuing player does not own is refused, and an
+ * empty slot does nothing.
  * <p>
  * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and capacity, through
  * the game's player actions.
@@ -127,8 +129,17 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
     public void execute(@NotNull Game game, @NotNull Player player, @NotNull CancelProductionCommand command) {
         Unit producer = game.getPool(Unit.KIND).resolve(command.getProducer());
 
-        if (producer != null) {
-            game.getPlayerActions().cancel(ActionRequest.ofCommand(player, this), producer, command.getSlot());
+        if (producer == null) {
+            return;
+        }
+
+        PlayerActions actions = game.getPlayerActions();
+        ActionRequest request = ActionRequest.ofCommand(player, this);
+
+        if (producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+            actions.cancelConstruction(request, producer);
+        } else {
+            actions.cancelTraining(request, producer, command.getSlot());
         }
     }
 }

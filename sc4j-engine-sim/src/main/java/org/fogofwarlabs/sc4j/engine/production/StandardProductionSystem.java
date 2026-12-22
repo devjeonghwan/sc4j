@@ -25,7 +25,9 @@ import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent;
+import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
@@ -50,19 +52,25 @@ import java.util.List;
  * the payment use the game's {@link ProductionRules}.
  * <p>
  * The capacity of the unit type ({@link UnitProperties#CAPACITY_USED}) is held from the start of the front entry, which waits until the owner has
- * it ({@link #isWaitingForCapacity}); with {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue, which then requires it. The
- * front entry takes the unit type's build time, at least one tick. Then the unit is spawned at the nearest free position the collision system
- * finds and completed ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}), the held capacity passes to the unit, the slot is announced
- * ({@link QueueEntryClearedEvent}), the next entry moves up and the unit is sent to the producer's rally point
- * ({@link RallyPoints#sendToRallyPoint}). A unit without a free position is tried again the next tick. Cancelling an entry refunds the refund
- * share of its cost ({@link Builder#setQueueRefundPercent}, the whole cost by default) and its held capacity; each later entry moves up one slot
- * ({@link QueueEntryMovedEvent}).
+ * it ({@link #isWaitingForCapacity}); with {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue, which then requires it. An added
+ * entry is announced ({@link QueueEntryAddedEvent}).
+ * <p>
+ * Each tick the queue of a producer with entries asks before it advances ({@link ProductionAdvancingEvent}, one tick without an answer); a held
+ * queue neither starts nor advances its front entry. The front entry takes the unit type's build time, at least one tick. Then the unit is spawned
+ * at the free position the collision system finds around the producer ({@link CollisionSystem#findFreePosition(Unit, int, int, Unit, MutablePoint)})
+ * and completed ({@link UnitLifecycle#spawn}, {@link UnitLifecycle#complete}), the held capacity passes to the unit, the slot is announced
+ * ({@link QueueEntryClearedEvent} with {@link ClearCause#PRODUCED}), the next entry moves up and the made unit is announced
+ * ({@link UnitProducedEvent}), on which {@link StandardRallyPoints} sends it to the rally point. A unit without a free position is tried again the
+ * next tick. Cancelling an entry ({@link #cancelTraining}) refunds the refund share of its cost ({@link Builder#setQueueRefundPercent}, the whole
+ * cost by default) and its held capacity, announces the slot ({@link QueueEntryClearedEvent} with {@link ClearCause#CANCELLED}) and moves each
+ * later entry up one slot ({@link QueueEntryMovedEvent}).
  * <p>
  * A producer that leaves the game ({@link UnitRemovedEvent}) loses its queue and the spent cost and gives back the held capacity. A producer
  * that changes owner keeps its queue; the held capacity moves to the new owner.
  * <p>
- * Determinism contract: the phase visits the producers that are not under construction in pool order; the system draws no random value and
- * allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into the state hash.
+ * Determinism contract: the phase visits the producers that are on the map ({@link Unit#isInWorld()}) and not under construction in pool order;
+ * the system draws no random value and allocates nothing after it is attached. Its state is in its unit columns, which the unit pool mixes into
+ * the state hash.
  */
 public class StandardProductionSystem implements ProductionSystem, TickPhase {
     /**
@@ -77,22 +85,22 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     /**
      * The unit column holding the number of entries of a producer's queue.
      */
-    public static final @NotNull ColumnKey<IntColumn> QUEUE_LENGTH = ColumnKey.ofInt("production.queue-length", 0, ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> QUEUE_LENGTH = ColumnKey.ofInt("production.queue-length", 0, ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding whether the front entry of a producer's queue has started.
      */
-    public static final @NotNull ColumnKey<BooleanColumn> QUEUE_STARTED = ColumnKey.ofBoolean("production.queue-started", false,
-                                                                                              ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<BooleanColumn> QUEUE_STARTED = ColumnKey.ofBoolean("production.queue-started", false,
+                                                                                               ColumnReset.ON_ALLOCATE);
     /**
      * The unit column holding the ticks the front entry of a producer's queue still needs.
      */
-    public static final @NotNull ColumnKey<IntColumn> QUEUE_REMAINING_TIME = ColumnKey.ofInt("production.queue-remaining-time", 0,
-                                                                                             ColumnReset.ON_ALLOCATE);
+    private static final @NotNull ColumnKey<IntColumn> QUEUE_REMAINING_TIME = ColumnKey.ofInt("production.queue-remaining-time", 0,
+                                                                                              ColumnReset.ON_ALLOCATE);
     /**
      * The unit columns holding the unit type index of each queue entry plus one, {@code 0} for an empty slot, one per slot up to
      * {@link #MAXIMUM_QUEUE_CAPACITY}; the system declares those of its queue capacity.
      */
-    public static final @NotNull List<@NotNull ColumnKey<IntColumn>> QUEUE_ENTRIES;
+    private static final @NotNull List<@NotNull ColumnKey<IntColumn>> QUEUE_ENTRIES;
     /**
      * The unit column holding whether the front entry of a producer's queue waits; the start of a wait is recorded once.
      */
@@ -173,6 +181,24 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         }
     }
 
+    /**
+     * Finds the free position of a made unit around the outline of its producer, through the collision system.
+     */
+    private static final class ProducerPlacement implements UnitPlacement {
+        private @Nullable CollisionSystem collision;
+        private @Nullable Unit producer;
+
+        private ProducerPlacement() {
+            this.collision = null;
+            this.producer  = null;
+        }
+
+        @Override
+        public boolean findFreePosition(@NotNull Unit unit, int x, int y, @NotNull MutablePoint position) {
+            return requireAttached(this.collision).findFreePosition(unit, x, y, this.producer, position);
+        }
+    }
+
     static {
         List<ColumnKey<IntColumn>> entries = new ArrayList<>(MAXIMUM_QUEUE_CAPACITY);
 
@@ -228,8 +254,11 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
 
     private @Nullable EntityPool<Unit> units;
 
+    private @Nullable EventChannel<ProductionAdvancingEvent> advancing;
+    private @Nullable EventChannel<QueueEntryAddedEvent> entryAdded;
     private @Nullable EventChannel<QueueEntryClearedEvent> entryCleared;
     private @Nullable EventChannel<QueueEntryMovedEvent> entryMoved;
+    private @Nullable EventChannel<UnitProducedEvent> produced;
 
     private @Nullable IntColumn lengths;
     private @Nullable BooleanColumn started;
@@ -238,8 +267,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     private final @NotNull IntColumn @NotNull [] entries;
 
     private @Nullable GameClock clock;
-    private @Nullable CollisionSystem placement;
-    private @Nullable RallyPoints rallyPoints;
+    private final @NotNull ProducerPlacement placement;
 
     /**
      * Creates a {@link StandardProductionSystem} instance with the settings of a builder.
@@ -261,8 +289,11 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
 
         this.units = null;
 
+        this.advancing    = null;
+        this.entryAdded   = null;
         this.entryCleared = null;
         this.entryMoved   = null;
+        this.produced     = null;
 
         this.lengths        = null;
         this.started        = null;
@@ -270,9 +301,8 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         this.remainingTimes = null;
         this.entries        = new IntColumn[builder.queueCapacity];
 
-        this.clock       = null;
-        this.placement   = null;
-        this.rallyPoints = null;
+        this.clock     = null;
+        this.placement = new ProducerPlacement();
     }
 
     /**
@@ -347,6 +377,28 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     @Override
     public int getQueueRemainingTime(@NotNull Unit producer) {
         return requireAttached(this.remainingTimes).get(producer.getIndex());
+    }
+
+    /**
+     * Sets the ticks the started front entry of a producer's queue still needs; the unit is made in the next run of the phase once they reach
+     * {@code 0}. Changes nothing for a producer whose front entry has not started.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     * @throws IllegalArgumentException if the ticks are negative
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public void setQueueRemainingTime(@NotNull Unit producer, int time) {
+        if (time < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid remaining time of a production queue: {0}", time);
+        }
+
+        int index = producer.getIndex();
+
+        if (requireAttached(this.started).get(index)) {
+            requireAttached(this.remainingTimes).set(index, time);
+        }
     }
 
     /**
@@ -447,8 +499,8 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the channels of the queue events, the unit pool with this
-     * system's columns ({@link #declareColumns}), the collision system and the rally points.
+     * Binds the unit lifecycle, the production rules of the game ({@link ProductionRules}), the channels of the production events, the unit pool
+     * with this system's columns ({@link #declareColumns}) and the collision system.
      *
      * @param game the game
      * @throws IllegalArgumentException if the unit pool lacks a column of this system or an entry column of its queue capacity
@@ -465,17 +517,20 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
 
         this.units = pool;
 
+        this.advancing    = game.getEvents().getChannel(ProductionAdvancingEvent.TYPE);
+        this.entryAdded   = game.getEvents().getChannel(QueueEntryAddedEvent.TYPE);
         this.entryCleared = game.getEvents().getChannel(QueueEntryClearedEvent.TYPE);
         this.entryMoved   = game.getEvents().getChannel(QueueEntryMovedEvent.TYPE);
+        this.produced     = game.getEvents().getChannel(UnitProducedEvent.TYPE);
 
         this.lengths        = pool.getColumn(QUEUE_LENGTH);
         this.started        = pool.getColumn(QUEUE_STARTED);
         this.waiting        = pool.getColumn(QUEUE_WAITING);
         this.remainingTimes = pool.getColumn(QUEUE_REMAINING_TIME);
 
-        this.clock       = game.getClock();
-        this.placement   = game.getSystem(CollisionSystem.KEY);
-        this.rallyPoints = game.getSystem(RallyPoints.KEY);
+        this.clock = game.getClock();
+
+        this.placement.collision = game.getSystem(CollisionSystem.KEY);
 
         for (int slot = 0; slot < this.queueCapacity; slot++) {
             this.entries[slot] = pool.getColumn(QUEUE_ENTRIES.get(slot));
@@ -552,7 +607,8 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     /**
      * Adds a unit type to make at the end of a producer's queue after checking it ({@link #checkTraining}); its cost is spent at once.
      * <p>
-     * With {@link Builder#setCapacityHeldWhenQueued}, the entry holds its capacity at once.
+     * With {@link Builder#setCapacityHeldWhenQueued}, the entry holds its capacity at once. The added entry is announced
+     * ({@link QueueEntryAddedEvent}).
      *
      * @param producer the producing unit
      * @param type     the unit type to make
@@ -582,11 +638,21 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         this.entries[length].set(index, requireAttached(this.unitTypes).indexOf(type) + 1);
         queueLengths.set(index, length + 1);
 
+        EventChannel<QueueEntryAddedEvent> channel = requireAttached(this.entryAdded);
+
+        if (channel.isListened()) {
+            QueueEntryAddedEvent event = channel.prepare();
+
+            event.set(producer, length);
+            channel.publish(event);
+        }
+
         return verdict;
     }
 
     /**
-     * Cancels one entry of a producer's queue; the later entries move up, each announced ({@link QueueEntryMovedEvent}).
+     * Cancels one entry of a producer's queue; the slot is announced ({@link QueueEntryClearedEvent} with {@link ClearCause#CANCELLED}) and the
+     * later entries move up, each announced ({@link QueueEntryMovedEvent}).
      * <p>
      * Refunds the queue refund share of the entry's cost and the capacity the entry holds.
      *
@@ -596,7 +662,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
-    public boolean cancel(@NotNull Unit producer, int slot) {
+    public boolean cancelTraining(@NotNull Unit producer, int slot) {
         int length = this.getQueueLength(producer);
 
         if (slot < 0 || slot >= length) {
@@ -621,6 +687,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
             requireAttached(this.remainingTimes).set(index, 0);
         }
 
+        this.publishCleared(producer, slot, ClearCause.CANCELLED);
         this.removeEntry(producer, slot);
 
         return true;
@@ -675,7 +742,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     /**
      * Runs this phase of the current tick.
      * <p>
-     * Advances the queue of every unit that is not under construction, in pool order.
+     * Advances the queue of every unit on the map that is not under construction, in pool order.
      *
      * @param game the game
      * @throws IllegalStateException if the system is not attached
@@ -688,7 +755,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         while (producer != null) {
             Unit next = pool.getNextUsed(producer);
 
-            if (producer.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
+            if (producer.isInWorld() && producer.getLifecycleState() != UnitLifecycleState.UNDER_CONSTRUCTION) {
                 this.updateQueue(producer);
             }
 
@@ -721,6 +788,12 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
             return;
         }
 
+        int amount = this.askAdvance(producer);
+
+        if (amount < 0) {
+            return;
+        }
+
         ProductionRules attachedRules = requireAttached(this.rules);
         BooleanColumn startedEntries = requireAttached(this.started);
         IntColumn remaining = requireAttached(this.remainingTimes);
@@ -744,9 +817,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
             remaining.set(index, this.getBuildTime(type));
         }
 
-        if (remaining.get(index) > 0) {
-            remaining.set(index, remaining.get(index) - 1);
-        }
+        remaining.set(index, Math.max(0, remaining.get(index) - amount));
 
         if (remaining.get(index) != 0) {
             return;
@@ -758,28 +829,53 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
             return;
         }
 
-        EventChannel<QueueEntryClearedEvent> channel = requireAttached(this.entryCleared);
+        EventChannel<UnitProducedEvent> channel = requireAttached(this.produced);
 
         startedEntries.set(index, false);
 
-        if (channel.isListened()) {
-            QueueEntryClearedEvent event = channel.prepare();
+        this.publishCleared(producer, 0, ClearCause.PRODUCED);
+        this.removeEntry(producer, 0);
 
-            event.set(producer, 0);
+        if (channel.isListened()) {
+            UnitProducedEvent event = channel.prepare();
+
+            event.set(producer, unit);
             channel.publish(event);
         }
-
-        this.removeEntry(producer, 0);
-        requireAttached(this.rallyPoints).sendToRallyPoint(producer, unit);
     }
 
     /**
-     * Spawns and completes the unit of a queue's front entry at the nearest free position the collision system finds; the capacity the entry
-     * held passes to the unit.
+     * Asks the listeners how many ticks the queue of a producer advances by; one tick without an enabled listener.
+     *
+     * @return the ticks, or {@code -1} if a listener holds the queue
+     */
+    private int askAdvance(@NotNull Unit producer) {
+        EventChannel<ProductionAdvancingEvent> channel = requireAttached(this.advancing);
+
+        if (!channel.isListened()) {
+            return 1;
+        }
+
+        ProductionAdvancingEvent event = channel.prepare();
+
+        event.reset(producer, 1);
+        channel.publish(event);
+
+        return event.isCancelled() ? -1 : event.getAmount();
+    }
+
+    /**
+     * Spawns and completes the unit of a queue's front entry at the free position the collision system finds around the producer; the capacity
+     * the entry held passes to the unit.
      */
     private @Nullable Unit spawnQueuedUnit(@NotNull Unit producer, @NotNull Player owner, @NotNull UnitType type) {
         UnitLifecycle attachedLifecycle = requireAttached(this.lifecycle);
+
+        this.placement.producer = producer;
+
         Unit unit = attachedLifecycle.spawn(owner, type, producer.getPositionX(), producer.getPositionY(), this.placement);
+
+        this.placement.producer = null;
 
         if (unit == null) {
             return null;
@@ -789,6 +885,17 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         attachedLifecycle.complete(unit);
 
         return unit;
+    }
+
+    private void publishCleared(@NotNull Unit producer, int slot, @NotNull ClearCause cause) {
+        EventChannel<QueueEntryClearedEvent> channel = requireAttached(this.entryCleared);
+
+        if (channel.isListened()) {
+            QueueEntryClearedEvent event = channel.prepare();
+
+            event.set(producer, slot, cause);
+            channel.publish(event);
+        }
     }
 
     private void removeEntry(@NotNull Unit producer, int slot) {

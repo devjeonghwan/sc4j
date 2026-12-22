@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -92,10 +93,23 @@ final class ResearchScenario {
      * @return the created game
      */
     @NotNull Game createGame(int refundPercent) {
+        return this.createGame(refundPercent, (context, events) -> {
+        });
+    }
+
+    /**
+     * Creates a game of two players whose tech and upgrade are available, with the research system of a refund share and listeners of the test.
+     *
+     * @param refundPercent the share of its cost a cancelled research refunds
+     * @param listeners     the listeners of the test
+     * @return the created game
+     */
+    @NotNull Game createGame(int refundPercent, @NotNull EventListenerFactory listeners) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
                 .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem(refundPercent))
+                .addEventListeners(listeners)
                 .addTickPhase(ResearchSystem.KEY);
 
         builder.getContent().register(this.ore);

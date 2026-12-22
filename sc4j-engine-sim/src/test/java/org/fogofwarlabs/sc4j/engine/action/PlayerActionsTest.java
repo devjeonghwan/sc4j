@@ -223,6 +223,10 @@ final class PlayerActionsTest {
         }
 
         @Override
+        public void setQueueRemainingTime(@NotNull Unit producer, int time) {
+        }
+
+        @Override
         public int getQueueTotalTime(@NotNull Unit producer) {
             return 0;
         }
@@ -267,12 +271,12 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public boolean cancel(@NotNull Unit producer, int slot) {
+        public boolean cancelTraining(@NotNull Unit producer, int slot) {
             return false;
         }
 
         @Override
-        public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
+        public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
             return this.requests.take(request);
         }
 
@@ -310,6 +314,10 @@ final class PlayerActionsTest {
         @Override
         public int getResearchRemainingTime(@NotNull Unit producer) {
             return 0;
+        }
+
+        @Override
+        public void setResearchRemainingTime(@NotNull Unit producer, int time) {
         }
 
         @Override
@@ -397,8 +405,12 @@ final class PlayerActionsTest {
         }
 
         @Override
-        public @Nullable UnitType getConstructionType(@NotNull Unit worker) {
+        public @Nullable UnitType findConstructionType(@NotNull Unit worker) {
             return null;
+        }
+
+        @Override
+        public void setConstructionType(@NotNull Unit worker, @NotNull UnitType type) {
         }
 
         @Override
@@ -409,6 +421,10 @@ final class PlayerActionsTest {
         @Override
         public int getConstructionRemainingTime(@NotNull Unit building) {
             return 0;
+        }
+
+        @Override
+        public void setConstructionRemainingTime(@NotNull Unit building, int time) {
         }
 
         @Override
@@ -442,8 +458,21 @@ final class PlayerActionsTest {
 
         @Override
         public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, @NotNull Unit worker, @NotNull UnitType type, int x, int y,
-                                                        @Nullable OrderType orderType) {
+                                                        @Nullable OrderType orderType, boolean queued) {
             return ActionVerdict.UNSUPPORTED;
+        }
+
+        @Override
+        public @Nullable Unit placeBuilding(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
+            return null;
+        }
+
+        @Override
+        public void attachBuilder(@NotNull Unit worker, @NotNull Unit building) {
+        }
+
+        @Override
+        public void detachBuilder(@NotNull Unit worker) {
         }
 
         @Override
@@ -484,7 +513,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.build(request, keeper, this.scenario.getLodge(), 0, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.issueOrder(request, keeper, this.scenario.getMove(), target, false));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.assignOrder(request, keeper, this.scenario.getMove(), target));
-        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(request, keep, 0));
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancelTraining(request, keep, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.setRallyPoint(request, keep, 0, 0));
         Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.checkTraining(request, keep, this.scenario.getKeeper()));
         Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
@@ -525,8 +554,8 @@ final class PlayerActionsTest {
 
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(request, keep, this.scenario.getKeeper()));
         Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(request, keep, 0));
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(request, keep, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(request, keep, 0));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(request, keep, 0));
         Assertions.assertEquals(GOLD, game.getSystem(EconomySystem.KEY).getAmount(wardens, this.scenario.getGold()));
     }
 
@@ -551,7 +580,7 @@ final class PlayerActionsTest {
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(train, keep, keeper));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.checkTraining(train, keep, keeper));
         Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.train(withoutCommand, keep, keeper), "the system refuses a request without command");
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancel, keep, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(cancel, keep, 0));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.research(research, keep, ward));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.checkResearch(research, keep, ward));
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.upgrade(upgrade, keep, plating));
@@ -583,9 +612,10 @@ final class PlayerActionsTest {
 
         game.getUnitLifecycle().beginConstruction(granary);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancel, granary, 0));
-        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancel(withoutCommand, granary, 0), "the system refuses a request without command");
-        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(raidersRequest, granary, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(cancel, granary));
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancelConstruction(withoutCommand, granary),
+                              "the system refuses a request without command");
+        Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancelConstruction(raidersRequest, granary));
         Assertions.assertEquals(List.of(cancel, withoutCommand), constructions.getRequests(), "another player's building sends nothing");
         Assertions.assertEquals(List.of(), productions.getRequests(), "the production system gets nothing for a building under construction");
     }
@@ -616,7 +646,7 @@ final class PlayerActionsTest {
 
         Assertions.assertNotNull(free);
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, keeper, hall, keep.getPositionX() + free, keep.getPositionY()));
-        Assertions.assertSame(hall, game.getSystem(ConstructionSystem.KEY).getConstructionType(keeper));
+        Assertions.assertSame(hall, game.getSystem(ConstructionSystem.KEY).findConstructionType(keeper));
     }
 
     @Test
@@ -667,11 +697,11 @@ final class PlayerActionsTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(wardens, this.scenario.getGold(), GOLD);
 
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(preview, keep, 0), "an empty queue");
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(preview, keep, 0), "an empty queue");
         Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelResearch(preview, keep), "no research");
         Assertions.assertSame(ActionVerdict.ALLOWED, actions.train(request, keep, this.scenario.getKeeper()));
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(preview, keep, 0));
-        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(preview, keep, 1));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelTraining(preview, keep, 0));
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelTraining(preview, keep, 1));
         Assertions.assertEquals(1, production.getQueueLength(keep), "a preview cancels nothing");
 
         Unit granary = game.getUnitLifecycle().spawn(wardens, this.scenario.getGranary(), keep.getPositionX() + SITE_DISTANCE, keep.getPositionY());
@@ -680,9 +710,9 @@ final class PlayerActionsTest {
 
         game.getUnitLifecycle().beginConstruction(granary);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(preview, granary, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(preview, granary));
         Assertions.assertTrue(game.getPool(Unit.KIND).isAllocated(granary.getIndex()), "a preview keeps the construction");
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(request, granary, 0));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelConstruction(request, granary));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(granary.getIndex()));
     }
 

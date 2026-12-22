@@ -149,8 +149,8 @@ public final class ExampleRules {
 
     /**
      * Defines the example's games on an open game definition: the tick rate, the maps, the engine default ruleset, the content, the example's
-     * numbers of the combat, production, construction and harvest systems ({@link GameDefinition.Builder#useSystem}) and the defeat of a player
-     * whose participant leaves.
+     * numbers of the combat, production, construction and harvest systems ({@link GameDefinition.Builder#useSystem}), the production pause
+     * ({@link ProductionPause}) and the defeat of a player whose participant leaves.
      *
      * @param builder the open game definition builder of the example's games
      */
@@ -168,6 +168,7 @@ public final class ExampleRules {
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH))
+               .useSystem(ProductionPause.KEY, context -> new ProductionPause())
                .addInitializer(ExampleRules::addDepartureListener);
     }
 

@@ -80,6 +80,18 @@ public final class NoProduction implements ProductionSystem, TickPhase {
     }
 
     /**
+     * Sets the ticks the started front entry of a producer's queue still needs.
+     * <p>
+     * Does nothing: no front entry starts.
+     *
+     * @param producer the producing unit
+     * @param time     the remaining ticks, {@code 0} or more
+     */
+    @Override
+    public void setQueueRemainingTime(@NotNull Unit producer, int time) {
+    }
+
+    /**
      * Returns the total ticks of the front entry of a producer's queue.
      *
      * @param producer the producing unit
@@ -179,7 +191,7 @@ public final class NoProduction implements ProductionSystem, TickPhase {
      * @return {@code false}: every queue is empty
      */
     @Override
-    public boolean cancel(@NotNull Unit producer, int slot) {
+    public boolean cancelTraining(@NotNull Unit producer, int slot) {
         return false;
     }
 

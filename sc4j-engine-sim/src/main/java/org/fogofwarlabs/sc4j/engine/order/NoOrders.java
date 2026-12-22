@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.order;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -91,6 +92,18 @@ public final class NoOrders implements OrderSystem, TickPhase {
      */
     @Override
     public void setOrderTargetUnit(@NotNull Unit unit, @Nullable Unit targetUnit) {
+    }
+
+    /**
+     * Sets the content operand of a unit's current order.
+     * <p>
+     * No unit has an order, so nothing changes.
+     *
+     * @param unit    the unit
+     * @param operand the new operand, or {@code null} for none
+     */
+    @Override
+    public void setOrderOperand(@NotNull Unit unit, @Nullable ContentType operand) {
     }
 
     /**

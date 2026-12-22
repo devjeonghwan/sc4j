@@ -112,6 +112,20 @@ public interface OrderSystem extends GameSystem {
     void setOrderTargetUnit(@NotNull Unit unit, @Nullable Unit targetUnit);
 
     /**
+     * Sets the content operand of a unit's current order ({@link OrderTarget#getOperand()}).
+     * <p>
+     * The default throws {@link UnsupportedOperationException}: the system keeps no operand.
+     *
+     * @param unit    the unit
+     * @param operand the new operand, or {@code null} for none
+     * @throws IllegalArgumentException      if the operand is not registered in the game content
+     * @throws UnsupportedOperationException if the system keeps no operand
+     */
+    default void setOrderOperand(@NotNull Unit unit, @Nullable ContentType operand) {
+        throw Exceptions.newUnsupportedOperationException("The order system {0} keeps no order operand.", this.getClass().getName());
+    }
+
+    /**
      * Returns the number of orders queued after a unit's current order.
      *
      * @param unit the unit

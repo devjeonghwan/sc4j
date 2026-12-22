@@ -8,7 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Announces that a queue slot of a producer became empty, for example because the unit of its entry was made and placed.
+ * Announces that a queue slot of a producer became empty, because the unit of its entry was made ({@link ClearCause#PRODUCED}), the entry was
+ * cancelled ({@link ClearCause#CANCELLED}) or for a cause of the game.
  */
 public final class QueueEntryClearedEvent extends PostEvent {
     /**
@@ -19,6 +20,7 @@ public final class QueueEntryClearedEvent extends PostEvent {
 
     private @Nullable Unit producer;
     private int slot;
+    private @Nullable ClearCause cause;
 
     /**
      * Creates a {@link QueueEntryClearedEvent} instance that is not filled.
@@ -26,6 +28,7 @@ public final class QueueEntryClearedEvent extends PostEvent {
     private QueueEntryClearedEvent() {
         this.producer = null;
         this.slot     = 0;
+        this.cause    = null;
     }
 
     /**
@@ -49,18 +52,34 @@ public final class QueueEntryClearedEvent extends PostEvent {
         return this.slot;
     }
 
+    /**
+     * @return why the entry left its slot
+     * @throws IllegalStateException if the event is not filled
+     */
+    public @NotNull ClearCause getCause() {
+        ClearCause filled = this.cause;
+
+        if (filled == null) {
+            throw Exceptions.newIllegalStateException("The event {0} is not filled.", TYPE);
+        }
+
+        return filled;
+    }
+
 
     /**
      * Fills the event.
      *
      * @param producer the producing unit
      * @param slot     the emptied slot
+     * @param cause    why the entry left its slot
      * @throws IllegalStateException if the event is not open for filling
      */
-    public void set(@NotNull Unit producer, int slot) {
+    public void set(@NotNull Unit producer, int slot, @NotNull ClearCause cause) {
         this.checkFilling();
 
         this.producer = producer;
         this.slot     = slot;
+        this.cause    = cause;
     }
 }

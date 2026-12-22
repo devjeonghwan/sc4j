@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -13,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * submits no commands, and hears the game through the events of the game ({@link EventBus}), such as the unit lifecycle and the game outcome.
  * <p>
  * The system runs the controllers in an order that depends only on the simulation state, draws random values only from the game's random
- * generator and allocates nothing per tick.
+ * generator and allocates nothing per tick. The engine strategies leave units off the map ({@link Unit#isInWorld()}) out of what they count,
+ * order and attack.
  * <p>
  * The interface does not require a tick phase; {@link StandardComputerPlayerSystem} is also a {@link TickPhase}.
  */

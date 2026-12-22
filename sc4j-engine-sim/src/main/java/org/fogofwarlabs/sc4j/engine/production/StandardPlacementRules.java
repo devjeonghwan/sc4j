@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.map.grid.CellRange;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
@@ -29,12 +30,13 @@ import org.jetbrains.annotations.Nullable;
  * A building's footprint is its type's footprint cells ({@link UnitProperties#FOOTPRINT}) on the tile grid of the game's terrain
  * ({@link Game#findTerrain()}), centered on the site; without a map, or for a type without footprint, it is the type's collision bounds
  * ({@link UnitProperties#COLLISION}). A site takes the building when the footprint lies on the map, every tile overlapping it
- * ({@link GridTopology#overlaps}) is buildable and no placement blocker overlaps it in the spatial index; without a map only the blockers count.
+ * ({@link GridTopology#overlaps}) is buildable, no placement blocker overlaps it in the spatial index and no listener of
+ * {@link SiteCheckingEvent} refuses it; without a map the terrain does not count.
  * <p>
- * A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or an immovable unit ({@link MotionState#isImmovable}). A check with a
- * viewer counts only the blockers the game's {@link VisibilitySystem} shows the viewer; the builder blocks only when it is an obstacle. The site
- * grid is the terrain's tile grid; a cell check reads the cell's buildability and the blockers over the cell's bounds within the footprint. No
- * site has an attached footprint.
+ * A placement blocker is an obstacle ({@link UnitLayerRules#isObstacle}) or an immovable unit ({@link MotionState#isImmovable}) on the map. A
+ * check with a viewer counts only the blockers the game's {@link VisibilitySystem} shows the viewer; the builder blocks only when it is an
+ * obstacle. The site grid is the terrain's tile grid; a cell check reads the cell's buildability and the blockers over the cell's bounds within
+ * the footprint.
  * <p>
  * Determinism contract: the checks read the simulation state, draw no random value and allocate nothing.
  */
@@ -52,6 +54,8 @@ public class StandardPlacementRules implements PlacementRules {
     private final @NotNull MotionState motion;
     private final @NotNull SpatialIndex spatialIndex;
     private final @NotNull VisibilitySystem visibility;
+
+    private final @NotNull EventChannel<SiteCheckingEvent> siteChecking;
 
     private final @NotNull UnitFilter blockerFilter;
     private final @NotNull UnitList blockers;
@@ -75,6 +79,8 @@ public class StandardPlacementRules implements PlacementRules {
         this.motion       = game.getSystem(MovementSystem.KEY).requireMotionState();
         this.spatialIndex = game.getSystem(SpatialIndex.KEY);
         this.visibility   = game.getSystem(VisibilitySystem.KEY);
+
+        this.siteChecking = game.getEvents().getChannel(SiteCheckingEvent.TYPE);
 
         this.blockerFilter = this::isViewedBlocker;
         this.blockers      = new UnitList(1);
@@ -137,7 +143,7 @@ public class StandardPlacementRules implements PlacementRules {
     /**
      * Checks whether a unit keeps a building from being placed over it.
      * <p>
-     * An obstacle or an immovable unit blocks; a unit without type does not.
+     * An obstacle or an immovable unit on the map blocks; a unit without type or off the map does not.
      *
      * @param unit the unit
      * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
@@ -146,7 +152,7 @@ public class StandardPlacementRules implements PlacementRules {
     public boolean isPlacementBlocker(@NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && (this.layerRules.isObstacle(type) || this.motion.isImmovable(unit));
+        return type != null && unit.isInWorld() && (this.layerRules.isObstacle(type) || this.motion.isImmovable(unit));
     }
 
     /**
@@ -169,7 +175,7 @@ public class StandardPlacementRules implements PlacementRules {
      * <p>
      * The terrain is checked first: a footprint that leaves the map or overlaps a tile that is not buildable gives
      * {@link PlacementVerdict#NOT_BUILDABLE}, a footprint a placement blocker overlaps gives {@link PlacementVerdict#BLOCKED}. The builder counts
-     * only when it is an obstacle.
+     * only when it is an obstacle. A site that passes asks the listeners of {@link SiteCheckingEvent}, whose refusal is the verdict.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
      * @param type    the building type
@@ -191,7 +197,9 @@ public class StandardPlacementRules implements PlacementRules {
             return PlacementVerdict.NOT_BUILDABLE;
         }
 
-        return this.findBlockers(builder, left, top, right, bottom, viewer);
+        PlacementVerdict verdict = this.findBlockers(builder, left, top, right, bottom, viewer);
+
+        return verdict.isPlaceable() ? SiteCheckingEvent.askListeners(this.siteChecking, builder, type, x, y, viewer) : verdict;
     }
 
     /**

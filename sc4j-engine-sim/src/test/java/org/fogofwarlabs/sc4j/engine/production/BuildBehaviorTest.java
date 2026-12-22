@@ -15,8 +15,10 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.event.EventListenerFactory;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovingEvent;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
@@ -33,11 +35,14 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 /**
- * Tests the engine default construction system with the build behavior: site checks, the worker build order, the construction time, cancel
- * refunds and units that change owner or return to construction.
+ * Tests the engine default construction system with the build behavior: site checks, the worker build order, queued constructions, the
+ * construction time and its events, cancel refunds and units that change owner or return to construction.
  */
 final class BuildBehaviorTest {
     private static final int UNIT_LIMIT = 8;
@@ -183,7 +188,48 @@ final class BuildBehaviorTest {
         Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkCell(this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
         Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
         Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(hall, this.farm, 110, 110, null), "a building stays on its place");
-        Assertions.assertNull(rules.findAttachedFootprint(hall, this.farm), "the engine rules attach no footprint");
+    }
+
+    @Test
+    void a_unit_off_the_map_blocks_no_site() {
+        Game game = this.createGame();
+        PlacementRules rules = game.getSystem(ConstructionSystem.KEY).getPlacementRules();
+        Unit worker = this.createUnit(game, this.peasant, WORKER_SITE_X, WORKER_SITE_Y);
+
+        game.getSystem(MovementSystem.KEY).setImmovable(worker, true);
+
+        Assertions.assertTrue(rules.isPlacementBlocker(worker));
+
+        game.getUnitLifecycle().enterContainer(worker, null);
+
+        Assertions.assertFalse(rules.isPlacementBlocker(worker));
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(this.farm, WORKER_SITE_X, WORKER_SITE_Y));
+    }
+
+    @Test
+    void the_site_checking_event_adds_the_refusals_of_the_game() {
+        List<Unit> builders = new ArrayList<>();
+        Game game = this.createGame(StandardPlacementRules::new, (context, events) -> events.addListener(SiteCheckingEvent.TYPE, event -> {
+            builders.add(event.getBuilder());
+
+            if (event.getX() < TILE_SIZE * 4) {
+                event.setRefusal(TOO_CLOSE);
+            }
+        }));
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        PlacementRules rules = construction.getPlacementRules();
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+        ActionRequest request = game.getPlayerActions().getRequest(game.getPlayer(0));
+
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
+
+        Assertions.assertSame(TOO_CLOSE, rules.checkSite(worker, this.farm, 96, 200, null));
+        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, this.farm, 160, 200, null));
+        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(worker, this.farm, 400, 200, null),
+                              "unbuildable ground asks nobody");
+        Assertions.assertEquals(List.of(worker, worker), builders);
+        Assertions.assertSame(TOO_CLOSE, construction.orderConstruction(request, worker, this.farm, 96, 200).getPlacement());
+        Assertions.assertNull(construction.findConstructionType(worker));
     }
 
     @Test
@@ -203,27 +249,83 @@ final class BuildBehaviorTest {
     }
 
     @Test
-    void an_order_checks_the_site_only_when_the_construction_system_says_so() {
-        Game checking = this.createGame(RefusingRules::new, true);
-        Game arriving = this.createGame(RefusingRules::new, false);
-        ConstructionSystem checkingConstruction = checking.getSystem(ConstructionSystem.KEY);
-        ConstructionSystem arrivingConstruction = arriving.getSystem(ConstructionSystem.KEY);
-        Unit checkingWorker = this.createUnit(checking, this.peasant, 60, 60);
-        Unit arrivingWorker = this.createUnit(arriving, this.peasant, 60, 60);
-        ActionRequest checkingRequest = checking.getPlayerActions().getRequest(checking.getPlayer(0));
-        ActionRequest arrivingRequest = arriving.getPlayerActions().getRequest(arriving.getPlayer(0));
+    void an_order_checks_the_site() {
+        Game game = this.createGame(RefusingRules::new);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+        ActionRequest request = game.getPlayerActions().getRequest(game.getPlayer(0));
 
-        checking.getSystem(EconomySystem.KEY).setAmount(checking.getPlayer(0), this.gold, FARM_COST);
-        arriving.getSystem(EconomySystem.KEY).setAmount(arriving.getPlayer(0), this.gold, FARM_COST);
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
 
-        ActionVerdict refused = checkingConstruction.orderConstruction(checkingRequest, checkingWorker, this.farm, 160, 200);
+        ActionVerdict refused = construction.orderConstruction(request, worker, this.farm, 160, 200);
 
-        Assertions.assertTrue(checkingConstruction.isSiteCheckedOnOrder());
         Assertions.assertSame(TOO_CLOSE, refused.getPlacement());
-        Assertions.assertNull(checkingConstruction.getConstructionType(checkingWorker));
-        Assertions.assertFalse(arrivingConstruction.isSiteCheckedOnOrder());
-        Assertions.assertSame(ActionVerdict.ALLOWED, arrivingConstruction.orderConstruction(arrivingRequest, arrivingWorker, this.farm, 160, 200));
-        Assertions.assertSame(this.farm, arrivingConstruction.getConstructionType(arrivingWorker));
+        Assertions.assertNull(construction.findConstructionType(worker));
+    }
+
+    @Test
+    void a_queued_construction_starts_after_the_current_one() {
+        List<String> events = new ArrayList<>();
+        Game game = this.createGame(StandardPlacementRules::new, (context, bus) -> {
+            bus.addListener(ConstructionStartedEvent.TYPE, event -> events.add("started " + event.getBuilding().getPositionX()));
+            bus.addListener(ConstructionCompletedEvent.TYPE, event -> events.add("completed " + event.getBuilding().getPositionX()));
+        });
+        Player player = game.getPlayer(0);
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        ActionRequest request = game.getPlayerActions().getRequest(player);
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, 2 * FARM_COST);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request, worker, this.farm, 160, 200, null, false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request, worker, this.farm, 96, 200, null, true));
+        Assertions.assertEquals(1, orders.getQueuedOrderCount(worker));
+        Assertions.assertSame(this.farm, construction.findConstructionType(worker));
+
+        Simulation simulation = new Simulation(game);
+
+        for (int tick = 0; tick < FRAME_LIMIT && events.size() < 4; tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(List.of("started 160", "completed 160", "started 96", "completed 96"), events);
+        Assertions.assertEquals(2, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
+    }
+
+    @Test
+    void the_advancing_event_sets_the_progress_of_a_construction_tick() {
+        AtomicInteger amount = new AtomicInteger(-1);
+        Game game = this.createGame(StandardPlacementRules::new, (context, events) -> events.addListener(ConstructionAdvancingEvent.TYPE, event -> {
+            if (amount.get() < 0) {
+                event.setCancelled(true);
+            } else {
+                event.setAmount(amount.get());
+            }
+        }));
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        Unit worker = this.createUnit(game, this.peasant, 160, 160);
+
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
+
+        Unit building = construction.placeBuilding(worker, this.farm, 160, 192);
+
+        Assertions.assertNotNull(building);
+
+        this.runTicks(game, FARM_TIME);
+
+        Assertions.assertEquals(FARM_TIME, construction.getConstructionRemainingTime(building), "a cancelled advance holds the construction");
+
+        amount.set(2);
+        construction.setConstructionRemainingTime(building, FARM_TIME / 2);
+        this.runTicks(game, FARM_TIME / 4);
+
+        Assertions.assertSame(UnitLifecycleState.UNDER_CONSTRUCTION, building.getLifecycleState());
+
+        this.runTicks(game, FARM_TIME / 4);
+
+        Assertions.assertSame(UnitLifecycleState.COMPLETE, building.getLifecycleState(), "two ticks a tick finish in half the time");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> construction.setConstructionRemainingTime(building, 0));
     }
 
     @Test
@@ -263,9 +365,9 @@ final class BuildBehaviorTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
 
         Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request.getPreview(), worker, this.farm, 160, 200));
-        Assertions.assertNull(construction.getConstructionType(worker), "a preview only checks");
+        Assertions.assertNull(construction.findConstructionType(worker), "a preview only checks");
         Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request, worker, this.farm, 160, 200));
-        Assertions.assertSame(this.farm, construction.getConstructionType(worker));
+        Assertions.assertSame(this.farm, construction.findConstructionType(worker));
 
         Unit building = null;
 
@@ -295,7 +397,7 @@ final class BuildBehaviorTest {
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(FARM_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityProvided(player, this.supply, this.humans));
         Assertions.assertSame(this.idle, orders.getOrderType(worker));
-        Assertions.assertNull(construction.getConstructionType(worker));
+        Assertions.assertNull(construction.findConstructionType(worker));
     }
 
     @Test
@@ -311,15 +413,15 @@ final class BuildBehaviorTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, FARM_COST);
 
-        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.build(request, worker, this.farm, 160, 200, this.idle), "no build order");
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.build(request, worker, this.farm, 160, 200, this.idle, false), "no build order");
         Assertions.assertSame(this.idle, orders.getOrderType(worker));
-        Assertions.assertNull(construction.getConstructionType(worker));
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.build));
+        Assertions.assertNull(construction.findConstructionType(worker));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.build, false));
         Assertions.assertSame(this.build, orders.getOrderType(worker), "the build order of the settings may be asked for");
-        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.warp));
+        Assertions.assertSame(ActionVerdict.ALLOWED, actions.build(request, worker, this.farm, 160, 200, this.warp, false));
         Assertions.assertSame(this.warp, orders.getOrderType(worker));
         Assertions.assertSame(this.farm, orders.findOrderOperand(worker));
-        Assertions.assertSame(this.farm, construction.getConstructionType(worker));
+        Assertions.assertSame(this.farm, construction.findConstructionType(worker));
 
         for (int tick = 0; tick < FRAME_LIMIT && orders.getOrderType(worker) == this.warp; tick++) {
             simulation.tick();
@@ -328,7 +430,7 @@ final class BuildBehaviorTest {
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.gold));
         Assertions.assertSame(this.idle, orders.getOrderType(worker), "the warp order leaves its building once it is placed");
-        Assertions.assertNull(construction.getConstructionType(worker));
+        Assertions.assertNull(construction.findConstructionType(worker));
     }
 
     @Test
@@ -343,10 +445,10 @@ final class BuildBehaviorTest {
         Assertions.assertFalse(construction.isNearSite(worker, this.farm, 160, 240, 4));
         Assertions.assertTrue(construction.isNearSite(worker, this.farm, 160, 192, 4));
 
-        Unit building = construction.requireSteps().placeBuilding(worker, this.farm, 160, 192);
+        Unit building = construction.placeBuilding(worker, this.farm, 160, 192);
 
         Assertions.assertNotNull(building);
-        Assertions.assertNull(construction.requireSteps().placeBuilding(worker, this.farm, 160, 192));
+        Assertions.assertNull(construction.placeBuilding(worker, this.farm, 160, 192));
         Assertions.assertTrue(construction.cancelConstruction(building));
         Assertions.assertFalse(construction.cancelConstruction(building));
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()));
@@ -355,17 +457,34 @@ final class BuildBehaviorTest {
     }
 
     @Test
-    void the_build_order_needs_the_steps_of_the_construction_system() {
-        Game game = this.createGame();
+    void a_cancelled_construction_is_announced_before_the_building_leaves() {
+        List<String> events = new ArrayList<>();
+        Game game = this.createGame(StandardPlacementRules::new, (context, bus) -> {
+            bus.addListener(ConstructionCancelledEvent.TYPE, event -> events.add("cancelled " + event.getBuilding().isInGame()));
+            bus.addListener(UnitRemovingEvent.TYPE, event -> events.add("removing " + event.getCause()));
+        });
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
-        ConstructionSystem view = new NoConstruction();
+        Unit worker = this.createUnit(game, this.peasant, 160, 160);
 
-        Assertions.assertSame(construction, construction.findSteps());
-        Assertions.assertSame(construction, construction.requireSteps());
-        Assertions.assertFalse(construction.isSiteCheckedOnOrder());
-        Assertions.assertNull(view.findSteps());
-        Assertions.assertThrows(IllegalStateException.class, view::requireSteps);
-        Assertions.assertThrows(IllegalStateException.class, () -> new BuildBehavior(view, 0, false));
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
+
+        Unit building = construction.placeBuilding(worker, this.farm, 160, 192);
+
+        Assertions.assertNotNull(building);
+        Assertions.assertTrue(construction.cancelConstruction(building));
+        Assertions.assertEquals(List.of("cancelled true", "removing " + RemovalCause.CANCELLED), events);
+    }
+
+    @Test
+    void no_construction_places_nothing() {
+        Game game = this.createGame();
+        ConstructionSystem none = new NoConstruction();
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        Assertions.assertNull(none.placeBuilding(worker, this.farm, 160, 200));
+        Assertions.assertNull(none.findConstructionType(worker));
+        Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                              none.orderConstruction(game.getPlayerActions().getRequest(game.getPlayer(0)), worker, this.farm, 160, 200));
     }
 
     @Test
@@ -434,10 +553,12 @@ final class BuildBehaviorTest {
     }
 
     private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory) {
-        return this.createGame(placementRulesFactory, false);
+        return this.createGame(placementRulesFactory, (context, events) -> {
+        });
     }
 
-    private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory, boolean siteCheckedOnOrder) {
+    private @NotNull Game createGame(@NotNull Function<@NotNull Game, @NotNull PlacementRules> placementRulesFactory,
+                                     @NotNull EventListenerFactory listeners) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, UNIT_LIMIT)
                 .setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, ORDER_LIMIT)
@@ -450,12 +571,12 @@ final class BuildBehaviorTest {
                 .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
                         .setBuildOrder(this.build)
                         .addBuildOrder(this.warp)
-                        .setSiteCheckedOnOrder(siteCheckedOnOrder)
                         .setConstructionRefundPercent(REFUND_PERCENT)
                         .setConstructionStartPercent(START_PERCENT)
                         .setPlacementRulesFactory(placementRulesFactory)
                         .build())
                 .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
+                .addEventListeners(listeners)
                 .addTickPhase(OrderSystem.KEY)
                 .addTickPhase(ConstructionSystem.KEY)
                 .addTickPhase(ProductionSystem.KEY)

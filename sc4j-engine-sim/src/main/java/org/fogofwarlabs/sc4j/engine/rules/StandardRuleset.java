@@ -70,9 +70,8 @@ import java.util.function.BiConsumer;
  * The behaviors ({@link StandardOrders}): guard ({@link GuardBehavior} with the attack order), move ({@link MoveBehavior}), stop
  * ({@link StopBehavior}), attack ({@link AttackBehavior}), attack-move ({@link AttackMoveBehavior}), patrol ({@link PatrolBehavior}), hold position
  * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order), return resources ({@link ReturnResourcesBehavior} with
- * the gather order) and build ({@link BuildBehavior}) for a construction system with build-order steps ({@link ConstructionSystem#findSteps()});
- * moves and attack-moves end for a unit that arrives with its group ({@link GroupArrival}) when the settings give a group arrival distance. The
- * settings' own registrations run after them.
+ * the gather order) and build ({@link BuildBehavior}); moves and attack-moves end for a unit that arrives with its group ({@link GroupArrival})
+ * when the settings give a group arrival distance. The settings' own registrations run after them.
  * <p>
  * The commands are the settings' {@link StandardCommands} ({@link #getCommands()}).
  */
@@ -190,10 +189,7 @@ public class StandardRuleset {
         behaviors.register(orders.getHoldPosition(), new HoldPositionBehavior(combat));
         behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
         behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
-
-        if (construction.findSteps() != null) {
-            behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
-        }
+        behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
 
         for (BiConsumer<Game, OrderRegistry<OrderBehavior<OrderContext>>> registration : this.settings.getBehaviors()) {
             registration.accept(game, behaviors);

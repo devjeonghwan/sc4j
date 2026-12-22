@@ -116,6 +116,10 @@ final class CancelActionTest {
         }
 
         @Override
+        public void setQueueRemainingTime(@NotNull Unit producer, int time) {
+        }
+
+        @Override
         public int getQueueTotalTime(@NotNull Unit producer) {
             return 0;
         }
@@ -155,12 +159,12 @@ final class CancelActionTest {
         }
 
         @Override
-        public boolean cancel(@NotNull Unit producer, int slot) {
+        public boolean cancelTraining(@NotNull Unit producer, int slot) {
             return false;
         }
 
         @Override
-        public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
+        public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
             this.requests.add(request);
             this.slots.add(slot);
 

@@ -56,8 +56,9 @@ public final class CancelAction implements CommandAction {
     }
 
     /**
-     * Checks whether the game's rules let a player cancel the construction or the last queue entry of a unit ({@link PlayerActions#cancel}), else
-     * its research ({@link PlayerActions#cancelResearch}). Research counts only when the action has a research cancel command.
+     * Checks whether the game's rules let a player cancel the construction of a building under construction
+     * ({@link PlayerActions#cancelConstruction}) or the last queue entry of another unit ({@link PlayerActions#cancelTraining}), else its research
+     * ({@link PlayerActions#cancelResearch}). Research counts only when the action has a research cancel command.
      *
      * @param player the player
      * @param unit   the unit
@@ -68,10 +69,14 @@ public final class CancelAction implements CommandAction {
             return false;
         }
 
+        if (unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+            return this.actions.cancelConstruction(this.commandRequest.getPreview(player), unit).isAllowed();
+        }
+
         int slot = this.findCancelledSlot(unit);
 
         if (slot >= 0) {
-            return this.actions.cancel(this.commandRequest.getPreview(player), unit, slot).isAllowed();
+            return this.actions.cancelTraining(this.commandRequest.getPreview(player), unit, slot).isAllowed();
         }
 
         CommandRequest researchRequest = this.researchCommandRequest;

@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -32,16 +33,16 @@ import java.util.function.LongSupplier;
  * {@link #createRecorder} records a game, {@link #write} writes the replay and {@link #read} reads it back, refusing a replay of another
  * identity ({@link SessionIdentityException}) or a damaged one.
  * <p>
- * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic
- * {@code SC4R} (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup
- * ({@link GameSetupCodec#write}), the end tick (four bytes), the number of session members (two bytes) and each member's name
- * ({@link DataOutputStream#writeUTF}) and slot index (two bytes, {@value #OBSERVER_SLOT} for an observer), the recording time in
- * milliseconds since the epoch (eight bytes, {@link GameFileSummary#NO_RECORDING_TIME} for none), a byte {@value #START_SNAPSHOT} and the
- * start snapshot ({@link StateSnapshot#write}) or a byte {@value #NO_START_SNAPSHOT}, then the records in tick order. Each record is a kind
- * byte and the ticks since the previous record (four bytes; the first counts from the start tick). A command ({@value #COMMAND_RECORD}) adds
- * the player's slot index (one byte), the command id (two bytes), the payload length (two bytes) and the payload; a checkpoint
- * ({@value #CHECKPOINT_RECORD}) adds the shared state hash of its tick (eight bytes). The end record ({@value #END_RECORD}, kind byte only)
- * closes the records; the last four bytes are the CRC-32 of everything before them.
+ * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic {@code SC4R}
+ * (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup ({@link GameSetupCodec#write}), the
+ * end tick (four bytes), the number of session members (two bytes) and each member's name ({@link DataOutputStream#writeUTF}) and slot index (two
+ * bytes, {@value #OBSERVER_SLOT} for an observer), the recording time in milliseconds since the epoch (eight bytes,
+ * {@link GameFileSummary#NO_RECORDING_TIME} for none), a byte {@value #START_SNAPSHOT} and the start snapshot ({@link StateSnapshot#write}) or a byte
+ * {@value #NO_START_SNAPSHOT}, then the records in tick order. Each record is a kind byte and the ticks since the previous record (four bytes; the
+ * first counts from the start tick). A command ({@value #COMMAND_RECORD}) adds the player's slot index (one byte), the command id (two bytes;
+ * {@link DepartureCommandType#ID} is a departure), the payload length (two bytes) and the payload; a checkpoint ({@value #CHECKPOINT_RECORD}) adds
+ * the shared state hash of its tick (eight bytes). The end record ({@value #END_RECORD}, kind byte only) closes the records; the last four bytes are
+ * the CRC-32 of everything before them.
  */
 public final class EngineReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -530,7 +531,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
                     int playerIndex = input.readUnsignedByte();
                     int typeId = input.readUnsignedShort();
                     byte[] payload = new byte[input.readUnsignedShort()];
-                    CommandType<?> type = this.commands.find(typeId);
+                    CommandType<?> type = typeId == DepartureCommandType.ID ? DepartureCommandType.INSTANCE : this.commands.find(typeId);
 
                     input.readFully(payload);
 

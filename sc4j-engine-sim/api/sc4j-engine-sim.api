@@ -849,6 +849,7 @@ public final class org.fogofwarlabs.sc4j.engine.command.CommandRegistry<T extend
   public org.fogofwarlabs.sc4j.engine.command.CommandRegistry(int);
   public static <C> C readCommand(org.fogofwarlabs.sc4j.engine.command.CommandType<C>, org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
   public static <C> void readAndExecute(org.fogofwarlabs.sc4j.engine.command.CommandType<C>, org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
+  public static final int MAXIMUM_ID_COUNT = 65535;
   public void freeze();
   public void register(T);
 }
@@ -1124,10 +1125,12 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinitio
 }
 
 public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties {
+  public static final int DETECTION_WITHIN_SIGHT = -1;
   public static final org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> CAPACITY_PROVIDED;
   public static final org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> CAPACITY_USED;
   public static final org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> GATHER_AMOUNTS;
   public static final org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty COLLISION;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> DETECTION_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty COST;
   public static final org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty FOOTPRINT;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty ARMOR;
@@ -1617,6 +1620,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.Stat<S extends org.
   public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.Stat<?>> KIND;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> ACCELERATION;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> ARMOR;
+  public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> DETECTION_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> HIT_POINTS;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> SIGHT_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> TARGET_ACQUISITION_RANGE;
@@ -2541,6 +2545,12 @@ public final class org.fogofwarlabs.sc4j.engine.game.MapReference {
   public static org.fogofwarlabs.sc4j.engine.game.MapReference create(java.lang.String, java.nio.file.Path) throws java.io.IOException;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.game.PlayerDepartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.game.PlayerDepartedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.player.Player);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.game.PlayerOutcome extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.game.PlayerOutcome> {
   public static final org.fogofwarlabs.sc4j.engine.game.PlayerOutcome DEFEAT;
   public static final org.fogofwarlabs.sc4j.engine.game.PlayerOutcome DRAW;
@@ -2565,6 +2575,15 @@ public final class org.fogofwarlabs.sc4j.engine.game.PlayerRelation extends java
   public static org.fogofwarlabs.sc4j.engine.game.PlayerRelation[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.game.PlayerRelationChangedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean isVisionShared();
+  public org.fogofwarlabs.sc4j.engine.game.PlayerRelation getRelation();
+  public org.fogofwarlabs.sc4j.engine.player.Player getOtherPlayer();
+  public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.game.PlayerRelationChangedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.game.PlayerRelation, boolean);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.game.PlayerRelations implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public boolean canCaptureConcurrently();
   public boolean isAlly(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.player.Player);
@@ -2572,7 +2591,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.PlayerRelations implements 
   public boolean sharesVision(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.player.Player);
   public int getPlayerCount();
   public org.fogofwarlabs.sc4j.engine.game.PlayerRelation getRelation(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.player.Player);
-  public org.fogofwarlabs.sc4j.engine.game.PlayerRelations(java.util.List<org.fogofwarlabs.sc4j.engine.player.Player>);
+  public org.fogofwarlabs.sc4j.engine.game.PlayerRelations(java.util.List<org.fogofwarlabs.sc4j.engine.player.Player>, org.fogofwarlabs.sc4j.engine.event.EventChannel<org.fogofwarlabs.sc4j.engine.game.PlayerRelationChangedEvent>);
   public org.fogofwarlabs.sc4j.engine.player.PlayerSet getAllies(org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.player.PlayerSet getEnemies(org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.player.PlayerSet getVisionRecipients(org.fogofwarlabs.sc4j.engine.player.Player);
@@ -5400,17 +5419,14 @@ public final class org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat implements
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.DepartureCommand {
-  public java.lang.String toString();
-  public org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind getKind();
-  public org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason getReason();
-  public org.fogofwarlabs.sc4j.engine.session.DepartureCommand(org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind, org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
+  public static final org.fogofwarlabs.sc4j.engine.session.DepartureCommand INSTANCE;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.DepartureCommandType implements org.fogofwarlabs.sc4j.engine.command.CommandType<org.fogofwarlabs.sc4j.engine.session.DepartureCommand> {
   public int getId();
   public java.lang.Object read(org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
-  public org.fogofwarlabs.sc4j.engine.session.DepartureCommand read(org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
-  public static final int ID = 0;
+  public org.fogofwarlabs.sc4j.engine.session.DepartureCommand read(org.fogofwarlabs.sc4j.engine.command.CommandInput);
+  public static final int ID = 65535;
   public static final org.fogofwarlabs.sc4j.engine.session.DepartureCommandType INSTANCE;
   public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, java.lang.Object);
   public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.session.DepartureCommand);
@@ -5421,6 +5437,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.DepartureCommandType imp
 public final class org.fogofwarlabs.sc4j.engine.session.DepartureLog {
   public boolean hasDeparted(int);
   public boolean hasDeparted(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
+  public boolean isDepartureTick(int, int);
   public java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture> getDepartures();
   public org.fogofwarlabs.sc4j.engine.session.DepartureLog(org.fogofwarlabs.sc4j.engine.session.SessionRoster, org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
   public void notifyDue(int);
@@ -6736,6 +6753,7 @@ public class org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem im
   public boolean isExplored(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
   public boolean isUnitVisible(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isVisible(org.fogofwarlabs.sc4j.engine.player.Player, int, int);
+  public int getDetectionRange(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getSightRange(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem();
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
@@ -6747,6 +6765,16 @@ public class org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem im
   public void setCloaked(org.fogofwarlabs.sc4j.engine.entity.Unit, boolean);
   public void updateSight(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void writeSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.visibility.UnitConcealingEvent extends org.fogofwarlabs.sc4j.engine.event.PreEvent {
+  public boolean isConcealed();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.player.PlayerSet getDetectingPlayers();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.visibility.UnitConcealingEvent> TYPE;
+  public void reset(org.fogofwarlabs.sc4j.engine.entity.Unit, boolean, org.fogofwarlabs.sc4j.engine.player.PlayerSet);
+  public void setConcealed(boolean);
+  public void setDetectingPlayers(org.fogofwarlabs.sc4j.engine.player.PlayerSet);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {

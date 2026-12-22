@@ -59,10 +59,16 @@ public final class Stat<S extends ContentType> extends ContentType {
     public static final @NotNull Stat<UnitType> TARGET_ACQUISITION_RANGE = new Stat<>(
             ContentId.of(ContentId.ENGINE_NAMESPACE, "target-acquisition-range"), UnitType.KIND
     );
+    /**
+     * The detection range of a unit type.
+     */
+    public static final @NotNull Stat<UnitType> DETECTION_RANGE = new Stat<>(ContentId.of(ContentId.ENGINE_NAMESPACE, "detection-range"),
+                                                                             UnitType.KIND);
 
     private static final @NotNull List<@NotNull Stat<?>> ENGINE_STATS = List.of(
             HIT_POINTS, ARMOR, SIGHT_RANGE, TOP_SPEED, ACCELERATION,
-            WEAPON_DAMAGE, WEAPON_COOLDOWN, WEAPON_RANGE, TARGET_ACQUISITION_RANGE
+            WEAPON_DAMAGE, WEAPON_COOLDOWN, WEAPON_RANGE, TARGET_ACQUISITION_RANGE,
+            DETECTION_RANGE
     );
 
     /**

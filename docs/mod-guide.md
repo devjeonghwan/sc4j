@@ -259,6 +259,7 @@ Example: [pack](../mods/example/src/main/resources/example/pack/), [`ExampleCont
 - A `capacityUsed` (`{"supply": 2}`) needs a `capacityKinds` section and a unit with `capacityProvided`.
 - `requirements` such as `"north-soldier": [{"actor": "north-barracks"}]` let a building train a unit; `{"completed": "north-hall"}` needs a completed unit of that type.
 - A `sightRange` is in world units.
+- A `detector` detects cloaked units within its `detectionRange` (world units), its sight range without one.
 
 Part of the example's `content.json`:
 
@@ -486,7 +487,7 @@ Systems with resources:
 - A system adds its listeners in its `attach` (`game.getEvents().addListener(UnitRemovedEvent.TYPE, this::onUnitRemoved)`); other listeners come from `GameDefinition.Builder.addEventListeners((context, events) -> ...)`, after the systems.
 - Listeners run in registration order; a pre event calls every listener, also after one cancelled it, so a listener that cares checks `isCancelled()` and a later listener may change the answer.
 - A system interface says which events every implementation publishes; a Standard system's class description names its own.
-- Engine events of the simulation: the unit lifecycle (below), `UnitBlockingEvent` (`setBlocking`, also asked by searches and previews), `UnitDamagingEvent` (`setDamage`), `WeaponHittingEvent` (cancel = miss), `PlayerOutcomeDecidedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent` and `TriggerMessageSentEvent`.
+- Engine events of the simulation: the unit lifecycle (below), `UnitBlockingEvent` (`setBlocking`, also asked by searches and previews), `UnitDamagingEvent` (`setDamage`), `WeaponHittingEvent` (cancel = miss), `UnitConcealingEvent` (`setConcealed`, `setDetectingPlayers`), `PlayerOutcomeDecidedEvent`, `PlayerRelationChangedEvent`, `PlayerDepartedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `ProjectileEndedEvent` and `TriggerMessageSentEvent`.
 - Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
 - Without a listener every Standard system behaves the same and fills no event.
 
@@ -521,8 +522,11 @@ Listeners and counts:
 
 - `game.getRelations()` (`PlayerRelations`) says how players treat each other: `isAlly`, `isEnemy`, `sharesVision`, and `getAllies`/`getEnemies`/`getVisionRecipients` as `PlayerSet`s.
 - The game sets them from the setup (one team: allies sharing vision; other teams: enemies; neutral slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
+- Each change of a pair is announced with `PlayerRelationChangedEvent` (the player, the other player, the relation and the shared vision after it); the setup's relations are not.
 - Combat, visibility, triggers and computer players read them; no system keeps a copy.
 - `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; each decision is announced with `PlayerOutcomeDecidedEvent`.
+- When the participant who plays a player leaves a network game, the game hears `PlayerDepartedEvent` at the tick every machine agreed on, and a replay hears it again; the engine decides nothing, a listener of the game does (such as `decide(player, PlayerOutcome.DEFEAT)`).
+  - A listener that needs the game is added by an initializer (`GameDefinition.Builder.addInitializer`, `game.getEvents().addListener(...)`), as [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java) defeats a leaver.
 
 #### 2.2.8 Animations and effects
 
@@ -1319,7 +1323,10 @@ Recording:
   - The simulation reads no clock: the app sets the recording time (`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`; `GameFileSummary.NO_RECORDING_TIME` for none); the default local game scene uses the current time; a network game records the host's start time (`NetworkGameStart.getStartMillis()`, sent with the start), so every machine writes the same replay; the `simulate` task sets none, so every run writes the same replay.
 - `GameFileSummary` holds, beside the map, tick and players, the session's members (`getMembers()`: name and slot, none for an observer) and the recording time (`getRecordingMillis()`); the engine replay format writes both, a format of its own passes them to the summary's constructor.
 - The recorder also hears the session's commands the game does not run, such as a chat line, through `Simulation.recordSessionCommand` and `TickRecorder.recordSessionCommand`.
-- A network session hands it every departure of a member at the tick it takes effect (`DepartureCommandType`, a `DepartureCommand` of the kind and reason, with the member's player, none for an observer).
+- A network session puts a player's departure into the player's input at the tick it takes effect: a command of `DepartureCommandType` (`DepartureCommand`, no payload) that runs and is recorded like the player's commands and announces `PlayerDepartedEvent`.
+  - Its id, `DepartureCommandType.ID`, is the one id no `CommandRegistry` holds (`CommandRegistry.MAXIMUM_ID_COUNT`), so a turn writer refuses to queue it and a turn a participant sends with it is refused.
+  - An observer's departure reaches the recorder as a session command without player.
+  - How the member left and its reason stay with the session (`PeerDeparture`, `PeerDepartureListener`); they may differ between machines.
 - The mod records in its first replay format, `ModRun.findRecordingFormat()`, and `ModRun.writeReplay(recording, baseName)` writes the recording to the replay folder under the base name with the format's `getFileExtension()`.
 
 Saving:

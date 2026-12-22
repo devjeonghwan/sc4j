@@ -1,11 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.content.definition;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.property.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -38,6 +41,16 @@ public final class UnitProperties {
      * The sight range, in world units.
      */
     public static final @NotNull IntProperty SIGHT_RANGE = new IntProperty("sightRange");
+    /**
+     * The value of {@link #DETECTION_RANGE} of a detector that detects within its sight range.
+     */
+    public static final int DETECTION_WITHIN_SIGHT = -1;
+    /**
+     * The range in which a detector of the type detects concealed units, in world units, a constant; {@link #DETECTION_WITHIN_SIGHT} by
+     * default, the unit's sight range.
+     */
+    public static final @NotNull ConstantProperty<Integer> DETECTION_RANGE = new ConstantProperty<>("detectionRange", DETECTION_WITHIN_SIGHT,
+                                                                                                    UnitProperties::readRange);
     /**
      * The range in which the unit picks targets by itself, in world units.
      */
@@ -118,13 +131,27 @@ public final class UnitProperties {
                                                                                       SIGHT_RANGE, TARGET_ACQUISITION_RANGE, WEAPONS, COST,
                                                                                       BUILD_TIME, CAPACITY_PROVIDED, CAPACITY_USED, FOOTPRINT,
                                                                                       COLLISION, TAGS, IDLE_ORDER, GATHER_AMOUNTS, ACCEPTED_RESOURCES,
-                                                                                      VISUAL, DYING_TIME, TRAINS, BUILDS, RESEARCHES, UPGRADES);
+                                                                                      VISUAL, DYING_TIME, TRAINS, BUILDS, RESEARCHES, UPGRADES,
+                                                                                      DETECTION_RANGE);
 
     /**
      * @return the engine properties of the kind in registration order
      */
     public static @NotNull List<@NotNull TypeProperty<?>> getProperties() {
         return PROPERTIES;
+    }
+
+    /**
+     * Reads a detection range: a JSON integer, at least {@link #DETECTION_WITHIN_SIGHT}.
+     */
+    private static @NotNull Integer readRange(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
+        int range = JsonObjectReader.toInt(value, location);
+
+        if (range < DETECTION_WITHIN_SIGHT) {
+            throw Exceptions.newIOException("{0}: the detection range {1} is below {2}.", location, range, DETECTION_WITHIN_SIGHT);
+        }
+
+        return range;
     }
 
     private UnitProperties() {

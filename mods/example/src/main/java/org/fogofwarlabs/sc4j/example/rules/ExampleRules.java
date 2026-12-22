@@ -5,7 +5,11 @@ import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardHarvestSystem;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerDepartedEvent;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.MotionModel;
@@ -23,8 +27,9 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Defines the rules of the example's games with the engine default ruleset ({@link StandardRuleset}): every system is the engine default, the
  * requirements are the declarative requirements of the pack content, the victory is the map's (annihilation on the built-in map) and the
- * computer players are the engine default controller. One definition serves every game of the example: a game is played on the example map its
- * setup names ({@link ExampleMaps}), and each player starts with {@value #START_ORE} ore.
+ * computer players are the engine default controller. A player whose participant leaves a network game is defeated
+ * ({@link PlayerDepartedEvent}). One definition serves every game of the example: a game is played on the example map its setup names
+ * ({@link ExampleMaps}), and each player starts with {@value #START_ORE} ore.
  * <p>
  * The numbers: {@value #UNIT_LIMIT} units, {@value #ORDER_LIMIT} queued orders and {@value #PROJECTILE_LIMIT} projectiles; a queue of
  * {@value #QUEUE_CAPACITY} entries per producer; a building starts its construction with {@value #CONSTRUCTION_START_PERCENT} percent of its hit
@@ -143,8 +148,9 @@ public final class ExampleRules {
     }
 
     /**
-     * Defines the example's games on an open game definition: the tick rate, the maps, the engine default ruleset, the content and the example's
-     * numbers of the combat, production, construction and harvest systems ({@link GameDefinition.Builder#useSystem}).
+     * Defines the example's games on an open game definition: the tick rate, the maps, the engine default ruleset, the content, the example's
+     * numbers of the combat, production, construction and harvest systems ({@link GameDefinition.Builder#useSystem}) and the defeat of a player
+     * whose participant leaves.
      *
      * @param builder the open game definition builder of the example's games
      */
@@ -161,6 +167,16 @@ public final class ExampleRules {
                        .setBuildOrder(this.content.getOrders().getStandardOrders().getBuild())
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
-               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH));
+               .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH))
+               .addInitializer(ExampleRules::addDepartureListener);
+    }
+
+    /**
+     * Decides a defeat for the player of every departure the game hears ({@link PlayerDepartedEvent}); a decided player keeps its outcome.
+     */
+    private static void addDepartureListener(@NotNull Game game) {
+        GameOutcome outcome = game.getOutcome();
+
+        game.getEvents().addListener(PlayerDepartedEvent.TYPE, event -> outcome.decide(event.getPlayer(), PlayerOutcome.DEFEAT));
     }
 }

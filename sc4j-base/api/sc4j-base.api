@@ -217,6 +217,16 @@ public final class org.fogofwarlabs.sc4j.base.log.RollingLogFile implements org.
   public void write(org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String) throws java.io.IOException;
 }
 
+public final class org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils {
+  public static boolean isCurrentSystemLinux();
+  public static boolean isCurrentSystemMac();
+  public static boolean isCurrentSystemWindows();
+  public static boolean isLinux(java.lang.String);
+  public static boolean isMac(java.lang.String);
+  public static boolean isWindows(java.lang.String);
+  public static java.lang.String getCurrentSystemName();
+}
+
 public final class org.fogofwarlabs.sc4j.base.text.LogSelectionModel {
   public boolean hasSelection();
   public boolean isDragging();

@@ -7,9 +7,9 @@ import javafx.scene.control.TextArea;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.release.ReleaseNotesUtils;
 import org.fogofwarlabs.sc4j.launcher.update.InvalidPackageException;
@@ -225,7 +225,7 @@ public final class LauncherUpdateDialog {
         }
 
         try {
-            this.updater.startUpdater(packageRoot, ProcessHandle.current().pid(), PackagePlatform.isCurrentSystemWindows());
+            this.updater.startUpdater(packageRoot, ProcessHandle.current().pid(), OperatingSystemUtils.isCurrentSystemWindows());
         } catch (IOException exception) {
             this.dialog.showMessage(this.describe(exception));
 

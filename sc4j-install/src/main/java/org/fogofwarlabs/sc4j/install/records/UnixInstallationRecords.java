@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.install.records;
 
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -72,7 +72,7 @@ final class UnixInstallationRecords implements InstallationRecords {
             return new UnixInstallationRecords(List.of(), List.of(), List.of());
         }
 
-        if (PackagePlatform.isCurrentSystemMac()) {
+        if (OperatingSystemUtils.isCurrentSystemMac()) {
             return ofMacOs(home, winePrefix);
         }
 

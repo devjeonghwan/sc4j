@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.install.records;
 
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,7 +46,7 @@ final class WindowsInstallationRecords implements InstallationRecords {
      * @return {@code true} if the program runs on Windows, {@code false} otherwise
      */
     static boolean isRunning() {
-        return PackagePlatform.isCurrentSystemWindows();
+        return OperatingSystemUtils.isCurrentSystemWindows();
     }
 
     private static @Nullable Path parsePath(@NotNull String text) {

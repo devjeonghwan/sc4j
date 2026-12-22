@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeListener;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
@@ -235,7 +235,7 @@ public final class RunControl {
                                                                    this.services.getLauncherLinkAddress(),
                                                                    this.services.getTranslation().getActivePresetId(),
                                                                    this.services.getTranslation().getDevice(), texts.getLocale(),
-                                                                   RuntimeProgram.getCurrentJavaHome(), PackagePlatform.isCurrentSystemWindows());
+                                                                   RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
         String failure = null;
         String settingsText = "";
 

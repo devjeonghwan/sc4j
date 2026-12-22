@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the package platform of the JVM's operating system and architecture names and the Windows check.
+ * Tests the package platform of the JVM's operating system and architecture names.
  */
 final class PackagePlatformTest {
     @Test
@@ -14,22 +14,6 @@ final class PackagePlatformTest {
         Assertions.assertEquals(PackagePlatform.MACOS_X64, PackagePlatform.find("Mac OS X", "x86_64"));
         Assertions.assertNull(PackagePlatform.find("Windows 11", "aarch64"));
         Assertions.assertNull(PackagePlatform.find("FreeBSD", "amd64"));
-    }
-
-    @Test
-    void is_windows_should_accept_windows_names_on_any_architecture() {
-        Assertions.assertTrue(PackagePlatform.isWindows("Windows 11"));
-        Assertions.assertTrue(PackagePlatform.isWindows("windows server 2022"));
-        Assertions.assertFalse(PackagePlatform.isWindows("Linux"));
-        Assertions.assertFalse(PackagePlatform.isWindows("Mac OS X"));
-    }
-
-    @Test
-    void is_mac_should_accept_macos_names_on_any_architecture() {
-        Assertions.assertTrue(PackagePlatform.isMac("Mac OS X"));
-        Assertions.assertTrue(PackagePlatform.isMac("macOS"));
-        Assertions.assertFalse(PackagePlatform.isMac("Linux"));
-        Assertions.assertFalse(PackagePlatform.isMac("Windows 11"));
     }
 
     @Test

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.install.runtime;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -66,8 +66,8 @@ final class RuntimeCommandTest {
             classPath.add(Path.of(entry));
         }
 
-        return ClasspathRuntimeProgram.create(RuntimeProgram.getCurrentJavaHome(), PackagePlatform.isCurrentSystemWindows(), List.of(), classPath,
-                                              EchoProgram.class.getName());
+        return ClasspathRuntimeProgram.create(RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows(), List.of(),
+                                              classPath, EchoProgram.class.getName());
     }
 
     @Test

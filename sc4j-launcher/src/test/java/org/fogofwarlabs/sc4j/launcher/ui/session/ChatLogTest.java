@@ -17,6 +17,7 @@ import javafx.scene.shape.Path;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
@@ -230,7 +231,7 @@ final class ChatLogTest {
      * Presses a key with the platform's shortcut modifier in the log.
      */
     private static void pressShortcut(@NotNull Shown shown, @NotNull KeyCode key) {
-        boolean mac = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("mac");
+        boolean mac = OperatingSystemUtils.isCurrentSystemMac();
 
         Event.fireEvent(shown.log.getView(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, !mac, false, mac));
     }

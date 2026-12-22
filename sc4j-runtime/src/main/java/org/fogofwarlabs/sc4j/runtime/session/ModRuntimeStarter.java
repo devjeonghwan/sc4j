@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModFiles;
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.fogofwarlabs.sc4j.install.runtime.ClasspathRuntimeProgram;
 import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
@@ -42,7 +42,7 @@ final class ModRuntimeStarter implements RuntimeStarter {
      */
     static @NotNull RuntimeProgram findCurrentProgram(@NotNull InstallLayout install) {
         Path javaHome = RuntimeProgram.getCurrentJavaHome();
-        boolean windows = PackagePlatform.isCurrentSystemWindows();
+        boolean windows = OperatingSystemUtils.isCurrentSystemWindows();
         Path location = findCodeLocation();
 
         if (location != null && location.startsWith(install.getRuntimeDirectory().toAbsolutePath().normalize())) {
@@ -52,7 +52,7 @@ final class ModRuntimeStarter implements RuntimeStarter {
         List<String> jvmOptions = new ArrayList<>(SOURCE_RUN_JVM_OPTIONS);
         List<Path> classPath = new ArrayList<>();
 
-        if (PackagePlatform.isCurrentSystemMac()) {
+        if (OperatingSystemUtils.isCurrentSystemMac()) {
             jvmOptions.addAll(MAC_JVM_OPTIONS);
         }
 

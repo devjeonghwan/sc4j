@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.install.runtime;
 
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -59,8 +59,9 @@ final class RuntimeProcessTest {
             classPath.add(Path.of(entry));
         }
 
-        ClasspathRuntimeProgram program = ClasspathRuntimeProgram.create(RuntimeProgram.getCurrentJavaHome(), PackagePlatform.isCurrentSystemWindows(),
-                                                                         List.of(), classPath, IdleProgram.class.getName());
+        boolean windows = OperatingSystemUtils.isCurrentSystemWindows();
+        ClasspathRuntimeProgram program = ClasspathRuntimeProgram.create(RuntimeProgram.getCurrentJavaHome(), windows, List.of(),
+                                                                         classPath, IdleProgram.class.getName());
         WorkScope parent = this.service.getRoot().openChild("launcher");
         CountDownLatch ready = new CountDownLatch(1);
         AtomicBoolean exited = new AtomicBoolean();

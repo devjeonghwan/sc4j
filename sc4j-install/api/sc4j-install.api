@@ -72,10 +72,6 @@ public final class org.fogofwarlabs.sc4j.install.ModFiles {
 
 public final class org.fogofwarlabs.sc4j.install.PackagePlatform extends java.lang.Enum<org.fogofwarlabs.sc4j.install.PackagePlatform> {
   public java.lang.String getId();
-  public static boolean isCurrentSystemMac();
-  public static boolean isCurrentSystemWindows();
-  public static boolean isMac(java.lang.String);
-  public static boolean isWindows(java.lang.String);
   public static final org.fogofwarlabs.sc4j.install.PackagePlatform LINUX_ARM64;
   public static final org.fogofwarlabs.sc4j.install.PackagePlatform LINUX_X64;
   public static final org.fogofwarlabs.sc4j.install.PackagePlatform MACOS_ARM64;

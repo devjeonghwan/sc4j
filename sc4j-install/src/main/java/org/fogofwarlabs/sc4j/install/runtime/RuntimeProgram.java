@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.install.runtime;
 
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,10 +37,10 @@ public abstract class RuntimeProgram {
     }
 
     /**
-     * @return the Java program of the Java runtime the JVM of the caller runs on ({@link PackagePlatform#isCurrentSystemWindows()})
+     * @return the Java program of the Java runtime the JVM of the caller runs on ({@link OperatingSystemUtils#isCurrentSystemWindows()})
      */
     public static @NotNull Path getCurrentJavaProgram() {
-        return getJavaProgram(getCurrentJavaHome(), PackagePlatform.isCurrentSystemWindows());
+        return getJavaProgram(getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
     }
 
 

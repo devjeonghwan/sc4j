@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
@@ -27,7 +28,6 @@ import java.nio.IntBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /**
@@ -59,9 +59,6 @@ public final class GlfwHostWindow implements HostWindow {
     private static final @NotNull GlfwKeyCodes KEY_CODES = GlfwKeyCodes.getInstance();
 
     private static final @NotNull Logger LOGGER = Logger.of(GlfwHostWindow.class);
-
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_PREFIX = "windows";
 
     /**
      * The longest wait for the previous frame's commands at a buffer swap.
@@ -830,7 +827,7 @@ public final class GlfwHostWindow implements HostWindow {
 
         method = new NoTextInputMethod();
 
-        if (System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_PREFIX)) {
+        if (OperatingSystemUtils.isCurrentSystemWindows()) {
             try {
                 method = new WindowsTextInputMethod(this);
             } catch (Throwable exception) {

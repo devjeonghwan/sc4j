@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.launcher;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.PackagePlatform;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
@@ -138,7 +138,7 @@ final class ToolCommand {
         }
 
         RuntimeCommand command = createCommand(install, modId, entry.getJar(), tool, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
-                                               RuntimeProgram.getCurrentJavaHome(), PackagePlatform.isCurrentSystemWindows());
+                                               RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
         Path missingProgram = command.getProgram().findMissingFile();
 
         if (missingProgram != null) {

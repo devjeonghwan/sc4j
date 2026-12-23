@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.exampleclient.client;
 
 import org.fogofwarlabs.sc4j.engine.app.GameFileListScene;
+import org.fogofwarlabs.sc4j.engine.app.scene.StandardLoadingScene;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -19,12 +20,13 @@ import java.util.List;
 
 /**
  * Tests the example's own client offscreen: the title watches a game of two computer players to its winner and returns, and its buttons open the
- * engine's options popup, replay list and replay scene, which return to the title.
+ * engine's options popup, replay list and, through the engine loading scene, replay scene, which return to the title.
  */
 final class ExampleClientFactoryTest {
     private static final long UPDATE_MILLISECONDS = 1000;
     private static final int FRAME_INTERVAL = 50;
     private static final int TICK_LIMIT = 40000;
+    private static final int LOADING_FRAME_LIMIT = 10;
 
     private static @NotNull WatchScene watchToOutcome(@NotNull ExampleClientScenario scenario) throws IOException {
         scenario.press(Key.ENTER);
@@ -86,6 +88,12 @@ final class ExampleClientFactoryTest {
 
             scenario.click(replays.getLayer(), GameFileListScene.OPEN_ID);
             scenario.runFrame();
+
+            StandardLoadingScene loading = Assertions.assertInstanceOf(StandardLoadingScene.class, scenario.getScene(), "the replay loads first");
+
+            for (int frame = 0; frame < LOADING_FRAME_LIMIT && scenario.getScene() == loading; frame++) {
+                scenario.runFrame();
+            }
 
             StandardReplayScene replay = Assertions.assertInstanceOf(StandardReplayScene.class, scenario.getScene());
 

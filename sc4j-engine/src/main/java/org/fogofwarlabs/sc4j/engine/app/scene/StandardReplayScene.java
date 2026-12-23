@@ -8,6 +8,9 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
@@ -39,6 +42,9 @@ import java.util.List;
  * the status line shows the count of state hash checkpoints that did not match, if any. The followed player shows by the name of its faction
  * ({@link StandardClient#getPlayerName}), and the camera starts on its first resource depot. Slash commands: the session commands and
  * {@code /seek} (a game time).
+ * <p>
+ * A loading scene that prepares the scene ({@link #prepare}) reads the replay and creates its player while it shows; a scene opened without one
+ * does it when it opens.
  */
 public class StandardReplayScene extends SessionScene implements ReplayPanel.Viewer, ReplayPlayer.Listener {
     /**
@@ -49,13 +55,17 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
     private final @NotNull Path file;
     private final @NotNull List<@NotNull PlayerSlot> slots;
 
+    private @Nullable SceneLoadingTask preparation;
+    private @Nullable GamePlayback preparedPlayback;
+    private @Nullable ReplayPlayer preparedPlayer;
+
     private @Nullable ReplayPlayer player;
     private boolean restarted;
 
     private int viewedPlayer;
 
     /**
-     * Creates a {@link StandardReplayScene} instance; it reads the replay when it opens.
+     * Creates a {@link StandardReplayScene} instance; it reads the replay when it is prepared or opens.
      *
      * @param standard the shared services of the default scenes
      * @param file     the replay file, in a replay format of the run that plays games back
@@ -65,6 +75,10 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
 
         this.file  = file;
         this.slots = new ArrayList<>();
+
+        this.preparation      = null;
+        this.preparedPlayback = null;
+        this.preparedPlayer   = null;
 
         this.player    = null;
         this.restarted = false;
@@ -96,11 +110,45 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
 
 
     /**
+     * Prepares what the scene shows before a loading scene switches to it: queues the scene's {@link LoadingTask}s, which the loading scene
+     * advances every frame and hands over to the scene once they finished. The scene's next {@link #open} uses what its tasks loaded, and loads
+     * it itself when the scene was not prepared. A {@link SceneSwitcher} does not call it. The default queues none.
+     * <p>
+     * Queues one task that reads the replay and then creates its player at the replay's start of a new game, for the next open.
+     *
+     * @param loading the loading service of the loading scene
+     */
+    @Override
+    public void prepare(@NotNull LoadingService loading) {
+        SceneClient client = this.getStandard().getClient();
+        SceneLoadingTask created = new SceneLoadingTask(this.getStandard().getTexts().get(AppText.LOADING_REPLAY), () -> {
+            this.preparedPlayback = this.readPlayback(client);
+
+            return true;
+        }, () -> {
+            GamePlayback read = this.preparedPlayback;
+
+            if (read != null) {
+                this.preparedPlayer = this.createPlayer(read);
+            }
+
+            return true;
+        });
+
+        this.closePreparedPlayer();
+
+        this.preparation = created;
+
+        loading.enqueue(created);
+    }
+
+    /**
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Reads the replay, creates its player at the replay's start of a new game in a replay session, and the screen with the replay panel; the
-     * player of an earlier open is closed.
+     * Takes the replay's player the preparation created ({@link #prepare}), or reads the replay and creates its player at the replay's start of
+     * a new game when the scene was not prepared, and shows it in a replay session with the screen and the replay panel; the player of an
+     * earlier open is closed.
      *
      * @param context the client's shared services
      * @throws IOException if the replay cannot be read, the mod has no map of it or its start does not restore
@@ -108,13 +156,21 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
         StandardClient standard = this.getStandard();
-        GamePlayback read = this.readPlayback(context);
-        ReplayPlayer playing;
+        SceneLoadingTask task = this.preparation;
+        GamePlayback read = this.preparedPlayback;
+        ReplayPlayer playing = this.preparedPlayer;
 
-        try {
-            playing = read.createPlayer(standard.getGames(), SNAPSHOT_INTERVAL);
-        } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIOException(exception, "The replay {0} is of a map the mod does not have.", this.file);
+        this.preparation      = null;
+        this.preparedPlayback = null;
+        this.preparedPlayer   = null;
+
+        if (task != null) {
+            task.throwFailure();
+        }
+
+        if (read == null || playing == null) {
+            read    = this.readPlayback(context);
+            playing = this.createPlayer(read);
         }
 
         ReplayPlayer previous = this.player;
@@ -173,6 +229,21 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
 
         shown.getHud().setReplayControls(new ReplayPanel(playing, this, standard.getLook().getFont(), shown.getHud().getTexts()));
         this.showViewedPlayer();
+    }
+
+    /**
+     * Creates the player of a read replay at the replay's start of a new game.
+     *
+     * @param read the read replay
+     * @return the created {@link ReplayPlayer} instance
+     * @throws IOException if the mod has no map of the replay or its start does not restore
+     */
+    private @NotNull ReplayPlayer createPlayer(@NotNull GamePlayback read) throws IOException {
+        try {
+            return read.createPlayer(this.getStandard().getGames(), SNAPSHOT_INTERVAL);
+        } catch (IllegalArgumentException exception) {
+            throw Exceptions.newIOException(exception, "The replay {0} is of a map the mod does not have.", this.file);
+        }
     }
 
     /**
@@ -323,7 +394,8 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Ends the profile's session, then releases the game menu with its options, the screen and the world, then closes the session of the shown game
-     * ({@link GameSession#close()}) and the replay's player ({@link ReplayPlayer#close()}).
+     * ({@link GameSession#close()}) and the replay's player ({@link ReplayPlayer#close()}), and a player the preparation created that no open
+     * took.
      */
     @Override
     public void close() {
@@ -333,6 +405,22 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
 
         if (current != null) {
             current.close();
+        }
+
+        this.closePreparedPlayer();
+    }
+
+    /**
+     * Closes the player the preparation created that no open took, if any.
+     */
+    private void closePreparedPlayer() {
+        ReplayPlayer prepared = this.preparedPlayer;
+
+        this.preparedPlayback = null;
+        this.preparedPlayer   = null;
+
+        if (prepared != null) {
+            prepared.close();
         }
     }
 }

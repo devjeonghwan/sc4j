@@ -213,6 +213,15 @@ final class RoomSceneTest {
         return game == null ? 0 : game.getClock().getTick();
     }
 
+    /**
+     * Reads the distinct factions of the loading pictures a machine's look drew, in drawing order.
+     */
+    private static @NotNull List<@Nullable Faction> readLoadingPictures(@NotNull LanClientScenario machine) {
+        StandardClientScenario.FontLook look = (StandardClientScenario.FontLook) machine.getStandard().getLook();
+
+        return look.getLoadingPictures().stream().distinct().toList();
+    }
+
     private static @NotNull PlayerSlot findPlayer(@NotNull GameSetup setup, int slotIndex) {
         return setup.getPlayers().stream().filter(slot -> slot.getSlotIndex() == slotIndex).findFirst().orElseThrow();
     }
@@ -304,13 +313,18 @@ final class RoomSceneTest {
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.host));
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.joiner));
 
-            host.runFrame();
-            joiner.runFrame();
+            LanClientScenario.runUntil("both machines load and open the network game scene",
+                                       () -> host.getClient().getScenes().getScene() instanceof NetworkGameScene &&
+                                             joiner.getClient().getScenes().getScene() instanceof NetworkGameScene,
+                                       host, joiner);
 
             Assertions.assertSame(room.host.getSession(), host.requireScene(NetworkGameScene.class).getRoom(),
                                   "the host's room arrives in the network game scene");
             Assertions.assertSame(room.joiner.getSession(), joiner.requireScene(NetworkGameScene.class).getRoom(),
                                   "the joiner's room arrives in the network game scene");
+            Assertions.assertEquals(List.of(host.getContent().getWardens()), readLoadingPictures(host),
+                                    "the host's loading scene shows the picture of the host's faction");
+            Assertions.assertEquals(List.of(raiders), readLoadingPictures(joiner), "the joiner's loading scene shows the picture of its own faction");
             LanClientScenario.runUntil("the handed over rooms play the game", () -> readTick(room.host) > 0 && readTick(room.joiner) > 0, host,
                                        joiner);
         }

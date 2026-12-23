@@ -15,6 +15,16 @@ import java.io.IOException;
  */
 public interface Scene<C, S> {
     /**
+     * Prepares what the scene shows before a loading scene switches to it: queues the scene's {@link LoadingTask}s, which the loading scene
+     * advances every frame and hands over to the scene once they finished. The scene's next {@link #open} uses what its tasks loaded, and loads
+     * it itself when the scene was not prepared. A {@link SceneSwitcher} does not call it. The default queues none.
+     *
+     * @param loading the loading service of the loading scene
+     */
+    default void prepare(@NotNull LoadingService loading) {
+    }
+
+    /**
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      *

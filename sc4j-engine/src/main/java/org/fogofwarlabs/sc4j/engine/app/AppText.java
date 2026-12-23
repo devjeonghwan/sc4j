@@ -268,6 +268,15 @@ public enum AppText implements TranslatedText {
     OUTCOME_CONTINUE,
 
     /**
+     * The step of the loading scene that loads a game.
+     */
+    LOADING_GAME,
+    /**
+     * The step of the loading scene that loads a replay.
+     */
+    LOADING_REPLAY,
+
+    /**
      * The first message of a replay: {@code Replay of {0}.}, the game's description.
      */
     REPLAY_OF,

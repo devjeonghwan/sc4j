@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
@@ -24,14 +26,22 @@ import java.util.List;
 /**
  * Shows that a game is loading, in text: the map's name and below it the players of the playing slots by their shown names
  * ({@link StandardClient#getPlayerName}), two of them as {@code A vs B}, over the look's loading picture ({@link ClientLook#drawLoadingPicture}).
- * Once a frame of it is drawn it hands over to the scene of the game, which creates or loads the game when it opens; the loading text stays on
- * the screen until the game's first frame. If the scene of the game fails to open, the loading scene closes it and shows the main menu again
- * ({@link StandardClient#showMenu}).
+ * <p>
+ * Once a frame of it is drawn it prepares the scene of the game ({@link Scene#prepare}) on its {@link LoadingService}. While the tasks the scene
+ * queued run, one advance a frame within about 12 ms, it shows their progress ({@link LoadingService#getQueueProgress}) as a bar under the
+ * players with the title of the running task. Once they finished, or at once for a scene that queued none, it hands over to the scene of the
+ * game, which opens with what its tasks loaded; the loading screen stays until the game's first frame. If the scene of the game fails to open,
+ * the loading scene closes it and shows the main menu again ({@link StandardClient#showMenu}).
  */
 public class StandardLoadingScene implements ClientScene {
+    private static final long LOADING_BUDGET_NANOSECONDS = 12_000_000L;
+
     private static final float TITLE_SCALE = 2;
     private static final float LINE_GAP = 12;
     private static final float HALF = 0.5f;
+    private static final float BAR_WIDTH = 320;
+    private static final float BAR_HEIGHT = 8;
+    private static final float BAR_FRAME = 1;
 
     /**
      * The stage of the hand-over to the scene of the game.
@@ -70,8 +80,11 @@ public class StandardLoadingScene implements ClientScene {
     private final @NotNull TextStyle titleStyle;
 
     private final @NotNull ClientScene next;
+    private final @NotNull LoadingService loading;
 
     private boolean drawn;
+    private boolean prepared;
+    private @Nullable String taskTitle;
     private @NotNull Stage stage;
 
     /**
@@ -95,6 +108,20 @@ public class StandardLoadingScene implements ClientScene {
      */
     public StandardLoadingScene(@NotNull StandardClient standard, @NotNull String mapName, @NotNull List<@NotNull PlayerSlot> players,
                                 @NotNull ClientScene next) {
+        this(standard, mapName, players, findPersonFaction(players), next);
+    }
+
+    /**
+     * Creates a {@link StandardLoadingScene} instance whose loading picture is of the local player's faction.
+     *
+     * @param standard the shared services of the default scenes
+     * @param mapName  the name of the game's map
+     * @param players  the game's player slots; an empty list shows no players
+     * @param faction  the faction of the local player, or {@code null} for a game without one
+     * @param next     the scene of the game, shown next
+     */
+    public StandardLoadingScene(@NotNull StandardClient standard, @NotNull String mapName, @NotNull List<@NotNull PlayerSlot> players,
+                                @Nullable Faction faction, @NotNull ClientScene next) {
         List<String> names = new ArrayList<>();
 
         for (PlayerSlot slot : GameFileSummary.findPlayingSlots(players)) {
@@ -105,13 +132,16 @@ public class StandardLoadingScene implements ClientScene {
 
         this.title      = mapName;
         this.players    = standard.getTexts().joinPlayers(names);
-        this.faction    = findPersonFaction(players);
+        this.faction    = faction;
         this.titleStyle = TextStyle.builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
 
-        this.next = next;
+        this.next    = next;
+        this.loading = new LoadingService();
 
-        this.drawn = false;
-        this.stage = Stage.LOADING;
+        this.drawn     = false;
+        this.prepared  = false;
+        this.taskTitle = null;
+        this.stage     = Stage.LOADING;
     }
 
     /**
@@ -119,6 +149,13 @@ public class StandardLoadingScene implements ClientScene {
      */
     public @NotNull ClientScene getNext() {
         return this.next;
+    }
+
+    /**
+     * @return the loading service that runs the tasks of the scene of the game while the loading scene prepares it
+     */
+    public @NotNull LoadingService getLoading() {
+        return this.loading;
     }
 
 
@@ -137,8 +174,10 @@ public class StandardLoadingScene implements ClientScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Hands over to the scene of the game once a frame of the loading scene is drawn. If the loading scene is still shown after the switch to the
-     * scene of the game was applied, that scene failed to open: closes it once and shows the main menu again ({@link StandardClient#showMenu}).
+     * Once a frame of the loading scene is drawn, prepares the scene of the game ({@link Scene#prepare}); a scene that queued tasks gets a frame
+     * that shows the empty bar first. Then advances the tasks once a frame and hands over to the scene of the game once they finished. If the
+     * loading scene is still shown after the switch to the scene of the game was applied, that scene failed to open: closes it once and shows
+     * the main menu again ({@link StandardClient#showMenu}).
      *
      * @param time the client time in milliseconds
      */
@@ -151,6 +190,22 @@ public class StandardLoadingScene implements ClientScene {
         SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = this.standard.getClient().getScenes();
 
         if (this.stage == Stage.LOADING) {
+            if (!this.prepared) {
+                this.prepared = true;
+
+                this.next.prepare(this.loading);
+
+                if (this.loading.isLoading()) {
+                    return;
+                }
+            }
+
+            this.loading.advance(LOADING_BUDGET_NANOSECONDS);
+
+            if (this.loading.isLoading()) {
+                return;
+            }
+
             this.stage = Stage.HANDING_OVER;
 
             scenes.replace(this.next);
@@ -171,7 +226,8 @@ public class StandardLoadingScene implements ClientScene {
     }
 
     /**
-     * Draws the scene: the look's loading picture, then the map's name and the players, centered.
+     * Draws the scene: the look's loading picture, then the map's name and the players, centered, and under them the progress of the tasks of
+     * the scene of the game with the title of the running task once the scene queued tasks.
      *
      * @param surface the surface
      * @throws IOException if the look's picture cannot be read
@@ -188,6 +244,24 @@ public class StandardLoadingScene implements ClientScene {
         look.drawLoadingPicture(surface, this.faction);
         font.draw(surface, this.title, (width - font.measure(this.title, this.titleStyle)) * HALF, top, color, this.titleStyle);
         font.draw(surface, this.players, (width - font.measure(this.players)) * HALF, top + titleHeight + LINE_GAP, color);
+
+        String running = this.loading.getTitle();
+
+        if (running != null) {
+            this.taskTitle = running;
+        }
+
+        String shownTitle = this.taskTitle;
+
+        if (shownTitle != null) {
+            float barLeft = (width - BAR_WIDTH) * HALF;
+            float barTop = top + titleHeight + LINE_GAP + font.getLineHeight() + LINE_GAP;
+            int frameColor = look.getTheme().getColor(Widget.FRAME_COLOR);
+
+            surface.drawRectangle(barLeft, barTop, BAR_WIDTH, BAR_HEIGHT, BAR_FRAME, frameColor);
+            surface.fillRectangle(barLeft, barTop, BAR_WIDTH * this.loading.getQueueProgress(), BAR_HEIGHT, frameColor);
+            font.draw(surface, shownTitle, (width - font.measure(shownTitle)) * HALF, barTop + BAR_HEIGHT + LINE_GAP, color);
+        }
 
         this.drawn = true;
     }
@@ -207,14 +281,17 @@ public class StandardLoadingScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Closes the scene of the game if the loading scene has not handed over to it, also when the switch to it is still requested
-     * ({@link SceneSwitcher#getPendingScene}) because the switcher closes; a scene of the game that failed to open is closed already.
+     * Cancels the tasks of the scene of the game that still run, and closes the scene of the game if the loading scene has not handed over to
+     * it, also when the switch to it is still requested ({@link SceneSwitcher#getPendingScene}) because the switcher closes; a scene of the game
+     * that failed to open is closed already.
      */
     @Override
     public void close() {
         Stage closed = this.stage;
 
         this.stage = Stage.ENDED;
+
+        this.loading.cancel();
 
         boolean waiting = closed == Stage.HANDING_OVER && this.standard.getClient().getScenes().getPendingScene() == this.next;
 

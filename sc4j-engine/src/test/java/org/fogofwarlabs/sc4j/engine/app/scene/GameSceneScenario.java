@@ -89,6 +89,11 @@ final class GameSceneScenario implements AutoCloseable {
      * The duration of one tick of the games in milliseconds.
      */
     static final long TICK_MILLISECONDS = 50;
+    /**
+     * The frames after the first drawn frame of a loading scene until the scene of a local game shows: the frame that prepares it, the frame
+     * that creates the game and the frame that opens the scene.
+     */
+    static final int LOADING_FRAMES = 3;
 
     private static final int NEUTRAL_SLOT = 2;
     private static final int SCOUT_SLOT = 3;

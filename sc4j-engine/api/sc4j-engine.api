@@ -54,6 +54,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_TURN_RATE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText LINK_UNAVAILABLE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText LIST_SEPARATOR;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LOADING_GAME;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText LOADING_REPLAY;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_BEACON_LINK;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_LOAD;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText MENU_NETWORK;
@@ -624,6 +626,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.LocalGameScene exte
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getPacer();
   public void open(java.lang.Object) throws java.io.IOException;
   public void open(org.fogofwarlabs.sc4j.engine.app.SceneClient) throws java.io.IOException;
+  public void prepare(org.fogofwarlabs.sc4j.engine.client.scene.LoadingService);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.MenuLayerBuilder {
@@ -660,6 +663,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.NetworkGameScene exten
   protected void updateLeftSession(long);
   protected void updateSession(long);
   public org.fogofwarlabs.sc4j.engine.app.scene.NetworkGameScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.net.room.RoomSession<?>);
+  public org.fogofwarlabs.sc4j.engine.game.Game getGame();
   public org.fogofwarlabs.sc4j.engine.net.room.RoomSession<?> getRoom();
   public void close();
   public void open(java.lang.Object) throws java.io.IOException;
@@ -816,7 +820,9 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardLoadingScene impleme
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public org.fogofwarlabs.sc4j.engine.app.ClientScene getNext();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLoadingScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>, org.fogofwarlabs.sc4j.engine.app.ClientScene);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLoadingScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, java.lang.String, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>, org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.app.ClientScene);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLoadingScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.game.GameSetup, org.fogofwarlabs.sc4j.engine.app.ClientScene);
+  public org.fogofwarlabs.sc4j.engine.client.scene.LoadingService getLoading();
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas) throws java.io.IOException;
@@ -932,6 +938,7 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene extends 
   public void onRestarted(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer, org.fogofwarlabs.sc4j.engine.game.Game);
   public void open(java.lang.Object) throws java.io.IOException;
   public void open(org.fogofwarlabs.sc4j.engine.app.SceneClient) throws java.io.IOException;
+  public void prepare(org.fogofwarlabs.sc4j.engine.client.scene.LoadingService);
   public void seek(int);
   public void viewNextPlayer();
 }

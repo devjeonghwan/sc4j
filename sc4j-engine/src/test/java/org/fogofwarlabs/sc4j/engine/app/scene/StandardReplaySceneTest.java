@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
@@ -19,13 +21,14 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Tests the engine default replay scene on the replay the default game scene stores: the followed player's name, {@code /seek} forward and back,
- * and a game menu without save.
+ * Tests the engine default replay scene on the replay the default game scene stores: reading the replay while a loading scene shows, the
+ * followed player's name, {@code /seek} forward and back, and a game menu without save.
  */
 final class StandardReplaySceneTest {
     private static final long PLAYED_MILLISECONDS = 4000;
     private static final long FRAME_MILLISECONDS = 1000;
     private static final int SEEK_FRAME_LIMIT = 100;
+    private static final float HALF = 0.5f;
 
     private static final @NotNull String FORWARD_TIME = "0:03";
     private static final @NotNull String BACK_TIME = "0:01";
@@ -74,6 +77,38 @@ final class StandardReplaySceneTest {
         Assertions.assertFalse(player.isSeeking(), "the seek to " + time + " ends");
 
         scenario.runFrame(0);
+    }
+
+    @Test
+    void replay_scene_reads_the_replay_and_creates_its_player_while_the_loading_scene_shows(@TempDir @NotNull Path storage) throws IOException,
+                                                                                                                                  ModException {
+        Path replay = playGame(storage);
+
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardClient standard = scenario.getStandard();
+            StandardReplayScene scene = new StandardReplayScene(standard, replay);
+            StandardLoadingScene loading = new StandardLoadingScene(standard, "Replay", List.of(), scene);
+            LoadingService service = loading.getLoading();
+
+            scenario.getClient().start(started -> loading);
+            scenario.runFrame(0);
+            scenario.runFrame(0);
+
+            Assertions.assertEquals(standard.getTexts().get(AppText.LOADING_REPLAY), service.getTitle(), "the prepared scene queued its replay");
+
+            scenario.runFrame(0);
+
+            Assertions.assertEquals(HALF, service.getQueueProgress(), "the replay is read before its player is created");
+
+            scenario.runFrame(0);
+
+            Assertions.assertSame(scene, scenario.getClient().getScenes().getPendingScene(), "the player is created while the loading scene shows");
+
+            scenario.runFrame(0);
+
+            Assertions.assertSame(scene, scenario.getScene(), "the loading scene hands over to the replay");
+            Assertions.assertSame(scene.getPlayer().getSimulation().getGame(), scene.getSession().getGame(), "the scene plays the prepared player");
+        }
     }
 
     @Test

@@ -5,28 +5,30 @@ import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Tells a game screen's {@link HudListener} of HUD presses, refused actions, selections and production waits.
+ * Tells a game screen's {@link HudListener}s of HUD presses, refused actions, selections and production waits.
  * <p>
  * The screen frames each input event with {@link #beginEvent} and {@link #endEvent} and calls {@link #update} at every frame. The engine
  * default is {@link StandardScreenNotices}.
  */
 public interface ScreenNotices extends ProductionWaitListener.Handler {
     /**
-     * @return the listener of the HUD's button presses and refused actions, or {@code null} for none
+     * Adds a listener of the HUD's button presses, selections, refused actions and waiting producers, called after the listeners added before it.
+     *
+     * @param listener the listener
      */
-    @Nullable HudListener getListener();
+    void addListener(@NotNull HudListener listener);
 
     /**
-     * Sets the listener of the HUD's button presses and refused actions.
+     * Removes a listener of the HUD's button presses, selections, refused actions and waiting producers.
      *
-     * @param listener the listener, or {@code null} for none
+     * @param listener the listener
+     * @return {@code true} if the notices held the listener, {@code false} otherwise
      */
-    void setListener(@Nullable HudListener listener);
+    boolean removeListener(@NotNull HudListener listener);
 
 
     /**
@@ -40,31 +42,31 @@ public interface ScreenNotices extends ProductionWaitListener.Handler {
     void notePress();
 
     /**
-     * Ends an input event and tells the listener of its HUD button press unless an action was refused in the event.
+     * Ends an input event and tells the listeners of its HUD button press unless an action was refused in the event.
      */
     void endEvent();
 
     /**
-     * Tells the listener of a HUD button press at once unless an action was refused in the current event.
+     * Tells the listeners of a HUD button press at once unless an action was refused in the current event.
      */
     void reportPress();
 
     /**
-     * Tells the listener of a refused action with the refusal as a message line.
+     * Tells the listeners of a refused action with the refusal as a message line.
      *
      * @param refusal the refused verdict
      */
     void reportRefusal(@NotNull ActionVerdict refusal);
 
     /**
-     * Tells the listener that the player's input selected units.
+     * Tells the listeners that the player's input selected units.
      *
      * @param units the selected units in selection order
      */
     void reportSelection(@NotNull List<@NotNull Unit> units);
 
     /**
-     * Tells the listener of the production waits since the last update.
+     * Tells the listeners of the production waits since the last update.
      */
     void update();
 }

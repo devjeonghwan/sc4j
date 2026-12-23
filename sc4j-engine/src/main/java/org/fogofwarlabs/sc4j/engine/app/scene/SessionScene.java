@@ -332,15 +332,18 @@ public abstract class SessionScene implements ClientScene {
         GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).setTeamColors(look.getTeamColors()).build();
         GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
         ContinuousScrollRate scrollRate = new ContinuousScrollRate();
-        GameScreen shown = new GameScreen.Builder(session, view, client.getCanvas(), client.getLayers(), look.getFont(), shownWorld.getProjection(),
-                                                  look.getNames(), client.getRun().getContext().getLocale())
+        GameScreen.Builder builder = new GameScreen.Builder(session, view, client.getCanvas(), client.getLayers(), look.getFont(),
+                                                            shownWorld.getProjection(), look.getNames(), client.getRun().getContext().getLocale())
                 .setTerrainColors(shownWorld.getTerrainColors())
                 .setTerrainLayer(shownWorld.getTerrainLayer())
                 .setUnitLayer(shownWorld.getUnitLayer())
                 .setCameraDriver(context -> new StandardCameraDriver(context.getCamera(), scrollRate,
                                                                      StandardCameraDriver.createDefaultBindings()))
-                .setDamagedUnitBarsShown(shownWorld.isDamagedUnitBarsShown())
-                .build();
+                .setDamagedUnitBarsShown(shownWorld.isDamagedUnitBarsShown());
+
+        this.configureScreen(builder);
+
+        GameScreen shown = builder.build();
         ConsoleCommandRegistry commands = new ConsoleCommandRegistry(PAGE_LINES);
         Console shownConsole = new Console(commands, this::onLineSubmitted, MESSAGE_LINES);
         TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
@@ -356,7 +359,7 @@ public abstract class SessionScene implements ClientScene {
         shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
         shown.getHud().setMessageDisplay(new MessagePanel(shownConsole, look.getFont()));
         shown.getPlacement().setGhost(shownWorld.findGhost());
-        shown.setListener(new Feedback(look, shownConsole, view, unitTypes));
+        shown.addListener(new Feedback(look, shownConsole, view, unitTypes));
 
         if (shownNotifications != null) {
             session.getSimulation().addTickListener(shownNotifications);
@@ -404,6 +407,17 @@ public abstract class SessionScene implements ClientScene {
         replaced.setScreenSize(screenWidth, screenHeight);
         replaced.setZoom(zoom);
         replaced.moveTo(cameraX, cameraY);
+    }
+
+    /**
+     * Configures the builder of each screen the scene opens, after the scene set the look's terrain colours, terrain and unit layers, the camera
+     * driver at the scroll speed of the run's engine settings and the unit bars, and before the screen is built. The default changes nothing.
+     * <p>
+     * A scene replaces or adds screen parts here ({@link GameScreen.Builder}); a camera driver it sets does not follow the scroll speed setting.
+     *
+     * @param builder the builder of the screen
+     */
+    protected void configureScreen(GameScreen.@NotNull Builder builder) {
     }
 
     /**

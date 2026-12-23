@@ -5,6 +5,10 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the engine facets of the unit views. A {@link StandardGameView} gives each of them by default through the game's systems; a mod replaces
  * a factory or adds its own facets with {@link StandardGameView.Builder#setFacet}.
+ * <p>
+ * The default factories are public, so a mod's factory can reuse or wrap them: {@link StandardCombatView#create},
+ * {@link StandardProductionView#create}, {@link StandardResearchView#create}, {@link StandardConstructionView#create},
+ * {@link StandardRallyPointView#create}, {@link StandardResourceView#create} and {@link StandardCargoView#create}.
  */
 public final class UnitFacets {
     /**

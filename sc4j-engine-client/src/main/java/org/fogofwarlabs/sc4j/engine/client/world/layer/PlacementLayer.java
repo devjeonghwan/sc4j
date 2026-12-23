@@ -35,7 +35,7 @@ import java.util.List;
  * selected unit without a local player) the same way, with the unit as builder: every queued order ({@link UnitView#getQueuedOrders}) at a
  * point whose operand is a unit type with a footprint.
  */
-public final class PlacementLayer implements WorldLayer {
+public class PlacementLayer implements WorldLayer {
     /**
      * The colour the ghost of a building is drawn in where it may stand: its own colours, see-through.
      */

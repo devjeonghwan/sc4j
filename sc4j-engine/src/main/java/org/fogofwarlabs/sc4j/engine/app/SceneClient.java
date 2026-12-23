@@ -461,6 +461,8 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull List<@NotNull InputHandler> inputHandlers;
     private final @NotNull ScriptRoute scriptRoute;
 
+    private final @NotNull List<@NotNull FrameListener> frameListeners;
+
     private final @NotNull Profile profile;
     private final @NotNull ProfileSection updateSection;
     private final @NotNull ProfileSection drawSection;
@@ -551,6 +553,8 @@ public final class SceneClient implements AutoCloseable {
         this.doublePresses = new DoublePressDetector();
         this.inputHandlers = new CopyOnWriteArrayList<>();
         this.scriptRoute   = new ScriptRoute();
+
+        this.frameListeners = new CopyOnWriteArrayList<>();
 
         // The engine's sections in the order of a frame.
         Profile frames = new Profile(PROFILE_LOOP_NAME, Profile.DEFAULT_REPORT_INTERVAL);
@@ -912,6 +916,27 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Adds a frame listener after the others. Each frame calls the listeners in the order they were added, after the requested scene switch and
+     * the music update and before the scenes update ({@link #runFrame}). A listener added or removed while they are called takes part from the
+     * next frame on. The client holds its listeners until they are removed, across scene switches.
+     *
+     * @param listener the listener
+     */
+    public void addFrameListener(@NotNull FrameListener listener) {
+        this.frameListeners.add(listener);
+    }
+
+    /**
+     * Removes a frame listener.
+     *
+     * @param listener the listener
+     * @return {@code true} if the client held the listener, {@code false} otherwise
+     */
+    public boolean removeFrameListener(@NotNull FrameListener listener) {
+        return this.frameListeners.remove(listener);
+    }
+
+    /**
      * Binds the gain of a mixer bus to a volume setting the mod declares in its manifest, an {@code integer} setting in percent of the run's
      * settings with the mod's own default (for example the volume of the sound effects or of the voices), beside the engine's sound and music
      * volumes: the bus follows the setting's {@link SettingVolume} without on/off switch ({@link #bindVolume(AudioBus, VolumeSource)}), full gain
@@ -1018,11 +1043,12 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Runs one frame: runs the steps of the input script that are due ({@link #runInputScript}), applies the requested scene switch, takes the
-     * current scene's frame context for the display's frame limit, updates the scenes and draws them, in the logical units of the framebuffer at
-     * the client's display scale, lowered where the scenes or the engine minimum need a larger logical area. The current scene's renderer
-     * renders its passes first; without one the canvas draws a black background under the scene. A frame whose update skipped it
-     * ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input script. At the end of
-     * each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is logged.
+     * current scene's frame context for the display's frame limit, calls the frame listeners ({@link #addFrameListener}), updates the scenes and
+     * draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine minimum need a larger
+     * logical area. The current scene's renderer renders its passes first; without one the canvas draws a black background under the scene. A frame
+     * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input
+     * script. At the end of each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is
+     * logged.
      *
      * @param time              the client time in milliseconds
      * @param framebufferWidth  the framebuffer width in pixels
@@ -1051,6 +1077,11 @@ public final class SceneClient implements AutoCloseable {
             this.display.setFrameContext(scene != null ? scene.getFrameContext() : FrameContext.MENU);
 
             this.music.update(time);
+
+            for (FrameListener listener : this.frameListeners) {
+                listener.onFrame(time);
+            }
+
             this.scenes.update(time);
             this.updateTextInput();
         } finally {

@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Reads the cargo facet of a unit as the engine default {@link CargoView}, through the game's {@link CargoSystem}.
  */
-final class StandardCargoView implements CargoView {
+public class StandardCargoView implements CargoView {
     /**
      * Creates a {@link StandardCargoView} instance for a unit.
      *
@@ -19,7 +19,7 @@ final class StandardCargoView implements CargoView {
      * @param unit the unit
      * @return the created {@link StandardCargoView} instance, or {@code null} if the game has no cargo system
      */
-    static @Nullable CargoView create(@NotNull Game game, @NotNull Unit unit) {
+    public static @Nullable CargoView create(@NotNull Game game, @NotNull Unit unit) {
         CargoSystem cargo = game.findSystem(CargoSystem.KEY);
 
         return cargo != null ? new StandardCargoView(unit, cargo) : null;
@@ -29,7 +29,13 @@ final class StandardCargoView implements CargoView {
     private final @NotNull Unit unit;
     private final @NotNull CargoSystem cargo;
 
-    private StandardCargoView(@NotNull Unit unit, @NotNull CargoSystem cargo) {
+    /**
+     * Creates a {@link StandardCargoView} instance for a unit.
+     *
+     * @param unit  the unit
+     * @param cargo the cargo system of the game
+     */
+    protected StandardCargoView(@NotNull Unit unit, @NotNull CargoSystem cargo) {
         this.unit  = unit;
         this.cargo = cargo;
     }

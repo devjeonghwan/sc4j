@@ -947,6 +947,7 @@ Example: an own client in the [example client package](../mods/example-client/sr
   - A handler that returns `true` takes the event and ends its route: no later handler, layer, layer drag or scene sees it.
   - One that returns `false` only follows the input, for example the pointer and button state, client-wide hotkeys or the key states a game records.
   - The handlers stay across scene switches until they are removed.
+- Frame listeners (`client.addFrameListener(listener)`, `removeFrameListener`, a `FrameListener` with `onFrame(time)`) run every frame in the order they were added, after the scene switch and the music update and before the scene update, and stay across scene switches until they are removed.
 - A mod with games and no client gets the engine default client ([section 2.5.13](#2513-the-engine-default-client)).
 
 #### 2.5.2 Display and audio
@@ -1152,6 +1153,7 @@ Game view:
 - `UnitView.getQueuedOrders()` reads the orders after the current one (none by default); the placement layer shows the sites of the queued construction orders of the selected units.
 - The production facet reads the queue as entries (`ProductionView.getQueueEntries()`); the queue panel cancels the pressed entry (`CancelAction.cancelEntry`).
 - A game adds its own `ViewFacet` or replaces an engine facet's factory with `setFacet(facet, factory)`.
+  - The engine factories are public (`StandardCombatView::create`, `StandardProductionView`, `StandardResearchView`, `StandardConstructionView`, `StandardRallyPointView`, `StandardResourceView`, `StandardCargoView`), so a game's factory reuses or wraps them.
 - `getUnits()` gives the units in the game and `getDyingUnits()` the dying ones. The unit layers draw both in one depth order (`UnitDrawOrder`), a dying unit at the frame of its death animation; selection, picking and targets never see a dying unit.
 
 Client actions:
@@ -1174,18 +1176,23 @@ Client actions:
 
 Parts:
 
-- Each part is a contract with an engine default that a game swaps by a factory. The factory receives a `GameScreen.PartContext`: the screen's context, its target picker and input steps, and the parts made before, in the order camera driver, selection, issuer, placement layer, world view, HUD, notices, input route; asking for a later part throws.
+- Each part is a contract with an engine default that a game swaps by a factory. The factory receives a `GameScreen.PartContext`: the screen's context, its target picker and input steps, and the parts made before, in the order camera driver, selection, issuer, placement layer, world view, HUD, waiting dialog, notices, input route; asking for a later part throws.
 - `setCameraDriver` (`CameraDriver`, default `StandardCameraDriver`: keys and edges over the screen's `Camera`).
 - `setSelection` (`ScreenSelection`, default `StandardScreenSelection`): an `EditableSelection`, which the engine selection panel shows and asks for the player's changes, a `SelectionDrag`, which the engine selection layer outlines, and the `TargetPicker` the cursor asks (`getPicker()`).
   - `screen.setSelectionCapacity(n)` limits the engine selection.
   - The selection and control group lists take any `Collection<? extends Unit>`, so a game passes lists of its own unit class.
+  - `Selection.addListener(listener)` and `removeListener` tell a `Selection.Listener` of each change, for example to close a page of a command card.
 - `setIssuer` (`CommandIssuer`, default `StandardCommandIssuer` with the screen as its `TargetPicker`); the engine command card and the actions work through the contract.
   - A game whose issuing player changes while the screen runs gives the issuer a player supplier, `StandardCommandIssuer.ofPlayerSupplier(() -> player, sink, selection, bindings, picker, targeting)`, which it asks at each use.
+  - `issuer.addListener(listener)` and `removeListener` tell a `CommandIssuer.Listener` of the submitted commands (`onCommandSubmitted`) and the refused actions (`onCommandRefused`), for example to mark orders. The screen adds its notices as one and removes them when it closes.
+- `setPlacement` (`PlacementLayer`, default the engine layer that also shows the queued sites of the selection); the screen moves, shows and hides it and picks the site from it.
 - `setWorldView` (`WorldView`; the context's `getPlacement()` is there to include).
+  - `GameScreen.createStandardWorldLayers(context, terrainLayer, unitLayer, damagedUnitBarsShown)` gives the engine layers as a new list (terrain, units, selection, rally points, placement, fog), so a game inserts, replaces or removes layers and wraps the list in a `WorldView`.
   - World layers and the placement layer take the theme through `WorldLayer.setTheme`.
   - World layers run their timed visuals in `WorldLayer.update(milliseconds, interfaceTicks)`, which the parts step calls.
 - `setHud` (a game's own `HudLayer`).
-- `setNotices` (`ScreenNotices`, default `StandardScreenNotices`, the `HudListener`'s source). Producers that start waiting come from the simulation's `ProductionWaitListener`, which the screen hears at its update through the journal's play step (`TickEffects.play()`), only while the producer is still the unit that started to wait.
+- `setWaitingDialog` (`WaitingDialog`, made only for a network session; default the engine dialog in the screen's font).
+- `setNotices` (`ScreenNotices`, default `StandardScreenNotices`, the source of the `HudListener`s that `screen.addListener` adds and `removeListener` removes). Producers that start waiting come from the simulation's `ProductionWaitListener`, which the screen hears at its update through the journal's play step (`TickEffects.play()`), only while the producer is still the unit that started to wait.
 - `setInput` (`ScreenInput`; the context's `getIssuerStep()` and `getHudStep()` are the screen's steps for a route of the game's own).
 
 Update:
@@ -1240,6 +1247,7 @@ Scenes:
 Own client:
 
 - A mod with scenes of its own creates a `StandardClient` with its look, sets its own main menu (`setMenu`) and opens engine scenes from its scenes, such as `StandardOptionsPopup.open`, `GameFileListScene.createReplayList` and `StandardReplayScene`.
+- `SessionScene` (under the game, network and replay scenes) builds each screen with the look's world and the scroll speed setting; a subclass changes the screen's parts by overriding `configureScreen(builder)`, which runs before the build.
 - `LocalGameScene` is the shared part of a local game scene: a new game from a setup or one loaded from a save, pacing at the game speed, the replay recording, the pause of the game menu. A subclass creates the session (`createSession(context, game)`, with or without a local player) and shows what follows the decided game (`onDecided(game, replay)`).
 - `ClientLook.createWorld` gives the game screen the mod's own world; `drawLoadingPicture`, `drawOutcomePicture` and `playMusic` give pictures and music to the engine scenes.
 

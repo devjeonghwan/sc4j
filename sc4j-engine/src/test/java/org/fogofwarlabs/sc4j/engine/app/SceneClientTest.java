@@ -852,6 +852,34 @@ final class SceneClientTest {
     }
 
     @Test
+    void frame_listeners_run_after_the_scene_switch_and_before_the_scene_update(@TempDir @NotNull Path storage) throws ModException, IOException {
+        List<String> events = new ArrayList<>();
+        RecordingScene menu = new RecordingScene("menu", RED, events);
+        RecordingScene game = new RecordingScene("game", BLUE, events);
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        FrameListener first = time -> events.add("first " + time);
+        FrameListener second = time -> events.add("second " + time);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> menu);
+            client.addFrameListener(first);
+            client.addFrameListener(second);
+            client.runFrame(FRAME_TIME, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+            client.getScenes().replace(game);
+            client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+            Assertions.assertTrue(client.removeFrameListener(first));
+            Assertions.assertFalse(client.removeFrameListener(first));
+
+            client.runFrame(FRAME_TIME * 3, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        }
+
+        Assertions.assertEquals(List.of("menu open", "first 16", "second 16", "menu update 16", "game open", "menu close", "first 32", "second 32",
+                                        "game update 32", "second 48", "game update 48", "game close"), events);
+    }
+
+    @Test
     void a_bus_follows_a_volume_with_a_switch_of_other_values_until_the_client_closes(@TempDir @NotNull Path storage) throws ModException,
                                                                                                                              IOException,
                                                                                                                              SettingValuesException {

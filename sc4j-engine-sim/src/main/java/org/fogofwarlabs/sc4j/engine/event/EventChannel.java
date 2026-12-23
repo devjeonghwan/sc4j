@@ -19,7 +19,8 @@ import java.util.Arrays;
  *     removed.publish(event);
  * }
  *}
- * With no enabled listener the publishing system reads one field and fills no event.
+ * With no enabled listener and no presentation subscription ({@link PresentationEventBus}) the publishing system reads one field and fills no
+ * event.
  * <p>
  * The channel reuses one event object per dispatch depth. A listener that publishes an event of the same type gets the object of the next depth,
  * so the values of the outer event stay as they are. A publish fails when the dispatches nest deeper than {@link #MAXIMUM_DEPTH}; the depth goes
@@ -37,11 +38,24 @@ public final class EventChannel<E extends GameEvent> {
     private static final int WORD_SHIFT = 6;
     private static final int WORD_MASK = Long.SIZE - 1;
 
+    /**
+     * Keeps a copy of each published event before the listeners are called, for the presentation ({@link StandardPresentationEventBus}).
+     */
+    interface Recorder {
+        /**
+         * Copies a published event.
+         *
+         * @param event the event, closed for filling
+         */
+        void record(@NotNull GameEvent event);
+    }
+
     private final @NotNull EventType<E> type;
 
     private @NotNull GameEventListener<?> @NotNull [] listeners;
     private long @NotNull [] enabledWords;
     private int listenerCount;
+    private @Nullable Recorder recorder;
     private boolean listened;
 
     private final @Nullable GameEvent @NotNull [] events;
@@ -59,6 +73,7 @@ public final class EventChannel<E extends GameEvent> {
         this.listeners     = new GameEventListener<?>[0];
         this.enabledWords  = new long[1];
         this.listenerCount = 0;
+        this.recorder      = null;
         this.listened      = false;
 
         this.events          = new GameEvent[MAXIMUM_DEPTH];
@@ -74,7 +89,8 @@ public final class EventChannel<E extends GameEvent> {
     }
 
     /**
-     * @return {@code true} if a listener of the type is enabled, so the publishing system fills and publishes the event, {@code false} otherwise
+     * @return {@code true} if a listener of the type is enabled or the presentation copies its events, so the publishing system fills and
+     * publishes the event, {@code false} otherwise
      */
     public boolean isListened() {
         return this.listened;
@@ -130,10 +146,16 @@ public final class EventChannel<E extends GameEvent> {
             words = this.copyEnabledWords(wordCount);
         }
 
+        Recorder recording = this.recorder;
+
         event.startDispatch();
         this.depth++;
 
         try {
+            if (recording != null) {
+                recording.record(event);
+            }
+
             if (words == null) {
                 this.dispatchWord(event, firstWord, 0);
             } else {
@@ -232,7 +254,17 @@ public final class EventChannel<E extends GameEvent> {
             this.enabledWords[wordIndex] &= ~bit;
         }
 
-        this.listened = this.hasEnabledListener();
+        this.listened = this.recorder != null || this.hasEnabledListener();
+    }
+
+    /**
+     * Sets the recorder that copies each published event before the listeners are called.
+     *
+     * @param recorder the recorder, or {@code null} for none
+     */
+    void setRecorder(@Nullable Recorder recorder) {
+        this.recorder = recorder;
+        this.listened = recorder != null || this.hasEnabledListener();
     }
 
     /**

@@ -869,6 +869,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer getPlacement();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView getWorldView();
+  public org.fogofwarlabs.sc4j.engine.event.PresentationEventBus findPresentationEvents();
   public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getInterfacePacer();
   public static final int INTERFACE_MAXIMUM_TICKS_PER_UPDATE = 8;
@@ -907,6 +908,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setIssuer(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setNotices(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setPointer(org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setPresentationEvents(org.fogofwarlabs.sc4j.engine.event.PresentationEventBus);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setSelection(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainColors(org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
@@ -934,6 +936,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartConte
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer getPlacement();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors getTerrainColors();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView getWorldView();
+  public org.fogofwarlabs.sc4j.engine.event.PresentationEventBus findPresentationEvents();
   public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
 }
 
@@ -3951,7 +3954,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileLay
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
   public int getImpactCount();
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.VisualType, org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite>);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.ProjectileSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.event.PresentationEventBus, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.VisualType, org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite>);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
 }

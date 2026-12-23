@@ -3,10 +3,13 @@ package org.fogofwarlabs.sc4j.engine.production;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces that a unit started a transformation, after its cost was spent and, for a transformation that changes the type at its start, after
@@ -18,7 +21,16 @@ public final class TransformationStartedEvent extends PostEvent {
      */
     public static final @NotNull EventType<TransformationStartedEvent> TYPE = EventType.post("transformation.started",
                                                                                              TransformationStartedEvent.class,
-                                                                                             TransformationStartedEvent::new);
+                                                                                             TransformationStartedEvent::new,
+                                                                                             TransformationStartedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull TransformationStartedEvent source, @NotNull TransformationStartedEvent target) {
+        target.set(source.getUnit(), source.getPreviousType(), source.getTransformation());
+    }
+
 
     private @Nullable Unit unit;
     private @Nullable UnitType previousType;
@@ -90,5 +102,31 @@ public final class TransformationStartedEvent extends PostEvent {
         this.unit           = unit;
         this.previousType   = previousType;
         this.transformation = transformation;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof TransformationStartedEvent event &&
+               event.unit == this.unit &&
+               event.previousType == this.previousType &&
+               event.transformation == this.transformation;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.unit);
+
+        hash = combineHash(hash, this.previousType);
+        hash = combineHash(hash, this.transformation);
+
+        return hash;
     }
 }

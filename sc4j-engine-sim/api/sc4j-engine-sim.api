@@ -9,6 +9,8 @@ public final class org.fogofwarlabs.sc4j.engine.ability.AbilityCast {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.ability.AbilityCastEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getAbility();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getCaster();
   public org.fogofwarlabs.sc4j.engine.order.OrderTarget getTarget();
@@ -936,10 +938,12 @@ public interface org.fogofwarlabs.sc4j.engine.combat.Targeting {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.combat.UnitDamagedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public boolean isLethal();
   public int getAbsorbedDamage();
   public int getDamage();
   public int getPreviousHitPoints();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.DamageKind getDamageKind();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
   public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
@@ -965,6 +969,8 @@ public interface org.fogofwarlabs.sc4j.engine.combat.WeaponFire {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.combat.WeaponFiredEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getAttackerUnit();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
@@ -2021,8 +2027,10 @@ public interface org.fogofwarlabs.sc4j.engine.economy.HarvestSystem extends org.
 }
 
 public final class org.fogofwarlabs.sc4j.engine.economy.ResourceAmountChangedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getAmount();
   public int getPreviousAmount();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.economy.ResourceAmountChangedEvent> TYPE;
@@ -2030,7 +2038,9 @@ public final class org.fogofwarlabs.sc4j.engine.economy.ResourceAmountChangedEve
 }
 
 public final class org.fogofwarlabs.sc4j.engine.economy.ResourcesDeliveredEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getAmount();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getDropOff();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getWorker();
@@ -2039,7 +2049,9 @@ public final class org.fogofwarlabs.sc4j.engine.economy.ResourcesDeliveredEvent 
 }
 
 public final class org.fogofwarlabs.sc4j.engine.economy.ResourcesGatheredEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getAmount();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.ResourceKind getResourceKind();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getContainer();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getWorker();
@@ -2355,6 +2367,13 @@ public abstract class org.fogofwarlabs.sc4j.engine.entity.pool.StandardSlotPolic
   public void initialize(org.fogofwarlabs.sc4j.engine.entity.pool.SlotList, int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.event.Delivery extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.event.Delivery> {
+  public static final org.fogofwarlabs.sc4j.engine.event.Delivery CONFIRMED;
+  public static final org.fogofwarlabs.sc4j.engine.event.Delivery PREDICTED;
+  public static org.fogofwarlabs.sc4j.engine.event.Delivery valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.event.Delivery[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.event.EventBus implements org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor {
   public <E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> org.fogofwarlabs.sc4j.engine.event.EventChannel<E> getChannel(org.fogofwarlabs.sc4j.engine.event.EventType<E>);
   public <E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> org.fogofwarlabs.sc4j.engine.event.Subscription addListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.GameEventListener<? super E>);
@@ -2378,16 +2397,22 @@ public final class org.fogofwarlabs.sc4j.engine.event.EventChannel<E extends org
   public void publish(E);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.event.EventCopier<E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> {
+  public abstract void copy(E, E);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.event.EventListenerFactory {
   public abstract void addListeners(org.fogofwarlabs.sc4j.engine.game.system.SystemContext, org.fogofwarlabs.sc4j.engine.event.EventBus);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.event.EventType<E extends org.fogofwarlabs.sc4j.engine.event.GameEvent> {
+  public boolean hasCopier();
   public boolean isPre();
   public java.lang.Class<E> getEventClass();
   public java.lang.String getName();
   public java.lang.String toString();
   public static <E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> org.fogofwarlabs.sc4j.engine.event.EventType<E> post(java.lang.String, java.lang.Class<E>, java.util.function.Supplier<? extends E>);
+  public static <E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> org.fogofwarlabs.sc4j.engine.event.EventType<E> post(java.lang.String, java.lang.Class<E>, java.util.function.Supplier<? extends E>, org.fogofwarlabs.sc4j.engine.event.EventCopier<E>);
   public static <E extends org.fogofwarlabs.sc4j.engine.event.PreEvent> org.fogofwarlabs.sc4j.engine.event.EventType<E> pre(java.lang.String, java.lang.Class<E>, java.util.function.Supplier<? extends E>);
 }
 
@@ -2405,10 +2430,36 @@ public interface org.fogofwarlabs.sc4j.engine.event.GameEventListener<E extends 
 
 public abstract class org.fogofwarlabs.sc4j.engine.event.PostEvent extends org.fogofwarlabs.sc4j.engine.event.GameEvent {
   protected org.fogofwarlabs.sc4j.engine.event.PostEvent();
+  protected static int combineHash(int, boolean);
+  protected static int combineHash(int, int);
+  protected static int combineHash(int, java.lang.Object);
 }
 
 public abstract class org.fogofwarlabs.sc4j.engine.event.PreEvent extends org.fogofwarlabs.sc4j.engine.event.GameEvent {
   protected org.fogofwarlabs.sc4j.engine.event.PreEvent();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.event.PresentationEventBus {
+  public abstract <E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> org.fogofwarlabs.sc4j.engine.event.Subscription addListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.PresentationListener<? super E>, org.fogofwarlabs.sc4j.engine.event.Delivery);
+  public abstract <E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> void removeListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.PresentationListener<? super E>);
+  public abstract void setMatchWindow(org.fogofwarlabs.sc4j.engine.event.EventType<? extends org.fogofwarlabs.sc4j.engine.event.PostEvent>, int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.event.PresentationListener<E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> extends org.fogofwarlabs.sc4j.engine.event.GameEventListener<E> {
+  public abstract void onEvent(E);
+  public default void onEvent(org.fogofwarlabs.sc4j.engine.event.GameEvent);
+  public default void onResync();
+  public default void onRetracted(E);
+}
+
+public class org.fogofwarlabs.sc4j.engine.event.StandardPresentationEventBus implements org.fogofwarlabs.sc4j.engine.event.PresentationEventBus {
+  public <E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> org.fogofwarlabs.sc4j.engine.event.Subscription addListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.PresentationListener<? super E>, org.fogofwarlabs.sc4j.engine.event.Delivery);
+  public <E extends org.fogofwarlabs.sc4j.engine.event.PostEvent> void removeListener(org.fogofwarlabs.sc4j.engine.event.EventType<E>, org.fogofwarlabs.sc4j.engine.event.PresentationListener<? super E>);
+  public org.fogofwarlabs.sc4j.engine.event.StandardPresentationEventBus();
+  public org.fogofwarlabs.sc4j.engine.simulation.Simulation findSimulation();
+  public void attach(org.fogofwarlabs.sc4j.engine.simulation.Simulation);
+  public void detach();
+  public void setMatchWindow(org.fogofwarlabs.sc4j.engine.event.EventType<? extends org.fogofwarlabs.sc4j.engine.event.PostEvent>, int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.event.Subscription extends java.lang.AutoCloseable {
@@ -2763,6 +2814,8 @@ public final class org.fogofwarlabs.sc4j.engine.game.MapReference {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.PlayerDepartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.game.PlayerDepartedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.player.Player);
@@ -2778,6 +2831,8 @@ public final class org.fogofwarlabs.sc4j.engine.game.PlayerOutcome extends java.
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.PlayerOutcomeDecidedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.game.PlayerOutcome getOutcome();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.game.PlayerOutcomeDecidedEvent> TYPE;
@@ -2793,7 +2848,9 @@ public final class org.fogofwarlabs.sc4j.engine.game.PlayerRelation extends java
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.PlayerRelationChangedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public boolean isVisionShared();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.game.PlayerRelation getRelation();
   public org.fogofwarlabs.sc4j.engine.player.Player getOtherPlayer();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
@@ -2993,6 +3050,8 @@ public final class org.fogofwarlabs.sc4j.engine.game.tick.TickRunner {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.WeaponType getWeapon();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getAttackerUnit();
   public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit();
@@ -3014,18 +3073,25 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState getPreviousState();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent> TYPE;
-  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitConstructionRestartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitConstructionRestartedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findContainer();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEvent> TYPE;
@@ -3033,6 +3099,8 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitEnteredContainerEv
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findContainer();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent> TYPE;
@@ -3066,6 +3134,8 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle implemen
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.player.Player getPreviousOwner();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent> TYPE;
@@ -3077,12 +3147,16 @@ public interface org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitReleasedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitReleasedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
   public org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause getCause();
@@ -3101,12 +3175,16 @@ public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovingEvent exte
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent> TYPE;
@@ -4082,7 +4160,9 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderContext {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.order.OrderIssuedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public boolean isQueued();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.order.OrderTarget getTarget();
@@ -4107,7 +4187,9 @@ public final class org.fogofwarlabs.sc4j.engine.order.OrderIssuingEvent extends 
 }
 
 public final class org.fogofwarlabs.sc4j.engine.order.OrderRefusedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public boolean isQueued();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict getRefusal();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
@@ -4158,11 +4240,13 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderSystem extends org.fogo
 
 public class org.fogofwarlabs.sc4j.engine.order.OrderTarget {
   public <T extends org.fogofwarlabs.sc4j.engine.content.type.ContentType> T findOperand(org.fogofwarlabs.sc4j.engine.content.type.ContentKind<T>);
+  public boolean equals(java.lang.Object);
   public boolean hasPoint();
   public boolean hasUnit();
   public boolean isNone();
   public int getX();
   public int getY();
+  public int hashCode();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.content.type.ContentType getOperand();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
@@ -4273,8 +4357,10 @@ public interface org.fogofwarlabs.sc4j.engine.pack.PackInstructionType {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.path.PathFailedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getDestinationX();
   public int getDestinationY();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.path.PathFailedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
@@ -4455,18 +4541,24 @@ public final class org.fogofwarlabs.sc4j.engine.production.ConstructionAdvancing
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.ConstructionCancelledEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getBuilding();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.ConstructionCancelledEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.ConstructionCompletedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getBuilding();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.ConstructionCompletedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.ConstructionStartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getBuilder();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getBuilding();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.ConstructionStartedEvent> TYPE;
@@ -4654,14 +4746,18 @@ public interface org.fogofwarlabs.sc4j.engine.production.QueueEntry {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.QueueEntryAddedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getSlot();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getProducer();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.QueueEntryAddedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.QueueEntryClearedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getSlot();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getProducer();
   public org.fogofwarlabs.sc4j.engine.production.ClearCause getCause();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.QueueEntryClearedEvent> TYPE;
@@ -4669,8 +4765,10 @@ public final class org.fogofwarlabs.sc4j.engine.production.QueueEntryClearedEven
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.QueueEntryMovedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getSlot();
   public int getSourceSlot();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getProducer();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.QueueEntryMovedEvent> TYPE;
   public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
@@ -4697,7 +4795,9 @@ public final class org.fogofwarlabs.sc4j.engine.production.ResearchAdvancingEven
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.ResearchCompletedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getLevel();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.ContentType getResearch();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getProducer();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
@@ -4984,6 +5084,8 @@ public final class org.fogofwarlabs.sc4j.engine.production.Transformation {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.TransformationCancelledEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.production.Transformation getTransformation();
@@ -4992,6 +5094,8 @@ public final class org.fogofwarlabs.sc4j.engine.production.TransformationCancell
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.TransformationCompletedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.production.Transformation getTransformation();
@@ -5000,6 +5104,8 @@ public final class org.fogofwarlabs.sc4j.engine.production.TransformationComplet
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.TransformationStartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.production.Transformation getTransformation();
@@ -5033,6 +5139,8 @@ public interface org.fogofwarlabs.sc4j.engine.production.TransformationSystem ex
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getProducer();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent> TYPE;
@@ -5208,7 +5316,9 @@ public final class org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles
 }
 
 public final class org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public boolean isHit();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
   public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
@@ -5217,8 +5327,10 @@ public final class org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent 
 }
 
 public final class org.fogofwarlabs.sc4j.engine.projectile.ProjectileLaunchedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getTargetX();
   public int getTargetY();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
   public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
@@ -6290,6 +6402,7 @@ public interface org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver {
 public interface org.fogofwarlabs.sc4j.engine.simulation.TickEffect {
   public abstract void play();
   public default void cancel();
+  public default void release();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.simulation.TickEffects {
@@ -6309,6 +6422,7 @@ public final class org.fogofwarlabs.sc4j.engine.simulation.TickEffects {
   public int getWaitingCount();
   public int play();
   public static final int SETUP_TICK = -1;
+  public void queue(org.fogofwarlabs.sc4j.engine.simulation.TickEffect);
   public void setPresenting(boolean);
 }
 
@@ -6667,10 +6781,12 @@ public final class org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem$Buil
 }
 
 public final class org.fogofwarlabs.sc4j.engine.status.StatusAppliedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
   public int getPreviousRemainingTime();
   public int getPreviousStrength();
   public int getStrength();
   public int getTime();
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.StatusType getStatus();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public org.fogofwarlabs.sc4j.engine.player.Player getSource();
@@ -6685,6 +6801,8 @@ public interface org.fogofwarlabs.sc4j.engine.status.StatusBehavior {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.status.StatusEndedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public org.fogofwarlabs.sc4j.engine.content.type.StatusType getStatus();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.status.StatusEndedEvent> TYPE;
@@ -7072,6 +7190,8 @@ public interface org.fogofwarlabs.sc4j.engine.trigger.TriggerContext {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.trigger.TriggerMessageSentEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
   public java.lang.String getText();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.trigger.TriggerMessageSentEvent> TYPE;

@@ -3,11 +3,14 @@ package org.fogofwarlabs.sc4j.engine.production;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces that a producer completed a research: a tech the player now has, or the next level of an upgrade.
@@ -17,7 +20,15 @@ public final class ResearchCompletedEvent extends PostEvent {
      * The type of the event.
      */
     public static final @NotNull EventType<ResearchCompletedEvent> TYPE = EventType.post("research.completed", ResearchCompletedEvent.class,
-                                                                                         ResearchCompletedEvent::new);
+                                                                                         ResearchCompletedEvent::new, ResearchCompletedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull ResearchCompletedEvent source, @NotNull ResearchCompletedEvent target) {
+        target.set(source.getProducer(), source.getPlayer(), source.getResearch(), source.getLevel());
+    }
+
 
     private @Nullable Unit producer;
     private @Nullable Player player;
@@ -103,5 +114,33 @@ public final class ResearchCompletedEvent extends PostEvent {
         this.research = research;
 
         this.level = level;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof ResearchCompletedEvent event &&
+               event.producer == this.producer &&
+               event.player == this.player &&
+               event.research == this.research &&
+               event.level == this.level;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.producer);
+
+        hash = combineHash(hash, this.player);
+        hash = combineHash(hash, this.research);
+        hash = combineHash(hash, this.level);
+
+        return hash;
     }
 }

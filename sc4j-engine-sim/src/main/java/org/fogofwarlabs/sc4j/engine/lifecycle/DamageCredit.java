@@ -6,12 +6,19 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Objects;
+
 /**
  * Holds who is credited with damage or a death: the attacking unit, the attacking player and the weapon, each of which may be missing. A removal
  * with credit ({@link UnitLifecycle#remove(Unit, RemovalCause, DamageCredit)}) passes it to the removal events, which copy its values. A system
- * reuses one instance ({@link #set}).
+ * reuses one instance ({@link #set}). Credits compare by their values.
  */
 public final class DamageCredit {
+    /**
+     * The odd multiplier that combines the hash codes of the values.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
     private @Nullable Unit attackerUnit;
     private @Nullable Player attackerPlayer;
     private @Nullable WeaponType weapon;
@@ -74,5 +81,31 @@ public final class DamageCredit {
      */
     public void clear() {
         this.set(null, null, null);
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is a credit of the same attacking unit, attacking player and weapon, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof DamageCredit credit &&
+               credit.attackerUnit == this.attackerUnit &&
+               credit.attackerPlayer == this.attackerPlayer &&
+               credit.weapon == this.weapon;
+    }
+
+    /**
+     * @return the hash of the attacking unit, the attacking player and the weapon
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.attackerUnit);
+
+        hash = HASH_MULTIPLIER * hash + Objects.hashCode(this.attackerPlayer);
+        hash = HASH_MULTIPLIER * hash + Objects.hashCode(this.weapon);
+
+        return hash;
     }
 }

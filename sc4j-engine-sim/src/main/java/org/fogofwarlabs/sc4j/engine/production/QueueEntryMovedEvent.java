@@ -2,10 +2,13 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces that a queue entry of a producer moved from one slot to another: to an earlier slot after a cancel or a produced entry, or by a
@@ -16,7 +19,15 @@ public final class QueueEntryMovedEvent extends PostEvent {
      * The type of the event.
      */
     public static final @NotNull EventType<QueueEntryMovedEvent> TYPE = EventType.post("production.entry-moved", QueueEntryMovedEvent.class,
-                                                                                       QueueEntryMovedEvent::new);
+                                                                                       QueueEntryMovedEvent::new, QueueEntryMovedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull QueueEntryMovedEvent source, @NotNull QueueEntryMovedEvent target) {
+        target.set(source.getProducer(), source.getSlot(), source.getSourceSlot());
+    }
+
 
     private @Nullable Unit producer;
     private int slot;
@@ -74,5 +85,31 @@ public final class QueueEntryMovedEvent extends PostEvent {
         this.producer   = producer;
         this.slot       = slot;
         this.sourceSlot = sourceSlot;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof QueueEntryMovedEvent event &&
+               event.producer == this.producer &&
+               event.slot == this.slot &&
+               event.sourceSlot == this.sourceSlot;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.producer);
+
+        hash = combineHash(hash, this.slot);
+        hash = combineHash(hash, this.sourceSlot);
+
+        return hash;
     }
 }

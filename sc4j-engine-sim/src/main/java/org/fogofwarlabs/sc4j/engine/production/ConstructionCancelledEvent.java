@@ -2,10 +2,13 @@ package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces that the construction of a building was cancelled, after the refund and before the building leaves the game.
@@ -16,7 +19,16 @@ public final class ConstructionCancelledEvent extends PostEvent {
      */
     public static final @NotNull EventType<ConstructionCancelledEvent> TYPE = EventType.post("construction.cancelled",
                                                                                              ConstructionCancelledEvent.class,
-                                                                                             ConstructionCancelledEvent::new);
+                                                                                             ConstructionCancelledEvent::new,
+                                                                                             ConstructionCancelledEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull ConstructionCancelledEvent source, @NotNull ConstructionCancelledEvent target) {
+        target.set(source.getBuilding());
+    }
+
 
     private @Nullable Unit building;
 
@@ -52,5 +64,23 @@ public final class ConstructionCancelledEvent extends PostEvent {
         this.checkFilling();
 
         this.building = building;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof ConstructionCancelledEvent event && event.building == this.building;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(this.building);
     }
 }

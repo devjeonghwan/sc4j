@@ -3,10 +3,13 @@ package org.fogofwarlabs.sc4j.engine.economy;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces a worker's delivery to a drop-off ({@link HarvestSystem#deliver}): the worker carries nothing and the amount it carried is added
@@ -18,7 +21,16 @@ public final class ResourcesDeliveredEvent extends PostEvent {
      */
     public static final @NotNull EventType<ResourcesDeliveredEvent> TYPE = EventType.post("harvest.resources-delivered",
                                                                                           ResourcesDeliveredEvent.class,
-                                                                                          ResourcesDeliveredEvent::new);
+                                                                                          ResourcesDeliveredEvent::new,
+                                                                                          ResourcesDeliveredEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull ResourcesDeliveredEvent source, @NotNull ResourcesDeliveredEvent target) {
+        target.set(source.getWorker(), source.getDropOff(), source.getResourceKind(), source.getAmount());
+    }
+
 
     private @Nullable Unit worker;
     private @Nullable Unit dropOff;
@@ -101,5 +113,33 @@ public final class ResourcesDeliveredEvent extends PostEvent {
         this.dropOff      = dropOff;
         this.resourceKind = resourceKind;
         this.amount       = amount;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof ResourcesDeliveredEvent event &&
+               event.worker == this.worker &&
+               event.dropOff == this.dropOff &&
+               event.resourceKind == this.resourceKind &&
+               event.amount == this.amount;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.worker);
+
+        hash = combineHash(hash, this.dropOff);
+        hash = combineHash(hash, this.resourceKind);
+        hash = combineHash(hash, this.amount);
+
+        return hash;
     }
 }

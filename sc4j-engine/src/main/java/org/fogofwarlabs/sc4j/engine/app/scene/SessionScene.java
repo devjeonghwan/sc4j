@@ -27,6 +27,8 @@ import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.PresentationEventBus;
+import org.fogofwarlabs.sc4j.engine.event.StandardPresentationEventBus;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
@@ -63,6 +65,10 @@ import java.util.Locale;
  * player notifies it of its units ({@link StandardNotifications}), and each opened screen plays the game music ({@link ClientLook#playMusic},
  * {@link ClientMusic#GAME}). The screen follows the run's current locale ({@link ModContext#setLocale}): a change sets the locale of its HUD
  * texts ({@link GameScreen#setLocale}) and shows the command card of the new locale again ({@link #showCommandCard}).
+ * <p>
+ * The scene's presentation bus ({@link #getPresentationEvents()}) follows the simulation of the shown session: each opened screen attaches it
+ * and hands it to its parts ({@link GameScreen.Builder#setPresentationEvents}), its subscriptions stay when another session is shown, and the
+ * screen's effect play step delivers its events ({@link GameScreen#playEffects}).
  * <p>
  * A scene that records its game ({@link #setRecording}) stores the replay once, at the latest when the session is left or ended, and a decided
  * game can end with the {@link StandardOutcomeScene} of a player ({@link #showOutcome}).
@@ -212,6 +218,7 @@ public abstract class SessionScene implements ClientScene {
 
     private final @NotNull SceneSession sceneSession;
     private final ModContext.@NotNull LocaleListener localeListener;
+    private final @NotNull StandardPresentationEventBus presentationEvents;
 
     private @Nullable GameScreen screen;
     private @Nullable GameWorld world;
@@ -238,8 +245,9 @@ public abstract class SessionScene implements ClientScene {
     protected SessionScene(@NotNull StandardClient standard) {
         this.standard = standard;
 
-        this.sceneSession   = new SceneSession(standard.getClient());
-        this.localeListener = this::changeLocale;
+        this.sceneSession       = new SceneSession(standard.getClient());
+        this.localeListener     = this::changeLocale;
+        this.presentationEvents = new StandardPresentationEventBus();
 
         this.screen        = null;
         this.world         = null;
@@ -257,6 +265,14 @@ public abstract class SessionScene implements ClientScene {
         this.lastTime = -1;
         this.centered = false;
         this.left     = false;
+    }
+
+    /**
+     * @return the presentation bus of the scene, attached to the simulation of the shown session; its subscriptions stay when the scene shows
+     * another session
+     */
+    public @NotNull PresentationEventBus getPresentationEvents() {
+        return this.presentationEvents;
     }
 
     /**
@@ -338,8 +354,12 @@ public abstract class SessionScene implements ClientScene {
         GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).setTeamColors(look.getTeamColors()).build();
         GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
         ContinuousScrollRate scrollRate = new ContinuousScrollRate();
+
+        this.presentationEvents.attach(session.getSimulation());
+
         GameScreen shown = new GameScreen.Builder(session, view, client.getCanvas(), client.getLayers(), look.getFont(), shownWorld.getProjection(),
                                                   look.getNames(), client.getRun().getContext().getLocale())
+                .setPresentationEvents(this.presentationEvents)
                 .setTerrainColors(shownWorld.getTerrainColors())
                 .setTerrainLayer(shownWorld.getTerrainLayer())
                 .setUnitLayer(shownWorld.getUnitLayer())
@@ -351,6 +371,7 @@ public abstract class SessionScene implements ClientScene {
         Console shownConsole = new Console(commands, this::onLineSubmitted, MESSAGE_LINES);
         TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
         Player person = session.getLocalPlayer();
+
         StandardNotifications shownNotifications = person != null ? new StandardNotifications(services, shown, shownConsole, person) : null;
 
         this.screen        = shown;
@@ -366,7 +387,7 @@ public abstract class SessionScene implements ClientScene {
         shown.setListener(new Feedback(look, shownConsole, view, unitTypes));
 
         if (shownNotifications != null) {
-            session.getSimulation().addTickListener(shownNotifications);
+            shownNotifications.subscribe(this.presentationEvents);
         }
 
         client.getRun().getContext().addLocaleListener(this.localeListener);
@@ -797,6 +818,7 @@ public abstract class SessionScene implements ClientScene {
         this.sceneSession.endProfile();
         this.closeMenu();
         this.closeScreen();
+        this.presentationEvents.detach();
         this.sceneSession.close();
     }
 
@@ -811,8 +833,8 @@ public abstract class SessionScene implements ClientScene {
         this.scrollSpeed   = null;
         this.notifications = null;
 
-        if (shown != null && shownNotifications != null) {
-            shown.getSession().getSimulation().removeTickListener(shownNotifications);
+        if (shownNotifications != null) {
+            shownNotifications.close();
         }
 
         if (shown != null) {

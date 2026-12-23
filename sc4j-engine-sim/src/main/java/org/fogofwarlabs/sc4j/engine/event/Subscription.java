@@ -7,6 +7,9 @@ package org.fogofwarlabs.sc4j.engine.event;
  * <p>
  * A listener registered by a method reference is removed through its subscription, as another evaluation of the same reference is another
  * object ({@link EventBus#removeListener}).
+ * <p>
+ * A subscription of a presentation bus ({@link PresentationEventBus#addListener}) is client state outside the game: it is only closed, and
+ * {@link #setEnabled} fails.
  */
 public interface Subscription extends AutoCloseable {
     /**
@@ -18,7 +21,7 @@ public interface Subscription extends AutoCloseable {
      * Sets whether the listener is called. A dispatch that runs keeps the listeners it started with; the change applies from the next publish.
      *
      * @param enabled whether the listener is called
-     * @throws IllegalStateException if the subscription is closed
+     * @throws IllegalStateException if the subscription is closed or belongs to a presentation bus
      */
     void setEnabled(boolean enabled);
 

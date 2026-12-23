@@ -732,6 +732,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   public org.fogofwarlabs.sc4j.engine.app.FrameContext getFrameContext();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardClient getStandard();
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen getScreen();
+  public org.fogofwarlabs.sc4j.engine.event.PresentationEventBus getPresentationEvents();
   public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
   public static final int LEAVE_ID = 13;
   public static final int OPTIONS_ID = 12;
@@ -880,11 +881,11 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene implements
   public void update(long);
 }
 
-public class org.fogofwarlabs.sc4j.engine.app.scene.StandardNotifications implements org.fogofwarlabs.sc4j.engine.simulation.TickListener {
+public class org.fogofwarlabs.sc4j.engine.app.scene.StandardNotifications {
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardNotifications(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.client.game.GameScreen, org.fogofwarlabs.sc4j.engine.client.console.Console, org.fogofwarlabs.sc4j.engine.player.Player);
   public static final int ATTACK_INTERVAL_MILLISECONDS = 10000;
-  public void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
-  public void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
+  public void close();
+  public void subscribe(org.fogofwarlabs.sc4j.engine.event.PresentationEventBus);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup {

@@ -2,10 +2,13 @@ package org.fogofwarlabs.sc4j.engine.lifecycle;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces a unit that leaves the game ({@link UnitLifecycle#remove}, {@link UnitLifecycle#removeUntilReleased}), before it becomes dying or its
@@ -17,7 +20,15 @@ public final class UnitRemovedEvent extends PostEvent {
      * The type of the event.
      */
     public static final @NotNull EventType<UnitRemovedEvent> TYPE = EventType.post("lifecycle.unit-removed", UnitRemovedEvent.class,
-                                                                                   UnitRemovedEvent::new);
+                                                                                   UnitRemovedEvent::new, UnitRemovedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull UnitRemovedEvent source, @NotNull UnitRemovedEvent target) {
+        target.set(source.getUnit(), source.getCause(), source.getCredit());
+    }
+
 
     private @Nullable Unit unit;
     private @Nullable RemovalCause cause;
@@ -87,5 +98,28 @@ public final class UnitRemovedEvent extends PostEvent {
         } else {
             this.credit.clear();
         }
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof UnitRemovedEvent event && event.unit == this.unit && event.cause == this.cause && event.credit.equals(this.credit);
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.unit);
+
+        hash = combineHash(hash, this.cause);
+        hash = combineHash(hash, this.credit);
+
+        return hash;
     }
 }

@@ -71,6 +71,13 @@ public abstract class GameEvent {
     }
 
     /**
+     * Closes the event for filling without a dispatch, such as a copy the presentation keeps.
+     */
+    final void endFilling() {
+        this.filling = false;
+    }
+
+    /**
      * Closes the event for filling and starts its dispatch.
      */
     final void startDispatch() {

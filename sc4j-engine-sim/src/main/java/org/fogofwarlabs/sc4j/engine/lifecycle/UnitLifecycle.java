@@ -266,7 +266,7 @@ public final class UnitLifecycle implements StateHashContributor, SnapshotContri
         if (channel.isListened()) {
             UnitCompletedEvent event = channel.prepare();
 
-            event.set(unit);
+            event.set(unit, state);
             channel.publish(event);
         }
     }

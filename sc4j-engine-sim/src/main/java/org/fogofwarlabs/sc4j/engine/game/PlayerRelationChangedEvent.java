@@ -1,11 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces that how a player treats another player changed ({@link PlayerRelations#setRelation}) or whether it shares its vision with the
@@ -18,7 +21,16 @@ public final class PlayerRelationChangedEvent extends PostEvent {
      */
     public static final @NotNull EventType<PlayerRelationChangedEvent> TYPE = EventType.post("game.player-relation-changed",
                                                                                              PlayerRelationChangedEvent.class,
-                                                                                             PlayerRelationChangedEvent::new);
+                                                                                             PlayerRelationChangedEvent::new,
+                                                                                             PlayerRelationChangedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull PlayerRelationChangedEvent source, @NotNull PlayerRelationChangedEvent target) {
+        target.set(source.getPlayer(), source.getOtherPlayer(), source.getRelation(), source.isVisionShared());
+    }
+
 
     private @Nullable Player player;
     private @Nullable Player otherPlayer;
@@ -104,5 +116,33 @@ public final class PlayerRelationChangedEvent extends PostEvent {
 
         this.relation     = relation;
         this.visionShared = visionShared;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof PlayerRelationChangedEvent event &&
+               event.player == this.player &&
+               event.otherPlayer == this.otherPlayer &&
+               event.relation == this.relation &&
+               event.visionShared == this.visionShared;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.player);
+
+        hash = combineHash(hash, this.otherPlayer);
+        hash = combineHash(hash, this.relation);
+        hash = combineHash(hash, this.visionShared);
+
+        return hash;
     }
 }

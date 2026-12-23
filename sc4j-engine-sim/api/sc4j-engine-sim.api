@@ -1678,6 +1678,12 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.Stat<S extends org.
   public static java.util.List<org.fogofwarlabs.sc4j.engine.content.type.Stat<?>> getEngineStats();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.content.type.StatusType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
+  public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.StatusType> getKind();
+  public org.fogofwarlabs.sc4j.engine.content.type.StatusType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
+  public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.StatusType> KIND;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.content.type.TechType extends org.fogofwarlabs.sc4j.engine.content.type.ContentType {
   public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.TechType> getKind();
   public org.fogofwarlabs.sc4j.engine.content.type.TechType(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
@@ -6337,6 +6343,65 @@ public final class org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWrit
   public void writePlayer(org.fogofwarlabs.sc4j.engine.player.Player);
   public void writeShorts(short[]);
   public void writeType(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
+}
+
+public class org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem implements org.fogofwarlabs.sc4j.engine.status.StatusSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem(org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem$Builder);
+  public boolean isActive(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public int getRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public int getStrength(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public org.fogofwarlabs.sc4j.engine.player.Player findSource(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem();
+  public void apply(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType, int, int, org.fogofwarlabs.sc4j.engine.player.Player);
+  public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
+  public void remove(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public void run(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void setRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType, int);
+  public void setStrength(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem$Builder {
+  public org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem build();
+  public org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem$Builder setBehavior(org.fogofwarlabs.sc4j.engine.content.type.StatusType, org.fogofwarlabs.sc4j.engine.status.StatusBehavior);
+  public org.fogofwarlabs.sc4j.engine.status.StandardStatusSystem$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.status.StatusAppliedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public int getPreviousRemainingTime();
+  public int getPreviousStrength();
+  public int getStrength();
+  public int getTime();
+  public org.fogofwarlabs.sc4j.engine.content.type.StatusType getStatus();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.player.Player getSource();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.status.StatusAppliedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType, int, int, org.fogofwarlabs.sc4j.engine.player.Player, int, int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.status.StatusBehavior {
+  public default void end(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public default void start(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public default void update(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.status.StatusEndedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.content.type.StatusType getStatus();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.status.StatusEndedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.status.StatusSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
+  public abstract boolean isActive(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public abstract int getRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public abstract int getStrength(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public abstract org.fogofwarlabs.sc4j.engine.player.Player findSource(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public abstract void apply(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType, int, int, org.fogofwarlabs.sc4j.engine.player.Player);
+  public abstract void remove(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType);
+  public abstract void setRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType, int);
+  public abstract void setStrength(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.StatusType, int);
+  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.status.StatusSystem> KEY;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.terrain.BoundaryTileSelector {

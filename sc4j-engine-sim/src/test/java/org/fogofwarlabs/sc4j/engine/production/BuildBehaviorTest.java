@@ -67,7 +67,7 @@ final class BuildBehaviorTest {
     /**
      * The refusal of the placement rules of a test game.
      */
-    private static final @NotNull PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("test:too-close");
+    private static final @NotNull ActionVerdict TOO_CLOSE = ActionVerdict.ofSiteRefusal("test:too-close");
 
     /**
      * Places buildings by the engine default placement rules but refuses every site for a reason of the game's own.
@@ -105,13 +105,13 @@ final class BuildBehaviorTest {
         }
 
         @Override
-        public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+        public @NotNull ActionVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
             return TOO_CLOSE;
         }
 
         @Override
-        public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
-                                                   @Nullable Player viewer) {
+        public @NotNull ActionVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                                @Nullable Player viewer) {
             return TOO_CLOSE;
         }
     }
@@ -161,10 +161,10 @@ final class BuildBehaviorTest {
         this.createUnit(game, this.peasant, 200, 200);
 
         Assertions.assertEquals(FARM_TILES * TILE_SIZE, rules.getFootprintWidth(this.farm));
-        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(this.farm, 200, 200));
-        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110));
-        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, MAP_TILES / 2 * TILE_SIZE, 200));
-        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, 10, 200));
+        Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(this.farm, 200, 200));
+        Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110));
+        Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, MAP_TILES / 2 * TILE_SIZE, 200));
+        Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, 10, 200));
     }
 
     @Test
@@ -182,12 +182,12 @@ final class BuildBehaviorTest {
         int column = grid.findColumn(worker.getPositionX(), worker.getPositionY());
         int row = grid.findRow(worker.getPositionX(), worker.getPositionY());
 
-        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, WORKER_SITE_X, WORKER_SITE_Y), "an immovable worker blocks");
-        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, null),
+        Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(this.farm, WORKER_SITE_X, WORKER_SITE_Y), "an immovable worker blocks");
+        Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, null),
                               "a worker goes to its own site");
-        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkCell(this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
-        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
-        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(hall, this.farm, 110, 110, null), "a building stays on its place");
+        Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkCell(this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
+        Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkCell(worker, this.farm, WORKER_SITE_X, WORKER_SITE_Y, column, row, null));
+        Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(hall, this.farm, 110, 110, null), "a building stays on its place");
     }
 
     @Test
@@ -203,7 +203,7 @@ final class BuildBehaviorTest {
         game.getUnitLifecycle().enterContainer(worker, null);
 
         Assertions.assertFalse(rules.isPlacementBlocker(worker));
-        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(this.farm, WORKER_SITE_X, WORKER_SITE_Y));
+        Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(this.farm, WORKER_SITE_X, WORKER_SITE_Y));
     }
 
     @Test
@@ -224,11 +224,11 @@ final class BuildBehaviorTest {
         game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
 
         Assertions.assertSame(TOO_CLOSE, rules.checkSite(worker, this.farm, 96, 200, null));
-        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, this.farm, 160, 200, null));
-        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(worker, this.farm, 400, 200, null),
+        Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkSite(worker, this.farm, 160, 200, null));
+        Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, rules.checkSite(worker, this.farm, 400, 200, null),
                               "unbuildable ground asks nobody");
         Assertions.assertEquals(List.of(worker, worker), builders);
-        Assertions.assertSame(TOO_CLOSE, construction.orderConstruction(request, worker, this.farm, 96, 200).getPlacement());
+        Assertions.assertSame(TOO_CLOSE, construction.orderConstruction(request, worker, this.farm, 96, 200));
         Assertions.assertNull(construction.findConstructionType(worker));
     }
 
@@ -244,8 +244,7 @@ final class BuildBehaviorTest {
 
         Assertions.assertInstanceOf(RefusingRules.class, construction.getPlacementRules());
         Assertions.assertSame(ActionVerdict.Reason.INVALID_SITE, verdict.getReason());
-        Assertions.assertSame(TOO_CLOSE, verdict.getPlacement(), "the game's own refusal reaches the check");
-        Assertions.assertSame(ActionVerdict.ofSite(TOO_CLOSE), verdict);
+        Assertions.assertSame(TOO_CLOSE, verdict, "the game's own refusal reaches the check");
     }
 
     @Test
@@ -259,7 +258,7 @@ final class BuildBehaviorTest {
 
         ActionVerdict refused = construction.orderConstruction(request, worker, this.farm, 160, 200);
 
-        Assertions.assertSame(TOO_CLOSE, refused.getPlacement());
+        Assertions.assertSame(TOO_CLOSE, refused);
         Assertions.assertNull(construction.findConstructionType(worker));
     }
 
@@ -291,6 +290,39 @@ final class BuildBehaviorTest {
 
         Assertions.assertEquals(List.of("started 160", "completed 160", "started 96", "completed 96"), events);
         Assertions.assertEquals(2, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
+    }
+
+    @Test
+    void a_queued_construction_whose_site_is_blocked_by_then_is_refused_with_the_site_verdict() {
+        List<String> refusals = new ArrayList<>();
+        Game game = this.createGame(StandardPlacementRules::new, (context, bus) -> bus.addListener(OrderRefusedEvent.TYPE, event -> {
+            OrderTarget target = event.getTarget();
+
+            refusals.add(event.getOrderType() + " " + target.getX() + " " + target.getOperand() + " " + event.getRefusal() + " " + event.isQueued());
+        }));
+        Player player = game.getPlayer(0);
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        ActionRequest request = game.getPlayerActions().getRequest(player);
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.gold, 2 * FARM_COST);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request, worker, this.farm, 160, 200, null, false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request, worker, this.farm, 96, 200, null, true));
+
+        this.createUnit(game, this.hall, 96, 200);
+
+        Simulation simulation = new Simulation(game);
+
+        for (int tick = 0; tick < FRAME_LIMIT && refusals.isEmpty(); tick++) {
+            simulation.tick();
+        }
+
+        Assertions.assertEquals(List.of(this.build + " 96 " + this.farm + " " + ActionVerdict.BLOCKED + " false"), refusals);
+        Assertions.assertEquals(0, orders.getQueuedOrderCount(worker));
+        Assertions.assertNull(construction.findConstructionType(worker), "the refused order ended");
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.farm));
     }
 
     @Test
@@ -342,11 +374,11 @@ final class BuildBehaviorTest {
 
         Assertions.assertNotNull(grid);
         Assertions.assertEquals(TILE_SIZE, grid.getCellWidth());
-        Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn, row, null));
-        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn + 1, row, null));
-        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, siteX, siteY, null));
-        Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110, game.getPlayer(0)), "the player sees the hall");
-        Assertions.assertSame(PlacementVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, MAP_TILES, row, null), "a cell off the map");
+        Assertions.assertSame(ActionVerdict.ALLOWED, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn, row, null));
+        Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, lastBuildableColumn + 1, row, null));
+        Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, rules.checkSite(this.farm, siteX, siteY, null));
+        Assertions.assertSame(ActionVerdict.BLOCKED, rules.checkSite(this.farm, 110, 110, game.getPlayer(0)), "the player sees the hall");
+        Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, rules.checkCell(this.farm, siteX, siteY, MAP_TILES, row, null), "a cell off the map");
     }
 
     @Test
@@ -384,7 +416,8 @@ final class BuildBehaviorTest {
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.farm));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityProvided(player, this.supply, this.humans));
         Assertions.assertTrue(combat.getHitPoints(building) < FARM_HIT_POINTS << FixedPointUtils.FRACTION_BITS);
-        Assertions.assertSame(ActionVerdict.NOT_COMPLETE, game.getSystem(ProductionSystem.KEY).enqueueUnit(building, this.peasant));
+        Assertions.assertSame(ActionVerdict.NOT_COMPLETE,
+                              game.getSystem(ProductionSystem.KEY).enqueue(request, building, this.peasant, OrderTarget.NONE));
         Assertions.assertEquals(FARM_TIME, construction.getConstructionTotalTime(building));
         Assertions.assertSame(this.build, orders.getOrderType(worker));
 

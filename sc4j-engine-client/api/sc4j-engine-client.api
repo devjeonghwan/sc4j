@@ -440,8 +440,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.CancelAction impl
   public boolean isTargeted();
   public boolean issue(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.client.command.CommandTarget, boolean);
   public org.fogofwarlabs.sc4j.engine.client.command.CancelAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType, org.fogofwarlabs.sc4j.engine.production.CancelResearchCommandType);
+  public void cancelConstruction(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void cancelEntry(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.production.QueueEntry);
   public void cancelResearch(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public void cancelSlot(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.entity.Unit, int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.command.CommandAction {
@@ -540,15 +541,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection 
   public void select(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void select(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public void setCapacity(int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.command.ProductionOffers {
-  public boolean isConstructionOffered(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public boolean isProducer(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public boolean isResearchOffered(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
-  public boolean isTrainingOffered(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public boolean isUpgradeOffered(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
-  public org.fogofwarlabs.sc4j.engine.client.command.ProductionOffers(org.fogofwarlabs.sc4j.engine.game.Game);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.command.RallyAction implements org.fogofwarlabs.sc4j.engine.client.command.CommandAction {
@@ -3744,7 +3736,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.ConstructionView exten
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.ContentNames {
   public abstract java.lang.String getName(org.fogofwarlabs.sc4j.engine.content.type.ContentType);
-  public default java.lang.String findSiteRefusalText(org.fogofwarlabs.sc4j.engine.production.PlacementVerdict);
+  public default java.lang.String findSiteRefusalText(org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
@@ -3788,8 +3780,8 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.ProductionView extends
   public abstract float getProgress();
   public abstract int getQueueCapacity();
   public abstract int getQueueLength();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.production.QueueEntry> getQueueEntries();
   public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict getWaitingVerdict();
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.UnitType getQueuedType(int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.view.ProjectileView {
@@ -3891,6 +3883,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
   public abstract org.fogofwarlabs.sc4j.engine.player.Player getOwner();
   public default <T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> T find(org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T>);
   public default boolean hasTag(org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
+  public default java.util.List<org.fogofwarlabs.sc4j.engine.order.QueuedOrder> getQueuedOrders();
   public default org.fogofwarlabs.sc4j.engine.content.type.MovementLayer findMovementLayer();
 }
 
@@ -3919,11 +3912,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLaye
   public boolean isShown();
   public int getCenterX();
   public int getCenterY();
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkSite();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost getGhost();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker, org.fogofwarlabs.sc4j.engine.client.command.Selection);
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findBuilder();
-  public org.fogofwarlabs.sc4j.engine.production.PlacementVerdict checkSite();
   public static final int BLOCKED_GHOST_COLOR = -8355680;
   public static final int GHOST_COLOR = -96;
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);

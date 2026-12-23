@@ -173,7 +173,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
 
         /**
          * Sets the factory of the placement rules the system creates when it is attached, in place of {@link StandardPlacementRules}, such as
-         * rules with footprints of the game's own. Refusals of the game's own rules ({@link PlacementVerdict#ofRefusal}) need no own rules: they
+         * rules with footprints of the game's own. Refusals of the game's own rules ({@link ActionVerdict#ofSiteRefusal}) need no own rules: they
          * are listeners of {@link SiteCheckingEvent}. The system's checks and {@link #getPlacementRules()} use the created rules.
          *
          * @param placementRulesFactory creates the placement rules of the game, with every system of the game created
@@ -503,7 +503,7 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
     public @NotNull ActionVerdict checkConstruction(@NotNull Unit worker, @NotNull UnitType type, int x, int y) {
         ActionVerdict verdict = this.checkConstruction(worker, type);
 
-        return verdict.isAllowed() ? ActionVerdict.ofSite(this.getPlacementRules().checkSite(worker, type, x, y, null)) : verdict;
+        return verdict.isAllowed() ? this.getPlacementRules().checkSite(worker, type, x, y, null) : verdict;
     }
 
     /**

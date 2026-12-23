@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -13,6 +14,8 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +23,8 @@ import java.util.*;
 
 /**
  * Creates the command card of a selection from the game's content and rules: the engine default {@link CommandCardSource}. Offers come from the
- * game's requirements and checks ({@link ProductionOffers}, {@link OrderAction#checkOrder}). The buttons, in this order, up to the card's cells:
+ * game's offers, requirements and checks ({@link ProductionSystem#isOffered}, {@link OrderAction#checkOrder}). The buttons, in this order, up to
+ * the card's cells:
  * <ul>
  *     <li>the mod's {@link OrderButton}s that a selected unit of the local player may take now or later and whose tags it fits;</li>
  *     <li>for the first selected unit of the local player, in content order, every unit type it may construct ({@link ConstructAction}) or
@@ -206,7 +210,9 @@ public class StandardCommandCardSource implements CommandCardSource {
     private final @NotNull CancelAction cancelAction;
     private final @Nullable RallyAction rallyAction;
 
-    private final @NotNull ProductionOffers offers;
+    private final @NotNull PlayerActions actions;
+    private final @NotNull ProductionSystem production;
+    private final @NotNull RequirementSystem requirements;
     private final @NotNull TypeTable<UnitType> unitTypes;
 
     private final @NotNull Map<@NotNull UnitType, @NotNull TrainAction> trainActions;
@@ -238,8 +244,10 @@ public class StandardCommandCardSource implements CommandCardSource {
         this.cancelAction = new CancelAction(game, builder.cancellation, builder.researchCancellation);
         this.rallyAction  = rallying != null ? new RallyAction(game, rallying) : null;
 
-        this.offers    = new ProductionOffers(game);
-        this.unitTypes = game.getContent().getTable(UnitType.KIND);
+        this.actions      = game.getPlayerActions();
+        this.production   = game.getSystem(ProductionSystem.KEY);
+        this.requirements = game.getSystem(RequirementSystem.KEY);
+        this.unitTypes    = game.getContent().getTable(UnitType.KIND);
 
         this.trainActions     = new HashMap<>();
         this.constructActions = new HashMap<>();
@@ -323,7 +331,7 @@ public class StandardCommandCardSource implements CommandCardSource {
 
         RallyAction rally = this.rallyAction;
 
-        if (rally != null && this.offers.isProducer(first)) {
+        if (rally != null && rally.isProducer(first)) {
             this.addButton(buttons, usedKeys, capacity, createButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.getRallyHotkey(), rally,
                                                                      icons -> icons.find(HudIcons.COMMAND, HudIcons.RALLY_COMMAND)));
         }
@@ -377,12 +385,14 @@ public class StandardCommandCardSource implements CommandCardSource {
         TrainUnitCommandType trainCommand = this.training;
         ConstructBuildingCommandType constructCommand = this.construction;
 
+        List<UnitType> constructions = this.actions.getConstructionOffers(unit);
+
         for (UnitType type : this.game.getContent().getDefinition().getTypes(UnitType.KIND).getTypes()) {
             CommandAction action = null;
 
-            if (constructCommand != null && this.offers.isConstructionOffered(player, unit, type)) {
+            if (constructCommand != null && this.isOffered(RequirementAction.BUILD_UNIT, type, constructions, player, unit)) {
                 action = this.constructActions.computeIfAbsent(type, made -> new ConstructAction(this.game, constructCommand, made));
-            } else if (trainCommand != null && this.offers.isTrainingOffered(player, unit, type)) {
+            } else if (trainCommand != null && this.production.isOffered(unit, type)) {
                 action = this.trainActions.computeIfAbsent(type, made -> new TrainAction(this.game, trainCommand, made));
             }
 
@@ -400,7 +410,7 @@ public class StandardCommandCardSource implements CommandCardSource {
 
         if (techCommand != null) {
             for (TechType tech : this.game.getContent().getDefinition().getTypes(TechType.KIND).getTypes()) {
-                if (this.offers.isResearchOffered(player, unit, tech)) {
+                if (this.isOffered(RequirementAction.RESEARCH_TECH, tech, this.actions.getResearchOffers(unit), player, unit)) {
                     ResearchAction action = this.techActions.computeIfAbsent(tech,
                                                                              researched -> ResearchAction.ofTech(this.game, techCommand, researched));
 
@@ -412,7 +422,7 @@ public class StandardCommandCardSource implements CommandCardSource {
 
         if (upgradeCommand != null) {
             for (UpgradeType upgrade : this.game.getContent().getDefinition().getTypes(UpgradeType.KIND).getTypes()) {
-                if (this.offers.isUpgradeOffered(player, unit, upgrade)) {
+                if (this.isOffered(RequirementAction.RESEARCH_UPGRADE, upgrade, this.actions.getUpgradeOffers(unit), player, unit)) {
                     ResearchAction action = ResearchAction.ofUpgrade(this.game, upgradeCommand, upgrade, player);
 
                     this.addButton(buttons, usedKeys, capacity, createButton(this.names.getName(upgrade), this.hotkeys.findHotkey(upgrade), action,
@@ -420,6 +430,14 @@ public class StandardCommandCardSource implements CommandCardSource {
                 }
             }
         }
+    }
+
+    /**
+     * Checks whether a unit of a player is offered a content type: the offers of its type list it and its requirement can be met.
+     */
+    private <T extends ContentType> boolean isOffered(@NotNull RequirementAction<T> action, @NotNull T type, @NotNull List<@NotNull T> offers,
+                                                      @NotNull Player player, @NotNull Unit unit) {
+        return offers.contains(type) && this.requirements.check(action, type, player, unit).isAttainable();
     }
 
     private void addButton(@NotNull List<@NotNull CommandButton> buttons, @NotNull Set<@NotNull Hotkey> usedKeys, int capacity,

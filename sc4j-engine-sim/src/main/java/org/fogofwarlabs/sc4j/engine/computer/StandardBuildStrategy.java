@@ -113,7 +113,7 @@ public class StandardBuildStrategy implements BuildStrategy {
 
     private static boolean isGoodSite(@NotNull ComputerContext context, @NotNull PlacementRules rules, @NotNull UnitType type, @NotNull Unit base,
                                       @Nullable Unit builder, @Nullable Unit container, int x, int y) {
-        if (!rules.checkSite(builder, type, x, y, null).isPlaceable()) {
+        if (!rules.checkSite(builder, type, x, y, null).isAllowed()) {
             return false;
         }
 

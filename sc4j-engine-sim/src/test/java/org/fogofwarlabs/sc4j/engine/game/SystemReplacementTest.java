@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
@@ -27,9 +28,11 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.StopBehavior;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
@@ -216,8 +219,8 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @NotNull UnitType getQueuedType(@NotNull Unit producer, int slot) {
-            throw Exceptions.newIndexOutOfBoundsException("No queue entry {0}; the queue is empty.", slot);
+        public @NotNull List<@NotNull QueueEntry> getQueueEntries(@NotNull Unit producer) {
+            return List.of();
         }
 
         @Override
@@ -255,6 +258,11 @@ final class SystemReplacementTest {
         }
 
         @Override
+        public boolean isOffered(@NotNull Unit producer, @NotNull UnitType type) {
+            return producer.getOwner() != null;
+        }
+
+        @Override
         public @NotNull ActionVerdict checkTraining(@NotNull Unit producer, @NotNull UnitType type) {
             return producer.getOwner() != null && producer.isComplete() ? ActionVerdict.ALLOWED : ActionVerdict.NOT_OWNED;
         }
@@ -265,11 +273,12 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public @NotNull ActionVerdict enqueueUnit(@NotNull Unit producer, @NotNull UnitType type) {
+        public @NotNull ActionVerdict enqueue(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type,
+                                              @NotNull OrderTarget target) {
             Player owner = producer.getOwner();
             ActionVerdict verdict = this.checkTraining(producer, type);
 
-            if (!verdict.isAllowed() || owner == null) {
+            if (request.isPreview() || !verdict.isAllowed() || owner == null) {
                 return verdict;
             }
 
@@ -293,8 +302,8 @@ final class SystemReplacementTest {
         }
 
         @Override
-        public boolean cancelTraining(@NotNull Unit producer, int slot) {
-            return false;
+        public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
+            return ActionVerdict.INVALID_TARGET;
         }
 
         @Override

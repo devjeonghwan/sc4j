@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
@@ -145,7 +146,8 @@ final class StandardGameSceneTest {
             game.getSystem(EconomySystem.KEY).setAmount(person, content.getGold(), GOLD);
 
             for (int entry = 0; entry < QUEUED_KEEPERS; entry++) {
-                Assertions.assertTrue(production.enqueueUnit(keep, content.getKeeper()).isAllowed());
+                Assertions.assertTrue(production.enqueue(game.getPlayerActions().getRequest(person), keep, content.getKeeper(), OrderTarget.NONE)
+                                                .isAllowed());
             }
 
             select(scene, keep);

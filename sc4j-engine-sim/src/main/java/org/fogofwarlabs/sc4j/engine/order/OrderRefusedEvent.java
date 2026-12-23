@@ -11,7 +11,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Tells that an order was not given to a unit: the validator refused an issued order, a listener of {@link OrderIssuingEvent} refused it, or no
- * queued order was left ({@link ActionVerdict#QUEUE_FULL}). The unit's orders stay as they were. A preview publishes no event.
+ * queued order was left ({@link ActionVerdict#QUEUE_FULL}); the unit's orders stay as they were. A preview publishes no event. An order behavior
+ * also tells it for the current order that it finds cannot be carried out, such as a build order whose site does not take the building, before
+ * the order ends.
  */
 public final class OrderRefusedEvent extends PostEvent {
     /**

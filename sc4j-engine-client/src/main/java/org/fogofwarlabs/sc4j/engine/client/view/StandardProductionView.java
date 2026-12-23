@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 /**
  * Reads the production facet of a unit as the engine default {@link ProductionView}, through the game's {@link ProductionSystem}.
@@ -57,19 +58,13 @@ final class StandardProductionView implements ProductionView {
     }
 
     /**
-     * Returns the unit type of a queue entry; slot {@code 0} is the entry in progress.
+     * Returns the entries of the queue, front to back; the entry in progress first ({@link ProductionSystem#getQueueEntries}).
      *
-     * @param slot the queue slot, below the queue length
-     * @return the unit type
-     * @throws IndexOutOfBoundsException if the slot is not below the queue length
+     * @return the entries, empty if the queue is
      */
     @Override
-    public @NotNull UnitType getQueuedType(int slot) {
-        if (slot < 0 || slot >= this.getQueueLength()) {
-            throw Exceptions.newIndexOutOfBoundsException("No queue entry {0}; the queue holds {1}.", slot, this.getQueueLength());
-        }
-
-        return this.production.getQueuedType(this.unit, slot);
+    public @NotNull List<@NotNull QueueEntry> getQueueEntries() {
+        return this.production.getQueueEntries(this.unit);
     }
 
     /**
@@ -103,6 +98,6 @@ final class StandardProductionView implements ProductionView {
             return ActionVerdict.ALLOWED;
         }
 
-        return this.production.checkWaiting(this.unit, this.production.getQueuedType(this.unit, 0));
+        return this.production.checkWaiting(this.unit, this.production.getQueueEntries(this.unit).getFirst().getType());
     }
 }

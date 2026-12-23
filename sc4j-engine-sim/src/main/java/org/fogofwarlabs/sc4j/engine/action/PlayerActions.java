@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.jetbrains.annotations.ApiStatus;
@@ -33,7 +34,7 @@ import java.util.List;
  * Every action and check takes an {@link ActionRequest}. A command type names itself ({@link ActionRequest#ofCommand}); a computer player and
  * the game's own rules use the player's request without command ({@link #getRequest}). The checks run with the request's preview
  * ({@link ActionRequest#getPreview()}); an action of a preview request is its check and changes nothing. The systems receive the request
- * ({@link OrderValidator}, {@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)} and the others).
+ * ({@link OrderValidator}, {@link ProductionSystem#enqueue} and the others).
  * <p>
  * A group order ({@link #issueGroupOrder}) orders each unit of a group on its own, with the order an {@link OrderResolver} chooses and the
  * {@link GroupOrder}, and records the verdict of each unit ({@link GroupVerdicts}). An order the game's own rules chose goes through
@@ -168,7 +169,7 @@ public final class PlayerActions {
 
     /**
      * Checks whether a player may queue a unit type at a producer: the player owns the producer, then the production system's check of the
-     * request's preview ({@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)}).
+     * request's preview ({@link ProductionSystem#enqueue}).
      *
      * @param request  the request of the action
      * @param producer the producing unit
@@ -177,7 +178,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict checkTraining(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
         return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.production.enqueueUnit(request.getPreview(), producer, type);
+                                                          : this.production.enqueue(request.getPreview(), producer, type, OrderTarget.NONE);
     }
 
     /**
@@ -396,7 +397,7 @@ public final class PlayerActions {
 
     /**
      * Queues a unit type at a player's producer after checking that the player owns it; the production system checks and queues the entry with
-     * the request ({@link ProductionSystem#enqueueUnit(ActionRequest, Unit, UnitType)}).
+     * the request, aimed at nothing ({@link ProductionSystem#enqueue}).
      *
      * @param request  the request of the action; a preview is only checked ({@link #checkTraining})
      * @param producer the producing unit
@@ -404,7 +405,8 @@ public final class PlayerActions {
      * @return {@link ActionVerdict#ALLOWED} if the entry was queued or would be for a preview, else why not
      */
     public @NotNull ActionVerdict train(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.enqueueUnit(request, producer, type);
+        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
+                                                          : this.production.enqueue(request, producer, type, OrderTarget.NONE);
     }
 
     /**
@@ -472,16 +474,15 @@ public final class PlayerActions {
     }
 
     /**
-     * Cancels an entry in a slot of a player's producer's queue after checking that the player owns it
-     * ({@link ProductionSystem#cancelTraining(ActionRequest, Unit, int)}).
+     * Cancels an entry of a player's producer's queue after checking that the player owns the producer
+     * ({@link ProductionSystem#cancelTraining}).
      *
-     * @param request  the request of the action; a preview is only checked
-     * @param producer the producing unit
-     * @param slot     the queue slot
+     * @param request the request of the action; a preview is only checked
+     * @param entry   the entry, read from the production system ({@link ProductionSystem#getQueueEntries})
      * @return {@link ActionVerdict#ALLOWED} if the entry was cancelled or would be, else why not
      */
-    public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull Unit producer, int slot) {
-        return producer.getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.cancelTraining(request, producer, slot);
+    public @NotNull ActionVerdict cancelTraining(@NotNull ActionRequest request, @NotNull QueueEntry entry) {
+        return entry.getProducer().getOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED : this.production.cancelTraining(request, entry);
     }
 
     /**

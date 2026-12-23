@@ -450,17 +450,21 @@ registration.getGameDefinition()
   - 커맨드가 다른 명령으로 짓는 게임은 `PlayerActions.build(request, worker, type, x, y, orderType, queued)`로 커맨드마다 명령을 넘깁니다. `null`이나 명령 없는 형태는 시스템이 고른 명령을 씁니다.
   - 표준 시스템은 설정의 건설 명령(`setBuildOrder`, `addBuildOrder`)을 주고 다른 것은 거부합니다.
   - `BuildBehavior`는 명령이 시작할 때 부지를 다시 검사하고 시스템의 단계로 건물을 놓습니다: `placeBuilding`, `attachBuilder`, `detachBuilder`.
+  - 명령이 시작할 때나 건물을 놓을 때 거부된 부지는 부지의 판정을 담은 `OrderRefusedEvent`로 명령을 끝냅니다.
   - `setConstructionRemainingTime(building, time)`은 남은 시간을 바꾸고, `ConstructionAdvancingEvent`는 한 틱에 건물이 얼마나 나아가는지 정합니다(`setAmount`, 취소 = 진행 없음).
   - 이벤트: `ConstructionStartedEvent`, `ConstructionCompletedEvent`, `ConstructionCancelledEvent`.
-  - 그 `PlacementRules`: 점유 영역, `PlacementVerdict`를 주는 `checkSite`, 배치 방해물, 탐색의 부지 간격. 맵 밖 유닛은 부지를 막지 않습니다.
+  - 그 `PlacementRules`: 점유 영역, `ActionVerdict`(`ALLOWED`, `NOT_BUILDABLE`, `BLOCKED` 또는 게임 자신의 거부)를 주는 `checkSite`, 배치 방해물, 탐색의 부지 간격. 맵 밖 유닛은 부지를 막지 않습니다.
 - 부지 검사는 건설자를 받습니다(`checkSite(builder, type, x, y, viewer)`, `checkCell(builder, ...)`).
   - 부지로 가거나 건물이 되는 건설자(일꾼 등)는 부지를 막지 않고, 그대로 남는 건설자(건물 등)는 막습니다.
   - `SiteCheckingEvent`는 표준 규칙이 놓을 수 있다고 본 부지에 게임 자신의 거부를 더합니다(`setRefusal(verdict)`). 미리 보기도 묻으므로 리스너는 아무것도 바꾸지 않습니다.
   - 표준 건설 시스템은 게임이 주는 규칙으로 검사합니다(`StandardConstructionSystem.Builder.setPlacementRulesFactory(game -> ...)`, 기본값 `StandardPlacementRules`).
-  - 게임 자신의 거부는 `PlacementVerdict.ofRefusal(name)` 상수이며 `getPlacement()`와 함께 `ActionVerdict.Reason.INVALID_SITE`로 보고됩니다. 클라이언트는 게임의 `ContentNames.findSiteRefusalText(refusal)`이 주는 텍스트를 보여 줍니다.
+  - 게임 자신의 거부는 이유가 `ActionVerdict.Reason.INVALID_SITE`인 `ActionVerdict.ofSiteRefusal(name)` 상수입니다(`findSiteRefusalName()`). 클라이언트는 게임의 `ContentNames.findSiteRefusalText(refusal)`이 주는 텍스트를 보여 줍니다.
 - 집결 지점은 점이나 유닛입니다(`RallyPoints.setRallyTarget(producer, target)`, `findRallyTarget(producer)`, `PlayerActions.setRallyTarget`, `SetRallyPointCommandType.create(game, producer, target)`).
   - 만들어진 유닛은 표적 유닛으로 가는 집결 명령을 받고(`StandardRallyPoints`가 `UnitProducedEvent`를 들음), 게임을 떠난 표적은 마지막으로 정한 자리에 점을 남깁니다.
 - 생산과 연구:
+  - 대기열은 `QueueEntry` 객체를 가지며 `getQueueEntries(producer)`로 앞에서 뒤로 읽습니다(`getProducer`, `getSlot`, `getType`, `getTarget`). 읽은 항목은 대기열이 바뀔 때까지 씁니다. 표준 시스템은 대기열에 있는 동안 항목을 같은 항목으로 둡니다(두 번 읽어도 같고, 대기열을 떠난 항목은 거절합니다).
+  - `enqueue(request, producer, type, target)`는 만들 대상인 `OrderTarget`(없으면 `OrderTarget.NONE`)과 함께 항목을 더하고, `cancelTraining(request, entry)`는 항목을 빼고, `moveQueueEntry(entry, slot)`는 항목을 옮깁니다(선택, `UnsupportedOperationException`). 표준 시스템은 옮기기로 맨 앞을 잃은 시작한 맨 앞 항목을 멈춥니다.
+  - `isOffered(producer, type)`는 생산자가 유닛 타입을 제시하는지 알려 줍니다: 소유자, 대기열, `TRAINS`, 충족할 수 있는 요구 조건. 커맨드 카드와 집결 행동이 이것을 읽습니다.
   - `setQueueRemainingTime(producer, time)`과 `setResearchRemainingTime(producer, time)`은 시작한 항목과 연구의 남은 시간을 바꿉니다.
   - `ProductionAdvancingEvent`와 `ResearchAdvancingEvent`는 한 틱에 얼마나 나아가는지 정합니다(`setAmount`, 취소 = 진행 없음).
   - 이벤트: `QueueEntryAddedEvent`, `ClearCause`(`PRODUCED`, `CANCELLED` 또는 게임 자신의 것)를 가진 `QueueEntryClearedEvent`, `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
@@ -702,7 +706,7 @@ sink.submit(player, train, train.create(game, building, type));
 - `OrderSystem.issue(request, unit, type, target, queued)`는 시스템의 `OrderValidator`(기본값 `StandardOrderValidator`: 표적 종류, 대기 가능, 중단 가능, `ISSUE_ORDER` 요구 조건)를 돌리고 `ActionVerdict`를 돌려줍니다. 대기 명령이 더 남지 않으면 대기 명령(미리 보기 포함)은 `QUEUE_FULL`입니다.
 - 커맨드와 컴퓨터 플레이어는 먼저 소유자를 검사하는 `PlayerActions.issueOrder`로 닿습니다.
 - 표준 명령 시스템은 검증기가 허락한 명령을 `OrderIssuingEvent`로 묻고, 리스너가 남긴 대로 다시 검사하지 않고 줍니다. 미리 보기는 리스너에게 묻지 않습니다.
-- 준 명령은 `OrderIssuedEvent`(내린 명령과 맡긴 명령. 바꾸는 명령은 시작한 뒤)로, 주지 않은 명령은 `OrderRefusedEvent`(검증기, 리스너, `QUEUE_FULL`)로 알립니다.
+- 준 명령은 `OrderIssuedEvent`(내린 명령과 맡긴 명령. 바꾸는 명령은 시작한 뒤)로, 주지 않은 명령은 `OrderRefusedEvent`(검증기, 리스너, `QUEUE_FULL`)로 알립니다. 현재 명령을 수행할 수 없다고 판단한 행동도 명령을 끝내기 전에 같은 방식으로 알립니다.
 - `OrderSystem.getQueuedOrders(unit)`은 현재 명령 뒤의 명령을 처음부터 끝까지 읽기 전용 `QueuedOrder`(`getType`, `getTargetX`, `getTargetY`, `findTargetUnit`, `findOperand`)로 읽습니다.
 - 행동이나 시스템은 검사 없이 `assignOrder(unit, type, target)`로 유닛을 다음 명령으로 옮기고, `assignOrder(unit, type, target, true)`로 명령을 뒤에 붙입니다.
 - `checkAssignment(unit, type, target, queued)`는 명령을 주지 않고 같은 답을 합니다(표준 시스템: 대기 명령이 더 남지 않으면 대기 명령은 `QUEUE_FULL`).
@@ -723,10 +727,11 @@ sink.submit(player, train, train.create(game, building, type));
 
 생산 행동:
 
-- `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction`, `cancelResearch`는 `build`처럼 요청을 생산, 연구, 건설 시스템에 넘깁니다: `ProductionSystem.enqueueUnit(request, producer, type)`과 `cancelTraining(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)`, `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
+- `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction`, `cancelResearch`는 `build`처럼 요청을 생산, 연구, 건설 시스템에 넘깁니다: `ProductionSystem.enqueue(request, producer, type, target)`와 `cancelTraining(request, entry)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)`, `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
 - `checkTraining`, `checkResearch`, `checkUpgrade`는 요청의 미리 보기를 넘깁니다.
 - 자기 커맨드 검사나 기술과 업그레이드를 따로 취소하는 커맨드처럼 생산 규칙이 커맨드에 따라 다른 게임은 이 형태들을 재정의하며, 플레이어 행동 옆에 따로 경로를 두지 않습니다.
-- 기본 구현은 미리 보기에 시스템의 검사(`checkTraining`, `checkResearch`, `checkUpgrade`, 취소는 취소할 것이 있는지)로 답하고, 실행 요청에는 요청 없는 형태를 돌립니다.
+- 생산 시스템은 모든 변경에서 요청을 받으며, 미리 보기에는 자기 검사(`checkTraining`, 취소는 항목이 대기열에 있는지)로 답합니다.
+- 연구와 건설의 기본 구현은 미리 보기에 시스템의 검사(`checkResearch`, `checkUpgrade`, 취소는 취소할 것이 있는지)로 답하고, 실행 요청에는 요청 없는 형태를 돌립니다.
 
 집단 명령:
 
@@ -1089,6 +1094,8 @@ HUD 위젯:
 - `getPlayerView(player)`는 진영, 팀, 색, 컨트롤러를, `getRelations()`는 동맹과 적을, `findPlacementRules()`는 건설 규칙이나 `null`을 줍니다.
 - 배치 규칙과 패싯은 선택 사항입니다: 건설과 유닛 상태가 자기 것인 게임은 `GameView`와 `UnitView`를 직접 구현하며, 자기 `PlacementRules`나 규칙 없음, 자기 패싯이나 패싯 없음을 씁니다(`UnitView.find`는 기본으로 아무것도 주지 않음). 규칙이 없으면 클라이언트는 점유 영역을 보여 주지 않고 건설 커맨드는 고른 표적을 씁니다.
 - `UnitView`는 모든 유닛의 핵심(타입, 소유자, 위치, 경계, 명령, 시뮬레이션의 `Direction`인 방향, 이동, 시각)과, 유닛이 가진 동안 `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`로 찾는 패싯을 가집니다.
+- `UnitView.getQueuedOrders()`는 현재 명령 뒤의 명령을 읽습니다(기본은 없음). 배치 레이어는 선택한 유닛의 대기 중인 건설 명령의 부지를 보여 줍니다.
+- 생산 패싯은 대기열을 항목으로 읽습니다(`ProductionView.getQueueEntries()`). 대기열 패널은 누른 항목을 취소합니다(`CancelAction.cancelEntry`).
 - 게임은 자기 `ViewFacet`을 더하거나 `setFacet(facet, factory)`로 엔진 패싯의 팩토리를 바꿉니다.
 - `getUnits()`는 게임의 유닛을, `getDyingUnits()`는 죽는 유닛을 줍니다. 유닛 레이어는 둘을 한 깊이 순서로 그리며(`UnitDrawOrder`), 죽는 유닛은 죽음 애니메이션의 프레임으로 그립니다. 선택, 고르기, 표적은 죽는 유닛을 보지 못합니다.
 
@@ -1096,7 +1103,7 @@ HUD 위젯:
 
 - 규칙은 시뮬레이션에 남습니다: 행동(`OrderAction`, `TrainAction`, `ConstructAction`, `ResearchAction`, `RallyAction`, `CancelAction`)은 `PlayerActions.check*`의 `ActionVerdict`로 거부합니다.
 - `OrderAction`은 유닛마다 명령을 표적과 함께 검사하고(`checkOrder(request, unit, type, target, queued)`, 행동 커맨드의 미리 보기), 표적을 알기 전(커맨드 카드, 거부)에는 모든 표적 종류가 받는 표적인 유닛 자신의 위치로 검사합니다.
-- `StandardCommandCardSource`(`Builder`)는 선택한 유닛의 타입이 나열하고(`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`에서) 게임의 요구 조건이 그 유닛에 얻을 수 있게 하는 것(`RequirementResult.isAttainable`, `ProductionOffers`)을 제시합니다.
+- `StandardCommandCardSource`(`Builder`)는 선택한 유닛의 타입이 나열하고(`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`에서) 게임의 요구 조건이 그 유닛에 얻을 수 있게 하는 것(`RequirementResult.isAttainable`, `ProductionSystem.isOffered`)을 제시합니다.
 - `ConstructAction`은 커맨드가 실행하는 건설 행동의 미리 보기(`PlayerActions.build`)로 가리킨 부지를 검사하므로, 건설 시스템이 명령 시 부지를 검사할 때 규칙이 거부하는 부지처럼 명령이 거부될 부지를 거부합니다.
 - `CancelAction`은 커맨드 요청의 미리 보기가 허용할 때만(`PlayerActions.cancel`, `cancelResearch`) 취소를 보여 주고 제출하므로, 게임 시스템의 취소 규칙이 취소 버튼도 정합니다.
 - 배치 영역은 로컬 플레이어가 아는 부지대로 부지 격자의 셀(정사각이나 쿼터뷰 마름모)마다 `PlacementRules.checkSite`와 `checkCell`을 보여 줍니다.

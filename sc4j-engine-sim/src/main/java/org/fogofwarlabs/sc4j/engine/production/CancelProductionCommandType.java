@@ -15,21 +15,22 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
- * Cancels one queue entry of a player's producing unit ({@link ProductionSystem#cancelTraining(ActionRequest, Unit, int)}) or the construction of a
- * building under construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}). A mod registers it in its
+ * Cancels one queue entry of a player's producing unit ({@link ProductionSystem#cancelTraining(ActionRequest, QueueEntry)}) or the construction of
+ * a building under construction ({@link ConstructionSystem#cancelConstruction(ActionRequest, Unit)}). A mod registers it in its
  * {@link CommandRegistry} under the id of its command stream.
  * {@snippet :
  * CancelProductionCommandType cancel = new CancelProductionCommandType(3);
- * sink.submit(player, cancel, cancel.create(game, producer, slot));
+ * sink.submit(player, cancel, cancel.create(game, entry));
  *}
  * <p>
  * The payload is {@value #PAYLOAD_LENGTH} little-endian bytes: a reference to the producer (eight bytes, {@link EntityRef#encode()}) and the queue
- * slot (one byte). Executing a command does nothing for a producer whose pool slot is freed or reused. Otherwise it cancels by the producer's
- * lifecycle state: a building under construction cancels its construction whatever the slot ({@link PlayerActions#cancelConstruction}), any
- * other unit cancels the entry in the slot ({@link PlayerActions#cancelTraining}); a unit the issuing player does not own is refused, and an
- * empty slot does nothing.
+ * slot of the entry (one byte). Executing a command does nothing for a producer whose pool slot is freed or reused. Otherwise it cancels by the
+ * producer's lifecycle state: a building under construction cancels its construction whatever the slot ({@link PlayerActions#cancelConstruction}),
+ * any other unit cancels the entry in the slot when the command runs ({@link ProductionSystem#getQueueEntries},
+ * {@link PlayerActions#cancelTraining}); a unit the issuing player does not own is refused, and an empty slot does nothing.
  * <p>
  * Determinism contract: executing a command changes only the producer's queue or construction and the owner's resources and capacity, through
  * the game's player actions.
@@ -70,21 +71,32 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
 
 
     /**
-     * Creates a {@link CancelProductionCommand} instance that cancels a queue slot of a producer, or the construction of a building under
-     * construction.
+     * Creates a {@link CancelProductionCommand} instance that cancels the construction of a building under construction.
      *
-     * @param game     the game the producer belongs to
-     * @param producer the producing unit, or the building under construction
-     * @param slot     the queue slot, {@code 0} up to {@link #MAXIMUM_SLOT}; {@code 0} for a building under construction
+     * @param game     the game the building belongs to
+     * @param building the building under construction
      * @return the created {@link CancelProductionCommand} instance
-     * @throws IllegalArgumentException if the slot is outside {@code 0} to {@link #MAXIMUM_SLOT}
      */
-    public @NotNull CancelProductionCommand create(@NotNull Game game, @NotNull Unit producer, int slot) {
+    public @NotNull CancelProductionCommand create(@NotNull Game game, @NotNull Unit building) {
+        return new CancelProductionCommand(game.getPool(Unit.KIND).createRef(building), 0);
+    }
+
+    /**
+     * Creates a {@link CancelProductionCommand} instance that cancels an entry of a producer's queue, named by its slot.
+     *
+     * @param game  the game the producer belongs to
+     * @param entry the entry, read from the game's production system
+     * @return the created {@link CancelProductionCommand} instance
+     * @throws IllegalArgumentException if the entry's slot is above {@link #MAXIMUM_SLOT}
+     */
+    public @NotNull CancelProductionCommand create(@NotNull Game game, @NotNull QueueEntry entry) {
+        int slot = entry.getSlot();
+
         if (slot < 0 || slot > MAXIMUM_SLOT) {
             throw Exceptions.newIllegalArgumentException("Invalid queue slot: {0}", slot);
         }
 
-        return new CancelProductionCommand(game.getPool(Unit.KIND).createRef(producer), slot);
+        return new CancelProductionCommand(game.getPool(Unit.KIND).createRef(entry.getProducer()), slot);
     }
 
     /**
@@ -138,8 +150,14 @@ public final class CancelProductionCommandType implements CommandType<CancelProd
 
         if (producer.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
             actions.cancelConstruction(request, producer);
-        } else {
-            actions.cancelTraining(request, producer, command.getSlot());
+
+            return;
+        }
+
+        List<QueueEntry> entries = game.getSystem(ProductionSystem.KEY).getQueueEntries(producer);
+
+        if (command.getSlot() < entries.size()) {
+            actions.cancelTraining(request, entries.get(command.getSlot()));
         }
     }
 }

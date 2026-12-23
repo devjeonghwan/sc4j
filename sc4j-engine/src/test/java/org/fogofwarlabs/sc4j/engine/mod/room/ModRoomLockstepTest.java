@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommand;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommand;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
@@ -232,7 +233,7 @@ final class ModRoomLockstepTest {
 
             if (!this.cancelled && tick == QUEUE_CANCEL_TICK) {
                 sink.submit(person, scenario.getStandardCommands().getCancelCommand(),
-                            scenario.getStandardCommands().getCancelCommand().create(this.game, hall, 0));
+                            new CancelProductionCommand(this.game.getPool(Unit.KIND).createRef(hall), 0));
                 this.cancelled = true;
             }
 

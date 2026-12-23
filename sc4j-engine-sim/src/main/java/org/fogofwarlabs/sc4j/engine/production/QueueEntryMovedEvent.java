@@ -8,7 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Announces that a queue entry of a producer moved from one slot to another, for example to an earlier slot after a cancel.
+ * Announces that a queue entry of a producer moved from one slot to another: to an earlier slot after a cancel or a produced entry, or by a
+ * move ({@link ProductionSystem#moveQueueEntry}).
  */
 public final class QueueEntryMovedEvent extends PostEvent {
     /**

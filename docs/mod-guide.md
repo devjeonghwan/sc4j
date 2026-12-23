@@ -450,17 +450,21 @@ Roles:
   - A game whose commands build by different orders passes each command's order with `PlayerActions.build(request, worker, type, x, y, orderType, queued)`; `null` or the form without order takes the order the system chooses.
   - The standard system gives the build orders of its settings (`setBuildOrder`, `addBuildOrder`) and refuses any other.
   - `BuildBehavior` checks the site again when the order starts and places the building through the system's steps: `placeBuilding`, `attachBuilder`, `detachBuilder`.
+  - A site refused when the order starts or when the building is placed ends the order with `OrderRefusedEvent`, which carries the site's verdict.
   - `setConstructionRemainingTime(building, time)` changes the time left; `ConstructionAdvancingEvent` sets how far a tick advances a building (`setAmount`, cancel = no progress).
   - Events: `ConstructionStartedEvent`, `ConstructionCompletedEvent`, `ConstructionCancelledEvent`.
-  - Its `PlacementRules`: footprint, `checkSite` with a `PlacementVerdict`, placement blockers, the site step of searches. Units off the map block no site.
+  - Its `PlacementRules`: footprint, `checkSite` with an `ActionVerdict` (`ALLOWED`, `NOT_BUILDABLE`, `BLOCKED` or a game's own refusal), placement blockers, the site step of searches. Units off the map block no site.
 - A site check names its builder (`checkSite(builder, type, x, y, viewer)`, `checkCell(builder, ...)`).
   - A builder that goes to the site or becomes the building, such as a worker, does not block it; one that stays, such as a building, does.
   - `SiteCheckingEvent` adds a game's own refusals to a site the standard rules find placeable (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing.
   - The standard construction system checks with the rules the game supplies (`StandardConstructionSystem.Builder.setPlacementRulesFactory(game -> ...)`, `StandardPlacementRules` by default).
-  - A game's own refusal is a `PlacementVerdict.ofRefusal(name)` constant, reported as `ActionVerdict.Reason.INVALID_SITE` with `getPlacement()`; the client shows the text the game's `ContentNames.findSiteRefusalText(refusal)` gives for it.
+  - A game's own refusal is an `ActionVerdict.ofSiteRefusal(name)` constant with the reason `ActionVerdict.Reason.INVALID_SITE` (`findSiteRefusalName()`); the client shows the text the game's `ContentNames.findSiteRefusalText(refusal)` gives for it.
 - A rally point is a point or a unit (`RallyPoints.setRallyTarget(producer, target)`, `findRallyTarget(producer)`, `PlayerActions.setRallyTarget`, `SetRallyPointCommandType.create(game, producer, target)`).
   - Made units get the rally order on the target unit (`StandardRallyPoints` listens to `UnitProducedEvent`), and a target that left the game leaves the point where it was last set.
 - Production and research:
+  - A queue holds `QueueEntry` objects, read front to back with `getQueueEntries(producer)` (`getProducer`, `getSlot`, `getType`, `getTarget`); a reader keeps an entry until its queue changes, and the standard system keeps an entry the same entry while it is queued (two reads are equal, an entry that left the queue is refused).
+  - `enqueue(request, producer, type, target)` adds an entry with the `OrderTarget` it is made for (`OrderTarget.NONE` for none), `cancelTraining(request, entry)` removes one and `moveQueueEntry(entry, slot)` moves one (optional, `UnsupportedOperationException`); the standard system stops a started front entry that a move takes from the front.
+  - `isOffered(producer, type)` tells whether a producer offers a unit type: owner, queue, `TRAINS` and a requirement that can be met. The command card and the rally action read it.
   - `setQueueRemainingTime(producer, time)` and `setResearchRemainingTime(producer, time)` change the time left of the started entry and the research.
   - `ProductionAdvancingEvent` and `ResearchAdvancingEvent` set how far a tick advances them (`setAmount`, cancel = no progress).
   - Events: `QueueEntryAddedEvent`, `QueueEntryClearedEvent` with its `ClearCause` (`PRODUCED`, `CANCELLED` or a game's own), `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
@@ -702,7 +706,7 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 - `OrderSystem.issue(request, unit, type, target, queued)` runs the system's `OrderValidator` (default `StandardOrderValidator`: target kind, queueable, interruptible, the `ISSUE_ORDER` requirement) and returns the `ActionVerdict`: `QUEUE_FULL` for a queued order, a preview too, when no queued order is left.
 - Commands and computer players reach it through `PlayerActions.issueOrder`, which checks the owner first.
 - The standard order system asks `OrderIssuingEvent` for an order the validator allowed and gives the order as the listeners left it, without a second check; a preview asks no listener.
-- It announces a given order with `OrderIssuedEvent` (issued or assigned; a replacing order once it started) and an order not given with `OrderRefusedEvent` (validator, listener or `QUEUE_FULL`).
+- It announces a given order with `OrderIssuedEvent` (issued or assigned; a replacing order once it started) and an order not given with `OrderRefusedEvent` (validator, listener or `QUEUE_FULL`); a behavior that finds its current order cannot be carried out announces it the same way before the order ends.
 - `OrderSystem.getQueuedOrders(unit)` reads the orders after the current one, first to last, as read-only `QueuedOrder`s (`getType`, `getTargetX`, `getTargetY`, `findTargetUnit`, `findOperand`).
 - A behavior or system moves a unit to its next order unchecked with `assignOrder(unit, type, target)` and appends an order unchecked with `assignOrder(unit, type, target, true)`.
 - `checkAssignment(unit, type, target, queued)` answers the same without giving the order (the standard system: `QUEUE_FULL` for a queued order when no queued order is left).
@@ -723,10 +727,11 @@ Requests:
 
 Production actions:
 
-- `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction` and `cancelResearch` hand the request on to the production, research and construction systems, as `build` does: `ProductionSystem.enqueueUnit(request, producer, type)` and `cancelTraining(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)` and `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
+- `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction` and `cancelResearch` hand the request on to the production, research and construction systems, as `build` does: `ProductionSystem.enqueue(request, producer, type, target)` and `cancelTraining(request, entry)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)` and `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
 - `checkTraining`, `checkResearch` and `checkUpgrade` hand them the request's preview.
 - A game whose production rules depend on the command, such as its own command checks or separate commands that cancel a tech and an upgrade, overrides these forms and needs no path of its own beside the player actions.
-- Their defaults answer a preview with the system's check (`checkTraining`, `checkResearch`, `checkUpgrade`; for a cancel, whether there is something to cancel) and run the form without request for an executing request.
+- The production system takes the request in every change; it answers a preview with its check (`checkTraining`; for a cancel, whether the entry is in the queue).
+- The research and construction defaults answer a preview with the system's check (`checkResearch`, `checkUpgrade`; for a cancel, whether there is something to cancel) and run the form without request for an executing request.
 
 Group orders:
 
@@ -1089,6 +1094,8 @@ Game view:
 - `getPlayerView(player)` gives faction, team, colour and controller; `getRelations()` gives allies and enemies; `findPlacementRules()` gives the construction rules, or `null`.
 - Placement rules and facets are optional: a game whose construction and unit state are its own implements `GameView` and `UnitView` itself, with its own `PlacementRules` or none and its own facets or none (`UnitView.find` gives none by default). Without rules the client shows no footprint and the build command takes the picked target.
 - A `UnitView` has the core of every unit (type, owner, position, bounds, order, heading as the simulation's `Direction`, motion, visual) and facets found with `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES` while the unit has them.
+- `UnitView.getQueuedOrders()` reads the orders after the current one (none by default); the placement layer shows the sites of the queued construction orders of the selected units.
+- The production facet reads the queue as entries (`ProductionView.getQueueEntries()`); the queue panel cancels the pressed entry (`CancelAction.cancelEntry`).
 - A game adds its own `ViewFacet` or replaces an engine facet's factory with `setFacet(facet, factory)`.
 - `getUnits()` gives the units in the game and `getDyingUnits()` the dying ones. The unit layers draw both in one depth order (`UnitDrawOrder`), a dying unit at the frame of its death animation; selection, picking and targets never see a dying unit.
 
@@ -1096,7 +1103,7 @@ Client actions:
 
 - Rules stay in the simulation: the actions (`OrderAction`, `TrainAction`, `ConstructAction`, `ResearchAction`, `RallyAction`, `CancelAction`) refuse with the `ActionVerdict` of `PlayerActions.check*`.
 - `OrderAction` checks each unit's order with its target (`checkOrder(request, unit, type, target, queued)`, with the preview of the action's command), and before a target is known (the command card, a refusal) with the unit and its own position, a target every target kind takes.
-- `StandardCommandCardSource` (`Builder`) offers what the selected unit's type lists (`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, from `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`) and the game's requirements make attainable for it (`RequirementResult.isAttainable`, `ProductionOffers`).
+- `StandardCommandCardSource` (`Builder`) offers what the selected unit's type lists (`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, from `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`) and the game's requirements make attainable for it (`RequirementResult.isAttainable`, `ProductionSystem.isOffered`).
 - `ConstructAction` checks the pointed site with the preview of the build action its command executes (`PlayerActions.build`), so it refuses a site the order would be refused at, such as one the rules refuse when the construction system checks the site on order.
 - `CancelAction` shows and submits a cancel only when the preview of its command's request allows it (`PlayerActions.cancel`, `cancelResearch`), so the cancel rules of the game's systems decide the cancel button too.
 - The placement footprint shows `PlacementRules.checkSite` and `checkCell` per cell of the site grid (squares or isometric diamonds) as the local player knows the site.

@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.CancelProductionCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
@@ -217,9 +218,9 @@ final class ProductionQueuePanelTest {
         Assertions.assertNotNull(keep);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
-        production.enqueueUnit(keep, content.getKeeper());
-        production.enqueueUnit(keep, content.getKeeper());
-        production.enqueueUnit(keep, content.getKeeper());
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
@@ -302,8 +303,8 @@ final class ProductionQueuePanelTest {
         Assertions.assertNotNull(keep);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
-        production.enqueueUnit(keep, content.getKeeper());
-        production.enqueueUnit(keep, content.getKeeper());
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new EmptyFont())) {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new EmptyFont(),
@@ -353,9 +354,9 @@ final class ProductionQueuePanelTest {
         Assertions.assertNotNull(worker);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
-        production.enqueueUnit(keep, content.getKeeper());
-        production.enqueueUnit(keep, content.getKeeper());
-        production.enqueueUnit(keep, content.getKeeper());
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), BUILDING_GOLD);
 
         Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
@@ -415,7 +416,7 @@ final class ProductionQueuePanelTest {
             screen.getHud().setQueueDisplay(panel);
             screen.setListener(listener);
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
-            production.enqueueUnit(keep, content.getKeeper());
+            production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
             session.runTick();
             screen.update(0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

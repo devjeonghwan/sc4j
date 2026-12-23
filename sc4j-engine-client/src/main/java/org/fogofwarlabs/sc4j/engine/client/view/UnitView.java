@@ -3,9 +3,13 @@ package org.fogofwarlabs.sc4j.engine.client.view;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Reads the state of one unit at each call: type, owner, tags, movement layer, position, bounds, order and its target, heading, motion, visual, and
@@ -90,6 +94,18 @@ public interface UnitView {
      * @return the unit the current order aims at, or {@code null} if the order has no target unit
      */
     @Nullable Unit getOrderTarget();
+
+    /**
+     * Returns the orders queued after the current order, first to last, as the order system reads them ({@link OrderSystem#getQueuedOrders}).
+     * The list is valid until the unit's orders change.
+     * <p>
+     * The default returns an empty list.
+     *
+     * @return the queued orders, empty if the unit has none
+     */
+    default @NotNull List<@NotNull QueuedOrder> getQueuedOrders() {
+        return List.of();
+    }
 
     /**
      * @return the direction the unit faces, in the resolution of the simulation's motion model

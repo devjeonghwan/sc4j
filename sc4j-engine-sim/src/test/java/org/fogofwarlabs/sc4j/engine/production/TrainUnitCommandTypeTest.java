@@ -69,7 +69,7 @@ final class TrainUnitCommandTypeTest {
         this.train.execute(game, game.getPlayer(0), this.train.create(game, producer, this.soldier));
 
         Assertions.assertEquals(1, game.getSystem(ProductionSystem.KEY).getQueueLength(producer));
-        Assertions.assertSame(this.soldier, game.getSystem(ProductionSystem.KEY).getQueuedType(producer, 0));
+        Assertions.assertSame(this.soldier, game.getSystem(ProductionSystem.KEY).getQueueEntries(producer).getFirst().getType());
 
         this.train.execute(game, game.getPlayer(0), new TrainUnitCommand(game.getPool(Unit.KIND).createRef(producer), 99));
 

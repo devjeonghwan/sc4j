@@ -136,16 +136,11 @@ public interface OrderSystem extends GameSystem {
     /**
      * Returns the orders queued after a unit's current order, first to last. The list is a new read-only list; its queued orders are valid until
      * the unit's orders change.
-     * <p>
-     * The default throws {@link UnsupportedOperationException}; an implementation that keeps queued orders overrides it.
      *
      * @param unit the unit
      * @return the queued orders, empty if the unit has none
-     * @throws UnsupportedOperationException if the implementation cannot read its queued orders
      */
-    default @NotNull List<@NotNull QueuedOrder> getQueuedOrders(@NotNull Unit unit) {
-        throw Exceptions.newUnsupportedOperationException("The order system {0} cannot read its queued orders.", this);
-    }
+    @NotNull List<@NotNull QueuedOrder> getQueuedOrders(@NotNull Unit unit);
 
 
     /**

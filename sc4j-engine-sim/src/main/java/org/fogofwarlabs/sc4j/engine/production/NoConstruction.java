@@ -86,11 +86,11 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
          * @param x       the x coordinate of the site's center
          * @param y       the y coordinate of the site's center
          * @param viewer  the player whose view counts, or {@code null} for every unit
-         * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
+         * @return {@link ActionVerdict#NOT_BUILDABLE}: no site takes a building
          */
         @Override
-        public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
-            return PlacementVerdict.NOT_BUILDABLE;
+        public @NotNull ActionVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
         /**
@@ -105,12 +105,12 @@ public final class NoConstruction implements ConstructionSystem, TickPhase {
          * @param column  the column of the cell on the site grid ({@link #findSiteGrid})
          * @param row     the row of the cell on the site grid
          * @param viewer  the player whose view counts, or {@code null} for every unit
-         * @return {@link PlacementVerdict#NOT_BUILDABLE}: no site takes a building
+         * @return {@link ActionVerdict#NOT_BUILDABLE}: no site takes a building
          */
         @Override
-        public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
-                                                   @Nullable Player viewer) {
-            return PlacementVerdict.NOT_BUILDABLE;
+        public @NotNull ActionVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                                @Nullable Player viewer) {
+            return ActionVerdict.NOT_BUILDABLE;
         }
     }
 

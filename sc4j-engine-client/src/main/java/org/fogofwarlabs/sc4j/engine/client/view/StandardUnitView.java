@@ -12,10 +12,13 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Reads one unit as the engine default {@link UnitView}, through the game's unit type table, {@link UnitBounds}, {@link OrderSystem}, movement and
@@ -190,6 +193,16 @@ final class StandardUnitView implements UnitView {
     @Override
     public @Nullable Unit getOrderTarget() {
         return this.orders.getOrderTargetUnit(this.unit);
+    }
+
+    /**
+     * Returns the orders queued after the current order, first to last ({@link OrderSystem#getQueuedOrders}).
+     *
+     * @return the queued orders, empty if the unit has none
+     */
+    @Override
+    public @NotNull List<@NotNull QueuedOrder> getQueuedOrders() {
+        return this.orders.getQueuedOrderCount(this.unit) > 0 ? this.orders.getQueuedOrders(this.unit) : List.of();
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
@@ -126,9 +127,9 @@ final class StandardProductionSystemTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST + 20);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(producer, this.soldier));
-        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(producer, this.soldier));
-        Assertions.assertSame(this.ore, production.enqueueUnit(producer, this.soldier).getResourceKind());
+        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.soldier));
+        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.soldier));
+        Assertions.assertSame(this.ore, enqueue(game, producer, this.soldier).getResourceKind());
         Assertions.assertEquals(20, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(2, production.getQueueLength(producer));
 
@@ -166,23 +167,144 @@ final class StandardProductionSystemTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST);
         game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
         this.runTicks(game, 1);
 
-        Assertions.assertTrue(production.cancelTraining(producer, 0));
-        Assertions.assertFalse(production.cancelTraining(producer, 0));
+        Assertions.assertTrue(cancel(game, producer, 0));
+        Assertions.assertFalse(cancel(game, producer, 0));
         Assertions.assertEquals(2 * SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
 
-        production.enqueueUnit(producer, this.soldier);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.soldier);
         this.slotEvents.clear();
 
-        Assertions.assertTrue(production.cancelTraining(producer, 0));
+        Assertions.assertTrue(cancel(game, producer, 0));
         Assertions.assertEquals(List.of("cleared 0 cancelled", "moved 1 to 0"), this.slotEvents);
         Assertions.assertEquals(1, production.getQueueLength(producer));
-        Assertions.assertSame(this.soldier, production.getQueuedType(producer, 0));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> production.getQueuedType(producer, 1));
+        Assertions.assertSame(this.soldier, production.getQueueEntries(producer).get(0).getType());
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> production.getQueueEntries(producer).get(1).getType());
+    }
+
+    @Test
+    void the_entries_read_the_type_and_the_target_each_was_queued_with() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        ActionRequest request = game.getPlayerActions().getRequest(player);
+        Unit producer = this.createBase(game, player);
+        Unit academy = SkirmishScenario.spawnUnit(game, player, this.academy, 300, 100);
+
+        Assertions.assertNotNull(academy);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 3 * SOLDIER_COST);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueue(request.getPreview(), producer, this.soldier, OrderTarget.NONE));
+        Assertions.assertTrue(production.getQueueEntries(producer).isEmpty(), "a preview queues nothing");
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueue(request, producer, this.soldier, OrderTarget.NONE));
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueue(request, producer, this.knight, OrderTarget.of(40, 60, academy, this.hall)));
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueue(request, producer, this.soldier, OrderTarget.ofPoint(70, 80)));
+
+        List<QueueEntry> entries = production.getQueueEntries(producer);
+
+        Assertions.assertEquals(3, entries.size());
+        Assertions.assertSame(producer, entries.get(1).getProducer());
+        Assertions.assertEquals(1, entries.get(1).getSlot());
+        Assertions.assertSame(this.knight, entries.get(1).getType());
+        Assertions.assertTrue(entries.get(0).getTarget().isNone());
+        Assertions.assertSame(academy, entries.get(1).getTarget().getUnit());
+        Assertions.assertSame(this.hall, entries.get(1).getTarget().getOperand());
+        Assertions.assertEquals(40, entries.get(1).getTarget().getX());
+        Assertions.assertTrue(entries.get(2).getTarget().hasPoint());
+        Assertions.assertEquals(80, entries.get(2).getTarget().getY());
+
+        Assertions.assertTrue(cancel(game, producer, 0));
+
+        Assertions.assertSame(academy, production.getQueueEntries(producer).getFirst().getTarget().getUnit(), "the payload moves with its entry");
+        Assertions.assertEquals(70, production.getQueueEntries(producer).getLast().getTarget().getX());
+    }
+
+    @Test
+    void moving_an_entry_shifts_the_entries_between_and_restarts_a_started_front_entry() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        Unit producer = this.createBase(game, player);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 3 * SOLDIER_COST);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
+        SkirmishScenario.spawnUnit(game, player, this.academy, 300, 100);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.knight);
+        this.runTicks(game, 1);
+        this.slotEvents.clear();
+
+        Assertions.assertTrue(production.isQueueStarted(producer));
+        Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
+
+        production.moveQueueEntry(production.getQueueEntries(producer).get(2), 0);
+
+        Assertions.assertEquals(List.of("moved 2 to 0", "moved 0 to 1", "moved 1 to 2"), this.slotEvents);
+        Assertions.assertEquals(List.of(this.knight, this.soldier, this.soldier),
+                                production.getQueueEntries(producer).stream().map(QueueEntry::getType).toList());
+        Assertions.assertFalse(production.isQueueStarted(producer), "the started front entry stopped");
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
+        Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore), "a move spends and refunds nothing");
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> production.moveQueueEntry(production.getQueueEntries(producer).getFirst(), 3));
+
+        this.runTicks(game, SOLDIER_TIME);
+
+        Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.COMPLETED_UNIT_COUNT, player, this.knight));
+    }
+
+    @Test
+    void an_entry_stays_itself_while_queued_and_an_entry_that_left_the_queue_is_refused() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        ActionRequest request = game.getPlayerActions().getRequest(player);
+        Unit producer = this.createBase(game, player);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 3 * SOLDIER_COST);
+        game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
+        SkirmishScenario.spawnUnit(game, player, this.academy, 300, 100);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.knight);
+
+        List<QueueEntry> entries = production.getQueueEntries(producer);
+        QueueEntry first = entries.get(0);
+        QueueEntry knight = entries.get(2);
+
+        Assertions.assertEquals(knight, production.getQueueEntries(producer).get(2), "two reads of one entry are equal");
+        Assertions.assertNotEquals(first, entries.get(1));
+        Assertions.assertSame(ActionVerdict.ALLOWED, production.cancelTraining(request, first));
+
+        Assertions.assertEquals(1, knight.getSlot(), "a kept entry follows its slot");
+        Assertions.assertSame(this.knight, knight.getType());
+        Assertions.assertSame(ActionVerdict.INVALID_TARGET, production.cancelTraining(request, first), "a cancelled entry is not in the queue");
+        Assertions.assertThrows(IllegalStateException.class, first::getType);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> production.moveQueueEntry(first, 0));
+        Assertions.assertEquals(SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore), "only the first cancel refunds");
+
+        production.moveQueueEntry(knight, 0);
+
+        Assertions.assertEquals(List.of(this.knight, this.soldier), production.getQueueEntries(producer).stream().map(QueueEntry::getType).toList());
+    }
+
+    @Test
+    void a_producer_offers_the_types_it_trains_whose_requirement_can_be_met() {
+        Game game = this.createGame();
+        Player player = game.getPlayer(0);
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        Unit producer = this.createBase(game, player);
+        Unit hall = this.findUnit(game, this.hall);
+
+        Assertions.assertTrue(production.isOffered(producer, this.soldier));
+        Assertions.assertTrue(production.isOffered(producer, this.knight), "the academy can still be built");
+        Assertions.assertFalse(production.isOffered(producer, this.peasant), "the barracks does not train it");
+        Assertions.assertFalse(production.isOffered(hall, this.soldier), "the hall trains nothing");
     }
 
     @Test
@@ -197,12 +319,12 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(SMALL_QUEUE_CAPACITY, production.getQueueCapacity(producer));
 
         for (int slot = 0; slot < SMALL_QUEUE_CAPACITY; slot++) {
-            Assertions.assertTrue(production.enqueueUnit(producer, this.soldier).isAllowed());
+            Assertions.assertTrue(enqueue(game, producer, this.soldier).isAllowed());
             Assertions.assertEquals(slot + 1, production.getQueueLength(producer));
         }
 
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, production.checkTraining(producer, this.soldier));
-        Assertions.assertSame(ActionVerdict.QUEUE_FULL, production.enqueueUnit(producer, this.soldier));
+        Assertions.assertSame(ActionVerdict.QUEUE_FULL, enqueue(game, producer, this.soldier));
         Assertions.assertEquals(SMALL_QUEUE_CAPACITY, production.getQueueLength(producer));
         Assertions.assertEquals((GOLD_IN_SOLDIERS - SMALL_QUEUE_CAPACITY) * SOLDIER_COST,
                                 game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
@@ -236,8 +358,8 @@ final class StandardProductionSystemTest {
         Unit producer = this.createBase(game, player);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST);
-        production.enqueueUnit(producer, this.soldier);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.soldier);
         this.runTicks(game, SOLDIER_TIME);
 
         Assertions.assertEquals(List.of("added 0", "added 1", "produced"), events);
@@ -254,7 +376,7 @@ final class StandardProductionSystemTest {
         Unit producer = this.createBase(game, player);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
         this.runTicks(game, SOLDIER_TIME);
 
         Assertions.assertFalse(production.isQueueStarted(producer), "a held queue does not start");
@@ -283,7 +405,7 @@ final class StandardProductionSystemTest {
         Unit producer = this.createBase(game, player);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
         game.getUnitLifecycle().enterContainer(producer, null);
         this.runTicks(game, 2 * SOLDIER_TIME);
 
@@ -307,7 +429,7 @@ final class StandardProductionSystemTest {
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(producer, this.soldier));
+        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.soldier));
 
         this.runTicks(game, SOLDIER_TIME);
 
@@ -329,22 +451,22 @@ final class StandardProductionSystemTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 3 * SOLDIER_COST);
         game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
         SkirmishScenario.spawnUnit(game, player, this.academy, 300, 100);
-        production.enqueueUnit(producer, this.soldier);
-        production.enqueueUnit(producer, this.knight);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.knight);
+        enqueue(game, producer, this.soldier);
         this.runTicks(game, 1);
 
         Assertions.assertTrue(production.isQueueStarted(producer));
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
-        Assertions.assertTrue(production.cancelTraining(producer, 1));
+        Assertions.assertTrue(cancel(game, producer, 1));
         Assertions.assertEquals(SOLDIER_COST * HALF_REFUND_PERCENT / PERCENT, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans),
                                 "a waiting entry holds no supply");
         Assertions.assertEquals(List.of(this.soldier, this.soldier),
-                                List.of(production.getQueuedType(producer, 0), production.getQueuedType(producer, 1)));
+                                production.getQueueEntries(producer).stream().map(QueueEntry::getType).toList());
         Assertions.assertTrue(production.isQueueStarted(producer), "the started front entry goes on");
 
-        Assertions.assertTrue(production.cancelTraining(producer, 0));
+        Assertions.assertTrue(cancel(game, producer, 0));
         Assertions.assertEquals(0, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans),
                                 "the started entry gives its supply back");
         Assertions.assertEquals(SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
@@ -365,15 +487,15 @@ final class StandardProductionSystemTest {
         for (int slot = 0; slot < fitting; slot++) {
             Assertions.assertSame(ActionVerdict.ALLOWED, production.checkWaiting(producer, this.soldier),
                                   "an entry that holds its supply never waits");
-            Assertions.assertTrue(production.enqueueUnit(producer, this.soldier).isAllowed());
+            Assertions.assertTrue(enqueue(game, producer, this.soldier).isAllowed());
         }
 
-        Assertions.assertSame(this.supply, production.enqueueUnit(producer, this.soldier).getCapacityKind(), "no supply left");
+        Assertions.assertSame(this.supply, enqueue(game, producer, this.soldier).getCapacityKind(), "no supply left");
         Assertions.assertFalse(production.isWaitingForCapacity(producer), "an entry that holds its supply does not wait for it");
         Assertions.assertEquals(SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(HALL_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
 
-        Assertions.assertTrue(production.cancelTraining(producer, fitting - 1));
+        Assertions.assertTrue(cancel(game, producer, fitting - 1));
         Assertions.assertEquals(HALL_SUPPLY - SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
 
         this.runTicks(game, SOLDIER_TIME);
@@ -391,8 +513,8 @@ final class StandardProductionSystemTest {
         Unit producer = this.createBase(game, player);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST);
-        production.enqueueUnit(producer, this.soldier);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
+        enqueue(game, producer, this.soldier);
         this.runTicks(game, 1);
 
         Assertions.assertEquals(SOLDIER_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
@@ -419,9 +541,9 @@ final class StandardProductionSystemTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 10 * SOLDIER_COST);
         game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
 
-        Assertions.assertEquals(ActionVerdict.Reason.MISSING_REQUIREMENT, production.enqueueUnit(producer, this.knight).getReason());
+        Assertions.assertEquals(ActionVerdict.Reason.MISSING_REQUIREMENT, enqueue(game, producer, this.knight).getReason());
         Assertions.assertSame(this.supply, production.checkWaiting(producer, this.soldier).getCapacityKind(), "the entry would wait for supply");
-        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(producer, this.soldier));
+        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.soldier));
 
         this.runTicks(game, 1);
 
@@ -441,7 +563,7 @@ final class StandardProductionSystemTest {
         SkirmishScenario.spawnUnit(game, player, this.academy, 300, 100);
 
         Assertions.assertFalse(production.isWaitingForCapacity(producer), "the supply is there");
-        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(producer, this.knight));
+        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.knight));
 
         this.runTicks(game, 2 * SOLDIER_TIME);
 
@@ -465,8 +587,8 @@ final class StandardProductionSystemTest {
         simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(), (producer, verdict) -> told.add(producer)));
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST);
 
-        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(staying, this.soldier));
-        Assertions.assertSame(ActionVerdict.ALLOWED, production.enqueueUnit(leaving, this.soldier));
+        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, staying, this.soldier));
+        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, leaving, this.soldier));
 
         simulation.tick();
 
@@ -519,7 +641,7 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(220, point.getY());
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
         this.runTicks(game, SOLDIER_TIME);
 
         Unit trained = this.findUnit(game, this.soldier);
@@ -550,7 +672,7 @@ final class StandardProductionSystemTest {
         Assertions.assertNotNull(victim);
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, SOLDIER_COST);
-        production.enqueueUnit(producer, this.soldier);
+        enqueue(game, producer, this.soldier);
 
         for (int tick = 0; tick < FRAME_LIMIT && game.getPool(Unit.KIND).isAllocated(victim.getIndex()); tick++) {
             simulation.tick();
@@ -565,6 +687,24 @@ final class StandardProductionSystemTest {
         simulation.tick();
 
         Assertions.assertSame(this.guard, orders.getOrderType(trained));
+    }
+
+    private static @NotNull ActionVerdict enqueue(@NotNull Game game, @NotNull Unit producer, @NotNull UnitType type) {
+        Player owner = producer.getOwner();
+
+        Assertions.assertNotNull(owner);
+
+        return game.getSystem(ProductionSystem.KEY).enqueue(game.getPlayerActions().getRequest(owner), producer, type, OrderTarget.NONE);
+    }
+
+    private static boolean cancel(@NotNull Game game, @NotNull Unit producer, int slot) {
+        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
+        List<QueueEntry> entries = production.getQueueEntries(producer);
+        Player owner = producer.getOwner();
+
+        Assertions.assertNotNull(owner);
+
+        return slot < entries.size() && production.cancelTraining(game.getPlayerActions().getRequest(owner), entries.get(slot)).isAllowed();
     }
 
     private @NotNull Unit createBase(@NotNull Game game, @NotNull Player player) {
@@ -662,7 +802,7 @@ final class StandardProductionSystemTest {
                                                                                                .build());
         builder.getContent().register(this.hall, this.createBuilding().set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(this.supply, HALL_SUPPLY))
                                                      .build());
-        builder.getContent().register(this.barracks, this.createBuilding().build());
+        builder.getContent().register(this.barracks, this.createBuilding().set(UnitProperties.TRAINS, List.of(this.soldier, this.knight)).build());
         builder.getContent().register(this.academy, this.createBuilding().build());
         builder.getContent().register(this.gate, this.createBuilding().set(UnitProperties.COLLISION, CollisionShape.box(GATE_EXTENT)).build());
         builder.getContent().register(this.soldier, this.createFighter().build());

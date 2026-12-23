@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.computer;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
@@ -12,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.production.SiteCheckingEvent;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
@@ -40,7 +40,7 @@ final class StandardBuildStrategyTest {
     /**
      * The refusal of the sites a test refuses.
      */
-    private static final @NotNull PlacementVerdict REFUSED = PlacementVerdict.ofRefusal("test:refused");
+    private static final @NotNull ActionVerdict REFUSED = ActionVerdict.ofSiteRefusal("test:refused");
 
     private final @NotNull SkirmishScenario scenario;
     private final @NotNull UnitType engineer;

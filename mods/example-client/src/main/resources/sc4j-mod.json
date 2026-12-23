@@ -9,5 +9,6 @@
   },
   "authors": ["Fog of War Labs"],
   "website": "https://github.com/fogofwarlabs/sc4j",
-  "images": {"icon": "meta/icon.png", "banner": "meta/banner.png"}
+  "images": {"icon": "meta/icon.png", "banner": "meta/banner.png"},
+  "engineSettings": ["soundVolume", "musicVolume", "uiScale", "windowMode", "vsync", "gameFrameLimit", "gameSpeed", "scrollSpeed"]
 }

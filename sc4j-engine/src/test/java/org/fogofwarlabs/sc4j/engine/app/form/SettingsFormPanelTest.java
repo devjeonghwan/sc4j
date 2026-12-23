@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.app.form;
 
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
@@ -141,7 +144,9 @@ final class SettingsFormPanelTest {
         activate(layer, seeks.getAddButton());
         type(layer, seeks.getInput(), "20");
         activate(layer, seeks.getAddButton());
-        type(layer, keys.getInputs().getFirst(), KeyStroke.ofCharacter('s', KeyStroke.CONTROL).toString());
+        layer.setFocused(keys.getKeyFields().getFirst());
+        layer.handleKey(UiKey.ENTER);
+        layer.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.S, KeyModifier.CONTROL.getMask()));
 
         Assertions.assertEquals("", panel.getProblemText());
         Assertions.assertTrue(form.isValid());
@@ -155,7 +160,8 @@ final class SettingsFormPanelTest {
         Assertions.assertEquals(Speed.FAST, values.get(SettingKey.of("speed", Speed.class)));
         Assertions.assertFalse(values.get(SettingKey.of("sound", Boolean.class)));
         Assertions.assertEquals(List.of(10, 20), values.get(SettingKey.ofList("seeks", Integer.class)));
-        Assertions.assertEquals(KeyStroke.ofCharacter('s', KeyStroke.CONTROL), values.get(SettingKey.of("keys", KeyBindings.class)).find("save"));
+        Assertions.assertEquals(KeyStroke.of("S", KeyStroke.CONTROL), values.get(SettingKey.of("keys", KeyBindings.class)).find("save"),
+                                "the next key press after Enter is the action's key stroke");
         Assertions.assertEquals(new IntegerPair(640, 480), values.get(SettingKey.of("window", IntegerPair.class)), "an unchanged setting stays");
     }
 

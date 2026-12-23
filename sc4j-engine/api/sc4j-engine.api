@@ -408,7 +408,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry {
 
 public final class org.fogofwarlabs.sc4j.engine.app.form.KeyBindingFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
   public int getRowCount();
-  public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.TextInput> getInputs();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.KeyCaptureField> getKeyFields();
   public org.fogofwarlabs.sc4j.engine.app.form.KeyBindingFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
@@ -436,6 +436,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.form.SettingsFormBinding {
   public <T> org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView attachChoice(org.fogofwarlabs.sc4j.engine.client.ui.LayerController, org.fogofwarlabs.sc4j.engine.client.ui.ComboBox, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<T>, java.util.List<? extends T>, java.util.List<java.lang.String>);
   public java.util.List<org.fogofwarlabs.sc4j.engine.app.form.FieldView> getViews();
   public org.fogofwarlabs.sc4j.engine.app.form.SettingsFormBinding(org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm);
+  public org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView attachSlider(org.fogofwarlabs.sc4j.engine.client.ui.LayerController, org.fogofwarlabs.sc4j.engine.client.ui.Slider, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>);
+  public org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView attachSlider(org.fogofwarlabs.sc4j.engine.client.ui.LayerController, org.fogofwarlabs.sc4j.engine.client.ui.Slider, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>, java.util.List<java.lang.Integer>);
   public org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm getForm();
   public void apply(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public void attach(org.fogofwarlabs.sc4j.engine.client.ui.LayerController, org.fogofwarlabs.sc4j.engine.app.form.FieldView);
@@ -453,6 +455,18 @@ public final class org.fogofwarlabs.sc4j.engine.app.form.SettingsFormPanel exten
   public void readValues();
   public void resetToDefaults();
   public void showValues();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
+  public int getRowCount();
+  public java.util.List<java.lang.Integer> getValues();
+  public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
+  public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
+  public static org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView ofRange(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, org.fogofwarlabs.sc4j.engine.client.ui.Slider, java.lang.Runnable);
+  public static org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView ofValues(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, org.fogofwarlabs.sc4j.engine.client.ui.Slider, java.util.List<java.lang.Integer>, java.lang.Runnable);
+  public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
+  public void readValue();
+  public void showValue();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.form.TextFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
@@ -898,19 +912,12 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardNotifications {
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup {
   public static final int CANCEL_ID = 11;
-  public static final int DISPLAY_MODE_ID = 103;
-  public static final int FRAME_LIMIT_ID = 105;
-  public static final int GAME_SPEED_ID = 106;
-  public static final int INTERFACE_SIZE_ID = 102;
-  public static final int MUSIC_ID = 101;
   public static final int OK_ID = 10;
-  public static final int SCROLL_SPEED_ID = 107;
-  public static final int SOUND_ID = 100;
-  public static final int VSYNC_ID = 104;
   public static final java.util.List<java.lang.Integer> FRAME_LIMITS;
   public static final java.util.List<java.lang.Integer> INTERFACE_SIZES;
   public static final java.util.List<java.lang.Integer> SCROLL_SPEEDS;
   public static final java.util.List<java.lang.Integer> VOLUMES;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> FORM_STYLE;
   public static org.fogofwarlabs.sc4j.engine.client.ui.UiLayer open(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
 }
 

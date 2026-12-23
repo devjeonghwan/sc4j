@@ -744,17 +744,18 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Takes wheel steps: the hovered widget, else the focused one.
+     * Takes wheel steps: the hovered widget, else the nearest of its containers that uses them, else the focused widget.
      *
      * @param steps the steps, positive toward the end
      * @return {@code true} if a widget used the steps, {@code false} otherwise
      */
     public boolean handleWheel(int steps) {
-        Widget currentHovered = this.hovered;
         Widget currentFocused = this.keyRouter.getFocused();
 
-        if (currentHovered != null && currentHovered.handleWheel(steps)) {
-            return true;
+        for (Widget widget = this.hovered; widget != null; widget = widget.getParent()) {
+            if (widget.handleWheel(steps)) {
+                return true;
+            }
         }
 
         return currentFocused != null && currentFocused.handleWheel(steps);
@@ -764,10 +765,11 @@ public class UiLayer extends Container {
      * Handles an input event whose pointer position is relative to the layer's surface.
      * <p>
      * A pointer move drags the held press or updates the hover ({@link #findHoverAt}). A left press and release go to {@link #pressAt} and
-     * {@link #release}; a press or release of another button is taken on a solid widget only. A key press or repeat goes to {@link #handleKey}
-     * ({@link UiKey#find}), a typed character to {@link #handleCharacter}, a wheel movement to {@link #handleWheel} as one step per unit toward
-     * the user, a composition event to {@link #handleComposition}, and dropped files to the widget a press there goes to
-     * ({@link Widget#handleFilesDropped}), else to a solid widget there.
+     * {@link #release}; a press or release of another button is taken on a solid widget only. A key press goes to the focused widget as the
+     * key itself first ({@link Widget#handleKeyPressed}), and a key press or repeat to {@link #handleKey} ({@link UiKey#find}), a typed character
+     * to {@link #handleCharacter}, a wheel movement to {@link #handleWheel} as one step per unit toward the user, a composition event to
+     * {@link #handleComposition}, and dropped files to the widget a press there goes to ({@link Widget#handleFilesDropped}), else to a solid
+     * widget there.
      *
      * @param event the event
      * @return {@code true} if the layer used the event (a modal layer uses every left press and release and every drop), {@code false} otherwise
@@ -803,6 +805,10 @@ public class UiLayer extends Container {
                 }
                 case KEY_PRESSED, KEY_REPEATED -> {
                     UiKey key = UiKey.find(event.getKey());
+
+                    if (event.getType() == InputEvent.Type.KEY_PRESSED && this.keyRouter.handleKeyPressed(event.getKey(), event.getModifiers())) {
+                        yield true;
+                    }
 
                     yield key != null && this.handleKey(key);
                 }

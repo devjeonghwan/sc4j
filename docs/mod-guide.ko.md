@@ -991,7 +991,9 @@ private static void copySeeds(ModContext context) throws IOException {
 위젯:
 
 - 툴킷은 먼저 코드로 만듭니다. 위젯 기반은 하나입니다: `Widget`(id, 이름, 경계, 표시, 사용 가능, 호버, 누름, 포커스, 텍스트, 정렬, 단축키, 기본과 취소 표시)과 `Layout`(`GridLayout`, `LinearLayout`, 또는 자체 경계)을 가진 `Container`.
-- 컨트롤: `Panel`, `Label`, `Button`(누를 때 실행, 선택, 고정, 사용 불가, 아이콘), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`. `ui.model`의 모델 위에서 동작합니다.
+- 컨트롤: `Panel`, `Label`, `Button`(누를 때 실행, 선택, 고정, 사용 불가, 아이콘), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`. `ui.model`의 모델 위에서 동작합니다.
+- `Slider`는 최솟값과 최댓값 사이의 정수를 간격 단위로 가집니다(`setRange`, `setStep`). `TabBar`는 탭 하나를 고르고, `TabPane`은 막대 아래에 고른 탭의 페이지를 보여 줍니다(`addTab`). `ScrollPane`은 내용을 스크롤하고(`getContent`, `setContentHeight`, `setStep`) 자식이 거는 클립을 자기 경계 안에 두며, 포커스를 받은 내용 위젯이 보이게 스크롤합니다. `KeyCaptureField`는 누르기나 Enter 뒤에 기다리다가 다음 키 누름을 수정 키와 함께 자기 키로 받습니다(`getCapturedKey`). Escape는 기다림을 멈추고 Backspace는 키를 지웁니다.
+- 모양은 다른 컨트롤처럼 스타일 키입니다: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - 위젯에는 이 코드 API만 있으며 대화상자 파일을 모릅니다.
 - 코드로 만들기: `UiLayer layer = new UiLayer("menu", theme, false)`, 위젯을 `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`로 정해 더한 뒤 처리기를 바인딩합니다(엔진: `GameFileListScene`, `WaitingDialog`, 그리고 `MenuLayerBuilder`를 쓰는 기본 씬).
 
@@ -1033,7 +1035,7 @@ private static void copySeeds(ModContext context) throws IOException {
 동작:
 
 - 레이어마다 `LayerController`(`layer.getController()`)가 있으며, 코드로 만든 레이어와 파일로 만든 레이어에서 같습니다.
-- `bind(widget)`, `bind(id)`, `bind(name)`(타입 지정: `bind(id, ComboBox.class)`), `bindAll()`은 `onActivated`, `onChanged`(사용자가 바꾼 값: 체크 상자, 목록, 콤보 상자, 스크롤 막대, 텍스트 입력), `onHovered` 처리기를 가진 바인딩을 돌려줍니다. `onCancelled`는 취소 위젯이 없을 때의 Escape를 받습니다.
+- `bind(widget)`, `bind(id)`, `bind(name)`(타입 지정: `bind(id, ComboBox.class)`), `bindAll()`은 `onActivated`, `onChanged`(사용자가 바꾼 값: 체크 상자, 목록, 콤보 상자, 스크롤 막대, 슬라이더, 탭 막대, 스크롤 창, 텍스트 입력, 키 입력 칸), `onHovered` 처리기를 가진 바인딩을 돌려줍니다. `onCancelled`는 취소 위젯이 없을 때의 Escape를 받습니다.
 - `get(id, Button.class)`와 `get(name, Button.class)`는 타입이 정해진 접근을 줍니다.
 - 위젯 바인딩은 위젯이 레이어를 떠나면 끝납니다.
 - `replaceWidget`은 바뀌는 트리가 떠나고 대신하는 트리가 들어오는 것입니다: 바뀌는 트리의 위젯 바인딩은 끝나고, id와 이름 바인딩은 대신하는 위젯에 남습니다.
@@ -1043,11 +1045,12 @@ private static void copySeeds(ModContext context) throws IOException {
 
 - `SettingsForm`(`manifest.settings.form`)은 런처의 실행 전 폼과 게임 내 옵션이 함께 쓰는 설정 스키마의 헤드리스 폼 모델입니다: 설정마다 검증된 `FormField` 하나를 두며, 저장된 값이나 타입이 있는 값으로 만들고(`SettingsForm.create(values)`, 일부 설정만이면 `create(values, keys)`), `applyTo(values)`로 바뀐 설정만 되돌려 넣습니다.
 - `SettingsFormPanel`(`engine.app.form`)은 이를 툴킷으로 보여 줍니다: 설정마다 라벨과 `FieldViewRegistry`의 뷰를 가진 행, 그리고 문제 행.
-  - `createStandard()`: 텍스트 타입 설정은 텍스트 입력, 체크 상자, 옵션 콤보 상자, 입력이 있는 목록, 키 바인딩마다 행.
+  - `createStandard()`: 텍스트 타입 설정은 텍스트 입력, 체크 상자, 옵션 콤보 상자, 입력이 있는 목록, 키 바인딩마다 `KeyCaptureField`가 있는 행.
   - 게임 자신의 뷰는 `register(SettingType, FieldViewFactory)`와 `register(SettingKey<?>, FieldViewFactory)`, 찾기는 `findView(key)`.
 - 뷰는 패널이 레이어에 들어올 때 바인딩하고, 편집마다 필드에 넘기며, `readValue()`는 위젯이 보여 주는 값을 읽습니다. `ChoiceFieldView.ofValues`는 제시한 값을 대화상자 파일의 콤보 상자에 보여 줍니다.
-- 자기 위젯을 가진 대화상자는 폼을 `SettingsFormBinding`에 둡니다: `attachChoice(controller, box, key, values, names)`는 필드를 대화상자의 콤보 상자에 보여 주고, `apply(values)`는 모든 뷰를 읽어 폼을 적용합니다.
-- 기본 옵션 팝업(`StandardOptionsPopup`)이 이를 씁니다.
+- 자기 위젯을 가진 대화상자는 폼을 `SettingsFormBinding`에 둡니다: `attachChoice(controller, box, key, values, names)`는 필드를 대화상자의 콤보 상자에, `attachSlider(controller, slider, key)`는 정수 필드를 대화상자의 슬라이더에 보여 주고(제시한 값 위라면 `attachSlider(controller, slider, key, values)`, `SliderFieldView`), `apply(values)`는 모든 뷰를 읽어 폼을 적용합니다.
+- 기본 옵션 팝업(`StandardOptionsPopup`)은 모드의 게임 내 옵션(`ModRun.getOptions()`)을 스키마 순서로 보이는 `SettingsFormPanel`, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정을 런처의 폼과 같게(기본은 없음) 보이는 `SettingsFormPanel`을 `ScrollPane` 안에 둡니다. 패널의 상자는 `StandardOptionsPopup.FORM_STYLE`이며 기본은 없음.
+- 탭이나 다른 배치가 필요한 게임은 이 위젯과 `SettingsFormBinding`으로 자기 창을 코드로 씁니다.
 
 #### 2.5.7 대화상자 파일과 컨트롤 종류
 
@@ -1270,7 +1273,7 @@ HUD 위젯:
 - 결과(`StandardOutcomeScene`): 모습의 결과 그림 위에 승리, 패배, 무승부와 게임 시간, 저장된 리플레이 이름. 계속은 메인 메뉴로 돌아갑니다.
 - 저장: 불러오기는 저장 게임을 나열하고(`GameFileListScene.createSaveList`) 그 하나를 `StandardGameScene`에서 이어 합니다([2.8.1절](#281-리플레이와-저장-형식)).
 - 리플레이: 메인 메뉴가 저장된 리플레이를 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다(`/seek`). 모든 유닛을 보여 주며 시작하고, 리플레이 패널의 플레이어 버튼이 플레이어들의 시야를 차례로 거쳐 다시 돌아옵니다.
-- 옵션(`StandardOptionsPopup`): 엔진 설정인 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도([2.11.4절](#2114-엔진-설정)).
+- 옵션(`StandardOptionsPopup`): 모드의 게임 내 옵션, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정. 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도는 선택 목록으로 보입니다([2.11.4절](#2114-엔진-설정)).
 - 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
 - Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
 - 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음을 모습의 소리와 함께 알립니다.
@@ -1882,7 +1885,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 
 결과: 런처는 데이터 폴더용 폴더 선택기를 보여 주고, 정할 때까지 모드를 `WARNING`으로 둡니다. 실행은 폴더를 읽고, 화면 흔들림은 저장 폴더의 `options.json`에 보관됩니다(`ModRun.getOptions()`).
 
-예제: 예제의 [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json)은 설정을 선언하지 않습니다. 기본 클라이언트의 [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java)은 엔진 설정을 `SettingsForm`으로 보여 줍니다.
+예제: 예제의 [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json)은 자기 설정을 선언하지 않고 `engineSettings`에 엔진 설정 여덟을 나열합니다. 런처와 기본 클라이언트의 [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java)은 이를 `SettingsForm`으로 보여 줍니다.
 
 #### 2.11.1 실행 전 설정
 
@@ -1927,7 +1930,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 - 엔진 설정은 모든 모드에서 모드의 설정 뒤에 옵니다(`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`, `lanBindAddress`. `ModManifest.getRunSettings()`).
   - `lanBindAddress`는 로컬 네트워크에서 연 방이 묶는 이 기기의 IPv4 주소이고, 비면 모든 인터페이스입니다(`LanScene`). 런처에 보이려면 mod가 `engineSettings`에 넣습니다.
 - 매니페스트는 그 키를 쓸 수 없습니다.
-- 런처는 매니페스트가 `engineSettings`에 나열한 엔진 설정을 보여 주며(`ModManifest.getLauncherSettings()`), 모드의 `engineDefaults`가 그 기본값을 대신합니다([4.1절](#41-매니페스트-필드)).
+- 런처와 엔진 기본 옵션 팝업은 매니페스트가 `engineSettings`에 나열한 엔진 설정을 보여 주며(`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`), 모드의 `engineDefaults`가 그 기본값을 대신합니다([4.1절](#41-매니페스트-필드)).
 - 실행은 타입이 있는 키로 읽습니다: `get(EngineSettings.UI_SCALE)`.
 - 화면은 엔진 설정도 바꿀 수 있으며(`SettingValues.set`), 클라이언트가 바로 적용합니다.
 - 엔진은 클라이언트 프레임마다와 실행이 끝날 때 바뀐 것을 저장하므로(설정 파일, 옵션 파일. `ModRun.saveChangedSettings()`, `hasUnsavedSettings()`) 모드는 값만 정합니다. `ModRun.saveSettings()`는 두 파일을 바로 씁니다.
@@ -2451,7 +2454,7 @@ registration.registerTool("maps", (run, arguments) -> {
 | `images` | 아니요 | `icon`, `banner`, `screenshots`: jar 안의 PNG 경로. 아이콘은 정사각형(512 x 512), 배너는 약 7:1(1740 x 256: 런처는 높이 128로 카드를 덮게 키우거나 줄여 잘라 보여 줌), 스크린숏은 16:9([브랜딩](branding/README.ko.md#모드-그림)) |
 | `settings` | 아니요 | 실행 전 설정([2.11.1절](#2111-실행-전-설정)) |
 | `engineDefaults` | 아니요 | 엔진 설정의 모드 기본값: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`. 키마다 엔진 설정이고 값마다 그 설정의 검사를 통과하는 값입니다. 플레이어가 값을 저장하지 않은 동안 런처의 폼과 실행이 씁니다(`ModManifest.getEngineSettings()`) |
-| `engineSettings` | 아니요 | 런처의 폼이 모드의 설정 뒤에 나열한 순서로 보여 주는 엔진 설정: `["musicVolume", "uiScale"]`. 키마다 엔진 설정이고 한 번씩 나열합니다. 기본은 없음. 실행과 게임 내 폼은 모든 엔진 설정을 유지합니다(`ModManifest.getLauncherSettings()`) |
+| `engineSettings` | 아니요 | 런처의 폼이 모드의 설정 뒤에, 엔진 기본 옵션 팝업이 모드의 게임 내 옵션 뒤에 나열한 순서로 보여 주는 엔진 설정: `["musicVolume", "uiScale"]`. 키마다 엔진 설정이고 한 번씩 나열합니다. 기본은 없음. 실행은 모든 엔진 설정을 유지합니다(`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`) |
 | `tools` | 아니요 | 명령줄 도구: `[{"id": "check", "description": {"en": "Checks the data."}}]`. `id`는 모드 id 같은 형태이며 모드 안에서 유일하고, `description`은 `name`처럼 언어별입니다. 모드는 각 도구의 코드를 그 id로 등록합니다(`ModRegistration.registerTool`, [2.14절](#214-헤드리스-태스크와-모드-도구)) |
 | `folders` | 아니요 | 모드 페이지가 열기를 제공하는 저장 폴더, 나열한 순서로: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "..."}}]`. `id`는 설정 키 같은 형태이며 모드 안에서 유일하고, `path`는 `/`를 쓴 `userdata/mods/<id>/` 기준 상대 경로이며(절대 경로, 드라이브, `..`, 빈 경로는 안 됨), `label`은 `name`처럼 언어별입니다. 없는 폴더는 열 때 만들어집니다 |
 

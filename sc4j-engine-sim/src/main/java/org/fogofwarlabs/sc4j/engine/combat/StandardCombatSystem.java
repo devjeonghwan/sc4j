@@ -33,7 +33,7 @@ import java.util.List;
  * Attacks and deals damage with the weapon mounts of the unit types: the engine default {@link CombatSystem}. It declares unit columns for the
  * hit points, the kill counts and the ready ticks of the weapon mounts ({@link #declareColumns}).
  * {@snippet :
- * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL).build());
+ * builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(FixedPointUtils.ONE / 2).build());
  *}
  * <p>
  * Hit points and the points of damage layers have {@link FixedPointUtils#FRACTION_BITS} fraction bits; table values are whole points. A unit can
@@ -59,9 +59,9 @@ import java.util.List;
  * {@link RemovalCause#DEATH} and the credit of the attacker), and a living attacker counts the kill in its {@link #KILL_COUNT} column.
  * <p>
  * A weapon with a splash profile ({@link WeaponProperties#SPLASH}) hits every unit whose bounds lie within its outermost ring around the point
- * of the hit, with the share of the first ring that reaches the unit. The weapon's filter and the {@link SplashTargets} of the settings select
- * the units; the attacker is never hit. The target takes at least the share of the innermost ring and is hit first, then the other units in
- * spatial index order.
+ * of the hit, with the share of the first ring that reaches the unit. The weapon's filter and its splash targets
+ * ({@link WeaponProperties#SPLASH_TARGETS}) select the units; the attacker is never hit. The target takes at least the share of the innermost
+ * ring and is hit first, then the other units in spatial index order.
  * <p>
  * A spawned unit gets the hit points of its type after the {@link Stat#HIT_POINTS} modifiers and every damage layer of its type full
  * ({@link DamageLayer#getMaximumPoints}).
@@ -84,30 +84,16 @@ public class StandardCombatSystem implements CombatSystem {
     private static final @NotNull String READY_TICKS_NAME = "combat.mount-ready-ticks";
 
     /**
-     * Builds {@link StandardCombatSystem} instances: which units a splash reaches and the minimum damage.
+     * Builds {@link StandardCombatSystem} instances: the minimum damage.
      */
     public static final class Builder {
-        private @NotNull SplashTargets splashTargets;
         private int minimumDamage;
 
         /**
-         * Creates a {@link Builder} instance with the neutral settings: the splash reaching the enemies of the attacker and no minimum damage.
+         * Creates a {@link Builder} instance with the neutral settings: no minimum damage.
          */
         public Builder() {
-            this.splashTargets = SplashTargets.ENEMIES;
             this.minimumDamage = 0;
-        }
-
-        /**
-         * Sets which units around a hit the splash reaches.
-         *
-         * @param splashTargets the splash targets
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setSplashTargets(@NotNull SplashTargets splashTargets) {
-            this.splashTargets = splashTargets;
-
-            return this;
         }
 
         /**
@@ -146,7 +132,6 @@ public class StandardCombatSystem implements CombatSystem {
     }
 
 
-    private final @NotNull SplashTargets splashTargets;
     private final int minimumDamage;
 
     private @Nullable ColumnKey<IntColumn> readyTicks;
@@ -169,7 +154,6 @@ public class StandardCombatSystem implements CombatSystem {
      * @param builder the builder
      */
     protected StandardCombatSystem(@NotNull Builder builder) {
-        this.splashTargets = builder.splashTargets;
         this.minimumDamage = builder.minimumDamage;
 
         this.readyTicks = null;
@@ -221,8 +205,7 @@ public class StandardCombatSystem implements CombatSystem {
         this.game      = game;
         this.health    = unitHealth;
         this.targeting = unitTargeting;
-        this.weapons   = new CombatWeapons(game, tables, unitHealth, unitTargeting, this.splashTargets,
-                                           units.getColumn(requireAttached(this.readyTicks)));
+        this.weapons   = new CombatWeapons(game, tables, unitHealth, unitTargeting, units.getColumn(requireAttached(this.readyTicks)));
 
         game.getEvents().addListener(UnitSpawnedEvent.TYPE, this::onUnitSpawned);
     }

@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem;
@@ -40,6 +41,7 @@ final class SplashDamageTest {
     private static final int WHOLE_SHARE = 100;
 
     private final @NotNull WeaponType bomb;
+    private final @NotNull WeaponType fireBomb;
     private final @NotNull UnitType catapult;
     private final @NotNull UnitType dummy;
 
@@ -47,6 +49,7 @@ final class SplashDamageTest {
 
     SplashDamageTest() {
         this.bomb     = new WeaponType(ContentId.of("test", "bomb"));
+        this.fireBomb = new WeaponType(ContentId.of("test", "fire-bomb"));
         this.catapult = new UnitType(ContentId.of("test", "catapult"));
         this.dummy    = new UnitType(ContentId.of("test", "dummy"));
 
@@ -59,7 +62,7 @@ final class SplashDamageTest {
                                                           .addRing(MIDDLE_RADIUS, MIDDLE_SHARE)
                                                           .addRing(OUTER_RADIUS, OUTER_SHARE)
                                                           .build();
-        Game game = this.createGame(new StandardCombatSystem.Builder(), splash);
+        Game game = this.createGame(splash);
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
@@ -79,7 +82,7 @@ final class SplashDamageTest {
 
     @Test
     void units_inside_a_whole_ring_take_the_whole_damage() {
-        Game game = this.createGame(new StandardCombatSystem.Builder(), this.createWholeSplash());
+        Game game = this.createGame(this.createWholeSplash());
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
@@ -92,8 +95,8 @@ final class SplashDamageTest {
     }
 
     @Test
-    void splash_reaching_all_units_hits_allies_and_misses_deal_nothing() {
-        Game game = this.createGame(new StandardCombatSystem.Builder().setSplashTargets(SplashTargets.ALL), this.createWholeSplash());
+    void a_weapon_whose_splash_reaches_all_units_hits_allies_and_misses_deal_nothing() {
+        Game game = this.createGame(this.createWholeSplash());
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit target = this.createUnit(game, 1, this.dummy, 200, 200);
@@ -101,19 +104,24 @@ final class SplashDamageTest {
 
         combat.dealWeaponDamageAt(this.bomb, attacker, null, 200, 200);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(ally));
+        Assertions.assertEquals(HIT_POINTS << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(ally));
         Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
+
+        combat.dealWeaponDamageAt(this.fireBomb, attacker, null, 200, 200);
+
+        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(ally));
+        Assertions.assertEquals(HIT_POINTS - 2 * DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
 
         this.missing = true;
 
         combat.dealWeaponDamage(this.bomb, attacker, target);
 
-        Assertions.assertEquals(HIT_POINTS - DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
+        Assertions.assertEquals(HIT_POINTS - 2 * DAMAGE << FixedPointUtils.FRACTION_BITS, combat.getHitPoints(target));
     }
 
     @Test
     void neutral_units_can_be_attacked_and_undetected_units_cannot() {
-        Game game = this.createGame(new StandardCombatSystem.Builder(), this.createWholeSplash());
+        Game game = this.createGame(this.createWholeSplash());
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
         Unit attacker = this.createUnit(game, 0, this.catapult, 0, 0);
         Unit neutral = this.createUnit(game, 2, this.dummy, 20, 0);
@@ -140,30 +148,36 @@ final class SplashDamageTest {
         return new SplashProfile.Builder().addRing(OUTER_RADIUS, WHOLE_SHARE).build();
     }
 
+    private TypeDefinition.@NotNull Builder<WeaponType> createBombDefinition(@NotNull SplashProfile splash) {
+        TargetFilter groundTargets = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
+
+        return new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
+                                                            .set(WeaponProperties.DAMAGE_FACTOR, 1)
+                                                            .set(WeaponProperties.MAXIMUM_RANGE, 400)
+                                                            .set(WeaponProperties.SPLASH, splash)
+                                                            .set(WeaponProperties.TARGETS, groundTargets);
+    }
+
     private void answerHitting(@NotNull WeaponHittingEvent event) {
         if (this.missing) {
             event.setCancelled(true);
         }
     }
 
-    private @NotNull Game createGame(StandardCombatSystem.@NotNull Builder combat, @NotNull SplashProfile splash) {
+    private @NotNull Game createGame(@NotNull SplashProfile splash) {
         GameDefinition.Builder builder = new GameDefinition.Builder()
                 .setPoolCapacity(Unit.KIND, 8)
                 .setMaps(setup -> SkirmishScenario.createOpenMap(8, 8))
-                .useSystem(CombatSystem.KEY, context -> combat.build())
+                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                 .addEventListeners((context, events) -> events.addListener(WeaponHittingEvent.TYPE, this::answerHitting));
 
-        TargetFilter groundTargets = new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build();
         List<WeaponMount> catapultMounts = List.of(WeaponMount.of(this.bomb));
 
-        builder.getContent().register(this.bomb, new TypeDefinition.Builder<>(WeaponType.KIND).set(WeaponProperties.DAMAGE, DAMAGE)
-                                                                                              .set(WeaponProperties.DAMAGE_FACTOR, 1)
-                                                                                              .set(WeaponProperties.MAXIMUM_RANGE, 400)
-                                                                                              .set(WeaponProperties.SPLASH, splash)
-                                                                                              .set(WeaponProperties.TARGETS, groundTargets)
-                                                                                              .build());
+        builder.getContent().register(this.bomb, this.createBombDefinition(splash).build());
+        builder.getContent().register(this.fireBomb, this.createBombDefinition(splash).set(WeaponProperties.SPLASH_TARGETS, SplashTargets.ALL)
+                                                                                      .build());
         builder.getContent().register(this.catapult, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS)
                                                                                                 .set(UnitProperties.WEAPONS, catapultMounts)
                                                                                                 .build());

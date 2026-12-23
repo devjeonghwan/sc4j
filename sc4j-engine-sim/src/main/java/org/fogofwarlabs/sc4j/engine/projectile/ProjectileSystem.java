@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,9 +45,16 @@ public interface ProjectileSystem extends GameSystem {
     int getActiveCount();
 
     /**
+     * Returns the engine motion state of the projectiles, for the engine's own systems and views.
+     * <p>
+     * The default returns {@code null}.
+     *
      * @return the motion state of the projectiles, or {@code null} for a system with its own motion model or without projectiles
      */
-    @Nullable MotionState getMotionState();
+    @ApiStatus.Internal
+    default @Nullable MotionState getMotionState() {
+        return null;
+    }
 
     /**
      * Finds the weapon that launched a projectile in flight.

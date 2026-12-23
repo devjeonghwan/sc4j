@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,14 +27,6 @@ public final class InstantHitProjectiles implements ProjectileSystem, TickPhase 
     @Override
     public int getActiveCount() {
         return 0;
-    }
-
-    /**
-     * @return {@code null}: the system flies no projectiles
-     */
-    @Override
-    public @Nullable MotionState getMotionState() {
-        return null;
     }
 
     /**

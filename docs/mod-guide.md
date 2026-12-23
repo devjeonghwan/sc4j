@@ -310,6 +310,7 @@ The engine content describes any RTS without engine changes.
   - A weapon's `targets` filter (`TargetFilter`) names `layers`, required `tags` and `excludedTags`.
   - A filter may also name `anyTags` (at least one of them), `relations` (`own`, `ally`, `neutral`, `enemy` of the attacker's owner; enemies only when none is listed) and `positions` (the weapon may target a ground position).
   - `splash` is a list of rings (`[{"radius": 6, "percent": 100}, ...]`).
+  - `splashTargets` names the units the splash reaches, a constant: the `enemies` of the attacker (the default) or `all` units.
 - Per-game values: `weapons`, `targets`, `splash` and the upgrade `cost` and `time` are value properties (`ValueProperty` with a `ValueCodec`).
   - A game changes them in its own tables (`table.set(UnitProperties.WEAPONS, type, mounts)`); they are hashed and snapshotted, and the systems see the change.
   - A mod declares its own value properties the same way.
@@ -485,7 +486,7 @@ Phases:
 - `MovementSystem.setImmovable(unit, true)` stops a unit where it is and makes it hold its position (`isImmovable`): the standard collision does not push it and the standard placement counts it as a blocker; a destination or `setImmovable(unit, false)` ends it.
 - `PathfindingSystem.hasRoom(unit, x, y)` and `isClear(unit, fromX, fromY, toX, toY)` answer for the unit's size and movement layer; `StraightLinePathfinding` answers `true`.
 - A unit in the game off the map (`Unit.isInWorld()` is `false`) runs no order behavior and is no path obstacle.
-- `ProjectileSystem.getMotionState()` is `null` the same way for a projectile system with its own motion model, and for `InstantHitProjectiles`, which flies none.
+- The motion state of the projectiles (`ProjectileSystem.getMotionState()`) is internal to the engine the same way, `null` by default: a projectile system with its own motion model gives none, and so does `InstantHitProjectiles`, which flies none.
   - The projectile visual binding then gives its projectiles no visual, `StandardMovementEffects` moves none of them and `StandardGameView` shows none, so the game draws and moves them itself.
   - `StandardProjectileSystem` also runs beside a movement system without motion state: a projectile that starts on its target from such a source faces up, the heading a new motion state starts with.
 

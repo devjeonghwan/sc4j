@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.*;
-import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,11 +30,6 @@ public final class OwnMotionProjectileScenario {
         @Override
         public int getActiveCount() {
             return this.requireProjectiles().getPool().getAllocatedCount();
-        }
-
-        @Override
-        public @Nullable MotionState getMotionState() {
-            return null;
         }
 
         @Override

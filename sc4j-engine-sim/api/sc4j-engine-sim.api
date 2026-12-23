@@ -741,13 +741,6 @@ public class org.fogofwarlabs.sc4j.engine.combat.PatrolBehavior implements org.f
   public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.combat.SplashTargets extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.combat.SplashTargets> {
-  public static final org.fogofwarlabs.sc4j.engine.combat.SplashTargets ALL;
-  public static final org.fogofwarlabs.sc4j.engine.combat.SplashTargets ENEMIES;
-  public static org.fogofwarlabs.sc4j.engine.combat.SplashTargets valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.combat.SplashTargets[] values();
-}
-
 public class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem implements org.fogofwarlabs.sc4j.engine.combat.CombatSystem {
   protected org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem(org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder);
   protected void onUnitSpawned(org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent);
@@ -775,7 +768,6 @@ public class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem implements
 public final class org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder {
   public org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem build();
   public org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder setMinimumDamage(int);
-  public org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder setSplashTargets(org.fogofwarlabs.sc4j.engine.combat.SplashTargets);
   public org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem$Builder();
 }
 
@@ -1219,6 +1211,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.VisualPropert
 
 public final class org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties {
   public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty HOMING;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets> SPLASH_TARGETS;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty COOLDOWN;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty DAMAGE;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty DAMAGE_FACTOR;
@@ -4919,7 +4912,6 @@ public final class org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles
   public org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findSourceUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
-  public org.fogofwarlabs.sc4j.engine.movement.MotionState getMotionState();
   public org.fogofwarlabs.sc4j.engine.player.Player findSourcePlayer(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles();
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
@@ -4953,9 +4945,9 @@ public interface org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem extend
   public abstract org.fogofwarlabs.sc4j.engine.entity.Projectile launch(org.fogofwarlabs.sc4j.engine.content.type.WeaponType, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findSourceUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public abstract org.fogofwarlabs.sc4j.engine.entity.Unit findTargetUnit(org.fogofwarlabs.sc4j.engine.entity.Projectile);
-  public abstract org.fogofwarlabs.sc4j.engine.movement.MotionState getMotionState();
   public abstract org.fogofwarlabs.sc4j.engine.player.Player findSourcePlayer(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public abstract void remove(org.fogofwarlabs.sc4j.engine.entity.Projectile);
+  public default org.fogofwarlabs.sc4j.engine.movement.MotionState getMotionState();
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem> KEY;
 }
 
@@ -5370,6 +5362,16 @@ public final class org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile$Build
   public org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile build();
   public org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile$Builder addRing(int, int);
   public org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets> {
+  public java.lang.String getName();
+  public static final org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets ALL;
+  public static final org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets ENEMIES;
+  public static org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets find(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets readJson(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets[] values();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter {

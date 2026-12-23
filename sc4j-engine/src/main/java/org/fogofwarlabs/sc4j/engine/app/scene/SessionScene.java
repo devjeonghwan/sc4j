@@ -31,6 +31,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.profile.PacerProfile;
 import org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource;
@@ -60,7 +61,8 @@ import java.util.Locale;
  * HUD's feedback plays the look's sounds ({@link ClientLook#play}): a click for a HUD button, a selection sound for the units the player selects,
  * and a refusal sound with the message line of a refused action or of a producer of the local player that starts waiting. A session with a local
  * player notifies it of its units ({@link StandardNotifications}), and each opened screen plays the game music ({@link ClientLook#playMusic},
- * {@link ClientMusic#GAME}).
+ * {@link ClientMusic#GAME}). The screen follows the run's current locale ({@link ModContext#setLocale}): a change sets the locale of its HUD
+ * texts ({@link GameScreen#setLocale}) and shows the command card of the new locale again ({@link #showCommandCard}).
  * <p>
  * A scene that records its game ({@link #setRecording}) stores the replay once, at the latest when the session is left or ended, and a decided
  * game can end with the {@link StandardOutcomeScene} of a player ({@link #showOutcome}).
@@ -209,6 +211,7 @@ public abstract class SessionScene implements ClientScene {
     private final @NotNull StandardClient standard;
 
     private final @NotNull SceneSession sceneSession;
+    private final ModContext.@NotNull LocaleListener localeListener;
 
     private @Nullable GameScreen screen;
     private @Nullable GameWorld world;
@@ -217,6 +220,7 @@ public abstract class SessionScene implements ClientScene {
     private @Nullable StandardNotifications notifications;
     private @Nullable UiLayer menu;
     private @Nullable UiLayer options;
+    private boolean cardShown;
 
     private @Nullable GameRecording recording;
     private long recordingSeed;
@@ -234,7 +238,8 @@ public abstract class SessionScene implements ClientScene {
     protected SessionScene(@NotNull StandardClient standard) {
         this.standard = standard;
 
-        this.sceneSession = new SceneSession(standard.getClient());
+        this.sceneSession   = new SceneSession(standard.getClient());
+        this.localeListener = this::changeLocale;
 
         this.screen        = null;
         this.world         = null;
@@ -243,6 +248,7 @@ public abstract class SessionScene implements ClientScene {
         this.notifications = null;
         this.menu          = null;
         this.options       = null;
+        this.cardShown     = false;
 
         this.recording          = null;
         this.recordingSeed      = 0L;
@@ -298,9 +304,9 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Opens the screen of a session: the view, the look's world, the camera with its scroll speed binding, the console, the HUD's feedback, the
-     * notifications of the local player and the commands, and plays the game music. The screen, the world, the scroll speed binding and the
-     * notifications shown before are closed. The scene owns the session and measures it ({@link SceneSession#open}); the session it showed
-     * before, if another one, is closed.
+     * notifications of the local player and the commands, and plays the game music. The screen's HUD texts are in the run's current locale and
+     * follow its changes. The screen, the world, the scroll speed binding and the notifications shown before are closed. The scene owns the
+     * session and measures it ({@link SceneSession#open}); the session it showed before, if another one, is closed.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -352,6 +358,7 @@ public abstract class SessionScene implements ClientScene {
         this.scrollSpeed   = new ScrollSpeedBinding(client.getRun().getContext().getSettings(), EngineSettings.SCROLL_SPEED, scrollRate);
         this.console       = shownConsole;
         this.notifications = shownNotifications;
+        this.cardShown     = false;
 
         shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
         shown.getHud().setMessageDisplay(new MessagePanel(shownConsole, look.getFont()));
@@ -362,6 +369,7 @@ public abstract class SessionScene implements ClientScene {
             session.getSimulation().addTickListener(shownNotifications);
         }
 
+        client.getRun().getContext().addLocaleListener(this.localeListener);
         shown.registerCommands(commands);
         new SessionCommands(pacer, pause, this::leave).register(commands);
         new ProfileCommands(client.getProfile()).register(commands);
@@ -424,8 +432,9 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Sets the look's command card of the session's game ({@link ClientLook#createCommandCard}) and the engine {@link ProductionQueuePanel} on the
-     * open screen, for a scene whose local player gives orders; the panel's slots cancel through the command card's cancel action.
+     * Sets the look's command card of the session's game ({@link ClientLook#createCommandCard}) in the run's current locale and the engine
+     * {@link ProductionQueuePanel} on the open screen, for a scene whose local player gives orders; the panel's slots cancel through the command
+     * card's cancel action. A change of the run's locale shows them again.
      *
      * @throws IllegalStateException if the scene is not open
      */
@@ -448,6 +457,22 @@ public abstract class SessionScene implements ClientScene {
         }
 
         shown.getHud().setQueueDisplay(queue);
+
+        this.cardShown = true;
+    }
+
+    private void changeLocale(@NotNull Locale locale) {
+        GameScreen shown = this.screen;
+
+        if (shown == null) {
+            return;
+        }
+
+        shown.setLocale(locale);
+
+        if (this.cardShown) {
+            this.showCommandCard();
+        }
     }
 
     /**
@@ -788,6 +813,10 @@ public abstract class SessionScene implements ClientScene {
 
         if (shown != null && shownNotifications != null) {
             shown.getSession().getSimulation().removeTickListener(shownNotifications);
+        }
+
+        if (shown != null) {
+            this.standard.getClient().getRun().getContext().removeLocaleListener(this.localeListener);
         }
 
         if (shownScrollSpeed != null) {

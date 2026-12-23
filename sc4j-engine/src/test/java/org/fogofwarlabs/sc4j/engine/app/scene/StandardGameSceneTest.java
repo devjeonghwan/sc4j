@@ -4,6 +4,10 @@ import org.fogofwarlabs.sc4j.engine.app.GameFileListScene;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandButton;
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudText;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
@@ -32,11 +36,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * Tests the engine default game scene: the camera's start, the production queue panel's cancel, the HUD's refusal feedback, the options of the
- * game menu, and a game saved from the game menu and loaded from the main menu, whose replay keeps the replay of the saved game.
+ * Tests the engine default game scene: the camera's start, the production queue panel's cancel, the HUD's refusal feedback, the HUD and the
+ * command card in the run's current locale, the options of the game menu, and a game saved from the game menu and loaded from the main menu,
+ * whose replay keeps the replay of the saved game.
  */
 final class StandardGameSceneTest {
     private static final int GOLD = 500;
@@ -104,6 +110,14 @@ final class StandardGameSceneTest {
         try (Stream<Path> files = Files.list(folder)) {
             return files.toList();
         }
+    }
+
+    private static @NotNull List<@NotNull String> readCommandLabels(@NotNull SessionScene scene) {
+        CommandDisplay card = scene.getScreen().getHud().getCommandDisplay();
+
+        Assertions.assertNotNull(card, "the HUD shows a command card");
+
+        return card.getButtons().stream().map(CommandButton::getLabel).toList();
     }
 
     private static @NotNull UnitType findDepotType(@NotNull SkirmishScenario content, int slot) {
@@ -182,6 +196,27 @@ final class StandardGameSceneTest {
             Assertions.assertTrue(scenario.getMessages(scene).contains(GOLD_REFUSAL), "the refusal shows as a message");
             Assertions.assertEquals(ClientSound.REFUSAL, scenario.getLook().getSounds().getLast());
             Assertions.assertEquals(0, game.getSystem(ProductionSystem.KEY).getQueueLength(keep));
+        }
+    }
+
+    @Test
+    void a_change_of_the_run_locale_shows_the_hud_and_the_command_card_in_the_new_locale(@TempDir @NotNull Path storage) throws IOException,
+                                                                                                                                ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardGameScene scene = scenario.startGame();
+            Unit keep = scenario.findUnit(scene, GameSceneScenario.PERSON_SLOT, scenario.getContent().getKeep());
+
+            select(scene, keep);
+            scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+
+            Assertions.assertTrue(readCommandLabels(scene).contains(new HudTexts(Locale.ENGLISH).get(HudText.COMMAND_RALLY)));
+
+            scenario.getClient().getRun().getContext().setLocale(Locale.KOREAN);
+            scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
+
+            Assertions.assertEquals(Locale.KOREAN, scene.getScreen().getTexts().getLocale(), "the HUD texts follow the run's locale");
+            Assertions.assertTrue(readCommandLabels(scene).contains(new HudTexts(Locale.KOREAN).get(HudText.COMMAND_RALLY)),
+                                  "the command card is shown again in the new locale");
         }
     }
 

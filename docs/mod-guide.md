@@ -1905,8 +1905,9 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 Goal: texts shown to the user in the user's language, and texts other players write translated for this user.
 
-1. Keep the mod's own texts in text catalogs, one per language, and read them for the run's locale.
+1. Keep the mod's own texts in text catalogs, one per language, and read them for the run's current locale.
 2. Send texts that players write, such as chat lines, to the run's translator.
+3. To change the language while the run lasts, call `ModContext.setLocale(locale)`; listeners added with `addLocaleListener` rebuild what shows the old texts.
 
 ```java
 TranslationContext chat = new TranslationContext.Builder().setTextKind("chat line").build();
@@ -1917,7 +1918,14 @@ context.getTranslator().translate(request).thenAccept(translation -> show(transl
 
 Result: with a translation model installed in the launcher the line arrives translated; without one the request answers `UNAVAILABLE` and the line stays as it is.
 
-- Engine HUD texts are text keys (`HudText`, catalog `hud.properties` with `hud_ko.properties`), read once per locale through the `TextCatalog` (`base.text`) into `HudTexts`, which `GameScreen` creates for the run's locale and hands to its widgets.
+- Engine HUD texts are text keys (`HudText`, catalog `hud.properties` with `hud_ko.properties`), read once per locale through the `TextCatalog` (`base.text`) into `HudTexts`, which `GameScreen` creates for the locale its builder gets and hands to its widgets.
+- A change of the locale reaches the engine parts:
+  - `StandardClient.getTexts()` (`AppTexts` of the context) reads the current locale at each read;
+  - `SessionScene` sets the screen's locale (`GameScreen.setLocale`, which sets `HudTexts.setLocale`) and shows the command card of the new locale again;
+  - `StandardMenuScene` builds its menu again; the other default scenes and popups read the texts when they open;
+  - a mod's own `GameScreen` calls `setLocale` from its listener;
+  - the `StandardLook` font holds the engine texts of the run's locale and of the locales set with `StandardLook.Builder.setLocales`.
+- A game whose language is fixed for a run does not call `setLocale`; nothing changes for it.
 - Content names come from the game's `ContentNames` ([`ExampleNames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleNames.java) reads them from a text catalog, [`names.properties`](../mods/example/src/main/resources/example/texts/names.properties)).
 - `ModContext.getTranslator()` translates texts shown to the player with the translation model the user installed in the launcher, else the model the command line names (`--translation-preset`); without one every request answers `UNAVAILABLE`.
 - Translations are for display only.
@@ -2200,7 +2208,7 @@ The mod host:
 - `ModContext` gives:
   - the manifest (`getManifest()`) and the settings (`getSettings()`, `SettingValues`);
   - the mod's files (`getFiles()`, `ModFiles`: storage, options file, maps, replays, saves, cache) and its map folders (`createMapFolders()`);
-  - the user's locale (`getLocale()`: the launcher's language, else the system's);
+  - the current locale (`getLocale()`: the launcher's language, else the system's, until the mod changes it with `setLocale`; `addLocaleListener` hears the changes);
   - the mod arguments (`getArguments()`), the logger (`getLogger()`) and the translator (`getTranslator()`, [section 2.12](#212-translation));
   - the run's work scope (`getWork()`): the threads, executors and loops of the run, closed after `Mod.close()`; the client's and each game session's scopes are its children.
 - Read resources through the mod's class loader.

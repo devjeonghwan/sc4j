@@ -13,15 +13,28 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 
 /**
- * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog at creation. A language the catalog does not have reads
- * the English texts.
+ * Holds the engine HUD texts ({@link HudText}) of one locale, read from the HUD catalog when the locale is set. The locale may change
+ * ({@link #setLocale}); the parts that hold the texts read the new locale's texts from then on. A language the catalog does not have reads the
+ * English texts.
  */
 public final class HudTexts {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
                                                                         HudTexts.class.getClassLoader());
 
-    private final @NotNull Locale locale;
-    private final @NotNull String @NotNull [] texts;
+    private static @NotNull String @NotNull [] readTexts(@NotNull Locale locale) {
+        HudText[] keys = HudText.values();
+        String[] texts = new String[keys.length];
+
+        for (HudText key : keys) {
+            texts[key.ordinal()] = CATALOG.get(key, locale);
+        }
+
+        return texts;
+    }
+
+
+    private @NotNull Locale locale;
+    private @NotNull String @NotNull [] texts;
 
     /**
      * Creates a {@link HudTexts} instance with the texts of a locale.
@@ -30,14 +43,8 @@ public final class HudTexts {
      * @throws MissingResourceException if the catalog lacks a text
      */
     public HudTexts(@NotNull Locale locale) {
-        HudText[] keys = HudText.values();
-
         this.locale = locale;
-        this.texts  = new String[keys.length];
-
-        for (HudText key : keys) {
-            this.texts[key.ordinal()] = CATALOG.get(key, locale);
-        }
+        this.texts  = readTexts(locale);
     }
 
     /**
@@ -45,6 +52,21 @@ public final class HudTexts {
      */
     public @NotNull Locale getLocale() {
         return this.locale;
+    }
+
+    /**
+     * Sets the locale of the texts and reads its texts from the catalog. A locale equal to the current one changes nothing.
+     *
+     * @param locale the locale of the texts
+     * @throws MissingResourceException if the catalog lacks a text
+     */
+    public void setLocale(@NotNull Locale locale) {
+        if (locale.equals(this.locale)) {
+            return;
+        }
+
+        this.texts  = readTexts(locale);
+        this.locale = locale;
     }
 
 

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
@@ -28,10 +29,10 @@ import java.util.function.Supplier;
 /**
  * Holds how the engine's default scenes look without pictures of a mod: the default {@link ClientLook}. Its font is the JDK's logical
  * {@value #FONT_NAME} font rasterized at {@value #FONT_SIZE} pixels for the printable ASCII and Latin-1 characters, every character of the
- * engine's texts in the run's locale and every character of the texts a mod adds, drawn pixel snapped by default ({@link TextStyle#isPixelSnapped});
- * the menus are drawn in the toolkit's plain colours, the world without pictures ({@link StandardGameWorld}) and the scenes play no sound and
- * no music. A {@link Builder} sets the mod's texts, the shown names of the content, the hotkeys of the command card and the team colours; each
- * one not set is none or the {@link ClientLook} default.
+ * engine's texts in the run's locale and in the other locales the builder sets and every character of the texts a mod adds, drawn pixel snapped by
+ * default ({@link TextStyle#isPixelSnapped}); the menus are drawn in the toolkit's plain colours, the world without pictures
+ * ({@link StandardGameWorld}) and the scenes play no sound and no music. A {@link Builder} sets the other locales, the mod's texts, the shown names
+ * of the content, the hotkeys of the command card and the team colours; each one not set is none or the {@link ClientLook} default.
  */
 public class StandardLook implements ClientLook {
     /**
@@ -61,6 +62,7 @@ public class StandardLook implements ClientLook {
         private final @NotNull Canvas canvas;
         private final @NotNull Locale locale;
 
+        private @NotNull List<@NotNull Locale> locales;
         private @NotNull List<@NotNull String> texts;
         private @Nullable ContentNames names;
         private @Nullable Supplier<@NotNull CommandHotkeys> hotkeys;
@@ -77,10 +79,23 @@ public class StandardLook implements ClientLook {
             this.canvas = canvas;
             this.locale = locale;
 
+            this.locales    = List.of();
             this.texts      = List.of();
             this.names      = null;
             this.hotkeys    = null;
             this.teamColors = null;
+        }
+
+        /**
+         * Sets the other locales whose engine texts the font holds too, the locales the run may change to ({@link ModContext#setLocale}).
+         *
+         * @param locales the other locales, copied
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setLocales(@NotNull Collection<@NotNull Locale> locales) {
+            this.locales = List.copyOf(locales);
+
+            return this;
         }
 
         /**
@@ -137,7 +152,7 @@ public class StandardLook implements ClientLook {
         }
 
         /**
-         * Builds a {@link StandardLook} instance: rasterizes its font for the texts of the locale and the mod's texts and uploads it to the
+         * Builds a {@link StandardLook} instance: rasterizes its font for the texts of the locales and the mod's texts and uploads it to the
          * canvas.
          *
          * @return the built {@link StandardLook} instance
@@ -165,6 +180,10 @@ public class StandardLook implements ClientLook {
      * @return the created {@link FontFace} instance
      */
     public static @NotNull FontFace createFontFace(@NotNull Locale locale, @NotNull Collection<@NotNull String> texts) {
+        return createFontFace(List.of(locale), texts);
+    }
+
+    private static @NotNull FontFace createFontFace(@NotNull List<@NotNull Locale> locales, @NotNull Collection<@NotNull String> texts) {
         java.awt.Font font = new java.awt.Font(FONT_NAME, java.awt.Font.PLAIN, FONT_SIZE);
         BufferedImage probe = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
         Graphics2D probeGraphics = probe.createGraphics();
@@ -173,7 +192,7 @@ public class StandardLook implements ClientLook {
 
         FontMetrics metrics = probeGraphics.getFontMetrics(font);
         FontRenderContext context = probeGraphics.getFontRenderContext();
-        List<Integer> characters = collectCharacters(locale, texts, font);
+        List<Integer> characters = collectCharacters(locales, texts, font);
         List<GlyphVector> shapes = new ArrayList<>(characters.size());
         List<Rectangle> boxes = new ArrayList<>(characters.size());
         int boxWidth = 0;
@@ -235,11 +254,9 @@ public class StandardLook implements ClientLook {
         return new FontFace(lineHeight, sheet.getWidth(), PixelLayer.ofAlpha(coverage), glyphs);
     }
 
-    private static @NotNull List<@NotNull Integer> collectCharacters(@NotNull Locale locale, @NotNull Collection<@NotNull String> texts,
-                                                                     java.awt.@NotNull Font font) {
+    private static @NotNull List<@NotNull Integer> collectCharacters(@NotNull List<@NotNull Locale> locales,
+                                                                     @NotNull Collection<@NotNull String> texts, java.awt.@NotNull Font font) {
         TreeSet<Integer> characters = new TreeSet<>();
-        AppTexts appTexts = new AppTexts(locale);
-        HudTexts hudTexts = new HudTexts(locale);
 
         for (int character = FIRST_ASCII; character <= LAST_ASCII; character++) {
             characters.add(character);
@@ -249,12 +266,17 @@ public class StandardLook implements ClientLook {
             characters.add(character);
         }
 
-        for (AppText text : AppText.values()) {
-            appTexts.get(text).codePoints().forEach(characters::add);
-        }
+        for (Locale locale : locales) {
+            AppTexts appTexts = new AppTexts(locale);
+            HudTexts hudTexts = new HudTexts(locale);
 
-        for (HudText text : HudText.values()) {
-            hudTexts.get(text).codePoints().forEach(characters::add);
+            for (AppText text : AppText.values()) {
+                appTexts.get(text).codePoints().forEach(characters::add);
+            }
+
+            for (HudText text : HudText.values()) {
+                hudTexts.get(text).codePoints().forEach(characters::add);
+            }
         }
 
         for (String text : texts) {
@@ -315,7 +337,12 @@ public class StandardLook implements ClientLook {
      * @param builder the builder
      */
     protected StandardLook(@NotNull Builder builder) {
-        this.font = new BitmapFont(builder.canvas, createFontFace(builder.locale, builder.texts), BitmapFont.NO_KERNING,
+        List<Locale> locales = new ArrayList<>(1 + builder.locales.size());
+
+        locales.add(builder.locale);
+        locales.addAll(builder.locales);
+
+        this.font = new BitmapFont(builder.canvas, createFontFace(locales, builder.texts), BitmapFont.NO_KERNING,
                                    TextStyle.builder().setPixelSnapped(true).build());
 
         this.names      = builder.names;

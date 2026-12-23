@@ -165,7 +165,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * @return the engine texts of the run's locale
+         * @return the engine HUD texts in the screen's locale
          */
         public @NotNull HudTexts getTexts() {
             return this.screen.texts;
@@ -321,7 +321,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * @param font       the font of the HUD texts
          * @param projection the projection of the camera the screen creates, unused with a camera set by {@link #setCamera}
          * @param names      the shown names of the content
-         * @param locale     the run's locale, the language of the engine HUD texts
+         * @param locale     the first locale of the engine HUD texts, changed by {@link GameScreen#setLocale}
          */
         public Builder(@NotNull GameSession session, @NotNull GameView view,
                        @NotNull Canvas canvas, @NotNull UiLayerStack layers, @NotNull Font font,
@@ -834,10 +834,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the engine texts of the run's locale
+     * @return the engine HUD texts in the screen's locale, which every engine part of the screen reads
      */
     public @NotNull HudTexts getTexts() {
         return this.texts;
+    }
+
+    /**
+     * Sets the locale of the engine HUD texts ({@link HudTexts#setLocale}): the engine parts show the texts of the locale from the next
+     * frame, and the next update asks the command card source for the buttons again.
+     *
+     * @param locale the locale
+     */
+    public void setLocale(@NotNull Locale locale) {
+        this.texts.setLocale(locale);
+
+        this.commandCardChanges = STALE_CARD;
+        this.commandCardLabels.clear();
     }
 
     /**

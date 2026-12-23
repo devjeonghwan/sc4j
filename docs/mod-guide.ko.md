@@ -1905,8 +1905,9 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 
 목표: 사용자에게 보여 주는 텍스트를 사용자의 언어로, 다른 플레이어가 쓴 텍스트를 이 사용자를 위해 번역해서 보여 줍니다.
 
-1. 모드 자신의 텍스트는 언어마다 텍스트 카탈로그에 두고 실행의 로캘로 읽습니다.
+1. 모드 자신의 텍스트는 언어마다 텍스트 카탈로그에 두고 실행의 현재 로캘로 읽습니다.
 2. 채팅 줄처럼 플레이어가 쓴 텍스트는 실행의 번역기에 보냅니다.
+3. 실행 중에 언어를 바꾸려면 `ModContext.setLocale(locale)`을 부릅니다. `addLocaleListener`로 더한 리스너가 옛 텍스트를 보여 주는 것을 다시 만듭니다.
 
 ```java
 TranslationContext chat = new TranslationContext.Builder().setTextKind("chat line").build();
@@ -1917,7 +1918,14 @@ context.getTranslator().translate(request).thenAccept(translation -> show(transl
 
 결과: 런처에 번역 모델이 설치되어 있으면 줄이 번역되어 오고, 없으면 요청이 `UNAVAILABLE`로 답하고 줄은 그대로 남습니다.
 
-- 엔진 HUD 텍스트는 텍스트 키이며(`HudText`, 카탈로그 `hud.properties`와 `hud_ko.properties`), 로캘마다 한 번 `TextCatalog`(`base.text`)로 `HudTexts`에 읽힙니다. `GameScreen`이 실행의 로캘로 이를 만들어 위젯에 넘깁니다.
+- 엔진 HUD 텍스트는 텍스트 키이며(`HudText`, 카탈로그 `hud.properties`와 `hud_ko.properties`), 로캘마다 한 번 `TextCatalog`(`base.text`)로 `HudTexts`에 읽힙니다. `GameScreen`이 빌더가 받은 로캘로 이를 만들어 위젯에 넘깁니다.
+- 로캘 바뀜은 엔진 부품에 닿습니다:
+  - `StandardClient.getTexts()`(컨텍스트의 `AppTexts`)는 읽을 때마다 현재 로캘을 읽습니다;
+  - `SessionScene`은 화면의 로캘을 바꾸고(`GameScreen.setLocale`, 이것이 `HudTexts.setLocale`을 부름) 새 로캘의 명령 카드를 다시 보여 줍니다;
+  - `StandardMenuScene`은 메뉴를 다시 만듭니다. 다른 기본 장면과 팝업은 열 때 텍스트를 읽습니다;
+  - 모드 자신의 `GameScreen`은 리스너에서 `setLocale`을 부릅니다;
+  - `StandardLook` 글꼴은 실행의 로캘과 `StandardLook.Builder.setLocales`로 정한 로캘들의 엔진 텍스트를 담습니다.
+- 언어가 실행마다 고정인 게임은 `setLocale`을 부르지 않으며, 그 게임에는 바뀌는 것이 없습니다.
 - 콘텐츠 이름은 게임의 `ContentNames`에서 옵니다([`ExampleNames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleNames.java)는 텍스트 카탈로그 [`names.properties`](../mods/example/src/main/resources/example/texts/names.properties)에서 읽음).
 - `ModContext.getTranslator()`는 사용자가 런처에 설치한 번역 모델로, 없으면 명령줄이 정한 모델(`--translation-preset`)로 플레이어에게 보이는 텍스트를 번역합니다. 둘 다 없으면 모든 요청이 `UNAVAILABLE`로 답합니다.
 - 번역은 표시용입니다.
@@ -2200,7 +2208,7 @@ registration.registerTool("maps", (run, arguments) -> {
 - `ModContext`가 주는 것:
   - 매니페스트(`getManifest()`)와 설정(`getSettings()`, `SettingValues`);
   - 모드의 파일(`getFiles()`, `ModFiles`: 저장 폴더, 옵션 파일, 맵, 리플레이, 저장 게임, 캐시)과 맵 폴더(`createMapFolders()`);
-  - 사용자의 로캘(`getLocale()`: 런처의 언어, 없으면 시스템의 것);
+  - 현재 로캘(`getLocale()`: 런처의 언어, 없으면 시스템의 것이며, 모드가 `setLocale`로 바꿀 때까지; `addLocaleListener`가 바뀜을 듣습니다);
   - 모드 인자(`getArguments()`), 로거(`getLogger()`), 번역기(`getTranslator()`, [2.12절](#212-번역));
   - 실행의 작업 범위(`getWork()`): 실행의 스레드, 실행기, 루프. `Mod.close()` 뒤에 닫히며, 클라이언트와 게임 세션마다의 범위가 그 자식입니다.
 - 리소스는 모드의 클래스 로더로 읽습니다.

@@ -487,6 +487,13 @@ registration.getGameDefinition()
 - 인터페이스는 클라이언트와 컴퓨터 플레이어가 읽는 읽기 전용 질의를 가집니다: 대기열 길이와 용량, 대기열 항목, 연구, 건설의 남은 시간과 전체 시간, 용량 대기, 비용, 재사용 대기시간, 처치 수, 최대 체력.
 - 시스템과 함께 쓰는 검사도 가집니다: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction`, `checkRallyPoint`는 `ActionVerdict`(허용, 또는 소유자, 완성, 요구 조건, 자원, 용량, 가득 찬 대기열, 바쁨, 표적, 부지 같은 거부 이유)를 돌려주며, 행동도 같은 검사를 거칩니다.
 - 표준 시스템은 요구 조건, 비용, 용량 규칙을 `ProductionRules`에서 함께 씁니다.
+- 상태 효과(선택, `StatusSystem`): 유닛은 한 종류의 상태를 세기, 건 플레이어와 함께 일정 시간 가집니다.
+  - 상태 종류는 mod가 상수로 선언하고 내용에 등록하는 `StatusType`입니다(`content.register(new StatusType(ContentId.of("my-mod", "slow")))`). 데이터 파일은 선언하지 못합니다.
+  - `apply(unit, status, strength, time, source)`, `remove`, `isActive`, `getStrength`/`setStrength`, `getRemainingTime`/`setRemainingTime`(`0`은 상태를 끝냄), `findSource`. 시간은 틱마다 하나씩 줄고, 그릇 안에서도, 타입이 바뀐 뒤에도 줄어듭니다. 게임을 떠난 유닛의 상태는 그대로 멈추고 끝나지 않으며, 바꾸는 호출은 아무것도 하지 않습니다.
+  - `StandardStatusSystem`: 걸린 상태에 다시 걸면 더 큰 세기와 더 긴 시간을 남기고 건 플레이어는 이번 것을 씁니다. `StatusAppliedEvent` 리스너가 setter로 이를 바꿉니다(이벤트는 이번 값과 이전 값을 가집니다).
+  - 종류마다 `StatusBehavior`(`StandardStatusSystem.Builder.setBehavior(kind, behavior)`)는 걸기가 상태를 시작할 때(`start`), 걸린 동안 틱마다(`update`, 시간이 줄기 전), 끝날 때(`end`) 불립니다. 동작이 없는 종류는 값만 가집니다.
+  - 게임은 시스템과 단계를 등록합니다: `useSystem(StatusSystem.KEY, context -> new StandardStatusSystem.Builder().setBehavior(burning, new BurningBehavior()).build())`와 `addTickPhaseAfter(OrderSystem.KEY, StatusSystem.KEY)`. 다른 쪽은 `game.findSystem(StatusSystem.KEY)`로 찾습니다.
+  - stat 효과는 mod 몫입니다: `StatModifier`가 `query.getUnit()`의 상태를 읽고, `StatusAppliedEvent`와 `StatusEndedEvent` 리스너가 속도 stat을 위해 `MovementSystem.recalculateSpeed`를 부릅니다.
 
 단계:
 
@@ -524,7 +531,7 @@ registration.getGameDefinition()
   - `UnitDamagingEvent`(`setDamage`, 모든 피해, 공적과 피해 종류 또는 `null`), `UnitDamagedEvent`(피해, 흡수된 피해, 이전 체력, 치명 여부. 치명타가 유닛을 제거하기 전);
   - `ProjectileLaunchedEvent`, `ProjectileEndedEvent`(명중 또는 소멸), 둘 다 발사 유닛, 발사 플레이어, 무기의 공적을 싣습니다.
 - 명령, 이동, 충돌, 경로: `OrderIssuingEvent`(`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent`(`setPosition`, 취소 = 유닛이 그 자리에 있음), `UnitPushingEvent`(`PushKind`로 `setPush`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`), `PathFailedEvent`.
-- 생산, 연구, 건설은 자기 이벤트를 가집니다(위).
+- 생산, 연구, 건설은 자기 이벤트를 가지며(위), 상태 효과 시스템도 그렇습니다(`StatusAppliedEvent`, `StatusEndedEvent`).
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 
 #### 2.2.6 유닛 생명주기

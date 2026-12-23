@@ -487,6 +487,13 @@ Roles:
 - The interfaces carry the read-only queries the client and computer players read: queue length and capacity, remaining and total time of a queue entry, a research and a construction, waiting for capacity, costs, cooldowns, kill counts, maximum hit points.
 - They carry the checks they share with the systems: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction` and `checkRallyPoint` return an `ActionVerdict` (allowed, or why not: owner, completion, requirement, resource, capacity, full queue, busy, target, site), and the actions apply the same check.
 - The standard systems share their requirement, cost and capacity rules in `ProductionRules`.
+- Status effects (optional, `StatusSystem`): a unit holds a status of a kind for a time, with a strength and the player that applied it.
+  - A status kind is a `StatusType` the mod declares as a constant and registers in its content (`content.register(new StatusType(ContentId.of("my-mod", "slow")))`); data files cannot declare one.
+  - `apply(unit, status, strength, time, source)`, `remove`, `isActive`, `getStrength`/`setStrength`, `getRemainingTime`/`setRemainingTime` (`0` ends the status), `findSource`. The time counts down once per tick, also inside a container and after a type change. A unit that left the game keeps its statuses as they are: they stop, do not end, and the changing calls do nothing.
+  - `StandardStatusSystem`: an apply to an active status keeps the larger strength and the longer time and takes the source of the apply; a `StatusAppliedEvent` listener changes that with the setters (the event has the apply's values and the previous ones).
+  - A `StatusBehavior` per kind (`StandardStatusSystem.Builder.setBehavior(kind, behavior)`) is called when an apply makes the status active (`start`), each tick while it is active (`update`, before the count down) and when it ends (`end`); a kind without behavior only keeps its values.
+  - A game registers the system and its phase: `useSystem(StatusSystem.KEY, context -> new StandardStatusSystem.Builder().setBehavior(burning, new BurningBehavior()).build())` and `addTickPhaseAfter(OrderSystem.KEY, StatusSystem.KEY)`; others find it with `game.findSystem(StatusSystem.KEY)`.
+  - Stat effects stay with the mod: a `StatModifier` reads the status of `query.getUnit()`, and a listener of `StatusAppliedEvent` and `StatusEndedEvent` calls `MovementSystem.recalculateSpeed` for a speed stat.
 
 Phases:
 
@@ -524,7 +531,7 @@ Systems with resources:
   - `UnitDamagingEvent` (`setDamage`, every damage with its credit and damage kind or `null`), `UnitDamagedEvent` (damage, absorbed damage, previous hit points, lethal; before a lethal hit removes the unit);
   - `ProjectileLaunchedEvent` and `ProjectileEndedEvent` (hit or vanished), both with the credit of source unit, source player and weapon.
 - Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
-- Production, research and construction have their own events (above).
+- Production, research and construction have their own events (above), and so has the status system (`StatusAppliedEvent`, `StatusEndedEvent`).
 - Without a listener every Standard system behaves the same and fills no event.
 
 #### 2.2.6 Unit lifecycle

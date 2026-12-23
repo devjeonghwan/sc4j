@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
@@ -41,7 +42,6 @@ final class CombatWeapons implements WeaponFire {
     private final @NotNull CombatTables tables;
     private final @NotNull CombatHealth health;
     private final @NotNull CombatTargeting targeting;
-    private final @NotNull SplashTargets splashTargets;
 
     private final @NotNull GameClock clock;
     private final @NotNull IntColumn readyTicks;
@@ -66,20 +66,18 @@ final class CombatWeapons implements WeaponFire {
     /**
      * Creates a {@link CombatWeapons} instance for a game whose systems exist.
      *
-     * @param game          the game
-     * @param tables        the content of the combat
-     * @param health        the health of the units
-     * @param targeting     the targeting of the combat
-     * @param splashTargets which units around a hit the splash reaches
-     * @param readyTicks    the unit column of the ready tick of every mount, one value per mount index
+     * @param game       the game
+     * @param tables     the content of the combat
+     * @param health     the health of the units
+     * @param targeting  the targeting of the combat
+     * @param readyTicks the unit column of the ready tick of every mount, one value per mount index
      * @throws IllegalStateException if the game has no spatial index
      */
     CombatWeapons(@NotNull Game game, @NotNull CombatTables tables, @NotNull CombatHealth health, @NotNull CombatTargeting targeting,
-                  @NotNull SplashTargets splashTargets, @NotNull IntColumn readyTicks) {
-        this.tables        = tables;
-        this.health        = health;
-        this.targeting     = targeting;
-        this.splashTargets = splashTargets;
+                  @NotNull IntColumn readyTicks) {
+        this.tables    = tables;
+        this.health    = health;
+        this.targeting = targeting;
 
         this.clock      = game.getClock();
         this.readyTicks = readyTicks;
@@ -268,7 +266,7 @@ final class CombatWeapons implements WeaponFire {
 
     /**
      * Collects the units other than the target that a splash around a point reaches, through the spatial index in its order: the units whose
-     * bounds lie within the outer radius of the point and that the weapon's filter and the splash targets select.
+     * bounds lie within the outer radius of the point and that the weapon's filter and splash targets select.
      */
     private @NotNull UnitList collectSplashUnits(int weaponIndex, @Nullable Unit attackerUnit, @Nullable Unit targetUnit,
                                                  int x, int y, int outerRadius) {
@@ -303,7 +301,8 @@ final class CombatWeapons implements WeaponFire {
             return false;
         }
 
-        return this.splashTargets == SplashTargets.ALL || attackerUnit == null || this.targeting.isEnemy(attackerUnit, unit);
+        return this.tables.getSplashTargets(this.splashWeaponIndex) == SplashTargets.ALL || attackerUnit == null ||
+               this.targeting.isEnemy(attackerUnit, unit);
     }
 
     /**

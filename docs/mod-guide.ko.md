@@ -310,6 +310,7 @@ registration.registerResourceProvider(assets);
   - 무기의 `targets` 필터(`TargetFilter`)는 `layers`, 필요한 `tags`, `excludedTags`를 정합니다.
   - 필터는 `anyTags`(그중 하나 이상), `relations`(공격자 소유자 기준 `own`, `ally`, `neutral`, `enemy`. 아무것도 없으면 적만), `positions`(무기가 지면 위치를 표적으로 삼을 수 있음)도 정할 수 있습니다.
   - `splash`는 고리 목록입니다(`[{"radius": 6, "percent": 100}, ...]`).
+  - `splashTargets`는 스플래시가 닿는 유닛을 정하는 상수입니다: 공격자의 적 `enemies`(기본값) 또는 모든 유닛 `all`.
 - 게임별 값: `weapons`, `targets`, `splash`, 업그레이드의 `cost`와 `time`은 값 속성(`ValueCodec`을 가진 `ValueProperty`)입니다.
   - 게임은 자기 테이블에서 이를 바꾸고(`table.set(UnitProperties.WEAPONS, type, mounts)`), 값은 해시와 스냅샷에 들어가며, 시스템은 바뀐 값을 봅니다.
   - 모드는 자기 값 속성을 같은 방법으로 선언합니다.
@@ -485,7 +486,7 @@ registration.getGameDefinition()
 - `MovementSystem.setImmovable(unit, true)`는 유닛을 그 자리에 세우고 자리를 지키게 합니다(`isImmovable`): 표준 충돌은 밀지 않고 표준 배치는 막는 유닛으로 셉니다. 목적지나 `setImmovable(unit, false)`가 이를 끝냅니다.
 - `PathfindingSystem.hasRoom(unit, x, y)`와 `isClear(unit, fromX, fromY, toX, toY)`는 유닛의 크기와 이동 층으로 답합니다. `StraightLinePathfinding`은 `true`로 답합니다.
 - 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 `false`)은 명령 행동을 돌리지 않고 경로 장애물이 아닙니다.
-- 자기 이동 모델을 가진 투사체 시스템과, 투사체를 날리지 않는 `InstantHitProjectiles`의 `ProjectileSystem.getMotionState()`도 같은 방식으로 `null`입니다.
+- 투사체의 이동 상태(`ProjectileSystem.getMotionState()`)도 같은 방식으로 엔진 내부이며 기본값은 `null`입니다: 자기 이동 모델을 가진 투사체 시스템도, 투사체를 날리지 않는 `InstantHitProjectiles`도 주지 않습니다.
   - 그러면 투사체 시각 바인딩은 투사체에 시각을 주지 않고, `StandardMovementEffects`는 움직이지 않으며, `StandardGameView`는 보여 주지 않으므로 게임이 직접 그리고 움직입니다.
   - `StandardProjectileSystem`은 이동 상태가 없는 이동 시스템 옆에서도 돕니다: 그런 발사원에서 표적 위에서 시작하는 투사체는 새 이동 상태가 시작하는 방향인 위쪽을 봅니다.
 

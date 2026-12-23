@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashTargets;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetRelation;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
@@ -30,8 +31,9 @@ import java.util.List;
 
 /**
  * Holds what {@link StandardCombatSystem} reads from the content of one game: the weapon mounts of every unit type with their filters, the
- * filter and the splash profile of every weapon type, the unit and weapon tables, and the stat modifiers of the content. The mounts, filters
- * and splash profiles are resolved on creation and again on a read after one of their columns is written.
+ * filter, the splash profile and the splash targets of every weapon type, the unit and weapon tables, and the stat modifiers of the content.
+ * The mounts, filters and splash profiles are resolved on creation and again on a read after one of their columns is written; the splash
+ * targets are constant and resolved on creation.
  * <p>
  * A game may change the mounts of a unit type up to the largest mount count of the content's definitions, the width of the ready tick column.
  */
@@ -76,6 +78,7 @@ final class CombatTables {
     private final TargetFilter.@Nullable Resolved @NotNull [] @NotNull [] mountFilters;
     private final TargetFilter.@NotNull Resolved @NotNull [] weaponFilters;
     private final @NotNull SplashProfile @NotNull [] splashProfiles;
+    private final @NotNull SplashTargets @NotNull [] splashTargets;
 
     private final int maximumMountCount;
 
@@ -115,6 +118,7 @@ final class CombatTables {
         this.mountFilters   = new TargetFilter.Resolved[this.unitTypes.getCount()][];
         this.weaponFilters  = new TargetFilter.Resolved[this.weaponTypes.getCount()];
         this.splashProfiles = new SplashProfile[this.weaponTypes.getCount()];
+        this.splashTargets  = new SplashTargets[this.weaponTypes.getCount()];
 
         this.maximumMountCount = findMountCount(definition);
 
@@ -128,6 +132,10 @@ final class CombatTables {
         this.mountWriteCount  = -1L;
         this.filterWriteCount = -1L;
         this.splashWriteCount = -1L;
+
+        for (int weaponIndex = 0; weaponIndex < this.splashTargets.length; weaponIndex++) {
+            this.splashTargets[weaponIndex] = this.weaponTable.get(WeaponProperties.SPLASH_TARGETS, this.weaponTypes.get(weaponIndex));
+        }
 
         this.refresh();
     }
@@ -221,6 +229,14 @@ final class CombatTables {
         this.refresh();
 
         return this.splashProfiles[weaponIndex];
+    }
+
+    /**
+     * @param weaponIndex the content index of a weapon type
+     * @return which units around a hit the splash of the weapon type reaches
+     */
+    @NotNull SplashTargets getSplashTargets(int weaponIndex) {
+        return this.splashTargets[weaponIndex];
     }
 
 

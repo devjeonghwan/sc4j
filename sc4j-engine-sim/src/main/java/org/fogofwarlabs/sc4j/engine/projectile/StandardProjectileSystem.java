@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.movement.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -191,6 +192,7 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
      * @throws IllegalStateException if the system is not attached
      */
     @Override
+    @ApiStatus.Internal
     public @NotNull MotionState getMotionState() {
         return requireAttached(this.motion);
     }

@@ -23,7 +23,8 @@ import java.util.List;
 /**
  * Tests the engine default room list of a local network with two clients on 127.0.0.1: a hosted room shows in the other client's list with its
  * map and members and joins from there, a typed address joins its room, an address that names no room shows why it cannot be joined, a mod
- * without maps hosts nothing, a taken port shows why it cannot be hosted, and Refresh finds a room hosted after the list opened.
+ * without maps hosts nothing, a taken port shows why it cannot be hosted, Refresh finds a room hosted after the list opened, and the bind
+ * address setting picks the host address.
  */
 final class LanSceneTest {
     private static final int ANY_PORT = 0;
@@ -160,5 +161,11 @@ final class LanSceneTest {
             joiner.click(joinerList.getLayer(), LanScene.REFRESH_ID);
             LanClientScenario.runUntil("the refreshed list shows the new room", () -> !joinerList.getShownRooms().isEmpty(), host, joiner);
         }
+    }
+
+    @Test
+    void create_host_address_should_bind_every_interface_or_the_set_address_at_the_default_port() {
+        Assertions.assertEquals(new InetSocketAddress(LanNetwork.DEFAULT_PORT), LanScene.createHostAddress(""));
+        Assertions.assertEquals(new InetSocketAddress(LanClientScenario.LOOPBACK, LanNetwork.DEFAULT_PORT), LanScene.createHostAddress("127.0.0.1"));
     }
 }

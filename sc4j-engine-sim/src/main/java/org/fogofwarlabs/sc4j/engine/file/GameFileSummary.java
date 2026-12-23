@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.file;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.jetbrains.annotations.NotNull;
@@ -11,8 +12,9 @@ import java.util.Objects;
 
 /**
  * Holds the summary of one game file ({@link GameFileFormat#readSummary}): the map name, the tick at the end of the file, the number of
- * players and, if the format reads them, the slots of the human and computer players, the members of the game's session and the time the
- * game was recorded. A format with more to show extends the summary.
+ * players and, if the format reads them, the slots of the human and computer players, the members of the game's session, the time the
+ * game was recorded and how the session identity that wrote the file differs from the running one. A summary reads a file of another
+ * identity, which shows as another version; reading the file itself refuses it. A format with more to show extends the summary.
  */
 public class GameFileSummary {
     /**
@@ -124,6 +126,8 @@ public class GameFileSummary {
     private final @NotNull List<@NotNull Member> members;
     private final long recordingMillis;
 
+    private final @Nullable SessionIdentityMismatch mismatch;
+
     /**
      * Creates a {@link GameFileSummary} instance of a format that reads only the number of players.
      *
@@ -140,6 +144,8 @@ public class GameFileSummary {
 
         this.members         = List.of();
         this.recordingMillis = NO_RECORDING_TIME;
+
+        this.mismatch = null;
     }
 
     /**
@@ -150,12 +156,12 @@ public class GameFileSummary {
      * @param players the slots of the players who played, copied
      */
     public GameFileSummary(@NotNull String mapName, int tick, @NotNull List<@NotNull PlayerSlot> players) {
-        this(mapName, tick, players, List.of(), NO_RECORDING_TIME);
+        this(mapName, tick, players, List.of(), NO_RECORDING_TIME, null);
     }
 
     /**
-     * Creates a {@link GameFileSummary} instance with the slots of the players, the members of the game's session and the time the game was
-     * recorded; the number of players is the slot count.
+     * Creates a {@link GameFileSummary} instance of a file the running session identity wrote, with the slots of the players, the members of
+     * the game's session and the time the game was recorded; the number of players is the slot count.
      *
      * @param mapName         the name of the game's map
      * @param tick            the tick of the game at the end of the file
@@ -165,6 +171,22 @@ public class GameFileSummary {
      */
     public GameFileSummary(@NotNull String mapName, int tick, @NotNull List<@NotNull PlayerSlot> players, @NotNull List<@NotNull Member> members,
                            long recordingMillis) {
+        this(mapName, tick, players, members, recordingMillis, null);
+    }
+
+    /**
+     * Creates a {@link GameFileSummary} instance with the slots of the players, the members of the game's session, the time the game was
+     * recorded and how the identity that wrote the file differs from the running one; the number of players is the slot count.
+     *
+     * @param mapName         the name of the game's map
+     * @param tick            the tick of the game at the end of the file
+     * @param players         the slots of the players who played, copied
+     * @param members         the members of the game's session in session order, copied; empty for a game without session
+     * @param recordingMillis the time the game was recorded in milliseconds since the epoch, or {@link #NO_RECORDING_TIME}
+     * @param mismatch        the first part in which the file's writer differs from the running session identity, or {@code null} if it does not
+     */
+    public GameFileSummary(@NotNull String mapName, int tick, @NotNull List<@NotNull PlayerSlot> players, @NotNull List<@NotNull Member> members,
+                           long recordingMillis, @Nullable SessionIdentityMismatch mismatch) {
         this.mapName = mapName;
         this.tick    = tick;
 
@@ -173,6 +195,8 @@ public class GameFileSummary {
 
         this.members         = List.copyOf(members);
         this.recordingMillis = recordingMillis;
+
+        this.mismatch = mismatch;
     }
 
     /**
@@ -215,5 +239,15 @@ public class GameFileSummary {
      */
     public long getRecordingMillis() {
         return this.recordingMillis;
+    }
+
+    /**
+     * Returns how the session identity that wrote the file differs from the running one: a file of another version or content of the mod,
+     * which the list shows and the format refuses to read.
+     *
+     * @return the first differing part, or {@code null} if the running identity wrote the file or the format names no identity
+     */
+    public @Nullable SessionIdentityMismatch findMismatch() {
+        return this.mismatch;
     }
 }

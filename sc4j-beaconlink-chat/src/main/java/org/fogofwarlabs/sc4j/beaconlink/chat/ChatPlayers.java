@@ -150,16 +150,16 @@ final class ChatPlayers {
     }
 
     /**
-     * Returns a player's status text, with the channel of a player in a channel.
+     * Returns a player's status text, with the channels of a player in channels.
      *
      * @param player the player
      * @return the status text
      */
     @NotNull String describeStatus(@NotNull PlayerPresence player) {
         String status = this.getStatusText(player);
-        String channelName = player.getChannel();
+        List<String> channelNames = player.getChannels();
 
-        return channelName == null ? status : status + ChannelChat.LIST_SEPARATOR + channelName;
+        return channelNames.isEmpty() ? status : status + ChannelChat.LIST_SEPARATOR + String.join(ChannelChat.LIST_SEPARATOR, channelNames);
     }
 
     /**

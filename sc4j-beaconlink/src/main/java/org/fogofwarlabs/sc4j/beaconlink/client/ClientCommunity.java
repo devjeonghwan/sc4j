@@ -177,7 +177,11 @@ final class ClientCommunity implements CommunitySession {
     }
 
     private @NotNull PlayerPresence createOwnPresence(int deviceCount) {
-        return this.presence.createPlayerPresence(this.channels.isEmpty() ? null : this.channels.getFirst().getName(), deviceCount);
+        return this.presence.createPlayerPresence(this.listChannelNames(), deviceCount);
+    }
+
+    private @NotNull List<@NotNull String> listChannelNames() {
+        return this.channels.stream().map(ClientChatChannel::getName).toList();
     }
 
     /**
@@ -209,9 +213,7 @@ final class ClientCommunity implements CommunitySession {
 
         for (CommunityTopic topic : this.topics.values()) {
             for (PresenceRecord record : topic.getPresences(nowMillis)) {
-                String channel = record.getContent().getChannel();
-
-                if (!channel.isEmpty()) {
+                for (String channel : record.getContent().getChannels()) {
                     String key = channel.toLowerCase(Locale.ROOT);
 
                     names.putIfAbsent(key, channel);
@@ -273,17 +275,16 @@ final class ClientCommunity implements CommunitySession {
         }
 
         return new PlayerPresence(shown.getPlayer(), shown.getName(), shown.getModId(), shown.getModVersion(), shown.canPlayTogether(),
-                                  shown.getStatus(), shown.getAwayText(), shown.getChannel(), shown.getLatencyEstimate(), devices.size());
+                                  shown.getStatus(), shown.getAwayText(), shown.getChannels(), shown.getLatencyEstimate(), devices.size());
     }
 
     private @NotNull PlayerPresence toPlayerPresence(@NotNull PresenceRecord record) {
         PresenceContent content = record.getContent();
-        String channel = content.getChannel();
         boolean playTogether = Arrays.equals(content.getIdentityDigest(), this.presence.getIdentityDigest());
 
         return new PlayerPresence(LinkPlayer.of(record.getAuthor().getBytes()), content.getDisplayName(), content.getModId(), content.getModVersion(),
                                   playTogether, OwnPresence.toPlayerStatus(content.getStatus()), content.getAwayText(),
-                                  channel.isEmpty() ? null : channel, this.client.estimateLatency(content.getCoordinate()), 1);
+                                  content.getChannels(), this.client.estimateLatency(content.getCoordinate()), 1);
     }
 
     /**
@@ -669,10 +670,9 @@ final class ClientCommunity implements CommunitySession {
         }
 
         List<NodeSession> homeNodes = this.client.getNodeSessions().getHomeNodes();
-        String channel = this.channels.isEmpty() ? "" : this.channels.getFirst().getName();
         SignOutRecord ownSignOut = this.signOuts.getOwn();
 
-        this.presence.update(homeNodes, this.topics.values(), channel, this.whispers.getPublicKey(), nowMillis);
+        this.presence.update(homeNodes, this.topics.values(), this.listChannelNames(), this.whispers.getPublicKey(), nowMillis);
 
         for (CommunityTopic topic : List.copyOf(this.topics.values())) {
             for (NodeSession node : homeNodes) {

@@ -380,7 +380,7 @@ Classes: `TopicKey`, `TopicSwarms`, `TopicDirectory`, `Swarm`.
 
 Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 
-**Advertisement** (record kind 1, in its mod topic, signed by the host); at most 545 bytes plus home nodes and coordinate (716 with three IPv6 entries):
+**Advertisement** (record kind 1, in its mod topic, signed by the host); at most 594 bytes plus home nodes and coordinate (765 with three IPv6 entries):
 
 | Field | Bytes | Meaning |
 |---|---|---|
@@ -402,6 +402,7 @@ Classes: `RoomAdvertisement`, `RoomDescription`, `RoomKey`.
 |---|---|---|
 | mod fingerprint | 1 + 1 to 192 | length byte and the mod identity's wire form: mod id, version and engine version |
 | room name | text | at most 48 bytes, not empty |
+| host name | text | at most 48 bytes, empty for none |
 | map name | text | at most 48 bytes |
 | players | 1 | at most the capacity |
 | capacity | 1 | at least 1 |
@@ -446,7 +447,7 @@ Record kind 2, signed over `Beacon.Link presence 1\0` and every byte before it.
 | identity digest | 8 | the first 8 bytes of SHA-256 of the mod fingerprint; equal for players who can play together |
 | status | 1 | `1` available, `2` away, `3` in a room, `4` in a game |
 | away text | text | at most 32 bytes; empty unless away |
-| channel name | text | at most 32 bytes; empty for none |
+| channels | 1 + n | count (at most 4), then each channel name as text (1 to 32 bytes) |
 | whisper key | 32 | X25519, per session |
 | home nodes | n | as in a room |
 | coordinate | 1 or 17 | as in a room; renewed only with the 50 s refresh |
@@ -609,7 +610,7 @@ Classes: `ChannelDatagramUtils`, `ChannelCipher`, `ChannelFrame`.
 | 3 | `DATA` | payload, at most 1024 bytes |
 | 4 | `PING` | keepalive every 2.5 s, delay |
 | 5 | `PONG` | keepalive answer, delay |
-| 6 | `CLOSE` | closes the channel |
+| 6 | `CLOSE` | closes the channel; a room host's refusal of an open join channel adds the `JoinRefusal` code (1 byte) |
 | 7 | `RELAY_QUERY` | relay search |
 | 8 | `RELAY_STATUS` | relay search answer |
 | 9 | `RELAY_FORWARD` | to the relay |

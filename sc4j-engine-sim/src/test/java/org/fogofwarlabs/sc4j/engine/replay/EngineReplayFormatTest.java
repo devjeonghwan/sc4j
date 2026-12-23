@@ -195,6 +195,18 @@ final class EngineReplayFormatTest {
     }
 
     @Test
+    void read_summary_should_summarize_a_replay_of_another_mod_identity_with_the_differing_part() throws IOException {
+        byte[] contents = this.format.write(this.scenario.record(this.format, TICK_COUNT, new ArrayList<>()));
+        EngineReplayFormat newer = this.scenario.createFormat(ReplayGameScenario.createIdentity("1.0.1", 1));
+
+        GameFileSummary summary = newer.readSummary(contents);
+
+        Assertions.assertEquals(SessionIdentityMismatch.MOD_VERSION, summary.findMismatch(), "the replay shows as another version");
+        Assertions.assertEquals(TICK_COUNT, summary.getTick());
+        Assertions.assertNull(this.format.readSummary(contents).findMismatch(), "the recording identity reads no mismatch");
+    }
+
+    @Test
     void read_should_refuse_a_truncated_damaged_foreign_or_newer_file_with_a_clear_error() {
         byte[] contents = this.format.write(this.scenario.record(this.format, TICK_COUNT, new ArrayList<>()));
         byte[] damaged = contents.clone();

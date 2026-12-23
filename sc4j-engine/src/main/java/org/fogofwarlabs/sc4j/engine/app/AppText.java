@@ -85,6 +85,14 @@ public enum AppText implements TranslatedText {
      * The number of listed files: {@code {0} stored.}.
      */
     FILES_COUNT,
+    /**
+     * The map cell of a file of another version or content of the mod: {@code {0} (other version)}.
+     */
+    FILES_OTHER_VERSION,
+    /**
+     * The line of a chosen file of another version or content of the mod, which does not open: {@code Made by another version.}.
+     */
+    FILES_OTHER_VERSION_REFUSED,
 
     /**
      * The label of the main menu's button that sets up a game against computer players.

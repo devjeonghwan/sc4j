@@ -54,11 +54,12 @@ public interface GameFileFormat<S extends GameFileSummary> {
     boolean matches(byte @NotNull [] contents);
 
     /**
-     * Reads the summary of a file: its map, its tick and its players.
+     * Reads the summary of a file: its map, its tick and its players. A file that another session identity wrote is summarized too when the
+     * format can read its header, with the first part in which the identities differ ({@link GameFileSummary#findMismatch()}).
      *
      * @param contents the file contents
      * @return the created summary
-     * @throws IOException if the contents are no readable file of this format for the running mod
+     * @throws IOException if the contents are no file of this format whose header the format reads
      */
     @NotNull S readSummary(byte @NotNull [] contents) throws IOException;
 

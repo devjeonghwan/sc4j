@@ -617,22 +617,29 @@ final class LobbyTest {
     }
 
     /**
-     * Holds a room directory whose listing takes only the descriptions a check accepts; it searches no rooms.
+     * Holds a room directory whose listing takes only the descriptions a check accepts; it searches no rooms. A directory that checks the
+     * password tells its rooms' host that the network checked the guests' password.
      */
     private static final class LimitedDirectory implements RoomDirectory<InetSocketAddress> {
         private final @NotNull Predicate<@NotNull RoomDescription> listing;
+        private final boolean checkingPassword;
 
         private boolean closed;
 
         private LimitedDirectory(@NotNull Predicate<@NotNull RoomDescription> listing) {
-            this.listing = listing;
+            this(listing, false);
+        }
+
+        private LimitedDirectory(@NotNull Predicate<@NotNull RoomDescription> listing, boolean checkingPassword) {
+            this.listing          = listing;
+            this.checkingPassword = checkingPassword;
 
             this.closed = false;
         }
 
         @Override
         public @NotNull PublishedRoom publish(@NotNull RoomDescription description, @NotNull String password) {
-            return new LimitedRoom(this.listing, description.withPrivate(!password.isEmpty()));
+            return new LimitedRoom(this.listing, description.withPrivate(!password.isEmpty()), this.checkingPassword);
         }
 
         @Override
@@ -660,12 +667,14 @@ final class LobbyTest {
      */
     private static final class LimitedRoom implements PublishedRoom {
         private final @NotNull Predicate<@NotNull RoomDescription> listing;
+        private final boolean checkingPassword;
 
         private @NotNull RoomDescription description;
         private boolean withdrawn;
 
-        private LimitedRoom(@NotNull Predicate<@NotNull RoomDescription> listing, @NotNull RoomDescription description) {
-            this.listing = listing;
+        private LimitedRoom(@NotNull Predicate<@NotNull RoomDescription> listing, @NotNull RoomDescription description, boolean checkingPassword) {
+            this.listing          = listing;
+            this.checkingPassword = checkingPassword;
 
             this.description = this.requireListed(description);
             this.withdrawn   = false;
@@ -679,6 +688,11 @@ final class LobbyTest {
         @Override
         public boolean isWithdrawn() {
             return this.withdrawn;
+        }
+
+        @Override
+        public boolean isCheckingPassword() {
+            return this.checkingPassword;
         }
 
 
@@ -1155,6 +1169,20 @@ final class LobbyTest {
         slots.add(RoomSlot.open(LobbyCodec.MAXIMUM_SLOT_COUNT, 0, LobbyCodec.MAXIMUM_SLOT_COUNT));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(identity, slots, 2, ""));
+    }
+
+    @Test
+    void guest_greets_without_the_password_a_network_checked_already() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0", 1);
+        LobbyHost<InetSocketAddress> host = this.host(identity, this.createDuelSlots(), 3, "secret");
+
+        host.publish(new LimitedDirectory(description -> true, true), "Duel");
+
+        LobbyGuest<InetSocketAddress> guest = this.join(host, identity, this.hostMaps, "");
+
+        this.pollUntil(() -> guest.getLobbyState() == LobbyState.OPEN);
+
+        Assertions.assertEquals(2, host.getRoom().getMembers().size(), "the host does not check the password again");
     }
 
     @Test

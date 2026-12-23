@@ -232,7 +232,7 @@ final class ClientCommunityTest {
         Assertions.assertEquals("1.1.0", other.getModVersion());
         Assertions.assertFalse(other.canPlayTogether(), "another mod version cannot play together");
         Assertions.assertTrue(second.canPlayTogether());
-        Assertions.assertEquals(CHANNEL, second.getChannel());
+        Assertions.assertEquals(List.of(CHANNEL), second.getChannels());
         Assertions.assertEquals("Member1#" + members.get(1).getClient().getParticipant().getPlayer().getTag(), second.getTaggedName());
         Assertions.assertEquals(first.getSelf().getPlayer(), channels.getFirst().getMembers().getFirst().getPlayer(), "the own player first");
         Assertions.assertEquals(expected, channels.getFirst().getLines().size());

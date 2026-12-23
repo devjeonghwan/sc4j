@@ -210,7 +210,7 @@ public final class RecordingCommunitySession implements CommunitySession {
 
         Arrays.fill(key, (byte) keyByte);
 
-        return createPresence(LinkPlayer.of(key), name, modId, modVersion, playableTogether, status, "", null, latency);
+        return createPresence(LinkPlayer.of(key), name, modId, modVersion, playableTogether, status, "", List.of(), latency);
     }
 
     /**
@@ -223,7 +223,7 @@ public final class RecordingCommunitySession implements CommunitySession {
      * @param playableTogether whether the player can play with this session's player
      * @param status           the status
      * @param awayText         the text the player shows while away, empty for none
-     * @param channel          the channel the presence names, or {@code null}
+     * @param channels         the channels the presence names, empty for none
      * @param latency          the estimated round trip time to the player
      * @return the created {@link PlayerPresence} instance
      */
@@ -232,9 +232,9 @@ public final class RecordingCommunitySession implements CommunitySession {
                                                           @NotNull String modId, @NotNull String modVersion,
                                                           boolean playableTogether,
                                                           @NotNull PlayerStatus status, @NotNull String awayText,
-                                                          @Nullable String channel,
+                                                          @NotNull List<@NotNull String> channels,
                                                           @NotNull LatencyEstimate latency) {
-        return new PlayerPresence(player, name, modId, modVersion, playableTogether, status, awayText, channel, latency, 1);
+        return new PlayerPresence(player, name, modId, modVersion, playableTogether, status, awayText, channels, latency, 1);
     }
 
     /**
@@ -253,7 +253,7 @@ public final class RecordingCommunitySession implements CommunitySession {
                                                              @NotNull String awayText) {
         PlayerPresence presence = createPresence(keyByte, name, modId, modVersion, true, PlayerStatus.AWAY);
 
-        return createPresence(presence.getPlayer(), name, modId, modVersion, true, PlayerStatus.AWAY, awayText, null, LatencyEstimate.UNKNOWN);
+        return createPresence(presence.getPlayer(), name, modId, modVersion, true, PlayerStatus.AWAY, awayText, List.of(), LatencyEstimate.UNKNOWN);
     }
 
 
@@ -299,8 +299,10 @@ public final class RecordingCommunitySession implements CommunitySession {
      */
     @Override
     public @NotNull PlayerPresence getSelf() {
+        List<String> names = this.channels.stream().map(Channel::getName).toList();
+
         return createPresence(this.self.getPlayer(), this.self.getName(), this.self.getModId(), this.self.getModVersion(), true, this.status,
-                              this.awayText, this.channels.isEmpty() ? null : this.channels.getFirst().getName(), LatencyEstimate.UNKNOWN);
+                              this.awayText, names, LatencyEstimate.UNKNOWN);
     }
 
     /**

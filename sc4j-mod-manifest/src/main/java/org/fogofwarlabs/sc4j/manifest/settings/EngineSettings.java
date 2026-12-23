@@ -6,11 +6,12 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Defines the engine's own settings, which every mod has: the interface scale, the vertical sync, the window mode and size, the frame limits
- * of games and of menus, the double-press interval of the pointer buttons, the speed a local game starts at, the camera's scroll speed and the
- * volumes. They are saved per mod with the mod's run settings
+ * of games and of menus, the double-press interval of the pointer buttons, the speed a local game starts at, the camera's scroll speed, the
+ * volumes and the local network address of hosted rooms. They are saved per mod with the mod's run settings
  * ({@link ModManifest#getRunSettings()}). The launcher form shows only those the manifest lists ({@code engineSettings},
  * {@link ModManifest#getLauncherSettings()}), none by default. A mod may not declare a setting of the same key, but may give them defaults of
  * its own ({@code engineDefaults}, {@link ModManifest#getEngineSettings()}).
@@ -56,6 +57,16 @@ public final class EngineSettings {
     private static final int FULL_VOLUME = 100;
     private static final int DEFAULT_MUSIC_VOLUME = 50;
 
+    private static final @NotNull String EVERY_INTERFACE = "";
+    /**
+     * One number of an IPv4 address literal, {@code 0} to {@code 255}.
+     */
+    private static final @NotNull String ADDRESS_NUMBER = "(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+    /**
+     * An IPv4 address literal, or empty for every interface.
+     */
+    private static final @NotNull Pattern LAN_BIND_ADDRESS_PATTERN = Pattern.compile("|(" + ADDRESS_NUMBER + "\\.){3}" + ADDRESS_NUMBER);
+
     private static final @NotNull LocalizedText UI_SCALE_TEXT = texts("Interface size (%)", "인터페이스 크기(%)", "界面大小(%)");
     private static final @NotNull LocalizedText VSYNC_TEXT = texts("Vertical sync", "수직 동기화", "垂直同步");
     private static final @NotNull LocalizedText WINDOW_MODE_TEXT = texts("Window mode", "창 모드", "窗口模式");
@@ -70,6 +81,7 @@ public final class EngineSettings {
     private static final @NotNull LocalizedText SCROLL_SPEED_TEXT = texts("Scroll speed (%)", "스크롤 속도(%)", "滚动速度(%)");
     private static final @NotNull LocalizedText SOUND_VOLUME_TEXT = texts("Sound volume (%)", "소리 크기(%)", "音效音量(%)");
     private static final @NotNull LocalizedText MUSIC_VOLUME_TEXT = texts("Music volume (%)", "음악 크기(%)", "音乐音量(%)");
+    private static final @NotNull LocalizedText LAN_BIND_ADDRESS_TEXT = texts("Local network address", "로컬 네트워크 주소", "局域网地址");
 
     private static final @NotNull IntegerSetting UI_SCALE_SETTING = new IntegerSetting("uiScale", UI_SCALE_TEXT, null, false, DEFAULT_UI_SCALE, null,
                                                                                        MINIMUM_UI_SCALE, MAXIMUM_UI_SCALE);
@@ -105,6 +117,9 @@ public final class EngineSettings {
     private static final @NotNull IntegerSetting MUSIC_VOLUME_SETTING = new IntegerSetting("musicVolume", MUSIC_VOLUME_TEXT, null,
                                                                                            false, DEFAULT_MUSIC_VOLUME, null,
                                                                                            SILENT_VOLUME, FULL_VOLUME);
+    private static final @NotNull StringSetting LAN_BIND_ADDRESS_SETTING = new StringSetting("lanBindAddress", LAN_BIND_ADDRESS_TEXT, null,
+                                                                                             false, EVERY_INTERFACE, null,
+                                                                                             LAN_BIND_ADDRESS_PATTERN);
 
     /**
      * The key of the interface scale in percent of the operating system's scale.
@@ -155,6 +170,10 @@ public final class EngineSettings {
      * The key of the volume of the music in percent, under the sound volume.
      */
     public static final @NotNull SettingKey<Integer> MUSIC_VOLUME = MUSIC_VOLUME_SETTING.getKey();
+    /**
+     * The key of the IPv4 address of this machine that a room hosted on the local network binds, empty for every interface (the default).
+     */
+    public static final @NotNull SettingKey<String> LAN_BIND_ADDRESS = LAN_BIND_ADDRESS_SETTING.getKey();
 
     /**
      * The options of the setting {@link #VSYNC}, by name of the client's vertical sync modes.
@@ -173,7 +192,8 @@ public final class EngineSettings {
                                                                                    GAME_FRAME_LIMIT_SETTING, MENU_FRAME_LIMIT_SETTING,
                                                                                    DOUBLE_PRESS_INTERVAL_SETTING,
                                                                                    GAME_SPEED_SETTING, SCROLL_SPEED_SETTING,
-                                                                                   SOUND_VOLUME_SETTING, MUSIC_VOLUME_SETTING));
+                                                                                   SOUND_VOLUME_SETTING, MUSIC_VOLUME_SETTING,
+                                                                                   LAN_BIND_ADDRESS_SETTING));
 
     /**
      * Checks whether a setting name is the name of an engine setting.

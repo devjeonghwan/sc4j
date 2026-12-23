@@ -172,6 +172,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.EngineSettings {
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> UI_SCALE;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> WINDOW_HEIGHT;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer> WINDOW_WIDTH;
+  public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> LAN_BIND_ADDRESS;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> VSYNC;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.String> WINDOW_MODE;
   public static final org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema SCHEMA;

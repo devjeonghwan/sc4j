@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.replay;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityException;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -428,16 +429,17 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     /**
      * Reads the summary of a file: its map, its tick and its players.
      * <p>
-     * The tick is the replay's end tick; the players are those of the playing slots; the members and the recording time are the replay's.
+     * The tick is the replay's end tick; the players are those of the playing slots; the members and the recording time are the replay's. A
+     * replay recorded by another session identity is summarized too, with the first differing part ({@link GameFileSummary#findMismatch()}).
      *
      * @param contents the file contents
      * @return the created {@link GameFileSummary} instance
-     * @throws SessionIdentityException if the replay was recorded by another session identity
-     * @throws IOException              if the contents are no engine replay of this version or are damaged
+     * @throws IOException if the contents are no engine replay of this version or are damaged, or the setup codec cannot read their setup
      */
     @Override
     public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
-        DataInputStream input = FRAME.openBody(contents, this.identity);
+        DataInputStream input = FRAME.openFrame(contents);
+        SessionIdentityMismatch mismatch = this.identity.findMismatch(SessionIdentity.read(input));
 
         try {
             GameSetup setup = this.setupCodec.read(input);
@@ -445,7 +447,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
             List<GameFileSummary.Member> members = readMembers(input, setup);
 
             return new GameFileSummary(setup.getMap().getName(), endTick, GameFileSummary.findPlayingSlots(setup.getPlayers()), members,
-                                       input.readLong());
+                                       input.readLong(), mismatch);
         } catch (EOFException exception) {
             throw Exceptions.newIOException(exception, "The engine replay ends inside its header.");
         }

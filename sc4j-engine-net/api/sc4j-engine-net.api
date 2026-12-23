@@ -156,7 +156,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.JoinCheck {
   public boolean hasPassword();
   public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.net.lobby.JoinCheck(org.fogofwarlabs.sc4j.base.identity.SessionIdentity, java.lang.String);
-  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal check(int, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, byte[], org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, boolean);
+  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal check(int, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, byte[], boolean, org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, boolean);
   public static byte[] digestPassword(java.lang.String);
   public static final int PROTOCOL_VERSION = 1;
 }
@@ -189,6 +189,13 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailureKind exten
   public static final org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailureKind REFUSED;
   public static org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailureKind valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailureKind[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind {
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static final org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind MAP;
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind of(java.lang.String);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest<A> implements org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby<A> {
@@ -280,17 +287,25 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState extends jav
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange<A> implements java.io.Closeable {
   public int getProgress();
+  public int getProgress(org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind);
   public org.fogofwarlabs.sc4j.engine.game.MapReference getRequestedMap();
+  public org.fogofwarlabs.sc4j.engine.game.MapReference getRequestedMap(org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind);
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState getState();
+  public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState getState(org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind);
   public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState request(A, org.fogofwarlabs.sc4j.engine.game.MapReference);
+  public org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState request(A, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind, org.fogofwarlabs.sc4j.engine.game.MapReference);
   public org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange(org.fogofwarlabs.sc4j.net.transfer.TransferService<A>, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps);
   public org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A> getDownload();
+  public org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A> getDownload(org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind);
   public org.fogofwarlabs.sc4j.net.transfer.TransferService<A> getTransfers();
   public static <A> org.fogofwarlabs.sc4j.engine.net.lobby.MapExchange<A> open(org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.NetworkClock, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps);
   public static org.fogofwarlabs.sc4j.net.transfer.TransferKey createKey(org.fogofwarlabs.sc4j.engine.game.MapReference);
+  public static org.fogofwarlabs.sc4j.net.transfer.TransferKey createKey(org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind, org.fogofwarlabs.sc4j.engine.game.MapReference);
   public void close();
   public void offer(org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
+  public void offer(org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind, org.fogofwarlabs.sc4j.engine.game.MapReference) throws java.io.IOException;
   public void poll() throws java.io.IOException;
+  public void setStore(org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFileKind, org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.lobby.MapFileCheck {

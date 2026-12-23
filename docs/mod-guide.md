@@ -326,7 +326,10 @@ A bare id that the pack's namespace does not have names the engine's (`"structur
 
 Value objects without a column (weapon mounts, filters, splash, level curves) are constant properties (`ConstantProperty`): every game of the content has the same value.
 
-The engine has no energy or mana pool; an ability system declares its own pools.
+Abilities and energy ([section 2.2.12](#2212-abilities-and-energy)):
+
+- A unit type lists the order types it uses as abilities (`abilities`) and has `maximumEnergy` and `startEnergy` (whole points) and `energyRegeneration` (per tick, in 1/256 points).
+- An ability order type has `energyCost` (whole points), `cooldown` (ticks), `castRange` (world units) and a `targets` filter (`TargetFilter`, relations as for weapons; the default without relations selects enemies).
 
 #### 2.1.3 Kinds and properties of your own
 
@@ -687,6 +690,30 @@ Regions:
 - Terrain kinds: a `MovementLayer` of the mod's own (`content.register(naval)`, `MovementLayerProperties.PATHING`, `COLLISION`) whose units pass the walk cells the map names in its legend (`"passable": ["my-mod:naval"]`). The path finding keeps one clearance per layer with pathing, so a naval unit paths over water only.
 - Movement: a subclass of `StandardMovementSystem` (its motion step over `MotionModel` and `MotionStep`), a `UnitSteppingEvent` listener that moves or cancels the prospective step, or an own movement system.
 
+#### 2.2.12 Abilities and energy
+
+An ability is an order type that a unit type lists in `abilities`; its values are order type properties (`OrderProperties.ENERGY_COST`, `COOLDOWN`, `CAST_RANGE`, `TARGETS`). Both systems are optional and the standard ruleset registers neither.
+
+```java
+registration.getGameDefinition()
+        .useSystem(EnergySystem.KEY, context -> new StandardEnergySystem())
+        .useSystem(AbilitySystem.KEY, context -> new StandardAbilitySystem.Builder().setEffect(heal, new HealEffect()).build())
+        .addTickPhaseAfter(ProductionSystem.KEY, EnergySystem.KEY);
+settings.addBehaviors((game, behaviors) -> behaviors.register(heal, new CastBehavior(game.getSystem(AbilitySystem.KEY))));
+```
+
+- `EnergySystem` holds the energy of the units in the engine's fixed-point format (`FixedPointUtils.ONE` is one point): `getEnergy`, `getMaximumEnergy`, `setEnergy` (clamped to the maximum) and `spend` (`false` when the unit has less). It publishes no events.
+  - The maximum is the type's `maximumEnergy` after the owner's `Stat.MAXIMUM_ENERGY` modifiers, such as a `TechResearchedModifier`.
+  - `StandardEnergySystem` gives a spawned unit its type's `startEnergy`; its tick phase adds `energyRegeneration` to complete units, also inside containers, and lowers energy above the maximum, such as after a type change.
+- `AbilitySystem` answers `check(caster, ability, target)` and `cast(caster, ability, target)` with an `ActionVerdict`, plus `isInRange`, `getCooldown` and `setCooldown`.
+  - Refusals: `NOT_OWNED`, `UNSUPPORTED` (the type does not list the ability), `NOT_COMPLETE`, `NOT_ENOUGH_ENERGY`, `COOLING_DOWN`, `INVALID_TARGET`, then the effect's own check.
+  - A `cast` spends the cost, starts the cooldown, applies the ability's `AbilityEffect` and publishes `AbilityCastEvent`; there is no pre event. An ability without effect only pays and starts its cooldown, and a listener of the event may act on it.
+  - `AbilityEffect.check(cast)` and `apply(cast)` read an `AbilityCast`: caster, ability, target, target point and `affects(unit)` (the ability's `targets` filter seen from the caster's owner).
+  - The range is the gap between the unit bounds for a unit target and the distance to a point target; an ability of target kind `none` is aimed at the caster and always in range.
+  - The standard system keeps one cooldown per listed ability; a unit whose type changes keeps the cooldowns of the abilities both types list.
+- `CastBehavior` moves the unit into range, uses the ability there and ends the order; it ends the order when the check refuses. An ability of target kind `none` is used at once.
+- An issued ability order passes the `ISSUE_ORDER` requirement like any order; a game that refuses it earlier, such as out of energy, asks `check` in its client and computer players or in an `OrderIssuingEvent` listener.
+
 ### 2.3 Add commands and orders
 
 Goal: the orders units carry out and the commands players send.
@@ -709,7 +736,7 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 #### 2.3.1 Orders
 
 - The standard order types (`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`) are declared in the `orders` section of `content.json` with their `targetKind` (`none`, `point`, `unit`, `point-or-unit`), or created and registered with `StandardOrders.create("my-mod").register(content)`. The ruleset gives them their engine behaviors.
-- An `OrderType` is content with `interruptible`, `queueable` (both default `true`) and a `targetKind` (`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, `POINT_OR_UNIT`, the default).
+- An `OrderType` is content with `interruptible`, `queueable` (both default `true`) and a `targetKind` (`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, `POINT_OR_UNIT`, the default), and as an ability `energyCost`, `cooldown`, `castRange` and `targets` ([section 2.2.12](#2212-abilities-and-energy)).
 - Its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game, by the ruleset or with `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world units).
 - An order is aimed at an `OrderTarget`: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`; a `MutableOrderTarget` is kept for hot paths, and `OrderContext.getScratchTarget()` in behaviors.
 - A target may carry a content operand, such as the building type of a build order (`of(x, y, unit, operand)`, `ofOperand`, `MutableOrderTarget.setOperand`, read with `getOperand()` or `findOperand(UnitType.KIND)`; `IssueOrderCommandType` carries it).

@@ -326,7 +326,10 @@ registration.registerResourceProvider(assets);
 
 열이 없는 값 객체(무기 마운트, 필터, 스플래시, 레벨 곡선)는 상수 속성(`ConstantProperty`)입니다. 콘텐츠의 모든 게임이 같은 값을 가집니다.
 
-엔진에는 에너지나 마나 풀이 없습니다. 능력 시스템이 자기 풀을 선언합니다.
+능력과 에너지([2.2.12절](#2212-능력과-에너지)):
+
+- 유닛 타입은 능력으로 쓰는 명령 타입을 나열하고(`abilities`), `maximumEnergy`와 `startEnergy`(정수 포인트), `energyRegeneration`(틱당, 1/256 포인트 단위)를 가집니다.
+- 능력 명령 타입은 `energyCost`(정수 포인트), `cooldown`(틱), `castRange`(월드 단위), `targets` 필터(`TargetFilter`, 관계는 무기와 같으며, 관계가 없는 기본값은 적을 고름)를 가집니다.
 
 #### 2.1.3 자기 종류와 속성
 
@@ -687,6 +690,30 @@ registration.getGameDefinition()
 - 지형 종류: 모드 자신의 `MovementLayer`(`content.register(naval)`, `MovementLayerProperties.PATHING`, `COLLISION`). 그 유닛은 맵이 범례에서 정한 걷기 셀을 지납니다(`"passable": ["my-mod:naval"]`). 길 찾기는 길 찾기가 있는 계층마다 여유 공간 하나를 두므로, 해상 유닛은 물 위로만 길을 찾습니다.
 - 이동: `StandardMovementSystem`의 하위 클래스(`MotionModel`과 `MotionStep` 위의 이동 걸음), 예상 걸음을 옮기거나 취소하는 `UnitSteppingEvent` 리스너, 또는 자기 이동 시스템.
 
+#### 2.2.12 능력과 에너지
+
+능력은 유닛 타입이 `abilities`에 나열하는 명령 타입이며, 그 값은 명령 타입 속성입니다(`OrderProperties.ENERGY_COST`, `COOLDOWN`, `CAST_RANGE`, `TARGETS`). 두 시스템 모두 선택 사항이며 표준 룰셋은 어느 것도 등록하지 않습니다.
+
+```java
+registration.getGameDefinition()
+        .useSystem(EnergySystem.KEY, context -> new StandardEnergySystem())
+        .useSystem(AbilitySystem.KEY, context -> new StandardAbilitySystem.Builder().setEffect(heal, new HealEffect()).build())
+        .addTickPhaseAfter(ProductionSystem.KEY, EnergySystem.KEY);
+settings.addBehaviors((game, behaviors) -> behaviors.register(heal, new CastBehavior(game.getSystem(AbilitySystem.KEY))));
+```
+
+- `EnergySystem`은 유닛의 에너지를 엔진 고정소수점 형식으로 가집니다(`FixedPointUtils.ONE`이 1포인트): `getEnergy`, `getMaximumEnergy`, `setEnergy`(최대치로 제한), `spend`(유닛이 덜 가지면 `false`). 이벤트는 발행하지 않습니다.
+  - 최대치는 타입의 `maximumEnergy`에 소유자의 `Stat.MAXIMUM_ENERGY` 수정자(`TechResearchedModifier` 등)를 적용한 값입니다.
+  - `StandardEnergySystem`은 생성된 유닛에 타입의 `startEnergy`를 주고, 틱 단계에서 컨테이너 안을 포함한 완성 유닛에 `energyRegeneration`을 더하며, 타입이 바뀐 뒤처럼 최대치를 넘는 에너지를 낮춥니다.
+- `AbilitySystem`은 `check(caster, ability, target)`와 `cast(caster, ability, target)`에 `ActionVerdict`로 답하고, `isInRange`, `getCooldown`, `setCooldown`을 가집니다.
+  - 거절: `NOT_OWNED`, `UNSUPPORTED`(타입이 능력을 나열하지 않음), `NOT_COMPLETE`, `NOT_ENOUGH_ENERGY`, `COOLING_DOWN`, `INVALID_TARGET`, 그다음 효과 자신의 검사.
+  - `cast`는 비용을 쓰고, 재사용 대기시간을 시작하고, 능력의 `AbilityEffect`를 적용한 뒤 `AbilityCastEvent`를 발행합니다. 사전 이벤트는 없습니다. 효과가 없는 능력은 비용과 대기시간만 치르며, 이벤트 리스너가 그에 따라 동작할 수 있습니다.
+  - `AbilityEffect.check(cast)`와 `apply(cast)`는 `AbilityCast`를 읽습니다: 시전자, 능력, 대상, 대상 지점, `affects(unit)`(시전자 소유자 기준 능력의 `targets` 필터).
+  - 사거리는 유닛 대상이면 유닛 경계 사이 간격, 지점 대상이면 지점까지의 거리입니다. 대상 종류가 `none`인 능력은 시전자를 겨누며 언제나 사거리 안입니다.
+  - 표준 시스템은 나열된 능력마다 재사용 대기시간 하나를 가집니다. 타입이 바뀐 유닛은 두 타입이 모두 나열한 능력의 대기시간을 유지합니다.
+- `CastBehavior`는 유닛을 사거리 안으로 옮겨 그 자리에서 능력을 쓰고 명령을 끝냅니다. 검사가 거절하면 명령을 끝냅니다. 대상 종류가 `none`인 능력은 바로 씁니다.
+- 내려진 능력 명령은 다른 명령처럼 `ISSUE_ORDER` 요구 조건을 거칩니다. 에너지 부족처럼 더 일찍 거절하려는 게임은 클라이언트와 컴퓨터 플레이어에서, 또는 `OrderIssuingEvent` 리스너에서 `check`를 묻습니다.
+
 ### 2.3 커맨드와 명령 추가
 
 목표: 유닛이 수행하는 명령과 플레이어가 보내는 커맨드.
@@ -709,7 +736,7 @@ sink.submit(player, train, train.create(game, building, type));
 #### 2.3.1 명령
 
 - 표준 명령 타입(`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`)은 `content.json`의 `orders` 절에 `targetKind`(`none`, `point`, `unit`, `point-or-unit`)와 함께 선언하거나, `StandardOrders.create("my-mod").register(content)`로 만들어 등록합니다. 규칙 세트가 엔진 행동을 줍니다.
-- `OrderType`은 `interruptible`, `queueable`(둘 다 기본값 `true`), `targetKind`(`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, 기본값 `POINT_OR_UNIT`)를 가진 콘텐츠입니다.
+- `OrderType`은 `interruptible`, `queueable`(둘 다 기본값 `true`), `targetKind`(`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, 기본값 `POINT_OR_UNIT`)를 가진 콘텐츠이며, 능력으로는 `energyCost`, `cooldown`, `castRange`, `targets`([2.2.12절](#2212-능력과-에너지))를 가집니다.
 - 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...)는 게임마다 규칙 세트가 등록하거나 `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`로 등록합니다(도착 거리 16 월드 단위).
 - 명령은 `OrderTarget`을 겨냥합니다: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`. 자주 쓰는 경로에는 `MutableOrderTarget`을 두고, 행동에서는 `OrderContext.getScratchTarget()`을 씁니다.
 - 표적은 건설 명령의 건물 타입 같은 콘텐츠 피연산자를 가질 수 있습니다(`of(x, y, unit, operand)`, `ofOperand`, `MutableOrderTarget.setOperand`. `getOperand()`나 `findOperand(UnitType.KIND)`로 읽고, `IssueOrderCommandType`이 싣습니다).

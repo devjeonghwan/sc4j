@@ -73,11 +73,16 @@ public final class Stat<S extends ContentType> extends ContentType {
      * The space a unit of a unit type takes in a container.
      */
     public static final @NotNull Stat<UnitType> CARGO_SIZE = new Stat<>(ContentId.of(ContentId.ENGINE_NAMESPACE, "cargo-size"), UnitType.KIND);
+    /**
+     * The maximum energy of a unit type, in whole points.
+     */
+    public static final @NotNull Stat<UnitType> MAXIMUM_ENERGY = new Stat<>(ContentId.of(ContentId.ENGINE_NAMESPACE, "maximum-energy"),
+                                                                            UnitType.KIND);
 
     private static final @NotNull List<@NotNull Stat<?>> ENGINE_STATS = List.of(
             HIT_POINTS, ARMOR, SIGHT_RANGE, TOP_SPEED, ACCELERATION,
             WEAPON_DAMAGE, WEAPON_COOLDOWN, WEAPON_RANGE, TARGET_ACQUISITION_RANGE,
-            DETECTION_RANGE, CARGO_CAPACITY, CARGO_SIZE
+            DETECTION_RANGE, CARGO_CAPACITY, CARGO_SIZE, MAXIMUM_ENERGY
     );
 
     /**

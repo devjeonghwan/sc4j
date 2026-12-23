@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.game;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.camera.*;
@@ -41,6 +42,8 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
@@ -1192,7 +1195,7 @@ final class GameScreenTest {
             Assertions.assertNull(view.findPlacementRules());
             Assertions.assertNull(view.getUnitView(worker).find(UnitFacets.COMBAT));
             Assertions.assertFalse(screen.getPlacement().isShown(), "no rules give a footprint");
-            Assertions.assertEquals(PlacementVerdict.NOT_BUILDABLE, screen.getPlacement().checkSite());
+            Assertions.assertSame(ActionVerdict.NOT_BUILDABLE, screen.getPlacement().checkSite());
 
             click(screen, PointerButton.LEFT, (FREE_SITE_X - camera.getX()) * camera.getZoom(), (FREE_SITE_Y - camera.getY()) * camera.getZoom());
             draw(screen);
@@ -1255,6 +1258,55 @@ final class GameScreenTest {
 
             Assertions.assertTrue(placement.isBuildable(), "free buildable ground takes the building");
             Assertions.assertEquals(List.of(keepType.getId().getName() + " " + Integer.toHexString(PlacementLayer.GHOST_COLOR)), ghosts);
+        }
+    }
+
+    @Test
+    void game_screen_shows_the_queued_construction_sites_of_the_selected_workers() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        Game game = session.getGame();
+        Player player = session.getLocalPlayer();
+        UnitType keepType = skirmish.getScenario().getKeep();
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        List<String> ghosts = new ArrayList<>();
+
+        Assertions.assertNotNull(player);
+
+        Unit worker = SkirmishScenario.spawnUnit(game, player, skirmish.getScenario().getKeeper(), GROUND_X, GROUND_Y);
+        ActionRequest request = game.getPlayerActions().getRequest(player);
+
+        Assertions.assertNotNull(worker);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), 2 * GOLD);
+        // A frame lets the player see the new unit.
+        session.runTick();
+
+        for (boolean queuedOrder : new boolean[]{false, true}) {
+            Assertions.assertSame(ActionVerdict.ALLOWED,
+                                  construction.orderConstruction(request, worker, keepType, FREE_SITE_X, FREE_SITE_Y, null, queuedOrder));
+        }
+
+        QueuedOrder queued = game.getSystem(OrderSystem.KEY).getQueuedOrders(worker).getFirst();
+        String queuedGhost = keepType.getId().getName() + " " + queued.getTargetX() + " " + queued.getTargetY() + " "
+                             + Integer.toHexString(PlacementLayer.GHOST_COLOR);
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
+            PlacementLayer placement = screen.getPlacement();
+
+            placement.setGhost((viewport, type, x, y, color) -> ghosts.add(type.getId().getName() + " " + x + " " + y + " "
+                                                                           + Integer.toHexString(color)));
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertEquals(List.of(), ghosts, "no worker is selected");
+
+            SkirmishSessionScenario.getOrderedSelection(screen).select(worker);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertFalse(placement.isShown(), "no footprint follows the pointer");
+            Assertions.assertEquals(List.of(queuedGhost), ghosts, "the queued site shows, the current one does not");
         }
     }
 

@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.jetbrains.annotations.NotNull;
 
@@ -84,7 +83,6 @@ public final class HudTexts {
     public @NotNull String describe(@NotNull ActionVerdict verdict, @NotNull ContentNames names) {
         ResourceKind resourceKind = verdict.getResourceKind();
         CapacityKind capacityKind = verdict.getCapacityKind();
-        PlacementVerdict placement = verdict.getPlacement();
 
         if (verdict.getRequirement() instanceof MissingUnitResult missing) {
             return this.format(HudText.REFUSAL_NEEDS, names.getName(missing.getUnitType()));
@@ -98,7 +96,7 @@ public final class HudTexts {
             return this.format(HudText.REFUSAL_NOT_ENOUGH, names.getName(capacityKind));
         }
 
-        String siteRefusal = placement != null ? names.findSiteRefusalText(placement) : null;
+        String siteRefusal = verdict.getReason() == ActionVerdict.Reason.INVALID_SITE ? names.findSiteRefusalText(verdict) : null;
 
         if (siteRefusal != null) {
             return siteRefusal;

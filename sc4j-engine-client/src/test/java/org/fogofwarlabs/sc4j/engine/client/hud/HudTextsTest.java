@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
-import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.StandardRequirementResult;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +20,7 @@ final class HudTextsTest {
     private static final @NotNull ResourceKind GOLD = new ResourceKind(ContentId.of("test", "gold"));
     private static final @NotNull CapacityKind SUPPLY = new CapacityKind(ContentId.of("test", "supply"));
     private static final @NotNull UnitType BARRACKS = new UnitType(ContentId.of("test", "barracks"));
-    private static final @NotNull PlacementVerdict TOO_CLOSE = PlacementVerdict.ofRefusal("test:too-close");
+    private static final @NotNull ActionVerdict TOO_CLOSE = ActionVerdict.ofSiteRefusal("test:too-close");
     private static final @NotNull String TOO_CLOSE_TEXT = "Too close to the gold";
 
     @Test
@@ -50,7 +49,7 @@ final class HudTextsTest {
         Assertions.assertEquals("Needs barracks", english.describe(ActionVerdict.ofRequirement(new MissingUnitResult(BARRACKS, 1)), NAMES));
         Assertions.assertEquals("Not available yet", english.describe(ActionVerdict.ofRequirement(StandardRequirementResult.MISSING_TECH), NAMES));
         Assertions.assertEquals("Queue is full", english.describe(ActionVerdict.QUEUE_FULL, NAMES));
-        Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.ofSite(PlacementVerdict.BLOCKED), NAMES));
+        Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.BLOCKED, NAMES));
         Assertions.assertEquals("gold 부족", new HudTexts(Locale.KOREAN).describe(ActionVerdict.ofMissingResource(GOLD), NAMES));
         Assertions.assertEquals("Queue is full.", english.format(HudText.MESSAGE, english.describe(ActionVerdict.QUEUE_FULL, NAMES)));
     }
@@ -65,14 +64,14 @@ final class HudTextsTest {
             }
 
             @Override
-            public @Nullable String findSiteRefusalText(@NotNull PlacementVerdict refusal) {
+            public @Nullable String findSiteRefusalText(@NotNull ActionVerdict refusal) {
                 return refusal == TOO_CLOSE ? TOO_CLOSE_TEXT : null;
             }
         };
 
-        Assertions.assertEquals(TOO_CLOSE_TEXT, english.describe(ActionVerdict.ofSite(TOO_CLOSE), names));
-        Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.ofSite(PlacementVerdict.BLOCKED), names),
+        Assertions.assertEquals(TOO_CLOSE_TEXT, english.describe(TOO_CLOSE, names));
+        Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.BLOCKED, names),
                                 "a refusal the game does not name reads the HUD's text");
-        Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.ofSite(TOO_CLOSE), NAMES), "names without refusal texts");
+        Assertions.assertEquals("Cannot build there", english.describe(TOO_CLOSE, NAMES), "names without refusal texts");
     }
 }

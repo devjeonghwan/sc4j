@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty;
@@ -174,7 +175,7 @@ public class StandardPlacementRules implements PlacementRules {
      * that the viewer sees, the builder only when it stays where it stands.
      * <p>
      * The terrain is checked first: a footprint that leaves the map or overlaps a tile that is not buildable gives
-     * {@link PlacementVerdict#NOT_BUILDABLE}, a footprint a placement blocker overlaps gives {@link PlacementVerdict#BLOCKED}. The builder counts
+     * {@link ActionVerdict#NOT_BUILDABLE}, a footprint a placement blocker overlaps gives {@link ActionVerdict#BLOCKED}. The builder counts
      * only when it is an obstacle. A site that passes asks the listeners of {@link SiteCheckingEvent}, whose refusal is the verdict.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
@@ -182,10 +183,10 @@ public class StandardPlacementRules implements PlacementRules {
      * @param x       the x coordinate of the site's center
      * @param y       the y coordinate of the site's center
      * @param viewer  the player whose view counts, or {@code null} for every unit
-     * @return the verdict of the site
+     * @return {@link ActionVerdict#ALLOWED} if the site takes the building, else why not
      */
     @Override
-    public @NotNull PlacementVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+    public @NotNull ActionVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
         int left = x - this.getFootprintWidth(type) / HALF;
         int top = y - this.getFootprintHeight(type) / HALF;
         int right = left + this.getFootprintWidth(type) - 1;
@@ -194,12 +195,12 @@ public class StandardPlacementRules implements PlacementRules {
         GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain != null && !this.isBuildable(attachedTerrain, left, top, right, bottom)) {
-            return PlacementVerdict.NOT_BUILDABLE;
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
-        PlacementVerdict verdict = this.findBlockers(builder, left, top, right, bottom, viewer);
+        ActionVerdict verdict = this.findBlockers(builder, left, top, right, bottom, viewer);
 
-        return verdict.isPlaceable() ? SiteCheckingEvent.askListeners(this.siteChecking, builder, type, x, y, viewer) : verdict;
+        return verdict.isAllowed() ? SiteCheckingEvent.askListeners(this.siteChecking, builder, type, x, y, viewer) : verdict;
     }
 
     /**
@@ -207,8 +208,8 @@ public class StandardPlacementRules implements PlacementRules {
      * units the viewer sees on the part of the footprint the cell covers, the builder only when it stays where it stands. The site takes the
      * building when it takes the footprint and every covered cell is placeable.
      * <p>
-     * A cell off the map or not buildable is {@link PlacementVerdict#NOT_BUILDABLE}; a cell whose bounds within the footprint a placement
-     * blocker overlaps is {@link PlacementVerdict#BLOCKED}, the builder only when it is an obstacle. Without a map the verdict is the site's.
+     * A cell off the map or not buildable is {@link ActionVerdict#NOT_BUILDABLE}; a cell whose bounds within the footprint a placement
+     * blocker overlaps is {@link ActionVerdict#BLOCKED}, the builder only when it is an obstacle. Without a map the verdict is the site's.
      *
      * @param builder the unit that places the building, or {@code null} for a site without builder
      * @param type    the building type
@@ -217,11 +218,11 @@ public class StandardPlacementRules implements PlacementRules {
      * @param column  the column of the cell on the site grid ({@link #findSiteGrid})
      * @param row     the row of the cell on the site grid
      * @param viewer  the player whose view counts, or {@code null} for every unit
-     * @return the verdict of the cell
+     * @return {@link ActionVerdict#ALLOWED} if the cell is placeable, else why not
      */
     @Override
-    public @NotNull PlacementVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
-                                               @Nullable Player viewer) {
+    public @NotNull ActionVerdict checkCell(@Nullable Unit builder, @NotNull UnitType type, int x, int y, int column, int row,
+                                            @Nullable Player viewer) {
         GameTerrain attachedTerrain = this.terrain;
 
         if (attachedTerrain == null) {
@@ -231,7 +232,7 @@ public class StandardPlacementRules implements PlacementRules {
         GridTopology grid = attachedTerrain.getTileGrid();
 
         if (!grid.contains(column, row) || !attachedTerrain.isBuildable(column, row)) {
-            return PlacementVerdict.NOT_BUILDABLE;
+            return ActionVerdict.NOT_BUILDABLE;
         }
 
         int footprintLeft = x - this.getFootprintWidth(type) / HALF;
@@ -258,13 +259,13 @@ public class StandardPlacementRules implements PlacementRules {
         int bottom = Math.min(cellBottom, footprintTop + this.getFootprintHeight(type) - 1);
 
         if (left > right || top > bottom) {
-            return PlacementVerdict.PLACEABLE;
+            return ActionVerdict.ALLOWED;
         }
 
         return this.findBlockers(builder, left, top, right, bottom, viewer);
     }
 
-    private @NotNull PlacementVerdict findBlockers(@Nullable Unit checkedBuilder, int left, int top, int right, int bottom, @Nullable Player viewer) {
+    private @NotNull ActionVerdict findBlockers(@Nullable Unit checkedBuilder, int left, int top, int right, int bottom, @Nullable Player viewer) {
         this.viewer  = viewer;
         this.builder = checkedBuilder;
 
@@ -273,7 +274,7 @@ public class StandardPlacementRules implements PlacementRules {
         this.viewer  = null;
         this.builder = null;
 
-        return this.blockers.isEmpty() ? PlacementVerdict.PLACEABLE : PlacementVerdict.BLOCKED;
+        return this.blockers.isEmpty() ? ActionVerdict.ALLOWED : ActionVerdict.BLOCKED;
     }
 
     /**

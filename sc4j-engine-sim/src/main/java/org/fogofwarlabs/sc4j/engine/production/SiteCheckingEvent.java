@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.EventChannel;
@@ -34,12 +35,12 @@ public final class SiteCheckingEvent extends PreEvent {
      * @param x       the x coordinate of the site's center
      * @param y       the y coordinate of the site's center
      * @param viewer  the player whose view counts, or {@code null} for every unit
-     * @return {@link PlacementVerdict#PLACEABLE} if no listener refused the site, else the refusal
+     * @return {@link ActionVerdict#ALLOWED} if no listener refused the site, else the refusal
      */
-    public static @NotNull PlacementVerdict askListeners(@NotNull EventChannel<SiteCheckingEvent> channel, @Nullable Unit builder,
-                                                         @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+    public static @NotNull ActionVerdict askListeners(@NotNull EventChannel<SiteCheckingEvent> channel, @Nullable Unit builder,
+                                                      @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
         if (!channel.isListened()) {
-            return PlacementVerdict.PLACEABLE;
+            return ActionVerdict.ALLOWED;
         }
 
         SiteCheckingEvent event = channel.prepare();
@@ -47,9 +48,9 @@ public final class SiteCheckingEvent extends PreEvent {
         event.reset(builder, type, x, y, viewer);
         channel.publish(event);
 
-        PlacementVerdict refusal = event.getRefusal();
+        ActionVerdict refusal = event.findRefusal();
 
-        return refusal != null ? refusal : PlacementVerdict.PLACEABLE;
+        return refusal != null ? refusal : ActionVerdict.ALLOWED;
     }
 
     private @Nullable Unit builder;
@@ -59,7 +60,7 @@ public final class SiteCheckingEvent extends PreEvent {
     private int y;
 
     private @Nullable Player viewer;
-    private @Nullable PlacementVerdict refusal;
+    private @Nullable ActionVerdict refusal;
 
     /**
      * Creates a {@link SiteCheckingEvent} instance that is not filled.
@@ -120,23 +121,23 @@ public final class SiteCheckingEvent extends PreEvent {
     /**
      * @return the refusal a listener set, or {@code null} if the site takes the building
      */
-    public @Nullable PlacementVerdict getRefusal() {
+    public @Nullable ActionVerdict findRefusal() {
         return this.refusal;
     }
 
     /**
-     * Refuses the site with a verdict of the game's own rules ({@link PlacementVerdict#ofRefusal}), or clears the refusal with {@code null}; a
-     * later listener may set another refusal or clear it.
+     * Refuses the site with a verdict, such as a site refusal of the game's own rules ({@link ActionVerdict#ofSiteRefusal}), or clears the
+     * refusal with {@code null}; a later listener may set another refusal or clear it.
      *
-     * @param refusal the verdict of the refusal, not placeable, or {@code null} to clear the refusal
-     * @throws IllegalArgumentException if the verdict is placeable
+     * @param refusal why the site is refused, or {@code null} to clear the refusal
+     * @throws IllegalArgumentException if the verdict refuses nothing
      * @throws IllegalStateException    if no dispatch of the event runs
      */
-    public void setRefusal(@Nullable PlacementVerdict refusal) {
+    public void setRefusal(@Nullable ActionVerdict refusal) {
         this.checkDispatching();
 
-        if (refusal != null && refusal.isPlaceable()) {
-            throw Exceptions.newIllegalArgumentException("A site refusal must not be placeable: {0}", refusal);
+        if (refusal != null && refusal.isAllowed()) {
+            throw Exceptions.newIllegalArgumentException("The verdict {0} refuses nothing.", refusal);
         }
 
         this.refusal = refusal;

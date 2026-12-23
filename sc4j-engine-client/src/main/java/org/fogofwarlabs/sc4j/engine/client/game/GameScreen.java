@@ -743,7 +743,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.selection    = create(context, builder.selectionFactory, GameScreen::createStandardSelection);
         this.issuer       = create(context, builder.issuerFactory, GameScreen::createStandardIssuer);
 
-        this.placement            = new PlacementLayer(this.canvas, shownView, new WorldPicker(shownView, this.camera));
+        this.placement            = new PlacementLayer(this.canvas, shownView, new WorldPicker(shownView, this.camera),
+                                                       this.selection.getSelection());
         this.standardTerrainLayer = standardTerrain;
         this.worldView            = worldViewFactory.create(context);
 

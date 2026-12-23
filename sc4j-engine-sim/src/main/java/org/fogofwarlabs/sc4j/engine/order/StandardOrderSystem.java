@@ -378,7 +378,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     public @Nullable ContentType findOrderOperand(@NotNull Unit unit) {
         int index = unit.getIndex();
 
-        return this.resolveOperand(requireAttached(this.operandKinds).get(index), requireAttached(this.operands).get(index));
+        return requireAttached(this.content).findType(requireAttached(this.operandKinds).get(index), requireAttached(this.operands).get(index));
     }
 
     /**
@@ -418,7 +418,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     @Override
     public void setOrderOperand(@NotNull Unit unit, @Nullable ContentType operand) {
         int operandIndex = requireAttached(this.content).requireIndex(operand);
-        int operandKindIndex = this.getOperandKindIndex(operand);
+        int operandKindIndex = requireAttached(this.content).requireKindIndex(operand);
         int index = unit.getIndex();
 
         requireAttached(this.operandKinds).set(index, operandKindIndex);
@@ -947,7 +947,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
         OrderTargetKind kind = this.getTargetKind(orderType);
         ContentType operand = target.getOperand();
         int operandIndex = requireAttached(this.content).requireIndex(operand);
-        int operandKindIndex = this.getOperandKindIndex(operand);
+        int operandKindIndex = requireAttached(this.content).requireKindIndex(operand);
 
         boolean point = target.hasPoint();
         int pointX = point ? target.getX() : 0;
@@ -982,7 +982,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     private boolean appendOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
         ContentType operand = target.getOperand();
         int operandIndex = requireAttached(this.content).requireIndex(operand);
-        int operandKindIndex = this.getOperandKindIndex(operand);
+        int operandKindIndex = requireAttached(this.content).requireKindIndex(operand);
 
         EntityAllocator<StandardQueuedOrder> allocator = requireAttached(this.queuedOrders);
         EntityPool<StandardQueuedOrder> pool = allocator.getPool();
@@ -1028,23 +1028,6 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
     }
 
     /**
-     * Returns the index of an operand's kind among the content's kinds, {@link TypeRegistry#NO_INDEX} for no operand.
-     */
-    private int getOperandKindIndex(@Nullable ContentType operand) {
-        if (operand == null) {
-            return TypeRegistry.NO_INDEX;
-        }
-
-        int kindIndex = requireAttached(this.content).getKinds().indexOf(operand.getKind());
-
-        if (kindIndex < 0) {
-            throw Exceptions.newIllegalArgumentException("The operand {0} is not registered in the game content.", operand);
-        }
-
-        return kindIndex;
-    }
-
-    /**
      * Finds the target unit of a queued order ({@link StandardQueuedOrder#findTargetUnit()}).
      */
     @Nullable Unit findQueuedTargetUnit(@NotNull StandardQueuedOrder order) {
@@ -1056,19 +1039,9 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
      */
     @Nullable ContentType findQueuedOperand(@NotNull StandardQueuedOrder order) {
         int index = order.getIndex();
+        int operandKindIndex = requireAttached(this.queuedOperandKinds).get(index);
 
-        return this.resolveOperand(requireAttached(this.queuedOperandKinds).get(index), requireAttached(this.queuedOperands).get(index));
-    }
-
-    private @Nullable ContentType resolveOperand(int operandKindIndex, int operandIndex) {
-        if (operandKindIndex == TypeRegistry.NO_INDEX) {
-            return null;
-        }
-
-        ContentDefinition definition = requireAttached(this.content);
-        ContentKind<?> kind = definition.getKinds().get(operandKindIndex);
-
-        return definition.getTypes(kind).get(operandIndex);
+        return requireAttached(this.content).findType(operandKindIndex, requireAttached(this.queuedOperands).get(index));
     }
 
     private void startOrder(@NotNull Unit unit) {

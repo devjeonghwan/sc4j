@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -108,13 +109,20 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
 
     private static @Nullable ContentType findSlotType(@NotNull UnitView unit, @NotNull Making making, int slot) {
         ResearchView research = unit.find(UnitFacets.RESEARCH);
-        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+        QueueEntry entry = findEntry(unit, slot);
 
         return switch (making) {
             case CONSTRUCTION -> unit.getType();
             case RESEARCH -> research != null ? research.getResearchedType() : null;
-            case QUEUE -> production != null && slot < production.getQueueLength() ? production.getQueuedType(slot) : null;
+            case QUEUE -> entry != null ? entry.getType() : null;
         };
+    }
+
+    private static @Nullable QueueEntry findEntry(@NotNull UnitView unit, int slot) {
+        ProductionView production = unit.find(UnitFacets.PRODUCTION);
+        List<QueueEntry> entries = production != null ? production.getQueueEntries() : List.of();
+
+        return slot < entries.size() ? entries.get(slot) : null;
     }
 
     private static int getSlotCount(@NotNull UnitView unit, @NotNull Making making) {
@@ -437,10 +445,14 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
             return;
         }
 
-        if (making == Making.RESEARCH) {
+        QueueEntry entry = findEntry(unit, slot);
+
+        if (making == Making.CONSTRUCTION) {
+            action.cancelConstruction(this.issuer, unit.getUnit());
+        } else if (making == Making.RESEARCH) {
             action.cancelResearch(this.issuer, unit.getUnit());
-        } else {
-            action.cancelSlot(this.issuer, unit.getUnit(), slot);
+        } else if (entry != null) {
+            action.cancelEntry(this.issuer, entry);
         }
     }
 

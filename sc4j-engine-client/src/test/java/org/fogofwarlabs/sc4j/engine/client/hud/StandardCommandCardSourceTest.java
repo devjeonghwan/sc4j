@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
@@ -178,7 +179,7 @@ final class StandardCommandCardSourceTest {
         for (int entry = 0; entry < QUEUE_CAPACITY; entry++) {
             Assertions.assertNull(keeper.getAction().findRefusal(issuer), "entry " + entry + " fits the queue");
 
-            production.enqueueUnit(keep, content.getKeeper());
+            production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
         }
 
         ActionVerdict fullQueue = keeper.getAction().findRefusal(issuer);
@@ -216,8 +217,8 @@ final class StandardCommandCardSourceTest {
         Assertions.assertFalse(getLabels(idle).contains(CANCEL_LABEL), "an empty queue has nothing to cancel");
         Assertions.assertInstanceOf(TrainAction.class, idle.getFirst().getAction());
 
-        production.enqueueUnit(keep, content.getKeeper());
-        production.enqueueUnit(keep, content.getKeeper());
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
+        production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
 
         List<CommandButton> training = source.createButtons(player, List.of(keep), CARD_CELLS);
 

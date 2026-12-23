@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameOption;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;
@@ -326,31 +327,23 @@ public abstract sealed class RoomChange {
      * Chooses the team of a slot.
      */
     public static final class SetTeam extends SlotChange {
-        private final int team;
+        private final @NotNull Team team;
 
-        SetTeam(int slotIndex, int team) {
+        SetTeam(int slotIndex, @NotNull Team team) {
             super(slotIndex);
+
+            if (team.getNumber() > RoomSlot.MAXIMUM_VALUE) {
+                throw Exceptions.newIllegalArgumentException("Invalid team: {0}", team);
+            }
 
             this.team = team;
         }
 
         /**
-         * @return the team
+         * @return the team, {@link Team#NONE} for none
          */
-        public int getTeam() {
+        public @NotNull Team getTeam() {
             return this.team;
-        }
-
-        /**
-         * Checks the change by the engine's default rules.
-         *
-         * @param room   the room
-         * @param member the member that asks
-         * @return {@code true} if the change is allowed, {@code false} otherwise
-         */
-        @Override
-        public boolean isAllowed(@NotNull RoomState room, @NotNull RoomMember member) {
-            return this.team >= 0 && this.team <= RoomSlot.MAXIMUM_VALUE && super.isAllowed(room, member);
         }
 
         /**
@@ -378,7 +371,7 @@ public abstract sealed class RoomChange {
         @Override
         void writeBody(@NotNull GameSetupCodec codec, @NotNull DataOutput output) throws IOException {
             output.writeShort(this.getSlotIndex());
-            output.writeShort(this.team);
+            LobbyCodec.writeTeam(this.team, output);
         }
     }
 
@@ -1033,10 +1026,11 @@ public abstract sealed class RoomChange {
      * Creates a {@link RoomChange} instance of a slot's team.
      *
      * @param slot the slot, one of the room's
-     * @param team the team
+     * @param team the team, {@link Team#NONE} for none
      * @return the created {@link RoomChange} instance
+     * @throws IllegalArgumentException if the team number is above {@value RoomSlot#MAXIMUM_VALUE}
      */
-    public static @NotNull RoomChange team(@NotNull RoomSlot slot, int team) {
+    public static @NotNull RoomChange team(@NotNull RoomSlot slot, @NotNull Team team) {
         return new SetTeam(slot.getIndex(), team);
     }
 

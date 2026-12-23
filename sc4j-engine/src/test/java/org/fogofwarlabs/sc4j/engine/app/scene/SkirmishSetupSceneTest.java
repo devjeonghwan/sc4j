@@ -92,13 +92,13 @@ final class SkirmishSetupSceneTest {
 
         @Override
         public @NotNull GameSetup createSetup(@NotNull MapReference map, long seed) {
-            GameSetup.Builder builder = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.wardens))
-                                                                  .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.raiders));
+            GameSetup.Builder builder = new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.wardens))
+                                                                  .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, this.raiders));
 
             if (map.isSameMap(this.trio)) {
-                builder.addPlayer(new PlayerSlot(THIRD_SLOT, ControllerKind.COMPUTER, THIRD_SLOT, THIRD_SLOT, null));
+                builder.addPlayer(new PlayerSlot(THIRD_SLOT, ControllerKind.COMPUTER, Team.NONE, THIRD_SLOT, null));
             } else {
-                builder.addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
+                builder.addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, NEUTRAL_SLOT, null))
                        .setPlayerCount(DUEL_PLAYER_COUNT);
             }
 

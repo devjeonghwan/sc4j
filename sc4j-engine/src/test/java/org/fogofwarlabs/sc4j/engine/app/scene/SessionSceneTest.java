@@ -97,8 +97,8 @@ final class SessionSceneTest {
         @Override
         public @NotNull GameSetup createSetup(@NotNull MapReference map, long seed) {
             return new GameSetup.Builder(map)
-                    .addPlayer(new PlayerSlot(PERSON_SLOT, ControllerKind.HUMAN, PERSON_SLOT, PERSON_SLOT, this.content.getWardens()))
-                    .addPlayer(new PlayerSlot(COMPUTER_SLOT, ControllerKind.COMPUTER, COMPUTER_SLOT, COMPUTER_SLOT, this.content.getRaiders()))
+                    .addPlayer(new PlayerSlot(PERSON_SLOT, ControllerKind.HUMAN, Team.NONE, PERSON_SLOT, this.content.getWardens()))
+                    .addPlayer(new PlayerSlot(COMPUTER_SLOT, ControllerKind.COMPUTER, Team.NONE, COMPUTER_SLOT, this.content.getRaiders()))
                     .setSeed(seed)
                     .build();
         }

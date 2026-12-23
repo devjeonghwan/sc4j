@@ -463,8 +463,8 @@ final class StandardCombatSystemTest {
     void units_acquire_only_targets_their_owner_sees_and_attack_orders_still_follow_detection_only() {
         SkirmishScenario scenario = new SkirmishScenario();
         GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.of(1), 1, null))
                 .build();
         Game game = Game.create(scenario.createDefinition(SkirmishScenario.createOpenMap(FOG_MAP_TILES, FOG_MAP_TILES)).build(), setup);
         CombatSystem combat = game.getSystem(CombatSystem.KEY);
@@ -581,9 +581,9 @@ final class StandardCombatSystemTest {
         builder.getContent().addDamageLayer(this.soldier, this.barrier);
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 0, 2, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.of(1), 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, Team.of(0), 2, null))
                 .build();
 
         return Game.create(builder.build(), setup);

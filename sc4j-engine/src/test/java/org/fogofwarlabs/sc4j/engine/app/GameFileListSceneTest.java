@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
@@ -162,8 +163,8 @@ final class GameFileListSceneTest {
 
     @Test
     void describe_should_name_two_playing_slots_as_one_against_the_other_with_the_game_time() {
-        GameFileSummary summary = new GameFileSummary("Ford", 5667, List.of(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null),
-                                                                            new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null)));
+        GameFileSummary summary = new GameFileSummary("Ford", 5667, List.of(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null),
+                                                                            new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null)));
         GameFileEntry entry = new GameFileEntry(Path.of("game-7.sc4r"), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
 
         Assertions.assertEquals(List.of("Ford", "First vs Second", "4:43", formatDate(OLDER_TIME), "game-7.sc4r"),

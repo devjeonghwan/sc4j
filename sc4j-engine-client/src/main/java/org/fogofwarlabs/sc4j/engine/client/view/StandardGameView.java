@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
@@ -32,8 +33,9 @@ import java.util.*;
  * Reads a {@link Game} through its systems as the engine default {@link GameView}. The unit views give the engine facets ({@link UnitFacets})
  * and the facets the {@link Builder} adds.
  * <p>
- * A player's view comes from its player slot; a player without a player slot has no faction, its own index as team and colour index, and is
- * neutral. Unit and projectile views are kept per pool slot and created on first use; the unit and projectile lists are refilled at each call.
+ * A player's view comes from its player slot; a player without a player slot has no faction, no team ({@link Team#NONE}), its own index as
+ * colour index, and is neutral. Unit and projectile views are kept per pool slot and created on first use; the unit and projectile lists are
+ * refilled at each call.
  */
 public class StandardGameView implements GameView {
     /**
@@ -164,7 +166,7 @@ public class StandardGameView implements GameView {
         for (int index = 0; index < views.length; index++) {
             int color = teamColors[Math.floorMod(index, teamColors.length)];
 
-            views[index] = new PlayerView(game.getPlayer(index), null, index, ControllerKind.NEUTRAL, index, color);
+            views[index] = new PlayerView(game.getPlayer(index), null, Team.NONE, ControllerKind.NEUTRAL, index, color);
         }
 
         for (Player player : game.getPlayers()) {

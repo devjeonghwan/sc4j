@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.mod.room;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
@@ -46,7 +47,7 @@ final class ModRoomRulesTest {
 
         for (RoomSlot slot : slots) {
             Assertions.assertEquals(SlotState.OPEN, slot.getState());
-            Assertions.assertEquals(slot.getIndex(), slot.getTeam());
+            Assertions.assertEquals(Team.NONE, slot.getTeam());
             Assertions.assertEquals(slot.getIndex(), slot.getColorIndex());
             Assertions.assertNull(slot.getFaction());
         }

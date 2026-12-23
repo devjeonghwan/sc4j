@@ -58,7 +58,8 @@ import java.util.Map;
  * A game that builds its own map attaches it during creation ({@link #attachMap}).
  * <p>
  * The player relations start from the setup: the players of non-neutral slots are allies with shared vision within a team and enemies across
- * teams; every other pair is neutral. The players of non-neutral slots are the participants of the game outcome.
+ * teams and for a slot without team ({@link Team#NONE}); every other pair is neutral. The players of non-neutral slots are the participants of
+ * the game outcome.
  * <p>
  * A system is reached by its key ({@link #getSystem}, {@link #findSystem}) in {@link GameSystem#attach}, not per tick. The definition registers
  * a default for every required engine system the mod leaves out ({@link GameDefinition.Builder#build()}).
@@ -562,7 +563,7 @@ public final class Game implements SnapshotSubject {
 
     /**
      * Sets the relations of the players of the setup slots that are not neutral: allies sharing their vision within a team, enemies across
-     * teams.
+     * teams and for a slot without team ({@link Team#isAlliedWith}).
      */
     private void setRelations(@NotNull List<@NotNull PlayerSlot> slots) {
         for (PlayerSlot slot : slots) {
@@ -573,7 +574,7 @@ public final class Game implements SnapshotSubject {
 
                 Player player = this.players.get(slot.getSlotIndex());
                 Player otherPlayer = this.players.get(otherSlot.getSlotIndex());
-                boolean allied = slot.getTeam() == otherSlot.getTeam();
+                boolean allied = slot.getTeam().isAlliedWith(otherSlot.getTeam());
 
                 this.relations.setRelation(player, otherPlayer, allied ? PlayerRelation.ALLY : PlayerRelation.ENEMY);
                 this.relations.setSharedVision(player, otherPlayer, allied);

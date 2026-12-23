@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.action;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.ability.AbilitySystem;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
@@ -12,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel or a rally
- * point. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
+ * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel, a rally
+ * point or an ability. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
  * <p>
  * Verdicts are immutable. The verdicts without detail are shared constants; a verdict that names a resource or capacity kind, a requirement
  * result or a site is created by its factory.
@@ -52,6 +53,14 @@ public final class ActionVerdict {
      * The verdict of a queued order whose type cannot be queued.
      */
     public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
+    /**
+     * The verdict of an ability whose unit has less energy than the ability costs.
+     */
+    public static final @NotNull ActionVerdict NOT_ENOUGH_ENERGY = new ActionVerdict(Reason.NOT_ENOUGH_ENERGY, null, null, null, null);
+    /**
+     * The verdict of an ability whose unit used it and may not use it again yet.
+     */
+    public static final @NotNull ActionVerdict COOLING_DOWN = new ActionVerdict(Reason.COOLING_DOWN, null, null, null, null);
 
     /**
      * The verdicts of the refused sites, one per placement verdict in the order of their first refusal; reads and writes hold its lock.
@@ -111,7 +120,15 @@ public final class ActionVerdict {
         /**
          * The site of a building does not take it ({@link #getPlacement()}): an engine refusal or one the game defines.
          */
-        INVALID_SITE
+        INVALID_SITE,
+        /**
+         * The acting unit has less energy than the ability costs ({@link AbilitySystem}).
+         */
+        NOT_ENOUGH_ENERGY,
+        /**
+         * The acting unit used the ability and may not use it again yet ({@link AbilitySystem#getCooldown}).
+         */
+        COOLING_DOWN
     }
 
     /**

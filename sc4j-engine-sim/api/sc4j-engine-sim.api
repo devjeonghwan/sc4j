@@ -1,3 +1,82 @@
+public final class org.fogofwarlabs.sc4j.engine.ability.AbilityCast {
+  public boolean affects(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getTargetX();
+  public int getTargetY();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getAbility();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getCaster();
+  public org.fogofwarlabs.sc4j.engine.game.Game getGame();
+  public org.fogofwarlabs.sc4j.engine.order.OrderTarget getTarget();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.ability.AbilityCastEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getAbility();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getCaster();
+  public org.fogofwarlabs.sc4j.engine.order.OrderTarget getTarget();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.ability.AbilityCastEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.ability.AbilityEffect {
+  public abstract void apply(org.fogofwarlabs.sc4j.engine.ability.AbilityCast);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.ability.AbilityCast);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.ability.AbilitySystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
+  public abstract boolean isInRange(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public abstract int getCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict cast(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public abstract void setCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, int);
+  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.ability.AbilitySystem> KEY;
+}
+
+public class org.fogofwarlabs.sc4j.engine.ability.CastBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+  public org.fogofwarlabs.sc4j.engine.ability.CastBehavior(org.fogofwarlabs.sc4j.engine.ability.AbilitySystem);
+  public void start(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.ability.EnergySystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
+  public abstract boolean spend(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public abstract int getEnergy(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int getMaximumEnergy(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract void setEnergy(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.ability.EnergySystem> KEY;
+}
+
+public class org.fogofwarlabs.sc4j.engine.ability.StandardAbilitySystem implements org.fogofwarlabs.sc4j.engine.ability.AbilitySystem {
+  protected boolean isSelected(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  protected org.fogofwarlabs.sc4j.engine.ability.StandardAbilitySystem(org.fogofwarlabs.sc4j.engine.ability.StandardAbilitySystem$Builder);
+  protected void onUnitTypeChanged(org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent);
+  public boolean isInRange(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public int getCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cast(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict check(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
+  public static final int MAXIMUM_CAST_DEPTH = 8;
+  public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
+  public void setCooldown(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.ability.StandardAbilitySystem$Builder {
+  public org.fogofwarlabs.sc4j.engine.ability.StandardAbilitySystem build();
+  public org.fogofwarlabs.sc4j.engine.ability.StandardAbilitySystem$Builder setEffect(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.ability.AbilityEffect);
+  public org.fogofwarlabs.sc4j.engine.ability.StandardAbilitySystem$Builder();
+}
+
+public class org.fogofwarlabs.sc4j.engine.ability.StandardEnergySystem implements org.fogofwarlabs.sc4j.engine.ability.EnergySystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected void onUnitSpawned(org.fogofwarlabs.sc4j.engine.lifecycle.UnitSpawnedEvent);
+  protected void onUnitTypeChanged(org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent);
+  public boolean spend(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public int getEnergy(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getMaximumEnergy(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.ability.StandardEnergySystem();
+  public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
+  public void run(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void setEnergy(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.action.ActionRequest {
   public boolean isPreview();
   public java.lang.String toString();
@@ -19,8 +98,10 @@ public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict {
   public org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult getRequirement();
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict ALLOWED;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict BUSY;
+  public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict COOLING_DOWN;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict INVALID_TARGET;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NOT_COMPLETE;
+  public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NOT_ENOUGH_ENERGY;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NOT_OWNED;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NOT_QUEUEABLE;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict QUEUE_FULL;
@@ -34,12 +115,14 @@ public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict {
 public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason> {
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason ALLOWED;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason BUSY;
+  public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason COOLING_DOWN;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason INVALID_SITE;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason INVALID_TARGET;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason MISSING_CAPACITY;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason MISSING_REQUIREMENT;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason MISSING_RESOURCE;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NOT_COMPLETE;
+  public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NOT_ENOUGH_ENERGY;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NOT_OWNED;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NOT_QUEUEABLE;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason QUEUE_FULL;
@@ -1129,7 +1212,11 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.MovementLayer
 public final class org.fogofwarlabs.sc4j.engine.content.definition.OrderProperties {
   public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty INTERRUPTIBLE;
   public static final org.fogofwarlabs.sc4j.engine.content.property.BooleanProperty QUEUEABLE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> CAST_RANGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> COOLDOWN;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> ENERGY_COST;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<org.fogofwarlabs.sc4j.engine.content.value.OrderTargetKind> TARGET_KIND;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter> TARGETS;
   public static java.util.List<org.fogofwarlabs.sc4j.engine.content.property.TypeProperty<?>> getProperties();
 }
 
@@ -1178,6 +1265,9 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitPropertie
   public static final org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> GATHER_AMOUNTS;
   public static final org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty COLLISION;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> DETECTION_RANGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> ENERGY_REGENERATION;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> MAXIMUM_ENERGY;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> START_ENERGY;
   public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty COST;
   public static final org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty FOOTPRINT;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty ARMOR;
@@ -1186,6 +1276,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitPropertie
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty HIT_POINTS;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty SIGHT_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty TARGET_ACQUISITION_RANGE;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<org.fogofwarlabs.sc4j.engine.content.type.OrderType> ABILITIES;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<org.fogofwarlabs.sc4j.engine.content.type.TechType> RESEARCHES;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<org.fogofwarlabs.sc4j.engine.content.type.UnitType> BUILDS;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ReferenceListProperty<org.fogofwarlabs.sc4j.engine.content.type.UnitType> TRAINS;
@@ -1669,6 +1760,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.Stat<S extends org.
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> ARMOR;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> DETECTION_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> HIT_POINTS;
+  public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> MAXIMUM_ENERGY;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> SIGHT_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> TARGET_ACQUISITION_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> TOP_SPEED;

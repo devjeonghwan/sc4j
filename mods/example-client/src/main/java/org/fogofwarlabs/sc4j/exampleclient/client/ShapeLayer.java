@@ -14,9 +14,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Draws the units of the example's world as diamonds: each unit and dying unit the local player sees is the quadrilateral that joins the
+ * Draws the units of the example's world as diamonds: each unit and dying unit the viewed player sees is the quadrilateral that joins the
  * midpoints of the edges of its projected bounds, filled in the owner's team colour and outlined light, in depth order ({@link UnitDrawOrder}).
- * Without a local player every unit is drawn.
+ * Without a viewed player every unit is drawn.
  */
 public final class ShapeLayer implements WorldLayer {
     private static final int FILL_ALPHA = 0xE0;
@@ -48,13 +48,13 @@ public final class ShapeLayer implements WorldLayer {
     }
 
     /**
-     * Draws the layer for a frame: the diamond of every shown unit and dying unit the local player sees, in depth order.
+     * Draws the layer for a frame: the diamond of every shown unit and dying unit the viewed player sees, in depth order.
      *
      * @param viewport the frame's viewport
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
         List<Unit> units = this.order.sort(this.view, viewport.getProjection());
 
         for (int index = 0; index < units.size(); index++) {

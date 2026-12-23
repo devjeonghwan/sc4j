@@ -113,6 +113,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_VICTORY;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText PLAYER;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText PLAYER_COUNT;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText REPLAY_EVERYONE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText REPLAY_MISSED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText REPLAY_OF;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText REPLAY_STATUS;

@@ -17,10 +17,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Engine default unit {@link WorldLayer} without pictures: draws the units and dying units the local player sees as shapes in depth order
+ * Engine default unit {@link WorldLayer} without pictures: draws the units and dying units the viewed player sees as shapes in depth order
  * ({@link UnitDrawOrder}), filled in the owner's team colour and outlined darker. A structure ({@link UnitTag#STRUCTURE}) shows the projected
  * footprint of its bounds, a unit on the {@link MovementLayer#AIR} layer a diamond and any other unit a circle inside its bounds. A unit that holds
- * resources ({@link UnitTag#RESOURCE_CONTAINER}) takes the theme's {@link WorldStyles#RESOURCE_COLOR}. Without a local player every unit is
+ * resources ({@link UnitTag#RESOURCE_CONTAINER}) takes the theme's {@link WorldStyles#RESOURCE_COLOR}. Without a viewed player every unit is
  * drawn.
  * <p>
  * The engine default unit layer of a world view is a {@link WorldView} of this layer and a {@link ProjectileLayer} ({@link #createStandardView}).
@@ -110,13 +110,13 @@ public final class UnitLayer implements WorldLayer {
 
 
     /**
-     * Draws the layer for a frame: the shape of every shown unit and dying unit the local player sees, in depth order.
+     * Draws the layer for a frame: the shape of every shown unit and dying unit the viewed player sees, in depth order.
      *
      * @param viewport the frame's viewport
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
         List<Unit> units = this.order.sort(this.view, viewport.getProjection());
 
         for (int index = 0; index < units.size(); index++) {

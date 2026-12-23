@@ -66,6 +66,15 @@ final class EditableSelectionTest {
         }
 
         @Override
+        public void addListener(@NotNull Listener listener) {
+        }
+
+        @Override
+        public boolean removeListener(@NotNull Listener listener) {
+            return false;
+        }
+
+        @Override
         public void select(@NotNull Unit unit) {
             this.select(List.of(unit));
         }

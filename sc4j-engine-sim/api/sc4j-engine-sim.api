@@ -2642,6 +2642,7 @@ public final class org.fogofwarlabs.sc4j.engine.game.Game implements org.fogofwa
   public org.fogofwarlabs.sc4j.engine.state.StateHashBreakdown computeSharedStateHashBreakdown(long);
   public org.fogofwarlabs.sc4j.engine.state.StateScope getPoolScope(org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
   public org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal getLocalActions();
+  public org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotParts getLocalParts();
   public org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputRecord getMachineInputs();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain findTerrain();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
@@ -6630,6 +6631,16 @@ public interface org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContri
   public abstract void writeLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotParts implements org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor {
+  public boolean contains(org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor);
+  public int getCount();
+  public org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotParts(org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject);
+  public void add(java.lang.String, org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor);
+  public void readLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void remove(org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor);
+  public void writeLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder {
   public abstract void rebuildLocalState();
 }
@@ -7382,6 +7393,42 @@ public final class org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility 
   public void run(org.fogofwarlabs.sc4j.engine.game.Game);
   public void setCloaked(org.fogofwarlabs.sc4j.engine.entity.Unit, boolean);
   public void updateSight(org.fogofwarlabs.sc4j.engine.entity.Unit);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.visibility.Sighting {
+  public boolean contains(int, int);
+  public int getBottom();
+  public int getLeft();
+  public int getRight();
+  public int getSeenTime();
+  public int getTop();
+  public int getX();
+  public int getY();
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findUnit();
+  public org.fogofwarlabs.sc4j.engine.player.Player getOwner();
+}
+
+public class org.fogofwarlabs.sc4j.engine.visibility.SightingMemory implements org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor {
+  protected boolean isRemembered(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  protected org.fogofwarlabs.sc4j.engine.visibility.SightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory$Builder, org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player);
+  public int getDuration();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.visibility.Sighting> getSightings();
+  public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
+  public org.fogofwarlabs.sc4j.engine.visibility.Sighting findSighting(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.visibility.Sighting findSightingAt(int, int);
+  public static final int UNLIMITED_DURATION = 2147483647;
+  public void clear();
+  public void readLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader) throws java.io.IOException;
+  public void update(org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem);
+  public void writeLocalSnapshot(org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.visibility.SightingMemory$Builder {
+  public org.fogofwarlabs.sc4j.engine.visibility.SightingMemory build(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player);
+  public org.fogofwarlabs.sc4j.engine.visibility.SightingMemory$Builder setDuration(int);
+  public org.fogofwarlabs.sc4j.engine.visibility.SightingMemory$Builder setUnitFilter(org.fogofwarlabs.sc4j.engine.spatial.UnitFilter);
+  public org.fogofwarlabs.sc4j.engine.visibility.SightingMemory$Builder();
 }
 
 public class org.fogofwarlabs.sc4j.engine.visibility.StandardVisibilitySystem implements org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase,org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener {

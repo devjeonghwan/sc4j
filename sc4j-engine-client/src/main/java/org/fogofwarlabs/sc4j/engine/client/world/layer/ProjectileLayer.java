@@ -11,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Engine default projectile {@link WorldLayer} without pictures, drawn over the units: draws each projectile the local player sees as a square dot
- * on its projected ground position in the theme's {@link WorldStyles#PROJECTILE_COLOR}, scaled with the zoom. Without a local player every
+ * Engine default projectile {@link WorldLayer} without pictures, drawn over the units: draws each projectile the viewed player sees as a square dot
+ * on its projected ground position in the theme's {@link WorldStyles#PROJECTILE_COLOR}, scaled with the zoom. Without a viewed player every
  * projectile is drawn.
  */
 public final class ProjectileLayer implements WorldLayer {
@@ -55,13 +55,13 @@ public final class ProjectileLayer implements WorldLayer {
 
 
     /**
-     * Draws the layer for a frame: the dot of every projectile the local player sees.
+     * Draws the layer for a frame: the dot of every projectile the viewed player sees.
      *
      * @param viewport the frame's viewport
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
         List<ProjectileView> projectiles = this.view.getProjectiles();
         float size = Math.max(MINIMUM_DOT_SIZE, DOT_SIZE * viewport.getZoom());
 

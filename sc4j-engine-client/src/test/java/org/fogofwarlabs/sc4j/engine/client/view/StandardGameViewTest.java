@@ -186,6 +186,28 @@ final class StandardGameViewTest {
     }
 
     @Test
+    void viewed_player_starts_as_the_local_player_and_changes_apart_from_it() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameView view = skirmish.getView();
+        Player local = view.getLocalPlayer();
+        Player other = view.getPlayers().getFirst();
+
+        Assertions.assertNotNull(local);
+        Assertions.assertSame(local, view.findViewedPlayer());
+
+        view.setViewedPlayer(other);
+
+        Assertions.assertSame(other, view.findViewedPlayer());
+        Assertions.assertSame(local, view.getLocalPlayer(), "the local player stays the commanding player");
+
+        view.setViewedPlayer(null);
+
+        Assertions.assertNull(view.findViewedPlayer(), "no viewed player shows everything");
+        Assertions.assertNull(new StandardGameView.Builder(skirmish.getSession().getGame()).build().findViewedPlayer(),
+                              "a view without local player starts without viewed player");
+    }
+
+    @Test
     void view_shows_players_units_visibility_and_resources_of_the_game() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView view = skirmish.getView();

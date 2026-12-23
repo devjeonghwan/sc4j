@@ -1163,6 +1163,7 @@ HUD 위젯:
 게임 뷰:
 
 - `GameView`는 게임을 시스템 인터페이스와 공간 색인으로 읽습니다(`StandardGameView.Builder(game)`: 로컬 플레이어, 자원 종류, 팀 색, 패싯).
+- 로컬 플레이어(`getLocalPlayer()`)는 명령하는 플레이어이며 세션 동안 바뀌지 않습니다. 시점 플레이어(`findViewedPlayer()`)는 뷰가 시야를 보여 주는 플레이어입니다: 안개, 미니맵, 유닛 레이어, 고를 수 있는 유닛, 자원 막대, 목격 기억이 그를 따릅니다. 처음에는 로컬 플레이어이고, `setViewedPlayer(player)`로 바꾸며, `null`이면 안개 없이 모든 유닛을 보여 줍니다. 게임 자신의 `GameView`는 두 메서드를 모두 구현하지 않으면 로컬 플레이어만 보여 줍니다.
 - `getPlayerView(player)`는 진영, 팀, 색, 컨트롤러를, `getRelations()`는 동맹과 적을, `findPlacementRules()`는 건설 규칙이나 `null`을 줍니다.
 - 배치 규칙과 패싯은 선택 사항입니다: 건설과 유닛 상태가 자기 것인 게임은 `GameView`와 `UnitView`를 직접 구현하며, 자기 `PlacementRules`나 규칙 없음, 자기 패싯이나 패싯 없음을 씁니다(`UnitView.find`는 기본으로 아무것도 주지 않음). 규칙이 없으면 클라이언트는 점유 영역을 보여 주지 않고 건설 커맨드는 고른 표적을 씁니다.
 - `UnitView`는 모든 유닛의 핵심(타입, 소유자, 위치, 경계, 명령, 시뮬레이션의 `Direction`인 방향, 이동, 시각)과, 유닛이 가진 동안 `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`, `CARGO`로 찾는 패싯을 가집니다.
@@ -1193,6 +1194,13 @@ HUD 위젯:
 - `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)`: 게임이 세션과 함께 만든 카메라. 화면은 이를 움직이고 배치하지만 소유하지 않으며, 닫힐 때 그대로 둡니다.
 - `setPointer(pointer)`: 게임 자신의 `ScreenPointer`(포인터가 없는 동안 음수 열). 가장자리 스크롤, 엔진 커서 결정기, 배치 영역이 그 위치를 따릅니다. 예를 들어 게임 자신의 포커스와 창 규칙에 따른 시스템 커서나 고정 포인터입니다. 기본값은 입력 경로의 마지막 이동 위치입니다(`screen.getPointer()`).
+- `setSightingMemory(builder)`: 시점 플레이어가 본 유닛의 기억(`SightingMemory`, 아래). 없으면 화면은 기억을 두지 않습니다.
+
+시점 플레이어:
+
+- 화면은 갱신마다 뷰의 시점 플레이어를 읽습니다. `screen.setPlayerNames(player -> name)`은 자원 막대가 그 플레이어에 보여 줄 이름을 줍니다. 기본 이름은 비어 있습니다.
+- 목격 기억이 정해지면 화면은 시점 플레이어의 `SightingMemory` 하나를 두고(`screen.findSightingMemory()`) 게임 틱마다 그 뒤에 갱신합니다. 시점 플레이어가 바뀌면 새 기억을 시작하고, 모든 유닛을 보는 시점은 기억을 두지 않습니다. 시야 밖의 기억된 유닛에 내린 커맨드는 그 유닛을 본 위치를 표적으로 삼습니다. 기억은 게임의 로컬 스냅샷 부분입니다(`game.getLocalParts()`): 복원은 그 틱의 기억을 되돌리고, 스냅샷에 시점 플레이어의 기억이 없으면 복원된 시야부터 다시 시작합니다.
+- `SightingMemory`(패키지 `visibility`)는 한 플레이어의 시뮬레이션 평범한 객체이며 `new SightingMemory.Builder().build(game, player)`로 만듭니다. `update(visibility)`는 플레이어가 보는 유닛을 더하거나 새로 고치고, 본 위치가 다시 시야에 든 기억이나 시간이 다한 기억을 지웁니다. `setUnitFilter(filter)`는 기억할 유닛을(기본은 `UnitTag.STRUCTURE` 타입의 유닛), `setDuration(ticks)`는 얼마나 기억할지를(기본은 끝없이) 정합니다. 기억은 `LocalSnapshotContributor`라서 부착 때 등록한 시스템이나 `game.getLocalParts()`에 더한 클라이언트 부분은 이를 스냅샷의 로컬 구역에 둡니다. 시뮬레이션은 이를 읽지 않습니다.
 
 부분:
 
@@ -1261,7 +1269,7 @@ HUD 위젯:
 - 게임(`StandardGameScene`): 생산 대기열 패널을 가진, 컴퓨터 플레이어와의 로컬 게임. 게임 메뉴는 게임을 멈추고 저장 버튼을 가집니다. `/speed`, `/pause`, `/resume`, `/leave`가 커맨드입니다. 게임은 실행의 첫 리플레이 형식으로 리플레이를 기록합니다.
 - 결과(`StandardOutcomeScene`): 모습의 결과 그림 위에 승리, 패배, 무승부와 게임 시간, 저장된 리플레이 이름. 계속은 메인 메뉴로 돌아갑니다.
 - 저장: 불러오기는 저장 게임을 나열하고(`GameFileListScene.createSaveList`) 그 하나를 `StandardGameScene`에서 이어 합니다([2.8.1절](#281-리플레이와-저장-형식)).
-- 리플레이: 메인 메뉴가 저장된 리플레이를 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다(`/seek`).
+- 리플레이: 메인 메뉴가 저장된 리플레이를 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다(`/seek`). 모든 유닛을 보여 주며 시작하고, 리플레이 패널의 플레이어 버튼이 플레이어들의 시야를 차례로 거쳐 다시 돌아옵니다.
 - 옵션(`StandardOptionsPopup`): 엔진 설정인 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도([2.11.4절](#2114-엔진-설정)).
 - 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
 - Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
@@ -2160,6 +2168,7 @@ registration.registerTool("maps", (run, arguments) -> {
 시스템의 로컬 값:
 
 - 시스템은 `LocalSnapshotContributor`(`writeLocalSnapshot`, `readLocalSnapshot`)를 구현하고 등록해(`Game.addStateContributor`) 자기 로컬 값을 로컬 구역에 둡니다. 부분은 등록 순서로 쓰입니다.
+- 화면의 부분처럼 게임이 도는 동안만 있는 부분은 이름과 함께 `Game.getLocalParts()`에 더하며(`add(name, part)`, `remove(part)`), 등록된 부분 뒤에 이름과 길이와 함께 쓰입니다. 복원은 같은 이름의 더한 부분에 읽어 넣고, 더 이상 없는 부분은 건너뛰며, 캡처 뒤에 더한 부분은 그대로 둡니다.
 - 그러면 `LocalStateRebuilder`는 로컬 구역 밖의 로컬 상태만 다시 만듭니다.
 
 #### 3.1.3 롤백에서 머신별 상태
@@ -2173,7 +2182,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 스냅샷의 로컬 구역:
 
-- 스냅샷은 공유 값 뒤에 로컬 구역을 가집니다: 등록된 `LocalSnapshotContributor`와 로컬 행동 저널의 위치(`Game.writeLocalSnapshot`). 어느 상태 해시도 이를 다루지 않습니다.
+- 스냅샷은 공유 값 뒤에 로컬 구역을 가집니다: 등록된 `LocalSnapshotContributor`, 로컬 행동 저널의 위치, 더한 로컬 부분(`Game.writeLocalSnapshot`). 어느 상태 해시도 이를 다루지 않습니다.
 - `StateSnapshotBuffer.capture(game, hashed)`는 두 부분을 담고, `restore(game, checked)`는 둘을 읽습니다.
 - `restoreShared(game, checked)`는 공유 부분만 읽고, 이 기계의 로컬 상태는 그대로 두며, 나머지를 다시 만듭니다(`LocalStateRebuilder`).
 - 다른 기계로 가는 스냅샷은 로컬 구역을 빼고(`StateSnapshot.withoutLocalSection()`) `StateSnapshot.restoreShared(game)`로 복원합니다.

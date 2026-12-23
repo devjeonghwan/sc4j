@@ -30,7 +30,7 @@ import java.util.List;
  * Shows the whole map in a HUD rectangle: the engine default {@link MinimapDisplay}. Positions are positions of its layer. The map's bounds on the
  * projected plane of the camera's {@link WorldProjection} fill the rectangle at their own aspect, centered: the map area ({@link #getMapAreaLeft}).
  * <p>
- * The plain {@link #SKIN} draws the theme's {@link HudStyles#MINIMAP_BACKGROUND}, the terrain of {@link TerrainColors}, the local player's fog by
+ * The plain {@link #SKIN} draws the theme's {@link HudStyles#MINIMAP_BACKGROUND}, the terrain of {@link TerrainColors}, the viewed player's fog by
  * tile, the units the player sees as dots, the pings, the camera's shown area ({@link Camera#getShownX}) as an outline and the theme's
  * {@link HudStyles#MINIMAP_BORDER}. The colours and the ping size come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}).
  * <p>
@@ -489,12 +489,12 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Draws the local player's fog by tile over the terrain image; the fog image is uploaded again when a tile's fog colour changes.
+     * Draws the viewed player's fog by tile over the terrain image; the fog image is uploaded again when a tile's fog colour changes.
      *
      * @param canvas the canvas that draws
      */
     private void drawFog(@NotNull Canvas canvas) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
 
         if (player == null) {
             return;
@@ -545,7 +545,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     private void drawUnits(@NotNull Canvas canvas) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
         List<Unit> units = this.view.getUnits();
 
         for (int index = 0; index < units.size(); index++) {

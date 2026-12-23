@@ -894,6 +894,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public org.fogofwarlabs.sc4j.engine.event.PresentationEventBus findPresentationEvents();
   public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getInterfacePacer();
+  public org.fogofwarlabs.sc4j.engine.visibility.SightingMemory findSightingMemory();
   public static final int INTERFACE_MAXIMUM_TICKS_PER_UPDATE = 8;
   public static java.util.List<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer> createStandardWorldLayers(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartContext, org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer, org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer, boolean);
   public void addListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
@@ -909,10 +910,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void setCursor(org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter);
   public void setCursorResolver(org.fogofwarlabs.sc4j.engine.client.game.CursorResolver);
   public void setLocale(java.util.Locale);
+  public void setPlayerNames(java.util.function.Function<org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String>);
   public void setSelectionCapacity(int);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public void setThemes(org.fogofwarlabs.sc4j.engine.client.ui.theme.ThemeTable);
-  public void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String);
   public void update(long);
   public void update(long, int);
   public void updateCursor();
@@ -934,6 +935,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setPointer(org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setPresentationEvents(org.fogofwarlabs.sc4j.engine.event.PresentationEventBus);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setSelection(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.game.ScreenSelection>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setSightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory$Builder);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainColors(org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setUnitLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
@@ -3823,7 +3825,9 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
   public abstract void findUnits(int, int, int, int, java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public default int getMapHeight();
   public default int getMapWidth();
+  public default org.fogofwarlabs.sc4j.engine.player.Player findViewedPlayer();
   public default org.fogofwarlabs.sc4j.engine.production.PlacementRules findPlacementRules();
+  public default void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.view.PlayerView {
@@ -3924,11 +3928,13 @@ public class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView implement
   public org.fogofwarlabs.sc4j.engine.client.view.UnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.Unit findUnitAt(int, int);
   public org.fogofwarlabs.sc4j.engine.game.PlayerRelations getRelations();
+  public org.fogofwarlabs.sc4j.engine.player.Player findViewedPlayer();
   public org.fogofwarlabs.sc4j.engine.player.Player getLocalPlayer();
   public org.fogofwarlabs.sc4j.engine.production.PlacementRules findPlacementRules();
   public org.fogofwarlabs.sc4j.engine.terrain.GameTerrain getTerrain();
   public static final java.util.List<java.lang.Integer> DEFAULT_TEAM_COLORS;
   public void findUnits(int, int, int, int, java.util.Collection<org.fogofwarlabs.sc4j.engine.entity.Unit>);
+  public void setViewedPlayer(org.fogofwarlabs.sc4j.engine.player.Player);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.view.StandardGameView$Builder {

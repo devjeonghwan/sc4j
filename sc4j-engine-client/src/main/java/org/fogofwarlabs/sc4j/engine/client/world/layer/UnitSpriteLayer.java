@@ -22,11 +22,11 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Engine default unit {@link WorldLayer} with sprites: draws the units and dying units the local player sees as frames of their visuals'
+ * Engine default unit {@link WorldLayer} with sprites: draws the units and dying units the viewed player sees as frames of their visuals'
  * {@link VisualSprite}s, in depth order ({@link UnitDrawOrder}). The frame follows the unit's visual frame and its heading turned to the screen;
  * the sheet's anchor is placed on the unit's projected position, scaled with the zoom. A unit without visual shows the standing frame of its
  * type. Frames are composed per team colour and kept as textures until the layer is closed ({@link TeamColorTextures}). A unit without an RGBA
- * sprite is drawn as its shape ({@link UnitLayer}). Without a local player every unit is drawn.
+ * sprite is drawn as its shape ({@link UnitLayer}). Without a viewed player every unit is drawn.
  * <p>
  * A sheet with detail sheets ({@link VisualSprite#getSheets}) is drawn from the detail of the canvas's pixel scale times the zoom; a sheet without
  * details is scaled.
@@ -76,13 +76,13 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
 
 
     /**
-     * Draws the layer for a frame: the picture of every shown unit and dying unit the local player sees, in depth order.
+     * Draws the layer for a frame: the picture of every shown unit and dying unit the viewed player sees, in depth order.
      *
      * @param viewport the frame's viewport
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
         WorldProjection projection = viewport.getProjection();
         List<Unit> units = this.order.sort(this.view, projection);
         float zoom = viewport.getZoom();

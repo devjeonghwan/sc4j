@@ -22,7 +22,7 @@ import java.util.function.Predicate;
  * <p>
  * It uses an {@link OrderedSelection}, a {@link WorldPicker} and a {@link SelectionBox} with the game's {@link SelectionRules} and
  * {@link SelectionFilter}; by default the selection has no capacity limit and the box selects by the {@link StandardSelectionRules} through the
- * engine filter. Each update drops selected units that left the game or the map or that the local player does not see.
+ * engine filter. Each update drops selected units that left the game or the map or that the viewed player does not see.
  */
 public class StandardScreenSelection implements ScreenSelection {
     private final @NotNull GameView view;
@@ -114,7 +114,7 @@ public class StandardScreenSelection implements ScreenSelection {
     /**
      * Updates the selection at a frame.
      * <p>
-     * Drops the selected units that left the game or the map or that the local player does not see.
+     * Drops the selected units that left the game or the map or that the viewed player does not see.
      */
     @Override
     public void update() {
@@ -123,7 +123,7 @@ public class StandardScreenSelection implements ScreenSelection {
 
     private boolean isKept(@NotNull Unit unit) {
         UnitView unitView = this.view.getUnitView(unit);
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
 
         return unit.isInGame() && unitView.isPlaced() && (player == null || this.view.isUnitVisible(player, unit));
     }

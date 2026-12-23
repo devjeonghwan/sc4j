@@ -10,9 +10,9 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws the engine default fog as a {@link WorldLayer}: covers each shown tile the local player has never seen with the unexplored colour and each
+ * Draws the engine default fog as a {@link WorldLayer}: covers each shown tile the viewed player has never seen with the unexplored colour and each
  * explored tile out of sight with the fog colour, by the visibility of the tile center. An opaque cover grows by {@value #COVER_PIXELS}
- * framebuffer pixels on every side ({@link QuadrilateralUtils#expand}). Without a local player the layer draws nothing.
+ * framebuffer pixels on every side ({@link QuadrilateralUtils#expand}). Without a viewed player the layer draws nothing.
  */
 public final class FogLayer implements WorldLayer {
     /**
@@ -75,7 +75,7 @@ public final class FogLayer implements WorldLayer {
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
 
         if (player == null) {
             return;

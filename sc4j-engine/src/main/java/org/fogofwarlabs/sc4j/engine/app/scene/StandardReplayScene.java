@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.ReplayPanel;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
@@ -34,14 +35,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plays a replay back: the engine default replay scene. The replay's game runs in a replay session without local player (every unit shown),
- * driven by the {@link ReplayPlayer} the replay creates ({@link GamePlayback#createPlayer}), which keeps a state snapshot every
- * {@value #SNAPSHOT_INTERVAL} ticks for the seeks back, or restarts a game that cannot snapshot: the scene then shows the new game from the next
- * update on. The playback runs at the replayed game's current tick rate times its speed. A seek runs over the next updates
- * ({@link ReplayPlayer#requestSeek}) while the scene keeps drawing its frames. The HUD's queue region holds the engine {@link ReplayPanel};
- * the status line shows the count of state hash checkpoints that did not match, if any. The followed player shows by the name of its faction
- * ({@link StandardClient#getPlayerName}), and the camera starts on its first resource depot. Slash commands: the session commands and
- * {@code /seek} (a game time).
+ * Plays a replay back: the engine default replay scene. The replay's game runs in a replay session without local player, driven by the
+ * {@link ReplayPlayer} the replay creates ({@link GamePlayback#createPlayer}), which keeps a state snapshot every {@value #SNAPSHOT_INTERVAL}
+ * ticks for the seeks back, or restarts a game that cannot snapshot: the scene then shows the new game from the next update on. The playback
+ * runs at the replayed game's current tick rate times its speed. A seek runs over the next updates ({@link ReplayPlayer#requestSeek}) while the
+ * scene keeps drawing its frames. The HUD's queue region holds the engine {@link ReplayPanel}; the status line shows the count of state hash
+ * checkpoints that did not match, if any. The view starts with every unit shown; the replay panel's player button steps through the playing
+ * players, whose sight the view then shows ({@link GameView#setViewedPlayer}), and back to every unit. A followed player shows by the name of
+ * its faction ({@link StandardClient#getPlayerName}), and the camera starts on the first playing player's first resource depot. Slash commands:
+ * the session commands and {@code /seek} (a game time).
  * <p>
  * A loading scene that prepares the scene ({@link #prepare}) reads the replay and creates its player while it shows; a scene opened without one
  * does it when it opens.
@@ -51,6 +53,11 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
      * The ticks between two state snapshots of the playback.
      */
     public static final int SNAPSHOT_INTERVAL = 1000;
+
+    /**
+     * The index of the followed playing slot while the view shows every unit.
+     */
+    private static final int EVERY_UNIT = -1;
 
     private final @NotNull Path file;
     private final @NotNull List<@NotNull PlayerSlot> slots;
@@ -83,7 +90,7 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
         this.player    = null;
         this.restarted = false;
 
-        this.viewedPlayer = 0;
+        this.viewedPlayer = EVERY_UNIT;
     }
 
     /**
@@ -101,11 +108,14 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
     }
 
     /**
-     * @return the shown name of the player the viewer follows: the name of its faction ({@link StandardClient#getPlayerName})
+     * @return the name of the followed player's faction ({@link StandardClient#getPlayerName}), or {@link AppText#REPLAY_EVERYONE} for every unit
      */
     @Override
     public @NotNull String getViewedPlayerName() {
-        return this.slots.isEmpty() ? "" : this.getStandard().getPlayerName(this.slots.get(this.viewedPlayer));
+        StandardClient standard = this.getStandard();
+
+        return this.viewedPlayer == EVERY_UNIT ? standard.getTexts().get(AppText.REPLAY_EVERYONE)
+                                               : standard.getPlayerName(this.slots.get(this.viewedPlayer));
     }
 
 
@@ -204,7 +214,8 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
 
     /**
      * Shows the playback's game: the players the viewer follows, the pacing at the game's speed, the screen of its replay session with the replay
-     * panel, and the followed player; a shown game's screen is replaced, keeping the camera, and its session is closed.
+     * panel and the players' names, and the followed player; a shown game's screen is replaced, keeping the camera and the followed player, and its
+     * session is closed.
      *
      * @param playing   the replay's player
      * @param replacing {@code true} to replace the screen of a shown game, {@code false} to open the first screen
@@ -217,6 +228,10 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
         this.slots.clear();
         this.slots.addAll(GameFileSummary.findPlayingSlots(game.getSetup().getPlayers()));
 
+        if (this.viewedPlayer >= this.slots.size()) {
+            this.viewedPlayer = EVERY_UNIT;
+        }
+
         playing.getPacer().setGameClock(game.getClock());
 
         if (replacing) {
@@ -228,6 +243,11 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
         GameScreen shown = this.getScreen();
 
         shown.getHud().setReplayControls(new ReplayPanel(playing, this, standard.getLook().getFont(), shown.getHud().getTexts()));
+        shown.setPlayerNames(viewed -> {
+            PlayerSlot slot = game.findSlot(viewed);
+
+            return slot != null ? standard.getPlayerName(slot) : "";
+        });
         this.showViewedPlayer();
     }
 
@@ -315,24 +335,20 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
     /**
      * Returns the player whose start the camera shows on the first frame.
      *
-     * @return the player the viewer follows, or {@code null} for a replay without playing slots
+     * @return the player of the first playing slot, or {@code null} for a replay without playing slots
      * @throws IllegalStateException if the scene is not open
      */
     @Override
     protected @Nullable Player findStartPlayer() {
-        return this.findViewedPlayer();
+        return this.slots.isEmpty() ? null : this.getSession().getGame().getPlayer(this.slots.getFirst().getSlotIndex());
     }
 
     /**
-     * Follows the next player.
+     * Follows the next playing player, or every unit after the last one.
      */
     @Override
     public void viewNextPlayer() {
-        if (this.slots.isEmpty()) {
-            return;
-        }
-
-        this.viewedPlayer = (this.viewedPlayer + 1) % this.slots.size();
+        this.viewedPlayer = this.viewedPlayer + 1 < this.slots.size() ? this.viewedPlayer + 1 : EVERY_UNIT;
 
         this.showViewedPlayer();
     }
@@ -354,15 +370,10 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
     }
 
     private void showViewedPlayer() {
-        Player viewed = this.findViewedPlayer();
+        Game game = this.getSession().getGame();
+        Player viewed = this.viewedPlayer == EVERY_UNIT ? null : game.getPlayer(this.slots.get(this.viewedPlayer).getSlotIndex());
 
-        if (viewed != null) {
-            this.getScreen().setViewedPlayer(viewed, this.getViewedPlayerName());
-        }
-    }
-
-    private @Nullable Player findViewedPlayer() {
-        return this.slots.isEmpty() ? null : this.getSession().getGame().getPlayer(this.slots.get(this.viewedPlayer).getSlotIndex());
+        this.getScreen().getView().setViewedPlayer(viewed);
     }
 
     private @NotNull String answerSeek(@NotNull String @NotNull [] arguments) {

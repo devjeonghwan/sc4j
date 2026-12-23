@@ -86,8 +86,8 @@ final class StandardClientFactoryTest {
 
         @Override
         public @NotNull GameSetup createSetup(@NotNull MapReference map, long seed) {
-            return new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))
-                                             .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
+            return new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, null))
+                                             .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
                                              .setSeed(seed)
                                              .build();
         }

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.room;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
@@ -55,8 +56,8 @@ final class NetworkGameSettingsTest {
     @Test
     void the_turn_rate_reads_back_from_the_rules_and_from_the_published_mod_data() {
         NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(NORMAL_MILLISECONDS));
-        RoomState room = RoomState.create(MapReference.create("duel", new byte[]{1}), List.of(RoomSlot.open(0, 0, 0)), 1, GameOptions.DEFAULTS,
-                                          settings.createTurnBasedRules(20));
+        RoomState room = RoomState.create(MapReference.create("duel", new byte[]{1}), List.of(RoomSlot.open(0, Team.NONE, 0)), 1,
+                                          GameOptions.DEFAULTS, settings.createTurnBasedRules(20));
         byte[] modData = settings.createTurnRateData().create(room);
 
         Assertions.assertEquals(20, settings.readTurnRate(room.getRules()));

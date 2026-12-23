@@ -45,8 +45,8 @@ final class RoomSetupTest {
     }
 
     private @NotNull RoomState createRoom() {
-        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT),
-                                       RoomSlot.open(THIRD_SLOT, THIRD_SLOT, THIRD_SLOT));
+        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, Team.NONE, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, Team.NONE, SECOND_SLOT),
+                                       RoomSlot.open(THIRD_SLOT, Team.NONE, THIRD_SLOT));
         RoomState room = RoomState.create(this.map, slots, CAPACITY, GameOptions.DEFAULTS, SessionRules.TICK_STAMPED_DEFAULTS)
                                   .withJoined(new RoomMember(new LockstepPeer(0), "first"));
         RoomSlot second = room.findSlot(SECOND_SLOT);
@@ -58,11 +58,11 @@ final class RoomSetupTest {
 
     private @NotNull GameSetup createBase(@NotNull MapReference baseMap) {
         return new GameSetup.Builder(baseMap)
-                .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.COMPUTER, FIRST_SLOT, FIRST_SLOT, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, SECOND_SLOT, SECOND_SLOT, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(THIRD_SLOT, ControllerKind.COMPUTER, THIRD_SLOT, THIRD_SLOT, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
-                .addPlayer(new PlayerSlot(LATE_NEUTRAL_SLOT, ControllerKind.NEUTRAL, LATE_NEUTRAL_SLOT, LATE_NEUTRAL_SLOT, null))
+                .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.COMPUTER, Team.NONE, FIRST_SLOT, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, Team.NONE, SECOND_SLOT, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(THIRD_SLOT, ControllerKind.COMPUTER, Team.NONE, THIRD_SLOT, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, NEUTRAL_SLOT, null))
+                .addPlayer(new PlayerSlot(LATE_NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, LATE_NEUTRAL_SLOT, null))
                 .setSeed(SEED)
                 .setPoolCapacities(this.poolCapacities)
                 .build();

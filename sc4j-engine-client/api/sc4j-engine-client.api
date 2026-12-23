@@ -3776,11 +3776,11 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.GameView {
 public final class org.fogofwarlabs.sc4j.engine.client.view.PlayerView {
   public int getColor();
   public int getColorIndex();
-  public int getTeam();
   public java.lang.String toString();
-  public org.fogofwarlabs.sc4j.engine.client.view.PlayerView(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.Faction, int, org.fogofwarlabs.sc4j.engine.game.ControllerKind, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.view.PlayerView(org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.game.Team, org.fogofwarlabs.sc4j.engine.game.ControllerKind, int, int);
   public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
   public org.fogofwarlabs.sc4j.engine.game.ControllerKind getControllerKind();
+  public org.fogofwarlabs.sc4j.engine.game.Team getTeam();
   public org.fogofwarlabs.sc4j.engine.player.Player getPlayer();
 }
 

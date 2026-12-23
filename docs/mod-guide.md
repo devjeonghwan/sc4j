@@ -539,7 +539,7 @@ Listeners and counts:
 #### 2.2.7 Players and outcome
 
 - `game.getRelations()` (`PlayerRelations`) says how players treat each other: `isAlly`, `isEnemy`, `sharesVision`, and `getAllies`/`getEnemies`/`getVisionRecipients` as `PlayerSet`s.
-- The game sets them from the setup (one team: allies sharing vision; other teams: enemies; neutral slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
+- The game sets them from the setup (one team: allies sharing vision; other teams and slots without team: enemies; neutral slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
 - Each change of a pair is announced with `PlayerRelationChangedEvent` (the player, the other player, the relation and the shared vision after it); the setup's relations are not.
 - Combat, visibility, triggers and computer players read them; no system keeps a copy.
 - `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; each decision is announced with `PlayerOutcomeDecidedEvent`.
@@ -606,6 +606,7 @@ Sounds:
 #### 2.2.9 New games
 
 - `GameSetup`: map `MapReference`, `PlayerSlot`s with slot, controller kind, team, colour, faction, and the seed.
+- A team is a `Team` value: `Team.of(number)`, or `Team.NONE` for a slot that plays for itself; `team.isAlliedWith(other)` holds for the same team other than `NONE`. The teams a slot can choose are the game's own rules (`RoomRules.allows`).
 - The player count, the size of the per-player tables, is the highest slot plus one, or a fixed `setPlayerCount` for rules with fixed slots.
 - `Game.create(definition, setup)` resolves the map, creates and attaches the systems, runs the initializers (start resources, available units) and then the map populator.
 - The map populator places the map's content settings, its preplaced units (resource containers with their resources) and each faction's town hall and start units at the start locations, all through the unit lifecycle.

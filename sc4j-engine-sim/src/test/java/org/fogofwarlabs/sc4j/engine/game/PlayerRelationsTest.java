@@ -40,6 +40,26 @@ final class PlayerRelationsTest {
     }
 
     @Test
+    void create_should_make_the_player_of_a_slot_without_team_an_enemy_of_every_other_player() {
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.COMPUTER, Team.of(0), 2, null))
+                .build();
+        Game game = Game.create(new GameDefinition.Builder().build(), setup);
+        PlayerRelations relations = game.getRelations();
+        Player first = game.getPlayer(0);
+        Player second = game.getPlayer(1);
+        Player teamed = game.getPlayer(2);
+
+        Assertions.assertTrue(relations.isEnemy(first, second));
+        Assertions.assertTrue(relations.isEnemy(second, first));
+        Assertions.assertTrue(relations.isEnemy(first, teamed));
+        Assertions.assertTrue(relations.isEnemy(teamed, second));
+        Assertions.assertFalse(relations.sharesVision(first, second));
+    }
+
+    @Test
     void set_relation_should_change_one_direction_and_the_state_hash() {
         Game game = createGame();
         PlayerRelations relations = game.getRelations();
@@ -108,10 +128,10 @@ final class PlayerRelationsTest {
 
     private static @NotNull GameSetup createSetup() {
         return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 0, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 1, 2, null))
-                .addPlayer(new PlayerSlot(3, ControllerKind.NEUTRAL, 0, 3, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.of(0), 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.of(0), 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, Team.of(1), 2, null))
+                .addPlayer(new PlayerSlot(3, ControllerKind.NEUTRAL, Team.of(0), 3, null))
                 .build();
     }
 }

@@ -141,11 +141,11 @@ final class LanClientScenario implements AutoCloseable {
         @Override
         public @NotNull GameSetup createSetup(@NotNull MapReference map, long seed) {
             GameSetup.Builder builder = new GameSetup.Builder(map)
-                    .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.content.getWardens()))
-                    .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, this.content.getRaiders()));
+                    .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.content.getWardens()))
+                    .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, this.content.getRaiders()));
 
             for (int slotIndex : this.model.getNeutralSlots()) {
-                builder.addPlayer(new PlayerSlot(slotIndex, ControllerKind.NEUTRAL, slotIndex, slotIndex, null));
+                builder.addPlayer(new PlayerSlot(slotIndex, ControllerKind.NEUTRAL, Team.NONE, slotIndex, null));
             }
 
             return builder.setSeed(seed).build();

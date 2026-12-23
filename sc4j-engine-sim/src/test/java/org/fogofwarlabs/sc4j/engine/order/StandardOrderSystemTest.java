@@ -402,8 +402,8 @@ final class StandardOrderSystemTest {
         }
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(HUMAN_PLAYER, ControllerKind.HUMAN, 0, 0, null))
-                .addPlayer(new PlayerSlot(COMPUTER_PLAYER, ControllerKind.COMPUTER, 1, 1, null))
+                .addPlayer(new PlayerSlot(HUMAN_PLAYER, ControllerKind.HUMAN, Team.of(0), 0, null))
+                .addPlayer(new PlayerSlot(COMPUTER_PLAYER, ControllerKind.COMPUTER, Team.of(1), 1, null))
                 .build();
 
         return Game.create(builder.build(), setup);

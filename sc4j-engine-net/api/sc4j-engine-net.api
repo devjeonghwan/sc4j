@@ -374,7 +374,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange {
   public static org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange slotState(org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot, org.fogofwarlabs.sc4j.engine.net.lobby.SlotState);
   public static org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange swapSlots(org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot, org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot);
   public static org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange takeSlot(org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot);
-  public static org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange team(org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot, int);
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange team(org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot, org.fogofwarlabs.sc4j.engine.game.Team);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange$Join extends org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange {
@@ -438,8 +438,7 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange$SetSlotStat
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange$SetTeam extends org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange$SlotChange {
-  public boolean isAllowed(org.fogofwarlabs.sc4j.engine.net.lobby.RoomState, org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember);
-  public int getTeam();
+  public org.fogofwarlabs.sc4j.engine.game.Team getTeam();
 }
 
 public abstract class org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange$SlotChange extends org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange {
@@ -495,25 +494,25 @@ public final class org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot {
   public boolean isPlayed();
   public int getColorIndex();
   public int getIndex();
-  public int getTeam();
   public int hashCode();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
   public org.fogofwarlabs.sc4j.engine.game.GameOptions getOptions();
   public org.fogofwarlabs.sc4j.engine.game.PlayerSlot createPlayerSlot(org.fogofwarlabs.sc4j.engine.content.type.Faction);
   public org.fogofwarlabs.sc4j.engine.game.PlayerSlot createPlayerSlot(org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.game.ControllerKind);
+  public org.fogofwarlabs.sc4j.engine.game.Team getTeam();
   public org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer getMember();
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withColorIndex(int);
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withFaction(org.fogofwarlabs.sc4j.engine.content.type.Faction);
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withMember(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withOptions(org.fogofwarlabs.sc4j.engine.game.GameOptions);
   public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withState(org.fogofwarlabs.sc4j.engine.net.lobby.SlotState);
-  public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withTeam(int);
-  public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot(int, org.fogofwarlabs.sc4j.engine.net.lobby.SlotState, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int, int, org.fogofwarlabs.sc4j.engine.content.type.Faction);
-  public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot(int, org.fogofwarlabs.sc4j.engine.net.lobby.SlotState, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, int, int, org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.game.GameOptions);
+  public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot withTeam(org.fogofwarlabs.sc4j.engine.game.Team);
+  public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot(int, org.fogofwarlabs.sc4j.engine.net.lobby.SlotState, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.game.Team, int, org.fogofwarlabs.sc4j.engine.content.type.Faction);
+  public org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot(int, org.fogofwarlabs.sc4j.engine.net.lobby.SlotState, org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer, org.fogofwarlabs.sc4j.engine.game.Team, int, org.fogofwarlabs.sc4j.engine.content.type.Faction, org.fogofwarlabs.sc4j.engine.game.GameOptions);
   public org.fogofwarlabs.sc4j.engine.net.lobby.SlotState getState();
   public static final int MAXIMUM_VALUE = 65534;
-  public static org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot open(int, int, int);
+  public static org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot open(int, org.fogofwarlabs.sc4j.engine.game.Team, int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.net.lobby.RoomState {

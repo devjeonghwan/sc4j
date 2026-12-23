@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.GameOption;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,7 +21,7 @@ import java.util.Objects;
  */
 public final class RoomSlot {
     /**
-     * The largest slot index, team and colour index, which the room message encodes in two bytes.
+     * The largest slot index, team number and colour index, which the room message encodes in two bytes.
      */
     public static final int MAXIMUM_VALUE = 0xFFFE;
 
@@ -30,12 +31,12 @@ public final class RoomSlot {
      * Creates a {@link RoomSlot} instance of an open slot without faction.
      *
      * @param index      the slot index, the index of the slot's player in the game
-     * @param team       the team; slots of one team are allies
+     * @param team       the team, {@link Team#NONE} for none; slots of one team are allies
      * @param colorIndex the index of the player colour
      * @return the created {@link RoomSlot} instance
-     * @throws IllegalArgumentException if a value is negative or above {@value #MAXIMUM_VALUE}
+     * @throws IllegalArgumentException if an index is negative, or an index or the team number is above {@value #MAXIMUM_VALUE}
      */
-    public static @NotNull RoomSlot open(int index, int team, int colorIndex) {
+    public static @NotNull RoomSlot open(int index, @NotNull Team team, int colorIndex) {
         return new RoomSlot(index, SlotState.OPEN, null, team, colorIndex, null);
     }
 
@@ -45,7 +46,7 @@ public final class RoomSlot {
     private final @NotNull SlotState state;
     private final @Nullable LockstepPeer member;
 
-    private final int team;
+    private final @NotNull Team team;
     private final int colorIndex;
     private final @Nullable Faction faction;
 
@@ -57,12 +58,13 @@ public final class RoomSlot {
      * @param index      the slot index, the index of the slot's player in the game
      * @param state      what holds the slot
      * @param member     the member that plays a {@link SlotState#HUMAN} slot, {@code null} for any other state
-     * @param team       the team; slots of one team are allies
+     * @param team       the team, {@link Team#NONE} for none; slots of one team are allies
      * @param colorIndex the index of the player colour
      * @param faction    the faction, or {@code null} for one the rules choose at the start
-     * @throws IllegalArgumentException if a value is negative or above {@value #MAXIMUM_VALUE}, or the member does not fit the state
+     * @throws IllegalArgumentException if an index is negative, an index or the team number is above {@value #MAXIMUM_VALUE}, or the member does not fit the state
      */
-    public RoomSlot(int index, @NotNull SlotState state, @Nullable LockstepPeer member, int team, int colorIndex, @Nullable Faction faction) {
+    public RoomSlot(int index, @NotNull SlotState state, @Nullable LockstepPeer member,
+                    @NotNull Team team, int colorIndex, @Nullable Faction faction) {
         this(index, state, member, team, colorIndex, faction, GameOptions.DEFAULTS);
     }
 
@@ -72,15 +74,16 @@ public final class RoomSlot {
      * @param index      the slot index, the index of the slot's player in the game
      * @param state      what holds the slot
      * @param member     the member that plays a {@link SlotState#HUMAN} slot, {@code null} for any other state
-     * @param team       the team; slots of one team are allies
+     * @param team       the team, {@link Team#NONE} for none; slots of one team are allies
      * @param colorIndex the index of the player colour
      * @param faction    the faction, or {@code null} for one the rules choose at the start
      * @param options    the game's own values of the slot, which the setup codec writes
-     * @throws IllegalArgumentException if a value is negative or above {@value #MAXIMUM_VALUE}, or the member does not fit the state
+     * @throws IllegalArgumentException if an index is negative, an index or the team number is above {@value #MAXIMUM_VALUE}, or the member does not fit the state
      */
-    public RoomSlot(int index, @NotNull SlotState state, @Nullable LockstepPeer member, int team, int colorIndex, @Nullable Faction faction,
+    public RoomSlot(int index, @NotNull SlotState state, @Nullable LockstepPeer member,
+                    @NotNull Team team, int colorIndex, @Nullable Faction faction,
                     @NotNull GameOptions options) {
-        if (index < 0 || index > MAXIMUM_VALUE || team < 0 || team > MAXIMUM_VALUE || colorIndex < 0 || colorIndex > MAXIMUM_VALUE) {
+        if (index < 0 || index > MAXIMUM_VALUE || team.getNumber() > MAXIMUM_VALUE || colorIndex < 0 || colorIndex > MAXIMUM_VALUE) {
             throw Exceptions.newIllegalArgumentException("Invalid room slot: slot {0}, team {1}, color {2}", index, team, colorIndex);
         }
 
@@ -122,9 +125,9 @@ public final class RoomSlot {
     }
 
     /**
-     * @return the team; slots of one team are allies
+     * @return the team, {@link Team#NONE} for none; slots of one team are allies
      */
-    public int getTeam() {
+    public @NotNull Team getTeam() {
         return this.team;
     }
 
@@ -193,11 +196,11 @@ public final class RoomSlot {
     /**
      * Returns this slot with another team.
      *
-     * @param changed the team
+     * @param changed the team, {@link Team#NONE} for none
      * @return a copy of this slot with the team
-     * @throws IllegalArgumentException if the team is negative or above {@value #MAXIMUM_VALUE}
+     * @throws IllegalArgumentException if the team number is above {@value #MAXIMUM_VALUE}
      */
-    public @NotNull RoomSlot withTeam(int changed) {
+    public @NotNull RoomSlot withTeam(@NotNull Team changed) {
         return new RoomSlot(this.index, this.state, this.member, changed, this.colorIndex, this.faction, this.options);
     }
 
@@ -264,7 +267,7 @@ public final class RoomSlot {
     @Override
     public boolean equals(@Nullable Object other) {
         return other instanceof RoomSlot slot && this.index == slot.index && this.state == slot.state && this.member == slot.member &&
-               this.team == slot.team && this.colorIndex == slot.colorIndex && this.faction == slot.faction &&
+               this.team.equals(slot.team) && this.colorIndex == slot.colorIndex && this.faction == slot.faction &&
                RoomState.isSameOptions(this.options, slot.options);
     }
 
@@ -277,7 +280,7 @@ public final class RoomSlot {
 
         hash = HASH_MULTIPLIER * hash + this.state.ordinal();
         hash = HASH_MULTIPLIER * hash + Objects.hashCode(this.member);
-        hash = HASH_MULTIPLIER * hash + this.team;
+        hash = HASH_MULTIPLIER * hash + this.team.hashCode();
         hash = HASH_MULTIPLIER * hash + this.colorIndex;
 
         return HASH_MULTIPLIER * hash + Objects.hashCode(this.faction);

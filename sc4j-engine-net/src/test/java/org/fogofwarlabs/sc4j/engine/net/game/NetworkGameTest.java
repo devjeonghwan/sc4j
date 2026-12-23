@@ -471,7 +471,7 @@ final class NetworkGameTest {
         }
 
         LockstepPeer host = peers.getFirst();
-        RoomState room = new RoomState(setup.getMap(), List.of(new RoomSlot(SCOUT_SLOT, SlotState.HUMAN, host, 0, SCOUT_SLOT, null)),
+        RoomState room = new RoomState(setup.getMap(), List.of(new RoomSlot(SCOUT_SLOT, SlotState.HUMAN, host, Team.of(0), SCOUT_SLOT, null)),
                                        members, addresses.size(), GameOptions.DEFAULTS, rules);
 
         return new NetworkGameStart<>(SESSION_ID, roomKey, rules, setup, room, routes, peers.get(localNumber));
@@ -559,7 +559,7 @@ final class NetworkGameTest {
 
         hostMaps.addMap(map, mapContents);
 
-        RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, 0, SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
+        RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, Team.of(0), SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
                                           SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
         LobbyHost<InetSocketAddress> hostLobby = new LobbyHost<>(hostNetwork, clock, identity, codec, hostMaps, new ScenarioRules(),
                                                                  room, "host", "");

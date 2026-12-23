@@ -539,7 +539,7 @@ registration.getGameDefinition()
 #### 2.2.7 플레이어와 결과
 
 - `game.getRelations()`(`PlayerRelations`)는 플레이어끼리의 관계입니다: `isAlly`, `isEnemy`, `sharesVision`, 그리고 `PlayerSet`인 `getAllies`/`getEnemies`/`getVisionRecipients`.
-- 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀: 적, 중립 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
+- 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀과 팀 없는 슬롯: 적, 중립 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
 - 한 쌍의 변경마다 `PlayerRelationChangedEvent`(플레이어, 다른 플레이어, 변경 뒤의 관계와 시야 공유)로 알리며, 설정의 관계는 알리지 않습니다.
 - 전투, 시야, 트리거, 컴퓨터 플레이어가 관계를 읽으며, 사본을 가진 시스템은 없습니다.
 - `game.getOutcome()`(`GameOutcome`)은 플레이어마다 `PlayerOutcome`, `decide(player, outcome)`, `isGameOver()`를 가지며, 각 결정은 `PlayerOutcomeDecidedEvent`로 알립니다.
@@ -606,6 +606,7 @@ registration.getGameDefinition()
 #### 2.2.9 새 게임
 
 - `GameSetup`: 맵 `MapReference`, 슬롯, 컨트롤러 종류, 팀, 색, 진영을 가진 `PlayerSlot`, 시드.
+- 팀은 `Team` 값입니다: `Team.of(number)`, 혼자 하는 슬롯은 `Team.NONE`. `team.isAlliedWith(other)`는 `NONE`이 아닌 같은 팀일 때 참입니다. 슬롯이 고를 수 있는 팀은 게임 자신의 규칙입니다(`RoomRules.allows`).
 - 플레이어 수(플레이어별 테이블의 크기)는 가장 큰 슬롯 더하기 1이며, 슬롯이 고정된 규칙은 `setPlayerCount`로 고정합니다.
 - `Game.create(definition, setup)`은 맵을 찾고, 시스템을 만들어 붙이고, 초기화기(시작 자원, 사용 가능한 유닛)를 돌린 뒤 맵 배치기를 돌립니다.
 - 맵 배치기는 맵의 콘텐츠 설정, 미리 놓인 유닛(자원을 가진 자원 용기), 진영마다의 본진 건물과 시작 유닛을 시작 위치에 놓으며, 모두 유닛 생명주기를 거칩니다.

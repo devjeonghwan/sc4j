@@ -2653,12 +2653,12 @@ public final class org.fogofwarlabs.sc4j.engine.game.PlayerSlot {
   public boolean equals(java.lang.Object);
   public int getColorIndex();
   public int getSlotIndex();
-  public int getTeam();
   public int hashCode();
   public java.lang.String toString();
   public org.fogofwarlabs.sc4j.engine.content.type.Faction getFaction();
   public org.fogofwarlabs.sc4j.engine.game.ControllerKind getControllerKind();
-  public org.fogofwarlabs.sc4j.engine.game.PlayerSlot(int, org.fogofwarlabs.sc4j.engine.game.ControllerKind, int, int, org.fogofwarlabs.sc4j.engine.content.type.Faction);
+  public org.fogofwarlabs.sc4j.engine.game.PlayerSlot(int, org.fogofwarlabs.sc4j.engine.game.ControllerKind, org.fogofwarlabs.sc4j.engine.game.Team, int, org.fogofwarlabs.sc4j.engine.content.type.Faction);
+  public org.fogofwarlabs.sc4j.engine.game.Team getTeam();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.game.PoolLayout<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> {
@@ -2667,6 +2667,16 @@ public interface org.fogofwarlabs.sc4j.engine.game.PoolLayout<E extends org.fogo
   public default int getIndexBase();
   public default org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth createGrowth(org.fogofwarlabs.sc4j.engine.game.system.SystemContext);
   public default void onPoolCreated(org.fogofwarlabs.sc4j.engine.game.system.SystemContext, org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator<E>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.game.Team {
+  public boolean equals(java.lang.Object);
+  public boolean isAlliedWith(org.fogofwarlabs.sc4j.engine.game.Team);
+  public int getNumber();
+  public int hashCode();
+  public java.lang.String toString();
+  public static final org.fogofwarlabs.sc4j.engine.game.Team NONE;
+  public static org.fogofwarlabs.sc4j.engine.game.Team of(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.game.TickRate {

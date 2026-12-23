@@ -166,7 +166,7 @@ final class GameEventsTest {
 
     private static @NotNull GameSetup createSetup() {
         return new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .setSeed(SEED)
                 .build();
     }

@@ -159,10 +159,10 @@ final class GameSceneScenario implements AutoCloseable {
 
         private @NotNull GameSetup createSetup(@NotNull ControllerKind wardens, @NotNull ControllerKind raiders, long seed) {
             return new GameSetup.Builder(this.map)
-                    .addPlayer(new PlayerSlot(PERSON_SLOT, wardens, PERSON_SLOT, PERSON_SLOT, this.content.getWardens()))
-                    .addPlayer(new PlayerSlot(RAIDER_SLOT, raiders, RAIDER_SLOT, RAIDER_SLOT, this.content.getRaiders()))
-                    .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
-                    .addPlayer(new PlayerSlot(SCOUT_SLOT, wardens, PERSON_SLOT, SCOUT_SLOT, this.content.getWardens()))
+                    .addPlayer(new PlayerSlot(PERSON_SLOT, wardens, Team.of(PERSON_SLOT), PERSON_SLOT, this.content.getWardens()))
+                    .addPlayer(new PlayerSlot(RAIDER_SLOT, raiders, Team.of(RAIDER_SLOT), RAIDER_SLOT, this.content.getRaiders()))
+                    .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.of(NEUTRAL_SLOT), NEUTRAL_SLOT, null))
+                    .addPlayer(new PlayerSlot(SCOUT_SLOT, wardens, Team.of(PERSON_SLOT), SCOUT_SLOT, this.content.getWardens()))
                     .setSeed(seed)
                     .build();
         }

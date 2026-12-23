@@ -108,9 +108,9 @@ final class StandardComputerControllerTest {
     @Test
     void computer_players_build_an_economy_and_send_an_attack_wave() {
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.NEUTRAL, 1, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, 2, 2, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.NEUTRAL, Team.NONE, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.HUMAN, Team.NONE, 2, this.scenario.getRaiders()))
                 .build();
         Game game = Game.create(this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES)).build(), setup);
         Simulation simulation = new Simulation(game);
@@ -165,8 +165,8 @@ final class StandardComputerControllerTest {
     @Test
     void a_game_replaces_a_strategy_of_the_default_controller() {
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
                 .build();
         List<Player> decisions = new ArrayList<>();
         StandardRulesetSettings.Builder settings = this.scenario.createSettings();
@@ -198,8 +198,8 @@ final class StandardComputerControllerTest {
     @Test
     void build_strategy_builds_no_capacity_provider_once_the_provided_capacity_reaches_its_limit() {
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
                 .build();
         StandardRulesetSettings settings = this.scenario.createSettings().build();
         Game game = Game.create(this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings).build(), setup);
@@ -233,8 +233,8 @@ final class StandardComputerControllerTest {
     @Test
     void can_snapshot_should_require_every_strategy_to_write_its_state() {
         GameSetup setup = new GameSetup.Builder(new MapReference("open field", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, 1, 1, this.scenario.getRaiders()))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(1, ControllerKind.HUMAN, Team.NONE, 1, this.scenario.getRaiders()))
                 .build();
         StandardRulesetSettings settings = this.scenario.createSettings().build();
         Game game = Game.create(this.scenario.createDefinition(SkirmishScenario.createOpenMap(MAP_TILES, MAP_TILES), settings).build(), setup);

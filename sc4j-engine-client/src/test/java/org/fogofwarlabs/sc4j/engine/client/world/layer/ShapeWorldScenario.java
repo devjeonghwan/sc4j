@@ -82,8 +82,8 @@ final class ShapeWorldScenario {
                                                                                             .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(OWNER_SLOT, ControllerKind.HUMAN, OWNER_SLOT, OWNER_SLOT, null))
-                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
+                .addPlayer(new PlayerSlot(OWNER_SLOT, ControllerKind.HUMAN, Team.NONE, OWNER_SLOT, null))
+                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, NEUTRAL_SLOT, null))
                 .build();
         Game created = Game.create(builder.build(), setup);
 

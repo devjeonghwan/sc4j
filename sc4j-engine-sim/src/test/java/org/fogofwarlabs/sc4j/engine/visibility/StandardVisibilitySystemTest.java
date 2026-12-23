@@ -235,7 +235,7 @@ final class StandardVisibilitySystemTest {
         GameSetup.Builder setup = new GameSetup.Builder(new MapReference(map.getName(), 0L, new byte[0]));
 
         for (int slot = 0; slot < playerCount; slot++) {
-            setup.addPlayer(new PlayerSlot(slot, ControllerKind.HUMAN, slot, slot, null));
+            setup.addPlayer(new PlayerSlot(slot, ControllerKind.HUMAN, Team.NONE, slot, null));
         }
 
         return Game.create(builder.build(), setup.build());

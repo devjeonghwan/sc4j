@@ -202,6 +202,24 @@ public final class ClientLaunchScenario {
     }
 
     /**
+     * Boots the given mod under the manifest of the small test mod that names engine settings for the forms ({@code engineSettings}), installed
+     * in the given folder.
+     *
+     * @param folder        the folder of the test install
+     * @param mod           the mod
+     * @param shownSettings the engine settings the manifest names, in listed order
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHostWithShownSettings(@NotNull Path folder, @NotNull Mod mod,
+                                                             @NotNull List<@NotNull SettingKey<?>> shownSettings) throws ModException, IOException {
+        List<String> names = shownSettings.stream().map(key -> "\"" + key.getName() + "\"").toList();
+
+        return open("{" + MANIFEST_FIELDS + ", \"engineSettings\": [" + String.join(", ", names) + "]}", folder, mod);
+    }
+
+    /**
      * Creates a {@link SceneClient} instance of a windowed run on an image canvas of {@link #WIDTH} by {@link #HEIGHT} with a silent audio mixer.
      *
      * @param host   the host of the mod

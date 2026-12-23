@@ -2896,6 +2896,23 @@ public final class org.fogofwarlabs.sc4j.engine.client.ui.GridLayout implements 
   public void place(org.fogofwarlabs.sc4j.engine.client.ui.Container, org.fogofwarlabs.sc4j.engine.client.ui.Widget, int, int);
 }
 
+public class org.fogofwarlabs.sc4j.engine.client.ui.KeyCaptureField extends org.fogofwarlabs.sc4j.engine.client.ui.TextWidget {
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onFocusLost();
+  public boolean activate();
+  public boolean handleCharacter(int);
+  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
+  public boolean handleKeyPressed(org.fogofwarlabs.sc4j.engine.client.input.Key, int);
+  public boolean isFocusable();
+  public boolean isPressable();
+  public final boolean isWaiting();
+  public final org.fogofwarlabs.sc4j.engine.client.input.Hotkey getCapturedKey();
+  public final void setCapturedKey(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
+  public org.fogofwarlabs.sc4j.engine.client.ui.KeyCaptureField();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TEXT_INSET;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.KeyCaptureField>> SKIN;
+}
+
 public class org.fogofwarlabs.sc4j.engine.client.ui.Label extends org.fogofwarlabs.sc4j.engine.client.ui.TextWidget {
   protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
   public org.fogofwarlabs.sc4j.engine.client.ui.Label(java.lang.String);
@@ -3008,6 +3025,84 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar extends org.fogofw
   public final void setValue(int);
   public org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar();
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.ScrollBar>> SKIN;
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.ui.ScrollPane extends org.fogofwarlabs.sc4j.engine.client.ui.Container {
+  protected void onAttached(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
+  protected void onBoundsChanged();
+  public boolean activate();
+  public boolean handleWheel(int);
+  public boolean isPressable();
+  public final float getContentHeight();
+  public final int getMaximumScroll();
+  public final int getScroll();
+  public final int getStep();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.Container getContent();
+  public final void setContentHeight(float);
+  public final void setScroll(int);
+  public final void setStep(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.ScrollPane();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> BAR_WIDTH;
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.ui.Slider extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected boolean onPressed(float, float);
+  protected boolean onReleased(float, float, boolean);
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onDragged(float, float);
+  protected void onPressCanceled();
+  public boolean activate();
+  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
+  public boolean handleWheel(int);
+  public boolean isFocusable();
+  public boolean isPressable();
+  public final int getMaximum();
+  public final int getMinimum();
+  public final int getStep();
+  public final int getStopCount();
+  public final int getThumbOffset();
+  public final int getValue();
+  public final void setRange(int, int);
+  public final void setStep(int);
+  public final void setValue(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.Slider();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> THUMB_WIDTH;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TRACK_HEIGHT;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.Slider>> SKIN;
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.ui.TabBar extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
+  protected boolean onPressed(float, float);
+  protected boolean onReleased(float, float, boolean);
+  protected void drawWidget(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
+  protected void onPointerMoved(float, float);
+  protected void onSelectionChanged();
+  public boolean activate();
+  public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
+  public boolean isFocusable();
+  public boolean isPressable();
+  public final float getTabWidth();
+  public final int getHoveredTab();
+  public final int getSelection();
+  public final java.util.List<java.lang.String> getTabs();
+  public final void setSelection(int);
+  public final void setTabs(java.util.List<java.lang.String>);
+  public org.fogofwarlabs.sc4j.engine.client.ui.TabBar();
+  public static final int NO_SELECTION = -1;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle> STYLE;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.ui.TabBar>> SKIN;
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.ui.TabPane extends org.fogofwarlabs.sc4j.engine.client.ui.Container {
+  protected void onAttached(org.fogofwarlabs.sc4j.engine.client.ui.UiLayer);
+  protected void onBoundsChanged();
+  public final int getSelection();
+  public final java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.Widget> getPages();
+  public final org.fogofwarlabs.sc4j.engine.client.ui.TabBar getTabBar();
+  public final void addTab(java.lang.String, org.fogofwarlabs.sc4j.engine.client.ui.Widget);
+  public final void setSelection(int);
+  public org.fogofwarlabs.sc4j.engine.client.ui.TabPane();
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> BAR_HEIGHT;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.TableBox extends org.fogofwarlabs.sc4j.engine.client.ui.Widget {
@@ -3223,6 +3318,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.Widget {
   public boolean handleCompositionCommitted(java.lang.String);
   public boolean handleFilesDropped(java.util.List<java.nio.file.Path>);
   public boolean handleKey(org.fogofwarlabs.sc4j.engine.client.ui.UiKey);
+  public boolean handleKeyPressed(org.fogofwarlabs.sc4j.engine.client.input.Key, int);
   public boolean handleWheel(int);
   public boolean isCancel();
   public boolean isDefault();

@@ -974,7 +974,9 @@ Example: an own client in the [example client package](../mods/example-client/sr
 Widgets:
 
 - The toolkit is built in code first. One widget base: `Widget` (id, name, bounds, shown, enabled, hover, press, focus, text, alignment, hotkey, default and cancel flags) and `Container` with a `Layout` (`GridLayout`, `LinearLayout`, or own bounds).
-- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, over the models of `ui.model`.
+- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`, over the models of `ui.model`.
+- `Slider` holds a whole number between a minimum and a maximum in steps (`setRange`, `setStep`). `TabBar` selects one of its tabs, and `TabPane` shows the page of the selected tab under its bar (`addTab`). `ScrollPane` scrolls its content (`getContent`, `setContentHeight`, `setStep`), keeps the clips its children set within its bounds, and scrolls a focused widget of its content into view. `KeyCaptureField` waits after a press or Enter and takes the next key press with its modifiers as its key (`getCapturedKey`); Escape stops the wait, Backspace clears the key.
+- Their looks are style keys like those of the other controls: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - Widgets have only this code API; they know no dialog file.
 - Building in code: `UiLayer layer = new UiLayer("menu", theme, false)`, add widgets with `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`, then bind their handlers (engine: `GameFileListScene`, `WaitingDialog`, and the default scenes through `MenuLayerBuilder`).
 
@@ -1016,7 +1018,7 @@ Presses and hover:
 Behavior:
 
 - Each layer has a `LayerController` (`layer.getController()`), the same for layers built in code and from files.
-- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, combo box, scroll bar, text input) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget.
+- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, combo box, scroll bar, slider, tab bar, scroll pane, text input, key capture field) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget.
 - `get(id, Button.class)` and `get(name, Button.class)` give typed access.
 - A widget binding ends when the widget leaves the layer.
 - `replaceWidget` is the replaced tree leaving and the replacement's tree joining: the widget bindings of the replaced tree end, while id and name bindings hold for the replacement.
@@ -1026,11 +1028,12 @@ Options forms:
 
 - `SettingsForm` (`manifest.settings.form`) is the headless form model of a settings schema that the launcher's pre-run form and in-game options share: one validated `FormField` per setting, created from saved values or from typed values (`SettingsForm.create(values)`, or `create(values, keys)` for some settings), applied back with `applyTo(values)` (the changed settings only).
 - `SettingsFormPanel` (`engine.app.form`) shows it in the toolkit: a row per setting with its label and the view of a `FieldViewRegistry`, and a problem row.
-  - `createStandard()`: a text input for the text-typed settings, a check box, a combo box of options, a list with an input, a row per key binding.
+  - `createStandard()`: a text input for the text-typed settings, a check box, a combo box of options, a list with an input, a row per key binding with a `KeyCaptureField`.
   - `register(SettingType, FieldViewFactory)` and `register(SettingKey<?>, FieldViewFactory)` for a game's own view; `findView(key)`.
 - A view binds when the panel joins a layer, passes each edit to its field, and `readValue()` reads what a widget shows; `ChoiceFieldView.ofValues` shows offered values in a combo box of a dialog file.
-- A dialog with widgets of its own holds its form in a `SettingsFormBinding`: `attachChoice(controller, box, key, values, names)` shows a field in a combo box of the dialog, and `apply(values)` reads every view and applies the form.
-- The default options popup (`StandardOptionsPopup`) uses it.
+- A dialog with widgets of its own holds its form in a `SettingsFormBinding`: `attachChoice(controller, box, key, values, names)` shows a field in a combo box of the dialog, `attachSlider(controller, slider, key)` a field of whole numbers in a slider of the dialog (`attachSlider(controller, slider, key, values)` over offered values, a `SliderFieldView`), and `apply(values)` reads every view and applies the form.
+- The default options popup (`StandardOptionsPopup`) shows a `SettingsFormPanel` of the mod's in-game options (`ModRun.getOptions()`) in schema order, then one of the engine settings the manifest lists in `engineSettings`, the same as the launcher's form (none by default), in a `ScrollPane`; the box of its panels is `StandardOptionsPopup.FORM_STYLE`, none by default.
+- A game that needs tabs or another layout writes its own window in code with these widgets and a `SettingsFormBinding`.
 
 #### 2.5.7 Dialog files and control kinds
 
@@ -1232,7 +1235,7 @@ Scenes:
 - Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
 - Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
 - Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back (`/seek`).
-- Options (`StandardOptionsPopup`): the engine settings sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed ([section 2.11.4](#2114-engine-settings)).
+- Options (`StandardOptionsPopup`): the mod's in-game options, then the engine settings its manifest lists in `engineSettings`; sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed show as lists of choices ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
 - Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
 - Notifications (`StandardNotifications`): unit ready, construction done and under attack, with the look's sounds.
@@ -1843,7 +1846,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 
 Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the camera shake is kept in `options.json` of the storage (`ModRun.getOptions()`).
 
-Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json) declares no settings; the default client's [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java) shows the engine settings in a `SettingsForm`.
+Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json) declares no settings of its own and lists eight engine settings in `engineSettings`; the launcher and the default client's [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java) show them in a `SettingsForm`.
 
 #### 2.11.1 Pre-run settings
 
@@ -1888,7 +1891,7 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 - The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`, `lanBindAddress`; `ModManifest.getRunSettings()`).
   - `lanBindAddress` is the IPv4 address of this machine a hosted local network room binds, empty for every interface (`LanScene`); a mod lists it in `engineSettings` to show it in the launcher.
 - A manifest may not use their keys.
-- The launcher shows the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
+- The launcher and the engine default options popup show the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
 - The run reads them by typed key: `get(EngineSettings.UI_SCALE)`.
 - A screen may also change the engine settings (`SettingValues.set`); the client applies them at once.
 - The engine saves what changed (settings file, options file) after each client frame and when the run ends (`ModRun.saveChangedSettings()`, `hasUnsavedSettings()`), so a mod only sets values; `ModRun.saveSettings()` writes both files at once.
@@ -2403,7 +2406,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 | `images` | no | `icon`, `banner`, `screenshots`: PNG paths in the jar; the icon square (512 x 512), the banner about 7:1 (1740 x 256: the launcher shows it 128 high, scaled to cover the card and cropped), the screenshots 16:9 ([branding](branding/README.md#mod-art)) |
 | `settings` | no | pre-run settings ([section 2.11.1](#2111-pre-run-settings)) |
 | `engineDefaults` | no | the mod's defaults of engine settings: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`; each key an engine setting, each value one that passes the setting's checks; the launcher's form and the run use them while the player saved no value (`ModManifest.getEngineSettings()`) |
-| `engineSettings` | no | the engine settings the launcher's form shows after the mod's settings, in listed order: `["musicVolume", "uiScale"]`; each key an engine setting, listed once; none by default; the run and the in-game forms keep every engine setting (`ModManifest.getLauncherSettings()`) |
+| `engineSettings` | no | the engine settings the launcher's form shows after the mod's settings and the engine default options popup after the mod's in-game options, in listed order: `["musicVolume", "uiScale"]`; each key an engine setting, listed once; none by default; the run keeps every engine setting (`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`) |
 | `tools` | no | command line tools: `[{"id": "check", "description": {"en": "Checks the data."}}]`; `id` like the mod id and unique in the mod, `description` per language like `name`; the mod registers each tool's code under its id (`ModRegistration.registerTool`, [section 2.14](#214-headless-tasks-and-mod-tools)) |
 | `folders` | no | storage folders the mod page offers to open, in listed order: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "..."}}]`; `id` like a setting key and unique in the mod, `path` relative to `userdata/mods/<id>/` with `/` (no absolute path, drive, `..` or empty path), `label` per language like `name`; a missing folder is created when it is opened |
 

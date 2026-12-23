@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.hud.ProductionQueuePanel;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
@@ -206,7 +206,7 @@ final class StandardGameSceneTest {
 
             Assertions.assertNotNull(popup);
             Assertions.assertNotSame(menu, popup, "the options open over the menu");
-            Assertions.assertInstanceOf(ComboBox.class, popup.findWidget(MenuLayerUtils.FIRST_LIST_ID));
+            Assertions.assertInstanceOf(Button.class, popup.findWidget(StandardOptionsPopup.OK_ID), "the options show their OK button");
             Assertions.assertTrue(scenario.getClient().getLayers().contains(menu), "the menu stays open under the options");
 
             scene.close();

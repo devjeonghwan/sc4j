@@ -130,6 +130,15 @@ final class StandardClientScenario implements AutoCloseable {
         this(ClientLaunchScenario.openHost(storage, mod), games);
     }
 
+    /**
+     * Creates a {@link StandardClientScenario} instance of a booted mod over games without maps.
+     *
+     * @param host the host of the mod, closed with the scenario
+     */
+    StandardClientScenario(@NotNull ModHost host) {
+        this(host, new MaplessGames());
+    }
+
     private StandardClientScenario(@NotNull ModHost host, @NotNull ModGames games) {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 

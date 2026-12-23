@@ -30,12 +30,20 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.*;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.visibility.Sighting;
+import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,6 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
 /**
  * Shows a headless {@link GameSession} through its read-only {@link GameView} as the engine default in-game screen.
@@ -63,7 +72,9 @@ import java.util.function.BooleanSupplier;
  * </ul>
  * <p>
  * A network session shows the {@link WaitingDialog} on the client's layer stack while it waits for participants. A replay session has no local
- * player: the screen issues nothing and the HUD shows the viewed player ({@link #setViewedPlayer}).
+ * player: the screen issues nothing. The HUD's resources and overview show the view's viewed player ({@link GameView#findViewedPlayer()}) by
+ * the screen's player names ({@link #setPlayerNames}). With the settings of a sighting memory ({@link Builder#setSightingMemory}) the screen
+ * keeps what the viewed player last saw ({@link #findSightingMemory()}), and a target picked on a remembered unit is its seen position.
  * <p>
  * Sizes, positions and pointer events are in the logical units of the canvas ({@link UiSurface}).
  */
@@ -83,6 +94,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * The tick of the interface pacer, which only counts the ticks.
      */
     private static final @NotNull BooleanSupplier COUNTED_TICK = () -> true;
+    /**
+     * The name of the sighting memory among the local snapshot parts of the session's game.
+     */
+    private static final @NotNull String SIGHTING_PART = "screen sighting memory";
 
     /**
      * Creates a part of a game screen while the screen is built.
@@ -310,6 +325,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private @Nullable PartFactory<ScreenInput> inputFactory;
         private @Nullable ScreenPointer pointer;
 
+        private SightingMemory.@Nullable Builder sightingMemory;
+
         /**
          * Creates a {@link Builder} instance with the default terrain colours, the colour terrain layer, the shape unit layer and the engine
          * parts.
@@ -353,6 +370,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.noticesFactory      = null;
             this.inputFactory        = null;
             this.pointer             = null;
+
+            this.sightingMemory = null;
         }
 
         /**
@@ -528,6 +547,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             return this;
         }
 
+        /**
+         * Sets the settings of the memory the screen keeps of what the viewed player last saw ({@link GameView#findViewedPlayer()}).
+         * <p>
+         * The screen builds a memory of the viewed player from the settings, updates it after each tick of the session's game and builds a new
+         * one when the viewed player changes. A view without viewed player shows everything and has no memory. The memory is a local snapshot
+         * part of the game ({@link Game#getLocalParts()}): a restore brings back the memory of the restored tick, or starts it again from the
+         * restored sight when the snapshot holds no memory of the viewed player.
+         *
+         * @param sightingMemory the settings, or {@code null} for no memory
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setSightingMemory(SightingMemory.@Nullable Builder sightingMemory) {
+            this.sightingMemory = sightingMemory;
+
+            return this;
+        }
+
 
         /**
          * Builds a {@link GameScreen} instance of the builder's context and parts.
@@ -538,6 +574,102 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull GameScreen build() {
             return new GameScreen(this);
+        }
+    }
+
+    /**
+     * Keeps the screen's sighting memory with the session's game: follows the viewed player and updates the memory after each tick, and holds the
+     * memory in the local section of the game's state snapshots.
+     */
+    private final class SightingKeeper implements TickListener, LocalSnapshotContributor {
+        private boolean restored;
+
+        /**
+         * Creates a {@link SightingKeeper} instance before any restore.
+         */
+        private SightingKeeper() {
+            this.restored = false;
+        }
+
+        /**
+         * Follows the viewed player and updates the sighting memory after a tick of the session's game.
+         *
+         * @param game the game in its state after the tick
+         * @param tick the tick, {@code 0} for the first
+         */
+        @Override
+        public void onTick(@NotNull Game game, int tick) {
+            GameScreen.this.updateSightingMemory();
+        }
+
+        /**
+         * Clears the sighting memory unless the restore read it back, then follows the viewed player and updates the memory from the restored
+         * sight.
+         *
+         * @param game the game in its restored state
+         * @param tick the tick that runs next
+         */
+        @Override
+        public void onRestore(@NotNull Game game, int tick) {
+            SightingMemory memory = GameScreen.this.sightingMemory;
+            boolean read = this.restored;
+
+            this.restored = false;
+
+            if (memory != null && !read) {
+                memory.clear();
+            }
+
+            GameScreen.this.updateSightingMemory();
+        }
+
+        /**
+         * Writes whether the screen keeps a sighting memory, then its player and its sightings.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+            SightingMemory memory = GameScreen.this.sightingMemory;
+
+            writer.writeBoolean(memory != null);
+
+            if (memory != null) {
+                writer.writePlayer(memory.getPlayer());
+                memory.writeLocalSnapshot(writer);
+            }
+        }
+
+        /**
+         * Reads the sightings back into the sighting memory if it is the memory of the written player, else skips them.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the local section ends early or its values do not fit a sighting memory
+         */
+        @Override
+        public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            SightingMemory.Builder settings = GameScreen.this.sightingSettings;
+            SightingMemory memory = GameScreen.this.sightingMemory;
+
+            this.restored = false;
+
+            if (!reader.readBoolean()) {
+                return;
+            }
+
+            Player player = reader.readPlayer();
+
+            if (player == null || settings == null) {
+                throw Exceptions.newIOException("The state snapshot holds a sighting memory without player.");
+            }
+
+            if (memory != null && memory.getPlayer() == player) {
+                memory.readLocalSnapshot(reader);
+
+                this.restored = true;
+            } else {
+                settings.build(GameScreen.this.simulation.getGame(), player).readLocalSnapshot(reader);
+            }
         }
     }
 
@@ -683,11 +815,16 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private @Nullable CursorPresenter cursor;
     private @NotNull CursorResolver cursorResolver;
 
-    private @Nullable Player viewedPlayer;
-    private @NotNull String viewedPlayerName;
+    private @NotNull Function<@NotNull Player, @NotNull String> playerNames;
 
+    private @Nullable Player viewedPlayer;
     private @Nullable ResourceDisplay viewedResources;
     private @Nullable SelectionDisplay viewedSelection;
+
+    private final SightingMemory.@Nullable Builder sightingSettings;
+    private final @Nullable VisibilitySystem sightingVisibility;
+    private final @Nullable SightingKeeper sightingKeeper;
+    private @Nullable SightingMemory sightingMemory;
 
     private @Nullable CommandCardSource commandCardSource;
 
@@ -768,11 +905,16 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.cursor         = null;
         this.cursorResolver = this.standardCursorResolver;
 
-        this.viewedPlayer     = null;
-        this.viewedPlayerName = "";
+        this.playerNames = player -> "";
 
-        this.viewedResources = this.hud.getResourceDisplay();
-        this.viewedSelection = this.hud.getSelectionDisplay();
+        this.viewedPlayer    = null;
+        this.viewedResources = null;
+        this.viewedSelection = null;
+
+        this.sightingSettings   = builder.sightingMemory;
+        this.sightingVisibility = builder.sightingMemory != null ? shownSession.getGame().getSystem(VisibilitySystem.KEY) : null;
+        this.sightingKeeper     = builder.sightingMemory != null ? new SightingKeeper() : null;
+        this.sightingMemory     = null;
 
         this.commandCardSource = null;
 
@@ -782,6 +924,13 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.commandCardLabels  = new ArrayList<>();
 
         this.simulation.addTickListener(this.waitListener);
+
+        if (this.sightingKeeper != null) {
+            this.simulation.addTickListener(this.sightingKeeper);
+            this.simulation.getGame().getLocalParts().add(SIGHTING_PART, this.sightingKeeper);
+            this.followViewedPlayer();
+        }
+
         this.issuer.setRefusalListener(this.notices::reportRefusal);
         this.hud.setCommanding(shownSession.getLocalPlayer() != null);
         this.hud.getController().bindAll().onActivated(widget -> this.notices.notePress());
@@ -937,6 +1086,16 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
+     * Finds the memory of what the viewed player last saw, which the screen keeps with the builder's settings
+     * ({@link Builder#setSightingMemory}).
+     *
+     * @return the memory of the viewed player, or {@code null} without settings or without viewed player
+     */
+    public @Nullable SightingMemory findSightingMemory() {
+        return this.sightingMemory;
+    }
+
+    /**
      * @return the input route of the screen
      */
     public @NotNull ScreenInput getInput() {
@@ -990,27 +1149,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Sets the player that the resource display and the selection display's overview show while the session has no local player.
-     * <p>
-     * A display set later shows the player from the next update. With a theme table ({@link #setThemes}) the HUD takes the theme of the
-     * player's faction.
+     * Sets the names the resource display shows for the viewed player ({@link ResourceDisplay#setViewedPlayer}). The display gets the name again at
+     * the next update.
      *
-     * @param player the player, or {@code null} for an empty resource display
-     * @param name   the player's shown name
+     * @param playerNames the name of each player; by default every name is empty
      */
-    public void setViewedPlayer(@Nullable Player player, @NotNull String name) {
-        ThemeTable table = this.themes;
-
-        this.viewedPlayer     = player;
-        this.viewedPlayerName = name;
-        this.viewedResources  = null;
-        this.viewedSelection  = null;
-
-        this.showViewedPlayer();
-
-        if (table != null) {
-            this.applyTheme(this.findTheme(table));
-        }
+    public void setPlayerNames(@NotNull Function<@NotNull Player, @NotNull String> playerNames) {
+        this.playerNames     = playerNames;
+        this.viewedResources = null;
     }
 
     /**
@@ -1151,8 +1297,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * Updates the screen's parts for the time since the last frame and the interface ticks due since, the second step of
      * {@link #update(long, int)}.
      * <p>
-     * Updates the selection, the camera driver once per interface tick and once for the time, the world view, the minimap, the viewed player,
-     * the command card, the notices, the message display and the theme of the theme table.
+     * Updates the selection, the camera driver once per interface tick and once for the time, the world view, the minimap, the sighting memory
+     * and the HUD of the viewed player, the command card, the notices, the message display and the theme of the theme table.
      *
      * @param milliseconds   the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
@@ -1183,6 +1329,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             minimap.update(milliseconds);
         }
 
+        this.followViewedPlayer();
         this.showViewedPlayer();
         this.updateCommandCard(player);
         this.notices.update();
@@ -1351,7 +1498,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Picks the target at a position of the screen, the target picker of the screen's command issuer: the minimap's map position, nothing on the
      * other HUD widgets, the snapped site while the placement footprint is shown (nothing where the game's placement rules do not take it), else
-     * the selection's world target.
+     * the selection's world target; a world position on a unit of the sighting memory becomes the unit's seen position.
      *
      * @param x the logical column
      * @param y the logical row
@@ -1375,26 +1522,72 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             return this.placement.isBuildable() ? CommandTarget.at(this.placement.getCenterX(), this.placement.getCenterY()) : null;
         }
 
-        return this.selection.getPicker().pick(x, y);
+        CommandTarget target = this.selection.getPicker().pick(x, y);
+        SightingMemory memory = this.sightingMemory;
+        Sighting sighting = memory != null && target != null && target.getUnit() == null ? memory.findSightingAt(target.getX(), target.getY()) : null;
+
+        return sighting != null ? CommandTarget.at(sighting.getX(), sighting.getY()) : target;
     }
 
     /**
-     * Shows the viewed player on the resource display and the selection display's overview if the display changed since it was last shown.
+     * Shows the view's viewed player on the resource display and the selection display's overview if the player or the display changed since it
+     * was last shown.
      */
     private void showViewedPlayer() {
         ResourceDisplay resources = this.hud.getResourceDisplay();
         SelectionDisplay selected = this.hud.getSelectionDisplay();
+        Player viewed = this.view.findViewedPlayer();
+        boolean changed = viewed != this.viewedPlayer;
 
-        if (resources != null && resources != this.viewedResources) {
-            resources.setViewedPlayer(this.viewedPlayer, this.viewedPlayerName);
+        if (resources != null && (changed || resources != this.viewedResources)) {
+            resources.setViewedPlayer(viewed, viewed != null ? this.playerNames.apply(viewed) : "");
         }
 
-        if (selected != null && selected != this.viewedSelection) {
-            selected.setOverviewPlayer(this.viewedPlayer);
+        if (selected != null && (changed || selected != this.viewedSelection)) {
+            selected.setOverviewPlayer(viewed);
         }
 
+        this.viewedPlayer    = viewed;
         this.viewedResources = resources;
         this.viewedSelection = selected;
+    }
+
+    /**
+     * Builds a new sighting memory when the view's viewed player changed since the last one was built, and updates it from the current sight.
+     */
+    private void followViewedPlayer() {
+        SightingMemory.Builder settings = this.sightingSettings;
+        VisibilitySystem visibility = this.sightingVisibility;
+        SightingMemory memory = this.sightingMemory;
+        Player viewed = this.view.findViewedPlayer();
+
+        if (settings == null || visibility == null || (memory != null ? memory.getPlayer() == viewed : viewed == null)) {
+            return;
+        }
+
+        Game game = this.session.getGame();
+        SightingMemory followed = viewed != null ? settings.build(game, viewed) : null;
+
+        this.sightingMemory = followed;
+
+        if (followed != null) {
+            followed.update(visibility);
+        }
+    }
+
+    /**
+     * Follows the viewed player and updates the sighting memory from the current sight.
+     */
+    private void updateSightingMemory() {
+        VisibilitySystem visibility = this.sightingVisibility;
+
+        this.followViewedPlayer();
+
+        SightingMemory memory = this.sightingMemory;
+
+        if (memory != null && visibility != null) {
+            memory.update(visibility);
+        }
     }
 
     /**
@@ -1456,7 +1649,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     private @NotNull Theme findTheme(@NotNull ThemeTable themes) {
         Player local = this.view.getLocalPlayer();
-        Player player = local != null ? local : this.viewedPlayer;
+        Player player = local != null ? local : this.view.findViewedPlayer();
 
         return themes.findTheme(player != null ? this.view.getPlayerView(player).getFaction() : null);
     }
@@ -1520,16 +1713,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Disposes resources.
      * <p>
-     * Removes the production wait listener and the waiting dialog, and closes the HUD and the colour terrain layer the screen created. A camera
-     * and world layers given by the mod stay open.
+     * Removes the production wait listener, the sighting memory's tick listener and local snapshot part and the waiting dialog, and closes the HUD
+     * and the colour terrain layer the screen created. A camera and world layers given by the mod stay open.
      */
     @Override
     public void close() {
         WaitingDialog dialog = this.waitingDialog;
         TerrainLayer terrainLayer = this.standardTerrainLayer;
+        SightingKeeper keeper = this.sightingKeeper;
 
         IgnoreException.execute(
                 () -> this.simulation.removeTickListener(this.waitListener),
+                () -> {
+                    if (keeper != null) {
+                        this.simulation.removeTickListener(keeper);
+                        this.simulation.getGame().getLocalParts().remove(keeper);
+                    }
+                },
                 () -> {
                     if (dialog != null) {
                         this.layers.remove(dialog);

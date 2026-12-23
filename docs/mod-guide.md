@@ -1146,6 +1146,7 @@ World view:
 Game view:
 
 - `GameView` reads the game through its system interfaces and spatial index (`StandardGameView.Builder(game)`: local player, resource kinds, team colours, facets).
+- The local player (`getLocalPlayer()`) is the player who commands, fixed for the session. The viewed player (`findViewedPlayer()`) is whose sight the view shows: the fog, the minimap, the unit layers, the selectable units, the resource bar and the sighting memory follow it. It starts as the local player; `setViewedPlayer(player)` changes it, and `null` shows every unit without fog. A `GameView` of a game's own shows its local player only unless it implements both methods.
 - `getPlayerView(player)` gives faction, team, colour and controller; `getRelations()` gives allies and enemies; `findPlacementRules()` gives the construction rules, or `null`.
 - Placement rules and facets are optional: a game whose construction and unit state are its own implements `GameView` and `UnitView` itself, with its own `PlacementRules` or none and its own facets or none (`UnitView.find` gives none by default). Without rules the client shows no footprint and the build command takes the picked target.
 - A `UnitView` has the core of every unit (type, owner, position, bounds, order, heading as the simulation's `Direction`, motion, visual) and facets found with `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`, `CARGO` while the unit has them.
@@ -1171,6 +1172,13 @@ Client actions:
 - `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)` for a camera the game created with its session, which the screen moves and lays out but does not own and leaves as it is when it closes.
 - `setPointer(pointer)` for a `ScreenPointer` of the game's own (a negative column while there is no pointer) whose position the edge scroll, the engine cursor resolver and the placement footprint follow, for example the system cursor by the game's own focus and window rules or a fixed pointer. By default it is the input route's last moved position (`screen.getPointer()`).
+- `setSightingMemory(builder)` for a memory of the units the viewed player saw (`SightingMemory`, below). Without it the screen keeps none.
+
+Viewed player:
+
+- The screen reads the view's viewed player at each update. `screen.setPlayerNames(player -> name)` gives the name the resource bar shows for it; by default the name is empty.
+- With a sighting memory set, the screen keeps one `SightingMemory` for the viewed player (`screen.findSightingMemory()`) and updates it after each game tick. A new viewed player starts a new memory; a view of every unit keeps none. A command on a remembered unit out of sight targets the position where it was seen. The memory is a local snapshot part of the game (`game.getLocalParts()`): a restore brings back the memory of that tick, or starts it again from the restored sight when the snapshot holds no memory of the viewed player.
+- `SightingMemory` (package `visibility`) is a plain object of the simulation for one player, made with `new SightingMemory.Builder().build(game, player)`. `update(visibility)` adds or refreshes the units the player sees and drops each remembered unit whose seen position is in sight again, or whose time ran out. `setUnitFilter(filter)` chooses the remembered units (by default those of a `UnitTag.STRUCTURE` type), `setDuration(ticks)` how long they stay (by default without end). The memory is a `LocalSnapshotContributor`, so a system that registers it at attach, or a client part added to `game.getLocalParts()`, keeps it in the local section of the snapshot; the simulation never reads it.
 
 Parts:
 
@@ -1231,7 +1239,7 @@ Scenes:
 - Game (`StandardGameScene`): a local game against the computer players with the production queue panel. The game menu pauses the game and has Save; `/speed`, `/pause`, `/resume` and `/leave` are its commands. The game records its replay in the run's first replay format.
 - Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
 - Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
-- Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back (`/seek`).
+- Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back (`/seek`). It starts with every unit shown; the replay panel's player button steps through the players' sights and back.
 - Options (`StandardOptionsPopup`): the engine settings sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
 - Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
@@ -2121,6 +2129,7 @@ Column scopes:
 Local values of systems:
 
 - A system keeps local values of its own in the local section by implementing `LocalSnapshotContributor` (`writeLocalSnapshot`, `readLocalSnapshot`) and registering it (`Game.addStateContributor`); the parts are written in registration order.
+- A part that exists only while the game runs, such as a part of a screen, is added by name to `Game.getLocalParts()` (`add(name, part)`, `remove(part)`) and written after the registered parts with its name and length. A restore reads it into the added part of the same name, skips a part no longer added and leaves a part added after the capture as it is.
 - `LocalStateRebuilder` then rebuilds only the local state outside the local section.
 
 #### 3.1.3 Per-machine state under rollback
@@ -2134,7 +2143,7 @@ Rebuilding local state:
 
 The local section of a snapshot:
 
-- After the shared values a snapshot holds the local section: the registered `LocalSnapshotContributor`s and the position of the local action journal (`Game.writeLocalSnapshot`); no state hash covers it.
+- After the shared values a snapshot holds the local section: the registered `LocalSnapshotContributor`s, the position of the local action journal and the added local parts (`Game.writeLocalSnapshot`); no state hash covers it.
 - `StateSnapshotBuffer.capture(game, hashed)` captures both parts and `restore(game, checked)` reads both.
 - `restoreShared(game, checked)` reads only the shared part, keeps this machine's local state and rebuilds the rest (`LocalStateRebuilder`).
 - A snapshot that goes to another machine leaves the local section out (`StateSnapshot.withoutLocalSection()`) and is restored with `StateSnapshot.restoreShared(game)`.

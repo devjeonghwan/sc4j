@@ -24,10 +24,10 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Engine default projectile {@link WorldLayer} with sprites, drawn over the units: draws the projectiles the local player sees as frames of their
+ * Engine default projectile {@link WorldLayer} with sprites, drawn over the units: draws the projectiles the viewed player sees as frames of their
  * visuals' {@link VisualSprite}s, by their heading turned to the screen and anchored at their ground position. When a flight is gone, the
  * {@link ImpactSprite} of its visual type plays once at its last position. Frames are composed like the unit sprites ({@link TeamColorTextures},
- * without team colour) and kept until the layer is closed. Without a local player every projectile is drawn.
+ * without team colour) and kept until the layer is closed. Without a viewed player every projectile is drawn.
  * <p>
  * The layer draws RGBA sheets; a projectile without sprite or with an indexed sheet is not drawn.
  */
@@ -122,7 +122,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
 
 
     /**
-     * Draws the layer for a frame: the picture of every projectile the local player sees and the impact effects that play.
+     * Draws the layer for a frame: the picture of every projectile the viewed player sees and the impact effects that play.
      *
      * @param viewport the frame's viewport
      */
@@ -134,7 +134,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
             this.track(tick);
         }
 
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
         WorldProjection projection = viewport.getProjection();
 
         for (Flight flight : this.flights) {

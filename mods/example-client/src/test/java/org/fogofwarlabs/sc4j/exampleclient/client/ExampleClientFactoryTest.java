@@ -35,6 +35,7 @@ final class ExampleClientFactoryTest {
 
         Assertions.assertNotNull(game);
         Assertions.assertNull(watch.getSession().getLocalPlayer(), "the watched game has no local player");
+        Assertions.assertNull(watch.getScreen().getView().findViewedPlayer(), "the watch shows every unit without fog");
 
         watch.getPacer().setSpeed(SimulationPacer.DEFAULT_SPEED_STEPS.getLast());
 

@@ -78,7 +78,7 @@ public class StandardGameView implements GameView {
         }
 
         /**
-         * Sets the player this client plays.
+         * Sets the player this client plays, which the view also starts with as its viewed player ({@link GameView#findViewedPlayer()}).
          *
          * @param localPlayer the player, or {@code null} for an observer or a replay viewer
          * @return this instance for chaining
@@ -200,6 +200,8 @@ public class StandardGameView implements GameView {
     private final @Nullable Player localPlayer;
     private final @NotNull List<@NotNull ResourceKind> resourceKinds;
 
+    private @Nullable Player viewedPlayer;
+
     private final @NotNull List<@NotNull Player> players;
     private final @NotNull PlayerView @NotNull [] playerViews;
 
@@ -241,6 +243,8 @@ public class StandardGameView implements GameView {
 
         this.localPlayer   = builder.localPlayer;
         this.resourceKinds = builder.resourceKinds;
+
+        this.viewedPlayer = builder.localPlayer;
 
         this.players     = createPlayers(game);
         this.playerViews = createPlayerViews(game, builder.teamColors);
@@ -290,6 +294,27 @@ public class StandardGameView implements GameView {
     @Override
     public @Nullable Player getLocalPlayer() {
         return this.localPlayer;
+    }
+
+    /**
+     * Finds the player whose sight the client shows: the fog, the minimap, the drawn and picked units and the HUD's resources follow it. It
+     * starts as the local player.
+     *
+     * @return the viewed player, or {@code null} to show everything without fog
+     */
+    @Override
+    public @Nullable Player findViewedPlayer() {
+        return this.viewedPlayer;
+    }
+
+    /**
+     * Sets the player whose sight the client shows, for example the player a replay's viewer follows. The local player stays the same.
+     *
+     * @param player the player, or {@code null} to show everything without fog
+     */
+    @Override
+    public void setViewedPlayer(@Nullable Player player) {
+        this.viewedPlayer = player;
     }
 
     /**

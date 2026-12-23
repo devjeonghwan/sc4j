@@ -79,9 +79,9 @@ import java.util.Map;
  * <p>
  * Both state hashes and the snapshot leave out the {@link StateScope#LOCAL} pools and columns; a restore keeps them. {@link #create} rejects a
  * link column ({@link EntityLinkColumn}) that refers to a pool of a later scope than its own. The local section of the snapshot
- * ({@link #writeLocalSnapshot}) holds the registered {@link LocalSnapshotContributor} parts and the position of the local action journal
- * ({@link #getLocalActions()}). After a restore, every registered {@link LocalStateRebuilder} brings its local state in line
- * ({@link #rebuildLocalState()}).
+ * ({@link #writeLocalSnapshot}) holds the registered {@link LocalSnapshotContributor} parts, the position of the local action journal
+ * ({@link #getLocalActions()}) and the local parts added while the game runs ({@link #getLocalParts()}). After a restore, every registered
+ * {@link LocalStateRebuilder} brings its local state in line ({@link #rebuildLocalState()}).
  * <p>
  * The game also keeps the per-tick machine inputs ({@link #getMachineInputs()}) and the local action journal, which its
  * {@link Simulation} drives across restores.
@@ -459,6 +459,7 @@ public final class Game implements SnapshotSubject {
 
     private final @NotNull MachineInputRecord machineInputs;
     private final @NotNull LocalActionJournal localActions;
+    private final @NotNull LocalSnapshotParts localParts;
 
     private boolean creating;
     private boolean attaching;
@@ -535,6 +536,7 @@ public final class Game implements SnapshotSubject {
 
         this.machineInputs = new MachineInputRecord(definition.getContentDefinition(), this.players, inputSources);
         this.localActions  = new LocalActionJournal(this);
+        this.localParts    = new LocalSnapshotParts(this);
 
         this.creating  = true;
         this.attaching = true;
@@ -1227,6 +1229,13 @@ public final class Game implements SnapshotSubject {
     }
 
     /**
+     * @return the local snapshot parts added while the game runs, written into the local section of its snapshots after the local action journal
+     */
+    public @NotNull LocalSnapshotParts getLocalParts() {
+        return this.localParts;
+    }
+
+    /**
      * Tests whether this part can write and read its state in its game.
      * <p>
      * The game can snapshot if every registered part of the state hashes is a snapshot contributor and every registered snapshot contributor
@@ -1633,7 +1642,8 @@ public final class Game implements SnapshotSubject {
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the registered {@link LocalSnapshotContributor} parts ({@link #addStateContributor}), then the position of the local action journal.
+     * Writes the registered {@link LocalSnapshotContributor} parts ({@link #addStateContributor}), then the position of the local action journal,
+     * then the parts added while the game runs ({@link #getLocalParts()}).
      *
      * @param writer the writer of the snapshot
      */
@@ -1644,6 +1654,7 @@ public final class Game implements SnapshotSubject {
         }
 
         this.localActions.writeLocalSnapshot(writer);
+        this.localParts.writeLocalSnapshot(writer);
     }
 
     /**
@@ -1661,6 +1672,7 @@ public final class Game implements SnapshotSubject {
         }
 
         this.localActions.readLocalSnapshot(reader);
+        this.localParts.readLocalSnapshot(reader);
     }
 
     /**

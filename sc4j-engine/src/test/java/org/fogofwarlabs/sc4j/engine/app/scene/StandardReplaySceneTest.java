@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -77,13 +78,21 @@ final class StandardReplaySceneTest {
     }
 
     @Test
-    void replay_scene_names_the_followed_player_by_its_faction(@TempDir @NotNull Path storage) throws IOException, ModException {
+    void replay_scene_starts_with_every_unit_and_follows_players_by_faction(@TempDir @NotNull Path storage) throws IOException, ModException {
         Path replay = playGame(storage);
 
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             StandardReplayScene scene = scenario.startReplay(replay);
 
+            Assertions.assertNull(scene.getScreen().getView().findViewedPlayer(), "the replay starts with every unit shown");
+
+            scene.viewNextPlayer();
+
+            Player followed = scene.getScreen().getView().findViewedPlayer();
+
+            Assertions.assertNotNull(followed, "the player button follows a playing player");
             Assertions.assertEquals(scenario.getContent().getWardens().getId().getName(), scene.getViewedPlayerName());
+            Assertions.assertNull(scene.getScreen().getView().getLocalPlayer(), "the replay keeps no local player");
         }
     }
 

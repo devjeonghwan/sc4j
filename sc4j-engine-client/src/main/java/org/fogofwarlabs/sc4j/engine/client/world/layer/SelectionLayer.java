@@ -69,8 +69,8 @@ public final class SelectionLayer implements WorldLayer {
     }
 
     /**
-     * Sets whether the layer also draws the bars of each placed unit the local player sees that is below its full hit points or damage layer
-     * points ({@link StatusBar#isFull}). Without a local player every damaged unit shows its bars.
+     * Sets whether the layer also draws the bars of each placed unit the viewed player sees that is below its full hit points or damage layer
+     * points ({@link StatusBar#isFull}). Without a viewed player every damaged unit shows its bars.
      *
      * @param damagedUnitBarsShown {@code true} to draw the bars of damaged units, {@code false} to draw the bars of selected units only
      */
@@ -129,11 +129,11 @@ public final class SelectionLayer implements WorldLayer {
     }
 
     /**
-     * Draws the bars of every placed unit the local player sees that is below its full points and not selected, unless it lies outside the shown
+     * Draws the bars of every placed unit the viewed player sees that is below its full points and not selected, unless it lies outside the shown
      * area.
      */
     private void drawDamagedUnitBars(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
         List<Unit> units = this.view.getUnits();
 
         for (int index = 0; index < units.size(); index++) {

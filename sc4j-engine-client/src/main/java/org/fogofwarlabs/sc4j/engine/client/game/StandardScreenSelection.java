@@ -18,7 +18,7 @@ import java.util.function.Predicate;
  * Keeps the local player's selection of a game screen, the engine default {@link ScreenSelection}.
  * <p>
  * It uses an {@link OrderedSelection} without capacity limit, a {@link WorldPicker} and a {@link SelectionBox}. Each update drops selected units
- * that left the game or the map or that the local player does not see.
+ * that left the game or the map or that the viewed player does not see.
  */
 public class StandardScreenSelection implements ScreenSelection {
     private final @NotNull GameView view;
@@ -93,7 +93,7 @@ public class StandardScreenSelection implements ScreenSelection {
     /**
      * Updates the selection at a frame.
      * <p>
-     * Drops the selected units that left the game or the map or that the local player does not see.
+     * Drops the selected units that left the game or the map or that the viewed player does not see.
      */
     @Override
     public void update() {
@@ -102,7 +102,7 @@ public class StandardScreenSelection implements ScreenSelection {
 
     private boolean isKept(@NotNull Unit unit) {
         UnitView unitView = this.view.getUnitView(unit);
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
 
         return unit.isInGame() && unitView.isPlaced() && (player == null || this.view.isUnitVisible(player, unit));
     }

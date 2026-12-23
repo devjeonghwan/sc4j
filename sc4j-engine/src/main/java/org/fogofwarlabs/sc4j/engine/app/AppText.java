@@ -280,6 +280,10 @@ public enum AppText implements TranslatedText {
      */
     REPLAY_MISSED,
     /**
+     * The name of the replay view that shows every unit, on the replay panel's player button.
+     */
+    REPLAY_EVERYONE,
+    /**
      * A game speed, in the status line and the options: {@code x{0}}.
      */
     STATUS_SPEED,

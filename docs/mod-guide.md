@@ -941,6 +941,7 @@ Example: an own client in the [example client package](../mods/example-client/sr
   - A covering scene that passes input on hands the event to `getCoveredScene().handleInput(event)`.
 - A scene that renders with its own render passes returns a `FrameRenderer` from `findFrameRenderer()`: it renders into the window's target (`client.getGraphicsDevice()`) before the canvas drawing, and the client draws no background under it.
 - A scene that loads for longer than a frame calls `client.presentFrame()` between its steps to show its progress.
+- A scene loads before it shows in `prepare(LoadingService)`: it queues `LoadingTask`s, which the engine loading scene (`StandardLoadingScene`) advances once a frame and shows with their progress (`getQueueProgress()`) before it hands over. `open` takes what the tasks loaded and loads it itself when the scene was not prepared. The default queues nothing; a game with its own loading scene may leave it unused.
 - A scene with a draw throttle of its own calls `client.skipFrame()` in its update: that frame is neither drawn nor presented nor paced, and the next frame polls the window events and runs at once (the last frame is always drawn).
 - The window input pairs presses with `client.getDoublePresses()` and stamps them with `client.readInputTime()` (`setInputClock` sets another clock, for example the platform's tick clock).
 - Client-wide input handlers (`client.addInputHandler(handler)`, `removeInputHandler`, an `InputHandler`) see every input event before the layers and the scene, in the order they were added, the pointer in logical units.
@@ -1227,11 +1228,11 @@ Scenes:
 
 - Main menu (`StandardMenuScene`): skirmish, load, local network, replays, options, quit.
 - Skirmish setup (`SkirmishSetupScene`): the map and, for each playing slot of the mod's setup, who plays it (you, computer or nobody) and its faction; a line describes the setup.
-- Loading (`StandardLoadingScene`): the map name and the players as text over the look's loading picture.
+- Loading (`StandardLoadingScene`): the map name and the players as text over the look's loading picture. It prepares the next scene (`prepare`) and shows the progress of its tasks as a bar; the game and replay scenes create their game or read their replay there; the network game scene, whose game the room created, opens after it and then reports this machine ready.
 - Game (`StandardGameScene`): a local game against the computer players with the production queue panel. The game menu pauses the game and has Save; `/speed`, `/pause`, `/resume` and `/leave` are its commands. The game records its replay in the run's first replay format.
 - Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
 - Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
-- Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back (`/seek`).
+- Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back after the loading scene (`/seek`).
 - Options (`StandardOptionsPopup`): the engine settings sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
 - Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.

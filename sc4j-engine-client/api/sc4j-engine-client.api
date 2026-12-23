@@ -2616,6 +2616,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.scene.FadeTransition impl
 public final class org.fogofwarlabs.sc4j.engine.client.scene.LoadingService {
   public boolean isLoading();
   public float getProgress();
+  public float getQueueProgress();
   public java.lang.String getTitle();
   public org.fogofwarlabs.sc4j.engine.client.scene.LoadingService();
   public void advance(long);
@@ -2637,6 +2638,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.scene.Scene<C, S> {
   public abstract void open(C) throws java.io.IOException;
   public abstract void update(long);
   public default boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public default void prepare(org.fogofwarlabs.sc4j.engine.client.scene.LoadingService);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher<C, S, T extends org.fogofwarlabs.sc4j.engine.client.scene.Scene<C, S>> {

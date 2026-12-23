@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
@@ -21,9 +22,9 @@ import java.util.Locale;
 /**
  * Shows the example's title, drawn in code: a dark backdrop with a band of diamonds, the mod's name in large letters and a dialog of the engine
  * menu builder ({@link MenuLayerUtils}) with watch ({@link WatchScene}), replays (the engine's list of stored replays, then the engine
- * {@link StandardReplayScene}), options (the engine {@link StandardOptionsPopup}) and quit. The replay list shows the same backdrop. The buttons
- * play the look's button sounds and the title plays the menu music each time it shows. The client keeps the title open while the other scenes
- * show (its retained scene); it owns the shared services of the scenes and closes them when the client closes it.
+ * {@link StandardLoadingScene} and {@link StandardReplayScene}), options (the engine {@link StandardOptionsPopup}) and quit. The replay list shows
+ * the same backdrop. The buttons play the look's button sounds and the title plays the menu music each time it shows. The client keeps the title
+ * open while the other scenes show (its retained scene); it owns the shared services of the scenes and closes them when the client closes it.
  */
 public final class TitleScene implements ClientScene, GameFileListScene.Listener {
     /**
@@ -231,13 +232,16 @@ public final class TitleScene implements ClientScene, GameFileListScene.Listener
     /**
      * Called when the user opens an entry.
      * <p>
-     * Shows the engine replay scene of the stored replay.
+     * Shows the engine loading scene of the stored replay, then the engine replay scene that plays it.
      *
      * @param entry the entry
      */
     @Override
     public void onChosen(@NotNull GameFileEntry entry) {
-        this.standard.getClient().getScenes().replace(new StandardReplayScene(this.standard, entry.getPath()));
+        GameFileSummary summary = entry.getSummary();
+        StandardReplayScene replay = new StandardReplayScene(this.standard, entry.getPath());
+
+        this.standard.getClient().getScenes().replace(new StandardLoadingScene(this.standard, summary.getMapName(), summary.getPlayers(), replay));
     }
 
     /**

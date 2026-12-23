@@ -34,7 +34,7 @@ public class StandardGameScene extends LocalGameScene {
 
 
     /**
-     * Creates a {@link StandardGameScene} instance; the game starts when the scene opens.
+     * Creates a {@link StandardGameScene} instance; the game is created when the scene is prepared or opens.
      *
      * @param standard the shared services of the default scenes
      * @param setup    the game's setup, the local player in its first human slot
@@ -44,7 +44,7 @@ public class StandardGameScene extends LocalGameScene {
     }
 
     /**
-     * Creates a {@link StandardGameScene} instance that goes on with a saved game; it loads the saved game when it opens.
+     * Creates a {@link StandardGameScene} instance that goes on with a saved game; it loads the saved game when it is prepared or opens.
      *
      * @param standard the shared services of the default scenes
      * @param saveFile the file of the saved game, in a save format of the run, the local player in its first human slot

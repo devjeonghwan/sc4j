@@ -941,6 +941,7 @@ private static void copySeeds(ModContext context) throws IOException {
   - 입력을 넘기는 덮은 씬은 이벤트를 `getCoveredScene().handleInput(event)`에 넘깁니다.
 - 자기 렌더 패스로 그리는 씬은 `findFrameRenderer()`에서 `FrameRenderer`를 돌려줍니다: 캔버스 그리기 전에 창의 대상(`client.getGraphicsDevice()`)에 그리며, 클라이언트는 그 아래에 배경을 그리지 않습니다.
 - 한 프레임보다 오래 읽는 씬은 단계 사이에 `client.presentFrame()`을 불러 진행을 보여 줍니다.
+- 씬은 보이기 전에 `prepare(LoadingService)`에서 읽습니다: `LoadingTask`를 넣으면 엔진 로딩 씬(`StandardLoadingScene`)이 매 프레임 한 번 진행시키고 진행(`getQueueProgress()`)을 보여 준 뒤 넘깁니다. `open`은 작업이 읽은 것을 쓰고, 준비되지 않은 씬이면 직접 읽습니다. 기본은 아무것도 넣지 않으며, 자기 로딩 씬을 가진 게임은 쓰지 않아도 됩니다.
 - 자기 그리기 조절이 있는 씬은 갱신에서 `client.skipFrame()`을 부릅니다: 그 프레임은 그리지도, 내보내지도, 속도를 맞추지도 않으며, 다음 프레임은 창 이벤트를 받고 바로 돕니다(마지막 프레임은 항상 그림).
 - 창 입력은 `client.getDoublePresses()`로 누름을 짝짓고 `client.readInputTime()`으로 시각을 찍습니다(`setInputClock`으로 플랫폼의 틱 시계 같은 다른 시계를 정함).
 - 클라이언트 전체 입력 처리기(`client.addInputHandler(handler)`, `removeInputHandler`, `InputHandler`)는 더한 순서대로 레이어와 씬보다 먼저 모든 입력 이벤트를 논리 단위의 포인터로 봅니다.
@@ -1227,11 +1228,11 @@ HUD 위젯:
 
 - 메인 메뉴(`StandardMenuScene`): 스커미시, 불러오기, 로컬 네트워크, 리플레이, 옵션, 끝내기.
 - 스커미시 설정(`SkirmishSetupScene`): 맵과, 모드 설정의 플레이 슬롯마다 누가 하는지(나, 컴퓨터, 없음)와 진영. 한 줄이 설정을 설명합니다.
-- 로딩(`StandardLoadingScene`): 모습의 로딩 그림 위에 맵 이름과 플레이어를 텍스트로 보여 줍니다.
+- 로딩(`StandardLoadingScene`): 모습의 로딩 그림 위에 맵 이름과 플레이어를 텍스트로 보여 줍니다. 다음 씬을 준비하고(`prepare`) 그 작업의 진행을 막대로 보여 줍니다. 게임과 리플레이 씬은 여기서 게임을 만들거나 리플레이를 읽습니다. 네트워크 게임 씬은 방이 게임을 만들었으므로 그 뒤에 열리고 이 기계의 준비를 보고합니다.
 - 게임(`StandardGameScene`): 생산 대기열 패널을 가진, 컴퓨터 플레이어와의 로컬 게임. 게임 메뉴는 게임을 멈추고 저장 버튼을 가집니다. `/speed`, `/pause`, `/resume`, `/leave`가 커맨드입니다. 게임은 실행의 첫 리플레이 형식으로 리플레이를 기록합니다.
 - 결과(`StandardOutcomeScene`): 모습의 결과 그림 위에 승리, 패배, 무승부와 게임 시간, 저장된 리플레이 이름. 계속은 메인 메뉴로 돌아갑니다.
 - 저장: 불러오기는 저장 게임을 나열하고(`GameFileListScene.createSaveList`) 그 하나를 `StandardGameScene`에서 이어 합니다([2.8.1절](#281-리플레이와-저장-형식)).
-- 리플레이: 메인 메뉴가 저장된 리플레이를 나열하고, `StandardReplayScene`이 하나를 재생합니다(`/seek`).
+- 리플레이: 메인 메뉴가 저장된 리플레이를 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다(`/seek`).
 - 옵션(`StandardOptionsPopup`): 엔진 설정인 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도([2.11.4절](#2114-엔진-설정)).
 - 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
 - Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.

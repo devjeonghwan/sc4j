@@ -83,10 +83,10 @@ final class StandardOutcomeSceneTest {
 
             StandardLoadingScene loading = Assertions.assertInstanceOf(StandardLoadingScene.class, scenario.getScene());
 
-            time += GameSceneScenario.TICK_MILLISECONDS;
-            scenario.runFrame(time);
-            time += GameSceneScenario.TICK_MILLISECONDS;
-            scenario.runFrame(time);
+            for (int frame = 0; frame < GameSceneScenario.LOADING_FRAMES; frame++) {
+                time += GameSceneScenario.TICK_MILLISECONDS;
+                scenario.runFrame(time);
+            }
 
             StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, scenario.getScene());
             Game game = scene.getGame();

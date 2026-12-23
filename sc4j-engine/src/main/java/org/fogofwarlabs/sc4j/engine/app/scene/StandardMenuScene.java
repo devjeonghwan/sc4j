@@ -18,10 +18,11 @@ import java.util.Locale;
  * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), load a saved game (the engine's
  * list of saved games, then the {@link StandardLoadingScene} and the {@link StandardGameScene} that goes on with it; enabled for a run with a save
  * format), play on a local network ({@link LanScene}) or over Beacon.Link ({@link LinkScene}; enabled for a run with a Beacon.Link), watch a replay
- * (the engine's list of stored replays, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. Its buttons and those
- * of the lists play the look's button sounds ({@link StandardClient#bindSounds}), and it plays the menu music each time it shows. The menu is in the
- * run's current locale and is built again when the locale changes ({@link ModContext#setLocale}). The client keeps it open while the other scenes
- * show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
+ * (the engine's list of stored replays, then the {@link StandardLoadingScene} and the {@link StandardReplayScene}), options
+ * ({@link StandardOptionsPopup}) and quit. Its buttons and those of the lists play the look's button sounds ({@link StandardClient#bindSounds}), and
+ * it plays the menu music each time it shows. The menu is in the run's current locale and is built again when the locale changes
+ * ({@link ModContext#setLocale}). The client keeps it open while the other scenes show (its retained scene); it owns the shared services of the
+ * default scenes and closes them when the client closes it.
  */
 public class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
     /**
@@ -253,13 +254,16 @@ public class StandardMenuScene implements ClientScene, GameFileListScene.Listene
     /**
      * Called when the user opens an entry.
      * <p>
-     * Shows the replay scene of the stored replay.
+     * Shows the loading scene of the stored replay, then the replay scene that plays it.
      *
      * @param entry the entry
      */
     @Override
     public void onChosen(@NotNull GameFileEntry entry) {
-        this.standard.getClient().getScenes().replace(new StandardReplayScene(this.standard, entry.getPath()));
+        GameFileSummary summary = entry.getSummary();
+        StandardReplayScene replay = new StandardReplayScene(this.standard, entry.getPath());
+
+        this.standard.getClient().getScenes().replace(new StandardLoadingScene(this.standard, summary.getMapName(), summary.getPlayers(), replay));
     }
 
     /**

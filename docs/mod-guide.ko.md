@@ -260,6 +260,7 @@ registration.registerResourceProvider(assets);
 - `"north-soldier": [{"actor": "north-barracks"}]` 같은 `requirements`로 건물이 유닛을 훈련할 수 있고, `{"completed": "north-hall"}`은 그 타입의 완성된 유닛을 요구합니다.
 - `sightRange`는 월드 단위입니다.
 - `detector`는 `detectionRange`(월드 단위) 안의 은폐 유닛을 탐지하며, 없으면 시야 범위 안을 탐지합니다.
+- 유닛 타입의 `transformations`는 그 유닛이 제자리에서 바뀌는 타입 목록입니다(`[{"target": "north-tower", "time": 120, "cost": {"ore": 50}}]`, `time`과 `cost`는 생략 가능). 변형 시스템이 있는 게임이 시작합니다.
 
 예제 `content.json`의 일부:
 
@@ -469,6 +470,12 @@ registration.getGameDefinition()
 - 인터페이스는 클라이언트와 컴퓨터 플레이어가 읽는 읽기 전용 질의를 가집니다: 대기열 길이와 용량, 대기열 항목, 연구, 건설의 남은 시간과 전체 시간, 용량 대기, 비용, 재사용 대기시간, 처치 수, 최대 체력.
 - 시스템과 함께 쓰는 검사도 가집니다: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction`, `checkRallyPoint`는 `ActionVerdict`(허용, 또는 소유자, 완성, 요구 조건, 자원, 용량, 가득 찬 대기열, 바쁨, 표적, 부지 같은 거부 이유)를 돌려주며, 행동도 같은 검사를 거칩니다.
 - 표준 시스템은 요구 조건, 비용, 용량 규칙을 `ProductionRules`에서 함께 씁니다.
+- 변형은 선택 시스템입니다: 쓰는 게임이 `TransformationSystem.KEY`를 등록합니다(`new StandardTransformationSystem()`, 틱 단계로 나열). 표준 규칙 세트는 등록하지 않으며, 없으면 플레이어 행동이 `UNSUPPORTED`로 답합니다.
+  - `checkTransformation(unit, type)`, `startTransformation(unit, type)`(비용을 냄), `cancelTransformation(unit)`(이전 타입으로, 환불), `isTransforming`, `findRunningTransformation`, `getRemainingTime`, `setRemainingTime`.
+  - `StandardTransformationSystem`은 소유자, 완성, 타입의 `transformations`, 요구 조건(유닛을 행위자로 한 목표 타입의 `BUILD_UNIT`), 비용을 검사합니다. `new StandardTransformationSystem(refundPercent)`가 환불 비율을 정합니다.
+  - 구조물이 되는 유닛은 자리를 검사하고(자기 자신은 막지 않음) 시작할 때 목표 타입이 됩니다. 다른 유닛은 끝날 때 바뀝니다. 구조물을 다르게 맞추는 게임은 `findSitePosition`(기본은 유닛 위치)을 재정의합니다.
+  - 변형 중인 유닛은 완성 상태 그대로이고, 명령을 잃고 그 자리에 멈춥니다. 변형이 끝나거나 취소될 때 명령이 없는 유닛은 자기 타입의 대기 명령을 받습니다.
+  - `TransformationStartingEvent`는 게임 자신의 거부를 더합니다(`setRefusal(verdict)`). 미리 보기도 묻기 때문에 리스너는 아무것도 바꾸지 않습니다. 이벤트: `TransformationStartedEvent`, `TransformationCompletedEvent`, `TransformationCancelledEvent`.
 
 단계:
 
@@ -711,7 +718,7 @@ sink.submit(player, train, train.create(game, building, type));
 
 #### 2.3.2 플레이어 행동
 
-`game.getPlayerActions()`(`PlayerActions`)는 플레이어가 하는 일입니다: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `setRallyPoint`, `surrender`. 각각 한 일의 `ActionVerdict`를 돌려주며, 행동 없이 검사만 하는 `check*` 메서드도 있습니다.
+`game.getPlayerActions()`(`PlayerActions`)는 플레이어가 하는 일입니다: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `transform`, `cancelTransformation`, `setRallyPoint`, `surrender`. 각각 한 일의 `ActionVerdict`를 돌려주며, 행동 없이 검사만 하는 `check*` 메서드도 있습니다.
 
 요청:
 
@@ -725,6 +732,7 @@ sink.submit(player, train, train.create(game, building, type));
 
 - `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction`, `cancelResearch`는 `build`처럼 요청을 생산, 연구, 건설 시스템에 넘깁니다: `ProductionSystem.enqueueUnit(request, producer, type)`과 `cancelTraining(request, producer, slot)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)`, `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
 - `checkTraining`, `checkResearch`, `checkUpgrade`는 요청의 미리 보기를 넘깁니다.
+- `transform`과 `cancelTransformation`은 요청을 변형 시스템에 넘기고(`TransformationSystem.startTransformation(request, unit, type)`, `cancelTransformation(request, unit)`), `checkTransformation`은 미리 보기를 넘깁니다. `getTransformationOffers(unit)`는 유닛 타입의 변형 목록입니다.
 - 자기 커맨드 검사나 기술과 업그레이드를 따로 취소하는 커맨드처럼 생산 규칙이 커맨드에 따라 다른 게임은 이 형태들을 재정의하며, 플레이어 행동 옆에 따로 경로를 두지 않습니다.
 - 기본 구현은 미리 보기에 시스템의 검사(`checkTraining`, `checkResearch`, `checkUpgrade`, 취소는 취소할 것이 있는지)로 답하고, 실행 요청에는 요청 없는 형태를 돌립니다.
 
@@ -746,6 +754,7 @@ sink.submit(player, train, train.create(game, building, type));
 - 모든 플레이어 행동은 고정 id를 가진 `CommandType`의 `CommandRegistry`에 속한 커맨드이며, `CommandSink`로 보내고, 게임의 `Simulation`이 틱 단계 전에 `TickInputs`에서 적용합니다.
 - `StandardCommands`는 엔진 커맨드를 id 0부터 8까지 가집니다: `IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, `CancelProductionCommandType`, `SetRallyPointCommandType`, `ResearchTechCommandType`, `ResearchUpgradeCommandType`, `CancelResearchCommandType`, `SurrenderCommandType`. 모두 플레이어 행동을 거칩니다.
 - 모드 자신의 커맨드 타입은 `StandardCommands.FIRST_MOD_ID`부터 id를 받습니다(`StandardCommands.Builder.addCommand`).
+- 변형 시스템이 있는 게임은 `TransformUnitCommandType`과 `CancelTransformationCommandType`을 자기 커맨드 타입으로 더합니다. 둘은 `PlayerActions.transform`과 `cancelTransformation`을 거칩니다.
 - 훈련, 건설, 취소, 집결 지점, 연구, 업그레이드, 연구 취소, 항복: `commands.getTrainCommand().create(game, building, type)`과 다른 커맨드를 `CommandSink`로 보냅니다. 규칙 세트의 생산, 건설, 연구, 집결 지점 시스템이 실행합니다.
 - 커맨드는 유닛을 `EntityRef`로(`EntityPool.createRef`, `resolve`: 풀렸거나 다시 쓰인 슬롯의 참조는 아무것도 가리키지 않으며, 커맨드, 열, 해시, 스냅샷은 64비트 값 하나로 싣습니다), 콘텐츠를 정의 안의 인덱스로 가리킵니다.
 - 리플레이와 네트워크 턴이 커맨드를 실으므로, id나 인코딩은 새 모드 버전에서만 바꿉니다.
@@ -1199,7 +1208,7 @@ HUD 위젯:
 - 기본 컨트롤러는 `ComputerContext`를 새로 고칩니다: 플레이어의 유닛 수, 본진, 아는 것(`VisibilitySystem.isUnitVisible`을 거치는 `isKnown`, 또는 `ComputerSettings.Builder.setOmniscient(true)`면 전부).
 - 네 전략을 순서대로 돌리며, 맵 밖 유닛은 빼놓습니다:
   - `EconomyStrategy`: 쉬는 일꾼이 채집하고, 일꾼을 훈련합니다.
-  - `BuildStrategy`: 용량 제공 건물과 생산 건물. 그 타입을 내놓고(`getConstructionOffers`) 지을 수 있는 자기 유닛이면 누구든 짓습니다. 부지가 거부되면 다음 부지를, 그다음 건설자를 씁니다.
+  - `BuildStrategy`: 용량 제공 건물과 생산 건물. 그 타입을 내놓고(`getConstructionOffers`) 지을 수 있는 자기 유닛이면 누구든 짓습니다. 부지가 거부되면 다음 부지를, 그다음 건설자를 씁니다. 건설자가 없으면 그 타입으로 변형하는 자기 유닛이 제자리에서 변형합니다(`PlayerActions.transform`).
   - `ResearchStrategy`: 연구할 수 있는 첫 기술이나 업그레이드 레벨.
   - `ArmyStrategy`: 전투 유닛을 훈련하고, 웨이브가 가장 가까운 아는 적 건물이나 유닛으로, 없으면 보이지 않는 적 시작 위치로, 그것도 없으면 가장 가까운 탐색하지 않은 셀로 공격 이동합니다.
 - 게임은 어느 것이든 바꿉니다: `ComputerStrategyFactory`와 함께 `StandardComputerController.createFactory(settings, economy, build, research, army)`.

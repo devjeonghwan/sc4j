@@ -18,9 +18,13 @@ import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
 import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
+import org.fogofwarlabs.sc4j.engine.production.Transformation;
+import org.fogofwarlabs.sc4j.engine.production.TransformationSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Builds the buildings of a computer player by simple rules: the engine default {@link BuildStrategy}. With a base, it builds the capacity
@@ -32,7 +36,9 @@ import org.jetbrains.annotations.Nullable;
  * A building is ordered from the player's units on the map in pool order that construct its type ({@link PlayerActions#getConstructionOffers}),
  * are not building and may build it ({@link PlayerActions#checkConstruction}), at the free sites around the base for that builder
  * ({@link #findBuildSite(ComputerContext, UnitType, Unit, Unit, MutablePoint)}) in search order: a refused order tries the next site, then the
- * next builder.
+ * next builder. Without a builder, the first of the player's units on the map in pool order, other than the base, whose type lists a
+ * transformation into the building type ({@link PlayerActions#getTransformationOffers}) and that may start it transforms in place
+ * ({@link PlayerActions#transform}).
  */
 public class StandardBuildStrategy implements BuildStrategy {
     /**
@@ -153,8 +159,19 @@ public class StandardBuildStrategy implements BuildStrategy {
         return true;
     }
 
+    private static boolean isTransformationOffered(@NotNull List<@NotNull Transformation> offers, @NotNull UnitType type) {
+        for (int index = 0; index < offers.size(); index++) {
+            if (offers.get(index).getTarget() == type) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static boolean isPlanned(@NotNull ComputerContext context, @NotNull UnitType type) {
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
+        TransformationSystem transformations = context.getGame().findSystem(TransformationSystem.KEY);
 
         for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
             if (unit.getOwner() != context.getPlayer() || !unit.isInWorld()) {
@@ -163,6 +180,12 @@ public class StandardBuildStrategy implements BuildStrategy {
 
             if (unit.getType() == type && unit.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION ||
                 context.getConstruction().findConstructionType(unit) == type) {
+                return true;
+            }
+
+            Transformation transformation = transformations != null ? transformations.findRunningTransformation(unit) : null;
+
+            if (transformation != null && transformation.getTarget() == type) {
                 return true;
             }
         }
@@ -213,9 +236,9 @@ public class StandardBuildStrategy implements BuildStrategy {
     /**
      * Orders a building from the player's units on the map in pool order that construct its type, are not building and may build it, at the free
      * sites around the base for that builder in search order. A refused order tries the next site, then the next builder; a builder that finds
-     * no free site passes to the next builder.
+     * no free site passes to the next builder. Without a builder, a unit transforms into the building ({@link #transform}).
      *
-     * @return {@code true} if a unit got the order, {@code false} otherwise
+     * @return {@code true} if a unit got the order or started the transformation, {@code false} otherwise
      */
     private boolean build(@NotNull ComputerContext context, @NotNull UnitType type, @NotNull Unit base) {
         EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
@@ -240,6 +263,33 @@ public class StandardBuildStrategy implements BuildStrategy {
                 }
 
                 candidate = this.findSite(context, type, base, unit, candidate + 1, buildSite);
+            }
+        }
+
+        return this.transform(context, type, base);
+    }
+
+    /**
+     * Transforms in place the first of the player's units on the map in pool order, other than the base, whose type lists a transformation into
+     * a building type and that may start it.
+     *
+     * @return {@code true} if a unit started the transformation, {@code false} otherwise
+     */
+    private boolean transform(@NotNull ComputerContext context, @NotNull UnitType type, @NotNull Unit base) {
+        EntityPool<Unit> units = context.getGame().getPool(Unit.KIND);
+        PlayerActions actions = context.getActions();
+        Player player = context.getPlayer();
+
+        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+            if (unit.getOwner() != player || unit == base || !unit.isInWorld() ||
+                !isTransformationOffered(actions.getTransformationOffers(unit), type)) {
+                continue;
+            }
+
+            if (actions.transform(context.getRequest(), unit, type).isAllowed()) {
+                context.addCount(type);
+
+                return true;
             }
         }
 

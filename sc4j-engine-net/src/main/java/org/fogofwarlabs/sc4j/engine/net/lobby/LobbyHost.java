@@ -43,10 +43,11 @@ import java.util.List;
  * tag of it ({@link AuthenticatedDatagramLink}). The lobby stream is not encrypted: the key keeps out machines that did not take part in the
  * lobby, not those that see its traffic.
  * <p>
- * A host may publish its room in a {@link RoomDirectory} ({@link #publish}). The host polls the directory, keeps the published description up
- * to date with the room and withdraws it at the start. A {@link RoomChange} that gives the room a description the directory does not take
- * ({@link PublishedRoom#update}) is refused; when a member joins or leaves and the directory does not take the new description, the last
- * taken one stays listed.
+ * A host may publish its room in a {@link RoomDirectory} ({@link #publish}). The host polls the directory, keeps the published description up to
+ * date with the room and withdraws it at the start. A {@link RoomChange} that gives the room a description the directory does not take
+ * ({@link PublishedRoom#update}) is refused; when a member joins or leaves and the directory does not take the new description, the last taken
+ * one stays listed. When the network of the published room checks the guests' password itself ({@link PublishedRoom#isCheckingPassword()}), the
+ * host does not check the greeting's password digest.
  * <p>
  * Wire format, every message framed on a {@link ReliableStream} ({@link MessageFraming}), big-endian, starting with its type (one byte); rooms,
  * changes, maps, factions and options as {@link LobbyCodec} writes them:
@@ -736,7 +737,10 @@ public final class LobbyHost<A> implements GameLobby<A> {
             passwordDigest = new byte[0];
         }
 
-        JoinRefusal refusal = this.joinCheck.check(protocolVersion, identity, passwordDigest, this.room, this.state == LobbyState.OPEN);
+        PublishedRoom published = this.published;
+        boolean passwordChecked = published != null && published.isCheckingPassword();
+        JoinRefusal refusal = this.joinCheck.check(protocolVersion, identity, passwordDigest, passwordChecked, this.room,
+                                                   this.state == LobbyState.OPEN);
         LockstepPeer peer = new LockstepPeer(this.nextPeerNumber);
         RoomState joined = null;
 

@@ -1341,6 +1341,7 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
   - 세션 없는 게임은 `RecordingStart.of(game)`, 네트워크 게임은 `NetworkGameStart.createRecordingStart(game)`이며, `with(key, value)`로 모드의 데이터를 더합니다.
   - 시뮬레이션은 시계를 읽지 않습니다: 앱이 녹화 시각을 넣습니다(`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`. 없으면 `GameFileSummary.NO_RECORDING_TIME`). 기본 로컬 게임 장면은 지금 시각을 넣습니다. 네트워크 게임은 시작과 함께 오는 호스트의 시작 시각(`NetworkGameStart.getStartMillis()`)을 넣으므로 모든 기계가 같은 리플레이를 씁니다. `simulate` 태스크는 넣지 않으므로 모든 실행이 같은 리플레이를 씁니다.
 - `GameFileSummary`는 맵, 틱, 플레이어 말고도 세션 구성원(`getMembers()`: 이름과 슬롯, 관전자는 슬롯 없음)과 녹화 시각(`getRecordingMillis()`)을 가집니다. 엔진 리플레이 형식은 둘 다 쓰고, 자기 형식은 요약의 생성자에 넘깁니다.
+- 엔진 형식의 `readSummary`는 다른 모드 버전이나 내용의 파일도 읽습니다: `GameFileSummary.findMismatch()`가 다른 부분을 말합니다(실행 자신의 정체성이면 `null`). `read`는 그래도 거부하고(`SessionIdentityException`), `GameFileListScene`은 그 파일을 회색으로, 다른 버전이라고 표시해 보여 줍니다.
 - 기록기는 채팅 줄처럼 게임이 돌리지 않는 세션 커맨드도 `Simulation.recordSessionCommand`와 `TickRecorder.recordSessionCommand`로 듣습니다.
 - 네트워크 세션은 플레이어의 이탈을 그것이 적용되는 틱의 그 플레이어 입력에 넣습니다: 플레이어의 커맨드처럼 실행되고 기록되며 `PlayerDepartedEvent`를 알리는 `DepartureCommandType`의 커맨드(`DepartureCommand`, 페이로드 없음)입니다.
   - 그 id `DepartureCommandType.ID`는 어떤 `CommandRegistry`도 갖지 않는 id(`CommandRegistry.MAXIMUM_ID_COUNT`)이므로, 턴 작성기는 그것을 넣지 않고 참가자가 그 id로 보낸 턴은 거부됩니다.
@@ -1498,8 +1499,10 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 - `RoomDirectory<A>`(패키지 `discovery`): `publish(RoomDescription, password)`는 `PublishedRoom`을, `search()`는 `RoomSearch<A>`(`getRooms()`는 같은 정체성, `getOtherRooms()`는 `FoundRoom.getJoinRefusal()`을 가진 다른 버전, `isComplete()`)를, `join(room, password)`는 `RoomJoin<A>`를 돌려줍니다. 소유자가 `poll()`을 부릅니다.
 - `LanRoomDirectory(network, clock, identity)`는 루프백과 모든 브로드캐스트 주소의 포트 6120에 직접 묻습니다(또는 주어진 대상에). `LinkRoomDirectory(linkNetwork)`는 Beacon.Link에서 같은 일을 합니다.
+  - 물러난 LAN 방은 지난 1.5초(`LanRoomDirectory.SEARCH_MILLIS`) 동안 검색한 주소들에 작별 인사를 보내고, 그 주소들의 진행 중인 검색은 방을 바로 뺍니다(`RoomSearch.isWithdrawn(room)`, 기본값 `false`).
 - `RoomJoin.direct(address, password)`는 입력한 주소로 참가합니다.
-- `RoomList<A>(directory, clock, searchIntervalMillis)`는 방 화면의 목록을 유지합니다: `update()`는 검색이 끝나는 즉시 그 방들을 받고, 마지막 검색 시작부터 간격이 지나면 다음 검색을 시작하며(기본값 없음), `refresh()`는 바로 검색을 시작합니다.
+- `PublishedRoom.isCheckingPassword()`(기본값 `false`)는 네트워크가 참가자의 비밀번호를 스스로 검사한다는 뜻이므로 호스트의 로비는 다시 검사하지 않습니다: Beacon.Link `HostedRoom`이 그렇고, 그 `LinkRoomJoin`은 비밀번호 없이 인사합니다.
+- `RoomList<A>(directory, clock, searchIntervalMillis)`는 방 화면의 목록을 유지합니다: `update()`는 검색이 끝나는 즉시 그 방들을 받고, 마지막 검색 시작부터 간격이 지나면 다음 검색을 시작하며(기본값 없음), `refresh()`는 바로 검색을 시작합니다. 진행 중인 검색이 물러났다고 알게 된 방도 바로 빼므로 화면은 `update()`마다 `getRooms()`를 보여 줍니다. `update()`는 검색이 끝났을 때만 `true`를 돌려줍니다.
 - `RoomDescription`: 방, 호스트, 맵 이름, 구성원, 수용 인원, 시작 여부, 비공개 여부, 최대 64바이트의 모드 데이터.
 
 방 상태:
@@ -1544,6 +1547,8 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 로비의 맵:
 
 - `MapExchange`는 없는 맵을 전송 포트로 호스트의 `LobbyMaps.openMap(map)` 공급원에서 참가자의 `LobbyMaps.createReceiver(map)` 수신기로 흘려보내므로, 공급원이나 수신기가 그렇게 하지 않는 한 어느 쪽도 맵을 메모리에 두지 않습니다.
+  - 내려받기가 시간 초과, 거절, 호스트의 취소, 닫힘으로 끝나 맵이 없으면, 그 맵을 다시 요청할 때 다시 내려받습니다. 모두 합쳐 3번까지입니다.
+  - 저장 게임 같은 다른 종류의 파일은 `LobbyFileKind`(`LobbyFileKind.of("my-mod:saved-game")`, 동일성으로 비교) 아래에서 같은 교환을 씁니다: 모든 기기에서 `setStore(kind, store)`, 호스트에서 `offer(kind, file)`, 참가자에서 `request(host, kind, file)`, `getState(kind)`, `getProgress(kind)`. 종류 없는 메서드는 `LobbyFileKind.MAP`의 것입니다.
 - `MapReceiver`는 전송 싱크입니다:
   - 가진 바이트는 다운로드가 이어서 받을 기준입니다;
   - `keep()` 없이 닫으면 `FileMapReceiver`는 그 맵의 다음 다운로드를 위해 남기고 `MemoryMapReceiver`는 버립니다;
@@ -1682,11 +1687,12 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 - 호출은 일을 시작만 합니다. 세션의 스레드가 루프에서 `poll()`을, 끝에 `close()`를 부릅니다.
 - `getFailure()`(`LinkFailure`)는 닿는 노드가 없는 이유를, `getNodes()`는 노드마다 상태를 줍니다.
 - `getConnectivity()`(`LinkConnectivity`)는 다른 플레이어와의 직접 연결이 될 것 같은지 알려 줍니다: 노드들이 세션을 서로 다른 포트로 관찰했으면 `RESTRICTED`입니다([프로토콜](beaconlink/protocol.ko.md#등록과-관찰된-주소)).
+- `getFirewallState()`(`sc4j-net-nat`의 `FirewallState`)는 다른 기기가 이 프로세스로 시작하는 연결을 방화벽이 어떻게 하는지 알려 줍니다: `NO_RULE`과 `BLOCKED`는 직접 연결을 막습니다. `addListener(LinkSessionListener)`는 그 변화를 `poll()` 안에서 듣습니다(`onFirewallStateChanged`). 안내는 mod가 보여 줍니다.
 
 방:
 
 - 호스트: `publishRoom(description, password)`(빈 비밀번호는 공개)는 `HostedRoom`(`PublishedRoom`)을 돌려줍니다: `getState()`(`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(description)`, 검사를 통과한 참가자마다 `acceptChannel()`, `withdraw()`.
-  - 방 이름과 맵 이름은 각각 최대 48 UTF-8 바이트이며, 광고에는 호스트 이름이 없습니다.
+  - 방, 호스트, 맵 이름은 각각 최대 48 UTF-8 바이트이며, 검색의 `RoomDescription.getHostName()`은 호스트의 이름입니다.
 - 검색: `searchRooms()`는 `LinkRoomSearch`(`getFailure()`를 가진 `RoomSearch<LinkParticipant>`)를 돌려줍니다.
   - `FoundRoom`은 호스트, 설명, `isJoinable()`, `isPrivate()`, `getIdentity()`(모드 id와 버전), `getLatencyEstimate()`(`LatencyEstimate.getLatencyClass()`: 100 ms까지 `GOOD`, 200 ms까지 `FAIR`, `POOR`, `UNKNOWN`)를 줍니다.
 - 참가: `joinRoom(room, password)`는 `ParticipantChannel`을 엽니다: `CONNECTING`, 그다음 `OPEN`, 또는 `ChannelFailure`와 함께 `CLOSED`. `JOIN_REFUSED`는 `JoinRefusal`을 가집니다.
@@ -1695,7 +1701,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 - `new LinkNetwork(session)`은 세션의 `GameNetwork`이며(`LinkOverlay` 위의 참가자별 데이터그램, 포트당 최대 1023바이트, 신뢰하지 않음), 포트는 로컬 네트워크와 같습니다.
 - `LinkRoomDirectory`는 검사를 통과한 참가자를 자기 `LinkAdmission`에 넘깁니다(`new LinkRoomDirectory(network, admission)`: 구성원 상한, 게임이 구성원마다 정하는 데이터).
-  - 받아들인 참가자는 오버레이에 들어가고, 거부한 참가자의 채널은 닫힙니다.
+  - `findRefusal(room, channel)`이 `null`을 돌려주면 참가자를 받아들여 오버레이에 넣고, `ROOM_FULL` 같은 `JoinRefusal`을 돌려주면 채널을 그 이유와 함께 닫습니다(`ParticipantChannel.refuse`). 그 참가는 `JOIN_REFUSED`와 그 이유로 끝납니다(`LinkRoomJoin.getRefusal()`, `LobbyGuest.getRefusal()`).
   - 받아들였지만 오버레이가 받을 수 없는 참가자의 채널도 닫히며, 폴링이 이를 던지지 않고 기록해 `LinkAdmission.onAdmissionFailed`에 알립니다.
 - 채널의 거부를 참가의 거부로 바꾸며, 그 참가는 채널의 상태와 실패(`getState()`, `getFailure()`)를 가진 `LinkRoomJoin`입니다.
 - `LinkNetwork`는 포트를 열거나 피어에 닿을 때만 세션의 오버레이를 읽습니다.
@@ -1738,7 +1744,7 @@ community.joinChannel("my-mod").say("Hello");
 `BeaconLinkSession.getCommunity()`는 `CommunitySession`을 돌려줍니다.
 
 - 접속 상태: `getSelf()`, `setStatus(PlayerStatus)`(`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText`(최대 32 UTF-8 바이트), `setAppearOffline`.
-  - `getPresence(player)`는 플레이어의 연결들을 합친 `PlayerPresence`를 줍니다: 이름과 태그, 상태, 모드 id와 버전, `canPlayTogether()`, 채널, 자리 비움 문구, 지연 추정, 기기 수.
+  - `getPresence(player)`는 플레이어의 연결들을 합친 `PlayerPresence`를 줍니다: 이름과 태그, 상태, 모드 id와 버전, `canPlayTogether()`, 채널들(`getChannels()`, 없으면 빈 목록), 자리 비움 문구, 지연 추정, 기기 수.
 - 채팅: `joinChannel(name)`(동시에 최대 4개, 모든 모드가 함께 씀)은 `ChatChannel`을 돌려줍니다: `say`, `emote`(최대 255 UTF-8 바이트. 다섯 줄 연속 뒤에는 초당 한 줄), `getLines()`, `getMembers()`, `leave()`. `listChannels()`.
 - 귓속말: `whisper(player, text)`. 결과(`DELIVERED`, `NOT_ONLINE`)는 리스너에게 갑니다.
 - 친구와 무시한 플레이어: `addFriend`, `removeFriend`(친구 최대 16명), `ignore`, `unignore`, `isIgnored`.
@@ -1818,7 +1824,8 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 
 #### 2.11.4 엔진 설정
 
-- 엔진 설정은 모든 모드에서 모드의 설정 뒤에 옵니다(`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`. `ModManifest.getRunSettings()`).
+- 엔진 설정은 모든 모드에서 모드의 설정 뒤에 옵니다(`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`, `lanBindAddress`. `ModManifest.getRunSettings()`).
+  - `lanBindAddress`는 로컬 네트워크에서 연 방이 묶는 이 기기의 IPv4 주소이고, 비면 모든 인터페이스입니다(`LanScene`). 런처에 보이려면 mod가 `engineSettings`에 넣습니다.
 - 매니페스트는 그 키를 쓸 수 없습니다.
 - 런처는 매니페스트가 `engineSettings`에 나열한 엔진 설정을 보여 주며(`ModManifest.getLauncherSettings()`), 모드의 `engineDefaults`가 그 기본값을 대신합니다([4.1절](#41-매니페스트-필드)).
 - 실행은 타입이 있는 키로 읽습니다: `get(EngineSettings.UI_SCALE)`.

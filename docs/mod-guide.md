@@ -1341,6 +1341,7 @@ Recording:
   - `RecordingStart.of(game)` for a game without session, `NetworkGameStart.createRecordingStart(game)` for a network game; `with(key, value)` adds the mod's data.
   - The simulation reads no clock: the app sets the recording time (`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`; `GameFileSummary.NO_RECORDING_TIME` for none); the default local game scene uses the current time; a network game records the host's start time (`NetworkGameStart.getStartMillis()`, sent with the start), so every machine writes the same replay; the `simulate` task sets none, so every run writes the same replay.
 - `GameFileSummary` holds, beside the map, tick and players, the session's members (`getMembers()`: name and slot, none for an observer) and the recording time (`getRecordingMillis()`); the engine replay format writes both, a format of its own passes them to the summary's constructor.
+- `readSummary` of the engine formats also reads a file of another mod version or content: `GameFileSummary.findMismatch()` names the differing part (`null` for the run's own identity); `read` still refuses it (`SessionIdentityException`), and `GameFileListScene` shows it grey, marked as another version.
 - The recorder also hears the session's commands the game does not run, such as a chat line, through `Simulation.recordSessionCommand` and `TickRecorder.recordSessionCommand`.
 - A network session puts a player's departure into the player's input at the tick it takes effect: a command of `DepartureCommandType` (`DepartureCommand`, no payload) that runs and is recorded like the player's commands and announces `PlayerDepartedEvent`.
   - Its id, `DepartureCommandType.ID`, is the one id no `CommandRegistry` holds (`CommandRegistry.MAXIMUM_ID_COUNT`), so a turn writer refuses to queue it and a turn a participant sends with it is refused.
@@ -1498,8 +1499,10 @@ Room directories:
 
 - `RoomDirectory<A>` (package `discovery`): `publish(RoomDescription, password)` returns a `PublishedRoom`, `search()` a `RoomSearch<A>` (`getRooms()` own identity, `getOtherRooms()` other versions with `FoundRoom.getJoinRefusal()`, `isComplete()`), `join(room, password)` a `RoomJoin<A>`; the owner calls `poll()`.
 - `LanRoomDirectory(network, clock, identity)` queries the loopback and every broadcast address at port 6120 itself (or the targets given); `LinkRoomDirectory(linkNetwork)` is the same over Beacon.Link.
+  - A withdrawn LAN room sends a farewell to the addresses that searched in the last 1.5 s (`LanRoomDirectory.SEARCH_MILLIS`); their running searches drop it at once (`RoomSearch.isWithdrawn(room)`, `false` by default).
 - `RoomJoin.direct(address, password)` joins a typed address.
-- `RoomList<A>(directory, clock, searchIntervalMillis)` keeps the list of a room screen: `update()` takes the rooms of a search as soon as it is complete and starts the next search once the interval passed since the last one started (none by default), and `refresh()` starts one at once.
+- `PublishedRoom.isCheckingPassword()` (`false` by default) says that the network checks the guests' password itself, so the host's lobby does not check it again: a Beacon.Link `HostedRoom` does, and its `LinkRoomJoin` greets without the password.
+- `RoomList<A>(directory, clock, searchIntervalMillis)` keeps the list of a room screen: `update()` takes the rooms of a search as soon as it is complete and starts the next search once the interval passed since the last one started (none by default), and `refresh()` starts one at once; it also drops at once a room the running search learned is withdrawn, so a screen shows `getRooms()` after every `update()`, which returns `true` only when a search completed.
 - `RoomDescription`: room, host and map name, members, capacity, started, private, up to 64 bytes of mod data.
 
 Room state:
@@ -1544,6 +1547,8 @@ Room sessions (package `engine.net.room`):
 Maps in the lobby:
 
 - `MapExchange` streams a missing map over the transfer port from the host's `LobbyMaps.openMap(map)` source into the receiver of the joiner's `LobbyMaps.createReceiver(map)`, so neither side holds the map in memory unless its source or receiver does.
+  - A request of the map that is missing after a download that timed out, was refused, cancelled by the host or closed downloads it again, up to 3 downloads in all.
+  - Other kinds of files, such as a saved game, use the same exchange under a `LobbyFileKind` (`LobbyFileKind.of("my-mod:saved-game")`, compared by identity): `setStore(kind, store)` on every machine, then `offer(kind, file)` at the host and `request(host, kind, file)`, `getState(kind)`, `getProgress(kind)` at a guest. The methods without a kind are those of `LobbyFileKind.MAP`.
 - A `MapReceiver` is a transfer sink:
   - the bytes it holds are the bytes the download resumes after;
   - closed without `keep()`, a `FileMapReceiver` leaves them for the next download of the map and a `MemoryMapReceiver` drops them;
@@ -1682,11 +1687,12 @@ Session:
 - Calls only start work; the session's thread calls `poll()` in its loop and `close()` at the end.
 - `getFailure()` (`LinkFailure`) says why no node is reachable; `getNodes()` gives each node's state.
 - `getConnectivity()` (`LinkConnectivity`) says whether direct connections to other players are likely to work: `RESTRICTED` when the nodes observed the session at different ports ([protocol](beaconlink/protocol.md#registration-and-observed-address)).
+- `getFirewallState()` (`FirewallState` of `sc4j-net-nat`) says what the firewall does with connections other machines start to the process: `NO_RULE` and `BLOCKED` stop direct connections. `addListener(LinkSessionListener)` hears its changes (`onFirewallStateChanged`) inside `poll()`; the mod shows any guidance.
 
 Rooms:
 
 - Host: `publishRoom(description, password)` (empty password: public) returns a `HostedRoom` (a `PublishedRoom`): `getState()` (`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(description)`, `acceptChannel()` per checked joiner, `withdraw()`.
-  - Room and map name at most 48 UTF-8 bytes each; the advertisement carries no host name.
+  - Room, host and map name at most 48 UTF-8 bytes each; a search's `RoomDescription.getHostName()` is the host's name.
 - Search: `searchRooms()` returns a `LinkRoomSearch` (a `RoomSearch<LinkParticipant>` with `getFailure()`).
   - A `FoundRoom` gives host, description, `isJoinable()`, `isPrivate()`, `getIdentity()` (mod id and version), `getLatencyEstimate()` (`LatencyEstimate.getLatencyClass()`: `GOOD` up to 100 ms, `FAIR` up to 200 ms, `POOR`, `UNKNOWN`).
 - Join: `joinRoom(room, password)` opens a `ParticipantChannel`: `CONNECTING`, then `OPEN`, or `CLOSED` with a `ChannelFailure`; `JOIN_REFUSED` carries the `JoinRefusal`.
@@ -1695,7 +1701,7 @@ Play:
 
 - `new LinkNetwork(session)` is the session's `GameNetwork` (datagrams by participant over the `LinkOverlay`, at most 1023 bytes per port, unreliable), with the same ports as on the local network.
 - `LinkRoomDirectory` hands the checked joiners to its `LinkAdmission` (`new LinkRoomDirectory(network, admission)`: a member cap, data the game assigns each member).
-  - An admitted joiner joins the overlay and a refused one's channel is closed.
+  - `findRefusal(room, channel)` returns `null` to admit the joiner, which joins the overlay, or a `JoinRefusal` such as `ROOM_FULL`: the channel is closed with it (`ParticipantChannel.refuse`), and the join ends with `JOIN_REFUSED` and the refusal (`LinkRoomJoin.getRefusal()`, `LobbyGuest.getRefusal()`).
   - So is the channel of an admitted joiner the overlay cannot take, which the poll logs and reports to `LinkAdmission.onAdmissionFailed` instead of throwing.
 - It turns a channel's refusal into the join's; its join is a `LinkRoomJoin` with the channel's state and failure (`getState()`, `getFailure()`).
 - A `LinkNetwork` reads its session's overlay only when it opens a port or reaches a peer.
@@ -1738,7 +1744,7 @@ The default client leaves community channels, whispers and friends to the launch
 `BeaconLinkSession.getCommunity()` returns the `CommunitySession`:
 
 - Presence: `getSelf()`, `setStatus(PlayerStatus)` (`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText` (at most 32 UTF-8 bytes), `setAppearOffline`.
-  - `getPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channel, away text, latency estimate, device count.
+  - `getPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channels (`getChannels()`, empty for none), away text, latency estimate, device count.
 - Chat: `joinChannel(name)` (at most 4 at once, shared by all mods) returns a `ChatChannel`: `say`, `emote` (at most 255 UTF-8 bytes; one line per second after a burst of five), `getLines()`, `getMembers()`, `leave()`; `listChannels()`.
 - Whispers: `whisper(player, text)`; the outcome (`DELIVERED`, `NOT_ONLINE`) goes to the listeners.
 - Friends and ignored players: `addFriend`, `removeFriend` (at most 16 friends), `ignore`, `unignore`, `isIgnored`.
@@ -1818,7 +1824,8 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 #### 2.11.4 Engine settings
 
-- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`; `ModManifest.getRunSettings()`).
+- The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`, `lanBindAddress`; `ModManifest.getRunSettings()`).
+  - `lanBindAddress` is the IPv4 address of this machine a hosted local network room binds, empty for every interface (`LanScene`); a mod lists it in `engineSettings` to show it in the launcher.
 - A manifest may not use their keys.
 - The launcher shows the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
 - The run reads them by typed key: `get(EngineSettings.UI_SCALE)`.

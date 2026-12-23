@@ -27,11 +27,11 @@ import java.util.*;
 /**
  * Joins a room on a {@link GameNetwork}: the engine's lobby guest ({@link LobbyHost} has the wire format).
  * <p>
- * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, with the
- * network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once welcomed, the guest takes the room the host
- * announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects every other member the host names and reports
- * the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room ({@link #request}). Its listeners ({@link #addListener})
- * hear the announced rooms, the chat lines, the lobby's state and the start.
+ * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, and so does a
+ * connection to the host that ends, with the network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once
+ * welcomed, the guest takes the room the host announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects
+ * every other member the host names and reports the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room
+ * ({@link #request}). Its listeners ({@link #addListener}) hear the announced rooms, the chat lines, the lobby's state and the start.
  * <p>
  * The guest connects the unreachable members again at most once per {@value #MEMBER_RETRY_MILLIS} ms. When a member of a lower peer
  * number stays unreachable for {@value #MEMBER_TIMEOUT_MILLIS} ms, the guest leaves the room ({@link LobbyFailureKind#MEMBER_UNREACHABLE}). A
@@ -339,8 +339,10 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
         if ((this.state == LobbyState.JOINING || this.state == LobbyState.OPEN) && this.isEnded(current)) {
             boolean answered = this.state == LobbyState.OPEN || !current.isFailed();
+            JoinRefusal refused = this.join.getRefusal();
+            LobbyFailureKind kind = answered ? LobbyFailureKind.CONNECTION_LOST : LobbyFailureKind.HOST_UNREACHABLE;
 
-            this.fail(new LobbyFailure(answered ? LobbyFailureKind.CONNECTION_LOST : LobbyFailureKind.HOST_UNREACHABLE, null, null, null));
+            this.fail(new LobbyFailure(refused == null ? kind : LobbyFailureKind.REFUSED, refused, null, null));
         }
     }
 

@@ -9,6 +9,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_LENGTH;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_MAP;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_OPEN;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_OTHER_VERSION;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_OTHER_VERSION_REFUSED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_PLAYERS;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_REPLAYS;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText FILES_SAVES;

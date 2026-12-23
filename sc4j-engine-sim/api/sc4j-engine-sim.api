@@ -2280,9 +2280,11 @@ public class org.fogofwarlabs.sc4j.engine.file.GameFileSummary {
   public java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member> getMembers();
   public java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> getPlayers();
   public long getRecordingMillis();
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch findMismatch();
   public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, int);
   public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
   public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member>, long);
+  public org.fogofwarlabs.sc4j.engine.file.GameFileSummary(java.lang.String, int, java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileSummary$Member>, long, org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch);
   public static final long NO_RECORDING_TIME = -9223372036854775808l;
   public static java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot> findPlayingSlots(java.util.List<org.fogofwarlabs.sc4j.engine.game.PlayerSlot>);
 }
@@ -2315,6 +2317,7 @@ public final class org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame {
   public boolean matches(byte[]);
   public byte[] write(org.fogofwarlabs.sc4j.base.identity.SessionIdentity, org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame$BodyWriter);
   public java.io.DataInputStream openBody(byte[], org.fogofwarlabs.sc4j.base.identity.SessionIdentity) throws java.io.IOException;
+  public java.io.DataInputStream openFrame(byte[]) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.file.IdentityFileFrame(int, int, java.lang.String, java.lang.String);
 }
 

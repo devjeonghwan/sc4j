@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.*;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -41,10 +42,10 @@ import java.util.List;
  * at once, or opens the room list again after its network failed, and Back returns to the main menu. The list follows the network while the scene is
  * open; the status line shows why a join or a host failed, why the room list's network failed and when a search could ask no address.
  * <p>
- * A hosted room's network binds the host address, by default every interface at {@link LanNetwork#DEFAULT_PORT}; the room list and a joined
- * room's network bind any free port of the host address's interface, a joined room's network the loopback interface for a loopback address. With
- * a loopback host address the room list asks the host address only, otherwise the loopback and broadcast addresses at the host address's port
- * ({@link LanRoomDirectory#findBroadcastTargets}).
+ * A hosted room's network binds the host address, by default the engine setting {@link EngineSettings#LAN_BIND_ADDRESS} (every interface when it is
+ * empty) at {@link LanNetwork#DEFAULT_PORT}; the room list and a joined room's network bind any free port of the host address's interface, a joined
+ * room's network the loopback interface for a loopback address. With a loopback host address the room list asks the host address only, otherwise
+ * the loopback and broadcast addresses at the host address's port ({@link LanRoomDirectory#findBroadcastTargets}).
  */
 public final class LanScene implements ClientScene {
     /**
@@ -99,6 +100,21 @@ public final class LanScene implements ClientScene {
         return message != null ? message : exception.getClass().getSimpleName();
     }
 
+    /**
+     * Returns the host address of a value of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS} at {@link LanNetwork#DEFAULT_PORT}.
+     *
+     * @param address an IPv4 address literal, or empty for every interface
+     * @return the host address
+     * @throws IllegalArgumentException if the address is no IPv4 address literal
+     */
+    static @NotNull InetSocketAddress createHostAddress(@NotNull String address) {
+        if (address.isEmpty()) {
+            return new InetSocketAddress(LanNetwork.DEFAULT_PORT);
+        }
+
+        return new InetSocketAddress(InetAddress.ofLiteral(address), LanNetwork.DEFAULT_PORT);
+    }
+
 
     private final @NotNull StandardClient standard;
     private final @NotNull InetSocketAddress hostAddress;
@@ -119,12 +135,13 @@ public final class LanScene implements ClientScene {
     private @NotNull List<@NotNull FoundRoom<InetSocketAddress>> shownRooms;
 
     /**
-     * Creates a {@link LanScene} instance whose hosted rooms bind every interface at {@link LanNetwork#DEFAULT_PORT}.
+     * Creates a {@link LanScene} instance whose hosted rooms bind the address of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS}, every
+     * interface when it is empty, at {@link LanNetwork#DEFAULT_PORT}.
      *
      * @param standard the shared services of the default scenes
      */
     public LanScene(@NotNull StandardClient standard) {
-        this(standard, new InetSocketAddress(LanNetwork.DEFAULT_PORT));
+        this(standard, createHostAddress(standard.getClient().getRun().getContext().getSettings().get(EngineSettings.LAN_BIND_ADDRESS)));
     }
 
     /**
@@ -246,13 +263,15 @@ public final class LanScene implements ClientScene {
             return;
         }
 
-        if (!list.update()) {
+        boolean completed = list.update();
+
+        this.showRooms(list.getRooms());
+
+        if (!completed) {
             return;
         }
 
         String searchFailed = texts.get(AppText.LAN_SEARCH_FAILED);
-
-        this.showRooms(list.getRooms());
 
         if (list.isFailed()) {
             this.status.setText(searchFailed);

@@ -318,6 +318,14 @@ public enum AppText implements TranslatedText {
      */
     ORDER_GATHER,
     /**
+     * The label of the load button.
+     */
+    ORDER_LOAD,
+    /**
+     * The label of the unload button.
+     */
+    ORDER_UNLOAD,
+    /**
      * What a moving unit does.
      */
     ORDER_MOVING,
@@ -349,6 +357,14 @@ public enum AppText implements TranslatedText {
      * What a building worker does.
      */
     ORDER_BUILDING,
+    /**
+     * What a unit that loads or boards does.
+     */
+    ORDER_LOADING,
+    /**
+     * What a container that unloads does.
+     */
+    ORDER_UNLOADING,
 
     /**
      * The label of a button that answers a question with yes.

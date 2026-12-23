@@ -260,6 +260,7 @@ registration.registerResourceProvider(assets);
 - `"north-soldier": [{"actor": "north-barracks"}]` 같은 `requirements`로 건물이 유닛을 훈련할 수 있고, `{"completed": "north-hall"}`은 그 타입의 완성된 유닛을 요구합니다.
 - `sightRange`는 월드 단위입니다.
 - `detector`는 `detectionRange`(월드 단위) 안의 은폐 유닛을 탐지하며, 없으면 시야 범위 안을 탐지합니다.
+- 적재 시스템이 있는 게임에서 `cargoCapacity`를 가진 유닛은 빈 공간에 `cargoSize`가 들어가는 유닛을 싣습니다. 값이 없으면 둘 다 `0`입니다.
 
 예제 `content.json`의 일부:
 
@@ -466,6 +467,15 @@ registration.getGameDefinition()
   - 이벤트: `QueueEntryAddedEvent`, `ClearCause`(`PRODUCED`, `CANCELLED` 또는 게임 자신의 것)를 가진 `QueueEntryClearedEvent`, `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
   - 표준 생산은 만든 유닛을 생산자 둘레의 빈 위치에 놓습니다. 맵 밖 생산자는 대기열과 연구를 멈춥니다.
   - 클라이언트는 생산자의 소유자가 유닛을 보는 동안만 유닛 위의 집결 지점을 보여 주고, 아니면 소유자가 마지막으로 본 자리에 보여 줍니다.
+- 적재는 선택 사항입니다: 유닛을 싣는 게임은 적재 시스템을 등록하고(`builder.useSystem(CargoSystem.KEY, context -> new StandardCargoSystem.Builder().build())`), 다른 게임에는 없습니다(`game.findSystem(CargoSystem.KEY)`).
+  - 그릇마다 승객을 가집니다: `getCapacity`, `getLoad`, `getPassengerCount`, `getPassengers`(탄 순서).
+  - `checkLoad(unit, container)`는 `ActionVerdict`(가득 찬 그릇은 `NO_ROOM`)를 돌려주고, `load(unit, container)`는 유닛을 안에 넣습니다(`UnitLifecycle.enterContainer`).
+  - `unload(unit)`은 승객 하나를 그릇 둘레에, `unloadAll(container, x, y)`는 모두를 한 점 둘레에 내립니다. 나올 때마다 충돌 시스템이 그릇 둘레에서 찾은 빈 위치를 씁니다.
+  - `UnitLoadingEvent`는 표준 규칙이 허용한 싣기에 게임 자신의 거부를 더합니다(`setRefusal(verdict)`). 미리보기도 묻기 때문에 리스너는 아무것도 바꾸지 않습니다. 타고 내리는 일은 수명의 `UnitEnteredContainerEvent`와 `UnitExitedContainerEvent`입니다.
+  - 표준 시스템은 공간과 크기를 타입의 `cargoCapacity`와 `cargoSize`에 `CARGO_CAPACITY`와 `CARGO_SIZE` stat을 적용해 읽고, 그릇마다 승객 칸 8개를 두며(`Builder.setSlotCount`), 맵 위에 있는 그릇 소유자의 완성된 유닛만 싣고, 승객에게 `UnitEnteredContainerEvent` 전에 대기 명령을 주므로 리스너가 다른 명령을 줄 수 있습니다.
+  - 그릇을 제거하면 승객도 제거됩니다. 먼저 내려 주는 그릇은 `UnitRemovingEvent` 리스너에서 내립니다.
+  - 적재 시스템이 있으면 표준 규칙 세트가 `load` 명령(유닛이 표적을 싣거나 표적에 탐)과 `unload` 명령(한 점에 모든 승객)에 행동을 줍니다.
+  - 적재 시스템이 있으면 기본 명령 카드가 적재 공간을 가진 유닛에 싣기(`L`)와 내리기(`U`)를 보이고, 선택 패널이 로컬 플레이어가 고른 그릇의 승객을 보입니다(`UnitFacets.CARGO`).
 - 인터페이스는 클라이언트와 컴퓨터 플레이어가 읽는 읽기 전용 질의를 가집니다: 대기열 길이와 용량, 대기열 항목, 연구, 건설의 남은 시간과 전체 시간, 용량 대기, 비용, 재사용 대기시간, 처치 수, 최대 체력.
 - 시스템과 함께 쓰는 검사도 가집니다: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction`, `checkRallyPoint`는 `ActionVerdict`(허용, 또는 소유자, 완성, 요구 조건, 자원, 용량, 가득 찬 대기열, 바쁨, 표적, 부지 같은 거부 이유)를 돌려주며, 행동도 같은 검사를 거칩니다.
 - 표준 시스템은 요구 조건, 비용, 용량 규칙을 `ProductionRules`에서 함께 씁니다.
@@ -692,7 +702,7 @@ sink.submit(player, train, train.create(game, building, type));
 
 #### 2.3.1 명령
 
-- 표준 명령 타입(`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`)은 `content.json`의 `orders` 절에 `targetKind`(`none`, `point`, `unit`, `point-or-unit`)와 함께 선언하거나, `StandardOrders.create("my-mod").register(content)`로 만들어 등록합니다. 규칙 세트가 엔진 행동을 줍니다.
+- 표준 명령 타입(`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`)은 `content.json`의 `orders` 절에 `targetKind`(`none`, `point`, `unit`, `point-or-unit`)와 함께 선언하거나, `StandardOrders.create("my-mod").register(content)`로 만들어 등록합니다. 규칙 세트가 엔진 행동을 줍니다.
 - `OrderType`은 `interruptible`, `queueable`(둘 다 기본값 `true`), `targetKind`(`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, 기본값 `POINT_OR_UNIT`)를 가진 콘텐츠입니다.
 - 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...)는 게임마다 규칙 세트가 등록하거나 `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`로 등록합니다(도착 거리 16 월드 단위).
 - 명령은 `OrderTarget`을 겨냥합니다: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`. 자주 쓰는 경로에는 `MutableOrderTarget`을 두고, 행동에서는 `OrderContext.getScratchTarget()`을 씁니다.
@@ -1088,7 +1098,7 @@ HUD 위젯:
 - `GameView`는 게임을 시스템 인터페이스와 공간 색인으로 읽습니다(`StandardGameView.Builder(game)`: 로컬 플레이어, 자원 종류, 팀 색, 패싯).
 - `getPlayerView(player)`는 진영, 팀, 색, 컨트롤러를, `getRelations()`는 동맹과 적을, `findPlacementRules()`는 건설 규칙이나 `null`을 줍니다.
 - 배치 규칙과 패싯은 선택 사항입니다: 건설과 유닛 상태가 자기 것인 게임은 `GameView`와 `UnitView`를 직접 구현하며, 자기 `PlacementRules`나 규칙 없음, 자기 패싯이나 패싯 없음을 씁니다(`UnitView.find`는 기본으로 아무것도 주지 않음). 규칙이 없으면 클라이언트는 점유 영역을 보여 주지 않고 건설 커맨드는 고른 표적을 씁니다.
-- `UnitView`는 모든 유닛의 핵심(타입, 소유자, 위치, 경계, 명령, 시뮬레이션의 `Direction`인 방향, 이동, 시각)과, 유닛이 가진 동안 `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`로 찾는 패싯을 가집니다.
+- `UnitView`는 모든 유닛의 핵심(타입, 소유자, 위치, 경계, 명령, 시뮬레이션의 `Direction`인 방향, 이동, 시각)과, 유닛이 가진 동안 `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`, `CARGO`로 찾는 패싯을 가집니다.
 - 게임은 자기 `ViewFacet`을 더하거나 `setFacet(facet, factory)`로 엔진 패싯의 팩토리를 바꿉니다.
 - `getUnits()`는 게임의 유닛을, `getDyingUnits()`는 죽는 유닛을 줍니다. 유닛 레이어는 둘을 한 깊이 순서로 그리며(`UnitDrawOrder`), 죽는 유닛은 죽음 애니메이션의 프레임으로 그립니다. 선택, 고르기, 표적은 죽는 유닛을 보지 못합니다.
 

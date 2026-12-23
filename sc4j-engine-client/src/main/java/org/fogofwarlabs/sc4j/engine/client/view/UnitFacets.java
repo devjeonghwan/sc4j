@@ -31,6 +31,10 @@ public final class UnitFacets {
      * The resource facet: the resources a container holds or a worker carries.
      */
     public static final @NotNull ViewFacet<ResourceView> RESOURCES = ViewFacet.of("resources", ResourceView.class);
+    /**
+     * The cargo facet: the passengers a unit carries.
+     */
+    public static final @NotNull ViewFacet<CargoView> CARGO = ViewFacet.of("cargo", CargoView.class);
 
     /**
      * Adds the engine default factory of every engine facet to a builder.
@@ -44,6 +48,7 @@ public final class UnitFacets {
         builder.setFacet(CONSTRUCTION, StandardConstructionView::create);
         builder.setFacet(RALLY_POINT, StandardRallyPointView::create);
         builder.setFacet(RESOURCES, StandardResourceView::create);
+        builder.setFacet(CARGO, StandardCargoView::create);
     }
 
     private UnitFacets() {

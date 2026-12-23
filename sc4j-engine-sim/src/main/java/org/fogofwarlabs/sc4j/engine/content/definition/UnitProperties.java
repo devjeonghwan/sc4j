@@ -126,13 +126,23 @@ public final class UnitProperties {
      * The upgrades a unit of the type researches the levels of, a constant list; none by default.
      */
     public static final @NotNull ReferenceListProperty<UpgradeType> UPGRADES = new ReferenceListProperty<>("upgrades", UpgradeType.KIND);
+    /**
+     * The space a container of the type has for passengers, a constant; {@code 0} by default, a unit that carries no units
+     * ({@link Stat#CARGO_CAPACITY}).
+     */
+    public static final @NotNull ConstantProperty<Integer> CARGO_CAPACITY = new ConstantProperty<>("cargoCapacity", 0, UnitProperties::readSpace);
+    /**
+     * The space a unit of the type takes in a container, a constant; {@code 0} by default, a unit that boards no container
+     * ({@link Stat#CARGO_SIZE}).
+     */
+    public static final @NotNull ConstantProperty<Integer> CARGO_SIZE = new ConstantProperty<>("cargoSize", 0, UnitProperties::readSpace);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, MOTION_PROFILE, MOVEMENT_LAYER, HIT_POINTS, ARMOR,
                                                                                       SIGHT_RANGE, TARGET_ACQUISITION_RANGE, WEAPONS, COST,
                                                                                       BUILD_TIME, CAPACITY_PROVIDED, CAPACITY_USED, FOOTPRINT,
                                                                                       COLLISION, TAGS, IDLE_ORDER, GATHER_AMOUNTS, ACCEPTED_RESOURCES,
                                                                                       VISUAL, DYING_TIME, TRAINS, BUILDS, RESEARCHES, UPGRADES,
-                                                                                      DETECTION_RANGE);
+                                                                                      DETECTION_RANGE, CARGO_CAPACITY, CARGO_SIZE);
 
     /**
      * @return the engine properties of the kind in registration order
@@ -152,6 +162,19 @@ public final class UnitProperties {
         }
 
         return range;
+    }
+
+    /**
+     * Reads a cargo space: a JSON integer, at least {@code 0}.
+     */
+    private static @NotNull Integer readSpace(@NotNull Object value, @NotNull String location, @NotNull PropertyReadContext context) throws IOException {
+        int space = JsonObjectReader.toInt(value, location);
+
+        if (space < 0) {
+            throw Exceptions.newIOException("{0}: the cargo space {1} is negative.", location, space);
+        }
+
+        return space;
     }
 
     private UnitProperties() {

@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel or a rally
- * point. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
+ * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel, a rally
+ * point or a load. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
  * <p>
  * Verdicts are immutable. The verdicts without detail are shared constants; a verdict that names a resource or capacity kind, a requirement
  * result or a site is created by its factory.
@@ -52,6 +52,10 @@ public final class ActionVerdict {
      * The verdict of a queued order whose type cannot be queued.
      */
     public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
+    /**
+     * The verdict of a load into a container that has no room for the unit.
+     */
+    public static final @NotNull ActionVerdict NO_ROOM = new ActionVerdict(Reason.NO_ROOM, null, null, null, null);
 
     /**
      * The verdicts of the refused sites, one per placement verdict in the order of their first refusal; reads and writes hold its lock.
@@ -108,6 +112,10 @@ public final class ActionVerdict {
          * The action would queue an order whose type cannot be queued.
          */
         NOT_QUEUEABLE,
+        /**
+         * The container of a load has no room for the unit: its free space or its passenger slots are used up.
+         */
+        NO_ROOM,
         /**
          * The site of a building does not take it ({@link #getPlacement()}): an engine refusal or one the game defines.
          */

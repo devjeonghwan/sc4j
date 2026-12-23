@@ -38,6 +38,10 @@ public enum HudText implements TranslatedText {
      * The refusal of a site that does not take the building.
      */
     REFUSAL_INVALID_SITE,
+    /**
+     * The refusal of a load into a container without room for the unit.
+     */
+    REFUSAL_NO_ROOM,
 
     /**
      * The label of the cancel button.

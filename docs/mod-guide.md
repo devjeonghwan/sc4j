@@ -260,6 +260,7 @@ Example: [pack](../mods/example/src/main/resources/example/pack/), [`ExampleCont
 - `requirements` such as `"north-soldier": [{"actor": "north-barracks"}]` let a building train a unit; `{"completed": "north-hall"}` needs a completed unit of that type.
 - A `sightRange` is in world units.
 - A `detector` detects cloaked units within its `detectionRange` (world units), its sight range without one.
+- In a game with a cargo system, a unit with a `cargoCapacity` carries units whose `cargoSize` fits in its free space; both are `0` without a value.
 
 Part of the example's `content.json`:
 
@@ -466,6 +467,15 @@ Roles:
   - Events: `QueueEntryAddedEvent`, `QueueEntryClearedEvent` with its `ClearCause` (`PRODUCED`, `CANCELLED` or a game's own), `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
   - The standard production places a made unit at a free position around its producer. Producers off the map hold their queue and research.
   - The client shows a rally point on a unit only while the producer's owner sees the unit, else where the owner last saw it.
+- Cargo is optional: a game that carries units registers a cargo system (`builder.useSystem(CargoSystem.KEY, context -> new StandardCargoSystem.Builder().build())`); others find none (`game.findSystem(CargoSystem.KEY)`).
+  - It holds the passengers of each container: `getCapacity`, `getLoad`, `getPassengerCount`, `getPassengers` (boarding order).
+  - `checkLoad(unit, container)` returns an `ActionVerdict` (`NO_ROOM` for a full container); `load(unit, container)` puts the unit inside (`UnitLifecycle.enterContainer`).
+  - `unload(unit)` sets one passenger down around its container, `unloadAll(container, x, y)` all of them around a point; each exit takes the collision system's free position around the container.
+  - `UnitLoadingEvent` adds a game's own refusals to a load the standard rules allow (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing. Boarding and leaving are the lifecycle's `UnitEnteredContainerEvent` and `UnitExitedContainerEvent`.
+  - The standard system reads the capacity and size as the `CARGO_CAPACITY` and `CARGO_SIZE` stats of the types' `cargoCapacity` and `cargoSize`, keeps 8 passenger slots per container (`Builder.setSlotCount`), loads only complete units of the container's owner on the map and gives a passenger its idle order before `UnitEnteredContainerEvent`, so a listener may give it another.
+  - Removing a container removes its passengers; a container that sets them down first does so in a `UnitRemovingEvent` listener.
+  - With a cargo system the standard ruleset gives the `load` order (the unit takes its target in, or boards it) and the `unload` order (all passengers at a point) their behaviors.
+  - With a cargo system the default command card shows load (`L`) and unload (`U`) for units with cargo capacity, and the selection panel shows the passengers of the local player's selected container (`UnitFacets.CARGO`).
 - The interfaces carry the read-only queries the client and computer players read: queue length and capacity, remaining and total time of a queue entry, a research and a construction, waiting for capacity, costs, cooldowns, kill counts, maximum hit points.
 - They carry the checks they share with the systems: `checkTraining`, `checkWaiting`, `checkResearch`, `checkUpgrade`, `checkConstruction` and `checkRallyPoint` return an `ActionVerdict` (allowed, or why not: owner, completion, requirement, resource, capacity, full queue, busy, target, site), and the actions apply the same check.
 - The standard systems share their requirement, cost and capacity rules in `ProductionRules`.
@@ -692,7 +702,7 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 
 #### 2.3.1 Orders
 
-- The standard order types (`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`) are declared in the `orders` section of `content.json` with their `targetKind` (`none`, `point`, `unit`, `point-or-unit`), or created and registered with `StandardOrders.create("my-mod").register(content)`. The ruleset gives them their engine behaviors.
+- The standard order types (`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`) are declared in the `orders` section of `content.json` with their `targetKind` (`none`, `point`, `unit`, `point-or-unit`), or created and registered with `StandardOrders.create("my-mod").register(content)`. The ruleset gives them their engine behaviors.
 - An `OrderType` is content with `interruptible`, `queueable` (both default `true`) and a `targetKind` (`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, `POINT_OR_UNIT`, the default).
 - Its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game, by the ruleset or with `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world units).
 - An order is aimed at an `OrderTarget`: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`; a `MutableOrderTarget` is kept for hot paths, and `OrderContext.getScratchTarget()` in behaviors.
@@ -1088,7 +1098,7 @@ Game view:
 - `GameView` reads the game through its system interfaces and spatial index (`StandardGameView.Builder(game)`: local player, resource kinds, team colours, facets).
 - `getPlayerView(player)` gives faction, team, colour and controller; `getRelations()` gives allies and enemies; `findPlacementRules()` gives the construction rules, or `null`.
 - Placement rules and facets are optional: a game whose construction and unit state are its own implements `GameView` and `UnitView` itself, with its own `PlacementRules` or none and its own facets or none (`UnitView.find` gives none by default). Without rules the client shows no footprint and the build command takes the picked target.
-- A `UnitView` has the core of every unit (type, owner, position, bounds, order, heading as the simulation's `Direction`, motion, visual) and facets found with `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES` while the unit has them.
+- A `UnitView` has the core of every unit (type, owner, position, bounds, order, heading as the simulation's `Direction`, motion, visual) and facets found with `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`, `CARGO` while the unit has them.
 - A game adds its own `ViewFacet` or replaces an engine facet's factory with `setFacet(facet, factory)`.
 - `getUnits()` gives the units in the game and `getDyingUnits()` the dying ones. The unit layers draw both in one depth order (`UnitDrawOrder`), a dying unit at the frame of its death animation; selection, picking and targets never see a dying unit.
 

@@ -372,6 +372,31 @@ final class StandardCommandCardSourceTest {
     }
 
     @Test
+    void an_order_button_shows_only_for_the_units_its_filter_accepts() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        SkirmishScenario content = skirmish.getScenario();
+        Game game = skirmish.getSession().getGame();
+        Player player = skirmish.getSession().getLocalPlayer();
+        OrderButton move = new OrderButton(content.getMove(), null, MOVE_LABEL, Hotkey.of(Key.M), true, null, null,
+                                           unit -> unit.getType() == content.getScout());
+        StandardCommandCardSource source = createBuilder(game).setOrderButtons(List.of(move)).build();
+
+        Assertions.assertNotNull(player);
+
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
+        Unit scout = SkirmishScenario.spawnUnit(game, player, content.getScout(), KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(worker);
+        Assertions.assertNotNull(scout);
+
+        List<CommandButton> workerButtons = source.createButtons(player, List.of(worker), CARD_CELLS);
+
+        Assertions.assertTrue(workerButtons.stream().noneMatch(button -> button.getLabel().equals(MOVE_LABEL)), "the filter rejects a worker");
+        Assertions.assertEquals(MOVE_LABEL, findButton(source.createButtons(player, List.of(scout), CARD_CELLS), MOVE_LABEL).getLabel());
+        Assertions.assertEquals(MOVE_LABEL, findButton(source.createButtons(player, List.of(worker, scout), CARD_CELLS), MOVE_LABEL).getLabel());
+    }
+
+    @Test
     void research_buttons_show_the_techs_and_upgrades_the_rules_let_the_unit_research() {
         ResourceKind ore = new ResourceKind(ContentId.of("test", "ore"));
         UnitType academy = new UnitType(ContentId.of("test", "academy"));

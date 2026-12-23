@@ -26,7 +26,7 @@ import java.util.*;
  * game's offers, requirements and checks ({@link ProductionSystem#isOffered}, {@link OrderAction#checkOrder}). The buttons, in this order, up to
  * the card's cells:
  * <ul>
- *     <li>the mod's {@link OrderButton}s that a selected unit of the local player may take now or later and whose tags it fits;</li>
+ *     <li>the mod's {@link OrderButton}s that a selected unit of the local player may take now or later and whose tags and filter it fits;</li>
  *     <li>for the first selected unit of the local player, in content order, every unit type it may construct ({@link ConstructAction}) or
  *     train ({@link TrainAction}), then every tech and upgrade it may research ({@link ResearchAction});</li>
  *     <li>a rally button ({@link #getRallyAction}) when the source has a rally command and that unit is a producer;</li>
@@ -349,8 +349,8 @@ public class StandardCommandCardSource implements CommandCardSource {
     }
 
     /**
-     * Checks whether a selection shows an order button: a selected unit of the player fits the button's tags and may take the order now or
-     * later ({@link OrderAction#checkOrder}, {@link org.fogofwarlabs.sc4j.engine.action.ActionVerdict#isAttainable}).
+     * Checks whether a selection shows an order button: a selected unit of the player fits the button's tags and filter and may take the order
+     * now or later ({@link OrderAction#checkOrder}, {@link org.fogofwarlabs.sc4j.engine.action.ActionVerdict#isAttainable}).
      *
      * @param button    the order button
      * @param action    the button's action
@@ -368,7 +368,7 @@ public class StandardCommandCardSource implements CommandCardSource {
 
             if (unit.getOwner() != player || type == null ||
                 required != null && !this.unitTypes.has(UnitProperties.TAGS, type, required) ||
-                excluded != null && this.unitTypes.has(UnitProperties.TAGS, type, excluded)) {
+                excluded != null && this.unitTypes.has(UnitProperties.TAGS, type, excluded) || !button.getFilter().accepts(unit)) {
                 continue;
             }
 

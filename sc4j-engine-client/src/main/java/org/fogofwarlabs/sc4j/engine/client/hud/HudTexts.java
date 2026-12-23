@@ -106,6 +106,7 @@ public final class HudTexts {
             case QUEUE_FULL -> HudText.REFUSAL_QUEUE_FULL;
             case BUSY -> HudText.REFUSAL_BUSY;
             case INVALID_SITE -> HudText.REFUSAL_INVALID_SITE;
+            case NO_ROOM -> HudText.REFUSAL_NO_ROOM;
             default -> HudText.REFUSAL_NOT_AVAILABLE;
         };
 

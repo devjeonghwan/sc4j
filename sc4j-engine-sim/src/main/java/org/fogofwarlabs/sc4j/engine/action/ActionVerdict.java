@@ -8,8 +8,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel or a rally
- * point. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
+ * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel, a rally
+ * point or a load. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
  * <p>
  * Verdicts are immutable and compare by identity. The verdicts without detail are shared constants; a verdict that names a resource or capacity
  * kind or a requirement result is created by its factory. A game creates the site refusals of its own rules once ({@link #ofSiteRefusal}) and
@@ -52,6 +52,10 @@ public final class ActionVerdict {
      * The verdict of a queued order whose type cannot be queued.
      */
     public static final @NotNull ActionVerdict NOT_QUEUEABLE = new ActionVerdict(Reason.NOT_QUEUEABLE, null, null, null, null);
+    /**
+     * The verdict of a load into a container that has no room for the unit.
+     */
+    public static final @NotNull ActionVerdict NO_ROOM = new ActionVerdict(Reason.NO_ROOM, null, null, null, null);
     /**
      * The verdict of a site whose terrain does not take buildings.
      */
@@ -111,6 +115,10 @@ public final class ActionVerdict {
          * The action would queue an order whose type cannot be queued.
          */
         NOT_QUEUEABLE,
+        /**
+         * The container of a load has no room for the unit: its free space or its passenger slots are used up.
+         */
+        NO_ROOM,
         /**
          * The site of a building does not take it: an engine refusal ({@link #NOT_BUILDABLE}, {@link #BLOCKED}) or one the game defines
          * ({@link #ofSiteRefusal}).

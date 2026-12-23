@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.ProjectileVisualBinding;
 import org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding;
+import org.fogofwarlabs.sc4j.engine.cargo.CargoSystem;
+import org.fogofwarlabs.sc4j.engine.cargo.LoadBehavior;
+import org.fogofwarlabs.sc4j.engine.cargo.UnloadBehavior;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.collision.StandardCollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.*;
@@ -71,7 +74,9 @@ import java.util.function.BiConsumer;
  * ({@link StopBehavior}), attack ({@link AttackBehavior}), attack-move ({@link AttackMoveBehavior}), patrol ({@link PatrolBehavior}), hold position
  * ({@link HoldPositionBehavior}), gather ({@link GatherBehavior} with the return order), return resources ({@link ReturnResourcesBehavior} with
  * the gather order) and build ({@link BuildBehavior}); moves and attack-moves end for a unit that arrives with its group ({@link GroupArrival})
- * when the settings give a group arrival distance. The settings' own registrations run after them.
+ * when the settings give a group arrival distance. A game that has a cargo system ({@link CargoSystem}, which the ruleset does not register)
+ * also gets load ({@link LoadBehavior} with {@link LoadBehavior#DEFAULT_REACH}) and unload ({@link UnloadBehavior} with the settings' arrival
+ * distance). The settings' own registrations run after them.
  * <p>
  * The commands are the settings' {@link StandardCommands} ({@link #getCommands()}).
  */
@@ -166,7 +171,8 @@ public class StandardRuleset {
     }
 
     /**
-     * Registers the engine behaviors of the order types of {@link StandardOrders}, then the settings' registrations.
+     * Registers the engine behaviors of the order types of {@link StandardOrders}, the load and unload behaviors only in a game with a cargo
+     * system, then the settings' registrations.
      *
      * @param game      the game
      * @param behaviors the behavior registry of the game's order system
@@ -190,6 +196,13 @@ public class StandardRuleset {
         behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
         behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
         behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
+
+        CargoSystem cargo = game.findSystem(CargoSystem.KEY);
+
+        if (cargo != null) {
+            behaviors.register(orders.getLoad(), new LoadBehavior(cargo, LoadBehavior.DEFAULT_REACH));
+            behaviors.register(orders.getUnload(), new UnloadBehavior(cargo, arrivalDistance));
+        }
 
         for (BiConsumer<Game, OrderRegistry<OrderBehavior<OrderContext>>> registration : this.settings.getBehaviors()) {
             registration.accept(game, behaviors);

@@ -1446,6 +1446,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudText extends java.
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NEEDS;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NOT_AVAILABLE;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NOT_ENOUGH;
+  public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NO_ROOM;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_QUEUE_FULL;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REPLAY_END;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REPLAY_FASTER;
@@ -1568,11 +1569,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.OrderButton {
   public java.lang.String getLabel();
   public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Hotkey, boolean);
   public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Hotkey, boolean, org.fogofwarlabs.sc4j.engine.content.type.UnitTag, org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
+  public org.fogofwarlabs.sc4j.engine.client.hud.OrderButton(org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.content.type.OrderType, java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Hotkey, boolean, org.fogofwarlabs.sc4j.engine.content.type.UnitTag, org.fogofwarlabs.sc4j.engine.content.type.UnitTag, org.fogofwarlabs.sc4j.engine.spatial.UnitFilter);
   public org.fogofwarlabs.sc4j.engine.client.input.Hotkey getHotkey();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getPointOrderType();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitTag getExcludedTag();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitTag getRequiredTag();
+  public org.fogofwarlabs.sc4j.engine.spatial.UnitFilter getFilter();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts {
@@ -3717,6 +3720,12 @@ public interface org.fogofwarlabs.sc4j.engine.client.video.VideoStream extends j
   public abstract void close();
 }
 
+public interface org.fogofwarlabs.sc4j.engine.client.view.CargoView extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet {
+  public abstract int getCapacity();
+  public abstract int getLoad();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getPassengers();
+}
+
 public interface org.fogofwarlabs.sc4j.engine.client.view.CombatView extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet {
   public abstract boolean isAttacking();
   public abstract int getArmor();
@@ -3856,6 +3865,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitFacetFactory<T ext
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.view.UnitFacets {
+  public static final org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<org.fogofwarlabs.sc4j.engine.client.view.CargoView> CARGO;
   public static final org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<org.fogofwarlabs.sc4j.engine.client.view.CombatView> COMBAT;
   public static final org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<org.fogofwarlabs.sc4j.engine.client.view.ConstructionView> CONSTRUCTION;
   public static final org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<org.fogofwarlabs.sc4j.engine.client.view.ProductionView> PRODUCTION;

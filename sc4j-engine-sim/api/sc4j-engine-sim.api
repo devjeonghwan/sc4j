@@ -25,6 +25,7 @@ public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict {
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NOT_COMPLETE;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NOT_OWNED;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NOT_QUEUEABLE;
+  public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict NO_ROOM;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict QUEUE_FULL;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict UNSUPPORTED;
   public static org.fogofwarlabs.sc4j.engine.action.ActionVerdict ofMissingCapacity(org.fogofwarlabs.sc4j.engine.content.type.CapacityKind);
@@ -44,6 +45,7 @@ public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason exte
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NOT_COMPLETE;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NOT_OWNED;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NOT_QUEUEABLE;
+  public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason NO_ROOM;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason QUEUE_FULL;
   public static final org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason UNSUPPORTED;
   public static org.fogofwarlabs.sc4j.engine.action.ActionVerdict$Reason valueOf(java.lang.String);
@@ -514,6 +516,67 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualState {
   public void startKeepingCallStack(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.animation.AnimationSet, org.fogofwarlabs.sc4j.engine.content.type.AnimationKind, org.fogofwarlabs.sc4j.engine.animation.AnimationProgram, int);
   public void startRaw(org.fogofwarlabs.sc4j.engine.entity.Entity, int, int, int, int, boolean);
   public void stop(org.fogofwarlabs.sc4j.engine.entity.Entity);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.cargo.CargoSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
+  public abstract boolean load(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract boolean unload(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int getCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int getLoad(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int getPassengerCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int unloadAll(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getPassengers(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkLoad(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.cargo.CargoSystem> KEY;
+}
+
+public class org.fogofwarlabs.sc4j.engine.cargo.LoadBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+  public org.fogofwarlabs.sc4j.engine.cargo.LoadBehavior(org.fogofwarlabs.sc4j.engine.cargo.CargoSystem, int);
+  public static final int DEFAULT_REACH = 6;
+  public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
+}
+
+public class org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem implements org.fogofwarlabs.sc4j.engine.cargo.CargoSystem {
+  protected org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem(org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem$Builder);
+  protected void onUnitExitedContainer(org.fogofwarlabs.sc4j.engine.lifecycle.UnitExitedContainerEvent);
+  protected void onUnitRemoved(org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent);
+  public boolean load(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public boolean unload(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getLoad(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getPassengerCount(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getSize(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getSlotCount();
+  public int unloadAll(org.fogofwarlabs.sc4j.engine.entity.Unit, int, int);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getPassengers(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkLoad(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findPassenger(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public static final int DEFAULT_SLOT_COUNT = 8;
+  public static final int MAXIMUM_SLOT_COUNT = 16;
+  public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem$Builder {
+  public org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem build();
+  public org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem$Builder setSlotCount(int);
+  public org.fogofwarlabs.sc4j.engine.cargo.StandardCargoSystem$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.cargo.UnitLoadingEvent extends org.fogofwarlabs.sc4j.engine.event.PreEvent {
+  public boolean isCancelled();
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict findRefusal();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getContainer();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.cargo.UnitLoadingEvent> TYPE;
+  public static org.fogofwarlabs.sc4j.engine.action.ActionVerdict askListeners(org.fogofwarlabs.sc4j.engine.event.EventChannel<org.fogofwarlabs.sc4j.engine.cargo.UnitLoadingEvent>, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void reset(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void setRefusal(org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
+}
+
+public class org.fogofwarlabs.sc4j.engine.cargo.UnloadBehavior implements org.fogofwarlabs.sc4j.engine.order.OrderBehavior<org.fogofwarlabs.sc4j.engine.order.OrderContext> {
+  public org.fogofwarlabs.sc4j.engine.cargo.UnloadBehavior(org.fogofwarlabs.sc4j.engine.cargo.CargoSystem, int);
+  public void update(org.fogofwarlabs.sc4j.engine.order.OrderContext, org.fogofwarlabs.sc4j.engine.entity.Unit);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.collision.CollisionSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem,org.fogofwarlabs.sc4j.engine.lifecycle.UnitPlacement {
@@ -1171,6 +1234,8 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitPropertie
   public static final org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> CAPACITY_USED;
   public static final org.fogofwarlabs.sc4j.engine.content.property.AmountsProperty<org.fogofwarlabs.sc4j.engine.content.type.ResourceKind> GATHER_AMOUNTS;
   public static final org.fogofwarlabs.sc4j.engine.content.property.CollisionShapeProperty COLLISION;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> CARGO_CAPACITY;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> CARGO_SIZE;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> DETECTION_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty COST;
   public static final org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty FOOTPRINT;
@@ -1664,6 +1729,8 @@ public final class org.fogofwarlabs.sc4j.engine.content.type.Stat<S extends org.
   public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.content.type.Stat<?>> KIND;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> ACCELERATION;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> ARMOR;
+  public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> CARGO_CAPACITY;
+  public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> CARGO_SIZE;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> DETECTION_RANGE;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> HIT_POINTS;
   public static final org.fogofwarlabs.sc4j.engine.content.type.Stat<org.fogofwarlabs.sc4j.engine.content.type.UnitType> SIGHT_RANGE;
@@ -5262,10 +5329,12 @@ public final class org.fogofwarlabs.sc4j.engine.rules.StandardOrders {
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getGuard();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getHoldPosition();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getIdle();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getLoad();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getMove();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getPatrol();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getReturnResources();
   public org.fogofwarlabs.sc4j.engine.content.type.OrderType getStop();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getUnload();
   public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders create(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders find(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema);
   public static org.fogofwarlabs.sc4j.engine.rules.StandardOrders find(org.fogofwarlabs.sc4j.engine.content.registry.ContentSchema, java.lang.String);

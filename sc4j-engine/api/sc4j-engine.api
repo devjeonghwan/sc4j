@@ -92,12 +92,16 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_GATHERING;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_HOLD;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_HOLDING;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_LOAD;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_LOADING;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_MOVE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_MOVING;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_PATROL;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_PATROLLING;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_RETURNING;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_STOP;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_UNLOAD;
+  public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_UNLOADING;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_CONTINUE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_DEFEAT;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OUTCOME_DRAW;
@@ -520,6 +524,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.CommandCardSetup {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.CommandCardUtils {
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.OrderButton> createOrderButtons(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.rules.StandardOrders, org.fogofwarlabs.sc4j.engine.app.AppTexts);
   public static java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.OrderButton> createOrderButtons(org.fogofwarlabs.sc4j.engine.rules.StandardOrders, org.fogofwarlabs.sc4j.engine.app.AppTexts);
   public static org.fogofwarlabs.sc4j.engine.app.scene.CommandCardSetup create(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>>, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, java.util.Locale, org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys);
   public static org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys createHotkeys();

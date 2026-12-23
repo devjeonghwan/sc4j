@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
+import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
+import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
+import org.fogofwarlabs.sc4j.engine.client.command.StandardSelectionRules;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -17,8 +20,9 @@ import java.util.function.Predicate;
 /**
  * Keeps the local player's selection of a game screen, the engine default {@link ScreenSelection}.
  * <p>
- * It uses an {@link OrderedSelection} without capacity limit, a {@link WorldPicker} and a {@link SelectionBox}. Each update drops selected units
- * that left the game or the map or that the local player does not see.
+ * It uses an {@link OrderedSelection}, a {@link WorldPicker} and a {@link SelectionBox} with the game's {@link SelectionRules} and
+ * {@link SelectionFilter}; by default the selection has no capacity limit and the box selects by the {@link StandardSelectionRules} through the
+ * engine filter. Each update drops selected units that left the game or the map or that the local player does not see.
  */
 public class StandardScreenSelection implements ScreenSelection {
     private final @NotNull GameView view;
@@ -30,18 +34,35 @@ public class StandardScreenSelection implements ScreenSelection {
     private final @NotNull Predicate<@NotNull Unit> keptUnits;
 
     /**
-     * Creates a {@link StandardScreenSelection} instance with an empty selection of {@link OrderedSelection#UNBOUNDED_CAPACITY}.
+     * Creates a {@link StandardScreenSelection} instance with an empty selection of {@link OrderedSelection#UNBOUNDED_CAPACITY} that selects by
+     * the {@link StandardSelectionRules} through the engine {@link SelectionFilter}.
      *
      * @param view    the game view
      * @param camera  the camera of the world view
      * @param capture the pointer capture that holds the selection box's drag
      */
     public StandardScreenSelection(@NotNull GameView view, @NotNull Camera camera, @NotNull PointerCapture capture) {
+        this(view, camera, capture, new StandardSelectionRules(view), OrderedSelection.UNBOUNDED_CAPACITY, SelectionFilter::new);
+    }
+
+    /**
+     * Creates a {@link StandardScreenSelection} instance with an empty selection.
+     *
+     * @param view          the game view
+     * @param camera        the camera of the world view
+     * @param capture       the pointer capture that holds the selection box's drag
+     * @param rules         the selection rules of the game
+     * @param capacity      the most units the selection holds, or {@link OrderedSelection#UNBOUNDED_CAPACITY}
+     * @param filterFactory the factory of the selection box's filter
+     * @throws IllegalArgumentException if the capacity is not positive
+     */
+    public StandardScreenSelection(@NotNull GameView view, @NotNull Camera camera, @NotNull PointerCapture capture,
+                                   @NotNull SelectionRules<Unit> rules, int capacity, SelectionFilter.@NotNull Factory<Unit> filterFactory) {
         this.view = view;
 
-        this.selection = new OrderedSelection(OrderedSelection.UNBOUNDED_CAPACITY);
+        this.selection = new OrderedSelection(capacity);
         this.picker    = new WorldPicker(view, camera);
-        this.box       = new SelectionBox(view, this.picker, this.selection, capture);
+        this.box       = new SelectionBox(view, this.picker, this.selection, capture, rules, filterFactory);
 
         this.keptUnits = this::isKept;
     }

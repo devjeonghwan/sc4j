@@ -1159,6 +1159,10 @@ HUD 위젯:
 - 규칙은 시뮬레이션에 남습니다: 행동(`OrderAction`, `TrainAction`, `ConstructAction`, `ResearchAction`, `RallyAction`, `CancelAction`)은 `PlayerActions.check*`의 `ActionVerdict`로 거부합니다.
 - `OrderAction`은 유닛마다 명령을 표적과 함께 검사하고(`checkOrder(request, unit, type, target, queued)`, 행동 커맨드의 미리 보기), 표적을 알기 전(커맨드 카드, 거부)에는 모든 표적 종류가 받는 표적인 유닛 자신의 위치로 검사합니다.
 - `StandardCommandCardSource`(`Builder`)는 선택한 유닛의 타입이 나열하고(`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`에서) 게임의 요구 조건이 그 유닛에 얻을 수 있게 하는 것(`RequirementResult.isAttainable`, `ProductionSystem.isOffered`)을 제시합니다.
+- 커맨드 카드 페이지는 선택 사항입니다. `CommandDisplay`는 열린 `CommandPage`를 가집니다(`getPage()`, 처음은 `CommandPage.ROOT`, `openPage(page)`, `closePage()`). 엔진 `CommandCard`는 하나를 가지고, 페이지가 없는 표시는 뿌리 페이지에 머뭅니다.
+  - `new OpenPageAction(display, page)`는 버튼이나 키로 페이지를 엽니다. `new OpenPageAction(display, CommandPage.ROOT)`는 뒤로 버튼입니다.
+  - 화면은 열린 페이지와 함께 소스에 묻습니다: `createButtons(player, selection, capacity, page)`, 기본값은 페이지 없는 메서드를 부릅니다.
+  - 화면은 선택이 바뀔 때, 페이지가 열린 동안 표적을 기다리던 행동이 더 기다리지 않을 때, 기다리는 행동이 없는 동안의 Escape에 페이지를 닫습니다. Escape를 가진 버튼이 무엇이든 그렇습니다.
 - `ConstructAction`은 커맨드가 실행하는 건설 행동의 미리 보기(`PlayerActions.build`)로 가리킨 부지를 검사하므로, 건설 시스템이 명령 시 부지를 검사할 때 규칙이 거부하는 부지처럼 명령이 거부될 부지를 거부합니다.
 - `CancelAction`은 커맨드 요청의 미리 보기가 허용할 때만(`PlayerActions.cancel`, `cancelResearch`) 취소를 보여 주고 제출하므로, 게임 시스템의 취소 규칙이 취소 버튼도 정합니다.
 - 배치 영역은 로컬 플레이어가 아는 부지대로 부지 격자의 셀(정사각이나 쿼터뷰 마름모)마다 `PlacementRules.checkSite`와 `checkCell`을 보여 줍니다.
@@ -1178,6 +1182,9 @@ HUD 위젯:
 - `setCameraDriver`(`CameraDriver`, 기본값 `StandardCameraDriver`: 화면 `Camera` 위의 키와 가장자리).
 - `setSelection`(`ScreenSelection`, 기본값 `StandardScreenSelection`): 엔진 선택 패널이 보여 주고 플레이어의 변경을 묻는 `EditableSelection`, 엔진 선택 레이어가 윤곽을 그리는 `SelectionDrag`, 커서가 묻는 `TargetPicker`(`getPicker()`).
   - `screen.setSelectionCapacity(n)`은 엔진 선택을 제한합니다.
+  - `new StandardScreenSelection(view, camera, capture, rules, capacity, filterFactory)`는 게임의 `SelectionRules`, 칸 수, `SelectionFilter.Factory`를 받습니다. 기본값은 `StandardSelectionRules`, 제한 없는 칸 수, 엔진 `SelectionFilter`입니다.
+  - 선택 상자는 팩토리로 필터를 만들고, 칸 수가 바뀌면 다시 만듭니다. 상자의 유닛을 자기 방식으로 고르는 게임은 `SelectionFilter`를 상속해 `filterBox`를 덮어씁니다.
+  - `EditableSelection`은 `select`, `add`, `remove`, `clear`를 받습니다. `add`와 `clear`의 기본값은 `select`를 요청합니다.
   - 선택과 부대 지정 목록은 아무 `Collection<? extends Unit>`을 받으므로, 게임은 자기 유닛 클래스의 목록을 넘깁니다.
 - `setIssuer`(`CommandIssuer`, 기본값은 화면을 `TargetPicker`로 쓰는 `StandardCommandIssuer`). 엔진 커맨드 카드와 행동은 이 계약으로 동작합니다.
   - 화면이 도는 동안 명령을 내리는 플레이어가 바뀌는 게임은 발행기에 플레이어 공급자를 줍니다: `StandardCommandIssuer.ofPlayerSupplier(() -> player, sink, selection, bindings, picker, targeting)`, 쓸 때마다 묻습니다.

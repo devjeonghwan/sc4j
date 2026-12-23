@@ -1159,6 +1159,10 @@ Client actions:
 - Rules stay in the simulation: the actions (`OrderAction`, `TrainAction`, `ConstructAction`, `ResearchAction`, `RallyAction`, `CancelAction`) refuse with the `ActionVerdict` of `PlayerActions.check*`.
 - `OrderAction` checks each unit's order with its target (`checkOrder(request, unit, type, target, queued)`, with the preview of the action's command), and before a target is known (the command card, a refusal) with the unit and its own position, a target every target kind takes.
 - `StandardCommandCardSource` (`Builder`) offers what the selected unit's type lists (`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, from `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`) and the game's requirements make attainable for it (`RequirementResult.isAttainable`, `ProductionSystem.isOffered`).
+- Command card pages are optional. A `CommandDisplay` holds its open `CommandPage` (`getPage()`, `CommandPage.ROOT` at first, `openPage(page)`, `closePage()`); the engine `CommandCard` keeps one and a display without pages stays on the root page.
+  - `new OpenPageAction(display, page)` opens a page from a button or key; `new OpenPageAction(display, CommandPage.ROOT)` is a back button.
+  - The screen asks the source with the open page, `createButtons(player, selection, capacity, page)`, whose default calls the method without the page.
+  - The screen closes the page when the selection changes, when the action that waited for its target while the page was open waits no longer, and on Escape while no action waits, whatever button holds Escape.
 - `ConstructAction` checks the pointed site with the preview of the build action its command executes (`PlayerActions.build`), so it refuses a site the order would be refused at, such as one the rules refuse when the construction system checks the site on order.
 - `CancelAction` shows and submits a cancel only when the preview of its command's request allows it (`PlayerActions.cancel`, `cancelResearch`), so the cancel rules of the game's systems decide the cancel button too.
 - The placement footprint shows `PlacementRules.checkSite` and `checkCell` per cell of the site grid (squares or isometric diamonds) as the local player knows the site.
@@ -1178,6 +1182,9 @@ Parts:
 - `setCameraDriver` (`CameraDriver`, default `StandardCameraDriver`: keys and edges over the screen's `Camera`).
 - `setSelection` (`ScreenSelection`, default `StandardScreenSelection`): an `EditableSelection`, which the engine selection panel shows and asks for the player's changes, a `SelectionDrag`, which the engine selection layer outlines, and the `TargetPicker` the cursor asks (`getPicker()`).
   - `screen.setSelectionCapacity(n)` limits the engine selection.
+  - `new StandardScreenSelection(view, camera, capture, rules, capacity, filterFactory)` takes the game's `SelectionRules`, capacity and `SelectionFilter.Factory`. The defaults are `StandardSelectionRules`, no capacity limit and the engine `SelectionFilter`.
+  - The selection box creates its filter through the factory, again when the capacity changed. A game that chooses the units of a box in its own way extends `SelectionFilter` and overrides `filterBox`.
+  - `EditableSelection` takes `select`, `add`, `remove` and `clear`; the defaults of `add` and `clear` request a `select`.
   - The selection and control group lists take any `Collection<? extends Unit>`, so a game passes lists of its own unit class.
 - `setIssuer` (`CommandIssuer`, default `StandardCommandIssuer` with the screen as its `TargetPicker`); the engine command card and the actions work through the contract.
   - A game whose issuing player changes while the screen runs gives the issuer a player supplier, `StandardCommandIssuer.ofPlayerSupplier(() -> player, sink, selection, bindings, picker, targeting)`, which it asks at each use.

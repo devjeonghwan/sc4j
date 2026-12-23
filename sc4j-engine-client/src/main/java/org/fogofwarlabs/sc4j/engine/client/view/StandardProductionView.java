@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * Reads the production facet of a unit as the engine default {@link ProductionView}, through the game's {@link ProductionSystem}.
  */
-final class StandardProductionView implements ProductionView {
+public class StandardProductionView implements ProductionView {
     /**
      * Creates a {@link StandardProductionView} instance for a unit.
      *
@@ -20,7 +20,7 @@ final class StandardProductionView implements ProductionView {
      * @param unit the unit
      * @return the created {@link StandardProductionView} instance
      */
-    static @NotNull ProductionView create(@NotNull Game game, @NotNull Unit unit) {
+    public static @NotNull ProductionView create(@NotNull Game game, @NotNull Unit unit) {
         return new StandardProductionView(unit, game.getSystem(ProductionSystem.KEY));
     }
 
@@ -28,7 +28,13 @@ final class StandardProductionView implements ProductionView {
     private final @NotNull Unit unit;
     private final @NotNull ProductionSystem production;
 
-    private StandardProductionView(@NotNull Unit unit, @NotNull ProductionSystem production) {
+    /**
+     * Creates a {@link StandardProductionView} instance for a unit.
+     *
+     * @param unit       the unit
+     * @param production the production system of the game
+     */
+    protected StandardProductionView(@NotNull Unit unit, @NotNull ProductionSystem production) {
         this.unit       = unit;
         this.production = production;
     }

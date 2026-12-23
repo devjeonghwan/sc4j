@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag;
+import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
@@ -392,6 +393,15 @@ final class GameScreenTest {
         }
 
         @Override
+        public void addListener(@NotNull Listener listener) {
+        }
+
+        @Override
+        public boolean removeListener(@NotNull Listener listener) {
+            return false;
+        }
+
+        @Override
         public void select(@NotNull Unit unit) {
         }
 
@@ -496,26 +506,21 @@ final class GameScreenTest {
      * Counts the input events and updates of a game's notices.
      */
     private static final class GameNotices implements ScreenNotices {
-        private @Nullable HudListener listener;
-
         private int events;
         private int updates;
 
         private GameNotices() {
-            this.listener = null;
-
             this.events  = 0;
             this.updates = 0;
         }
 
         @Override
-        public @Nullable HudListener getListener() {
-            return this.listener;
+        public void addListener(@NotNull HudListener listener) {
         }
 
         @Override
-        public void setListener(@Nullable HudListener listener) {
-            this.listener = listener;
+        public boolean removeListener(@NotNull HudListener listener) {
+            return false;
         }
 
         @Override
@@ -1095,7 +1100,7 @@ final class GameScreenTest {
 
         try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
-            screen.setListener(listener);
+            screen.addListener(listener);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             SkirmishSessionScenario.getOrderedSelection(screen).clear();
@@ -1141,7 +1146,7 @@ final class GameScreenTest {
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             float buttonY = HEIGHT - StandardHudLayout.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET;
 
-            screen.setListener(listener);
+            screen.addListener(listener);
             screen.setCommands(List.of(new CommandButton("Keeper", Key.K, train)), null);
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), 0);
@@ -1590,7 +1595,7 @@ final class GameScreenTest {
              GameScreen screen = createScreenOfGameRoute(skirmish, canvas, font, bindings, layer, routed)) {
             GameHud hud = Assertions.assertInstanceOf(GameHud.class, screen.getHud());
 
-            screen.setListener(listener);
+            screen.addListener(listener);
             screen.getSelection().select(keep);
             draw(screen);
             click(screen, PointerButton.LEFT, GAME_BUTTON_SIZE / 2, GAME_BUTTON_SIZE / 2);
@@ -1610,6 +1615,96 @@ final class GameScreenTest {
             Assertions.assertEquals(1, layer.themeCount, "the screen themes the game's world view");
             Assertions.assertFalse(screen.getWorldView().getLayers().contains(screen.getPlacement()));
             Assertions.assertEquals(3, routed.get(), "the game's route hands its own handler the press, the release and the key");
+        }
+    }
+
+    @Test
+    void a_game_builds_the_screen_with_its_own_placement_and_a_layer_added_to_the_engine_world_layers() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        CountingLayer terrain = new CountingLayer();
+        CountingLayer added = new CountingLayer();
+        List<PlacementLayer> placements = new ArrayList<>();
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             GameScreen screen = new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font,
+                                                        new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
+                     .setPlacement(context -> {
+                         PlacementLayer placement = new PlacementLayer(context.getCanvas(), context.getView(),
+                                                                       new WorldPicker(context.getView(), context.getCamera()));
+
+                         placements.add(placement);
+
+                         return placement;
+                     })
+                     .setWorldView(context -> {
+                         List<WorldLayer> layers = GameScreen.createStandardWorldLayers(context, terrain, null, false);
+
+                         layers.add(added);
+
+                         return new WorldView(layers);
+                     })
+                     .build()) {
+            List<WorldLayer> layers = screen.getWorldView().getLayers();
+
+            draw(screen);
+
+            Assertions.assertEquals(List.of(screen.getPlacement()), placements, "the screen holds the game's placement layer");
+            Assertions.assertEquals(7, layers.size(), "the engine terrain, unit, selection, rally, placement and fog layers and the game's layer");
+            Assertions.assertSame(terrain, layers.getFirst());
+            Assertions.assertInstanceOf(SelectionLayer.class, layers.get(2));
+            Assertions.assertSame(screen.getPlacement(), layers.get(4));
+            Assertions.assertSame(added, layers.getLast());
+            Assertions.assertEquals(1, terrain.drawCount);
+            Assertions.assertEquals(1, added.drawCount);
+        }
+    }
+
+    @Test
+    void every_hud_listener_hears_the_refusals_until_removed_and_a_closed_screen_leaves_a_shared_issuer() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        Game game = session.getGame();
+        Player player = session.getLocalPlayer();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        OrderedSelection selection = new OrderedSelection(OrderedSelection.UNBOUNDED_CAPACITY);
+        CommandIssuer issuer = new StandardCommandIssuer(player, session.getCommandSink(), selection, new KeyBindingTable<>(), (x, y) -> null);
+        TrainAction train = new TrainAction(game, new TrainUnitCommandType(TRAIN_ID), skirmish.getScenario().getKeeper());
+        RecordingListener first = new RecordingListener();
+        RecordingListener second = new RecordingListener();
+
+        Assertions.assertNotNull(player);
+
+        Unit keep = SkirmishScenario.spawnUnit(game, player, skirmish.getScenario().getKeep(), KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(keep);
+
+        selection.select(keep);
+        game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), 0);
+
+        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES)) {
+            try (GameScreen screen = new GameScreen.Builder(session, skirmish.getView(), canvas, new UiLayerStack(), font, new SquareProjection(),
+                                                            type -> type.getId().getName(), Locale.ENGLISH)
+                    .setIssuer(context -> issuer)
+                    .build()) {
+                screen.addListener(first);
+                screen.addListener(second);
+                issuer.run(train, false);
+
+                Assertions.assertEquals(List.of("Not enough gold."), first.messages);
+                Assertions.assertEquals(List.of("Not enough gold."), second.messages);
+                Assertions.assertTrue(screen.removeListener(first));
+                Assertions.assertFalse(screen.removeListener(first), "a removed listener is held no more");
+
+                issuer.run(train, false);
+
+                Assertions.assertEquals(1, first.messages.size());
+                Assertions.assertEquals(2, second.messages.size());
+            }
+
+            issuer.run(train, false);
+
+            Assertions.assertEquals(2, second.messages.size(), "the closed screen hears the issuer no more");
         }
     }
 

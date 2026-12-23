@@ -12,11 +12,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Tells a game screen's {@link HudListener} of HUD presses, refused actions, selections and production waits, the engine default
+ * Tells a game screen's {@link HudListener}s of HUD presses, refused actions, selections and production waits, the engine default
  * {@link ScreenNotices}.
  * <p>
+ * The listeners are called in the order they were added; a listener added or removed while they are called takes part from the next notice on.
  * Each update tells at most one producer of the local player that started waiting. Message lines come from {@link HudTexts}.
  */
 public class StandardScreenNotices implements ScreenNotices {
@@ -24,7 +26,7 @@ public class StandardScreenNotices implements ScreenNotices {
     private final @NotNull HudTexts texts;
     private final @NotNull ContentNames names;
 
-    private @Nullable HudListener listener;
+    private final @NotNull List<@NotNull HudListener> listeners;
 
     private boolean pressedInEvent;
     private boolean refusedInEvent;
@@ -33,7 +35,7 @@ public class StandardScreenNotices implements ScreenNotices {
     private @NotNull ActionVerdict waitingVerdict;
 
     /**
-     * Creates a {@link StandardScreenNotices} instance without listener.
+     * Creates a {@link StandardScreenNotices} instance without listeners.
      *
      * @param view  the game view
      * @param texts the engine texts of the messages
@@ -44,7 +46,7 @@ public class StandardScreenNotices implements ScreenNotices {
         this.texts = texts;
         this.names = names;
 
-        this.listener = null;
+        this.listeners = new CopyOnWriteArrayList<>();
 
         this.pressedInEvent = false;
         this.refusedInEvent = false;
@@ -54,21 +56,24 @@ public class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * @return the listener of the HUD's button presses and refused actions, or {@code null} for none
+     * Adds a listener of the HUD's button presses, selections, refused actions and waiting producers, called after the listeners added before it.
+     *
+     * @param listener the listener
      */
     @Override
-    public @Nullable HudListener getListener() {
-        return this.listener;
+    public void addListener(@NotNull HudListener listener) {
+        this.listeners.add(listener);
     }
 
     /**
-     * Sets the listener of the HUD's button presses and refused actions.
+     * Removes a listener of the HUD's button presses, selections, refused actions and waiting producers.
      *
-     * @param listener the listener, or {@code null} for none
+     * @param listener the listener
+     * @return {@code true} if the notices held the listener, {@code false} otherwise
      */
     @Override
-    public void setListener(@Nullable HudListener listener) {
-        this.listener = listener;
+    public boolean removeListener(@NotNull HudListener listener) {
+        return this.listeners.remove(listener);
     }
 
 
@@ -90,7 +95,7 @@ public class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Ends an input event and tells the listener of its HUD button press unless an action was refused in the event.
+     * Ends an input event and tells the listeners of its HUD button press unless an action was refused in the event.
      */
     @Override
     public void endEvent() {
@@ -102,44 +107,48 @@ public class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Tells the listener of a HUD button press at once unless an action was refused in the current event.
+     * Tells the listeners of a HUD button press at once unless an action was refused in the current event.
      */
     @Override
     public void reportPress() {
-        HudListener current = this.listener;
+        if (this.refusedInEvent) {
+            return;
+        }
 
-        if (current != null && !this.refusedInEvent) {
-            current.onButtonPressed();
+        for (HudListener listener : this.listeners) {
+            listener.onButtonPressed();
         }
     }
 
     /**
-     * Tells the listener of a refused action with the refusal as a message line.
+     * Tells the listeners of a refused action with the refusal as a message line.
      *
      * @param refusal the refused verdict
      */
     @Override
     public void reportRefusal(@NotNull ActionVerdict refusal) {
-        HudListener current = this.listener;
-
         this.refusedInEvent = true;
 
-        if (current != null) {
-            current.onCommandRefused(refusal, this.describe(refusal));
+        if (this.listeners.isEmpty()) {
+            return;
+        }
+
+        String message = this.describe(refusal);
+
+        for (HudListener listener : this.listeners) {
+            listener.onCommandRefused(refusal, message);
         }
     }
 
     /**
-     * Tells the listener that the player's input selected units.
+     * Tells the listeners that the player's input selected units.
      *
      * @param units the selected units in selection order
      */
     @Override
     public void reportSelection(@NotNull List<@NotNull Unit> units) {
-        HudListener current = this.listener;
-
-        if (current != null) {
-            current.onUnitsSelected(units);
+        for (HudListener listener : this.listeners) {
+            listener.onUnitsSelected(units);
         }
     }
 
@@ -165,7 +174,7 @@ public class StandardScreenNotices implements ScreenNotices {
     }
 
     /**
-     * Tells the listener of the production waits since the last update.
+     * Tells the listeners of the production waits since the last update.
      * <p>
      * Tells the first producer of the local player that started waiting since the last update.
      */
@@ -173,13 +182,18 @@ public class StandardScreenNotices implements ScreenNotices {
     public void update() {
         Unit started = this.waitingProducer;
         ActionVerdict startedVerdict = this.waitingVerdict;
-        HudListener current = this.listener;
 
         this.waitingProducer = null;
         this.waitingVerdict  = ActionVerdict.ALLOWED;
 
-        if (started != null && current != null) {
-            current.onProductionWaiting(started, startedVerdict, this.describe(startedVerdict));
+        if (started == null || this.listeners.isEmpty()) {
+            return;
+        }
+
+        String message = this.describe(startedVerdict);
+
+        for (HudListener listener : this.listeners) {
+            listener.onProductionWaiting(started, startedVerdict, message);
         }
     }
 

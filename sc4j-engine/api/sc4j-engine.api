@@ -217,6 +217,10 @@ public final class org.fogofwarlabs.sc4j.engine.app.FrameContext extends java.la
   public static org.fogofwarlabs.sc4j.engine.app.FrameContext[] values();
 }
 
+public interface org.fogofwarlabs.sc4j.engine.app.FrameListener {
+  public abstract void onFrame(long);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.app.FrameRenderer {
   public abstract void render(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.client.display.UiSurface) throws java.io.IOException;
 }
@@ -287,6 +291,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public boolean isInputScripted();
   public boolean isKeyDown(org.fogofwarlabs.sc4j.engine.client.input.Key);
   public boolean isQuitRequested();
+  public boolean removeFrameListener(org.fogofwarlabs.sc4j.engine.app.FrameListener);
   public boolean removeInputHandler(org.fogofwarlabs.sc4j.engine.client.input.InputHandler);
   public boolean unbindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
   public float getAudioFade();
@@ -321,6 +326,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public static final java.lang.String DRAW_SECTION = "draw";
   public static final java.lang.String PROFILE_LOOP_NAME = "client";
   public static final java.lang.String UPDATE_SECTION = "update";
+  public void addFrameListener(org.fogofwarlabs.sc4j.engine.app.FrameListener);
   public void addInputHandler(org.fogofwarlabs.sc4j.engine.client.input.InputHandler);
   public void bindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource);
   public void bindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, org.fogofwarlabs.sc4j.manifest.settings.SettingKey<java.lang.Integer>);
@@ -719,6 +725,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   protected final void showOutcome(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.game.PlayerSlot, java.lang.String);
   protected org.fogofwarlabs.sc4j.engine.app.scene.SessionScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
   protected org.fogofwarlabs.sc4j.engine.player.Player findStartPlayer();
+  protected void configureScreen(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder);
   protected void onLeft();
   protected void onLineSubmitted(java.lang.String);
   protected void onMenuOpened(boolean);

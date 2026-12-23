@@ -414,7 +414,7 @@ final class ProductionQueuePanelTest {
                                                                   type -> type.getId().getName(), screen.getTexts());
 
             screen.getHud().setQueueDisplay(panel);
-            screen.setListener(listener);
+            screen.addListener(listener);
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
             session.runTick();

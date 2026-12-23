@@ -22,7 +22,7 @@ import java.util.List;
  * Reads the combat facet of a unit as the engine default {@link CombatView}, through the game's {@link CombatSystem}, the content's damage layers
  * and the unit type table.
  */
-final class StandardCombatView implements CombatView {
+public class StandardCombatView implements CombatView {
     /**
      * Creates a {@link StandardCombatView} instance for a unit.
      *
@@ -30,7 +30,7 @@ final class StandardCombatView implements CombatView {
      * @param unit the unit
      * @return the created {@link StandardCombatView} instance, or {@code null} if the game has no combat system
      */
-    static @Nullable CombatView create(@NotNull Game game, @NotNull Unit unit) {
+    public static @Nullable CombatView create(@NotNull Game game, @NotNull Unit unit) {
         CombatSystem combat = game.findSystem(CombatSystem.KEY);
 
         return combat != null ? new StandardCombatView(game, unit, combat) : null;
@@ -48,7 +48,14 @@ final class StandardCombatView implements CombatView {
     private final @NotNull OrderSystem orders;
     private final @NotNull TypeTable<UnitType> unitTypes;
 
-    private StandardCombatView(@NotNull Game game, @NotNull Unit unit, @NotNull CombatSystem combat) {
+    /**
+     * Creates a {@link StandardCombatView} instance for a unit.
+     *
+     * @param game   the game of the unit
+     * @param unit   the unit
+     * @param combat the combat system of the game
+     */
+    protected StandardCombatView(@NotNull Game game, @NotNull Unit unit, @NotNull CombatSystem combat) {
         this.game = game;
         this.unit = unit;
 

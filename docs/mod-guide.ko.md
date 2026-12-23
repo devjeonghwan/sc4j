@@ -963,6 +963,7 @@ private static void copySeeds(ModContext context) throws IOException {
   - `true`를 돌려주는 처리기는 이벤트를 가져가 경로를 끝냅니다: 뒤의 처리기, 레이어, 레이어 드래그, 씬은 보지 못합니다.
   - `false`를 돌려주는 처리기는 입력을 따라가기만 합니다. 예를 들어 포인터와 버튼 상태, 클라이언트 전체 단축키, 게임이 기록하는 키 상태입니다.
   - 처리기는 지울 때까지 씬 전환을 넘어 남습니다.
+- 프레임 리스너(`client.addFrameListener(listener)`, `removeFrameListener`, `onFrame(time)`을 가진 `FrameListener`)는 프레임마다 더한 순서대로, 씬 전환과 음악 갱신 뒤, 씬 갱신 전에 돌며, 지울 때까지 씬 전환을 넘어 남습니다.
 - 게임이 있고 클라이언트가 없는 모드는 엔진 기본 클라이언트를 받습니다([2.5.13절](#2513-엔진-기본-클라이언트)).
 
 #### 2.5.2 화면 표시와 오디오
@@ -1168,6 +1169,7 @@ HUD 위젯:
 - `UnitView.getQueuedOrders()`는 현재 명령 뒤의 명령을 읽습니다(기본은 없음). 배치 레이어는 선택한 유닛의 대기 중인 건설 명령의 부지를 보여 줍니다.
 - 생산 패싯은 대기열을 항목으로 읽습니다(`ProductionView.getQueueEntries()`). 대기열 패널은 누른 항목을 취소합니다(`CancelAction.cancelEntry`).
 - 게임은 자기 `ViewFacet`을 더하거나 `setFacet(facet, factory)`로 엔진 패싯의 팩토리를 바꿉니다.
+  - 엔진 팩토리는 공개입니다(`StandardCombatView::create`, `StandardProductionView`, `StandardResearchView`, `StandardConstructionView`, `StandardRallyPointView`, `StandardResourceView`, `StandardCargoView`). 그래서 게임의 팩토리가 이를 다시 쓰거나 감쌉니다.
 - `getUnits()`는 게임의 유닛을, `getDyingUnits()`는 죽는 유닛을 줍니다. 유닛 레이어는 둘을 한 깊이 순서로 그리며(`UnitDrawOrder`), 죽는 유닛은 죽음 애니메이션의 프레임으로 그립니다. 선택, 고르기, 표적은 죽는 유닛을 보지 못합니다.
 
 클라이언트 행동:
@@ -1190,18 +1192,23 @@ HUD 위젯:
 
 부분:
 
-- 각 부분은 엔진 기본값을 가진 계약이며, 게임은 팩토리로 바꿉니다. 팩토리는 `GameScreen.PartContext`를 받습니다: 화면의 컨텍스트, 표적 선택기와 입력 단계, 그리고 먼저 만든 부분들(순서: 카메라 드라이버, 선택, 발행기, 배치 레이어, 월드 뷰, HUD, 알림, 입력 경로). 뒤의 부분을 물으면 예외를 던집니다.
+- 각 부분은 엔진 기본값을 가진 계약이며, 게임은 팩토리로 바꿉니다. 팩토리는 `GameScreen.PartContext`를 받습니다: 화면의 컨텍스트, 표적 선택기와 입력 단계, 그리고 먼저 만든 부분들(순서: 카메라 드라이버, 선택, 발행기, 배치 레이어, 월드 뷰, HUD, 대기 창, 알림, 입력 경로). 뒤의 부분을 물으면 예외를 던집니다.
 - `setCameraDriver`(`CameraDriver`, 기본값 `StandardCameraDriver`: 화면 `Camera` 위의 키와 가장자리).
 - `setSelection`(`ScreenSelection`, 기본값 `StandardScreenSelection`): 엔진 선택 패널이 보여 주고 플레이어의 변경을 묻는 `EditableSelection`, 엔진 선택 레이어가 윤곽을 그리는 `SelectionDrag`, 커서가 묻는 `TargetPicker`(`getPicker()`).
   - `screen.setSelectionCapacity(n)`은 엔진 선택을 제한합니다.
   - 선택과 부대 지정 목록은 아무 `Collection<? extends Unit>`을 받으므로, 게임은 자기 유닛 클래스의 목록을 넘깁니다.
+  - `Selection.addListener(listener)`와 `removeListener`는 `Selection.Listener`에 바뀔 때마다 알립니다. 예를 들어 명령 카드의 페이지를 닫을 때 씁니다.
 - `setIssuer`(`CommandIssuer`, 기본값은 화면을 `TargetPicker`로 쓰는 `StandardCommandIssuer`). 엔진 커맨드 카드와 행동은 이 계약으로 동작합니다.
   - 화면이 도는 동안 명령을 내리는 플레이어가 바뀌는 게임은 발행기에 플레이어 공급자를 줍니다: `StandardCommandIssuer.ofPlayerSupplier(() -> player, sink, selection, bindings, picker, targeting)`, 쓸 때마다 묻습니다.
+  - `issuer.addListener(listener)`와 `removeListener`는 `CommandIssuer.Listener`에 보낸 커맨드(`onCommandSubmitted`)와 거부된 행동(`onCommandRefused`)을 알립니다. 예를 들어 명령 표시를 그릴 때 씁니다. 화면은 자기 알림을 하나로 더하고 닫을 때 뺍니다.
+- `setPlacement`(`PlacementLayer`, 기본값은 선택의 대기 건설 자리도 보여 주는 엔진 레이어). 화면이 이를 옮기고 보이고 숨기며 자리를 여기서 고릅니다.
 - `setWorldView`(`WorldView`. 컨텍스트의 `getPlacement()`를 넣을 수 있음).
+  - `GameScreen.createStandardWorldLayers(context, terrainLayer, unitLayer, damagedUnitBarsShown)`는 엔진 레이어를 새 목록으로 줍니다(지형, 유닛, 선택, 집결 지점, 배치, 안개). 게임은 레이어를 끼우거나 바꾸거나 빼고 목록을 `WorldView`로 감쌉니다.
   - 월드 레이어와 배치 레이어는 `WorldLayer.setTheme`으로 테마를 받습니다.
   - 월드 레이어는 부분 단계가 부르는 `WorldLayer.update(milliseconds, interfaceTicks)`에서 시간 있는 시각을 돌립니다.
 - `setHud`(게임 자신의 `HudLayer`).
-- `setNotices`(`ScreenNotices`, 기본값 `StandardScreenNotices`, `HudListener`의 공급원). 대기를 시작한 생산자는 시뮬레이션의 `ProductionWaitListener`에서 오며, 화면은 갱신 때 저널의 재생 단계(`TickEffects.play()`)로 듣되, 생산자가 대기를 시작한 그 유닛일 때만 듣습니다.
+- `setWaitingDialog`(`WaitingDialog`, 네트워크 세션에서만 만듦. 기본값은 화면 글꼴의 엔진 창).
+- `setNotices`(`ScreenNotices`, 기본값 `StandardScreenNotices`, `screen.addListener`로 더하고 `removeListener`로 빼는 `HudListener`들의 공급원). 대기를 시작한 생산자는 시뮬레이션의 `ProductionWaitListener`에서 오며, 화면은 갱신 때 저널의 재생 단계(`TickEffects.play()`)로 듣되, 생산자가 대기를 시작한 그 유닛일 때만 듣습니다.
 - `setInput`(`ScreenInput`. 컨텍스트의 `getIssuerStep()`과 `getHudStep()`은 게임 자신의 경로를 위한 화면의 단계).
 
 갱신:
@@ -1256,6 +1263,7 @@ HUD 위젯:
 자체 클라이언트:
 
 - 자기 씬을 가진 모드는 자기 모습으로 `StandardClient`를 만들고, 자기 메인 메뉴를 정하고(`setMenu`), 자기 씬에서 `StandardOptionsPopup.open`, `GameFileListScene.createReplayList`, `StandardReplayScene` 같은 엔진 씬을 엽니다.
+- `SessionScene`(게임, 네트워크, 리플레이 씬의 바탕)은 모습의 월드와 스크롤 속도 설정으로 화면을 만듭니다. 하위 클래스는 빌드 전에 도는 `configureScreen(builder)`를 덮어써 화면의 부분을 바꿉니다.
 - `LocalGameScene`은 로컬 게임 씬의 공통 부분입니다: 설정에서 만든 새 게임이나 저장에서 불러온 게임, 게임 속도의 페이싱, 리플레이 기록, 게임 메뉴의 일시정지. 하위 클래스는 세션을 만들고(`createSession(context, game)`, 로컬 플레이어가 있거나 없음) 결정된 게임 다음에 보일 것을 보여 줍니다(`onDecided(game, replay)`).
 - `ClientLook.createWorld`는 게임 화면에 모드 자신의 월드를 주고, `drawLoadingPicture`, `drawOutcomePicture`, `playMusic`은 엔진 씬에 그림과 음악을 줍니다.
 

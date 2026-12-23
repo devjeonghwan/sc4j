@@ -141,7 +141,12 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertNotNull(worker);
 
-        issuer.setRefusalListener(refusals::add);
+        issuer.addListener(new CommandIssuer.Listener() {
+            @Override
+            public void onCommandRefused(@NotNull ActionVerdict refusal) {
+                refusals.add(refusal);
+            }
+        });
         game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
         selection.select(worker);
 

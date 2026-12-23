@@ -3,10 +3,13 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -28,13 +31,14 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests that the default session scenes follow the run's engine settings: a local game starts at the game speed, and the screen's camera
  * scrolls at the scroll speed while the screen is shown, also after the scene opens again. Also tests that the game menu cannot save a local
  * game without local player, that a game scene plays the game music, and that only a session with local player notifies, while its screen is
- * shown.
+ * shown, and that a scene configures the screen it opens.
  */
 final class SessionSceneTest {
     private static final int MAP_SIZE = 16;
@@ -210,6 +214,33 @@ final class SessionSceneTest {
             Assertions.assertNotSame(first, second);
             assertScrollSpeed(FAST, second, "The screen of the scene opened again follows the scroll speed.");
             assertScrollSpeed(SLOW, first, "The replaced screen no longer follows the scroll speed.");
+        }
+    }
+
+    @Test
+    void a_scene_configures_the_screen_it_opens_after_the_engine_parts(@TempDir @NotNull Path storage) throws IOException, ModException {
+        OpenMapGames games = new OpenMapGames();
+        List<PlacementLayer> placements = new ArrayList<>();
+
+        try (StandardClientScenario scenario = new StandardClientScenario(storage, games)) {
+            StandardGameScene scene = new StandardGameScene(scenario.getStandard(), games.createSetup(games.getMaps().getFirst(), SEED)) {
+                @Override
+                protected void configureScreen(GameScreen.@NotNull Builder builder) {
+                    builder.setPlacement(context -> {
+                        PlacementLayer placement = new PlacementLayer(context.getCanvas(), context.getView(),
+                                                                      new WorldPicker(context.getView(), context.getCamera()));
+
+                        placements.add(placement);
+
+                        return placement;
+                    });
+                }
+            };
+
+            scenario.start(scene);
+
+            Assertions.assertEquals(List.of(scene.getScreen().getPlacement()), placements, "the screen holds the scene's placement layer");
+            Assertions.assertInstanceOf(StandardCameraDriver.class, scene.getScreen().getCameraDriver(), "the engine parts stay");
         }
     }
 

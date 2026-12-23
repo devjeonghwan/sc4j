@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Engine default {@link SelectionDrag}: selects units with the pointer in the world view by a game's {@link SelectionRules} through a
- * {@link SelectionFilter}, by default with the {@link StandardSelectionRules}:
+ * {@link SelectionFilter} of the selection's capacity, by default with the {@link StandardSelectionRules} and the engine filter:
  * <ul>
  * <li>a left click selects the listed unit the player sees there alone; with Shift held it removes a selected unit or merges it into the
  * selection;</li>
@@ -84,6 +84,7 @@ public final class SelectionBox implements SelectionDrag {
     private final @NotNull OrderedSelection selection;
     private final @NotNull PointerCapture capture;
     private final @NotNull SelectionRules<Unit> rules;
+    private final SelectionFilter.@NotNull Factory<Unit> filterFactory;
 
     private final @NotNull List<@NotNull Unit> found;
     private final float @NotNull [] corners;
@@ -111,7 +112,7 @@ public final class SelectionBox implements SelectionDrag {
     }
 
     /**
-     * Creates a {@link SelectionBox} instance.
+     * Creates a {@link SelectionBox} instance that selects through the engine {@link SelectionFilter}.
      *
      * @param view      the game view
      * @param picker    the picker of the world view, which converts positions in logical units to the world
@@ -121,18 +122,34 @@ public final class SelectionBox implements SelectionDrag {
      */
     public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection, @NotNull PointerCapture capture,
                         @NotNull SelectionRules<Unit> rules) {
-        this.view      = view;
-        this.picker    = picker;
-        this.selection = selection;
-        this.capture   = capture;
-        this.rules     = rules;
+        this(view, picker, selection, capture, rules, SelectionFilter::new);
+    }
+
+    /**
+     * Creates a {@link SelectionBox} instance.
+     *
+     * @param view          the game view
+     * @param picker        the picker of the world view, which converts positions in logical units to the world
+     * @param selection     the local player's selection
+     * @param capture       the client's pointer capture, which holds the box's drag
+     * @param rules         the selection rules of the game
+     * @param filterFactory the factory of the filter, called again with the selection's new capacity after it changed
+     */
+    public SelectionBox(@NotNull GameView view, @NotNull WorldPicker picker, @NotNull OrderedSelection selection, @NotNull PointerCapture capture,
+                        @NotNull SelectionRules<Unit> rules, SelectionFilter.@NotNull Factory<Unit> filterFactory) {
+        this.view          = view;
+        this.picker        = picker;
+        this.selection     = selection;
+        this.capture       = capture;
+        this.rules         = rules;
+        this.filterFactory = filterFactory;
 
         this.found   = new ArrayList<>();
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
 
         this.drag = new BoxDrag();
 
-        this.filter = new SelectionFilter<>(selection.getCapacity(), rules);
+        this.filter = filterFactory.create(selection.getCapacity(), rules);
 
         this.dragging = false;
         this.startX   = 0;
@@ -298,7 +315,7 @@ public final class SelectionBox implements SelectionDrag {
      */
     private @NotNull SelectionFilter<Unit> findFilter() {
         if (this.filter.getCapacity() != this.selection.getCapacity()) {
-            this.filter = new SelectionFilter<>(this.selection.getCapacity(), this.rules);
+            this.filter = this.filterFactory.create(this.selection.getCapacity(), this.rules);
         }
 
         return this.filter;

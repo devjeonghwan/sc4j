@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
@@ -796,7 +797,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private @Nullable CommandDisplay commandCardDisplay;
     private int commandCardChanges;
     private int commandCardTime;
+    private @NotNull CommandPage commandCardPage;
     private final @NotNull List<@NotNull String> commandCardLabels;
+
+    private @NotNull CommandPage commandPage;
+    private int commandPageChanges;
+    private boolean commandPageWaiting;
 
     private GameScreen(@NotNull Builder builder) {
         PartContext context = new PartContext(this);
@@ -883,7 +889,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.commandCardDisplay = this.hud.getCommandDisplay();
         this.commandCardChanges = STALE_CARD;
         this.commandCardTime    = 0;
+        this.commandCardPage    = CommandPage.ROOT;
         this.commandCardLabels  = new ArrayList<>();
+
+        this.commandPage        = CommandPage.ROOT;
+        this.commandPageChanges = 0;
+        this.commandPageWaiting = false;
 
         this.simulation.addTickListener(this.waitListener);
         this.issuer.addListener(this.refusalNotices);
@@ -1157,8 +1168,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Sets the source of the command display's buttons and the action of a right press on the map.
      * <p>
-     * Each update asks the source for the buttons of the local player's selection when the selection, the game time or the command display
-     * changed, and shows them when their labels changed.
+     * Each update asks the source for the buttons of the local player's selection and the command display's open page when the selection, the
+     * game time, the page or the command display changed, and shows them when the page or their labels changed. The update closes the open
+     * page when the selection changed since the page opened and when the action that waited for its target while the page was open waits no
+     * longer; Escape closes it while no action waits ({@link #handleIssuerInput}). Setting a source closes the open page.
      *
      * @param source        the source, or {@code null} to keep the buttons set with {@link #setCommands}
      * @param defaultAction the action of a right press on the map, or {@code null} for none
@@ -1172,6 +1185,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.issuer.setDefaultAction(defaultAction);
 
         if (commands != null) {
+            commands.closePage();
             commands.setButtons(List.of());
         }
     }
@@ -1447,14 +1461,20 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Hands a key event, or a pointer press while an action is pending or of a button other than the left one, to the issuer.
      * <p>
-     * An event the issuer takes cancels the selection drag.
+     * Escape while no action is pending closes the command display's open page instead ({@link CommandDisplay#closePage}), whatever button
+     * holds the key. An event the issuer takes cancels the selection drag.
      *
      * @param event the event
-     * @return {@code true} if the issuer took the event, {@code false} otherwise
+     * @return {@code true} if the issuer took the event or Escape closed a page, {@code false} otherwise
      */
     public boolean handleIssuerInput(@NotNull InputEvent event) {
         boolean pointerPress = event.getType() == InputEvent.Type.BUTTON_PRESSED;
         boolean translated = this.issuer.getPendingAction() != null || event.getButton() != PointerButton.LEFT;
+        CommandDisplay card = this.hud.getCommandDisplay();
+
+        if (event.isKeyDown() && event.getKey() == Key.ESCAPE && this.issuer.getPendingAction() == null && card != null && card.closePage()) {
+            return true;
+        }
 
         if ((event.isKeyEvent() || pointerPress && translated) && this.issuer.handleInput(event)) {
             this.selection.cancelDrag();
@@ -1533,8 +1553,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Asks the card source for the buttons of the selection when the selection, the game time or the command display changed, and shows them
-     * when their labels changed.
+     * Closes the command display's open page when it is due ({@link #updateCommandPage}), then asks the card source for the buttons of the
+     * selection and the open page when the selection, the game time, the page or the command display changed, and shows them when the page or
+     * their labels changed.
      */
     private void updateCommandCard(@Nullable Player player) {
         CommandCardSource source = this.commandCardSource;
@@ -1549,17 +1570,23 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.commandCardLabels.clear();
         }
 
-        if (source == null || player == null || card == null || changes == this.commandCardChanges && time == this.commandCardTime) {
+        CommandPage page = card != null ? this.updateCommandPage(card, changes) : CommandPage.ROOT;
+
+        if (source == null || player == null || card == null ||
+            changes == this.commandCardChanges && time == this.commandCardTime && page == this.commandCardPage) {
             return;
         }
 
+        boolean turned = page != this.commandCardPage;
+
         this.commandCardChanges = changes;
         this.commandCardTime    = time;
+        this.commandCardPage    = page;
 
         List<Unit> units = selected.getUnits();
-        List<CommandButton> buttons = units.isEmpty() ? List.of() : source.createButtons(player, units, card.getCellCount());
+        List<CommandButton> buttons = units.isEmpty() ? List.of() : source.createButtons(player, units, card.getCellCount(), page);
 
-        if (this.hasLabels(buttons)) {
+        if (!turned && this.hasLabels(buttons)) {
             return;
         }
 
@@ -1570,6 +1597,35 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         card.setButtons(buttons);
+    }
+
+    /**
+     * Closes the command display's open page when the selection changed since the page opened and when the action that waited for its target
+     * while the page was open waits no longer.
+     *
+     * @param card    the command display
+     * @param changes the selection's change count
+     * @return the open page afterwards
+     */
+    private @NotNull CommandPage updateCommandPage(@NotNull CommandDisplay card, int changes) {
+        CommandPage page = card.getPage();
+        boolean waiting = this.issuer.getPendingAction() != null;
+
+        if (page != this.commandPage) {
+            this.commandPage        = page;
+            this.commandPageChanges = changes;
+        } else if (page != CommandPage.ROOT && (changes != this.commandPageChanges || this.commandPageWaiting && !waiting)) {
+            card.closePage();
+
+            page = card.getPage();
+
+            this.commandPage        = page;
+            this.commandPageChanges = changes;
+        }
+
+        this.commandPageWaiting = waiting;
+
+        return page;
     }
 
     /**

@@ -33,6 +33,8 @@ import java.util.List;
  * A left press on an enabled button or its {@link Hotkey} runs the button's action through the {@link CommandIssuer}, queued while Shift is held.
  * The pending targeted action's button is drawn latched; a disabled button, a refused action's button and every button while nothing is selected
  * are drawn unavailable.
+ * <p>
+ * The card holds its open {@link CommandPage} ({@link #openPage}); it starts on {@link CommandPage#ROOT}.
  */
 public final class CommandCard extends Container implements CommandDisplay {
     /**
@@ -88,6 +90,8 @@ public final class CommandCard extends Container implements CommandDisplay {
     private @NotNull GridLayout grid;
     private int @NotNull [] cells;
 
+    private @NotNull CommandPage page;
+
     /**
      * Creates a {@link CommandCard} instance without buttons.
      *
@@ -112,6 +116,8 @@ public final class CommandCard extends Container implements CommandDisplay {
 
         this.grid  = this.createGrid(columns, rows);
         this.cells = new int[0];
+
+        this.page = CommandPage.ROOT;
 
         this.setLayout(new CellLayout());
     }
@@ -219,6 +225,26 @@ public final class CommandCard extends Container implements CommandDisplay {
         } else {
             this.setButtons(List.of());
         }
+    }
+
+    /**
+     * Returns the open page.
+     *
+     * @return the open page, {@link CommandPage#ROOT} while no other page is open
+     */
+    @Override
+    public @NotNull CommandPage getPage() {
+        return this.page;
+    }
+
+    /**
+     * Opens a page in place of the open one; {@link CommandPage#ROOT} closes the open page.
+     *
+     * @param page the page
+     */
+    @Override
+    public void openPage(@NotNull CommandPage page) {
+        this.page = page;
     }
 
     /**

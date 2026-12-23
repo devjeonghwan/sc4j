@@ -195,6 +195,7 @@ public final class OrderedSelection implements EditableSelection {
      * @param unit the unit
      * @return {@code true} if the unit was added, {@code false} if it is already selected or the selection is full
      */
+    @Override
     public boolean add(@NotNull Unit unit) {
         if (!this.append(unit)) {
             return false;
@@ -276,6 +277,7 @@ public final class OrderedSelection implements EditableSelection {
     /**
      * Removes every unit.
      */
+    @Override
     public void clear() {
         this.units.clear();
         this.changeCount++;

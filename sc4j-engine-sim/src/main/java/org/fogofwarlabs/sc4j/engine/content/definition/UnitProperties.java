@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.ability.EnergySystem;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.property.*;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.production.Transformation;
+import org.fogofwarlabs.sc4j.engine.production.TransformationSystem;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.jetbrains.annotations.NotNull;
 
@@ -155,6 +157,12 @@ public final class UnitProperties {
      */
     public static final @NotNull ConstantProperty<Integer> ENERGY_REGENERATION = new ConstantProperty<>("energyRegeneration", 0,
                                                                                                         UnitProperties::readAmount);
+    /**
+     * The transformations a unit of the type starts in place, a constant list; none by default ({@link PlayerActions#getTransformationOffers},
+     * {@link TransformationSystem}).
+     */
+    public static final @NotNull ConstantProperty<List<Transformation>> TRANSFORMATIONS = new ConstantProperty<>("transformations", List.of(),
+                                                                                                                 Transformation::readList);
 
     private static final @NotNull List<@NotNull TypeProperty<?>> PROPERTIES = List.of(FACTION, MOTION_PROFILE, MOVEMENT_LAYER, HIT_POINTS, ARMOR,
                                                                                       SIGHT_RANGE, TARGET_ACQUISITION_RANGE, WEAPONS, COST,
@@ -162,7 +170,8 @@ public final class UnitProperties {
                                                                                       COLLISION, TAGS, IDLE_ORDER, GATHER_AMOUNTS, ACCEPTED_RESOURCES,
                                                                                       VISUAL, DYING_TIME, TRAINS, BUILDS, RESEARCHES, UPGRADES,
                                                                                       DETECTION_RANGE, CARGO_CAPACITY, CARGO_SIZE, ABILITIES,
-                                                                                      MAXIMUM_ENERGY, START_ENERGY, ENERGY_REGENERATION);
+                                                                                      MAXIMUM_ENERGY, START_ENERGY, ENERGY_REGENERATION,
+                                                                                      TRANSFORMATIONS);
 
     /**
      * @return the engine properties of the kind in registration order

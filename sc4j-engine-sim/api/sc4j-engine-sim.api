@@ -160,6 +160,7 @@ public final class org.fogofwarlabs.sc4j.engine.action.PlayerActions {
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getConstructionOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UnitType> getTrainingOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public java.util.List<org.fogofwarlabs.sc4j.engine.content.type.UpgradeType> getUpgradeOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.production.Transformation> getTransformationOffers(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionRequest getRequest(org.fogofwarlabs.sc4j.engine.player.Player);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict assignOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict assignOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
@@ -168,12 +169,14 @@ public final class org.fogofwarlabs.sc4j.engine.action.PlayerActions {
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelResearch(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelTraining(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.production.QueueEntry);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelTransformation(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkConstruction(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkResearch(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.TechType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkTraining(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkTransformation(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkUpgrade(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueGroupOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean, org.fogofwarlabs.sc4j.engine.action.GroupVerdicts);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict issueGroupOrder(org.fogofwarlabs.sc4j.engine.action.ActionRequest, java.util.List<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>, org.fogofwarlabs.sc4j.engine.content.type.OrderType, org.fogofwarlabs.sc4j.engine.order.OrderTarget, boolean, org.fogofwarlabs.sc4j.engine.order.OrderResolver, java.lang.Object, org.fogofwarlabs.sc4j.engine.action.GroupVerdicts);
@@ -184,6 +187,7 @@ public final class org.fogofwarlabs.sc4j.engine.action.PlayerActions {
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict setRallyTarget(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict surrender(org.fogofwarlabs.sc4j.engine.action.ActionRequest);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict train(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict transform(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict upgrade(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UpgradeType);
   public org.fogofwarlabs.sc4j.engine.action.PlayerActions(org.fogofwarlabs.sc4j.engine.game.Game);
 }
@@ -1327,6 +1331,7 @@ public final class org.fogofwarlabs.sc4j.engine.content.definition.UnitPropertie
   public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> ENERGY_REGENERATION;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> MAXIMUM_ENERGY;
   public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.lang.Integer> START_ENERGY;
+  public static final org.fogofwarlabs.sc4j.engine.content.property.ConstantProperty<java.util.List<org.fogofwarlabs.sc4j.engine.production.Transformation>> TRANSFORMATIONS;
   public static final org.fogofwarlabs.sc4j.engine.content.property.CostProperty COST;
   public static final org.fogofwarlabs.sc4j.engine.content.property.FootprintProperty FOOTPRINT;
   public static final org.fogofwarlabs.sc4j.engine.content.property.IntProperty ARMOR;
@@ -4390,6 +4395,24 @@ public final class org.fogofwarlabs.sc4j.engine.production.CancelResearchCommand
   public void write(org.fogofwarlabs.sc4j.engine.production.CancelResearchCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommand {
+  public org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnit();
+  public org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommand(org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommandType implements org.fogofwarlabs.sc4j.engine.command.CommandType<org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommand> {
+  public int getId();
+  public java.lang.Object read(org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommand create(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommand read(org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommandType(int);
+  public static final int PAYLOAD_LENGTH = 8;
+  public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, java.lang.Object);
+  public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommand);
+  public void write(java.lang.Object, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
+  public void write(org.fogofwarlabs.sc4j.engine.production.CancelTransformationCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.production.ClearCause {
   public java.lang.String getName();
   public java.lang.String toString();
@@ -4895,6 +4918,24 @@ public class org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem impl
   public void setResearchRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
 }
 
+public class org.fogofwarlabs.sc4j.engine.production.StandardTransformationSystem implements org.fogofwarlabs.sc4j.engine.production.TransformationSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
+  protected boolean takesSite(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.production.Transformation);
+  protected void findSitePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.production.Transformation, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
+  protected void onUnitRemoved(org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent);
+  public boolean cancelTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public boolean isTransforming(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public int getRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict startTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.production.StandardTransformationSystem();
+  public org.fogofwarlabs.sc4j.engine.production.StandardTransformationSystem(int);
+  public org.fogofwarlabs.sc4j.engine.production.Transformation findRunningTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
+  public void run(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void setRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.production.TrainUnitCommand {
   public int getUnitTypeIndex();
   public org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit> getProducer();
@@ -4912,6 +4953,83 @@ public final class org.fogofwarlabs.sc4j.engine.production.TrainUnitCommandType 
   public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.production.TrainUnitCommand);
   public void write(java.lang.Object, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
   public void write(org.fogofwarlabs.sc4j.engine.production.TrainUnitCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.TransformUnitCommand {
+  public int getUnitTypeIndex();
+  public org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnit();
+  public org.fogofwarlabs.sc4j.engine.production.TransformUnitCommand(org.fogofwarlabs.sc4j.engine.entity.EntityRef<org.fogofwarlabs.sc4j.engine.entity.Unit>, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.TransformUnitCommandType implements org.fogofwarlabs.sc4j.engine.command.CommandType<org.fogofwarlabs.sc4j.engine.production.TransformUnitCommand> {
+  public int getId();
+  public java.lang.Object read(org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.production.TransformUnitCommand create(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public org.fogofwarlabs.sc4j.engine.production.TransformUnitCommand read(org.fogofwarlabs.sc4j.engine.command.CommandInput) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.production.TransformUnitCommandType(int);
+  public static final int PAYLOAD_LENGTH = 10;
+  public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, java.lang.Object);
+  public void execute(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.production.TransformUnitCommand);
+  public void write(java.lang.Object, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
+  public void write(org.fogofwarlabs.sc4j.engine.production.TransformUnitCommand, org.fogofwarlabs.sc4j.engine.command.CommandOutput);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.Transformation {
+  public int getTime();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost();
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getTarget();
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.production.Transformation> readList(java.lang.Object, java.lang.String, org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.production.Transformation of(org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.TransformationCancelledEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.production.Transformation getTransformation();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.TransformationCancelledEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.production.Transformation);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.TransformationCompletedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.production.Transformation getTransformation();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.TransformationCompletedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.production.Transformation);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.TransformationStartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.production.Transformation getTransformation();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.TransformationStartedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.production.Transformation);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.production.TransformationStartingEvent extends org.fogofwarlabs.sc4j.engine.event.PreEvent {
+  public boolean isCancelled();
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict findRefusal();
+  public org.fogofwarlabs.sc4j.engine.content.type.UnitType getPreviousType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public org.fogofwarlabs.sc4j.engine.production.Transformation getTransformation();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.TransformationStartingEvent> TYPE;
+  public static org.fogofwarlabs.sc4j.engine.action.ActionVerdict askListeners(org.fogofwarlabs.sc4j.engine.event.EventChannel<org.fogofwarlabs.sc4j.engine.production.TransformationStartingEvent>, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.production.Transformation);
+  public void reset(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.production.Transformation);
+  public void setRefusal(org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.production.TransformationSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
+  public abstract boolean cancelTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract boolean isTransforming(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract int getRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public abstract org.fogofwarlabs.sc4j.engine.action.ActionVerdict startTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public abstract org.fogofwarlabs.sc4j.engine.production.Transformation findRunningTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public abstract void setRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict cancelTransformation(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default org.fogofwarlabs.sc4j.engine.action.ActionVerdict startTransformation(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType);
+  public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.production.TransformationSystem> KEY;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {

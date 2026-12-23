@@ -304,7 +304,7 @@ final class StandardGameViewTest {
                                             .useSystem(CargoSystem.KEY, context -> new StandardCargoSystem.Builder().build())
                                             .build();
         GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, 0, 0, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
                 .build();
         Game game = Game.create(definition, setup);
         Player local = game.getPlayer(0);

@@ -261,6 +261,7 @@ Example: [pack](../mods/example/src/main/resources/example/pack/), [`ExampleCont
 - A `sightRange` is in world units.
 - A `detector` detects cloaked units within its `detectionRange` (world units), its sight range without one.
 - In a game with a cargo system, a unit with a `cargoCapacity` carries units whose `cargoSize` fits in its free space; both are `0` without a value.
+- A unit type's `transformations` list the types its units turn into in place (`[{"target": "north-tower", "time": 120, "cost": {"ore": 50}}]`, `time` and `cost` optional); a game with a transformation system starts them.
 
 Part of the example's `content.json`:
 
@@ -494,6 +495,12 @@ Roles:
   - A `StatusBehavior` per kind (`StandardStatusSystem.Builder.setBehavior(kind, behavior)`) is called when an apply makes the status active (`start`), each tick while it is active (`update`, before the count down) and when it ends (`end`); a kind without behavior only keeps its values.
   - A game registers the system and its phase: `useSystem(StatusSystem.KEY, context -> new StandardStatusSystem.Builder().setBehavior(burning, new BurningBehavior()).build())` and `addTickPhaseAfter(OrderSystem.KEY, StatusSystem.KEY)`; others find it with `game.findSystem(StatusSystem.KEY)`.
   - Stat effects stay with the mod: a `StatModifier` reads the status of `query.getUnit()`, and a listener of `StatusAppliedEvent` and `StatusEndedEvent` calls `MovementSystem.recalculateSpeed` for a speed stat.
+- Transformation is an optional system: a game that uses it registers `TransformationSystem.KEY` (`new StandardTransformationSystem()`, listed as a tick phase); the standard ruleset does not, and without it the player actions answer `UNSUPPORTED`.
+  - `checkTransformation(unit, type)`, `startTransformation(unit, type)` (spends the cost), `cancelTransformation(unit)` (back to the previous type, refund), `isTransforming`, `findRunningTransformation`, `getRemainingTime` and `setRemainingTime`.
+  - `StandardTransformationSystem` checks the owner, completion, the type's `transformations`, the requirement (`BUILD_UNIT` of the target with the unit as actor) and the cost; `new StandardTransformationSystem(refundPercent)` sets the refund share.
+  - A unit that becomes a structure checks its site, where it does not block itself, and takes the target type at the start; any other unit takes it at the end. A game whose structures line up differently overrides `findSitePosition` (the unit's position by default).
+  - A transforming unit stays complete; it loses its orders and stops where it is. A unit without order when its transformation completes or is cancelled gets the idle order of its type.
+  - `TransformationStartingEvent` adds a game's own refusals (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing. Events: `TransformationStartedEvent`, `TransformationCompletedEvent`, `TransformationCancelledEvent`.
 
 Phases:
 
@@ -761,7 +768,7 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 
 #### 2.3.2 Player actions
 
-`game.getPlayerActions()` (`PlayerActions`) is what a player does: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `setRallyPoint`, `surrender`, each returning the `ActionVerdict` of what it did, and the `check*` methods without action.
+`game.getPlayerActions()` (`PlayerActions`) is what a player does: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `transform`, `cancelTransformation`, `setRallyPoint`, `surrender`, each returning the `ActionVerdict` of what it did, and the `check*` methods without action.
 
 Requests:
 
@@ -775,6 +782,7 @@ Production actions:
 
 - `train`, `research`, `upgrade`, `cancelTraining`, `cancelConstruction` and `cancelResearch` hand the request on to the production, research and construction systems, as `build` does: `ProductionSystem.enqueue(request, producer, type, target)` and `cancelTraining(request, entry)`, `ResearchSystem.startResearch(request, producer, tech)`, `startUpgrade(request, producer, upgrade)` and `cancelResearch(request, producer)`, `ConstructionSystem.cancelConstruction(request, building)`.
 - `checkTraining`, `checkResearch` and `checkUpgrade` hand them the request's preview.
+- `transform` and `cancelTransformation` hand the request on to the transformation system (`TransformationSystem.startTransformation(request, unit, type)`, `cancelTransformation(request, unit)`), `checkTransformation` its preview; `getTransformationOffers(unit)` lists the transformations of the unit's type.
 - A game whose production rules depend on the command, such as its own command checks or separate commands that cancel a tech and an upgrade, overrides these forms and needs no path of its own beside the player actions.
 - The production system takes the request in every change; it answers a preview with its check (`checkTraining`; for a cancel, whether the entry is in the queue).
 - The research and construction defaults answer a preview with the system's check (`checkResearch`, `checkUpgrade`; for a cancel, whether there is something to cancel) and run the form without request for an executing request.
@@ -797,6 +805,7 @@ Trusted orders:
 - Every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids, sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases.
 - `StandardCommands` holds the engine ones at ids 0 to 8: `IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, `CancelProductionCommandType`, `SetRallyPointCommandType`, `ResearchTechCommandType`, `ResearchUpgradeCommandType`, `CancelResearchCommandType`, `SurrenderCommandType`. They act through the player actions.
 - The mod's own command types get ids from `StandardCommands.FIRST_MOD_ID` (`StandardCommands.Builder.addCommand`).
+- A game with a transformation system adds `TransformUnitCommandType` and `CancelTransformationCommandType` as its own command types; they act through `PlayerActions.transform` and `cancelTransformation`.
 - Training, construction, cancel, rally point, research, upgrade, research cancel and surrender: send `commands.getTrainCommand().create(game, building, type)` and the others through a `CommandSink`. The ruleset's production, construction, research and rally point systems run them.
 - A command names units by `EntityRef` (`EntityPool.createRef`, `resolve`: a reference to a freed or reused slot resolves to nothing; commands, columns, hashes and snapshots carry it as one 64-bit value) and content by its index in the definition.
 - Replays and network turns carry commands: change ids or encoding only with a new mod version.
@@ -1252,7 +1261,7 @@ Result: `ControllerKind.COMPUTER` slots run on every machine of a network game, 
 - The default controller refreshes a `ComputerContext`: the player's unit counts, its base, what it knows (`isKnown` through `VisibilitySystem.isUnitVisible`, or everything with `ComputerSettings.Builder.setOmniscient(true)`).
 - It runs four strategies in order; units off the map are left out:
   - `EconomyStrategy`: idle workers gather, workers are trained.
-  - `BuildStrategy`: capacity provider and production buildings, built by any own unit that offers the type (`getConstructionOffers`) and may build it; a refused site tries the next site, then the next builder.
+  - `BuildStrategy`: capacity provider and production buildings, built by any own unit that offers the type (`getConstructionOffers`) and may build it; a refused site tries the next site, then the next builder. Without a builder, an own unit whose type lists a transformation into the type transforms in place (`PlayerActions.transform`).
   - `ResearchStrategy`: the first tech or upgrade level it may research.
   - `ArmyStrategy`: fighters are trained; waves attack-move to the nearest known enemy building or unit, else to an enemy start location it does not see, else to the nearest unexplored cell.
 - A game replaces any of them: `StandardComputerController.createFactory(settings, economy, build, research, army)` with `ComputerStrategyFactory`s.

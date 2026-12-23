@@ -540,6 +540,7 @@ Systems with resources:
 - Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
 - Production, research and construction have their own events (above), and so has the status system (`StatusAppliedEvent`, `StatusEndedEvent`).
 - Without a listener every Standard system behaves the same and fills no event.
+- A post event that the client may present has a copier and compares by value: `EventType.post(name, Event.class, Event::new, Event::copy)`, with `copy(source, target)` filling the target from the source's getters and `equals`/`hashCode` over the event's values (`PostEvent.combineHash`). Every engine post event has both; a type without a copier is not presentable.
 
 #### 2.2.6 Unit lifecycle
 
@@ -634,6 +635,20 @@ Sounds:
 - `play` returns the sound's `SoundPlayback` if it can be stopped (the engine client's `PlayingSound`, which `SoundChannels.play` returns), `null` otherwise.
 - When the new run of a tick no longer has a sound that played, the listener stops its playback (`SoundPlayback.stop()`) while at least the listener's minimum of it is left, a quarter second unless set otherwise (`SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS`, `new SoundEffectListener(journal, player, minimumStoppedRemainderNanos)`), so a short sound and the end of a longer one finish.
 - `new StandardSoundEffects(valueTaker)` takes those values with a `SoundValueTaker` when an animation raises the sound (`takeValues(game, animated, sound)`, which reads the game of that tick, its systems included); a game's own `SoundEffects` gives them through `getValues(index)`, which is `null` by default.
+
+Presentation events:
+
+- The client hears the post events of the shown simulation on a presentation bus (`PresentationEventBus`, default `StandardPresentationEventBus`), not on the game's event bus: `scene.getPresentationEvents().addListener(UnitCompletedEvent.TYPE, listener, Delivery.PREDICTED)` returns a `Subscription` that only closes.
+- A `PresentationListener` has `onEvent(event)`, `onRetracted(event)` and `onResync()`; the events come at the journal's play step (`TickEffects.play()`), in publish order, read-only and with the values of their tick.
+- `Delivery.PREDICTED` delivers an event right after its tick ran. A tick that runs again keeps a delivered event whose values the run publishes again, and retracts one it no longer publishes or publishes with other values (`onRetracted`, before the new ones of that tick). The key is the tick, the type, the values and the count of equal events of the type before it in the tick.
+- `Delivery.CONFIRMED` delivers an event once its tick is confirmed (`Simulation.confirm`, `confirmEffects` in a replay), with the values of the tick's last run, and never retracts it.
+- A subscription hears the events of ticks from its subscription tick on, delivery and retraction alike: the setup ticks for a game that did not start, the current tick while a replay runs confirmed ticks again, or else the frontier.
+- `onResync()` comes after ticks that ran without presenting (a seek), after a restore to a confirmed tick and after the bus moved to another simulation; the listener then reads the current state again instead of waiting for missed events.
+- A delivered event keeps its values while a rollback can still retract it, and `onRetracted` gets the same object. Once its tick is confirmed the bus reuses the object for a later event of its type, so a listener that keys what it shows by the event object drops that key when the object comes again.
+- The default session scene attaches its bus to the shown session's simulation at each opened screen and hands it to the screen's parts (`GameScreen.Builder.setPresentationEvents(bus)`, read with `PartContext.findPresentationEvents()`); the subscriptions stay when it shows another session. A client of its own creates a `StandardPresentationEventBus`, attaches it (`attach(simulation)`) on the thread that plays the effects and detaches it at the end.
+- `ProjectileSpriteLayer` takes the bus (`new ProjectileSpriteLayer(canvas, view, bus, sprites, impacts)`): a launch adds a flight, an end plays the impact, and closing the layer closes its subscriptions.
+- Example: the example client's `WatchScene` names the winner from the confirmed `PlayerOutcomeDecidedEvent`s of its scene's bus.
+- A copy of a type is made only while the type has a subscription, and the copies are reused, so a steady game allocates nothing to present. Presentation code never rebuilds events from differences of the state.
 
 #### 2.2.9 New games
 

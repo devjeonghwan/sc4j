@@ -3,11 +3,14 @@ package org.fogofwarlabs.sc4j.engine.projectile;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces that a projectile ended, at its last position, after its hit was dealt and before it leaves the projectile pool: who is credited with
@@ -18,7 +21,15 @@ public final class ProjectileEndedEvent extends PostEvent {
      * The type of the event.
      */
     public static final @NotNull EventType<ProjectileEndedEvent> TYPE = EventType.post("projectile.ended", ProjectileEndedEvent.class,
-                                                                                       ProjectileEndedEvent::new);
+                                                                                       ProjectileEndedEvent::new, ProjectileEndedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull ProjectileEndedEvent source, @NotNull ProjectileEndedEvent target) {
+        target.set(source.getProjectile(), source.getCredit(), source.getTargetUnit(), source.isHit());
+    }
+
 
     private @Nullable Projectile projectile;
     private final @NotNull DamageCredit credit;
@@ -90,5 +101,33 @@ public final class ProjectileEndedEvent extends PostEvent {
         this.targetUnit = targetUnit;
 
         this.hit = hit;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof ProjectileEndedEvent event &&
+               event.projectile == this.projectile &&
+               event.credit.equals(this.credit) &&
+               event.targetUnit == this.targetUnit &&
+               event.hit == this.hit;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.projectile);
+
+        hash = combineHash(hash, this.credit);
+        hash = combineHash(hash, this.targetUnit);
+        hash = combineHash(hash, this.hit);
+
+        return hash;
     }
 }

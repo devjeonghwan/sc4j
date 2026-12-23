@@ -3,11 +3,14 @@ package org.fogofwarlabs.sc4j.engine.combat;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.DamageKind;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces damage a unit took, after its hit points changed and before a lethal hit removes it: the damage to the hit points, the damage its
@@ -19,7 +22,21 @@ public final class UnitDamagedEvent extends PostEvent {
      * The type of the event.
      */
     public static final @NotNull EventType<UnitDamagedEvent> TYPE = EventType.post("combat.unit-damaged", UnitDamagedEvent.class,
-                                                                                   UnitDamagedEvent::new);
+                                                                                   UnitDamagedEvent::new, UnitDamagedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull UnitDamagedEvent source, @NotNull UnitDamagedEvent target) {
+        target.set(source.getTargetUnit(),
+                   source.getCredit(),
+                   source.getDamageKind(),
+                   source.getDamage(),
+                   source.getAbsorbedDamage(),
+                   source.getPreviousHitPoints(),
+                   source.isLethal());
+    }
+
 
     private @Nullable Unit targetUnit;
     private final @NotNull DamageCredit credit;
@@ -130,5 +147,39 @@ public final class UnitDamagedEvent extends PostEvent {
         this.absorbedDamage    = absorbedDamage;
         this.previousHitPoints = previousHitPoints;
         this.lethal            = lethal;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof UnitDamagedEvent event &&
+               event.targetUnit == this.targetUnit &&
+               event.credit.equals(this.credit) &&
+               event.damageKind == this.damageKind &&
+               event.damage == this.damage &&
+               event.absorbedDamage == this.absorbedDamage &&
+               event.previousHitPoints == this.previousHitPoints &&
+               event.lethal == this.lethal;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.targetUnit);
+
+        hash = combineHash(hash, this.credit);
+        hash = combineHash(hash, this.damageKind);
+        hash = combineHash(hash, this.damage);
+        hash = combineHash(hash, this.absorbedDamage);
+        hash = combineHash(hash, this.previousHitPoints);
+        hash = combineHash(hash, this.lethal);
+
+        return hash;
     }
 }

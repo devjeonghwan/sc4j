@@ -11,8 +11,15 @@ import org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.event.Delivery;
+import org.fogofwarlabs.sc4j.engine.event.PresentationEventBus;
+import org.fogofwarlabs.sc4j.engine.event.PresentationListener;
+import org.fogofwarlabs.sc4j.engine.event.Subscription;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent;
+import org.fogofwarlabs.sc4j.engine.projectile.ProjectileLaunchedEvent;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -25,9 +32,13 @@ import java.util.function.Function;
 
 /**
  * Engine default projectile {@link WorldLayer} with sprites, drawn over the units: draws the projectiles the local player sees as frames of their
- * visuals' {@link VisualSprite}s, by their heading turned to the screen and anchored at their ground position. When a flight is gone, the
- * {@link ImpactSprite} of its visual type plays once at its last position. Frames are composed like the unit sprites ({@link TeamColorTextures},
- * without team colour) and kept until the layer is closed. Without a local player every projectile is drawn.
+ * visuals' {@link VisualSprite}s, by their heading turned to the screen and anchored at their ground position. Frames are composed like the unit
+ * sprites ({@link TeamColorTextures}, without team colour) and kept until the layer is closed. Without a local player every projectile is drawn.
+ * <p>
+ * The layer hears the predicted projectile events of a presentation bus ({@link PresentationEventBus}, {@link Delivery#PREDICTED}): a launch
+ * ({@link ProjectileLaunchedEvent}) adds the flight of a projectile still in flight at the play step, and an end ({@link ProjectileEndedEvent})
+ * plays the {@link ImpactSprite} of its visual type once at its last position. A retracted launch drops its flight, a retracted end lets the
+ * flight go on, and a resync takes the projectiles in flight from the game view.
  * <p>
  * The layer draws RGBA sheets; a projectile without sprite or with an indexed sheet is not drawn.
  */
@@ -76,6 +87,128 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         }
     }
 
+    /**
+     * Adds and drops flights.
+     */
+    private final class LaunchListener implements PresentationListener<ProjectileLaunchedEvent> {
+        /**
+         * Called at a play step with an event of a tick that ran.
+         * <p>
+         * Adds the flight of the launched projectile if it is still in flight.
+         *
+         * @param event the event
+         */
+        @Override
+        public void onEvent(@NotNull ProjectileLaunchedEvent event) {
+            ProjectileSpriteLayer layer = ProjectileSpriteLayer.this;
+            ProjectileView projectile = layer.findView(event.getProjectile());
+
+            if (projectile != null) {
+                layer.addFlight(projectile);
+            }
+        }
+
+        /**
+         * Called when a rollback took back a predicted event the listener received, or changed it; the changed event comes anew.
+         * <p>
+         * Drops the latest flight of the projectile.
+         *
+         * @param event the event the listener received
+         */
+        @Override
+        public void onRetracted(@NotNull ProjectileLaunchedEvent event) {
+            ProjectileSpriteLayer layer = ProjectileSpriteLayer.this;
+            int index = layer.findLatest(event.getProjectile());
+
+            if (index >= 0) {
+                layer.flights.remove(index);
+            }
+        }
+
+        /**
+         * Called when the shown course jumped.
+         * <p>
+         * Drops every flight and impact and adds the flights of the projectiles in flight.
+         */
+        @Override
+        public void onResync() {
+            ProjectileSpriteLayer layer = ProjectileSpriteLayer.this;
+
+            layer.flights.clear();
+
+            for (ProjectileView projectile : layer.view.getProjectiles()) {
+                layer.addFlight(projectile);
+            }
+        }
+    }
+
+    /**
+     * Starts and takes back impacts.
+     */
+    private final class EndListener implements PresentationListener<ProjectileEndedEvent> {
+        /**
+         * Called at a play step with an event of a tick that ran.
+         * <p>
+         * Starts the impact of the projectile's flight at its last position, or drops a flight without impact.
+         *
+         * @param event the event
+         */
+        @Override
+        public void onEvent(@NotNull ProjectileEndedEvent event) {
+            ProjectileSpriteLayer layer = ProjectileSpriteLayer.this;
+            int index = layer.findLatest(event.getProjectile());
+
+            if (index < 0) {
+                return;
+            }
+
+            Flight flight = layer.flights.get(index);
+
+            if (flight.impactTick != NO_TICK) {
+                return;
+            }
+
+            if (flight.view.getFlight() == flight.flight) {
+                flight.x = flight.view.getX();
+                flight.y = flight.view.getY();
+            }
+
+            flight.impactTick = layer.view.getGameTime();
+
+            if (flight.impact == null) {
+                layer.flights.remove(index);
+            }
+        }
+
+        /**
+         * Called when a rollback took back a predicted event the listener received, or changed it; the changed event comes anew.
+         * <p>
+         * Lets the projectile's flight go on while the projectile is in flight.
+         *
+         * @param event the event the listener received
+         */
+        @Override
+        public void onRetracted(@NotNull ProjectileEndedEvent event) {
+            ProjectileSpriteLayer layer = ProjectileSpriteLayer.this;
+            Projectile projectile = event.getProjectile();
+            int index = layer.findLatest(projectile);
+            Flight flight = index >= 0 ? layer.flights.get(index) : null;
+
+            if (flight != null && flight.impactTick != NO_TICK) {
+                layer.flights.remove(index);
+            }
+
+            if (flight == null || flight.impactTick != NO_TICK) {
+                ProjectileView flying = layer.findView(projectile);
+
+                if (flying != null) {
+                    layer.addFlight(flying);
+                }
+            }
+        }
+    }
+
+
     private final @NotNull Canvas canvas;
     private final @NotNull GameView view;
     private final @NotNull VisualSprites sprites;
@@ -86,15 +219,20 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     private final @NotNull List<@NotNull Flight> flights;
     private int seenTick;
 
+    private final @NotNull Subscription launches;
+    private final @NotNull Subscription ends;
+
     /**
-     * Creates a {@link ProjectileSpriteLayer} instance; it uploads nothing until it draws.
+     * Creates a {@link ProjectileSpriteLayer} instance subscribed to the projectile events of a presentation bus until it is closed; it uploads
+     * nothing until it draws.
      *
      * @param canvas  the canvas the layer draws on
      * @param view    the game view
+     * @param events  the presentation bus of the shown game
      * @param sprites the sprites of the visual types
      * @param impacts the impact of each projectile visual type, or {@code null} for a flight that ends without one
      */
-    public ProjectileSpriteLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull VisualSprites sprites,
+    public ProjectileSpriteLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull PresentationEventBus events, @NotNull VisualSprites sprites,
                                  @NotNull Function<@NotNull VisualType, @Nullable ImpactSprite> impacts) {
         this.canvas  = canvas;
         this.view    = view;
@@ -105,6 +243,9 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
 
         this.flights  = new ArrayList<>();
         this.seenTick = NO_TICK;
+
+        this.launches = events.addListener(ProjectileLaunchedEvent.TYPE, new LaunchListener(), Delivery.PREDICTED);
+        this.ends     = events.addListener(ProjectileEndedEvent.TYPE, new EndListener(), Delivery.PREDICTED);
     }
 
     /**
@@ -160,47 +301,73 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     }
 
     /**
-     * Takes the projectiles of a new tick: a gone flight starts its impact, a played impact is dropped and a new flight is added.
+     * Moves the flights to the positions of a new tick and drops the played impacts and the flights whose pool slot holds another projectile.
      */
     private void track(int tick) {
-        List<ProjectileView> projectiles = this.view.getProjectiles();
+        List<Flight> tracked = this.flights;
 
         this.seenTick = tick;
-        this.flights.removeIf(flight -> flight.impactTick != NO_TICK && flight.hasPlayed(tick));
 
-        for (Flight flight : this.flights) {
+        for (int index = tracked.size() - 1; index >= 0; index--) {
+            Flight flight = tracked.get(index);
+
             if (flight.impactTick != NO_TICK) {
-                continue;
-            }
-
-            if (flight.isFlying() && projectiles.contains(flight.view)) {
+                if (flight.hasPlayed(tick)) {
+                    tracked.remove(index);
+                }
+            } else if (flight.view.getFlight() == flight.flight) {
                 flight.x = flight.view.getX();
                 flight.y = flight.view.getY();
             } else {
-                flight.impactTick = tick;
-            }
-        }
-
-        this.flights.removeIf(flight -> flight.impactTick == tick && flight.impact == null);
-
-        for (ProjectileView projectile : projectiles) {
-            VisualType visual = projectile.getVisualType();
-            VisualSprite sprite = visual != null ? this.sprites.findSprite(visual) : null;
-
-            if (visual != null && sprite != null && this.findFlying(projectile) == null) {
-                this.flights.add(new Flight(projectile, sprite, this.impacts.apply(visual)));
+                tracked.remove(index);
             }
         }
     }
 
-    private @Nullable Flight findFlying(@NotNull ProjectileView projectile) {
-        for (Flight flight : this.flights) {
+    /**
+     * Adds the flight of a projectile in flight with a sprite, unless the layer shows it already.
+     */
+    private void addFlight(@NotNull ProjectileView projectile) {
+        VisualType visual = projectile.getVisualType();
+        VisualSprite sprite = visual != null ? this.sprites.findSprite(visual) : null;
+
+        for (int index = 0; index < this.flights.size(); index++) {
+            Flight flight = this.flights.get(index);
+
             if (flight.view == projectile && flight.isFlying()) {
-                return flight;
+                return;
+            }
+        }
+
+        if (visual != null && sprite != null) {
+            this.flights.add(new Flight(projectile, sprite, this.impacts.apply(visual)));
+        }
+    }
+
+    /**
+     * Finds the view of a projectile in flight.
+     */
+    private @Nullable ProjectileView findView(@NotNull Projectile projectile) {
+        for (ProjectileView flying : this.view.getProjectiles()) {
+            if (flying.getProjectile() == projectile) {
+                return flying;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Returns the position of the latest flight of a projectile, {@code -1} for none.
+     */
+    private int findLatest(@NotNull Projectile projectile) {
+        for (int index = this.flights.size() - 1; index >= 0; index--) {
+            if (this.flights.get(index).view.getProjectile() == projectile) {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private void drawFrame(@NotNull ViewTransform viewport, @NotNull DetailSet<SpriteSheet> sheets, int frameIndex, int x, int y) {
@@ -230,10 +397,12 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
 
 
     /**
-     * Disposes resources: releases the uploaded frame textures.
+     * Disposes resources: closes the subscriptions and releases the uploaded frame textures.
      */
     @Override
     public void close() {
+        this.launches.close();
+        this.ends.close();
         this.textures.close();
     }
 }

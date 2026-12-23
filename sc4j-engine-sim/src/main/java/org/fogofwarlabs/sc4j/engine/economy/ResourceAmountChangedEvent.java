@@ -2,11 +2,14 @@ package org.fogofwarlabs.sc4j.engine.economy;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Announces a new amount of a resource kind a player holds ({@link EconomySystem#getAmount}), after any change of the economy: a set, a spend, a
@@ -18,7 +21,16 @@ public final class ResourceAmountChangedEvent extends PostEvent {
      */
     public static final @NotNull EventType<ResourceAmountChangedEvent> TYPE = EventType.post("economy.amount-changed",
                                                                                              ResourceAmountChangedEvent.class,
-                                                                                             ResourceAmountChangedEvent::new);
+                                                                                             ResourceAmountChangedEvent::new,
+                                                                                             ResourceAmountChangedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull ResourceAmountChangedEvent source, @NotNull ResourceAmountChangedEvent target) {
+        target.set(source.getPlayer(), source.getResourceKind(), source.getPreviousAmount(), source.getAmount());
+    }
+
 
     private @Nullable Player player;
     private @Nullable ResourceKind resourceKind;
@@ -94,5 +106,33 @@ public final class ResourceAmountChangedEvent extends PostEvent {
         this.resourceKind   = resourceKind;
         this.previousAmount = previousAmount;
         this.amount         = amount;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof ResourceAmountChangedEvent event &&
+               event.player == this.player &&
+               event.resourceKind == this.resourceKind &&
+               event.previousAmount == this.previousAmount &&
+               event.amount == this.amount;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.player);
+
+        hash = combineHash(hash, this.resourceKind);
+        hash = combineHash(hash, this.previousAmount);
+        hash = combineHash(hash, this.amount);
+
+        return hash;
     }
 }

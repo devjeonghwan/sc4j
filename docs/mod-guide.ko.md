@@ -540,6 +540,7 @@ registration.getGameDefinition()
 - 명령, 이동, 충돌, 경로: `OrderIssuingEvent`(`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent`(`setPosition`, 취소 = 유닛이 그 자리에 있음), `UnitPushingEvent`(`PushKind`로 `setPush`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`), `PathFailedEvent`.
 - 생산, 연구, 건설은 자기 이벤트를 가지며(위), 상태 효과 시스템도 그렇습니다(`StatusAppliedEvent`, `StatusEndedEvent`).
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
+- 클라이언트가 표시할 수 있는 사후 이벤트는 복사기를 갖고 값으로 비교됩니다: `EventType.post(name, Event.class, Event::new, Event::copy)`이며, `copy(source, target)`는 원본의 getter로 대상을 채우고 `equals`/`hashCode`는 이벤트의 값을 씁니다(`PostEvent.combineHash`). 엔진의 사후 이벤트는 모두 둘 다 가지며, 복사기가 없는 타입은 표시할 수 없습니다.
 
 #### 2.2.6 유닛 생명주기
 
@@ -634,6 +635,20 @@ registration.getGameDefinition()
 - `play`는 멈출 수 있으면 소리의 `SoundPlayback`(엔진 클라이언트의 `PlayingSound`, `SoundChannels.play`가 돌려줌)을, 아니면 `null`을 돌려줍니다.
 - 틱을 다시 돌린 결과에 이미 재생한 소리가 없으면, 리스너는 남은 길이가 최소치 이상인 동안 재생을 멈춥니다(`SoundPlayback.stop()`). 최소치는 따로 정하지 않으면 0.25초이며(`SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS`, `new SoundEffectListener(journal, player, minimumStoppedRemainderNanos)`), 그래서 짧은 소리와 긴 소리의 끝은 마저 재생됩니다.
 - `new StandardSoundEffects(valueTaker)`는 애니메이션이 소리를 낼 때 `SoundValueTaker`로 값을 가져갑니다(그 틱의 게임을 시스템까지 읽는 `takeValues(game, animated, sound)`). 게임 자신의 `SoundEffects`는 `getValues(index)`로 값을 주며, 기본값은 `null`입니다.
+
+표시 이벤트:
+
+- 클라이언트는 보여 주는 시뮬레이션의 사후 이벤트를 게임의 이벤트 버스가 아니라 표시 버스(`PresentationEventBus`, 기본값 `StandardPresentationEventBus`)에서 듣습니다: `scene.getPresentationEvents().addListener(UnitCompletedEvent.TYPE, listener, Delivery.PREDICTED)`는 닫기만 하는 `Subscription`을 돌려줍니다.
+- `PresentationListener`는 `onEvent(event)`, `onRetracted(event)`, `onResync()`를 가지며, 이벤트는 저널의 재생 단계(`TickEffects.play()`)에서 발행 순서대로, 읽기 전용으로, 그 틱의 값으로 옵니다.
+- `Delivery.PREDICTED`는 틱이 돈 바로 뒤에 이벤트를 전달합니다. 다시 도는 틱이 같은 값으로 다시 발행한 이벤트는 그대로 두고, 더는 발행하지 않거나 다른 값으로 발행한 이벤트는 철회합니다(`onRetracted`, 그 틱의 새 이벤트보다 먼저). 키는 틱, 타입, 값, 그 틱에서 앞선 같은 타입의 같은 이벤트 수입니다.
+- `Delivery.CONFIRMED`는 틱이 확정되면(`Simulation.confirm`, 리플레이의 `confirmEffects`) 그 틱의 마지막 실행 값으로 이벤트를 전달하고 철회하지 않습니다.
+- 구독은 구독 틱부터의 이벤트만 듣습니다. 전달과 철회가 같습니다: 시작하지 않은 게임은 준비 틱부터, 리플레이가 확정된 틱을 다시 도는 동안은 현재 틱부터, 그 밖에는 프런티어부터입니다.
+- `onResync()`는 보여 주지 않고 돈 틱 뒤(탐색), 확정된 틱으로의 복원 뒤, 버스가 다른 시뮬레이션으로 옮긴 뒤에 옵니다. 리스너는 놓친 이벤트를 기다리지 않고 현재 상태를 다시 읽습니다.
+- 전달된 이벤트는 롤백이 아직 철회할 수 있는 동안 값을 지키고, `onRetracted`는 같은 객체를 받습니다. 틱이 확정되면 버스는 그 객체를 같은 타입의 다음 이벤트에 다시 쓰므로, 이벤트 객체로 보여 주는 것을 찾는 리스너는 그 객체가 다시 오면 그 키를 버립니다.
+- 기본 세션 장면은 화면을 열 때마다 보여 주는 세션의 시뮬레이션에 자기 버스를 붙이고 화면 부품에 넘기며(`GameScreen.Builder.setPresentationEvents(bus)`, 읽기는 `PartContext.findPresentationEvents()`), 다른 세션을 보여 줘도 구독은 남습니다. 자기 클라이언트는 `StandardPresentationEventBus`를 만들어 효과를 재생하는 스레드에서 붙이고(`attach(simulation)`) 끝에 뗍니다.
+- `ProjectileSpriteLayer`는 버스를 받습니다(`new ProjectileSpriteLayer(canvas, view, bus, sprites, impacts)`): 발사는 비행을 더하고, 끝은 충돌 효과를 재생하며, 층을 닫으면 구독도 닫힙니다.
+- 예제: 예제 클라이언트의 `WatchScene`은 장면 버스의 확정된 `PlayerOutcomeDecidedEvent`로 승자를 보여 줍니다.
+- 타입의 복사본은 그 타입에 구독이 있는 동안만 만들고 다시 쓰므로, 꾸준한 게임은 표시에 할당하지 않습니다. 표시 코드는 상태 차이에서 이벤트를 다시 만들지 않습니다.
 
 #### 2.2.9 새 게임
 

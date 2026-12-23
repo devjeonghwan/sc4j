@@ -86,7 +86,7 @@ final class StandardNotificationsTest {
         private void damage(@NotNull Unit unit) {
             CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
 
-            combat.setHitPoints(unit, combat.getHitPoints(unit) - FixedPointUtils.ONE);
+            combat.dealDamage(unit, FixedPointUtils.ONE, null);
         }
     }
 

@@ -4,10 +4,13 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Tells that a unit took an order, issued ({@link OrderSystem#issue}) or assigned by a game's rules ({@link OrderSystem#assignOrder}): a replacing
@@ -18,7 +21,15 @@ public final class OrderIssuedEvent extends PostEvent {
      * The type of the event.
      */
     public static final @NotNull EventType<OrderIssuedEvent> TYPE = EventType.post("orders.order-issued", OrderIssuedEvent.class,
-                                                                                   OrderIssuedEvent::new);
+                                                                                   OrderIssuedEvent::new, OrderIssuedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull OrderIssuedEvent source, @NotNull OrderIssuedEvent target) {
+        target.set(source.getUnit(), source.getOrderType(), source.getTarget(), source.isQueued());
+    }
+
 
     private @Nullable Unit unit;
 
@@ -114,5 +125,33 @@ public final class OrderIssuedEvent extends PostEvent {
 
         this.target.assign(point, pointX, pointY, targetUnit);
         this.target.assignOperand(operand);
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof OrderIssuedEvent event &&
+               event.unit == this.unit &&
+               event.orderType == this.orderType &&
+               event.target.equals(this.target) &&
+               event.queued == this.queued;
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        int hash = Objects.hashCode(this.unit);
+
+        hash = combineHash(hash, this.orderType);
+        hash = combineHash(hash, this.target);
+        hash = combineHash(hash, this.queued);
+
+        return hash;
     }
 }

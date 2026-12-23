@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.*;
 import org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.PresentationEventBus;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
@@ -134,6 +135,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull GameView getView() {
             return this.screen.view;
+        }
+
+        /**
+         * @return the presentation bus of the shown session that the parts subscribe to ({@link Builder#setPresentationEvents}), or
+         * {@code null} if the screen has none
+         */
+        public @Nullable PresentationEventBus findPresentationEvents() {
+            return this.screen.presentationEvents;
         }
 
         /**
@@ -295,6 +304,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private final @NotNull ContentNames names;
         private final @NotNull Locale locale;
 
+        private @Nullable PresentationEventBus presentationEvents;
+
         private @NotNull TerrainColors terrainColors;
         private @Nullable WorldLayer terrainLayer;
         private @Nullable WorldLayer unitLayer;
@@ -338,6 +349,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
             this.names  = names;
             this.locale = locale;
+
+            this.presentationEvents = null;
 
             this.terrainColors        = new TerrainColors();
             this.terrainLayer         = null;
@@ -404,6 +417,19 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull Builder setDamagedUnitBarsShown(boolean damagedUnitBarsShown) {
             this.damagedUnitBarsShown = damagedUnitBarsShown;
+
+            return this;
+        }
+
+        /**
+         * Sets the presentation bus that the screen's parts subscribe to ({@link PartContext#findPresentationEvents()}). Its owner attaches it to
+         * the simulation of the session and closes the subscriptions of the parts it creates; the screen neither attaches nor detaches it.
+         *
+         * @param events the presentation bus, or {@code null} for none, the default
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setPresentationEvents(@Nullable PresentationEventBus events) {
+            this.presentationEvents = events;
 
             return this;
         }
@@ -643,6 +669,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull GameSession session;
     private final @NotNull GameView view;
     private final @NotNull Simulation simulation;
+    private final @Nullable PresentationEventBus presentationEvents;
 
     private final @NotNull Canvas canvas;
     private final @NotNull UiLayerStack layers;
@@ -722,9 +749,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             worldViewFactory = parts -> createStandardWorldView(parts, terrainLayer, unitLayer, damagedUnitBarsShown);
         }
 
-        this.session    = shownSession;
-        this.view       = shownView;
-        this.simulation = shownSession.getSimulation();
+        this.session            = shownSession;
+        this.view               = shownView;
+        this.simulation         = shownSession.getSimulation();
+        this.presentationEvents = builder.presentationEvents;
 
         this.canvas = builder.canvas;
         this.layers = builder.layers;
@@ -803,6 +831,14 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     public @NotNull GameView getView() {
         return this.view;
+    }
+
+    /**
+     * @return the presentation bus of the shown session that the screen's parts subscribe to ({@link Builder#setPresentationEvents}), or
+     * {@code null} if the screen has none
+     */
+    public @Nullable PresentationEventBus findPresentationEvents() {
+        return this.presentationEvents;
     }
 
     /**

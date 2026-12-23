@@ -4,10 +4,13 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
+import org.fogofwarlabs.sc4j.engine.event.EventCopier;
 import org.fogofwarlabs.sc4j.engine.event.EventType;
 import org.fogofwarlabs.sc4j.engine.event.PostEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Tells that an order was not given to a unit: the validator refused an issued order, a listener of {@link OrderIssuingEvent} refused it, or no
@@ -20,7 +23,31 @@ public final class OrderRefusedEvent extends PostEvent {
      * The type of the event.
      */
     public static final @NotNull EventType<OrderRefusedEvent> TYPE = EventType.post("orders.order-refused", OrderRefusedEvent.class,
-                                                                                    OrderRefusedEvent::new);
+                                                                                    OrderRefusedEvent::new, OrderRefusedEvent::copy);
+
+    /**
+     * Copies the values of a published event into a copy ({@link EventCopier}).
+     */
+    private static void copy(@NotNull OrderRefusedEvent source, @NotNull OrderRefusedEvent target) {
+        target.set(source.getUnit(), source.getOrderType(), source.getTarget(), source.isQueued(), source.getRefusal());
+    }
+
+    /**
+     * Tests whether two refusals have the same reason, requirement result, missing resource or capacity and site refusal name.
+     */
+    private static boolean hasSameRefusal(@Nullable ActionVerdict first, @Nullable ActionVerdict second) {
+        if (first == second) {
+            return true;
+        }
+
+        return first != null && second != null &&
+               first.getReason() == second.getReason() &&
+               Objects.equals(first.getRequirement(), second.getRequirement()) &&
+               first.getResourceKind() == second.getResourceKind() &&
+               first.getCapacityKind() == second.getCapacityKind() &&
+               Objects.equals(first.findSiteRefusalName(), second.findSiteRefusalName());
+    }
+
 
     private @Nullable Unit unit;
 
@@ -126,5 +153,38 @@ public final class OrderRefusedEvent extends PostEvent {
         this.target.set(target);
 
         this.refusal = refusal;
+    }
+
+
+    /**
+     * @param other the object to compare with
+     * @return {@code true} if the other object is an event of the same class with the same values, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(@Nullable Object other) {
+        return other instanceof OrderRefusedEvent event &&
+               event.unit == this.unit &&
+               event.orderType == this.orderType &&
+               event.target.equals(this.target) &&
+               event.queued == this.queued &&
+               hasSameRefusal(event.refusal, this.refusal);
+    }
+
+    /**
+     * @return the hash of the values
+     */
+    @Override
+    public int hashCode() {
+        ActionVerdict verdict = this.refusal;
+        int hash = Objects.hashCode(this.unit);
+
+        hash = combineHash(hash, this.orderType);
+        hash = combineHash(hash, this.target);
+        hash = combineHash(hash, this.queued);
+        hash = combineHash(hash, verdict != null ? verdict.getReason() : null);
+        hash = combineHash(hash, verdict != null ? verdict.getResourceKind() : null);
+        hash = combineHash(hash, verdict != null ? verdict.getCapacityKind() : null);
+
+        return hash;
     }
 }

@@ -15,5 +15,10 @@
  * Determinism contract: listeners keep their state in the state hash and the snapshot, draw random values only from the game's random generator,
  * and use no clock, no floating point and no identity hash order. The engine does not check what a listener calls; a listener is responsible for
  * using the engine soundly at the place of the event.
+ * <p>
+ * The client hears the post-events of the simulation it shows on a {@link org.fogofwarlabs.sc4j.engine.event.PresentationEventBus}, outside the
+ * ticks: a presentable type copies its events ({@link org.fogofwarlabs.sc4j.engine.event.EventCopier}), and the bus delivers the copies once
+ * across rollbacks, retracts those a rollback took back or changed, and delivers confirmed ones once their tick is confirmed
+ * ({@link org.fogofwarlabs.sc4j.engine.event.Delivery}). Its subscriptions are client state, outside the state hash and the snapshot.
  */
 package org.fogofwarlabs.sc4j.engine.event;

@@ -14,9 +14,11 @@ import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Shows the playback of a replay in a HUD rectangle and controls its {@link ReplayPlayer}: the engine default {@link ReplayControls}. Positions
@@ -111,6 +113,7 @@ public final class ReplayPanel extends Container implements ReplayControls {
 
     private final @NotNull List<@NotNull Button> buttons;
 
+    private @Nullable Locale shownLocale;
     private int shownSpeed;
     private @NotNull String speedText;
 
@@ -135,8 +138,9 @@ public final class ReplayPanel extends Container implements ReplayControls {
 
         this.buttons = new ArrayList<>(BUTTON_COUNT);
 
-        this.shownSpeed = 0;
-        this.speedText  = "";
+        this.shownLocale = null;
+        this.shownSpeed  = 0;
+        this.speedText   = "";
 
         for (int index = 0; index < BUTTON_COUNT; index++) {
             Button button = new Button("");
@@ -312,15 +316,18 @@ public final class ReplayPanel extends Container implements ReplayControls {
     }
 
     /**
-     * Returns the text of a speed, formatted again only when the speed changed since the last call.
+     * Returns the text of a speed, formatted again only when the speed or the locale of the texts changed since the last call.
      *
      * @param speed the speed
      * @return the speed text
      */
     private @NotNull String findSpeedText(int speed) {
-        if (speed != this.shownSpeed) {
-            this.shownSpeed = speed;
-            this.speedText  = this.texts.format(HudText.REPLAY_SPEED, speed);
+        Locale locale = this.texts.getLocale();
+
+        if (speed != this.shownSpeed || locale != this.shownLocale) {
+            this.shownLocale = locale;
+            this.shownSpeed  = speed;
+            this.speedText   = this.texts.format(HudText.REPLAY_SPEED, speed);
         }
 
         return this.speedText;

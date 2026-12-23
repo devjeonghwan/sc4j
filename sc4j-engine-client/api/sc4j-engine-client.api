@@ -884,6 +884,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void setCursor(org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter);
   public void setCursorResolver(org.fogofwarlabs.sc4j.engine.client.game.CursorResolver);
   public void setListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
+  public void setLocale(java.util.Locale);
   public void setSelectionCapacity(int);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public void setThemes(org.fogofwarlabs.sc4j.engine.client.ui.theme.ThemeTable);
@@ -1475,6 +1476,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudTexts {
   public java.lang.String get(org.fogofwarlabs.sc4j.engine.client.hud.HudText);
   public java.util.Locale getLocale();
   public org.fogofwarlabs.sc4j.engine.client.hud.HudTexts(java.util.Locale);
+  public void setLocale(java.util.Locale);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay extends org.fogofwarlabs.sc4j.engine.client.hud.HudPart {

@@ -158,6 +158,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppTexts {
   public java.lang.String joinPlayers(java.util.List<java.lang.String>);
   public java.util.Locale getLocale();
   public org.fogofwarlabs.sc4j.engine.app.AppTexts(java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.app.AppTexts(org.fogofwarlabs.sc4j.engine.mod.ModContext);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.ClientDisplay implements java.lang.AutoCloseable {
@@ -842,6 +843,7 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implements org.
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder {
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook build();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setHotkeys(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys>);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setLocales(java.util.Collection<java.util.Locale>);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setNames(org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTeamColors(java.util.List<java.lang.Integer>);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTexts(java.util.Collection<java.lang.String>);
@@ -997,6 +999,13 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModContext {
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getSettings();
   public org.fogofwarlabs.sc4j.translate.Translator getTranslator();
+  public void addLocaleListener(org.fogofwarlabs.sc4j.engine.mod.ModContext$LocaleListener);
+  public void removeLocaleListener(org.fogofwarlabs.sc4j.engine.mod.ModContext$LocaleListener);
+  public void setLocale(java.util.Locale);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.mod.ModContext$LocaleListener {
+  public abstract void onLocaleChanged(java.util.Locale);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModException extends java.lang.Exception {

@@ -41,6 +41,20 @@ final class HudTextsTest {
     }
 
     @Test
+    void set_locale_should_show_the_texts_of_the_new_locale_in_the_parts_that_hold_them() {
+        HudTexts texts = new HudTexts(Locale.ENGLISH);
+        ShownText armor = new ShownText(texts, HudText.SELECTION_ARMOR);
+
+        Assertions.assertEquals("Armor 1", armor.format(1));
+
+        texts.setLocale(Locale.KOREAN);
+
+        Assertions.assertEquals(Locale.KOREAN, texts.getLocale());
+        Assertions.assertEquals(new HudTexts(Locale.KOREAN).get(HudText.REPLAY_PAUSE), texts.get(HudText.REPLAY_PAUSE));
+        Assertions.assertEquals("방어력 1", armor.format(1), "a kept text is formatted again in the new locale");
+    }
+
+    @Test
     void describe_should_name_the_reason_of_a_refused_verdict() {
         HudTexts english = new HudTexts(Locale.ENGLISH);
 

@@ -1,8 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.engine.app.AppText;
+import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -13,10 +17,11 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tests the engine default main menu: its music each time it shows, the click and hover sounds of its buttons and of the scenes and popups it
- * opens, and buttons that act once after the menu showed again.
+ * opens, buttons that act once after the menu showed again, and its texts in the run's current locale.
  */
 final class StandardMenuSceneTest {
     @Test
@@ -68,5 +73,33 @@ final class StandardMenuSceneTest {
 
             Assertions.assertEquals(1, Collections.frequency(look.getSounds(), ClientSound.CLICK), "the popup's buttons play the click sound");
         }
+    }
+
+    @Test
+    void main_menu_shows_its_texts_in_the_new_locale_when_the_run_locale_changes(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardMenuScene menu = scenario.addMenu();
+            ModContext context = scenario.getClient().getRun().getContext();
+
+            scenario.getClient().start(started -> menu);
+            scenario.runFrame(0);
+
+            Assertions.assertEquals(new AppTexts(Locale.ENGLISH).get(AppText.MENU_START), readStart(menu));
+
+            context.setLocale(Locale.KOREAN);
+            scenario.runFrame(1);
+
+            Assertions.assertEquals(new AppTexts(Locale.KOREAN).get(AppText.MENU_START), readStart(menu));
+            Assertions.assertEquals(Locale.KOREAN, scenario.getStandard().getTexts().getLocale(), "the scenes' texts follow the run's locale");
+
+            scenario.click(menu.getLayer(), StandardMenuScene.START_ID);
+            scenario.runFrame(2);
+
+            Assertions.assertInstanceOf(SkirmishSetupScene.class, scenario.getScene(), "the menu built again keeps its buttons' actions");
+        }
+    }
+
+    private static @NotNull String readStart(@NotNull StandardMenuScene menu) {
+        return menu.getLayer().getController().get(StandardMenuScene.START_ID, Button.class).getText();
     }
 }

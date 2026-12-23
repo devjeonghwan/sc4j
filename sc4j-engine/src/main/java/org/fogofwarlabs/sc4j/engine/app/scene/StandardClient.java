@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
@@ -34,7 +35,7 @@ import java.util.List;
 
 /**
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
- * engine texts of the run's locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}),
+ * engine texts in the run's current locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}),
  * describes a game's setup ({@link #describe}), records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording})
  * and stores it in the mod's replay folder, saves a game in the run's first save format to the mod's save folder ({@link #storeSave}), creates the
  * client's network rooms ({@link #createRoomSessionFactory}) and binds the button sounds of the menus and popups ({@link #bindSounds}). The main
@@ -72,7 +73,7 @@ public class StandardClient implements AutoCloseable {
         this.games  = games;
         this.look   = look;
 
-        this.texts = new AppTexts(client.getRun().getContext().getLocale());
+        this.texts = new AppTexts(client.getRun().getContext());
 
         this.menu = null;
     }
@@ -99,7 +100,7 @@ public class StandardClient implements AutoCloseable {
     }
 
     /**
-     * @return the engine texts of the run's locale
+     * @return the engine texts, which follow the run's current locale ({@link ModContext#getLocale()})
      */
     public @NotNull AppTexts getTexts() {
         return this.texts;

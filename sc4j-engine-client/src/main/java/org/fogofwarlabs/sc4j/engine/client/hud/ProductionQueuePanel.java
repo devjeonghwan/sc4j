@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.Container;
+import org.fogofwarlabs.sc4j.engine.client.ui.Tooltip;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
@@ -317,8 +318,8 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
     }
 
     /**
-     * Draws the tooltip of the hovered filled slot over the panel's top edge: the type's name and, for a front entry that waits, the refused
-     * verdict of the wait.
+     * Draws the tooltip of the hovered filled slot next to the panel: the type's name and, for a front entry that waits, the refused verdict of the
+     * wait.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -359,7 +360,7 @@ public final class ProductionQueuePanel extends Container implements QueueDispla
                 shown.addLine(this.texts.describe(waiting, this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
             }
 
-            shown.draw(canvas, theme, x + button.getX(), y);
+            shown.draw(canvas, theme, x + button.getX(), y, y + this.getHeight());
         }
     }
 

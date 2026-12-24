@@ -304,8 +304,8 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * Draws the tooltip of the hovered button over the card's top edge, its left side at the button's left side: the label, the action's cost
-     * if it has one, and the refusal if the action is refused, else the warning if its result will wait.
+     * Draws the tooltip of the hovered button next to the card, its left side at the button's left side: the label, the action's cost if it has one,
+     * and the refusal if the action is refused, else the warning if its result will wait.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -339,7 +339,7 @@ public final class CommandCard extends Container implements CommandDisplay {
                 shown.addLine(this.texts.describe(warning, this.names), theme.getColor(HudStyles.WARNING_COLOR));
             }
 
-            shown.draw(canvas, theme, x + widget.getX(), y);
+            shown.draw(canvas, theme, x + widget.getX(), y, y + this.getHeight());
         }
     }
 

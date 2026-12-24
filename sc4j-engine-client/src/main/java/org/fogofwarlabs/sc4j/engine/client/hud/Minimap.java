@@ -22,13 +22,16 @@ import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCache;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.VisibleCellRange;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -36,8 +39,12 @@ import java.util.List;
  * projected plane of the camera's {@link WorldProjection} fill the rectangle at their own aspect, centered: the map area ({@link #getMapAreaLeft}).
  * <p>
  * The plain {@link #SKIN} draws the theme's {@link HudStyles#MINIMAP_BACKGROUND}, the terrain of {@link TerrainColors}, the viewed player's fog by
- * tile, the units the player sees as dots, the pings, the camera's shown area ({@link Camera#getShownX}) as an outline and the theme's
- * {@link HudStyles#MINIMAP_BORDER}. The colours and the ping size come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}).
+ * tile, the units the player sees as dots, the pings, the overlays ({@link #drawOverlays}), the camera's shown area ({@link Camera#getShownX})
+ * as an outline and the theme's {@link HudStyles#MINIMAP_BORDER}. The colours and the ping size come from the theme's {@link MinimapStyle}
+ * ({@link HudStyles#MINIMAP}). A custom skin calls {@link #drawOverlays} where its overlays belong.
+ * <p>
+ * The terrain image follows the changes of the game's terrain in the layers of {@link TerrainColors#getColorLayers}: the minimap paints the
+ * pixels of the changed tiles again and rewrites only the rows of its texture that hold them.
  * <p>
  * A left press moves the camera's center to the pointed place and begins a drag in the client's {@link PointerCapture} that follows the pointer
  * until the left release. Pings ({@link #addPing}) last a number of frames of a frame interval each ({@link #update}), at most a number of pings
@@ -63,6 +70,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int OPAQUE_ALPHA = 0xFF;
+    private static final int ALPHA_SHIFT = 24;
     private static final float LINE_THICKNESS = 1;
     private static final float MINIMUM_DOT_SIZE = 2;
     private static final int HALF_DIVISOR = 2;
@@ -117,15 +125,27 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         minimap.drawContent(canvas, theme, x, y);
     }
 
+    /**
+     * Converts a colour of the tile colours to a texel of the terrain image.
+     *
+     * @param color the packed {@code 0xRRGGBBAA} colour
+     * @return the packed {@code 0xAARRGGBB} texel
+     */
+    private static int toTexel(int color) {
+        return color >>> Byte.SIZE | color << ALPHA_SHIFT;
+    }
+
 
     private final @NotNull GameView view;
     private final @NotNull Camera camera;
-    private final @NotNull TerrainColors colors;
 
     private final @NotNull PointerCapture capture;
     private final @NotNull CameraDrag drag;
 
     private final float @NotNull [] corners;
+
+    private final @NotNull TerrainTileCache tileColors;
+    private final @NotNull List<@NotNull MinimapOverlay> overlays;
 
     private final @NotNull MinimapPings pings;
     private final long pingFrameInterval;
@@ -137,6 +157,8 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     private int imageWidth;
     private int imageHeight;
     private int @NotNull [] pixelTiles;
+    private int @NotNull [] terrainPixels;
+    private int terrainChanges;
 
     private int fogColor;
     private int unexploredColor;
@@ -177,12 +199,14 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
                    int pingSlots, int pingFrames, long pingFrameInterval) {
         this.view   = view;
         this.camera = camera;
-        this.colors = colors;
 
         this.capture = capture;
         this.drag    = new CameraDrag();
 
         this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+
+        this.tileColors = new TerrainTileCache(view.getTerrain(), colors.getColorLayers(view.getTerrain()), colors::getDrawColor);
+        this.overlays   = new ArrayList<>();
 
         this.pings             = new MinimapPings(pingSlots, pingFrames);
         this.pingFrameInterval = pingFrameInterval;
@@ -191,9 +215,11 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.image = null;
         this.fog   = null;
 
-        this.imageWidth  = 0;
-        this.imageHeight = 0;
-        this.pixelTiles  = new int[0];
+        this.imageWidth     = 0;
+        this.imageHeight    = 0;
+        this.pixelTiles     = new int[0];
+        this.terrainPixels  = new int[0];
+        this.terrainChanges = 0;
 
         this.fogColor        = 0;
         this.unexploredColor = 0;
@@ -331,6 +357,38 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
+     * Adds an overlay that {@link #drawOverlays} draws after the overlays added before. The plain {@link #SKIN} draws the overlays over the map
+     * area after the units and the pings; a custom skin calls {@link #drawOverlays} where its overlays belong.
+     *
+     * @param overlay the overlay
+     */
+    public void addOverlay(@NotNull MinimapOverlay overlay) {
+        this.overlays.add(overlay);
+    }
+
+    /**
+     * Removes an overlay that {@link #addOverlay} added.
+     *
+     * @param overlay the overlay
+     * @return {@code true} if the overlay was removed, {@code false} if the minimap did not have it
+     */
+    public boolean removeOverlay(@NotNull MinimapOverlay overlay) {
+        return this.overlays.remove(overlay);
+    }
+
+    /**
+     * Draws the overlays ({@link #addOverlay}) in the order they were added.
+     *
+     * @param canvas the canvas that draws
+     * @param theme  the theme of the minimap
+     */
+    public void drawOverlays(@NotNull Canvas canvas, @NotNull Theme theme) {
+        for (int index = 0; index < this.overlays.size(); index++) {
+            this.overlays.get(index).draw(canvas, theme, this);
+        }
+    }
+
+    /**
      * Lets time pass for what the minimap animates: moves the pings one frame on per ping frame interval.
      *
      * @param milliseconds the time since the last frame
@@ -378,6 +436,57 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
+     * Converts a world position to a logical column on the layer over the minimap's map area through the projection.
+     *
+     * @param worldX the world x
+     * @param worldY the world y
+     * @return the logical column on the layer
+     */
+    public float worldToMinimapX(float worldX, float worldY) {
+        this.updateMapArea();
+
+        return this.areaLeft + (this.camera.getProjection().toProjectedX(worldX, worldY) - this.camera.getBoundsLeft()) * this.getMapScaleX();
+    }
+
+    /**
+     * Converts a world position to a logical row on the layer over the minimap's map area through the projection.
+     *
+     * @param worldX the world x
+     * @param worldY the world y
+     * @return the logical row on the layer
+     */
+    public float worldToMinimapY(float worldX, float worldY) {
+        this.updateMapArea();
+
+        return this.areaTop + (this.camera.getProjection().toProjectedY(worldX, worldY) - this.camera.getBoundsTop()) * this.getMapScaleY();
+    }
+
+    /**
+     * Writes the minimap outline of a world rectangle: the projected outline of {@link WorldProjection#outlineFootprint} scaled into the map
+     * area, in logical units on the layer.
+     *
+     * @param left    the world x of the left edge
+     * @param top     the world y of the top edge
+     * @param right   the world x of the right edge
+     * @param bottom  the world y of the bottom edge
+     * @param corners the {@value WorldProjection#OUTLINE_LENGTH} values written from index {@code 0}, x and y of each corner
+     * @throws IndexOutOfBoundsException if the array is shorter than {@value WorldProjection#OUTLINE_LENGTH}
+     */
+    public void outlineOnMinimap(float left, float top, float right, float bottom, float @NotNull [] corners) {
+        this.updateMapArea();
+
+        float scaleX = this.getMapScaleX();
+        float scaleY = this.getMapScaleY();
+
+        this.camera.getProjection().outlineFootprint(left, top, right, bottom, corners);
+
+        for (int index = 0; index < WorldProjection.OUTLINE_LENGTH; index += COORDINATES_PER_CORNER) {
+            corners[index]     = this.areaLeft + (corners[index] - this.camera.getBoundsLeft()) * scaleX;
+            corners[index + 1] = this.areaTop + (corners[index + 1] - this.camera.getBoundsTop()) * scaleY;
+        }
+    }
+
+    /**
      * Picks the target at a position in logical units on the layer: the map position under it.
      *
      * @param x the logical column on the layer
@@ -403,7 +512,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Draws the plain look: terrain, fog, units, pings and the camera outline.
+     * Draws the plain look: terrain, fog, units, pings, overlays and the camera outline.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -421,25 +530,21 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         if (texture == null || width != this.imageWidth || height != this.imageHeight) {
             this.closeImages();
 
-            texture = canvas.uploadTexture(width, height,
-                                           this.colors.createImage(this.view.getTerrain(), this.camera.getProjection(), width, height),
-                                           TextureSampling.PICTURE);
-
-            this.image       = texture;
-            this.imageWidth  = width;
-            this.imageHeight = height;
-            this.pixelTiles  = TerrainColors.findPixelTiles(this.view.getTerrain(), this.camera.getProjection(), width, height);
+            texture    = this.uploadTerrain(canvas, width, height);
+            this.image = texture;
+        } else if (this.view.getTerrain().getChangeCount() != this.terrainChanges) {
+            this.repaintTerrain(texture);
         }
 
-        float scaleX = this.areaWidth / (this.camera.getBoundsRight() - this.camera.getBoundsLeft());
-        float scaleY = this.areaHeight / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
+        float scaleX = this.getMapScaleX();
+        float scaleY = this.getMapScaleY();
 
         theme.get(HudStyles.MINIMAP_BACKGROUND).draw(canvas, x, y, this.getWidth(), this.getHeight());
         canvas.drawTexture(texture, this.areaLeft, this.areaTop, this.areaWidth, this.areaHeight, OPAQUE_WHITE);
         this.drawFog(canvas);
         this.drawUnits(canvas);
         this.drawPings(canvas);
-
+        this.drawOverlays(canvas, theme);
         canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
         canvas.drawRectangle(this.areaLeft + (this.camera.getShownX() - this.camera.getBoundsLeft()) * scaleX,
                              this.areaTop + (this.camera.getShownY() - this.camera.getBoundsTop()) * scaleY,
@@ -447,6 +552,67 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
                              LINE_THICKNESS, this.style.getCameraColor());
         canvas.setClip(0, 0, -1, -1);
         theme.get(HudStyles.MINIMAP_BORDER).draw(canvas, x, y, this.getWidth(), this.getHeight());
+    }
+
+    /**
+     * Paints the terrain image of a size in the tile colours and uploads it; a pixel that shows no part of the map stays transparent.
+     *
+     * @param canvas the canvas that draws
+     * @param width  the image width in pixels
+     * @param height the image height in pixels
+     * @return the uploaded texture
+     */
+    private @NotNull Texture uploadTerrain(@NotNull Canvas canvas, int width, int height) {
+        GameTerrain terrain = this.view.getTerrain();
+        int columns = terrain.getTileGrid().getColumnCount();
+        int[] tiles = TerrainColors.findPixelTiles(terrain, this.camera.getProjection(), width, height);
+        int[] pixels = new int[tiles.length];
+
+        for (int index = 0; index < tiles.length; index++) {
+            int tile = tiles[index];
+
+            if (tile >= 0) {
+                pixels[index] = toTexel(this.tileColors.get(tile % columns, tile / columns));
+            }
+        }
+
+        this.imageWidth     = width;
+        this.imageHeight    = height;
+        this.pixelTiles     = tiles;
+        this.terrainPixels  = pixels;
+        this.terrainChanges = terrain.getChangeCount();
+
+        return canvas.uploadTexture(width, height, pixels, TextureSampling.PICTURE);
+    }
+
+    /**
+     * Paints the pixels of the tiles whose colour changed since the last paint again and rewrites the rows of the terrain image that hold them.
+     *
+     * @param texture the terrain image
+     */
+    private void repaintTerrain(@NotNull Texture texture) {
+        GameTerrain terrain = this.view.getTerrain();
+        int columns = terrain.getTileGrid().getColumnCount();
+        int top = this.imageHeight;
+        int bottom = -1;
+
+        for (int index = 0; index < this.pixelTiles.length; index++) {
+            int tile = this.pixelTiles[index];
+            int texel = tile >= 0 ? toTexel(this.tileColors.get(tile % columns, tile / columns)) : 0;
+
+            if (texel != this.terrainPixels[index]) {
+                this.terrainPixels[index] = texel;
+
+                top    = Math.min(top, index / this.imageWidth);
+                bottom = Math.max(bottom, index / this.imageWidth);
+            }
+        }
+
+        this.terrainChanges = terrain.getChangeCount();
+
+        if (bottom >= top) {
+            texture.writeArgbRows(top, bottom, this.terrainPixels);
+        }
     }
 
     private float toProjectedX(float pointerX) {
@@ -477,24 +643,12 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.areaTop    = this.getTop() + (this.getHeight() - this.areaHeight) / HALF_DIVISOR;
     }
 
-    /**
-     * Writes the minimap outline of a world rectangle into the corners: its projected outline scaled into the map area.
-     *
-     * @param left   the world left edge
-     * @param top    the world top edge
-     * @param right  the world right edge
-     * @param bottom the world bottom edge
-     */
-    private void outlineOnMinimap(float left, float top, float right, float bottom) {
-        float scaleX = this.areaWidth / (this.camera.getBoundsRight() - this.camera.getBoundsLeft());
-        float scaleY = this.areaHeight / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
+    private float getMapScaleX() {
+        return this.areaWidth / (this.camera.getBoundsRight() - this.camera.getBoundsLeft());
+    }
 
-        this.camera.getProjection().outlineFootprint(left, top, right, bottom, this.corners);
-
-        for (int index = 0; index < WorldProjection.OUTLINE_LENGTH; index += COORDINATES_PER_CORNER) {
-            this.corners[index]     = this.areaLeft + (this.corners[index] - this.camera.getBoundsLeft()) * scaleX;
-            this.corners[index + 1] = this.areaTop + (this.corners[index + 1] - this.camera.getBoundsTop()) * scaleY;
-        }
+    private float getMapScaleY() {
+        return this.areaHeight / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
     }
 
     /**
@@ -564,7 +718,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
                 continue;
             }
 
-            this.outlineOnMinimap(unitView.getLeft(), unitView.getTop(), unitView.getRight() + 1, unitView.getBottom() + 1);
+            this.outlineOnMinimap(unitView.getLeft(), unitView.getTop(), unitView.getRight() + 1, unitView.getBottom() + 1, this.corners);
 
             float width = Math.max(QuadrilateralUtils.getWidth(this.corners), MINIMUM_DOT_SIZE);
             float height = Math.max(QuadrilateralUtils.getHeight(this.corners), MINIMUM_DOT_SIZE);
@@ -591,7 +745,7 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
             float size = this.style.getPingSize(this.pings.getFrame(slot), this.pings.getFrameCount());
 
-            this.outlineOnMinimap(this.pings.getX(slot), this.pings.getY(slot), this.pings.getX(slot), this.pings.getY(slot));
+            this.outlineOnMinimap(this.pings.getX(slot), this.pings.getY(slot), this.pings.getX(slot), this.pings.getY(slot), this.corners);
             canvas.drawRectangle(this.corners[0] - size / HALF_DIVISOR, this.corners[1] - size / HALF_DIVISOR, size, size, LINE_THICKNESS, color);
         }
     }
@@ -624,12 +778,13 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Disposes resources: releases the uploaded terrain image and the fog's texture.
+     * Disposes resources: releases the uploaded terrain image and the fog's texture and stops following the terrain's changes.
      */
     @Override
     public void close() {
         this.closeImages();
         this.closeFog();
+        this.tileColors.close();
     }
 
     private void closeImages() {

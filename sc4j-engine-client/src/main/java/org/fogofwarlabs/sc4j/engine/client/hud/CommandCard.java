@@ -9,15 +9,18 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyBinding;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
+import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,8 +30,8 @@ import java.util.List;
 /**
  * Shows command buttons in a HUD rectangle: the engine default {@link CommandDisplay}. The buttons are toolkit {@link Button}s in the theme's
  * {@link HudStyles#BUTTON} boxes, placed in the cells of a {@link GridLayout} by {@link CommandDisplay#findCells}; each shows its icon
- * ({@link CommandButton#findIcon}) or else its label. The hovered button shows a {@link Tooltip} with its label, the cost of its action and the
- * action's refusal or warning.
+ * ({@link CommandButton#findIcon}) in the team colour of the issuer's player or else its label. The hovered button shows a {@link Tooltip} with
+ * its label, the cost of its action and the action's refusal or warning.
  * <p>
  * A left press on an enabled button or its {@link Hotkey} runs the button's action through the {@link CommandIssuer}, queued while Shift is held.
  * The pending targeted action's button is drawn latched; a disabled button, a refused action's button and every button while nothing is selected
@@ -78,6 +81,7 @@ public final class CommandCard extends Container implements CommandDisplay {
         }
     }
 
+    private final @NotNull GameView view;
     private final @NotNull CommandIssuer issuer;
     private final @NotNull ContentNames names;
     private final @NotNull HudTexts texts;
@@ -95,6 +99,7 @@ public final class CommandCard extends Container implements CommandDisplay {
     /**
      * Creates a {@link CommandCard} instance without buttons.
      *
+     * @param view    the game view, for the team colour of the icons
      * @param issuer  the issuer the buttons run their actions through
      * @param font    the font of the tooltip
      * @param names   the shown names of the content, for the costs and the refusals
@@ -103,8 +108,9 @@ public final class CommandCard extends Container implements CommandDisplay {
      * @param rows    the number of button rows
      * @throws IllegalArgumentException if a count is not positive
      */
-    public CommandCard(@NotNull CommandIssuer issuer, @NotNull Font font, @NotNull ContentNames names, @NotNull HudTexts texts,
-                       int columns, int rows) {
+    public CommandCard(@NotNull GameView view, @NotNull CommandIssuer issuer, @NotNull Font font, @NotNull ContentNames names,
+                       @NotNull HudTexts texts, int columns, int rows) {
+        this.view   = view;
         this.issuer = issuer;
         this.names  = names;
         this.texts  = texts;
@@ -276,8 +282,8 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
-     * Draws the widget itself: the card's box, and brings each button's state up to date (icon, latched while its targeted action waits,
-     * unavailable while disabled, refused or while nothing is selected); the buttons draw over it.
+     * Draws the widget itself: the card's box, and brings each button's state up to date (icon in the team colour of the issuer's player,
+     * latched while its targeted action waits, unavailable while disabled, refused or while nothing is selected); the buttons draw over it.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -289,6 +295,8 @@ public final class CommandCard extends Container implements CommandDisplay {
         List<Widget> widgets = this.getChildren();
         boolean selected = !this.issuer.getSelection().isEmpty();
         IconCatalog icons = theme.get(HudStyles.ICONS);
+        Player player = this.issuer.getPlayer();
+        int teamColor = player != null ? this.view.getPlayerView(player).getColor() : PictureRenderer.NO_TEAM_COLOR;
 
         theme.get(HudStyles.COMMAND_CARD).draw(canvas, x, y, this.getWidth(), this.getHeight());
 
@@ -298,6 +306,7 @@ public final class CommandCard extends Container implements CommandDisplay {
             CommandAction action = button.getAction();
 
             widget.setIcon(button.findIcon(icons));
+            widget.setIconTeamColor(teamColor);
             widget.setLatched(this.issuer.getPendingAction() == action);
             widget.setAvailable(selected && button.isEnabled() && action.findRefusal(this.issuer) == null);
         }

@@ -845,7 +845,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         created.setResourceDisplay(new ResourceBar(view, font, names));
         created.setMinimapDisplay(new Minimap(view, context.getCamera(), context.getTerrainColors(), context.getLayers().getPointerCapture()));
         created.setSelectionDisplay(new SelectionPanel(view, context.getScreenSelection().getSelection(), font, names, texts));
-        created.setCommandDisplay(new CommandCard(context.getIssuer(), font, names, texts, layout.getCommandColumns(), layout.getCommandRows()));
+        created.setCommandDisplay(new CommandCard(view, context.getIssuer(), font, names, texts,
+                                                  layout.getCommandColumns(), layout.getCommandRows()));
 
         return created;
     }

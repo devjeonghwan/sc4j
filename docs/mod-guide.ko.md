@@ -1104,6 +1104,7 @@ private static void copySeeds(ModContext context) throws IOException {
 - 콘텐츠 그림은 `IconCatalog`(`IconKind`, `HudIcons`)에 있으며, 진영의 테마는 용량 아이콘 같은 그 진영의 아이콘을 가집니다.
 - 목록 행은 테마의 `Widget.ROW_HEIGHT`(없으면 글꼴의 줄 높이)를, 대기열 영역은 테마의 `HudStyles.QUEUE_PANEL_WIDTH`를 씁니다.
 - `Tooltip`은 줄들을 앵커 옆 상자에 그립니다(`draw(canvas, theme, left, top, bottom)`): 위에, 위가 안 되면 아래에, 화면 안으로 밀어서. 모양은 `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP`, `Tooltip.MAXIMUM_WIDTH`(더 넓은 줄은 줄 바꿈, 기본은 없음)입니다. 언제, 몇 개를 띄울지는 툴팁을 그리는 코드가 정합니다.
+- 자기 색을 가진 조각이 섞인 줄은 `StyledText`입니다(`StyledText.builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)`는 조각 밖의 글을 줄 색으로, 조각마다 자기 색을 줄 색의 알파로 그립니다. 색 코드는 각 부분 안에서 동작합니다.
 
 HUD 역할:
 
@@ -1111,6 +1112,7 @@ HUD 역할:
 - 기본으로 엔진 위젯이 채웁니다: `ResourceBar`, `Minimap`, `SelectionPanel`, `CommandCard`, `ProductionQueuePanel`, `ReplayPanel`, `Console` 위의 `MessagePanel`, `ConsolePlate`.
 - 게임은 역할에 자기 위젯을 두거나(`hud.setMinimapDisplay(part)`, `setResourceDisplay`, `setSelectionDisplay`, `setCommandDisplay`, `setQueueDisplay`, `setReplayControls`, `setMessageDisplay`, `setConsolePlate`. 역할은 비워 둘 수 있음) 자기 HUD를 위해 `HudLayer`를 상속합니다.
 - `HudLayout`은 역할을 채운 것을 무엇이든 놓습니다(기본값 `StandardHudLayout`). HUD는 역할을 정해진 순서로 그리고, 바꾼 부분을 닫고, 닫힐 때 모든 부분을 닫습니다.
+- `StandardHudLayout`은 자원 표시가 있을 때만 위 막대를, 콘솔 부분(판, 미니맵, 선택, 명령, 대기열 영역 부분)이 있을 때만 콘솔을 가립니다. 게임 자신의 배치는 `StandardHudLayout.placeSelection(hud, left, top, width, height, gap)`으로 선택 표시와 대기열 영역을 나란히 놓습니다.
 - 화면은 그때 역할을 채운 부분에 작업하므로, 나중에 정한 부분도 커맨드 버튼과 보는 플레이어를 받습니다.
 
 HUD 영역:
@@ -1131,6 +1133,9 @@ HUD 위젯:
 - `SelectionPanel`, `ResourceBar`, `Minimap`의 내용 그리기는 그 `SKIN` 키 아래의 `WidgetSkin`이므로, 게임은 자기 초상화나 미니맵 지형을 테마에서 그립니다.
 - 커맨드 카드 단축키는 `CommandHotkeys`에서 옵니다(유닛 타입, 기술, 업그레이드의 `setHotkey(type, hotkey)`, `setRallyHotkey`, `setCancelHotkey`, 게임의 키 바인딩에서).
 - 미니맵 핑 수와 프레임 간격은 생성자 값입니다.
+- 엔진 `Minimap`은 지형의 바뀜을 따라가고 지형 그림에서 바뀐 줄만 다시 씁니다. 게임은 `MinimapOverlay`로 맵 영역 위에 덧그립니다(`minimap.addOverlay(overlay)`, `removeOverlay`). 덧그림은 유닛과 핑 뒤에 그려지고, `worldToMinimapX`, `worldToMinimapY`, `outlineOnMinimap`이 월드 위치를 바꿉니다.
+- 자기 `Minimap.SKIN`으로 바꾼 게임은 덧그림이 들어갈 자리에서 `minimap.drawOverlays(canvas, theme)`를 부릅니다.
+- 엔진 `CommandCard`는 아이콘을 명령 발행자 플레이어의 팀 색으로 그립니다.
 - 핑은 종류(`MinimapDisplay.addPing(x, y, kind)`. 엔진의 `MinimapPingKind.ALERT`나 게임 자신의 `MinimapPingKind.of(name, color)` 상수, 동일성으로 비교)나 플레이어 색(`addPing(x, y, player)`)을 가집니다. 엔진 `Minimap`은 종류를 그 색으로 그리고, 게임 자신의 미니맵 표시는 종류마다 자기 방식으로 보여 줍니다.
 
 #### 2.5.9 커맨드 버튼과 단축키
@@ -2072,6 +2077,7 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 - 런타임의 `--input-script <file>`은 텍스트 파일에서 클라이언트 실행에 창 입력을 줍니다. 한 줄에 한 단계입니다: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`.
 - 점은 프레임버퍼의 비율이며, `#`은 주석을 시작합니다.
+- `shot FILE`은 다음에 그린 프레임을 저장하고, 뒤 단계는 파일을 쓴 뒤에 돕니다.
 - 이벤트는 창 입력의 경로를 거치고, 스크립트가 누른 키는 `SceneClient.isKeyDown`에서 눌린 것으로 세며, 잘못된 스크립트는 종료 코드 2로 실행을 끝냅니다.
 - 테스트에서는 `SceneClient.runInputScript(InputScript.parse(lines))`가 오프스크린 클라이언트에서 스크립트를 돌립니다.
 

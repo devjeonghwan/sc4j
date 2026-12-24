@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -31,8 +32,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that the engine command card places buttons in their cells, refuses buttons that do not fit, runs enabled buttons by their hotkeys and
- * shows the buttons of its open page until the page closes.
+ * Tests that the engine command card places buttons in their cells with the player's icon team colour, refuses buttons that do not fit, runs
+ * enabled buttons by their hotkeys and shows the buttons of its open page until the page closes.
  */
 final class CommandCardTest {
     private static final int WIDTH = 800;
@@ -313,6 +314,8 @@ final class CommandCardTest {
             Assertions.assertEquals(widgets.get(0).getY(), widgets.get(1).getY(), "the flowing button takes the first free cell");
             Assertions.assertTrue(widgets.get(2).getY() > widgets.get(0).getY(), "the disabled button shows in the third row");
             Assertions.assertTrue(widgets.get(2).getX() > widgets.get(1).getX() && widgets.get(2).getX() < widgets.get(0).getX());
+            Assertions.assertEquals(view.getPlayerView(player).getColor(), ((Button) widgets.get(1)).getIconTeamColor(),
+                                    "the icons show the team colour of the issuer's player");
 
             press(screen, Key.Q, 'q', 0);
             press(screen, Key.A, 'q', 0);

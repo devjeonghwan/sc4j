@@ -1104,6 +1104,7 @@ Look:
 - Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`); a faction's theme holds its faction's icons, for example its capacity icons.
 - List rows take the theme's `Widget.ROW_HEIGHT` (else the font's line height), the queue region the theme's `HudStyles.QUEUE_PANEL_WIDTH`.
 - A `Tooltip` draws its lines in a box next to an anchor (`draw(canvas, theme, left, top, bottom)`): above it, below it when it does not fit above, kept on the canvas. Its looks are `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP` and `Tooltip.MAXIMUM_WIDTH` (wider lines wrap; none by default). The code that draws tooltips decides when and how many show.
+- A line with spans in colours of their own is a `StyledText` (`StyledText.builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)` draws the text outside the spans in the line colour and each span in its own colour at the line colour's alpha; colour codes work inside each part.
 
 HUD roles:
 
@@ -1111,6 +1112,7 @@ HUD roles:
 - The engine widgets fill them by default: `ResourceBar`, `Minimap`, `SelectionPanel`, `CommandCard`, `ProductionQueuePanel`, `ReplayPanel`, `MessagePanel` over a `Console`, `ConsolePlate`.
 - A game puts a widget of its own in a role (`hud.setMinimapDisplay(part)`, `setResourceDisplay`, `setSelectionDisplay`, `setCommandDisplay`, `setQueueDisplay`, `setReplayControls`, `setMessageDisplay`, `setConsolePlate`; a role may stay empty) or extends `HudLayer` for a HUD of its own.
 - The `HudLayout` places whatever fills the roles (`StandardHudLayout` by default). The HUD draws the roles in a fixed order, closes a part it replaces and closes every part when it closes.
+- `StandardHudLayout` covers the top bar only for a resource display and the console only for a console part (plate, minimap, selection, commands, queue region part). A game's own layout places the selection display and the queue region side by side with `StandardHudLayout.placeSelection(hud, left, top, width, height, gap)`.
 - The screen works the part that fills a role at the time, so a part set later gets the command buttons and the viewed player.
 
 HUD areas:
@@ -1131,6 +1133,9 @@ HUD widgets:
 - The content drawing of `SelectionPanel`, `ResourceBar` and `Minimap` is a `WidgetSkin` under their `SKIN` key, so a game draws its own portraits or minimap terrain in its theme.
 - Command card hotkeys come from `CommandHotkeys` (`setHotkey(type, hotkey)` for unit types, techs and upgrades, `setRallyHotkey`, `setCancelHotkey`, from the game's key bindings).
 - Minimap ping counts and their frame interval are constructor values.
+- The engine `Minimap` follows the terrain's changes and rewrites only the rows of its terrain image that changed. A game draws over its map area with a `MinimapOverlay` (`minimap.addOverlay(overlay)`, `removeOverlay`), after the units and pings; `worldToMinimapX`, `worldToMinimapY` and `outlineOnMinimap` convert world positions.
+- A game that swaps in its own `Minimap.SKIN` calls `minimap.drawOverlays(canvas, theme)` where the overlays belong.
+- The engine `CommandCard` draws the icons in the team colour of the issuer's player.
 - A ping is of a kind (`MinimapDisplay.addPing(x, y, kind)`; the engine's `MinimapPingKind.ALERT`, or a game's own `MinimapPingKind.of(name, color)` constant, compared by identity) or in a player's colour (`addPing(x, y, player)`). The engine `Minimap` draws a kind in its colour, and a game's own minimap display shows each kind its own way.
 
 #### 2.5.9 Command buttons and hotkeys
@@ -2072,6 +2077,7 @@ Input scripts:
 
 - The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`.
 - Points are fractions of the framebuffer, and `#` starts a comment.
+- `shot FILE` saves the next drawn frame; the following steps run once the file is written.
 - The events take the window input's route, keys held by the script count as down for `SceneClient.isKeyDown`, and a malformed script ends the run with exit code 2.
 - In a test, `SceneClient.runInputScript(InputScript.parse(lines))` runs a script on an offscreen client.
 

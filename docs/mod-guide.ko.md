@@ -1103,6 +1103,7 @@ private static void copySeeds(ModContext context) throws IOException {
 - `ThemeTable`은 진영마다 테마를 고릅니다.
 - 콘텐츠 그림은 `IconCatalog`(`IconKind`, `HudIcons`)에 있으며, 진영의 테마는 용량 아이콘 같은 그 진영의 아이콘을 가집니다.
 - 목록 행은 테마의 `Widget.ROW_HEIGHT`(없으면 글꼴의 줄 높이)를, 대기열 영역은 테마의 `HudStyles.QUEUE_PANEL_WIDTH`를 씁니다.
+- `Tooltip`은 줄들을 앵커 옆 상자에 그립니다(`draw(canvas, theme, left, top, bottom)`): 위에, 위가 안 되면 아래에, 화면 안으로 밀어서. 모양은 `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP`, `Tooltip.MAXIMUM_WIDTH`(더 넓은 줄은 줄 바꿈, 기본은 없음)입니다. 언제, 몇 개를 띄울지는 툴팁을 그리는 코드가 정합니다.
 
 HUD 역할:
 

@@ -1485,7 +1485,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudStyles {
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> DIALOG_PADDING;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> QUEUE_PANEL_WIDTH;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> SLOT_SIZE;
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> TOOLTIP_PADDING;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> ACTIVITY_COLOR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> COST_COLOR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Integer> MESSAGE_COLOR;
@@ -1507,7 +1506,6 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudStyles {
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> RESOURCE_BAR;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> SELECTION_PANEL;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> SELECTION_SLOT;
-  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> TOOLTIP;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.ButtonStyle> BUTTON;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog> ICONS;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar> STATUS_BAR;
@@ -1821,14 +1819,6 @@ public class org.fogofwarlabs.sc4j.engine.client.hud.StandardMinimapStyle implem
   public static final float PING_END_SIZE = 4.0f;
   public static final float PING_START_SIZE = 24.0f;
   public static final int CAMERA_COLOR = -1;
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.hud.Tooltip {
-  public org.fogofwarlabs.sc4j.engine.client.hud.Tooltip(org.fogofwarlabs.sc4j.engine.client.text.Font);
-  public static final float GAP = 4.0f;
-  public void addLine(java.lang.CharSequence, int);
-  public void clear();
-  public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog extends org.fogofwarlabs.sc4j.engine.client.ui.UiLayer {
@@ -3819,6 +3809,17 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.TextWidget extends 
   public final void setTextAlignment(org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key findHotkey(int);
   public void setText(java.lang.String);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.ui.Tooltip {
+  public org.fogofwarlabs.sc4j.engine.client.ui.Tooltip(org.fogofwarlabs.sc4j.engine.client.text.Font);
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> GAP;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> MAXIMUM_WIDTH;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> PADDING;
+  public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> STYLE;
+  public void addLine(java.lang.CharSequence, int);
+  public void clear();
+  public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float, float);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.ui.UiKey extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.ui.UiKey> {

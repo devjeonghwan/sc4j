@@ -1103,6 +1103,7 @@ Look:
 - `ThemeTable` chooses a theme per faction.
 - Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`); a faction's theme holds its faction's icons, for example its capacity icons.
 - List rows take the theme's `Widget.ROW_HEIGHT` (else the font's line height), the queue region the theme's `HudStyles.QUEUE_PANEL_WIDTH`.
+- A `Tooltip` draws its lines in a box next to an anchor (`draw(canvas, theme, left, top, bottom)`): above it, below it when it does not fit above, kept on the canvas. Its looks are `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP` and `Tooltip.MAXIMUM_WIDTH` (wider lines wrap; none by default). The code that draws tooltips decides when and how many show.
 
 HUD roles:
 

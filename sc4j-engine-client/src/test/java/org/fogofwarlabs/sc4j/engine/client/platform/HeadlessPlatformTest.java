@@ -2,12 +2,12 @@ package org.fogofwarlabs.sc4j.engine.client.platform;
 
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -163,7 +163,7 @@ final class HeadlessPlatformTest {
             Assertions.assertEquals(AUDIO_TIME, audio.getTime());
         }
 
-        Assertions.assertSame(SoundDecoder.WAVE, platform.getSoundDecoder());
+        Assertions.assertSame(SoundCodecs.WAVE, platform.getSoundCodecs());
         Assertions.assertSame(VideoDecoder.NONE, platform.getVideoDecoder());
         Assertions.assertSame(PlatformExtras.NONE, platform.getExtras());
         Assertions.assertNull(platform.getExtras().findPointerSpeed());

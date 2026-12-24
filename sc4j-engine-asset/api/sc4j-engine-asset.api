@@ -55,7 +55,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.ResourceType<T> {
 
 public final class org.fogofwarlabs.sc4j.engine.resource.ResourceTypes {
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.RawFile> FILE;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip> SOUND;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound> SOUND;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.Palette> PALETTE;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> PICTURE;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> SPRITE_SHEET;
@@ -63,6 +63,20 @@ public final class org.fogofwarlabs.sc4j.engine.resource.ResourceTypes {
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend> TILESET_LEGEND;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.text.FontFace> FONT;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.text.StringTable> STRING_TABLE;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound {
+  public boolean equals(java.lang.Object);
+  public byte[] getContents();
+  public int getChannelCount();
+  public int getFrameCount();
+  public int getLength();
+  public int getSampleRate();
+  public int hashCode();
+  public java.nio.ByteBuffer getContentBuffer();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound(org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding, byte[], int, int, int);
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding getEncoding();
+  public static org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound of(byte[]) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip {

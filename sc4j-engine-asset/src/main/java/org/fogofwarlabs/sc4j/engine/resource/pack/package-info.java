@@ -1,6 +1,6 @@
 /**
  * Reads the resources of the engine standard data pack, format {@code 1}: a folder, a zip archive or class loader resources (a mod's own jar) of JSON
- * definitions, PNG pictures and WAV sounds that a mod without its own data format ships.
+ * definitions, PNG pictures and WAV or Ogg Vorbis sounds that a mod without its own data format ships.
  * {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackSource} reads the files, {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest} the
  * manifest and {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets} is the typed resource provider over them. The content definitions file
  * of a pack and its animations are read by the simulation's {@code engine.pack}.
@@ -28,7 +28,7 @@
  * {@code files} (raw files such as dialog definitions, which a client reads itself); a mod adds a type with its own section and loader
  * ({@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addType}). The order of the sections and of their entries is free. A palette
  * file is a JSON array of {@code "#RRGGBB"} or {@code "#AARRGGBB"} strings, a string table file a JSON array of strings, a sound an
- * uncompressed PCM WAV file.
+ * uncompressed PCM WAV file or an Ogg Vorbis file, kept undecoded ({@link org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound}).
  * <p>
  * A sprite sheet definition gives its layers, the frame grid and the anchor; its {@code animations} are read with the content
  * ({@code engine.pack}), other fields are ignored:

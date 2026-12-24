@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.engine.client.platform;
 
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.LongSupplier;
@@ -43,11 +43,11 @@ public final class HeadlessPlatform implements ClientPlatform {
     }
 
     /**
-     * @return {@link SoundDecoder#WAVE}
+     * @return {@link SoundCodecs#WAVE}
      */
     @Override
-    public @NotNull SoundDecoder getSoundDecoder() {
-        return SoundDecoder.WAVE;
+    public @NotNull SoundCodecs getSoundCodecs() {
+        return SoundCodecs.WAVE;
     }
 
     /**

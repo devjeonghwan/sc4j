@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * Creates the look of the example on the engine default client: the example's {@link ExampleLook} with the example's names
- * ({@link ExampleNames}), the keys of its train and build buttons, its team colours and its pause button.
+ * ({@link ExampleNames}), the keys of its train and build buttons, its team colours, its menu music and its pause button.
  */
 public final class ExampleLookFactory implements StandardClientFactory.LookFactory {
     /**
@@ -63,7 +63,7 @@ public final class ExampleLookFactory implements StandardClientFactory.LookFacto
                                                                                                    .setHotkeys(this::createHotkeys)
                                                                                                    .setTeamColors(TEAM_COLORS);
 
-        return new ExampleLook(builder, this.content.getOrders().getPauseCommand());
+        return new ExampleLook(builder, this.content.getOrders().getPauseCommand(), client.getMusic(), this.content.getPack());
     }
 
     /**

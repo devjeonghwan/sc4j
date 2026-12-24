@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
@@ -10,15 +9,19 @@ import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwClientHost;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.openal.OpenAlAudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.VorbisSoundDecoder;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.VorbisCodec;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsHostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsSystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
 import org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
+import org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Runs a client on the desktop through LWJGL: GLFW windows with OpenGL core profile contexts of the platform's version, OpenAL audio on the
@@ -86,7 +89,7 @@ public final class LwjglPlatform implements ClientPlatform {
     private final int contextMajorVersion;
     private final int contextMinorVersion;
 
-    private final @NotNull SoundDecoder soundDecoder;
+    private final @NotNull SoundCodecs soundCodecs;
     private final @NotNull PlatformExtras extras;
 
     /**
@@ -122,8 +125,8 @@ public final class LwjglPlatform implements ClientPlatform {
         this.contextMajorVersion = contextMajorVersion;
         this.contextMinorVersion = contextMinorVersion;
 
-        this.soundDecoder = new VorbisSoundDecoder();
-        this.extras       = new LwjglExtras();
+        this.soundCodecs = new SoundCodecs(List.of(new WaveCodec(), new VorbisCodec()));
+        this.extras      = new LwjglExtras();
     }
 
     /**
@@ -135,11 +138,11 @@ public final class LwjglPlatform implements ClientPlatform {
     }
 
     /**
-     * @return the RIFF WAVE and Ogg Vorbis decoder
+     * @return the RIFF WAVE and Ogg Vorbis codecs
      */
     @Override
-    public @NotNull SoundDecoder getSoundDecoder() {
-        return this.soundDecoder;
+    public @NotNull SoundCodecs getSoundCodecs() {
+        return this.soundCodecs;
     }
 
     /**

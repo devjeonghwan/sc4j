@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.resource.pack;
 
 import org.fogofwarlabs.sc4j.engine.resource.*;
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding;
+import org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
@@ -276,16 +278,18 @@ final class PackAssetsTest {
         try (PackAssets pack = PackAssets.open(folder)) {
             Palette palette = pack.load(ResourceTypes.PALETTE, ResourceKey.of("gray"));
             StringTable strings = pack.load(ResourceTypes.STRING_TABLE, ResourceKey.of("en"));
-            SoundClip sound = pack.load(ResourceTypes.SOUND, ResourceKey.of("click"));
+            EncodedSound sound = pack.load(ResourceTypes.SOUND, ResourceKey.of("click"));
             RawFile dialog = pack.load(ResourceTypes.FILE, ResourceKey.of("dialogs/menu"));
 
             Assertions.assertEquals(2, palette.getSize());
             Assertions.assertEquals(0xFF102030, palette.getColor(0));
             Assertions.assertEquals(0x80FFFFFF, palette.getColor(1));
             Assertions.assertEquals(List.of("Start", "Quit"), strings.getStrings());
+            Assertions.assertSame(SoundEncoding.WAVE, sound.getEncoding());
             Assertions.assertEquals(SAMPLE_RATE, sound.getSampleRate());
             Assertions.assertEquals(SAMPLES.length, sound.getFrameCount());
-            Assertions.assertEquals(SAMPLES[2], sound.getSample(2));
+            Assertions.assertEquals(SAMPLES[2], new WaveCodec().decode(sound).getSample(2));
+            Assertions.assertEquals(sound, pack.load(ResourceTypes.SOUND, ResourceKey.of("click")), "two loads give equal sounds");
             Assertions.assertEquals("{\"width\": 10}", dialog.getText());
             Assertions.assertTrue(dialog.getLocation().endsWith("dialogs/menu.json"), dialog.getLocation());
         }

@@ -93,6 +93,6 @@ final class SettingsFormBindingTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> SliderFieldView.ofRange(name, slider, NO_REACTION));
         Assertions.assertThrows(IllegalArgumentException.class, () -> binding.attachSlider(layer.getController(), slider, VOLUME.getKey(),
-                                                                                          List.of()));
+                                                                                           List.of()));
     }
 }

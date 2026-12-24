@@ -72,7 +72,7 @@ public interface TextureArray extends SampledTexture {
      * @throws IndexOutOfBoundsException if the layer is outside the array
      * @throws IllegalStateException     if the array is closed
      * @implSpec Converts the texels with the layout ({@link TextureLayout#convert}) and writes them to level {@code 0}
-     * ({@link #writeLayerLevel}).
+     *         ({@link #writeLayerLevel}).
      */
     default void writeLayer(int layer, @NotNull ByteBuffer texels) {
         if (layer < 0 || layer >= this.getLayerCount()) {

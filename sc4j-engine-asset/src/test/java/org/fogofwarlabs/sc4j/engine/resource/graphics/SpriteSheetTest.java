@@ -33,7 +33,7 @@ final class SpriteSheetTest {
         SpriteLayout layout = createLayout();
         SheetLayer color = SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(ATLAS_WIDTH, ATLAS_HEIGHT, new int[ATLAS_WIDTH * ATLAS_HEIGHT]));
         SheetLayer indexedMask = SheetLayer.of(LayerRoles.TEAM_MASK, PixelStorage.ofIndexed(ATLAS_WIDTH, ATLAS_HEIGHT,
-                                                                                             new byte[ATLAS_WIDTH * ATLAS_HEIGHT]));
+                                                                                            new byte[ATLAS_WIDTH * ATLAS_HEIGHT]));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new SpriteSheet(layout, List.of()), "no layer");
         Assertions.assertThrows(IllegalArgumentException.class, () -> new SpriteSheet(layout, List.of(color, color)), "a role twice");

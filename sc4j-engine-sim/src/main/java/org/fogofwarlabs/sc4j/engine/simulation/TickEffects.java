@@ -4,11 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Keeps the effects of the ticks that a {@link Simulation} may run again and plays them outside the ticks ({@link #play}). An effect has a

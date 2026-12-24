@@ -78,7 +78,7 @@ public interface Texture extends SampledTexture {
      * @throws IndexOutOfBoundsException if the rectangle is not inside the texture
      * @throws IllegalStateException     if the texture is closed
      * @implSpec Checks the rectangle against the texture, the requested format's blocks ({@link TexelFormat#isBlockAligned}) and the bytes,
-     * converts the texels with the layout ({@link TextureLayout#convertRectangle}) and writes them to level {@code 0} ({@link #writeLevel}).
+     *         converts the texels with the layout ({@link TextureLayout#convertRectangle}) and writes them to level {@code 0} ({@link #writeLevel}).
      */
     default void write(int x, int y, int width, int height, @NotNull ByteBuffer texels) {
         if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > this.getWidth() || y + height > this.getHeight()) {

@@ -10,11 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.SplittableRandom;
+import java.util.*;
 
 /**
  * Engine default {@link ParticleSystem}: keeps {@link StandardParticleEmitter}s in their drawing order, moves them on the real time of the

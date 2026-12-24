@@ -2,29 +2,14 @@ package org.fogofwarlabs.sc4j.engine.client.render.residency;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.PendingUpload;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Keeps the GPU resources of tracked entries resident under one policy ({@link Residency#createPool}): sprite sheets ({@link #trackSheet})

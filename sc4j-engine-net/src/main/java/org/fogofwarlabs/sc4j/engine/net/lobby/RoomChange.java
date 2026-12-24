@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.game.GameOption;
-import org.fogofwarlabs.sc4j.engine.game.GameOptions;
-import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.Team;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.jetbrains.annotations.NotNull;

@@ -6,11 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
-import org.fogofwarlabs.sc4j.engine.client.ui.Label;
-import org.fogofwarlabs.sc4j.engine.client.ui.TableRow;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextWidget;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
@@ -177,7 +173,7 @@ final class GameFileListSceneTest {
 
     @Test
     void game_file_list_scene_does_not_open_a_replay_of_another_version(@TempDir @NotNull Path storage) throws IOException, ManifestException,
-                                                                                                             ModException {
+                                                                                                               ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
         RecordingListener listener = new RecordingListener();
 

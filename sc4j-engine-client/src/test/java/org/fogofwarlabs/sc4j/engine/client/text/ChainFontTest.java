@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.text;
 
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering;
-import org.fogofwarlabs.sc4j.engine.resource.text.GlyphBounds;
-import org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage;
-import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont;
-import org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics;
+import org.fogofwarlabs.sc4j.engine.resource.text.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;

@@ -361,7 +361,7 @@ public final class GatewayScenario implements Closeable {
      * @param datagram     the datagram
      * @param arrivalNanos the arrival time of the datagram, from {@link System#nanoTime()}
      * @return {@code true} if the datagram equals the sender's previous datagram and arrived within {@value #ANSWER_MILLIS} milliseconds of
-     * it, {@code false} otherwise
+     *         it, {@code false} otherwise
      */
     private boolean isResent(@NotNull SocketAddress sender, byte @NotNull [] datagram, long arrivalNanos) {
         synchronized (this.lifetimes) {

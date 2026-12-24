@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.render.upload;
 
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.foreign.MemorySegment;

@@ -33,7 +33,7 @@ public interface CommandCardSource {
      * @return the buttons; a button without a cell takes the next free cell row by row
      */
     default @NotNull List<@NotNull CommandButton> createButtons(@NotNull Player player, @NotNull List<@NotNull Unit> selection, int capacity,
-                                                               @NotNull CommandPage page) {
+                                                                @NotNull CommandPage page) {
         return this.createButtons(player, selection, capacity);
     }
 }

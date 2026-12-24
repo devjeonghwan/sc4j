@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.game;
 
-import org.fogofwarlabs.sc4j.engine.event.*;
+import org.fogofwarlabs.sc4j.engine.event.EventChannel;
+import org.fogofwarlabs.sc4j.engine.event.EventType;
+import org.fogofwarlabs.sc4j.engine.event.PostEvent;
+import org.fogofwarlabs.sc4j.engine.event.Subscription;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;

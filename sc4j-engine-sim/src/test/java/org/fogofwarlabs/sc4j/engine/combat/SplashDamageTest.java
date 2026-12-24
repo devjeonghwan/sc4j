@@ -177,7 +177,7 @@ final class SplashDamageTest {
 
         builder.getContent().register(this.bomb, this.createBombDefinition(splash).build());
         builder.getContent().register(this.fireBomb, this.createBombDefinition(splash).set(WeaponProperties.SPLASH_TARGETS, SplashTargets.ALL)
-                                                                                      .build());
+                                                         .build());
         builder.getContent().register(this.catapult, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, HIT_POINTS)
                                                                                                 .set(UnitProperties.WEAPONS, catapultMounts)
                                                                                                 .build());

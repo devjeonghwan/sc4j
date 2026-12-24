@@ -94,7 +94,7 @@ final class BeaconLinkNodeTest {
     @Test
     @Timeout(TEST_SECONDS)
     void closing_the_parent_scope_stops_the_node_merges_its_peers_and_closes_its_socket(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                              InterruptedException {
+                                                                                                                                 InterruptedException {
         Path peersFile = directory.resolve(PeerStore.FILE_NAME);
 
         try (BeaconLinkNode seed = BeaconLinkNode.start(this.openSocket(), KnownNodes.open(List.of(), null), this.clock, null, this.service.getRoot())) {

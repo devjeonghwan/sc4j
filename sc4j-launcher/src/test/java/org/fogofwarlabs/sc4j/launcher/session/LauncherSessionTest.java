@@ -385,7 +385,7 @@ final class LauncherSessionTest {
     @Test
     @Timeout(TEST_SECONDS)
     void a_session_that_could_not_start_tries_again_after_the_reconnect_time_of_its_clock(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                                     InterruptedException {
+                                                                                                                                   InterruptedException {
         Account account = LauncherSessionScenario.createAccount(directory, "Retry");
         Path keyFile = account.getDirectory().resolve(Account.KEY_FILE);
         Path movedKeyFile = directory.resolve(Account.KEY_FILE);
@@ -418,7 +418,7 @@ final class LauncherSessionTest {
     @Test
     @Timeout(TEST_SECONDS)
     void a_session_whose_connection_fails_connects_again_after_the_reconnect_time_and_rejoins_its_channel(@TempDir @NotNull Path directory) throws IOException,
-                                                                                                                                                 InterruptedException {
+                                                                                                                                                   InterruptedException {
         try (LauncherSessionScenario scenario = new LauncherSessionScenario(directory.resolve("node"))) {
             Account account = LauncherSessionScenario.createAccount(directory.resolve(ALICE_INSTALL), "Alice");
             WorkScope work = this.service.getRoot().openChild(SESSION_SCOPE_NAME);

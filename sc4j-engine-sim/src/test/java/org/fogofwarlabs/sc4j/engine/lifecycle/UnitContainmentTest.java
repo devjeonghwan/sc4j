@@ -383,9 +383,9 @@ final class UnitContainmentTest {
                         this.credits.add(event.getUnit().getIndex() + " " + describe(attacker));
                     });
                     events.addListener(UnitEnteredContainerEvent.TYPE, event -> this.calls.add("entered " + event.getUnit().getIndex() + " " +
-                                                                                                describe(event.findContainer())));
-                    events.addListener(UnitExitedContainerEvent.TYPE, event -> this.calls.add("exited " + event.getUnit().getIndex() + " " +
                                                                                                describe(event.findContainer())));
+                    events.addListener(UnitExitedContainerEvent.TYPE, event -> this.calls.add("exited " + event.getUnit().getIndex() + " " +
+                                                                                              describe(event.findContainer())));
                 });
 
         builder.getContent().register(this.soldier);

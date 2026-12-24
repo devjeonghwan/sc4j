@@ -266,7 +266,7 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * @return the presentation bus of the scene, attached to the simulation of the shown session; its subscriptions stay when the scene shows
-     * another session
+     *         another session
      */
     public @NotNull PresentationEventBus getPresentationEvents() {
         return this.presentationEvents;

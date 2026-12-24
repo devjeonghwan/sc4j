@@ -90,7 +90,7 @@ public final class EngineSettings {
                                                                                            VsyncMode.class)
             .withOptionLabels(Map.of(VsyncMode.OFF, OFF_TEXT, VsyncMode.ON, ON_TEXT, VsyncMode.ADAPTIVE, ADAPTIVE_TEXT));
     private static final @NotNull EnumSetting<DisplayMode> WINDOW_MODE_SETTING = new EnumSetting<>("windowMode", WINDOW_MODE_TEXT, null, false,
-                                                                                                 DisplayMode.WINDOWED, null, DisplayMode.class)
+                                                                                                   DisplayMode.WINDOWED, null, DisplayMode.class)
             .withOptionLabels(Map.of(DisplayMode.WINDOWED, WINDOWED_TEXT, DisplayMode.BORDERLESS, BORDERLESS_TEXT,
                                      DisplayMode.FULLSCREEN, FULLSCREEN_TEXT));
     private static final @NotNull IntegerSetting WINDOW_WIDTH_SETTING = new IntegerSetting("windowWidth", WINDOW_WIDTH_TEXT, null,

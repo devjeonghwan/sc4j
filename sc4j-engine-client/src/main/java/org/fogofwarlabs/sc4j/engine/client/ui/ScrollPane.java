@@ -2,14 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
-import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
-import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
-import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial;
 import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;

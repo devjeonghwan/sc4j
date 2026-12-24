@@ -1,17 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
-import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities;
-import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
-import org.fogofwarlabs.sc4j.engine.client.render.StandardTextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 
@@ -29,10 +19,10 @@ public final class RecordingCanvas implements Canvas {
     private static final int MAXIMUM_TEXTURE_SIZE = 16384;
 
     private static final @NotNull GraphicsCapabilities CAPABILITIES = new GraphicsCapabilities("Recording canvas",
-                                                                                                MAXIMUM_TEXTURE_SIZE, 1,
-                                                                                                MAXIMUM_TEXTURE_SIZE, MAXIMUM_TEXTURE_SIZE, 1,
-                                                                                                0,
-                                                                                                Set.of(TexelFormat.RGBA8), Set.of(), false);
+                                                                                               MAXIMUM_TEXTURE_SIZE, 1,
+                                                                                               MAXIMUM_TEXTURE_SIZE, MAXIMUM_TEXTURE_SIZE, 1,
+                                                                                               0,
+                                                                                               Set.of(TexelFormat.RGBA8), Set.of(), false);
 
     /**
      * The kinds of recorded drawings.

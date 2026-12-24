@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation;
 
-import org.fogofwarlabs.sc4j.engine.animation.instruction.End;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.Return;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.WaitRandom;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

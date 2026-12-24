@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.engine.app.scene.ClientLook;
 import org.fogofwarlabs.sc4j.engine.app.scene.GameWorld;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardLook;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.jetbrains.annotations.NotNull;

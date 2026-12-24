@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.world.pick;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
-import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
-import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
-import org.fogofwarlabs.sc4j.engine.client.command.StandardSelectionRules;
+import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;

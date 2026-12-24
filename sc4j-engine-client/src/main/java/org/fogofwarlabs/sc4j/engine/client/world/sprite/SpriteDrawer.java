@@ -13,12 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet;
 import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw;
 import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpritePlacement;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;

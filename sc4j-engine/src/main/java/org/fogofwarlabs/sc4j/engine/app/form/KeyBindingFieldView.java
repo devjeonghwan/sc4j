@@ -50,7 +50,7 @@ public final class KeyBindingFieldView implements FieldView {
 
         this.actions = setting.getActions();
 
-        this.panel  = new Container();
+        this.panel     = new Container();
         this.names     = new ArrayList<>();
         this.keyFields = new ArrayList<>();
 

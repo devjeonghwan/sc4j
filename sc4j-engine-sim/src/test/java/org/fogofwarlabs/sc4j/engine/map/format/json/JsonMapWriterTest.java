@@ -155,10 +155,10 @@ final class JsonMapWriterTest {
     }
 
     private static final @NotNull JsonMapSections SECTIONS = new JsonMapSections.Builder().addSection("markers", JsonMapWriterTest::readMarkers,
-                                                                                                    JsonMapWriterTest::writeMarkers)
-                                                                                        .addSection("rocks", JsonMapWriterTest::readRocks,
-                                                                                                    JsonMapWriterTest::writeRocks)
-                                                                                        .build();
+                                                                                                      JsonMapWriterTest::writeMarkers)
+                                                                                          .addSection("rocks", JsonMapWriterTest::readRocks,
+                                                                                                      JsonMapWriterTest::writeRocks)
+                                                                                          .build();
 
     private static void readMarkers(@NotNull Object value, @NotNull String location, @NotNull TerrainGrid terrain, MapModel.@NotNull Builder map,
                                     @NotNull PropertyReadContext types) throws IOException {

@@ -28,7 +28,7 @@ final class ModRuntimeStarterTest {
         Path modJar = directory.resolve("mods").resolve("example.jar");
         ClasspathRuntimeProgram program = ClasspathRuntimeProgram.create(directory, false, List.of(), List.of(directory), "main.Main");
         RuntimeCommand command = new ModRuntimeStarter(program, install, modJar, files, Locale.KOREAN).createCommand(List.of("--ums", "map.scx"))
-                                                                                                     .build();
+                                                                                                      .build();
         RuntimeArguments arguments = RuntimeArguments.parse(command.getArguments().toArray(String[]::new));
 
         Assertions.assertSame(program, command.getProgram());

@@ -3,28 +3,13 @@ package org.fogofwarlabs.sc4j.engine.client.render.residency;
 import org.fogofwarlabs.sc4j.engine.client.render.SampledTexture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.PrepareContext;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetPreparation;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures;
-import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.*;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 /**

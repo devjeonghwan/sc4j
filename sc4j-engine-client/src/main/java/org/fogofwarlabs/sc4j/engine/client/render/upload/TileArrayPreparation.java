@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.render.upload;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;

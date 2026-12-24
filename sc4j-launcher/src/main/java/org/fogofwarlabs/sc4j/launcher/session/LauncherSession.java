@@ -27,11 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executor;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /**
@@ -239,8 +235,8 @@ public final class LauncherSession implements LauncherSessionView {
         this.whispers = new WhisperLog(this.names);
         this.chat     = new SessionChat();
 
-        this.connection   = null;
-        this.community    = null;
+        this.connection    = null;
+        this.community     = null;
         this.connectMillis = 0L;
 
         this.status   = SelfStatus.ONLINE;

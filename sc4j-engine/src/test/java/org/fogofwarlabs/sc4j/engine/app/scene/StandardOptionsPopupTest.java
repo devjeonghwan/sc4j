@@ -4,23 +4,12 @@ import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.ui.CheckBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.ComboBox;
-import org.fogofwarlabs.sc4j.engine.client.ui.TextInput;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
-import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
-import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
-import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
@@ -54,7 +43,7 @@ final class StandardOptionsPopupTest {
     private static final @NotNull IntegerSetting ZOOM = new IntegerSetting("zoom", LocalizedText.of(Map.of("en", "Zoom")), null, false,
                                                                            ZOOM_DEFAULT, null, 1, ZOOM_MAXIMUM);
     private static final @NotNull BooleanSetting HINTS = new BooleanSetting("hints", LocalizedText.of(Map.of("en", "Hints")), null, false, true,
-                                                                           null);
+                                                                            null);
 
     private static final @NotNull List<@NotNull SettingKey<?>> SHOWN_SETTINGS = List.of(
             EngineSettings.SOUND_VOLUME, EngineSettings.MUSIC_VOLUME, EngineSettings.UI_SCALE,
@@ -192,7 +181,7 @@ final class StandardOptionsPopupTest {
 
     @Test
     void the_popup_shows_the_mod_options_in_schema_order_then_only_the_named_engine_settings(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                                      ModException {
+                                                                                                                                    ModException {
         List<SettingKey<?>> shownSettings = List.of(EngineSettings.MUSIC_VOLUME, EngineSettings.UI_SCALE);
 
         try (StandardClientScenario scenario = open(storage, SettingsSchema.of(List.of(ZOOM, HINTS)), shownSettings)) {
@@ -228,7 +217,7 @@ final class StandardOptionsPopupTest {
 
     @Test
     void ok_keeps_the_popup_open_while_an_entered_option_is_not_valid(@TempDir @NotNull Path storage) throws IOException, ModException,
-                                                                                                                 SettingValuesException {
+                                                                                                             SettingValuesException {
         try (StandardClientScenario scenario = open(storage, SettingsSchema.of(List.of(ZOOM, HINTS)), List.of())) {
             SettingValues options = scenario.getHost().getRun().getOptions();
 

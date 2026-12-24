@@ -1,28 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.resource.graphics.build;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.FrameProperty;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleKind;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.texel.ByteContent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Builds a {@link SpriteSheet} from whole frames of pixels: every frame gives one {@link PixelStorage} per role, each the size of the frame

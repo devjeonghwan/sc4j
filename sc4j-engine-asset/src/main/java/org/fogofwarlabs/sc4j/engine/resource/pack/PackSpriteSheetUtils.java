@@ -3,14 +3,7 @@ package org.fogofwarlabs.sc4j.engine.resource.pack;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.Channel;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleKind;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPacker;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.build.SpriteSheetBuilder;
 import org.jetbrains.annotations.NotNull;
@@ -18,19 +11,11 @@ import org.jetbrains.annotations.NotNull;
 import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.color.ColorSpace;
-import java.awt.image.BufferedImage;
-import java.awt.image.ColorModel;
-import java.awt.image.DataBufferInt;
-import java.awt.image.IndexColorModel;
-import java.awt.image.Raster;
+import java.awt.image.*;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.IdentityHashMap;
+import java.util.*;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
  * Reads a sprite sheet definition of a pack and its PNG layers into a {@link SpriteSheet}: a grid of {@code columns} by {@code rows} cells

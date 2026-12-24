@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.client.render.upload;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerStorage;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

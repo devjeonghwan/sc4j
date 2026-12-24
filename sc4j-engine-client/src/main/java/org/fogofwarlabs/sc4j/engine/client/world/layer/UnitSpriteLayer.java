@@ -185,7 +185,7 @@ public class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCloseabl
      * @param projection the projection of the frame's viewport
      * @return the frame index in the sprite's sheet
      * @implSpec Returns the visual frame when seen in the facing row of the heading when seen turned to the screen
-     * ({@link VisualSprite#selectFrame}).
+     *         ({@link VisualSprite#selectFrame}).
      */
     public int selectSightingFrame(@NotNull Sighting sighting, @NotNull VisualSprite sprite, @NotNull WorldProjection projection) {
         return sprite.selectFrame(sighting.getVisualFrame(), projection.toScreenDirection(sighting.getHeading()));

@@ -152,7 +152,7 @@ final class FriendList {
         }
 
         this.history.addInfo(CommunityText.FRIENDS.format(this.getLocale(), names.isEmpty() ? CommunityText.UNKNOWN.get(this.getLocale())
-                                                                                       : String.join(ChannelChat.LIST_SEPARATOR, names)));
+                                                                                            : String.join(ChannelChat.LIST_SEPARATOR, names)));
     }
 
     private @NotNull Locale getLocale() {

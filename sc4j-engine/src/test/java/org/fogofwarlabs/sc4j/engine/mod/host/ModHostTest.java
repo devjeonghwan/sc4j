@@ -229,9 +229,9 @@ final class ModHostTest {
 
     @Test
     void open_should_give_only_the_options_that_fail_their_checks_their_defaults(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                                         ModException,
-                                                                                                                         IOException,
-                                                                                                                         SettingValuesException {
+                                                                                                                          ModException,
+                                                                                                                          IOException,
+                                                                                                                          SettingValuesException {
         IntegerSetting speed = new IntegerSetting("speed", LABEL, null, false, 3, null, 1, 6);
         Mod mod = new Mod() {
             @Override

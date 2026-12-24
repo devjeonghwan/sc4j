@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.render.image;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Channel;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Swizzle;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;

@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.animation;
 
-import org.fogofwarlabs.sc4j.engine.animation.instruction.End;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.FireWeapon;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
-import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
+import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.junit.jupiter.api.Assertions;

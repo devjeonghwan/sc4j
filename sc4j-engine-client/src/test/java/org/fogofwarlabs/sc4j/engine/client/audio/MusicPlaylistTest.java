@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.audio;
 
 import org.fogofwarlabs.sc4j.engine.resource.*;
-import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec;
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding;
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream;
+import org.fogofwarlabs.sc4j.engine.resource.audio.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

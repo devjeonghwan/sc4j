@@ -9,12 +9,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Delivers the post-events of the simulation it is attached to ({@link #attach}) through the simulation's effect journal ({@link TickEffects}),
@@ -250,7 +245,7 @@ public class StandardPresentationEventBus implements PresentationEventBus {
         /**
          * @param other the object to compare with
          * @return {@code true} if the other object is a copy of an equal event of the same type and delivery with the same occurrence,
-         * {@code false} otherwise
+         *         {@code false} otherwise
          */
         @Override
         public boolean equals(@Nullable Object other) {
@@ -382,7 +377,7 @@ public class StandardPresentationEventBus implements PresentationEventBus {
      * Creates a {@link StandardPresentationEventBus} instance without subscriptions that is not attached.
      */
     public StandardPresentationEventBus() {
-        this.journals = new LinkedHashMap<>();
+        this.journals        = new LinkedHashMap<>();
         this.pending         = new ArrayList<>();
         this.occurrenceSlots = new int[INITIAL_OCCURRENCE_SLOTS];
         this.bridge          = new Bridge();

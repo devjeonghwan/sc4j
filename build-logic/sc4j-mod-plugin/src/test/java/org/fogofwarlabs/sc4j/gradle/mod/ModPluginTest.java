@@ -87,58 +87,58 @@ final class ModPluginTest {
                                                         }
                                                         """;
     private static final @NotNull String MOD_SOURCE_SET_BLOCK = """
-                                                               
-                                                               sourceSets {
-                                                                   mod
-                                                               }
-                                                               
-                                                               sc4jMod {
-                                                                   sourceSets = [project.sourceSets.mod]
-                                                               }
-                                                               
-                                                               tasks.register('printModJavadoc') {
-                                                                   def sources = provider {
-                                                                       tasks.named('modJavadoc', Javadoc).get().source.files.collect { file ->
-                                                                           file.name
-                                                                       }
-                                                                   }
-                                                                   def checked = provider {
-                                                                       tasks.named('check').get().dependsOn.any { dependency ->
-                                                                           dependency instanceof TaskProvider && dependency.name == 'modJavadoc'
-                                                                       }
-                                                                   }
-                                                                   def folders = provider {
-                                                                       ['modJavadoc', 'javadoc'].collect { name ->
-                                                                           project.relativePath(tasks.named(name, Javadoc).get().destinationDir)
-                                                                                  .replace(File.separator, '/')
-                                                                       }
-                                                                   }
-                                                                   doLast {
-                                                                       println('Mod Javadoc: ' + sources.get().join(' ') + ' ' + checked.get() + ' ' +
-                                                                               folders.get().join(' '))
-                                                                   }
-                                                               }
-                                                               """;
+                                                                
+                                                                sourceSets {
+                                                                    mod
+                                                                }
+                                                                
+                                                                sc4jMod {
+                                                                    sourceSets = [project.sourceSets.mod]
+                                                                }
+                                                                
+                                                                tasks.register('printModJavadoc') {
+                                                                    def sources = provider {
+                                                                        tasks.named('modJavadoc', Javadoc).get().source.files.collect { file ->
+                                                                            file.name
+                                                                        }
+                                                                    }
+                                                                    def checked = provider {
+                                                                        tasks.named('check').get().dependsOn.any { dependency ->
+                                                                            dependency instanceof TaskProvider && dependency.name == 'modJavadoc'
+                                                                        }
+                                                                    }
+                                                                    def folders = provider {
+                                                                        ['modJavadoc', 'javadoc'].collect { name ->
+                                                                            project.relativePath(tasks.named(name, Javadoc).get().destinationDir)
+                                                                                   .replace(File.separator, '/')
+                                                                        }
+                                                                    }
+                                                                    doLast {
+                                                                        println('Mod Javadoc: ' + sources.get().join(' ') + ' ' + checked.get() + ' ' +
+                                                                                folders.get().join(' '))
+                                                                    }
+                                                                }
+                                                                """;
     private static final @NotNull String MOD_SOURCE_FILE = "src/mod/java/com/example/ModPart.java";
     private static final @NotNull String NODE_STUB_BLOCK = """
-
-                                                          sourceSets {
-                                                              nodeStub
-                                                          }
-
-                                                          tasks.named('runBeaconLinkNode', JavaExec) {
-                                                              classpath = sourceSets.nodeStub.runtimeClasspath
-                                                              mainClass = 'NodeStub'
-                                                          }
-                                                          """;
-    private static final @NotNull String NODE_STUB_FILE = "src/nodeStub/java/NodeStub.java";
-    private static final @NotNull String NODE_STUB_SOURCE = """
-                                                           public final class NodeStub {
-                                                               public static void main(String[] args) {
-                                                                   System.out.println("Node args: " + String.join(" ", args));
-                                                               }
+                                                           
+                                                           sourceSets {
+                                                               nodeStub
+                                                           }
+                                                           
+                                                           tasks.named('runBeaconLinkNode', JavaExec) {
+                                                               classpath = sourceSets.nodeStub.runtimeClasspath
+                                                               mainClass = 'NodeStub'
                                                            }
                                                            """;
+    private static final @NotNull String NODE_STUB_FILE = "src/nodeStub/java/NodeStub.java";
+    private static final @NotNull String NODE_STUB_SOURCE = """
+                                                            public final class NodeStub {
+                                                                public static void main(String[] args) {
+                                                                    System.out.println("Node args: " + String.join(" ", args));
+                                                                }
+                                                            }
+                                                            """;
     private static final @NotNull String PRINT_JAR_NAME_TASK = "printJarName";
     private static final @NotNull String PRINT_COMPILE_MODULES_TASK = "printCompileModules";
     private static final @NotNull String PRINT_SCRIPT_NATIVES_TASK = "printScriptNatives";
@@ -357,9 +357,9 @@ final class ModPluginTest {
         Files.writeString(project.resolve("build.gradle"), NODE_STUB_BLOCK, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
         Files.createDirectories(stubFile.getParent());
         Files.writeString(stubFile, NODE_STUB_SOURCE, StandardCharsets.UTF_8);
-        state = project.toRealPath().resolve("build").resolve("sc4j-run").resolve("beaconlink-node").toString();
+        state    = project.toRealPath().resolve("build").resolve("sc4j-run").resolve("beaconlink-node").toString();
         defaults = createRunner(project, RUN_BEACON_LINK_NODE_TASK).build();
-        bind = createRunner(project, RUN_BEACON_LINK_NODE_TASK, "--args=--bind 127.0.0.1:9000").build();
+        bind     = createRunner(project, RUN_BEACON_LINK_NODE_TASK, "--args=--bind 127.0.0.1:9000").build();
 
         Assertions.assertTrue(defaults.getOutput().contains("Node args: --state " + state + " --bind 127.0.0.1:7455"), defaults.getOutput());
         Assertions.assertTrue(bind.getOutput().contains("Node args: --state " + state + " --bind 127.0.0.1:9000"), bind.getOutput());

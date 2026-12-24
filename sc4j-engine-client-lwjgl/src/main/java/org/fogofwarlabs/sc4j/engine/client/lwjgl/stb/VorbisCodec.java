@@ -124,7 +124,7 @@ public final class VorbisCodec implements SoundCodec {
 
                 this.frame.get(this.frameOffset, samples, samplesRead, copied);
                 this.frameOffset += copied;
-                samplesRead      += copied;
+                samplesRead += copied;
             }
 
             return samplesRead / this.channelCount;

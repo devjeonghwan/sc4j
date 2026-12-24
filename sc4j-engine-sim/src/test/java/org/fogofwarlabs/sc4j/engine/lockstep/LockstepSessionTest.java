@@ -305,9 +305,9 @@ final class LockstepSessionTest {
     private @NotNull LockstepGameScenario.Machine createAnnouncingMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
                                                                           @NotNull List<@NotNull String> announced, int orderTick) throws IOException {
         GameDefinition definition = this.scenario.createDefinition()
-                .addEventListeners((context, events) -> events.addListener(PlayerDepartedEvent.TYPE,
-                                                                           event -> announced.add(event.getPlayer().toString())))
-                .build();
+                                                 .addEventListeners((context, events) -> events.addListener(PlayerDepartedEvent.TYPE,
+                                                                                                            event -> announced.add(event.getPlayer().toString())))
+                                                 .build();
         Game game = Game.create(definition, this.scenario.createSetup(LockstepGameScenario.SEED));
         List<LockstepPeer> peers = transport.getPeers();
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), this.scenario.getScoutPlayer(game)), peer);

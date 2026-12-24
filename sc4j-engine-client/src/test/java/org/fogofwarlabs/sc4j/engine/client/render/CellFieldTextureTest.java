@@ -72,8 +72,9 @@ final class CellFieldTextureTest {
         @Override
         public int paint(int texelX, int texelY, float value) {
             this.values[texelY * this.texelColumns + texelX] = value;
-            this.firstRow                                    = Math.min(this.firstRow, texelY);
-            this.lastRow                                     = Math.max(this.lastRow, texelY);
+
+            this.firstRow = Math.min(this.firstRow, texelY);
+            this.lastRow  = Math.max(this.lastRow, texelY);
 
             return 0;
         }

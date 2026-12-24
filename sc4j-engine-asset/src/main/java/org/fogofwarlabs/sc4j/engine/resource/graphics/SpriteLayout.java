@@ -3,11 +3,7 @@ package org.fogofwarlabs.sc4j.engine.resource.graphics;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Holds the geometry of a sprite sheet, which stays when its pixels are not loaded: a frame box with an anchor, an atlas and the frames in

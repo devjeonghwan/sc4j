@@ -81,7 +81,7 @@ final class StandardCargoSystemTest {
             OrderSystem orders = context.require(OrderSystem.KEY);
 
             events.addListener(UnitEnteredContainerEvent.TYPE, event -> orders.assignOrder(event.getUnit(), this.scenario.getPatrol(),
-                                                                                         OrderTarget.ofPoint(UNLOAD_X, UNLOAD_X)));
+                                                                                           OrderTarget.ofPoint(UNLOAD_X, UNLOAD_X)));
         };
         Game game = this.createGame(new StandardCargoSystem.Builder(), listeners);
         CargoSystem cargo = game.getSystem(CargoSystem.KEY);

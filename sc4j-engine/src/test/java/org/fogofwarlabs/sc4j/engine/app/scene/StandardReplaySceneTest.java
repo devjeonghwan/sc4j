@@ -87,7 +87,7 @@ final class StandardReplaySceneTest {
 
     @Test
     void replay_scene_reads_the_replay_and_creates_its_player_while_the_loading_scene_shows(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                                  ModException {
+                                                                                                                                   ModException {
         Path replay = playGame(storage);
 
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
@@ -163,7 +163,7 @@ final class StandardReplaySceneTest {
 
     @Test
     void view_and_follow_commands_choose_the_sight_and_keep_the_selected_unit_in_the_center(@TempDir @NotNull Path storage) throws IOException,
-                                                                                                                              ModException {
+                                                                                                                                   ModException {
         Path replay = playGame(storage);
 
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {

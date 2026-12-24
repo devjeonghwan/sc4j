@@ -61,7 +61,7 @@ public final class StandardMapTile {
     /**
      * @param object the other object
      * @return {@code true} if the other object is a tile of the same movement layers in the same order, buildability and elevation,
-     * {@code false} otherwise
+     *         {@code false} otherwise
      */
     @Override
     public boolean equals(@Nullable Object object) {

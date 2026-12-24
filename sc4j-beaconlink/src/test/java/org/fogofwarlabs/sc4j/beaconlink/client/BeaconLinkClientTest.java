@@ -53,7 +53,7 @@ final class BeaconLinkClientTest {
     private static final @NotNull ParticipantIdentity IDENTITY = ClientScenario.createParticipant("1.0.0");
     private static final @NotNull ParticipantIdentity OTHER_IDENTITY = ClientScenario.createParticipant("1.0.1");
     private static final @NotNull RoomDescription SETTINGS = new RoomDescription("Evening game", "Rowan#1a2b3c", "Crossing", 1, 4, false, false,
-                                                                                  new byte[0]);
+                                                                                 new byte[0]);
 
     private static final long REGISTRATION_REFRESH_MILLIS = 61_000L;
     private static final long NODE_DEATH_MILLIS = 70_000L;

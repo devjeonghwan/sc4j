@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.production;
 
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
-import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
-import org.fogofwarlabs.sc4j.engine.combat.StandardCombatSystem;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.economy.StandardEconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -230,10 +230,10 @@ final class TransformationScenario {
                                                                                                    .set(MotionProperties.TURN_RATE, TURN_RATE)
                                                                                                    .build());
         builder.getContent().register(this.tank, this.createUnitType(UNIT_EXTENT).set(UnitProperties.MOTION_PROFILE, this.walker)
-                                                                                 .set(UnitProperties.TRANSFORMATIONS, tankTransformations)
-                                                                                 .build());
+                                                     .set(UnitProperties.TRANSFORMATIONS, tankTransformations)
+                                                     .build());
         builder.getContent().register(this.siegeTank, this.createUnitType(UNIT_EXTENT).set(UnitProperties.TRANSFORMATIONS, siegeTankTransformations)
-                                                                                      .build());
+                                                          .build());
         builder.getContent().register(this.bunker, this.createUnitType(STRUCTURE_EXTENT).add(UnitProperties.TAGS, UnitTag.STRUCTURE).build());
         builder.getContent().register(this.wall, this.createUnitType(STRUCTURE_EXTENT).add(UnitProperties.TAGS, UnitTag.STRUCTURE).build());
 

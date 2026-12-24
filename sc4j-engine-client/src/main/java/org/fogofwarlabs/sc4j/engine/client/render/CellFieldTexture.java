@@ -281,7 +281,8 @@ public class CellFieldTexture implements AutoCloseable {
         float clamped = Math.clamp(target, 0, 1);
 
         this.targets[cell] = clamped;
-        this.fading        = this.fading || this.values[cell] != clamped;
+
+        this.fading = this.fading || this.values[cell] != clamped;
     }
 
     /**
@@ -342,7 +343,8 @@ public class CellFieldTexture implements AutoCloseable {
                 value = value < target ? Math.min(value + step, target) : Math.max(value - step, target);
 
                 this.values[cell] = value;
-                moving            = moving || value != target;
+
+                moving = moving || value != target;
 
                 this.markDirty(column, row);
             }

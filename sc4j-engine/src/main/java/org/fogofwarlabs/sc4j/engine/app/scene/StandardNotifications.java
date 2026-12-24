@@ -422,7 +422,8 @@ public class StandardNotifications {
 
         this.recentEvents[slot]    = event;
         this.recentPlaybacks[slot] = this.standard.getLook().play(sound);
-        this.recentNext            = (slot + 1) % RECENT_COUNT;
+
+        this.recentNext = (slot + 1) % RECENT_COUNT;
 
         this.console.addLine(message);
     }

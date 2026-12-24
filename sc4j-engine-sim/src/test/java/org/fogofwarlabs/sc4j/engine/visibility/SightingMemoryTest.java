@@ -160,8 +160,8 @@ final class SightingMemoryTest {
 
         builder.getContent().register(SCOUT, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, SCOUT_SIGHT_RANGE).build());
         builder.getContent().register(TOWER, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.SIGHT_RANGE, TOWER_SIGHT_RANGE)
-                                                                                         .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
-                                                                                         .build());
+                                                                                        .add(UnitProperties.TAGS, UnitTag.STRUCTURE)
+                                                                                        .build());
 
         return Game.create(builder.build(), createSetup(map));
     }

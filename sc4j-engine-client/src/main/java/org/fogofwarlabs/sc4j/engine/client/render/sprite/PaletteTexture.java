@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.render.sprite;
 
-import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureLayout;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSpec;
+import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.render.residency.GpuSource;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared;

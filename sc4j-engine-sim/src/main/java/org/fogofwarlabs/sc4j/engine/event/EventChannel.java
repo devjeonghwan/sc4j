@@ -90,7 +90,7 @@ public final class EventChannel<E extends GameEvent> {
 
     /**
      * @return {@code true} if a listener of the type is enabled or the presentation copies its events, so the publishing system fills and
-     * publishes the event, {@code false} otherwise
+     *         publishes the event, {@code false} otherwise
      */
     public boolean isListened() {
         return this.listened;

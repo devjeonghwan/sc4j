@@ -3,11 +3,7 @@ package org.fogofwarlabs.sc4j.engine.resource.graphics.build;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Packs rectangles into one atlas, row by row (shelves) from the tallest rectangle down. Every place starts at a multiple of the alignment,

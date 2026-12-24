@@ -13,11 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorController;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.*;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
-import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
@@ -174,7 +170,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
         /**
          * @return the presentation bus of the shown session that the parts subscribe to ({@link Builder#setPresentationEvents}), or
-         * {@code null} if the screen has none
+         *         {@code null} if the screen has none
          */
         public @Nullable PresentationEventBus findPresentationEvents() {
             return this.screen.presentationEvents;
@@ -1094,7 +1090,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     /**
      * @return the presentation bus of the shown session that the screen's parts subscribe to ({@link Builder#setPresentationEvents}), or
-     * {@code null} if the screen has none
+     *         {@code null} if the screen has none
      */
     public @Nullable PresentationEventBus findPresentationEvents() {
         return this.presentationEvents;

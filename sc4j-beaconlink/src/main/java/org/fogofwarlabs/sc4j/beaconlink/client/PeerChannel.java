@@ -890,7 +890,7 @@ final class PeerChannel implements ParticipantChannel {
         }
 
         if (this.getState() == ChannelState.OPEN) {
-            this.sendOnPath(new ChannelFrame(ChannelFrameType.CLOSE, new byte[] { (byte) refusal.getCode() }));
+            this.sendOnPath(new ChannelFrame(ChannelFrameType.CLOSE, new byte[]{(byte) refusal.getCode()}));
         }
 
         this.finish();

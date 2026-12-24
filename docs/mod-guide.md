@@ -187,8 +187,8 @@ To install a jar by hand, put it into `<install>/mods/`.
 Result: the run ends with exit code 0, and the last log lines are:
 
 ```text
-... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.3, content ..., data ...)
-... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.3, content ..., data ...)
+... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.4, content ..., data ...)
+... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.4, content ..., data ...)
 ... INFO  [main] RuntimeSession - RUNTIME END: exit code 0 (SUCCESS)
 ```
 

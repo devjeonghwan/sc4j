@@ -150,6 +150,22 @@ final class ByteContentTest {
     }
 
     @Test
+    void open_shared_should_share_one_opened_file_with_the_ranges_of_the_file() throws IOException {
+        byte[] file = createFile();
+        OneFile files = new OneFile(file);
+        ByteContent resource = ByteContent.ofResource(files, PATH, OFFSET, SIZE);
+
+        try (ContentReadContext context = ContentReadContext.open()) {
+            Assertions.assertArrayEquals(file, context.openShared(files, PATH).readAllBytes());
+            Assertions.assertArrayEquals(Arrays.copyOfRange(file, OFFSET, OFFSET + SIZE), read(resource, context));
+            Assertions.assertSame(context.openShared(files, PATH), context.openShared(files, PATH));
+            Assertions.assertThrows(IOException.class, () -> context.openShared(files, "missing.bin"));
+        }
+
+        Assertions.assertEquals(1, files.reads.get(), "one open per context");
+    }
+
+    @Test
     void get_shared_should_load_once_per_context_and_close_should_close_the_arena() throws IOException {
         AtomicInteger loads = new AtomicInteger();
         ContentReadContext context = ContentReadContext.open();

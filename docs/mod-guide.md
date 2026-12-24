@@ -344,7 +344,7 @@ Abilities and energy ([section 2.2.12](#2212-abilities-and-energy)):
 - A mod with its own storage implements `ResourceProvider` over its own files (`ResourceFiles`) with the same loaders.
 - `load` and `contains` run on several threads at once, for example in upload preparations, so a provider is thread-safe; how it blocks is its choice, such as reading one archive one thread at a time.
 - A mod adds its types and roles to the pack right after opening it; `addType` and `addLayerRole` fail after the first read.
-- `ResourceFiles.open(path)` opens a file for reads from any offset: `ResourceInput.getSize()` and `openChannel(offset)`, one channel per call, from any thread. By default it reads the whole file (`read`); files that can seek override it.
+- `ResourceFiles.open(path)` opens a file for reads from any offset: `ResourceInput.getSize()` and `openChannel(offset)`, one channel per call, from any thread. By default it reads the whole file (`read`); files that can seek override it. `readAllBytes()` gives the whole file.
 - The pack sources seek in folder files and in stored zip or jar entries. A compressed entry is read in order from its start, so reads of parts of a big file are fast only when the jar stores it uncompressed (STORED). The mod's build chooses how each file is stored.
 - Files the engine does not read, such as dialog definitions, are raw files (`ResourceTypes.FILE`) that the client reads itself.
 - A `RawFile` gives its contents as a copy (`getContents()`) or as read-only views without a copy (`getContentBuffer()`, `openStream()`).
@@ -353,7 +353,7 @@ Abilities and energy ([section 2.2.12](#2212-abilities-and-energy)):
 - An optional resource is checked with `provider.contains(type, key)`: by default it loads the resource and answers `false` on `ResourceNotFoundException`; other read failures still throw. `PackAssets` answers from its manifest without loading.
 - A sprite sheet is a layout and layers: `SpriteLayout` holds the frame box, the anchor and the frames (`SpriteFrame`, a rectangle relative to the box and its place in the atlas), and each `SheetLayer` is a role (`LayerRole`) with its texels (`LayerStorage`).
 - The engine roles are `LayerRoles.COLOR`, `TEAM_MASK` and `SHADOW`; a mod declares its own, `new LayerRole("glow", RoleKind.SCALAR)`, and adds it to the pack before the first load, `pack.addLayerRole(GLOW)`.
-- Texels are uncompressed (`PixelStorage`: palette indices, 8-bit values or RGBA colours) or block-compressed (`BlockStorage`); each level is a `ByteContent`, resident or a range of a file read at each use.
+- Texels are uncompressed (`PixelStorage`: palette indices, 8-bit values or RGBA colours) or block-compressed (`BlockStorage`); each level is a `ByteContent`, resident or a range of a file read at each use (`ByteContent.ofResource`). `ContentReadContext.openShared(files, path)` opens a file once per context, so a loader that parses the file shares it with the reads of its levels.
 - A loader that cuts frames from whole pictures builds the sheet with `SpriteSheetBuilder`: it cuts frames to their visible box if asked, stores equal frames once and packs them with an `AtlasPacker`.
 - Per-frame values of the mod are `FrameProperty` values of the layout (`SpriteLayout.Builder.setValue`, `layout.getValues(property)`).
 

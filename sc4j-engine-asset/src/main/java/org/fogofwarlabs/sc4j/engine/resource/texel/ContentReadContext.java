@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.resource.texel;
 
+import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceInput;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -39,6 +41,20 @@ public interface ContentReadContext extends AutoCloseable {
      * @throws IOException           if the loader fails
      */
     <T> @NotNull T getShared(@NotNull Object key, @NotNull Callable<T> loader) throws IOException;
+
+    /**
+     * Opens a resource file once per context ({@link ResourceFiles#open}). The contents of the file's ranges ({@link ByteContent#ofResource}) read
+     * the same opened file, so a loader that parses a file here shares it with the reads of its levels.
+     *
+     * @param files the files that hold the file, the same instance for a shared file
+     * @param path  the path of the file
+     * @return the opened file
+     * @throws IllegalStateException if the context is closed
+     * @throws IOException           if the file cannot be opened
+     */
+    default @NotNull ResourceInput openShared(@NotNull ResourceFiles files, @NotNull String path) throws IOException {
+        return this.getShared(new ResourceFileKey(files, path), () -> files.open(path));
+    }
 
 
     /**

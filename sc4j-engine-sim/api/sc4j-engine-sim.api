@@ -5484,19 +5484,6 @@ public final class org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat implem
   public static final java.lang.String NAME = "SC4J engine replay";
 }
 
-public final class org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave {
-  public java.nio.file.Path getLastWritten();
-  public org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave();
-  public static boolean saveCopy(java.nio.file.Path, java.nio.file.Path);
-  public void saveAtEnd(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave$ReplayWriter);
-  public void saveStalled(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave$ReplayWriter);
-  public void startGame();
-}
-
-public interface org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave$ReplayWriter {
-  public abstract void write(java.nio.file.Path) throws java.io.IOException;
-}
-
 public final class org.fogofwarlabs.sc4j.engine.replay.ReplayInputs implements org.fogofwarlabs.sc4j.engine.file.PlaybackInputs {
   public int getMismatchCount();
   public void submitInputs(org.fogofwarlabs.sc4j.engine.game.Game, int, org.fogofwarlabs.sc4j.engine.command.CommandSink);

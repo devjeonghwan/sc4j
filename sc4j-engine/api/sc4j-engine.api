@@ -287,6 +287,29 @@ public final class org.fogofwarlabs.sc4j.engine.app.KeyStrokeUtils {
   public static org.fogofwarlabs.sc4j.manifest.settings.KeyStroke toKeyStroke(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
 }
 
+public class org.fogofwarlabs.sc4j.engine.app.ReplayLibrary {
+  public java.lang.String store(org.fogofwarlabs.sc4j.engine.file.GameRecording) throws java.io.IOException;
+  public java.nio.file.Path getFolder();
+  public java.nio.file.Path getLastWritten();
+  public java.util.List<? extends org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>> getFormats();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.app.GameFileEntry> list() throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.app.ReplayLibrary(java.nio.file.Path, java.util.List<? extends org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>);
+  public org.fogofwarlabs.sc4j.engine.app.ReplayLibrary(org.fogofwarlabs.sc4j.engine.mod.ModRun);
+  public org.fogofwarlabs.sc4j.engine.file.GamePlayback read(java.nio.file.Path) throws java.io.IOException;
+  public static boolean saveCopy(java.nio.file.Path, java.nio.file.Path);
+  public static final java.lang.String NAME_PREFIX = "game-";
+  public static java.lang.String createName(java.time.Instant);
+  public static java.time.Instant findRecordingTime(org.fogofwarlabs.sc4j.engine.app.GameFileEntry);
+  public void delete(org.fogofwarlabs.sc4j.engine.app.GameFileEntry) throws java.io.IOException;
+  public void saveAtEnd(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.app.ReplayLibrary$ReplayWriter);
+  public void saveStalled(java.nio.file.Path, org.fogofwarlabs.sc4j.engine.app.ReplayLibrary$ReplayWriter);
+  public void startGame();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.app.ReplayLibrary$ReplayWriter {
+  public abstract void write(java.nio.file.Path) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.lang.AutoCloseable {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isInputScripted();
@@ -736,7 +759,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   protected final void openScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer, org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause);
   protected final void openSharedScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer, org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause);
   protected final void replaceScreen(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer, org.fogofwarlabs.sc4j.engine.client.game.SessionCommands$Pause);
-  protected final void setRecording(org.fogofwarlabs.sc4j.engine.file.GameRecording, org.fogofwarlabs.sc4j.engine.game.Game);
+  protected final void setRecording(org.fogofwarlabs.sc4j.engine.file.GameRecording);
   protected final void showCommandCard();
   protected final void showOutcome(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.game.PlayerSlot, java.lang.String);
   protected org.fogofwarlabs.sc4j.engine.app.scene.SessionScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient);
@@ -794,9 +817,10 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardClient implements ja
   public java.lang.String describe(org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public java.lang.String getMemberName();
   public java.lang.String getPlayerName(org.fogofwarlabs.sc4j.engine.game.PlayerSlot);
-  public java.lang.String storeReplay(org.fogofwarlabs.sc4j.engine.file.GameRecording, long, int);
+  public java.lang.String storeReplay(org.fogofwarlabs.sc4j.engine.file.GameRecording);
   public java.lang.String storeSave(org.fogofwarlabs.sc4j.engine.game.Game);
   public org.fogofwarlabs.sc4j.engine.app.AppTexts getTexts();
+  public org.fogofwarlabs.sc4j.engine.app.ReplayLibrary getReplays();
   public org.fogofwarlabs.sc4j.engine.app.SceneClient getClient();
   public org.fogofwarlabs.sc4j.engine.app.scene.ClientLook getLook();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardClient(org.fogofwarlabs.sc4j.engine.app.SceneClient, org.fogofwarlabs.sc4j.engine.mod.ModGames, org.fogofwarlabs.sc4j.engine.app.scene.ClientLook);

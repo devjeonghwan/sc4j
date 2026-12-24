@@ -10,12 +10,13 @@ import org.jetbrains.annotations.NotNull;
  * {@link #MINIMAP_WIDTH_SHARE} of the console's inner width where that is wider than square, the command display at the right in a grid of
  * {@link #COMMAND_COLUMNS} by {@link #COMMAND_ROWS}, and between them the selection display and the queue region.
  * <p>
- * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while its part's widget is visible
- * ({@link #placeSelection}). The command display gets no room while the HUD does not command. The message display covers the free part of the
- * world, {@link #MESSAGE_MARGIN} in from its edges.
+ * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while the widget of its queue display or
+ * of the replay controls is visible ({@link #placeSelection}). The replay controls stand over the region, whose box backs them while it hosts no
+ * queue display. The command display gets no room while the HUD does not command. The message display covers the free part of the world,
+ * {@link #MESSAGE_MARGIN} in from its edges.
  * <p>
- * A HUD without resource display covers no top bar, and a HUD without console plate, minimap, selection display, command display and queue
- * region part covers no console. Inside a shown console an empty role takes its room all the same.
+ * A HUD without resource display covers no top bar, and a HUD without console plate, minimap, selection display, command display, queue display
+ * and replay controls covers no console. Inside a shown console an empty role takes its room all the same.
  */
 public class StandardHudLayout implements HudLayout {
     /**
@@ -80,9 +81,10 @@ public class StandardHudLayout implements HudLayout {
     }
 
     /**
-     * Places the selection display and the queue region of a HUD side by side in a rectangle. While the widget of the queue region's part is
-     * visible the queue region takes the right part at the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room less the gap,
-     * and the selection display the rest left of the gap; else the selection display takes the whole rectangle and the queue region is hidden.
+     * Places the selection display and the queue region of a HUD side by side in a rectangle. While the widget of the replay controls, or of the
+     * queue display of a HUD without them, is visible the queue region takes the right part at the theme's
+     * {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room less the gap, and the selection display the rest left of the gap; else the
+     * selection display takes the whole rectangle and the queue region is hidden. The replay controls are placed over the queue region.
      *
      * @param hud    the HUD layer
      * @param left   the left edge of the rectangle
@@ -93,7 +95,8 @@ public class StandardHudLayout implements HudLayout {
      */
     public static void placeSelection(@NotNull HudLayer hud, float left, float top, float width, float height, float gap) {
         SelectionDisplay selection = hud.getSelectionDisplay();
-        HudPart regionPart = hud.findQueueRegionPart();
+        ReplayControls replay = hud.getReplayControls();
+        HudPart regionPart = replay != null ? replay : hud.getQueueDisplay();
         Widget region = hud.getQueueRegion();
         Widget panel = regionPart != null ? regionPart.getWidget() : null;
 
@@ -106,7 +109,7 @@ public class StandardHudLayout implements HudLayout {
             }
 
             if (panel != null) {
-                panel.setBounds(0, 0, 0, height);
+                panel.setBounds(replay != null ? region.getLeft() : 0, replay != null ? top : 0, 0, height);
             }
 
             return;
@@ -117,7 +120,7 @@ public class StandardHudLayout implements HudLayout {
 
         region.setBounds(left + selectionWidth + gap, top, queueWidth, height);
         region.setVisible(true);
-        panel.setBounds(0, 0, queueWidth, height);
+        panel.setBounds(replay != null ? region.getLeft() : 0, replay != null ? top : 0, queueWidth, height);
 
         if (selection != null) {
             selection.getWidget().setBounds(left, top, selectionWidth, height);
@@ -156,7 +159,8 @@ public class StandardHudLayout implements HudLayout {
         SelectionDisplay selection = hud.getSelectionDisplay();
         CommandDisplay commands = hud.getCommandDisplay();
         MessageDisplay messages = hud.getMessageDisplay();
-        HudPart regionPart = hud.findQueueRegionPart();
+        ReplayControls replay = hud.getReplayControls();
+        HudPart regionPart = replay != null ? replay : hud.getQueueDisplay();
 
         boolean consoleShown = plate != null || minimap != null || selection != null || commands != null || regionPart != null;
         int barHeight = resources != null ? RESOURCE_BAR_HEIGHT : 0;

@@ -185,7 +185,7 @@ public abstract class LocalGameScene extends SessionScene {
 
         this.game = created;
 
-        this.setRecording(startedRecording, created);
+        this.setRecording(startedRecording);
         this.pacer.setGameClock(created.getClock());
         this.pacer.setSpeed(context.getRun().getContext().getSettings().get(EngineSettings.GAME_SPEED));
         this.openScreen(started, this.pacer, this.pacer::setPaused);

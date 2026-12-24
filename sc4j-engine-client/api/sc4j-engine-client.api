@@ -314,6 +314,13 @@ public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver {
   public default void updateTick(float, float, boolean);
 }
 
+public class org.fogofwarlabs.sc4j.engine.client.camera.CameraFollow {
+  public org.fogofwarlabs.sc4j.engine.client.camera.CameraFollow(org.fogofwarlabs.sc4j.engine.client.camera.Camera, org.fogofwarlabs.sc4j.engine.client.view.GameView);
+  public org.fogofwarlabs.sc4j.engine.entity.Unit findTarget();
+  public void setTarget(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public void update();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll {
   public boolean isEdgeScrolling();
   public boolean isKeyScrolling();
@@ -698,14 +705,28 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.TrainAction imple
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getUnitType();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.console.Console {
+public class org.fogofwarlabs.sc4j.engine.client.console.CommandLine {
+  public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public boolean isOpen();
+  public java.lang.String getComposition();
+  public java.lang.String getText();
+  public org.fogofwarlabs.sc4j.engine.client.console.CommandLine(java.util.function.Consumer<java.lang.String>);
+  public void close();
+  public void open();
+  public void submit();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.console.Console {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isOpen();
   public java.lang.String getComposition();
   public java.lang.String getInput();
   public java.util.List<java.lang.String> getLines();
+  public org.fogofwarlabs.sc4j.engine.client.console.CommandLine getCommandLine();
   public org.fogofwarlabs.sc4j.engine.client.console.Console(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry, java.util.function.Consumer<java.lang.String>, int);
+  public org.fogofwarlabs.sc4j.engine.client.console.Console(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry, java.util.function.Consumer<java.lang.String>, org.fogofwarlabs.sc4j.engine.client.console.MessageLog);
   public org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry getRegistry();
+  public org.fogofwarlabs.sc4j.engine.client.console.MessageLog getMessages();
   public static final java.lang.String PROMPT = "> ";
   public void addLine(java.lang.String);
   public void close();
@@ -745,6 +766,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand$Hand
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry {
+  public boolean unregister(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand);
   public java.lang.String run(java.lang.String);
   public java.util.Collection<org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand> getCommands();
   public java.util.List<java.lang.String> getCommandHelpLines(java.lang.String);
@@ -755,6 +777,17 @@ public final class org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandReg
   public static final java.lang.String PREFIX = "/";
   public static final java.lang.String UNKNOWN_COMMAND = "Unknown command, type /help";
   public void register(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.console.MessageLog {
+  public int getLineCount();
+  public int getMaximumLines();
+  public java.lang.String getLine(int);
+  public java.util.List<java.lang.String> getLines();
+  public long getAge(int);
+  public org.fogofwarlabs.sc4j.engine.client.console.MessageLog(int);
+  public void addLine(java.lang.String);
+  public void update(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands {
@@ -1011,6 +1044,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartConte
 
 public interface org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<T> {
   public abstract T create(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartContext);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.game.ReplayCommands {
+  public org.fogofwarlabs.sc4j.engine.client.game.ReplayCommands(org.fogofwarlabs.sc4j.engine.session.ReplayPlayer, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.camera.CameraFollow);
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.player.Player> findViewablePlayers(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void register(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
+  public void viewNextPlayer();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.game.ScreenInput implements org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer {
@@ -1435,7 +1475,6 @@ public class org.fogofwarlabs.sc4j.engine.client.hud.HudLayer extends org.fogofw
   public final float getViewInsetTop();
   public final org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay getCommandDisplay();
   public final org.fogofwarlabs.sc4j.engine.client.hud.HudLayout getHudLayout();
-  public final org.fogofwarlabs.sc4j.engine.client.hud.HudPart findQueueRegionPart();
   public final org.fogofwarlabs.sc4j.engine.client.hud.HudPart getConsolePlate();
   public final org.fogofwarlabs.sc4j.engine.client.hud.HudTexts getTexts();
   public final org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay getMessageDisplay();

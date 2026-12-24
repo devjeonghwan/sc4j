@@ -319,8 +319,12 @@ final class ProductionQueuePanelTest {
             hud.setReplayControls(controls);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
-            Assertions.assertSame(controls, hud.findQueueRegionPart());
-            Assertions.assertNull(panel.getLayer(), "the replay controls take the queue region");
+            Widget region = hud.getQueueRegion();
+
+            Assertions.assertSame(hud, controls.getWidget().getParent(), "the replay controls are a part of their own");
+            Assertions.assertEquals(region.getLeft(), controls.getWidget().getLeft(), "the replay controls stand over the queue region");
+            Assertions.assertEquals(region.getWidth(), controls.getWidget().getWidth());
+            Assertions.assertNull(panel.getLayer(), "the panel leaves the layer while replay controls are set");
 
             hud.setReplayControls(null);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

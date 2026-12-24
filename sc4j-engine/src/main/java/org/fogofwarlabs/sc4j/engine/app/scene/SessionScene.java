@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.ContinuousScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.console.ProfileCommands;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
@@ -46,6 +47,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -66,6 +68,10 @@ import java.util.Locale;
  * player notifies it of its units ({@link StandardNotifications}), and each opened screen plays the game music ({@link ClientLook#playMusic},
  * {@link ClientMusic#GAME}). The screen follows the run's current locale ({@link ModContext#setLocale}): a change sets the locale of its HUD
  * texts ({@link GameScreen#setLocale}) and shows the command card of the new locale again ({@link #showCommandCard}).
+ * <p>
+ * The console and its command registry live as long as the scene: their message lines and {@code /perf} stay when the scene shows another
+ * session, for example the new game of a restarted replay. The commands of each screen, of its session and of the scene ({@link #registerCommands})
+ * join the registry when the screen opens and leave it when the screen closes.
  * <p>
  * The scene's presentation bus ({@link #getPresentationEvents()}) follows the simulation of the shown session: each opened screen attaches it
  * and hands it to its parts ({@link GameScreen.Builder#setPresentationEvents}), its subscriptions stay when another session is shown, and the
@@ -221,28 +227,31 @@ public abstract class SessionScene implements ClientScene {
     private final ModContext.@NotNull LocaleListener localeListener;
     private final @NotNull StandardPresentationEventBus presentationEvents;
 
+    private final @NotNull ConsoleCommandRegistry commands;
+    private final @NotNull Console console;
+    private final @NotNull List<@NotNull ConsoleCommand> screenCommands;
+
     private @Nullable GameScreen screen;
     private @Nullable GameWorld world;
     private @Nullable ScrollSpeedBinding scrollSpeed;
-    private @Nullable Console console;
     private @Nullable StandardNotifications notifications;
     private @Nullable UiLayer menu;
     private @Nullable UiLayer options;
     private boolean cardShown;
 
     private @Nullable GameRecording recording;
-    private long recordingSeed;
-    private int recordingStartTick;
 
     private long lastTime;
     private boolean centered;
     private boolean left;
 
     /**
-     * Creates a {@link SessionScene} instance; the screen opens with the scene.
+     * Creates a {@link SessionScene} instance with its console, whose registry holds {@code /perf}; the screen opens with the scene.
      *
      * @param standard the shared services of the default scenes
      */
+    // The console calls back into the scene only on input, after construction.
+    @SuppressWarnings("this-escape")
     protected SessionScene(@NotNull StandardClient standard) {
         this.standard = standard;
 
@@ -250,22 +259,26 @@ public abstract class SessionScene implements ClientScene {
         this.localeListener     = this::changeLocale;
         this.presentationEvents = new StandardPresentationEventBus();
 
+        this.commands       = new ConsoleCommandRegistry(PAGE_LINES);
+        this.console        = new Console(this.commands, this::onLineSubmitted, MESSAGE_LINES);
+        this.screenCommands = new ArrayList<>();
+
         this.screen        = null;
         this.world         = null;
         this.scrollSpeed   = null;
-        this.console       = null;
         this.notifications = null;
         this.menu          = null;
         this.options       = null;
         this.cardShown     = false;
 
-        this.recording          = null;
-        this.recordingSeed      = 0L;
-        this.recordingStartTick = 0;
+        this.recording = null;
 
         this.lastTime = -1;
         this.centered = false;
         this.left     = false;
+
+        this.console.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
+        new ProfileCommands(standard.getClient().getProfile()).register(this.commands);
     }
 
     /**
@@ -320,9 +333,10 @@ public abstract class SessionScene implements ClientScene {
 
 
     /**
-     * Opens the screen of a session: the view, the look's world, the camera with its scroll speed binding, the console, the HUD's feedback, the
-     * notifications of the local player and the commands, and plays the game music. The screen's HUD texts are in the run's current locale and
-     * follow its changes. The screen, the world, the scroll speed binding and the notifications shown before are closed. The scene owns the
+     * Opens the screen of a session: the view, the look's world, the camera with its scroll speed binding, the scene's console, the HUD's
+     * feedback, the notifications of the local player and the commands of the screen, the session and the scene, and plays the game music. The
+     * screen's HUD texts are in the run's current locale and follow its changes. The screen, the world, the scroll speed binding and the
+     * notifications shown before are closed. The scene owns the
      * session and measures it ({@link SceneSession#open}); the session it showed before, if another one, is closed.
      *
      * @param session the session
@@ -372,34 +386,35 @@ public abstract class SessionScene implements ClientScene {
         this.configureScreen(builder);
 
         GameScreen shown = builder.build();
-        ConsoleCommandRegistry commands = new ConsoleCommandRegistry(PAGE_LINES);
-        Console shownConsole = new Console(commands, this::onLineSubmitted, MESSAGE_LINES);
+        ConsoleCommandRegistry bound = new ConsoleCommandRegistry(PAGE_LINES);
         TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
         Player person = session.getLocalPlayer();
 
-        StandardNotifications shownNotifications = person != null ? new StandardNotifications(services, shown, shownConsole, person) : null;
+        StandardNotifications shownNotifications = person != null ? new StandardNotifications(services, shown, this.console, person) : null;
 
         this.screen        = shown;
         this.world         = shownWorld;
         this.scrollSpeed   = new ScrollSpeedBinding(client.getRun().getContext().getSettings(), EngineSettings.SCROLL_SPEED, scrollRate);
-        this.console       = shownConsole;
         this.notifications = shownNotifications;
         this.cardShown     = false;
 
-        shownConsole.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
-        shown.getHud().setMessageDisplay(new MessagePanel(shownConsole, look.getFont()));
+        shown.getHud().setMessageDisplay(new MessagePanel(this.console, look.getFont()));
         shown.getPlacement().setGhost(shownWorld.findGhost());
-        shown.addListener(new Feedback(look, shownConsole, view, unitTypes));
+        shown.addListener(new Feedback(look, this.console, view, unitTypes));
 
         if (shownNotifications != null) {
             shownNotifications.subscribe(this.presentationEvents);
         }
 
         client.getRun().getContext().addLocaleListener(this.localeListener);
-        shown.registerCommands(commands);
-        new SessionCommands(pacer, pause, this::leave).register(commands);
-        new ProfileCommands(client.getProfile()).register(commands);
-        this.registerCommands(commands);
+        shown.registerCommands(bound);
+        new SessionCommands(pacer, pause, this::leave).register(bound);
+        this.registerCommands(bound);
+
+        for (ConsoleCommand command : bound.getCommands()) {
+            this.commands.register(command);
+            this.screenCommands.add(command);
+        }
 
         if (owned) {
             this.sceneSession.open(session, pacer);
@@ -454,7 +469,8 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Registers the scene's own slash commands. The default registers none.
+     * Registers the scene's own slash commands for each screen the scene opens; they join the scene's registry after the commands of the screen
+     * and the session, and leave it when the screen closes. The default registers none.
      *
      * @param commands the registry of the screen's commands
      */
@@ -520,11 +536,7 @@ public abstract class SessionScene implements ClientScene {
      * @param message the message
      */
     public void addMessage(@NotNull String message) {
-        Console current = this.console;
-
-        if (current != null) {
-            current.addLine(message);
-        }
+        this.console.addLine(message);
     }
 
     /**
@@ -636,11 +648,11 @@ public abstract class SessionScene implements ClientScene {
         Console shownConsole = this.console;
         boolean pressed = event.getType() == InputEvent.Type.KEY_PRESSED;
 
-        if (shownConsole != null && shownConsole.isOpen()) {
+        if (shownConsole.isOpen()) {
             return shownConsole.handleInput(event) || event.getType() == InputEvent.Type.KEY_RELEASED && current.handleInput(event);
         }
 
-        if (shownConsole != null && pressed && (event.getKey() == Key.ENTER || event.getKey() == Key.KEYPAD_ENTER)) {
+        if (pressed && (event.getKey() == Key.ENTER || event.getKey() == Key.KEYPAD_ENTER)) {
             shownConsole.open();
 
             return true;
@@ -666,9 +678,7 @@ public abstract class SessionScene implements ClientScene {
      */
     @Override
     public boolean isTakingText() {
-        Console shownConsole = this.console;
-
-        return shownConsole != null && shownConsole.isOpen();
+        return this.console.isOpen();
     }
 
     /**
@@ -740,19 +750,18 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Sets the recording of the shown game, whose replay the scene stores once ({@link #storeReplay()}), at the latest when the session is left or
-     * ended.
+     * ended; the replay library forgets the replay written before ({@link ReplayLibrary#startGame()}).
      *
      * @param recording the recording, or {@code null} to store no replay
-     * @param game      the recorded game, at the tick the recording starts
      */
-    protected final void setRecording(@Nullable GameRecording recording, @NotNull Game game) {
-        this.recording          = recording;
-        this.recordingSeed      = game.getSetup().getSeed();
-        this.recordingStartTick = game.getClock().getTick();
+    protected final void setRecording(@Nullable GameRecording recording) {
+        this.recording = recording;
+
+        this.standard.getReplays().startGame();
     }
 
     /**
-     * Stores the replay of the recording ({@link #setRecording}) in the mod's replay folder ({@link StandardClient#storeReplay}) unless it was
+     * Stores the replay of the recording ({@link #setRecording}) in the mod's replay library ({@link StandardClient#storeReplay}) unless it was
      * stored already.
      *
      * @return the stored replay's file name, or an empty text if none was stored
@@ -766,7 +775,7 @@ public abstract class SessionScene implements ClientScene {
 
         this.recording = null;
 
-        return this.standard.storeReplay(current, this.recordingSeed, this.recordingStartTick);
+        return this.standard.storeReplay(current);
     }
 
     /**
@@ -850,6 +859,12 @@ public abstract class SessionScene implements ClientScene {
         this.world         = null;
         this.scrollSpeed   = null;
         this.notifications = null;
+
+        for (ConsoleCommand command : this.screenCommands) {
+            this.commands.unregister(command);
+        }
+
+        this.screenCommands.clear();
 
         if (shownNotifications != null) {
             shownNotifications.close();

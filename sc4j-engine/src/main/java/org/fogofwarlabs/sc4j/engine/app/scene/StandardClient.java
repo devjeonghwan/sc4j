@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.ReplayLibrary;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
@@ -37,9 +38,9 @@ import java.util.List;
  * Holds the shared services of the engine's default scenes on one client: the client, the mod's games, the look ({@link ClientLook}), the
  * engine texts in the run's current locale and the main menu the scenes return to. It names players by their faction ({@link #getPlayerName}),
  * describes a game's setup ({@link #describe}), records a game's replay in the run's first replay format ({@link GameFileFormat#createRecording})
- * and stores it in the mod's replay folder, saves a game in the run's first save format to the mod's save folder ({@link #storeSave}), creates the
- * client's network rooms ({@link #createRoomSessionFactory}) and binds the button sounds of the menus and popups ({@link #bindSounds}). The main
- * menu owns it and closes it when the client ends.
+ * and stores it in the mod's replay library ({@link #getReplays()}), saves a game in the run's first save format to the mod's save folder
+ * ({@link #storeSave}), creates the client's network rooms ({@link #createRoomSessionFactory}) and binds the button sounds of the menus and popups
+ * ({@link #bindSounds}). The main menu owns it and closes it when the client ends.
  */
 public class StandardClient implements AutoCloseable {
     /**
@@ -49,7 +50,6 @@ public class StandardClient implements AutoCloseable {
 
     private static final @NotNull Logger LOGGER = Logger.of(StandardClient.class);
 
-    private static final @NotNull String REPLAY_PREFIX = "game-";
     private static final @NotNull String SAVE_PREFIX = "save-";
     private static final @NotNull String TICK_SEPARATOR = "-";
 
@@ -58,6 +58,7 @@ public class StandardClient implements AutoCloseable {
     private final @NotNull ClientLook look;
 
     private final @NotNull AppTexts texts;
+    private final @NotNull ReplayLibrary replays;
 
     private @Nullable ClientScene menu;
 
@@ -73,7 +74,8 @@ public class StandardClient implements AutoCloseable {
         this.games  = games;
         this.look   = look;
 
-        this.texts = new AppTexts(client.getRun().getContext());
+        this.texts   = new AppTexts(client.getRun().getContext());
+        this.replays = new ReplayLibrary(client.getRun());
 
         this.menu = null;
     }
@@ -104,6 +106,13 @@ public class StandardClient implements AutoCloseable {
      */
     public @NotNull AppTexts getTexts() {
         return this.texts;
+    }
+
+    /**
+     * @return the replays of the mod's replay folder, which the scenes store their games' replays in
+     */
+    public @NotNull ReplayLibrary getReplays() {
+        return this.replays;
     }
 
     /**
@@ -251,22 +260,16 @@ public class StandardClient implements AutoCloseable {
     }
 
     /**
-     * Stores a recorded replay in the mod's replay folder, named with the file name extension of the run's first replay format
-     * ({@link ModRun#writeReplay}). The file is named by the game's seed, and also by the start tick for a replay that starts after tick 0, such
-     * as the replay of a loaded game, so that it keeps the replay of the game it goes on with.
+     * Stores a recorded replay in the mod's replay library ({@link ReplayLibrary#store}), named by its recording time.
      *
      * @param recording the recording of the replay, created by {@link #createRecording}
-     * @param seed      the game's seed
-     * @param startTick the tick of the game when the recording started
      * @return the replay's file name, or an empty text if it cannot be stored
      */
-    public @NotNull String storeReplay(@NotNull GameRecording recording, long seed, int startTick) {
-        String baseName = startTick == 0 ? REPLAY_PREFIX + seed : REPLAY_PREFIX + seed + TICK_SEPARATOR + startTick;
-
+    public @NotNull String storeReplay(@NotNull GameRecording recording) {
         try {
-            return this.client.getRun().writeReplay(recording, baseName);
-        } catch (IOException exception) {
-            LOGGER.warning("REPLAY NOT STORED: {0} ({1})", baseName, exception.getMessage());
+            return this.replays.store(recording);
+        } catch (IOException | IllegalStateException exception) {
+            LOGGER.warning("REPLAY NOT STORED: {0}", exception.getMessage());
 
             return "";
         }

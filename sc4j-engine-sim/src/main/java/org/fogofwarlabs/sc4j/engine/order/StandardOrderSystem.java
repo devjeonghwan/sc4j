@@ -66,9 +66,10 @@ import java.util.function.Function;
  * ({@link #findOrderOperand}).
  * <p>
  * Finishing the current order makes the first queued order current or, with an empty queue, the idle order of the unit's type
- * ({@link UnitProperties#IDLE_ORDER}) at the unit's position. An order that becomes current is started ({@link OrderBehavior#start}). The update
- * runs the behavior of the current order type; a unit without order type or behavior, or in the game off the map ({@link Unit#isInWorld()}), does
- * nothing.
+ * ({@link UnitProperties#IDLE_ORDER}) at the unit's position. An order that becomes current is announced with {@link OrderStartedEvent} and
+ * started ({@link OrderBehavior#start}); it does not start if a listener of the event removed it or gave the unit an order of another type. The
+ * update runs the behavior of the current order type; a unit without order type or behavior, or in the game off the map
+ * ({@link Unit#isInWorld()}), does nothing.
  * <p>
  * An issued order the validator allowed is asked to the listeners of {@link OrderIssuingEvent}, then given as they left it. A given order is
  * announced with {@link OrderIssuedEvent} once it is current and started, or once it is queued; an order not given, refused by the validator
@@ -234,6 +235,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
 
     private @Nullable EventChannel<OrderIssuingEvent> issuing;
     private @Nullable EventChannel<OrderIssuedEvent> issued;
+    private @Nullable EventChannel<OrderStartedEvent> started;
     private @Nullable EventChannel<OrderRefusedEvent> refused;
 
     /**
@@ -548,6 +550,7 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
 
         this.issuing = events.getChannel(OrderIssuingEvent.TYPE);
         this.issued  = events.getChannel(OrderIssuedEvent.TYPE);
+        this.started = events.getChannel(OrderStartedEvent.TYPE);
         this.refused = events.getChannel(OrderRefusedEvent.TYPE);
 
         events.addListener(UnitCompletedEvent.TYPE, this::onUnitCompleted);
@@ -1048,13 +1051,33 @@ public class StandardOrderSystem implements OrderSystem, StateHashContributor, S
         OrderRegistry<OrderBehavior<OrderContext>> registry = requireAttached(this.behaviors);
         Context dispatch = requireAttached(this.context);
         OrderType orderType = this.getOrderType(unit);
-        OrderBehavior<OrderContext> behavior = orderType != null ? registry.find(orderType) : null;
 
-        if (behavior == null) {
+        if (orderType == null) {
+            return;
+        }
+
+        this.announceStart(unit, orderType);
+
+        OrderBehavior<OrderContext> behavior = registry.find(orderType);
+
+        if (behavior == null || this.getOrderType(unit) != orderType) {
             return;
         }
 
         behavior.start(dispatch, unit);
+    }
+
+    private void announceStart(@NotNull Unit unit, @NotNull OrderType orderType) {
+        EventChannel<OrderStartedEvent> channel = requireAttached(this.started);
+
+        if (!channel.isListened()) {
+            return;
+        }
+
+        OrderStartedEvent event = channel.prepare();
+
+        event.set(unit, orderType);
+        channel.publish(event);
     }
 
     private void clearQueue(@NotNull Unit unit) {

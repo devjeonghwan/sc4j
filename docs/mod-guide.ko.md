@@ -546,7 +546,7 @@ registration.getGameDefinition()
   - `WeaponRangingEvent`(`setRange`, 사거리 미리보기도 물음), `WeaponFiringEvent`(취소 = 발사 없음, 재사용 대기시간 없음), `WeaponFiredEvent`(투사체를 쏜 뒤, 그 투사체 또는 즉시 명중이면 `null`), `WeaponHittingEvent`(취소 = 빗나감);
   - `UnitDamagingEvent`(`setDamage`, 모든 피해, 공적과 피해 종류 또는 `null`), `UnitDamagedEvent`(피해, 흡수된 피해, 이전 체력, 치명 여부. 치명타가 유닛을 제거하기 전);
   - `ProjectileLaunchedEvent`, `ProjectileEndedEvent`(명중 또는 소멸, 마지막 위치 포함), 둘 다 발사 유닛, 발사 플레이어, 무기의 공적을 싣습니다.
-- 명령, 이동, 충돌, 경로: `OrderIssuingEvent`(`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent`(`setPosition`, 취소 = 유닛이 그 자리에 있음), `UnitPushingEvent`(`PushKind`로 `setPush`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`), `PathFailedEvent`.
+- 명령, 이동, 충돌, 경로: `OrderIssuingEvent`(`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderStartedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent`(`setPosition`, 취소 = 유닛이 그 자리에 있음), `UnitPushingEvent`(`PushKind`로 `setPush`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`), `PathFailedEvent`.
 - 생산, 연구, 건설은 자기 이벤트를 가지며(위), 상태 효과 시스템도 그렇습니다(`StatusAppliedEvent`, `StatusEndedEvent`).
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 - 클라이언트가 표시할 수 있는 사후 이벤트는 복사기를 갖고 값으로 비교됩니다: `EventType.post(name, Event.class, Event::new, Event::copy)`이며, `copy(source, target)`는 원본의 getter로 대상을 채우고 `equals`/`hashCode`는 이벤트의 값을 씁니다(`PostEvent.combineHash`). 엔진의 사후 이벤트는 모두 둘 다 가지며, 복사기가 없는 타입은 표시할 수 없습니다.
@@ -791,6 +791,7 @@ sink.submit(player, train, train.create(game, building, type));
 - 커맨드와 컴퓨터 플레이어는 먼저 소유자를 검사하는 `PlayerActions.issueOrder`로 닿습니다.
 - 표준 명령 시스템은 검증기가 허락한 명령을 `OrderIssuingEvent`로 묻고, 리스너가 남긴 대로 다시 검사하지 않고 줍니다. 미리 보기는 리스너에게 묻지 않습니다.
 - 준 명령은 `OrderIssuedEvent`(내린 명령과 맡긴 명령. 바꾸는 명령은 시작한 뒤)로, 주지 않은 명령은 `OrderRefusedEvent`(검증기, 리스너, `QUEUE_FULL`)로 알립니다. 현재 명령을 수행할 수 없다고 판단한 행동도 명령을 끝내기 전에 같은 방식으로 알립니다.
+- `OrderStartedEvent`는 현재 명령이 된 명령을 시작하기 전에 알립니다. 바꾸는 명령, 차례가 온 예약 명령, 대기 명령이 모두 해당합니다.
 - `OrderSystem.getQueuedOrders(unit)`은 현재 명령 뒤의 명령을 처음부터 끝까지 읽기 전용 `QueuedOrder`(`getType`, `getTargetX`, `getTargetY`, `findTargetUnit`, `findOperand`)로 읽습니다.
 - 행동이나 시스템은 검사 없이 `assignOrder(unit, type, target)`로 유닛을 다음 명령으로 옮기고, `assignOrder(unit, type, target, true)`로 명령을 뒤에 붙입니다.
 - `checkAssignment(unit, type, target, queued)`는 명령을 주지 않고 같은 답을 합니다(표준 시스템: 대기 명령이 더 남지 않으면 대기 명령은 `QUEUE_FULL`).

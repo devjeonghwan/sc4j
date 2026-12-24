@@ -1548,6 +1548,33 @@ final class GameScreenTest {
     }
 
     @Test
+    void game_screen_shows_the_buttons_of_a_new_selection_with_the_same_texts() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        skirmish.runTicks(TICKS);
+
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            AtomicReference<CommandAction> action = new AtomicReference<>(new OpenPageAction(card, CommandPage.ROOT));
+            Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+
+            Assertions.assertNotNull(scout);
+
+            screen.setCommandCardSource((player, units, capacity) -> List.of(new CommandButton("Deploy", null, action.get())), null);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(scout);
+            screen.update(1);
+
+            action.set(new OpenPageAction(card, CommandPage.ROOT));
+            SkirmishSessionScenario.getOrderedSelection(screen).select(scout);
+            screen.update(1);
+
+            Assertions.assertSame(action.get(), card.getButtons().getFirst().getAction());
+        }
+    }
+
+    @Test
     void game_screen_takes_the_games_selection_capacity_and_cursor_resolver() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);

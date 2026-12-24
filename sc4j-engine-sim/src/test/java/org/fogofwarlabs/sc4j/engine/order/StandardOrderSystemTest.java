@@ -42,6 +42,7 @@ final class StandardOrderSystemTest {
     private int moveUpdates;
     private int moveStarts;
     private int stopStarts;
+    private boolean stopEnding;
 
     StandardOrderSystemTest() {
         this.move    = new OrderType(ContentId.of("test", "move"));
@@ -55,6 +56,7 @@ final class StandardOrderSystemTest {
         this.moveUpdates = 0;
         this.moveStarts  = 0;
         this.stopStarts  = 0;
+        this.stopEnding  = false;
     }
 
     @Test
@@ -323,6 +325,57 @@ final class StandardOrderSystemTest {
     }
 
     @Test
+    void every_order_that_becomes_current_is_announced_before_it_starts() {
+        Game game = this.createGame(created -> created.getEvents().addListener(OrderStartedEvent.TYPE, this::onOrderStarted));
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        Unit unit = this.createUnit(game, HUMAN_PLAYER);
+
+        this.heard.clear();
+
+        orders.assignOrder(unit, this.move, OrderTarget.ofPoint(1, 2));
+        orders.assignOrder(unit, this.move, OrderTarget.ofPoint(3, 4), true);
+
+        Assertions.assertEquals(List.of("started move 0"), this.heard, "a queued order waits for its turn");
+
+        orders.finishOrder(unit);
+        orders.finishOrder(unit);
+
+        Assertions.assertEquals(List.of("started move 0", "started move 1", "started guard 2"), this.heard);
+    }
+
+    @Test
+    void an_order_that_ends_in_its_own_start_is_announced_before_the_order_that_follows_it() {
+        Game game = this.createGame(created -> created.getEvents().addListener(OrderStartedEvent.TYPE, this::onOrderStarted));
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        Unit unit = this.createUnit(game, HUMAN_PLAYER);
+
+        this.heard.clear();
+        this.stopEnding = true;
+
+        orders.assignOrder(unit, this.stop, OrderTarget.ofPoint(1, 2));
+
+        Assertions.assertSame(this.guard, orders.getOrderType(unit));
+        Assertions.assertEquals(List.of("started stop 0", "started guard 0"), this.heard);
+    }
+
+    @Test
+    void an_order_a_listener_replaces_when_it_is_announced_does_not_start() {
+        Game game = this.createGame(created -> created.getEvents().addListener(OrderStartedEvent.TYPE, event -> {
+            if (event.getOrderType() == this.move) {
+                created.getSystem(OrderSystem.KEY).assignOrder(event.getUnit(), this.stop, OrderTarget.ofPoint(7, 8));
+            }
+        }));
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        Unit unit = this.createUnit(game, HUMAN_PLAYER);
+
+        orders.assignOrder(unit, this.move, OrderTarget.ofPoint(1, 2));
+
+        Assertions.assertSame(this.stop, orders.getOrderType(unit));
+        Assertions.assertEquals(0, this.moveStarts, "the replaced order does not start");
+        Assertions.assertEquals(1, this.stopStarts, "the listener's order starts once");
+    }
+
+    @Test
     void queued_orders_are_read_first_to_last_with_their_targets() {
         Game game = this.createGame();
         OrderSystem orders = game.getSystem(OrderSystem.KEY);
@@ -437,6 +490,10 @@ final class StandardOrderSystemTest {
         }
     }
 
+    private void onOrderStarted(@NotNull OrderStartedEvent event) {
+        this.heard.add("started " + event.getOrderType().getId().getName() + " " + this.moveStarts);
+    }
+
     private void registerBehaviors(@NotNull Game game, @NotNull OrderRegistry<OrderBehavior<OrderContext>> behaviors) {
         behaviors.register(this.move, new OrderBehavior<>() {
             @Override
@@ -457,6 +514,10 @@ final class StandardOrderSystemTest {
             @Override
             public void start(@NotNull OrderContext context, @NotNull Unit unit) {
                 StandardOrderSystemTest.this.stopStarts++;
+
+                if (StandardOrderSystemTest.this.stopEnding) {
+                    context.getGame().getSystem(OrderSystem.KEY).finishOrder(unit);
+                }
             }
 
             @Override

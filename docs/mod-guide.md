@@ -546,7 +546,7 @@ Systems with resources:
   - `WeaponRangingEvent` (`setRange`, also asked by range previews), `WeaponFiringEvent` (cancel = no shot, no cooldown), `WeaponFiredEvent` (after the launch, with the projectile or `null` for a hit at once), `WeaponHittingEvent` (cancel = miss);
   - `UnitDamagingEvent` (`setDamage`, every damage with its credit and damage kind or `null`), `UnitDamagedEvent` (damage, absorbed damage, previous hit points, lethal; before a lethal hit removes the unit);
   - `ProjectileLaunchedEvent` and `ProjectileEndedEvent` (hit or vanished, with its last position), both with the credit of source unit, source player and weapon.
-- Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
+- Orders, movement, collision and paths: `OrderIssuingEvent` (`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderStartedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent` (`setPosition`, cancel = the unit stays), `UnitPushingEvent` (`setPush` with a `PushKind`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`) and `PathFailedEvent`.
 - Production, research and construction have their own events (above), and so has the status system (`StatusAppliedEvent`, `StatusEndedEvent`).
 - Without a listener every Standard system behaves the same and fills no event.
 - A post event that the client may present has a copier and compares by value: `EventType.post(name, Event.class, Event::new, Event::copy)`, with `copy(source, target)` filling the target from the source's getters and `equals`/`hashCode` over the event's values (`PostEvent.combineHash`). Every engine post event has both; a type without a copier is not presentable.
@@ -791,6 +791,7 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 - Commands and computer players reach it through `PlayerActions.issueOrder`, which checks the owner first.
 - The standard order system asks `OrderIssuingEvent` for an order the validator allowed and gives the order as the listeners left it, without a second check; a preview asks no listener.
 - It announces a given order with `OrderIssuedEvent` (issued or assigned; a replacing order once it started) and an order not given with `OrderRefusedEvent` (validator, listener or `QUEUE_FULL`); a behavior that finds its current order cannot be carried out announces it the same way before the order ends.
+- `OrderStartedEvent` tells each order that became current, before its start: a replacing order, a queued order when its turn comes, or the idle order.
 - `OrderSystem.getQueuedOrders(unit)` reads the orders after the current one, first to last, as read-only `QueuedOrder`s (`getType`, `getTargetX`, `getTargetY`, `findTargetUnit`, `findOperand`).
 - A behavior or system moves a unit to its next order unchecked with `assignOrder(unit, type, target)` and appends an order unchecked with `assignOrder(unit, type, target, true)`.
 - `checkAssignment(unit, type, target, queued)` answers the same without giving the order (the standard system: `QUEUE_FULL` for a queued order when no queued order is left).

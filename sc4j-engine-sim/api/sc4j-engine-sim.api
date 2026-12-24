@@ -4252,6 +4252,15 @@ public interface org.fogofwarlabs.sc4j.engine.order.OrderResolver {
   public static final org.fogofwarlabs.sc4j.engine.order.OrderResolver REQUESTED;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.order.OrderStartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public org.fogofwarlabs.sc4j.engine.content.type.OrderType getOrderType();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getUnit();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.order.OrderStartedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.OrderType);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.order.OrderSystem extends org.fogofwarlabs.sc4j.engine.game.system.GameSystem {
   public abstract int getOrderTargetX(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract int getOrderTargetY(org.fogofwarlabs.sc4j.engine.entity.Unit);

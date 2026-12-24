@@ -1826,8 +1826,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
     /**
      * Closes the command display's open page when it is due ({@link #updateCommandPage}), then asks the card source for the buttons of the
-     * selection and the open page when the selection, the game time, the page or the command display changed, and shows them when the page or
-     * their labels or descriptions changed.
+     * selection and the open page when the selection, the game time, the page or the command display changed, and shows them when the selection,
+     * the page or their labels or descriptions changed.
      */
     private void updateCommandCard(@Nullable Player player) {
         CommandCardSource source = this.commandCardSource;
@@ -1849,7 +1849,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             return;
         }
 
-        boolean turned = page != this.commandCardPage;
+        boolean turned = page != this.commandCardPage || changes != this.commandCardChanges;
 
         this.commandCardChanges = changes;
         this.commandCardTime    = time;

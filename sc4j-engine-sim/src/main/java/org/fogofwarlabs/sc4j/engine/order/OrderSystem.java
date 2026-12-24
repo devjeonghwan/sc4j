@@ -41,8 +41,8 @@ import java.util.List;
  * alone.
  * <p>
  * Events: an implementation that gives orders asks {@link OrderIssuingEvent} before it gives an issued order the validator allowed, announces
- * every order a unit takes, issued or assigned, with {@link OrderIssuedEvent}, and every order it does not give with {@link OrderRefusedEvent}.
- * A preview publishes no event.
+ * every order a unit takes, issued or assigned, with {@link OrderIssuedEvent}, every order that became current with
+ * {@link OrderStartedEvent} before it starts, and every order it does not give with {@link OrderRefusedEvent}. A preview publishes no event.
  */
 public interface OrderSystem extends GameSystem {
     /**

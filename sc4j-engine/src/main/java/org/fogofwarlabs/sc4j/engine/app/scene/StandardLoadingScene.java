@@ -33,9 +33,7 @@ import java.util.List;
  * game, which opens with what its tasks loaded; the loading screen stays until the game's first frame. If the scene of the game fails to open,
  * the loading scene closes it and shows the main menu again ({@link StandardClient#showMenu}).
  */
-public class StandardLoadingScene implements ClientScene {
-    private static final long LOADING_BUDGET_NANOSECONDS = 12_000_000L;
-
+public class StandardLoadingScene extends LoadingScene {
     private static final float TITLE_SCALE = 2;
     private static final float LINE_GAP = 12;
     private static final float HALF = 0.5f;
@@ -80,7 +78,6 @@ public class StandardLoadingScene implements ClientScene {
     private final @NotNull TextStyle titleStyle;
 
     private final @NotNull ClientScene next;
-    private final @NotNull LoadingService loading;
 
     private boolean drawn;
     private boolean prepared;
@@ -122,6 +119,8 @@ public class StandardLoadingScene implements ClientScene {
      */
     public StandardLoadingScene(@NotNull StandardClient standard, @NotNull String mapName, @NotNull List<@NotNull PlayerSlot> players,
                                 @Nullable Faction faction, @NotNull ClientScene next) {
+        super(new LoadingService());
+
         List<String> names = new ArrayList<>();
 
         for (PlayerSlot slot : GameFileSummary.findPlayingSlots(players)) {
@@ -135,8 +134,7 @@ public class StandardLoadingScene implements ClientScene {
         this.faction    = faction;
         this.titleStyle = TextStyle.builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
 
-        this.next    = next;
-        this.loading = new LoadingService();
+        this.next = next;
 
         this.drawn     = false;
         this.prepared  = false;
@@ -152,66 +150,36 @@ public class StandardLoadingScene implements ClientScene {
     }
 
     /**
-     * @return the loading service that runs the tasks of the scene of the game while the loading scene prepares it
-     */
-    public @NotNull LoadingService getLoading() {
-        return this.loading;
-    }
-
-
-    /**
-     * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
-     * scene with it, also when the scene is already open.
+     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#getCoveredScene}).
      * <p>
-     * The texts are made with the scene; opening loads nothing.
+     * Finds the scene of the game until the loading scene hands over to it.
      *
-     * @param context the client's shared services
+     * @return the scene, or {@code null} if none loads now, so the loading scene only shows
      */
     @Override
-    public void open(@NotNull SceneClient context) {
+    protected @Nullable ClientScene findLoadedScene() {
+        return this.stage == Stage.LOADING ? this.next : null;
     }
+
 
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Once a frame of the loading scene is drawn, prepares the scene of the game ({@link Scene#prepare}); a scene that queued tasks gets a frame
-     * that shows the empty bar first. Then advances the tasks once a frame and hands over to the scene of the game once they finished. If the
-     * loading scene is still shown after the switch to the scene of the game was applied, that scene failed to open: closes it once and shows
-     * the main menu again ({@link StandardClient#showMenu}).
+     * Advances the tasks of the scene of the game and hands over to it once they finished. If the loading scene is still shown after the switch
+     * to the scene of the game was applied, that scene failed to open: closes it once and shows the main menu again
+     * ({@link StandardClient#showMenu}).
      *
      * @param time the client time in milliseconds
      */
     @Override
     public void update(long time) {
-        if (!this.drawn || this.stage == Stage.ENDED) {
+        if (this.stage != Stage.HANDING_OVER) {
+            super.update(time);
+
             return;
         }
 
         SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = this.standard.getClient().getScenes();
-
-        if (this.stage == Stage.LOADING) {
-            if (!this.prepared) {
-                this.prepared = true;
-
-                this.next.prepare(this.loading);
-
-                if (this.loading.isLoading()) {
-                    return;
-                }
-            }
-
-            this.loading.advance(LOADING_BUDGET_NANOSECONDS);
-
-            if (this.loading.isLoading()) {
-                return;
-            }
-
-            this.stage = Stage.HANDING_OVER;
-
-            scenes.replace(this.next);
-
-            return;
-        }
 
         if (scenes.getScene() != this || scenes.getPendingScene() != null) {
             return;
@@ -223,6 +191,51 @@ public class StandardLoadingScene implements ClientScene {
                 this.next::close
         );
         this.standard.showMenu();
+    }
+
+    /**
+     * Advances the tasks of the scene that loads by one frame. Called at each update while a scene loads.
+     * <p>
+     * Prepares the scene of the game once, after a frame of the loading scene is drawn; a scene that queued tasks gets a frame that shows the
+     * empty bar before they run. Then advances the tasks within {@link #LOADING_BUDGET_NANOSECONDS} and ends the loading in the frame of the last
+     * step.
+     *
+     * @param scene the scene that loads
+     * @param time  the client time in milliseconds
+     * @return {@code true} if the loading scene goes on showing, {@code false} once it makes way for the scene
+     */
+    @Override
+    protected boolean advanceLoading(@NotNull ClientScene scene, long time) {
+        if (!this.drawn) {
+            return true;
+        }
+
+        LoadingService loading = this.getLoading();
+
+        if (this.prepared) {
+            loading.advance(LOADING_BUDGET_NANOSECONDS);
+        } else {
+            this.prepared = true;
+
+            scene.prepare(loading);
+        }
+
+        return loading.isLoading();
+    }
+
+    /**
+     * Makes way for the scene that loaded. Called once {@link #advanceLoading} ended the loading.
+     * <p>
+     * Requests the switch to the scene of the game ({@link SceneSwitcher#replace}).
+     *
+     * @param scene the scene that loaded
+     * @param time  the client time in milliseconds
+     */
+    @Override
+    protected void finishLoading(@NotNull ClientScene scene, long time) {
+        this.stage = Stage.HANDING_OVER;
+
+        this.standard.getClient().getScenes().replace(scene);
     }
 
     /**
@@ -245,7 +258,7 @@ public class StandardLoadingScene implements ClientScene {
         font.draw(surface, this.title, (width - font.measure(this.title, this.titleStyle)) * HALF, top, color, this.titleStyle);
         font.draw(surface, this.players, (width - font.measure(this.players)) * HALF, top + titleHeight + LINE_GAP, color);
 
-        String running = this.loading.getTitle();
+        String running = this.getLoading().getTitle();
 
         if (running != null) {
             this.taskTitle = running;
@@ -259,7 +272,7 @@ public class StandardLoadingScene implements ClientScene {
             int frameColor = look.getTheme().getColor(Widget.FRAME_COLOR);
 
             surface.drawRectangle(barLeft, barTop, BAR_WIDTH, BAR_HEIGHT, BAR_FRAME, frameColor);
-            surface.fillRectangle(barLeft, barTop, BAR_WIDTH * this.loading.getQueueProgress(), BAR_HEIGHT, frameColor);
+            surface.fillRectangle(barLeft, barTop, BAR_WIDTH * this.getLoading().getQueueProgress(), BAR_HEIGHT, frameColor);
             font.draw(surface, shownTitle, (width - font.measure(shownTitle)) * HALF, barTop + BAR_HEIGHT + LINE_GAP, color);
         }
 
@@ -291,7 +304,7 @@ public class StandardLoadingScene implements ClientScene {
 
         this.stage = Stage.ENDED;
 
-        this.loading.cancel();
+        super.close();
 
         boolean waiting = closed == Stage.HANDING_OVER && this.standard.getClient().getScenes().getPendingScene() == this.next;
 

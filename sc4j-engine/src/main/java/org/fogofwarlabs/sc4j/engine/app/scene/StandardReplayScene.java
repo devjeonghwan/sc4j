@@ -111,16 +111,23 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
 
 
     /**
-     * Prepares what the scene shows before a loading scene switches to it: queues the scene's {@link LoadingTask}s, which the loading scene
-     * advances every frame and hands over to the scene once they finished. The scene's next {@link #open} uses what its tasks loaded, and loads
-     * it itself when the scene was not prepared. A {@link SceneSwitcher} does not call it. The default queues none.
+     * Prepares what the scene shows before a loading scene switches to it or while one covers it ({@link SceneSwitcher#cover}): queues the
+     * {@link LoadingTask}s of what the scene still has to load, which the loading scene advances every frame and hands over to the scene once they
+     * finished. The scene's next {@link #open} uses what its tasks loaded, and loads it itself when the scene was not prepared. A covered scene
+     * stays open and uses it from its next {@link #update}; it is prepared again each time its tasks finished until it queues none. A
+     * {@link SceneSwitcher} does not call it. The default queues none.
      * <p>
-     * Queues one task that reads the replay and then creates its player at the replay's start of a new game, for the next open.
+     * Queues one task that reads the replay and then creates its player at the replay's start of a new game, for the next open, or
+     * none once the scene has its player.
      *
      * @param loading the loading service of the loading scene
      */
     @Override
     public void prepare(@NotNull LoadingService loading) {
+        if (this.player != null) {
+            return;
+        }
+
         SceneLoadingTask created = new SceneLoadingTask(this.getStandard().getTexts().get(AppText.LOADING_REPLAY), () -> {
             this.preparedPlayback = this.readPlayback();
 

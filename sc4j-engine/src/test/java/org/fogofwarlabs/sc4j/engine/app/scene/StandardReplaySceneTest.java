@@ -114,6 +114,10 @@ final class StandardReplaySceneTest {
 
             Assertions.assertSame(scene, scenario.getScene(), "the loading scene hands over to the replay");
             Assertions.assertSame(scene.getPlayer().getSimulation().getGame(), scene.getSession().getGame(), "the scene plays the prepared player");
+
+            scene.prepare(service);
+
+            Assertions.assertFalse(service.isLoading(), "a scene that has its player queues none");
         }
     }
 

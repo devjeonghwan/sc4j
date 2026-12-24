@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.engine.animation.AnimationClip;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -243,6 +244,18 @@ final class StandardUnitView implements UnitView {
         VisualState attachedVisuals = this.visuals;
 
         return attachedVisuals != null ? attachedVisuals.getFrame(this.unit) : 0;
+    }
+
+    /**
+     * Returns the animation kind the unit plays, which picks the clip whose sheet the frame is drawn from ({@link AnimationClip}).
+     *
+     * @return the kind of the running or last animation, or {@code null} for none or a kind the view does not know
+     */
+    @Override
+    public @Nullable AnimationKind getAnimationKind() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getAnimationKind(this.unit) : null;
     }
 
     /**

@@ -110,7 +110,7 @@ final class StandardClientFactoryTest {
                                                                                                                               ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
         MapModel map = createMap();
-        StandardClientFactory factory = new StandardClientFactory(client -> new StandardLook.Builder(client.getCanvas(), Locale.ENGLISH)
+        StandardClientFactory factory = new StandardClientFactory(client -> new StandardLook.Builder(client.getGraphicsDevice(), Locale.ENGLISH)
                 .setTeamColors(TEAM_COLORS)
                 .build());
 

@@ -21,6 +21,8 @@ import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
@@ -449,6 +451,7 @@ public final class SceneClient implements AutoCloseable {
     private final boolean ownsDisplay;
 
     private final @NotNull GraphicsDevice device;
+    private final @NotNull UploadService uploads;
     private final @NotNull Canvas canvas;
     private final @NotNull AudioMixer audio;
     private final @NotNull CursorSurface cursor;
@@ -542,6 +545,7 @@ public final class SceneClient implements AutoCloseable {
         this.ownsDisplay = ownsDisplay;
 
         this.device      = device;
+        this.uploads     = UploadService.open(device, this.work, UploadSettings.createDefault());
         this.canvas      = canvas;
         this.audio       = audio;
         this.cursor      = cursor;
@@ -644,6 +648,13 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull GraphicsDevice getGraphicsDevice() {
         return this.device;
+    }
+
+    /**
+     * @return the upload service of the graphics device, whose uploads the client commits at the start of each frame's update
+     */
+    public @NotNull UploadService getUploads() {
+        return this.uploads;
     }
 
     /**
@@ -1048,7 +1059,7 @@ public final class SceneClient implements AutoCloseable {
      * logical area. The current scene's renderer renders its passes first; without one the canvas draws a black background under the scene. A frame
      * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input
      * script. At the end of each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is
-     * logged.
+     * logged. The uploads due are committed after the steps of the input script ({@link UploadService#commitOnRenderThread}).
      *
      * @param time              the client time in milliseconds
      * @param framebufferWidth  the framebuffer width in pixels
@@ -1066,6 +1077,7 @@ public final class SceneClient implements AutoCloseable {
 
         try {
             this.advanceInputScript(framebufferWidth, framebufferHeight);
+            this.uploads.commitOnRenderThread(this.uploads.getSettings().getFrameCommitBudget().toNanos());
 
             this.cursor.setScale(this.displayScale.getWholeScale());
             this.scenes.applyPendingScene(time);
@@ -1273,8 +1285,8 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then ends a session of the profile still running, then closes the client's work scope, then stops the music and closes its
-     * player, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
+     * every scene, then ends a session of the profile still running, then closes the upload service and the client's work scope, then stops the
+     * music and closes its player, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
      */
     @Override
     public void close() {
@@ -1287,6 +1299,7 @@ public final class SceneClient implements AutoCloseable {
                 this.layers::close,
                 this.scenes::close,
                 this.profile::endSession,
+                this.uploads::close,
                 this.work::close,
                 this.music::close,
                 this::unbindVolumes,

@@ -6,13 +6,13 @@ import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudText;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
@@ -59,7 +59,7 @@ public class StandardLook implements ClientLook {
      * Builds {@link StandardLook} instances.
      */
     public static final class Builder {
-        private final @NotNull Canvas canvas;
+        private final @NotNull GraphicsDevice device;
         private final @NotNull Locale locale;
 
         private @NotNull List<@NotNull Locale> locales;
@@ -72,11 +72,11 @@ public class StandardLook implements ClientLook {
          * Creates a {@link Builder} instance of a look without texts of a mod and with the {@link ClientLook} default names, hotkeys and team
          * colours.
          *
-         * @param canvas the canvas the scenes draw on
+         * @param device the device of the canvas the scenes draw on
          * @param locale the run's locale
          */
-        public Builder(@NotNull Canvas canvas, @NotNull Locale locale) {
-            this.canvas = canvas;
+        public Builder(@NotNull GraphicsDevice device, @NotNull Locale locale) {
+            this.device = device;
             this.locale = locale;
 
             this.locales    = List.of();
@@ -153,7 +153,7 @@ public class StandardLook implements ClientLook {
 
         /**
          * Builds a {@link StandardLook} instance: rasterizes its font for the texts of the locales and the mod's texts and uploads it to the
-         * canvas.
+         * device.
          *
          * @return the built {@link StandardLook} instance
          */
@@ -251,7 +251,7 @@ public class StandardLook implements ClientLook {
                                    metrics.charWidth(codePoint)));
         }
 
-        return new FontFace(lineHeight, sheet.getWidth(), PixelLayer.ofAlpha(coverage), glyphs);
+        return new FontFace(lineHeight, PixelStorage.ofAlpha(sheet.getWidth(), sheet.getHeight(), coverage), glyphs);
     }
 
     private static @NotNull List<@NotNull Integer> collectCharacters(@NotNull List<@NotNull Locale> locales,
@@ -322,13 +322,13 @@ public class StandardLook implements ClientLook {
 
     /**
      * Creates a {@link StandardLook} instance with the {@link ClientLook} default names, hotkeys and team colours: rasterizes its font for the
-     * texts of a locale and uploads it to the canvas.
+     * texts of a locale and uploads it to the device.
      *
-     * @param canvas the canvas the scenes draw on
+     * @param device the device of the canvas the scenes draw on
      * @param locale the run's locale
      */
-    public StandardLook(@NotNull Canvas canvas, @NotNull Locale locale) {
-        this(new Builder(canvas, locale));
+    public StandardLook(@NotNull GraphicsDevice device, @NotNull Locale locale) {
+        this(new Builder(device, locale));
     }
 
     /**
@@ -342,7 +342,7 @@ public class StandardLook implements ClientLook {
         locales.add(builder.locale);
         locales.addAll(builder.locales);
 
-        this.font = new BitmapFont(builder.canvas, createFontFace(locales, builder.texts), BitmapFont.NO_KERNING,
+        this.font = new BitmapFont(builder.device, createFontFace(locales, builder.texts), BitmapFont.NO_KERNING,
                                    TextStyle.builder().setPixelSnapped(true).build());
 
         this.names      = builder.names;

@@ -342,11 +342,20 @@ Abilities and energy ([section 2.2.12](#2212-abilities-and-energy)):
 
 - A mod with a format of its own declares a type and a `ResourceLoader` and adds them to the pack, `pack.addType(PORTRAIT_ANIMATION, "portraitAnimations", PortraitLoader::read)`, then loads it like an engine type.
 - A mod with its own storage implements `ResourceProvider` over its own files (`ResourceFiles`) with the same loaders.
+- `load` and `contains` run on several threads at once, for example in upload preparations, so a provider is thread-safe; how it blocks is its choice, such as reading one archive one thread at a time.
+- A mod adds its types and roles to the pack right after opening it; `addType` and `addLayerRole` fail after the first read.
+- `ResourceFiles.open(path)` opens a file for reads from any offset: `ResourceInput.getSize()` and `openChannel(offset)`, one channel per call, from any thread. By default it reads the whole file (`read`); files that can seek override it.
+- The pack sources seek in folder files and in stored zip or jar entries. A compressed entry is read in order from its start, so reads of parts of a big file are fast only when the jar stores it uncompressed (STORED). The mod's build chooses how each file is stored.
 - Files the engine does not read, such as dialog definitions, are raw files (`ResourceTypes.FILE`) that the client reads itself.
 - A `RawFile` gives its contents as a copy (`getContents()`) or as read-only views without a copy (`getContentBuffer()`, `openStream()`).
 - A JSON file is parsed from the view (`JsonReader.parse(file.getContentBuffer())`, `JsonObjectReader.parse(buffer, location)`, as the engine's `JsonDialogFormat` does), which leaves the buffer's position as it is.
 - A provider that read a file into an array of its own hands it over with `RawFile.ofOwnedContents(location, bytes)`.
 - An optional resource is checked with `provider.contains(type, key)`: by default it loads the resource and answers `false` on `ResourceNotFoundException`; other read failures still throw. `PackAssets` answers from its manifest without loading.
+- A sprite sheet is a layout and layers: `SpriteLayout` holds the frame box, the anchor and the frames (`SpriteFrame`, a rectangle relative to the box and its place in the atlas), and each `SheetLayer` is a role (`LayerRole`) with its texels (`LayerStorage`).
+- The engine roles are `LayerRoles.COLOR`, `TEAM_MASK` and `SHADOW`; a mod declares its own, `new LayerRole("glow", RoleKind.SCALAR)`, and adds it to the pack before the first load, `pack.addLayerRole(GLOW)`.
+- Texels are uncompressed (`PixelStorage`: palette indices, 8-bit values or RGBA colours) or block-compressed (`BlockStorage`); each level is a `ByteContent`, resident or a range of a file read at each use.
+- A loader that cuts frames from whole pictures builds the sheet with `SpriteSheetBuilder`: it cuts frames to their visible box if asked, stores equal frames once and packs them with an `AtlasPacker`.
+- Per-frame values of the mod are `FrameProperty` values of the layout (`SpriteLayout.Builder.setValue`, `layout.getValues(property)`).
 
 ### 2.2 Add rules and systems
 
@@ -585,11 +594,16 @@ Visual state:
 
 - Every entity of an animated kind has the visual component (`VisualState`, columns the animation system declares): the visual type it shows, its frame and its running animation, hashed and snapshotted with the pool.
 - The engine default `StandardAnimationSystem` is built with `new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).addBinding(new ProjectileVisualBinding()).setServices(services).build()` and runs as its own tick phase (`addTickPhase(AnimationSystem.KEY)`, usually last).
-- A `VisualBinding` names a kind and tells the system which visual an entity shows and which animation it plays.
+- A `VisualBinding` names a kind and fills one `VisualSelection` per entity and tick (`bind(entity, selection)`): the visual it shows, the animation it plays and whether that animation starts again (`setRestarted(true)`).
   - Units show their type's `visual` and play `death` while dying, `construct` under construction, `attack` while their order target is in range, `walk` while they move and `idle` otherwise.
+  - `new UnitVisualBinding(attackTime)` plays `attack` only for that many ticks after each weapon shot of the unit and `idle` between shots; the default (`UnitVisualBinding.NO_ATTACK_TIME`) plays it while the target is in range.
+  - `UnitVisualBinding` is a class a game extends: it overrides `getAttackTime(unit)` (such as one time per unit type), `findVisualType(unit)` or `selectAnimation(unit)` to change one rule and keep the others.
   - Projectiles show the `visual` of their motion profile.
+  - A binding that keeps values of its own declares their columns (`VisualBinding.declareColumns(registrar)`).
 - A binding chooses per kind whether the visual columns reset when a slot is allocated or keep their values until the game initializes the slot (`VisualBinding.getColumnReset()`), and whether a visual type change keeps the animation (`isAnimationKeptOnVisualChange()`).
-- The client draws each entity from `UnitView.getVisualType()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.load(resources, definition)`); it picks only the facing row.
+- The client draws each entity from `UnitView.getVisualType()`/`getAnimationKind()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)`); it picks only the facing row.
+  - An animation of a set can have its own sprite sheet and facing rows (`AnimationSet.Builder.setAnimation(kind, program, start, sheet, facings)`, an `AnimationClip`); `VisualSprites.findSprite(visual, kind)` gives the sprite of that sheet, or the visual's sprite.
+  - A game picks the shown frame itself by overriding `UnitSpriteLayer.selectFrame(unitView, sprite, projection)`, such as by progress over the frames and start ticks of one pass of an animation (`AnimationClip.findTimeline()`, a `ClipTimeline`), and the frame of a remembered unit by overriding `selectSightingFrame(sighting, sprite, projection)`.
 - A sprite's anchor goes on the projected world position of its entity; the anchor and the frame offsets are pixels of the picture.
 
 Interpreters:
@@ -857,7 +871,7 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 - Building the map model seals its terrain. A game changes its own copy while it runs (`Game.getTerrain()`, `GameTerrain.setBuildable`/`setPassable`/`setElevation`, hashed and snapshotted), and every system reads that copy.
 - A map names its neutral slots (`MapModel.Builder.addNeutralSlot`, `getNeutralSlots()`), which a setup gives neutral players.
 - Layers have keys (`TerrainLayerKey`: grid and largest value). The engine layers are `BUILDABILITY`, `ELEVATION`, `TILE` and one passability per movement layer.
-  - `TILE` is the tile a cell shows, so a game changes the look of the map; the engine map format fills it with the tile codes of its rows.
+  - `TILE` holds what the map format fills: the tile codes of the rows on an engine map, or a game's final tiles.
   - A mod adds its own layers (`GameDefinition.Builder.addTerrainLayer`, such as creep).
 - A game changes a cell, a rectangle, a cell set or a whole layer (`set`, `fill`, `setCells`, `fillLayer`).
 - A `TerrainChangeListener` (a system of the game, or `addListener` for the presentation) hears each change with its layer and cell rectangle; the standard pathfinding (walk clearance) and visibility recompute only the rectangles they hear.
@@ -867,7 +881,12 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
   - The game reports the writes of its own code (`GameTerrain.reportChange(key, firstColumn, firstRow, lastColumn, lastRow)`) so the listeners, the hash and the snapshot cover them.
   - A storage that is game state of its own (`isGameState()`) is left out of the terrain's hash and snapshot.
 - The engine layers have the same key on every map, so a game puts them into its storage as well: `TerrainLayerKey.ELEVATION` and the passability of a movement layer, `TerrainLayerKey.ofPassability(layer)` (one key per movement layer content id, for every map whose terrain has the movement layer).
-- The client draws the game's terrain (`GameView.getTerrain()`): `TilesetLayer` the pictures of the `TILE` codes, `TerrainLayer` the colours of the elevations and the ground passability (`TerrainColors.getColorLayers`).
+- The client draws the game's terrain (`GameView.getTerrain()`): `TilesetLayer` the final tiles of a tile layer, `TerrainLayer` the colours of the elevations and the ground passability (`TerrainColors.getColorLayers`).
+  - A final tile is the index of the cell's picture in the tileset (`TileGraphics`), variant and boundary tile included. The map or the game places it; `TilesetLayer(canvas, view, graphics, tiles, pool)` draws the tiles of the layer `tiles` as they are. A tile past the last picture stays undrawn.
+  - `TILE` holds final tiles only where the game's map reader writes final tiles into it. The engine map format fills it with legend codes, so a game on that format passes its own tile layer, filled by a map section (`JsonMapSections`) or by `BoundaryTileSelector.selectTiles`.
+  - `BoundaryTileSelector` selects the final tiles from the grounds on the cell corners; `StandardBoundaryTileSelector` is the corner rule over a `TilesetLegend` (legend order, the lowest ground first). An editor, a map generator or a game that changes its grounds calls it and writes the tiles (`GameTerrain.set`).
+  - The pictures have the shape the cells show on the screen: `TileShape.DIAMOND` for diamond cells or square cells in an `IsometricProjection`, `TileShape.SQUARE` otherwise.
+  - A game colours its terrain its own way by overriding `TerrainColors.getColor` and `getColorLayers`, set with `GameScreen.Builder.setTerrainColors`.
 - Both draw through a `TerrainTileCache` that hears the terrain from its first read and computes the tiles of a heard rectangle again (a walk-cell rectangle marks the tiles that hold its cells), so a change in game shows at the next frame.
 
 #### 2.4.3 Map format
@@ -1160,8 +1179,13 @@ World view:
 - `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer`, `UnitLayer` and `ProjectileLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
 - The terrain layers hear the game's terrain from their first draw until they are closed (`TerrainTileCache`, which a mod's own terrain layer uses the same way); the game screen creates the colour layer only for its own world view without a terrain layer.
 - A layer with timed visuals, for example a colour cycle that steps at interface ticks or an indicator that fades on the frame time, overrides `update(milliseconds, interfaceTicks)` (by default it updates nothing). `WorldView.update` runs the layers in order, and the game screen calls it at its parts step, so the layer needs no loop of its own.
-- `world.sprite` (`VisualSprite`, `VisualSprites`, `ImpactSprite`) and `world.pick` (`WorldPicker`, `SelectionBox`).
-- Team colours follow one rule, `TeamColorTextures`, for every drawer: through the mask on a canvas that draws masks (`Canvas.supportsTeamColorMask()`, `drawTexture(texture, mask, teamColor, ...)`), composed once per colour otherwise.
+- `world.sprite` (`VisualSprite`, `VisualSprites`, `ImpactSprite`, `SpriteDrawer`) and `world.pick` (`WorldPicker`, `SelectionBox`).
+- Sprites are drawn with materials (`render.material`): `StandardMaterials.COLOR`, `teamColor(TeamColorRule.LERP)` (or `MULTIPLY`, `ADD`), `shadowed(body)` (the sheet's shadow layer) and `silhouetteShadowed(body)` (the body's outline in the shadow colour).
+- `MaterialSelector.STANDARD` picks a material by the sheet's layers. Where the canvas does not draw a material (`Canvas.supportsMaterial`) or a layer it needs is missing, its fallback is drawn.
+- A `MaterialSlot(role, required, defaultArgb)` that is not required lets a sheet without that layer draw the material; the pass then reads `defaultArgb` in place of the layer.
+- `SpriteDrawer(canvas, stages)` draws the sheets of a pool at world positions: every `DrawStage.SHADOW` pass before every `DrawStage.BODY` pass (`flushStages()`); `attach(pool)` flushes it before the pool commits.
+- `draw` returns `false` while the sheet is not resident or when its colour layer is indexed and the draw has no palette; the engine layers then draw the unit's shape.
+- `VisualSprites` owns the pool entries of its sheets: its owner closes it (`close()`) when the sprites are no longer drawn, after the layers that draw them.
 
 Game view:
 
@@ -1197,13 +1221,15 @@ Client actions:
 - `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)` for a camera the game created with its session, which the screen moves and lays out but does not own and leaves as it is when it closes.
 - `setPointer(pointer)` for a `ScreenPointer` of the game's own (a negative column while there is no pointer) whose position the edge scroll, the engine cursor resolver and the placement footprint follow, for example the system cursor by the game's own focus and window rules or a fixed pointer. By default it is the input route's last moved position (`screen.getPointer()`).
-- `setSightingMemory(builder)` for a memory of the units the viewed player saw (`SightingMemory`, below). Without it the screen keeps none.
+- `setSightingMemory(builder)` for a memory of the units the viewed player saw (`SightingMemory`, below). Without it the screen keeps none, and neither does a game without `VisibilitySystem`.
 
 Viewed player:
 
 - The screen reads the view's viewed player at each update. `screen.setPlayerNames(player -> name)` gives the name the resource bar shows for it; by default the name is empty.
-- With a sighting memory set, the screen keeps one `SightingMemory` for the viewed player (`screen.findSightingMemory()`) and updates it after each game tick. A new viewed player starts a new memory; a view of every unit keeps none. A command on a remembered unit out of sight targets the position where it was seen. The memory is a local snapshot part of the game (`game.getLocalParts()`): a restore brings back the memory of that tick, or starts it again from the restored sight when the snapshot holds no memory of the viewed player.
-- `SightingMemory` (package `visibility`) is a plain object of the simulation for one player, made with `new SightingMemory.Builder().build(game, player)`. `update(visibility)` adds or refreshes the units the player sees and drops each remembered unit whose seen position is in sight again, or whose time ran out. `setUnitFilter(filter)` chooses the remembered units (by default those of a `UnitTag.STRUCTURE` type), `setDuration(ticks)` how long they stay (by default without end). The memory is a `LocalSnapshotContributor`, so a system that registers it at attach, or a client part added to `game.getLocalParts()`, keeps it in the local section of the snapshot; the simulation never reads it.
+- With a sighting memory set, the screen keeps one `SightingMemory` for the viewed player (`screen.findSightingMemory()`) and updates it after each game tick. A new viewed player starts a new memory; a view of every unit keeps none. A command on a remembered unit out of sight targets the position where it was seen.
+- The screen sets the memory on the world view (`WorldLayer.setSightingMemory(memory)`, a default method that does nothing). The engine unit layers (`UnitLayer`, `UnitSpriteLayer`) draw, under the units, each sighting whose unit left the game or is out of sight: the shape of its type, or the sprite of the clip it played when seen at its frame and heading, at the seen position in the owner's colour. The fog layer over them dims them.
+- The memory is a local snapshot part of the game (`game.getLocalParts()`): a restore brings back the memory of that tick, or starts it again from the restored sight when the snapshot holds no memory of the viewed player.
+- `SightingMemory` (package `visibility`) is a plain object of the simulation for one player, made with `new SightingMemory.Builder().build(game, player)`. `update(visibility)` adds or refreshes the units the player sees and drops each remembered unit whose seen position is in sight again, or whose time ran out. `setUnitFilter(filter)` chooses the remembered units (by default those of a `UnitTag.STRUCTURE` type), `setDuration(ticks)` how long they stay (by default without end). A `Sighting` keeps the type, owner, position, bounds and look when seen: visual type, animation kind, visual frame and heading (`hasTag(tag)` and `findMovementLayer()` read the type). The memory is a `LocalSnapshotContributor`, so a system that registers it at attach, or a client part added to `game.getLocalParts()`, keeps it in the local section of the snapshot; the simulation never reads it.
 
 Parts:
 
@@ -1248,9 +1274,27 @@ Update:
 - The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (its OpenGL context version is a constructor option, 3.3 by default), `HeadlessPlatform` in tests and tools.
 - The runtime sets the platform with `ModHostOptions.setClientPlatform`; a windowed launch without a platform fails.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
-- A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (colour targets by index), `createShaderProgram` (a `ShaderSource` in a language of `GraphicsCapabilities.getShaderLanguages()`, for example `ShaderLanguage.GLSL_330`; typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`).
+- A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TexelFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (colour targets by index), `createShaderProgram` (a `ShaderSource` in a language of `GraphicsCapabilities.getShaderLanguages()`, for example `ShaderLanguage.GLSL_330`; typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`).
 - Then `beginPass(target)`: viewport, scissor, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
+- `createLayout(TextureSpec)` decides how the device stores a spec (size, `TexelFormat`, levels, layers, `Swizzle`): a format the device takes natively (`GraphicsCapabilities.isNative`) as given, a block format otherwise decoded (`BC1`, `BC2`, `BC3`, `BC7` to `RGBA8`, `BC4` to `R8`, `BC5` to `RG8`). `createTexture(layout, sampling)` and `createTextureArray(layout, sampling)` take the layout.
+- `writeLevel` and `writeLayerLevel` take texels in the stored format (`TextureLayout.convert` gives them); `write` and `writeLayer` take the requested format and convert. The device makes no levels: each level is written as given, and `TextureSampling.withMipFilter` samples between them.
+- `insertFence()` gives a `GpuFence` that is signaled once the commands before it completed; `getMemory()` gives the bytes of the textures, texture arrays and buffers made through the device or its shared contexts, the same on both.
 - A loader thread uploads through `createSharedContext()`. No OpenGL call is needed.
+- `SceneClient.getUploads()` gives the client's `UploadService`. An upload has two steps: a `GpuPreparation` reads and stages its data in the background (`prepare(PrepareContext)`, no GPU), and the `GpuPrepared` it returns creates the GPU objects (`commit(device)`).
+- `submit(preparation, UploadPriority.NEEDED)` gives a `PendingUpload` (`getState`, `findResult`, `await`, `raise`, `cancel`). A commit thread on a shared context commits and fences them; without one the client commits them at the start of each frame within `UploadSettings.getFrameCommitBudget()`.
+- `commitNow(upload, beforeCommit)` commits one upload on the render thread at once; `beforeCommit` flushes the caller's drawing first.
+- `commitIfPrepared(upload, beforeCommit)` does the same without waiting, only when the preparation finished.
+- The engine's preparations are `SheetPreparation(sheet, roles, SheetTextureOptions)` (gives `SheetTextures`, a texture per role), `TileArrayPreparation` (`TileTextures`, split over several arrays where the device holds fewer layers), `FontAtlasPreparation` and `PicturePreparation` (an `UploadedTexture`). A mod writes its own `GpuPreparation` the same way.
+- `new Residency(uploads)` keeps resources resident in pools: `createPool(name, policy)` with `ResidencyPolicies.residentAtOpen()` or `budgeted(byteLimit, currentFrameProtected)`, or a `ResidencyPolicy` of the mod.
+- `pool.trackSheet(sheetSource, options)` gives a `ResidentSheet` handle; a `SheetSource` loads the sheet in the preparation, `SheetSource.of(sheet)` wraps a loaded one. `pool.track(gpuSource)` gives a `ResidentResource` for other resources.
+- `handle.acquire(roles)` gives the `SheetTextures`, uploading what is missing; `MissAction.WAIT` waits for it, `MissAction.DEFER` gives `null` until it is committed. Either way an upload whose preparation finished is committed inside the acquire. The pool's default is `setMissAction`, and `acquire(roles, action)` overrides it.
+- `pool.setBeforeCommit(flush)` flushes the drawing before the pool commits or evicts; `residency.beginFrame()` and `endFrame()` frame the drawing; `pool.awaitResident()` and `getProgress()` serve a loading screen.
+- `Canvas.drawSprite(SpriteDraw)` draws a frame of `SheetTextures` with a material: source region, destination size, rotation, flip, tint, team colour, a `PaletteTexture` for an indexed colour layer, and the shadow colour and offset.
+- The default `drawSprite` draws the colour layer with `drawTexture`; the OpenGL and software canvases draw every `StandardPass`. `SpritePlacement` places the quad the same way for a renderer of its own.
+- `PictureRenderer(canvas, resources, pool)` draws pictures as sprites of their sheets in the pool; `getTexture(picture, teamColor)` gives a picture's texture in a team colour.
+- `Canvas.drawTextureLayer(array, layer, ...)` draws a layer of a `TextureArray`; the OpenGL and software canvases draw it, the default throws. `TilesetLayer(canvas, view, graphics, tiles, pool)` draws each tile as a layer of the `TileTextures` in the pool.
+- `TextureAtlas(device, pageSpec, sampling, spacing)` places rectangles on page textures it creates as they fill (`allocate`); a released place (`release`) is taken again by the next rectangle of its size. `GlyphAtlas` places its glyphs this way.
+- `BitmapFont(device, face, ...)` and `BitmapFont.load(device, provider, key, colors)` upload each face through `FontAtlasPreparation.upload(device, face, sampling)`, which prepares and commits at once on the current thread. `FontAtlasPreparation` makes one `R8` texture of coverage with the swizzle `(ONE, ONE, ONE, RED)`, white with the coverage as alpha; `INDEXED_8` pixels other than `0` are fully covered.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize` and `present()`: the shell calls them through `ClientDisplay`.
 - Audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again when it hears the volume rise, as a listener added after the player.
@@ -1281,7 +1325,7 @@ Scenes:
 Own client:
 
 - A mod with scenes of its own creates a `StandardClient` with its look, sets its own main menu (`setMenu`) and opens engine scenes from its scenes, such as `StandardOptionsPopup.open`, `GameFileListScene.createReplayList` and `StandardReplayScene`.
-- `SessionScene` (under the game, network and replay scenes) builds each screen with the look's world and the scroll speed setting; a subclass changes the screen's parts by overriding `configureScreen(builder)`, which runs before the build.
+- `SessionScene` (under the game, network and replay scenes) builds each screen with the look's world and the scroll speed setting; a subclass changes the screen's parts by overriding `configureScreen(builder)`, which runs before the build. The screen keeps a sighting memory of the structures by default; `builder.setSightingMemory(null)` there turns it off.
 - `LocalGameScene` is the shared part of a local game scene: a new game from a setup or one loaded from a save, pacing at the game speed, the replay recording, the pause of the game menu. A subclass creates the session (`createSession(context, game)`, with or without a local player) and shows what follows the decided game (`onDecided(game, replay)`).
 - `ClientLook.createWorld` gives the game screen the mod's own world; `drawLoadingPicture`, `drawOutcomePicture` and `playMusic` give pictures and music to the engine scenes.
 
@@ -2306,8 +2350,10 @@ A standard data pack holds JSON definitions, PNG pictures and WAV sounds under o
 - The resource formats (`pack.json`, sprite sheets, tilesets, fonts, pictures, files) are the Javadoc of package `org.fogofwarlabs.sc4j.engine.resource.pack` ([package-info](../sc4j-engine-asset/src/main/java/org/fogofwarlabs/sc4j/engine/resource/pack/package-info.java)).
 - The content and animation format is that of package `org.fogofwarlabs.sc4j.engine.pack` ([package-info](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/pack/package-info.java)).
 - The client reads every picture, sound, font and file through the registered `ResourceProvider`: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"))`.
-- A `ResourceType<T>` is an open key with the model class of its resources; the engine types (`ResourceTypes`: sprite sheet, texture sheet, palette, tile graphics, tileset legend, picture, sound, string table, font, raw file) load the models of `sc4j-engine-asset`.
+- A `ResourceType<T>` is an open key with the model class of its resources; the engine types (`ResourceTypes`: sprite sheet, palette, tile graphics, tileset legend, picture, sound, string table, font, raw file) load the models of `sc4j-engine-asset`.
 - In `pack.json` each type reads one section (`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...) from resource ids to pack paths.
+- Every picture of a sprite sheet, tileset, font or picture is a PNG file; other formats are refused.
+- A sprite sheet definition lists its layers by role (`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`); a scalar role reads one channel (`"channel"`, by default red; a palette PNG through its palette colours and transparency), and `"trimmed": true` cuts every frame to its visible pixels. A trimmed sheet takes no detail versions.
 
 #### 3.3.2 The content file
 
@@ -2319,6 +2365,7 @@ A standard data pack holds JSON definitions, PNG pictures and WAV sounds under o
 #### 3.3.3 Animations
 
 - An animation set is declared in `animationSets` and takes its animations from a sprite sheet of the pack (`"guard": {"spriteSheet": "soldier"}`, by default the sheet of its own name).
+  - A set whose animations have sheets of their own lists them (`"guard": {"spriteSheets": ["guard-walk", "guard-attack"]}`): each animation is drawn from the sheet it is written in, with the sheet's `rows` as its facing rows, and a kind is written in one sheet only.
 - An animation named `idle`, `walk`, `attack`, `construct` or `death` is the animation of the engine kind of that name; `animationKinds` lists the kinds a pack adds (`["collapse"]`).
 - A visual type (`visuals`) names its sprite sheet (`spriteSheet`, by default its own name), the facing rows of the sheet (`facings`, default `1`) and its set (`"animationSet": "soldier"`).
 - A unit type names its visual (`"visual": "soldier"`), and so does the motion profile of a projectile.

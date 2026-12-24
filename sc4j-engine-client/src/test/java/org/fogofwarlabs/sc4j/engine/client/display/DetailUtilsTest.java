@@ -57,7 +57,8 @@ final class DetailUtilsTest {
     private static void writeSheet(@NotNull Path folder, @NotNull String name, int multiple, int anchorX) throws IOException {
         writeImage(folder, name + ".png", FRAME_WIDTH * multiple * COLUMNS, FRAME_HEIGHT * multiple);
         Files.writeString(folder.resolve(name + ".json"), """
-                                                          {"image": "%s.png", "frameWidth": %d, "frameHeight": %d, "columns": %d, "rows": 1, "anchor": {"x": %d, "y": %d}}
+                                                          {"layers": [{"role": "color", "image": "%s.png"}],
+                                                           "frameWidth": %d, "frameHeight": %d, "columns": %d, "rows": 1, "anchor": {"x": %d, "y": %d}}
                                                           """.formatted(name, FRAME_WIDTH * multiple, FRAME_HEIGHT * multiple, COLUMNS,
                                                                         anchorX, multiple),
                           StandardCharsets.UTF_8);
@@ -94,8 +95,8 @@ final class DetailUtilsTest {
 
             Assertions.assertEquals(1, walker.getDetailCount());
             Assertions.assertEquals(MULTIPLE, walker.getMultiple(0));
-            Assertions.assertEquals(FRAME_WIDTH * MULTIPLE, detail.getFrame(1).getWidth());
-            Assertions.assertEquals(MULTIPLE, detail.getAnchorX());
+            Assertions.assertEquals(FRAME_WIDTH * MULTIPLE, detail.getLayout().getFrame(1).getWidth());
+            Assertions.assertEquals(MULTIPLE, detail.getLayout().getAnchorX());
             Assertions.assertSame(detail, walker.find(MULTIPLE));
             Assertions.assertEquals(0, plain.getDetailCount(), "a sheet without detail sheets");
             Assertions.assertThrows(IllegalArgumentException.class, () -> DetailUtils.loadSpriteSheets(pack, ResourceKey.of("skewed")),

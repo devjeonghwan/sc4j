@@ -1,16 +1,43 @@
 package org.fogofwarlabs.sc4j.engine.client.render.image;
 
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.material.MaterialPass;
+import org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot;
+import org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial;
+import org.fogofwarlabs.sc4j.engine.client.render.material.StandardMaterials;
+import org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass;
+import org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.PaletteTexture;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
 /**
- * Tests that the software canvas adds a team colour through a mask on the CPU and draws into no window target but its own device's.
+ * Tests that the software canvas draws the standard sprite passes on the CPU, a team colour through a mask or an optional slot's default
+ * colour, an indexed layer through a palette, a silhouette shadow under the body and a mirrored frame, draws the layers of a texture array, and
+ * draws into no window target but its own device's.
  */
 final class ImageCanvasTest {
     private static final int SIZE = 1;
-    private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     /**
      * The picture's pixel, packed {@code 0xAARRGGBB}.
      */
@@ -19,24 +46,186 @@ final class ImageCanvasTest {
      * The mask's pixel: a weight of {@code 128} in every channel.
      */
     private static final int HALF_WEIGHT_MASK = 0xFF808080;
-    private static final int TEAM_COLOR = 0x4080C0;
+    private static final int TEAM_COLOR = 0x4080C0FF;
     /**
      * The pixel plus half of the team colour in each channel.
      */
     private static final int MASKED_PIXEL = 0xFF4080C0;
 
+    private static final int OPAQUE_WHITE = 0xFFFFFFFF;
+    private static final int RED = 0xFFFF0000;
+    private static final int BLUE = 0xFF0000FF;
+    private static final int OPAQUE_BLACK = 0xFF000000;
+    private static final int SHADOW_COLOR = 0x000000FF;
+    /**
+     * The palette index of the right texel of the indexed layer; blending it with index {@code 0} would give a blue index.
+     */
+    private static final int EDGE_INDEX = 200;
+
+    /**
+     * Draws the colour layer with the team colour added through a team mask that a sheet may lack, read as a half weight then.
+     */
+    private static final class OptionalMaskMaterial implements SpriteMaterial {
+        private static final @NotNull MaterialSlot COLOR_SLOT = new MaterialSlot(LayerRoles.COLOR, true, OPAQUE_WHITE);
+        private static final @NotNull MaterialSlot MASK_SLOT = new MaterialSlot(LayerRoles.TEAM_MASK, false, HALF_WEIGHT_MASK);
+
+        @Override
+        public @NotNull String getName() {
+            return "optional-mask";
+        }
+
+        @Override
+        public @NotNull List<@NotNull MaterialSlot> getSlots() {
+            return List.of(COLOR_SLOT, MASK_SLOT);
+        }
+
+        @Override
+        public @NotNull List<@NotNull MaterialPass> getPasses() {
+            return List.of(StandardPass.teamColor(TeamColorRule.ADD));
+        }
+
+        @Override
+        public @NotNull RoleSet getRoles() {
+            return RoleSet.of(LayerRoles.COLOR, LayerRoles.TEAM_MASK);
+        }
+
+        @Override
+        public @Nullable SpriteMaterial getFallback() {
+            return null;
+        }
+    }
+
+    /**
+     * Creates a palette that is red at index {@code 0} and {@link #EDGE_INDEX} and blue at every other index.
+     */
+    private static @NotNull Palette createEdgePalette() {
+        int[] colors = new int[Palette.MAXIMUM_SIZE];
+
+        Arrays.fill(colors, BLUE);
+
+        colors[0]          = RED;
+        colors[EDGE_INDEX] = RED;
+
+        return new Palette(colors);
+    }
+
+    private static @NotNull SheetTextures createTextures(int width, @NotNull Map<@NotNull LayerRole, @NotNull Texture> textures) {
+        SpriteLayout layout = SpriteLayout.builder(width, 1, width, 1).addFrame(new SpriteFrame(0, 0, width, 1, 0, 0)).build();
+
+        return new SheetTextures(layout, textures);
+    }
+
     @Test
-    void draw_texture_should_add_the_team_colour_weighted_by_the_mask() {
+    void draw_sprite_should_add_the_team_colour_weighted_by_the_mask() {
         ImageCanvas canvas = new ImageCanvas(SIZE, SIZE);
         Texture texture = canvas.uploadTexture(SIZE, SIZE, new int[]{PIXEL});
         Texture mask = canvas.uploadTexture(SIZE, SIZE, new int[]{HALF_WEIGHT_MASK});
+        SpriteMaterial material = StandardMaterials.teamColor(TeamColorRule.ADD);
+        SpriteDraw draw = new SpriteDraw();
 
+        draw.setTextures(createTextures(SIZE, Map.of(LayerRoles.COLOR, texture, LayerRoles.TEAM_MASK, mask)));
+        draw.setMaterial(material);
+        draw.setTeamColor(TEAM_COLOR);
         canvas.begin(SIZE, SIZE);
-        canvas.drawTexture(texture, mask, TEAM_COLOR, 0, 0, SIZE, SIZE, 0, 0, 1, 1, OPAQUE_WHITE);
+        canvas.drawSprite(draw);
         canvas.end();
 
-        Assertions.assertTrue(canvas.supportsTeamColorMask());
+        Assertions.assertTrue(canvas.supportsMaterial(material));
         Assertions.assertEquals(MASKED_PIXEL, canvas.getImage().getRGB(0, 0));
+    }
+
+    @Test
+    void draw_sprite_should_read_the_default_colour_of_an_optional_slot_whose_layer_is_missing() {
+        ImageCanvas canvas = new ImageCanvas(SIZE, SIZE);
+        Texture texture = canvas.uploadTexture(SIZE, SIZE, new int[]{PIXEL});
+        SpriteDraw draw = new SpriteDraw();
+
+        draw.setTextures(createTextures(SIZE, Map.of(LayerRoles.COLOR, texture)));
+        draw.setMaterial(new OptionalMaskMaterial());
+        draw.setTeamColor(TEAM_COLOR);
+        canvas.begin(SIZE, SIZE);
+        canvas.drawSprite(draw);
+        canvas.end();
+
+        Assertions.assertEquals(MASKED_PIXEL, canvas.getImage().getRGB(0, 0));
+    }
+
+    @Test
+    void draw_sprite_should_draw_an_indexed_layer_at_half_size_in_a_palette_colour() {
+        ImageGraphicsDevice device = new ImageGraphicsDevice(1, 1);
+        ImageCanvas canvas = device.createCanvas();
+
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(device)) {
+            PaletteTexture palette = residency.getPool().track(PaletteTexture.source(createEdgePalette())).acquire();
+            Texture indices = device.createTexture(2, 1, TexelFormat.R8, TextureSampling.PICTURE);
+            SpriteDraw draw = new SpriteDraw();
+
+            Assertions.assertNotNull(palette);
+
+            indices.write(0, 0, 2, 1, ByteBuffer.wrap(new byte[]{0, (byte) EDGE_INDEX}));
+            draw.setTextures(createTextures(2, Map.of(LayerRoles.COLOR, indices)));
+            draw.setPalette(palette);
+            draw.setDestinationSize(1, 1);
+            canvas.begin(1, 1);
+            canvas.drawSprite(draw);
+            canvas.end();
+
+            Assertions.assertEquals(RED, canvas.getImage().getRGB(0, 0));
+        }
+    }
+
+    @Test
+    void draw_sprite_should_draw_the_silhouette_shadow_under_the_body_at_its_offset() {
+        ImageCanvas canvas = new ImageCanvas(2, 1);
+        Texture texture = canvas.uploadTexture(1, 1, new int[]{RED});
+        SpriteDraw draw = new SpriteDraw();
+
+        draw.setTextures(createTextures(1, Map.of(LayerRoles.COLOR, texture)));
+        draw.setMaterial(StandardMaterials.silhouetteShadowed(StandardMaterials.COLOR));
+        draw.setShadow(SHADOW_COLOR, 1, 0);
+        canvas.begin(2, 1);
+        canvas.drawSprite(draw);
+        canvas.end();
+
+        Assertions.assertEquals(RED, canvas.getImage().getRGB(0, 0));
+        Assertions.assertEquals(OPAQUE_BLACK, canvas.getImage().getRGB(1, 0));
+    }
+
+    @Test
+    void draw_sprite_should_mirror_a_flipped_frame_about_the_anchor() {
+        ImageCanvas canvas = new ImageCanvas(2, 1);
+        Texture texture = canvas.uploadTexture(2, 1, new int[]{RED, BLUE});
+        SpriteDraw draw = new SpriteDraw();
+
+        draw.setTextures(createTextures(2, Map.of(LayerRoles.COLOR, texture)));
+        draw.setPosition(2, 0);
+        draw.setFlipped(true);
+        canvas.begin(2, 1);
+        canvas.drawSprite(draw);
+        canvas.end();
+
+        Assertions.assertEquals(BLUE, canvas.getImage().getRGB(0, 0));
+        Assertions.assertEquals(RED, canvas.getImage().getRGB(1, 0));
+    }
+
+    @Test
+    void draw_texture_layer_should_draw_the_texels_written_to_the_layer_in_the_colour() {
+        ImageCanvas canvas = new ImageCanvas(2, 1);
+        byte[] red = {(byte) 0xFF, 0, 0, (byte) 0xFF};
+        byte[] blue = {0, 0, (byte) 0xFF, (byte) 0xFF};
+
+        try (TextureArray array = canvas.getDevice().createTextureArray(1, 1, 2, TexelFormat.RGBA8, TextureSampling.NEAREST)) {
+            array.writeLayer(0, ByteBuffer.wrap(red));
+            array.writeLayer(1, ByteBuffer.wrap(blue));
+            canvas.begin(2, 1);
+            canvas.drawTextureLayer(array, 1, 0, 0, 1, 1, OPAQUE_WHITE);
+            canvas.drawTextureLayer(array, 0, 1, 0, 1, 1, OPAQUE_WHITE);
+            canvas.end();
+
+            Assertions.assertEquals(BLUE, canvas.getImage().getRGB(0, 0));
+            Assertions.assertEquals(RED, canvas.getImage().getRGB(1, 0));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> canvas.drawTextureLayer(array, 2, 0, 0, 1, 1, OPAQUE_WHITE));
+        }
     }
 
     @Test

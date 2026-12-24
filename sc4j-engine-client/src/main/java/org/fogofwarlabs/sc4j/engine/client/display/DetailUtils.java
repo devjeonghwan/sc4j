@@ -6,7 +6,10 @@ import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.jetbrains.annotations.NotNull;
@@ -187,34 +190,57 @@ public final class DetailUtils {
     }
 
     private static @Nullable String findSpriteSheetMismatch(@NotNull SpriteSheet sheet, @NotNull SpriteSheet detail, int multiple) {
-        if (detail.getWidth() != sheet.getWidth() * multiple || detail.getHeight() != sheet.getHeight() * multiple) {
-            return "frame box " + detail.getWidth() + "x" + detail.getHeight() + " of " + sheet.getWidth() + "x" + sheet.getHeight();
+        SpriteLayout layout = sheet.getLayout();
+        SpriteLayout detailLayout = detail.getLayout();
+
+        if (detailLayout.getBoxWidth() != layout.getBoxWidth() * multiple || detailLayout.getBoxHeight() != layout.getBoxHeight() * multiple) {
+            return "frame box " + detailLayout.getBoxWidth() + "x" + detailLayout.getBoxHeight() + " of " +
+                   layout.getBoxWidth() + "x" + layout.getBoxHeight();
         }
 
-        if (detail.getAnchorX() != sheet.getAnchorX() * multiple || detail.getAnchorY() != sheet.getAnchorY() * multiple) {
+        if (detailLayout.getAnchorX() != layout.getAnchorX() * multiple || detailLayout.getAnchorY() != layout.getAnchorY() * multiple) {
             return "anchor";
         }
 
-        if (detail.getColor().getFormat() != sheet.getColor().getFormat() || (detail.getTeamMask() == null) != (sheet.getTeamMask() == null) ||
-            (detail.getShadow() == null) != (sheet.getShadow() == null)) {
+        if (!hasSameLayers(sheet, detail)) {
             return "layers";
         }
 
-        if (detail.getFrameCount() != sheet.getFrameCount()) {
-            return "frame count " + detail.getFrameCount() + " of " + sheet.getFrameCount();
+        if (detailLayout.getFrameCount() != layout.getFrameCount()) {
+            return "frame count " + detailLayout.getFrameCount() + " of " + layout.getFrameCount();
         }
 
-        for (int index = 0; index < sheet.getFrameCount(); index++) {
-            SpriteFrame frame = sheet.getFrame(index);
-            SpriteFrame detailFrame = detail.getFrame(index);
+        for (int index = 0; index < layout.getFrameCount(); index++) {
+            SpriteFrame frame = layout.getFrame(index);
+            SpriteFrame detailFrame = detailLayout.getFrame(index);
 
             if (detailFrame.getX() != frame.getX() * multiple || detailFrame.getY() != frame.getY() * multiple ||
                 detailFrame.getWidth() != frame.getWidth() * multiple || detailFrame.getHeight() != frame.getHeight() * multiple) {
-                return "frame " + index;
+                return "frame " + index + "; a trimmed sheet takes no detail sheets";
             }
         }
 
         return null;
+    }
+
+    /**
+     * Checks whether two sheets have layers of the same roles, with colour layers of the same texel format.
+     */
+    private static boolean hasSameLayers(@NotNull SpriteSheet sheet, @NotNull SpriteSheet detail) {
+        if (detail.getLayers().size() != sheet.getLayers().size()) {
+            return false;
+        }
+
+        for (SheetLayer layer : sheet.getLayers()) {
+            SheetLayer detailLayer = detail.findLayer(layer.getRole());
+
+            if (detailLayer == null ||
+                layer.getRole() == LayerRoles.COLOR && detailLayer.getStorage().getTexelFormat() != layer.getStorage().getTexelFormat()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static @Nullable String findTileGraphicsMismatch(@NotNull TileGraphics tiles, @NotNull TileGraphics detail, int multiple) {
@@ -223,7 +249,7 @@ public final class DetailUtils {
         }
 
         if (detail.getTileCount() != tiles.getTileCount() || detail.getShape() != tiles.getShape() ||
-            detail.getPixels().getFormat() != tiles.getPixels().getFormat()) {
+            detail.getPixels().getPixelFormat() != tiles.getPixels().getPixelFormat()) {
             return "tiles";
         }
 

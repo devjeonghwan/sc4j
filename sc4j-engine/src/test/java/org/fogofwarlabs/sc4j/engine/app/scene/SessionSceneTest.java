@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
@@ -38,7 +39,7 @@ import java.util.List;
  * Tests that the default session scenes follow the run's engine settings: a local game starts at the game speed, and the screen's camera
  * scrolls at the scroll speed while the screen is shown, also after the scene opens again. Also tests that the game menu cannot save a local
  * game without local player, that a game scene plays the game music, and that only a session with local player notifies, while its screen is
- * shown, and that a scene configures the screen it opens.
+ * shown, and that a scene configures the screen it opens, whose sighting memory is on unless the scene turns it off.
  */
 final class SessionSceneTest {
     private static final int MAP_SIZE = 16;
@@ -241,6 +242,35 @@ final class SessionSceneTest {
 
             Assertions.assertEquals(List.of(scene.getScreen().getPlacement()), placements, "the screen holds the scene's placement layer");
             Assertions.assertInstanceOf(StandardCameraDriver.class, scene.getScreen().getCameraDriver(), "the engine parts stay");
+        }
+    }
+
+    @Test
+    void the_screen_keeps_a_sighting_memory_unless_the_scene_turns_it_off(@TempDir @NotNull Path storage) throws IOException, ModException {
+        OpenMapGames games = new OpenMapGames();
+
+        try (StandardClientScenario scenario = new StandardClientScenario(storage.resolve("default"), games)) {
+            StandardGameScene scene = createGameScene(scenario, games);
+
+            scenario.start(scene);
+
+            SightingMemory memory = scene.getScreen().findSightingMemory();
+
+            Assertions.assertNotNull(memory, "the engine screen keeps the memory of the viewed player");
+            Assertions.assertSame(scene.getScreen().getView().findViewedPlayer(), memory.getPlayer());
+        }
+
+        try (StandardClientScenario scenario = new StandardClientScenario(storage.resolve("off"), games)) {
+            StandardGameScene scene = new StandardGameScene(scenario.getStandard(), games.createSetup(games.getMaps().getFirst(), SEED)) {
+                @Override
+                protected void configureScreen(GameScreen.@NotNull Builder builder) {
+                    builder.setSightingMemory(null);
+                }
+            };
+
+            scenario.start(scene);
+
+            Assertions.assertNull(scene.getScreen().findSightingMemory(), "a scene turns the memory off");
         }
     }
 

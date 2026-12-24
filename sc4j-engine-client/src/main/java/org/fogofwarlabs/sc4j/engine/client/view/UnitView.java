@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.engine.animation.AnimationClip;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
@@ -126,6 +127,16 @@ public interface UnitView {
      * @return the frame the unit's visual shows; the facing row comes from the heading
      */
     int getVisualFrame();
+
+    /**
+     * Returns the animation kind the unit plays, which picks the clip whose sheet the frame is drawn from
+     * ({@link AnimationClip}). The default returns {@code null}.
+     *
+     * @return the kind of the running or last animation, or {@code null} for none or a kind the view does not know
+     */
+    default @Nullable AnimationKind getAnimationKind() {
+        return null;
+    }
 
     /**
      * Finds a facet of the unit. The default returns {@code null}.

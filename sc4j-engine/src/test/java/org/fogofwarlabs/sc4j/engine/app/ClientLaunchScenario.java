@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -247,7 +247,9 @@ public final class ClientLaunchScenario {
             glyphs.add(new FontGlyph(character, GLYPH_ADVANCE, 0, 0, GLYPH_SIZE, GLYPH_SIZE, 0, 0));
         }
 
-        return new BitmapFont(canvas, new FontFace(LINE_HEIGHT, GLYPH_SIZE, PixelLayer.ofAlpha(alphas), glyphs), TextColorHook.NONE);
+        FontFace face = new FontFace(LINE_HEIGHT, PixelStorage.ofAlpha(GLYPH_SIZE, GLYPH_SIZE, alphas), glyphs);
+
+        return new BitmapFont(canvas.getDevice(), face, TextColorHook.NONE);
     }
 
     private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull Mod mod) throws ModException, IOException {

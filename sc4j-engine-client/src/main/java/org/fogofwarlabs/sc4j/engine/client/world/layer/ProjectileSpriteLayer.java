@@ -4,10 +4,13 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
-import org.fogofwarlabs.sc4j.engine.client.render.TeamColorTextures;
+import org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.ProjectileView;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite;
+import org.fogofwarlabs.sc4j.engine.client.world.sprite.SpriteDrawer;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
@@ -20,9 +23,6 @@ import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileLaunchedEvent;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,19 +32,17 @@ import java.util.function.Function;
 
 /**
  * Engine default projectile {@link WorldLayer} with sprites, drawn over the units: draws the projectiles the viewed player sees as frames of their
- * visuals' {@link VisualSprite}s, by their heading turned to the screen and anchored at their ground position. Frames are composed like the unit
- * sprites ({@link TeamColorTextures}, without team colour) and kept until the layer is closed. Without a viewed player every projectile is drawn.
+ * visuals' {@link VisualSprite}s, by their heading turned to the screen and anchored at their ground position, through a {@link SpriteDrawer} of
+ * the default stages with each sprite's material, without team colour. Without a viewed player every projectile is drawn.
  * <p>
  * The layer hears the predicted projectile events of a presentation bus ({@link PresentationEventBus}, {@link Delivery#PREDICTED}): a launch
  * ({@link ProjectileLaunchedEvent}) adds the flight of a projectile still in flight at the play step, and an end ({@link ProjectileEndedEvent})
  * plays the {@link ImpactSprite} of its visual type once at its last position. A retracted launch drops its flight, a retracted end lets the
  * flight go on, and a resync takes the projectiles in flight from the game view.
  * <p>
- * The layer draws RGBA sheets; a projectile without sprite or with an indexed sheet is not drawn.
+ * A projectile without sprite, with a sheet that is not resident yet or with an indexed colour layer is not drawn.
  */
 public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
-    private static final int OPAQUE_WHITE = 0xFFFFFFFF;
-
     private static final int NO_FRAME = -1;
     private static final int NO_TICK = -1;
 
@@ -209,12 +207,12 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
     }
 
 
-    private final @NotNull Canvas canvas;
     private final @NotNull GameView view;
     private final @NotNull VisualSprites sprites;
     private final @NotNull Function<@NotNull VisualType, @Nullable ImpactSprite> impacts;
 
-    private final @NotNull TeamColorTextures textures;
+    private final @NotNull SpriteDrawer drawer;
+    private final @NotNull SpriteDraw draw;
 
     private final @NotNull List<@NotNull Flight> flights;
     private int seenTick;
@@ -234,12 +232,12 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
      */
     public ProjectileSpriteLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull PresentationEventBus events, @NotNull VisualSprites sprites,
                                  @NotNull Function<@NotNull VisualType, @Nullable ImpactSprite> impacts) {
-        this.canvas  = canvas;
         this.view    = view;
         this.sprites = sprites;
         this.impacts = impacts;
 
-        this.textures = new TeamColorTextures(canvas);
+        this.drawer = new SpriteDrawer(canvas);
+        this.draw   = new SpriteDraw();
 
         this.flights  = new ArrayList<>();
         this.seenTick = NO_TICK;
@@ -278,6 +276,8 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         Player player = this.view.findViewedPlayer();
         WorldProjection projection = viewport.getProjection();
 
+        this.drawer.attach(this.sprites.getPool());
+
         for (Flight flight : this.flights) {
             if (player != null && !this.view.isVisible(player, flight.x, flight.y)) {
                 continue;
@@ -289,15 +289,17 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
                 Direction screenDirection = projection.toScreenDirection(flight.view.getHeading());
                 int frameIndex = flight.sprite.selectFrame(flight.view.getVisualFrame(), screenDirection);
 
-                this.drawFrame(viewport, flight.sprite.getSheets(), frameIndex, flight.x, flight.y);
+                this.drawFrame(viewport, flight.sprite.getSheets(), flight.sprite.getMaterial(), frameIndex, flight.x, flight.y);
             } else if (impact != null) {
                 int impactFrame = impact.selectFrame(tick - flight.impactTick);
 
                 if (impactFrame != NO_FRAME) {
-                    this.drawFrame(viewport, impact.getSheets(), impactFrame, flight.x, flight.y);
+                    this.drawFrame(viewport, impact.getSheets(), impact.getMaterial(), impactFrame, flight.x, flight.y);
                 }
             }
         }
+
+        this.drawer.flushStages();
     }
 
     /**
@@ -370,39 +372,21 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         return -1;
     }
 
-    private void drawFrame(@NotNull ViewTransform viewport, @NotNull DetailSet<SpriteSheet> sheets, int frameIndex, int x, int y) {
-        SpriteSheet sheet = sheets.getResource();
-
-        if (sheet.getColor().getFormat() != PixelFormat.RGBA_8888) {
-            return;
-        }
-
-        WorldProjection projection = viewport.getProjection();
-        SpriteFrame frame = sheet.getFrame(frameIndex);
-        float zoom = viewport.getZoom();
-        float left = viewport.toScreenX(projection.toProjectedX(x, y) - sheet.getAnchorX() + frame.getX());
-        float top = viewport.toScreenY(projection.toProjectedY(x, y) - sheet.getAnchorY() + frame.getY());
-        float width = frame.getWidth() * zoom;
-        float height = frame.getHeight() * zoom;
-
-        if (frame.getWidth() == 0 || frame.getHeight() == 0 ||
-            left + width < 0 || top + height < 0 || left > viewport.getWidth() || top > viewport.getHeight()) {
-            return;
-        }
-
-        SpriteSheet drawn = sheets.find(this.canvas.getPixelScale() * zoom);
-
-        this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, TeamColorTextures.NO_TEAM_COLOR), left, top, width, height, OPAQUE_WHITE);
+    private void drawFrame(@NotNull ViewTransform viewport, @NotNull DetailSet<ResidentSheet> sheets, @NotNull SpriteMaterial material,
+                           int frameIndex, int x, int y) {
+        this.draw.reset();
+        this.drawer.draw(sheets, frameIndex, material, x, y, viewport, this.draw);
     }
 
 
     /**
-     * Disposes resources: closes the subscriptions and releases the uploaded frame textures.
+     * Disposes resources: closes the subscriptions. The sheets' textures belong to the sprites ({@link VisualSprites#close}), which the layer
+     * does not own.
      */
     @Override
     public void close() {
         this.launches.close();
         this.ends.close();
-        this.textures.close();
+        this.draw.reset();
     }
 }

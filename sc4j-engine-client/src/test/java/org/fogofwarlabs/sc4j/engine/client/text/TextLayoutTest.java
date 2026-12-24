@@ -15,20 +15,24 @@ import java.util.List;
  */
 final class TextLayoutTest {
     private static final int LINE_HEIGHT = 10;
+    private static final int TALL_LINE_HEIGHT = 14;
+    private static final char TALL_CHARACTER = '\uD55C';
     private static final float WIDTH = 10;
     private static final float SCALE = 2;
     private static final int SPAN_COLOR = 0x20C020FF;
 
     /**
-     * Advances every character by one unit and records the drawn lines and their left edges.
+     * Advances every character by one unit, makes a line with {@link #TALL_CHARACTER} higher and records the drawn lines and their positions.
      */
     private static final class UnitFont implements Font {
         private final @NotNull List<String> drawnLines;
         private final @NotNull List<Float> drawnLefts;
+        private final @NotNull List<Float> drawnTops;
 
         private UnitFont() {
             this.drawnLines = new ArrayList<>();
             this.drawnLefts = new ArrayList<>();
+            this.drawnTops  = new ArrayList<>();
         }
 
         /**
@@ -37,6 +41,17 @@ final class TextLayoutTest {
         @Override
         public int getLineHeight() {
             return LINE_HEIGHT;
+        }
+
+        /**
+         * Returns the height of a line that holds a text, which can depend on the faces the text takes its glyphs from.
+         *
+         * @param text the line, without line breaks
+         * @return the distance from the top of the line to the top of the next one in font units (times the style's scale on the canvas)
+         */
+        @Override
+        public float getLineHeight(@NotNull CharSequence text) {
+            return text.chars().anyMatch(character -> character == TALL_CHARACTER) ? TALL_LINE_HEIGHT : LINE_HEIGHT;
         }
 
         /**
@@ -75,6 +90,7 @@ final class TextLayoutTest {
         public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
             this.drawnLines.add(text.toString());
             this.drawnLefts.add(x);
+            this.drawnTops.add(y);
 
             return x + this.measure(text, style);
         }
@@ -106,7 +122,16 @@ final class TextLayoutTest {
     void wrap_should_drop_the_spaces_at_a_break_and_keep_the_others() {
         TextLayout layout = new TextLayout(new UnitFont(), WIDTH);
 
-        Assertions.assertEquals(List.of("a  b", "0123456789", "c"), layout.wrap(" a  b 0123456789  c "));
+        Assertions.assertEquals(List.of("a  b", "0123456789", "c "), layout.wrap(" a  b 0123456789  c "));
+    }
+
+    @Test
+    void wrap_should_keep_the_spaces_at_the_end_of_a_paragraph() {
+        TextLayout layout = new TextLayout(new UnitFont(), WIDTH);
+
+        Assertions.assertEquals(List.of("one two", "three  ", "four "), layout.wrap("one two three  \nfour "));
+        Assertions.assertEquals(List.of("0123456789", ""), layout.wrap("0123456789 "), "A space that does not fit starts a line.");
+        Assertions.assertEquals(List.of(StyledText.of("one two"), StyledText.of("three ")), layout.wrap(StyledText.of("one two three ")));
     }
 
     @Test
@@ -149,5 +174,19 @@ final class TextLayoutTest {
         Assertions.assertEquals(List.of("one two", "three"), font.drawnLines);
         Assertions.assertEquals(List.of((WIDTH - 7) * SCALE, (WIDTH - 5) * SCALE), font.drawnLefts);
         Assertions.assertEquals(2 * LINE_HEIGHT * SCALE, height);
+    }
+
+    @Test
+    void draw_should_step_each_line_by_the_line_height_of_its_text() {
+        UnitFont font = new UnitFont();
+        TextStyle style = TextStyle.builder().setScale(SCALE).build();
+        TextLayout layout = new TextLayout(font, style, WIDTH * SCALE);
+
+        Canvas canvas = (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class},
+                                                        (proxy, method, arguments) -> null);
+        float height = layout.draw(canvas, "one\n" + TALL_CHARACTER + "\ntwo", 0, 0, TextAlignment.LEFT, 0);
+
+        Assertions.assertEquals(List.of(0f, LINE_HEIGHT * SCALE, (LINE_HEIGHT + TALL_LINE_HEIGHT) * SCALE), font.drawnTops);
+        Assertions.assertEquals((LINE_HEIGHT + TALL_LINE_HEIGHT + LINE_HEIGHT) * SCALE, height);
     }
 }

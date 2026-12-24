@@ -14,13 +14,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that a tooltip stands above its anchor, flips below it when it does not fit above, stays on the canvas and wraps lines wider than the
- * theme's maximum width, a styled line with the colours of its spans.
+ * Tests that a tooltip stands above its anchor, flips below it when it does not fit above, stays on the canvas, breaks its lines at line feeds and
+ * at the theme's maximum width, a styled line with the colours of its spans, and steps its rows by the height of their texts.
  */
 final class TooltipTest {
     private static final int CANVAS_WIDTH = 200;
     private static final int CANVAS_HEIGHT = 100;
     private static final int LINE_HEIGHT = 10;
+    private static final int TALL_LINE_HEIGHT = 14;
+    private static final char TALL_CHARACTER = '\uD55C';
     private static final float CHARACTER_WIDTH = 6;
     private static final float PADDING = 4;
     private static final float GAP = 4;
@@ -30,7 +32,7 @@ final class TooltipTest {
     private static final int SPAN_COLOR = 0x20C020FF;
 
     /**
-     * Keeps every drawn line with its position and colour and measures each character as one width.
+     * Keeps every drawn line with its position and colour, measures each character as one width and makes a line with {@link #TALL_CHARACTER} higher.
      */
     private static final class RecordingFont implements Font {
         private final @NotNull List<@NotNull String> lines;
@@ -46,6 +48,11 @@ final class TooltipTest {
         @Override
         public int getLineHeight() {
             return LINE_HEIGHT;
+        }
+
+        @Override
+        public float getLineHeight(@NotNull CharSequence text) {
+            return text.chars().anyMatch(character -> character == TALL_CHARACTER) ? TALL_LINE_HEIGHT : LINE_HEIGHT;
         }
 
         @Override
@@ -163,5 +170,56 @@ final class TooltipTest {
         draw(tooltip, Theme.EMPTY, CANVAS_HEIGHT, 10, 80, 90);
 
         Assertions.assertEquals(List.of("150 gold 50 wood"), font.lines);
+    }
+
+    @Test
+    void draw_should_start_a_new_row_at_a_line_feed() {
+        RecordingFont font = new RecordingFont();
+        Tooltip tooltip = new Tooltip(font);
+
+        tooltip.addLine("one\r\n\ntwo", TEXT_COLOR);
+        tooltip.addLine(StyledText.builder().append("a\nb", SPAN_COLOR).build(), TEXT_COLOR);
+        draw(tooltip, Theme.EMPTY, CANVAS_HEIGHT, 10, 80, 90);
+
+        Assertions.assertEquals(List.of("one", "", "two", "a", "b"), font.lines);
+        Assertions.assertEquals(List.of(TEXT_COLOR, TEXT_COLOR, TEXT_COLOR, SPAN_COLOR, SPAN_COLOR), font.colors);
+    }
+
+    @Test
+    void draw_should_step_the_rows_by_the_line_height_of_their_texts() {
+        RecordingFont font = new RecordingFont();
+        Tooltip tooltip = new Tooltip(font);
+        float top = 80 - GAP - (TALL_LINE_HEIGHT + LINE_HEIGHT + 2 * PADDING) + PADDING;
+
+        tooltip.addLine(String.valueOf(TALL_CHARACTER), TEXT_COLOR);
+        tooltip.addLine("ab", TEXT_COLOR);
+        draw(tooltip, Theme.EMPTY, CANVAS_HEIGHT, 10, 80, 90);
+
+        Assertions.assertArrayEquals(new float[]{10 + PADDING, top}, font.positions.getFirst());
+        Assertions.assertArrayEquals(new float[]{10 + PADDING, top + TALL_LINE_HEIGHT}, font.positions.getLast());
+    }
+
+    @Test
+    void draw_row_should_receive_the_width_of_the_widest_row() {
+        RecordingFont font = new RecordingFont();
+        List<Float> widths = new ArrayList<>();
+        Tooltip tooltip = new Tooltip(font) {
+            @Override
+            protected void drawRow(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, float width, int color) {
+                widths.add(width);
+            }
+
+            @Override
+            protected void drawRow(@NotNull Canvas canvas, @NotNull StyledText text, float x, float y, float width, int color) {
+                widths.add(width);
+            }
+        };
+
+        tooltip.addLine("ab", TEXT_COLOR);
+        tooltip.addLine(StyledText.of("abcd"), TEXT_COLOR);
+        draw(tooltip, Theme.EMPTY, CANVAS_HEIGHT, 10, 80, 90);
+
+        Assertions.assertEquals(List.of(4 * CHARACTER_WIDTH, 4 * CHARACTER_WIDTH), widths);
+        Assertions.assertTrue(font.lines.isEmpty(), "the subclass draws the rows in place of the font");
     }
 }

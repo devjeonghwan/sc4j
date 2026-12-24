@@ -10,9 +10,10 @@ import java.util.List;
 /**
  * Breaks text into lines of a {@link Font} that fit a width and draws them aligned in it.
  * <p>
- * Line feeds end lines. Within a paragraph a line takes words while they fit, and the spaces at a break are dropped. A word wider than the
- * whole width breaks between characters. Colour codes stay in the text unchanged. The layout measures and draws in one {@link TextStyle};
- * its width and line steps are in canvas units at the style's scale.
+ * Line feeds end lines. Within a paragraph a line takes words while they fit. The spaces at a break and at the start of a paragraph are dropped,
+ * the spaces at its end stay: one that does not fit the width breaks the line. A word wider than the whole width breaks between characters.
+ * Colour codes stay in the text unchanged. The layout measures and draws in one {@link TextStyle}; its width and line steps are in canvas units
+ * at the style's scale, each line as high as the font draws its text ({@link Font#getLineHeight(CharSequence)}).
  */
 public final class TextLayout {
     private static final char LINE_FEED = '\n';
@@ -154,7 +155,8 @@ public final class TextLayout {
         int lineEnd = start;
         int index = start;
 
-        while (index < end) {
+        // The empty word after a space at the paragraph's end keeps that space.
+        while (index <= end) {
             int wordEnd = text.indexOf(SPACE, index);
 
             if (wordEnd < 0 || wordEnd > end) {
@@ -231,7 +233,7 @@ public final class TextLayout {
             };
 
             this.font.draw(canvas, line, left, top, color, this.style);
-            top += this.font.getLineHeight() * this.style.getScale();
+            top += this.font.getLineHeight(line) * this.style.getScale();
         }
 
         return top - y;

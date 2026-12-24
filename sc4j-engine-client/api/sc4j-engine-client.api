@@ -3398,6 +3398,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.text.Font {
   public abstract int getLineHeight();
   public abstract org.fogofwarlabs.sc4j.engine.client.text.TextStyle getDefaultStyle();
   public default float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.lang.CharSequence, float, float, int);
+  public default float getLineHeight(java.lang.CharSequence);
   public default float measure(java.lang.CharSequence);
 }
 
@@ -3911,6 +3912,8 @@ public abstract class org.fogofwarlabs.sc4j.engine.client.ui.TextWidget extends 
 }
 
 public class org.fogofwarlabs.sc4j.engine.client.ui.Tooltip {
+  protected void drawRow(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.lang.CharSequence, float, float, float, int);
+  protected void drawRow(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.text.StyledText, float, float, float, int);
   public org.fogofwarlabs.sc4j.engine.client.ui.Tooltip(org.fogofwarlabs.sc4j.engine.client.text.Font);
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> GAP;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> MAXIMUM_WIDTH;

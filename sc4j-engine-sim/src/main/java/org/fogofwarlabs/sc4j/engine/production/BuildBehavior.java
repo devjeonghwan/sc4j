@@ -28,7 +28,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The building type is the operand of the order ({@link ConstructionSystem#findConstructionType}) and the site is the order's target point, the
  * center of the building. When the order starts the worker constructs no building and the site is checked again by the placement rules with the
- * worker as builder; a site that does not take the building ends the order. A worker out of reach of the site
+ * worker as builder, as its owner knows the site; a site that does not take the building ends the order. A worker out of reach of the site
  * ({@link ConstructionSystem#isNearSite}) walks to it; a worker in reach stops and places the building. The order ends when the order has no
  * building type, the site is unreachable ({@link PathfindingSystem#isReachable}), the worker stands still out of reach or the placement fails. A
  * site refused at the start and a placement the construction check refuses ({@link ConstructionSystem#checkConstruction(Unit, UnitType, int,
@@ -78,7 +78,7 @@ public class BuildBehavior implements OrderBehavior<OrderContext> {
         int siteX = orders.getOrderTargetX(unit);
         int siteY = orders.getOrderTargetY(unit);
 
-        ActionVerdict site = this.construction.getPlacementRules().checkSite(unit, type, siteX, siteY, null);
+        ActionVerdict site = this.construction.getPlacementRules().checkSite(unit, type, siteX, siteY, unit.getOwner());
 
         if (!site.isAllowed()) {
             if (this.isRefusalListened(context)) {

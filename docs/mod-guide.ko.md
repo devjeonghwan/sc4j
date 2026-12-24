@@ -461,10 +461,10 @@ registration.getGameDefinition()
   - 변경은 맵 채우기 `setResources`와 일꾼 행동의 단계 `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`이며, `gather`와 `deliver`는 `ResourcesGatheredEvent`와 `ResourcesDeliveredEvent`를 냅니다.
   - 일꾼이 자기 명령으로 채집하는 게임은 단계에서 `UnsupportedOperationException`을 던지고, 표준 규칙 세트 뒤에 자기 채집과 반납 행동을 등록합니다.
   - `StandardHarvestSystem`은 스스로 `UnitBlockingEvent`를 듣고, 채집하는 일꾼 둘이 서로 지나가게 합니다.
-- 건설은 평범한 명령입니다: `isNearSite`, `checkConstruction`, 건물 타입을 피연산자로 가진 표적의 `orderConstruction(request, worker, type, x, y, orderType, queued)`(`findConstructionType`, `setConstructionType`). 명령은 받을 때 부지를 검사하고, `queued`면 일꾼의 명령 뒤에서 기다립니다.
+- 건설은 평범한 명령입니다: `isNearSite`, `checkConstruction`, 건물 타입을 피연산자로 가진 표적의 `orderConstruction(request, worker, type, x, y, orderType, queued)`(`findConstructionType`, `setConstructionType`). 명령은 받을 때 일꾼의 소유자가 아는 대로 부지를 검사하고, `queued`면 일꾼의 명령 뒤에서 기다립니다.
   - 커맨드가 다른 명령으로 짓는 게임은 `PlayerActions.build(request, worker, type, x, y, orderType, queued)`로 커맨드마다 명령을 넘깁니다. `null`이나 명령 없는 형태는 시스템이 고른 명령을 씁니다.
   - 표준 시스템은 설정의 건설 명령(`setBuildOrder`, `addBuildOrder`)을 주고 다른 것은 거부합니다.
-  - `BuildBehavior`는 명령이 시작할 때 부지를 다시 검사하고 시스템의 단계로 건물을 놓습니다: `placeBuilding`, `attachBuilder`, `detachBuilder`.
+  - `BuildBehavior`는 명령이 시작할 때 소유자가 아는 대로 부지를 다시 검사하고 시스템의 단계로 건물을 놓습니다: `placeBuilding`, `attachBuilder`, `detachBuilder`. 소유자가 보지 못하는 유닛은 `placeBuilding`만 셉니다.
   - 명령이 시작할 때나 건물을 놓을 때 거부된 부지는 부지의 판정을 담은 `OrderRefusedEvent`로 명령을 끝냅니다.
   - `setConstructionRemainingTime(building, time)`은 남은 시간을 바꾸고, `ConstructionAdvancingEvent`는 한 틱에 건물이 얼마나 나아가는지 정합니다(`setAmount`, 취소 = 진행 없음).
   - 이벤트: `ConstructionStartedEvent`, `ConstructionCompletedEvent`, `ConstructionCancelledEvent`.

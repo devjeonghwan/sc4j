@@ -51,8 +51,8 @@ import java.util.function.Function;
  * A worker may construct a type ({@link #checkConstruction(Unit, UnitType)}) when it has an owner and is complete, the type is a structure
  * ({@link UnitTag#STRUCTURE}), the requirement system allows {@link RequirementAction#BUILD_UNIT} with the worker as actor, and the owner can pay
  * the cost and has the capacity; the checks and the payment use the game's {@link ProductionRules}. {@link #orderConstruction} checks the site
- * ({@link #checkConstruction(Unit, UnitType, int, int)}) and gives the worker the requested build order, or the default build order without
- * one, with the site as target and the type as operand ({@link #findConstructionType}).
+ * as the worker's owner knows it and gives the worker the requested build order, or the default build order without one, with the site as target
+ * and the type as operand ({@link #findConstructionType}).
  * <p>
  * The system carries out the build-order steps itself. {@link #placeBuilding} checks the site, spends the cost, spawns the building under
  * construction ({@link UnitLifecycle#beginConstruction}) with the start share of its hit points ({@link CombatSystem#getMaximumHitPoints},
@@ -534,10 +534,11 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType, int, int)}). The worker
-     * goes there and places the building; the cost is spent at the placement. The build order is issued with the request and the building type
-     * as target operand, in place of the worker's orders or queued after them. A queued construction checks its site again when it starts. A
-     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * Orders a worker to construct a building at a site after checking the type ({@link #checkConstruction(Unit, UnitType)}) and the site as the
+     * worker's owner knows it ({@link PlacementRules#checkSite(Unit, UnitType, int, int, Player)}). The worker goes there and places the building,
+     * which checks every unit on the site; the cost is spent at the placement. The build order is issued with the request and the building type as
+     * target operand, in place of the worker's orders or queued after them. A queued construction checks its site again when it starts. A preview
+     * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
      * or refuses it.
@@ -567,10 +568,16 @@ public class StandardConstructionSystem implements ConstructionSystem, TickPhase
             return ActionVerdict.UNSUPPORTED;
         }
 
-        ActionVerdict verdict = this.checkConstruction(worker, type, x, y);
+        ActionVerdict verdict = this.checkConstruction(worker, type);
 
         if (!verdict.isAllowed()) {
             return verdict;
+        }
+
+        ActionVerdict site = this.getPlacementRules().checkSite(worker, type, x, y, worker.getOwner());
+
+        if (!site.isAllowed()) {
+            return site;
         }
 
         return requireAttached(this.orders).issue(request, worker, order, this.siteTarget.setPoint(x, y).setOperand(type), queued);

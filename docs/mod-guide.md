@@ -461,10 +461,10 @@ Roles:
   - Its changes are the map fill `setResources` and the trip steps of the worker behaviors: `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`; `gather` and `deliver` publish `ResourcesGatheredEvent` and `ResourcesDeliveredEvent`.
   - A game whose workers gather by orders of its own throws `UnsupportedOperationException` from the trip steps and registers its own gather and return behaviors after the standard ruleset's.
   - `StandardHarvestSystem` listens to `UnitBlockingEvent` itself and lets two harvesting workers pass each other.
-- Construction is an ordinary order: `isNearSite`, `checkConstruction`, `orderConstruction(request, worker, type, x, y, orderType, queued)`, whose target carries the building type as operand (`findConstructionType`, `setConstructionType`). The order checks the site when it is given; with `queued` it waits after the worker's orders.
+- Construction is an ordinary order: `isNearSite`, `checkConstruction`, `orderConstruction(request, worker, type, x, y, orderType, queued)`, whose target carries the building type as operand (`findConstructionType`, `setConstructionType`). The order checks the site as the worker's owner knows it when it is given; with `queued` it waits after the worker's orders.
   - A game whose commands build by different orders passes each command's order with `PlayerActions.build(request, worker, type, x, y, orderType, queued)`; `null` or the form without order takes the order the system chooses.
   - The standard system gives the build orders of its settings (`setBuildOrder`, `addBuildOrder`) and refuses any other.
-  - `BuildBehavior` checks the site again when the order starts and places the building through the system's steps: `placeBuilding`, `attachBuilder`, `detachBuilder`.
+  - `BuildBehavior` checks the site again, as the owner knows it, when the order starts and places the building through the system's steps: `placeBuilding`, `attachBuilder`, `detachBuilder`. Only `placeBuilding` counts units the owner does not see.
   - A site refused when the order starts or when the building is placed ends the order with `OrderRefusedEvent`, which carries the site's verdict.
   - `setConstructionRemainingTime(building, time)` changes the time left; `ConstructionAdvancingEvent` sets how far a tick advances a building (`setAmount`, cancel = no progress).
   - Events: `ConstructionStartedEvent`, `ConstructionCompletedEvent`, `ConstructionCancelledEvent`.

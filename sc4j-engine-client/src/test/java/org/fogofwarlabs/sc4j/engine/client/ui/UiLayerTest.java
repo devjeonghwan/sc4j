@@ -429,6 +429,22 @@ final class UiLayerTest {
     }
 
     @Test
+    void the_wheel_over_a_widget_that_does_not_use_it_goes_to_the_focused_widget() {
+        UiLayer dialog = createDialog(false);
+        ScrollBar slider = (ScrollBar) requireControl(dialog, SLIDER);
+
+        dialog.setHovered(requireControl(dialog, OK));
+
+        Assertions.assertFalse(dialog.handleWheel(1), "no widget uses the wheel");
+
+        slider.setRange(0, 10);
+        dialog.setFocused(slider);
+
+        Assertions.assertTrue(dialog.handleWheel(1));
+        Assertions.assertEquals(1, slider.getValue());
+    }
+
+    @Test
     void set_hovered_should_report_each_control_the_pointer_moves_onto_once() {
         UiLayer dialog = createDialog(false);
         Recorder listener = new Recorder(dialog);

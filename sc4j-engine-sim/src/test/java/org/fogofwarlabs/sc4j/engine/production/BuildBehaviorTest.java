@@ -70,6 +70,20 @@ final class BuildBehaviorTest {
     private static final @NotNull ActionVerdict TOO_CLOSE = ActionVerdict.ofSiteRefusal("test:too-close");
 
     /**
+     * Places buildings by the engine default placement rules, with something on every site that no player sees.
+     */
+    private static final class HiddenBlockerRules extends StandardPlacementRules {
+        private HiddenBlockerRules(@NotNull Game game) {
+            super(game);
+        }
+
+        @Override
+        public @NotNull ActionVerdict checkSite(@Nullable Unit builder, @NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+            return viewer == null ? ActionVerdict.BLOCKED : super.checkSite(builder, type, x, y, viewer);
+        }
+    }
+
+    /**
      * Places buildings by the engine default placement rules but refuses every site for a reason of the game's own.
      */
     private static final class RefusingRules implements PlacementRules {
@@ -259,6 +273,31 @@ final class BuildBehaviorTest {
         ActionVerdict refused = construction.orderConstruction(request, worker, this.farm, 160, 200);
 
         Assertions.assertSame(TOO_CLOSE, refused);
+        Assertions.assertNull(construction.findConstructionType(worker));
+    }
+
+    @Test
+    void a_site_blocked_by_something_the_owner_does_not_see_is_refused_when_the_worker_places_the_building() {
+        List<ActionVerdict> refusals = new ArrayList<>();
+        Game game = this.createGame(HiddenBlockerRules::new,
+                                    (context, bus) -> bus.addListener(OrderRefusedEvent.TYPE, event -> refusals.add(event.getRefusal())));
+        ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
+        ActionRequest request = game.getPlayerActions().getRequest(game.getPlayer(0));
+        Unit worker = this.createUnit(game, this.peasant, 60, 60);
+
+        game.getSystem(EconomySystem.KEY).setAmount(game.getPlayer(0), this.gold, FARM_COST);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, construction.orderConstruction(request, worker, this.farm, 160, 200));
+
+        this.runTicks(game, 2);
+
+        Assertions.assertEquals(List.of(), refusals, "the worker walks to the site");
+        Assertions.assertSame(this.farm, construction.findConstructionType(worker));
+
+        this.runTicks(game, FRAME_LIMIT);
+
+        Assertions.assertEquals(List.of(ActionVerdict.BLOCKED), refusals);
+        Assertions.assertTrue(construction.isNearSite(worker, this.farm, 160, 200, TILE_SIZE));
         Assertions.assertNull(construction.findConstructionType(worker));
     }
 

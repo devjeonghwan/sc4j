@@ -752,7 +752,7 @@ public class UiLayer extends Container {
     public boolean handleWheel(int steps) {
         Widget currentFocused = this.keyRouter.getFocused();
 
-        for (Widget widget = this.hovered; widget != null; widget = widget.getParent()) {
+        for (Widget widget = this.hovered; widget != null && widget != this; widget = widget.getParent()) {
             if (widget.handleWheel(steps)) {
                 return true;
             }

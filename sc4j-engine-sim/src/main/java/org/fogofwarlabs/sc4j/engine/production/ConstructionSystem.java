@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -166,10 +167,11 @@ public interface ConstructionSystem extends GameSystem {
     }
 
     /**
-     * Orders a worker to construct a building at a site after checking it ({@link #checkConstruction(Unit, UnitType, int, int)}). The worker
-     * goes there and places the building; the cost is spent at the placement. The build order is issued with the request and the building type
-     * as target operand, in place of the worker's orders or queued after them. A queued construction checks its site again when it starts. A
-     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
+     * Orders a worker to construct a building at a site after checking the type ({@link #checkConstruction(Unit, UnitType)}) and the site as the
+     * worker's owner knows it ({@link PlacementRules#checkSite(Unit, UnitType, int, int, Player)}). The worker goes there and places the building,
+     * which checks every unit on the site; the cost is spent at the placement. The build order is issued with the request and the building type as
+     * target operand, in place of the worker's orders or queued after them. A queued construction checks its site again when it starts. A preview
+     * request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * The build order is the order the request asks for or, without one, the order the system chooses. The system gives the worker that order
      * or refuses it.

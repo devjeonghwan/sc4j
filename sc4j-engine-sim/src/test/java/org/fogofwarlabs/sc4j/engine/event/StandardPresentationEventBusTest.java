@@ -30,7 +30,7 @@ final class StandardPresentationEventBusTest {
     private static final int CHANGED_VALUE = 6;
     private static final int SETUP_VALUE = 3;
     private static final int WARM_UP_TICKS = 2000;
-    private static final int MEASURED_TICKS = 2000;
+    private static final int MEASURED_TICKS = 20000;
     private static final int STEADY_EVENTS = 4;
     private static final int SCRIPT_TICKS = WARM_UP_TICKS + MEASURED_TICKS;
 
@@ -538,7 +538,7 @@ final class StandardPresentationEventBusTest {
     }
 
     @Test
-    void steady_presentation_allocates_nothing() throws IOException {
+    void steady_presentation_allocates_nothing_per_tick() throws IOException {
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
 
         Assumptions.assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
@@ -571,7 +571,9 @@ final class StandardPresentationEventBusTest {
 
         Assertions.assertEquals((WARM_UP_TICKS + MEASURED_TICKS) * STEADY_EVENTS, counts[0]);
         Assertions.assertEquals((WARM_UP_TICKS + MEASURED_TICKS - 1) * STEADY_EVENTS, counts[1], "the last tick is not confirmed");
-        Assertions.assertEquals(0L, allocated, "bytes allocated by " + MEASURED_TICKS + " presented ticks");
+        // The compiler of the virtual machine allocates a few hundred bytes at any tick when it replaces code. An object per tick takes at least
+        // 16 bytes in each of them.
+        Assertions.assertTrue(allocated < MEASURED_TICKS, () -> allocated + " bytes allocated by " + MEASURED_TICKS + " presented ticks");
     }
 
     /**

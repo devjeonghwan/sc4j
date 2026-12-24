@@ -1474,6 +1474,7 @@ Values follow one rule in both directions, also inside arrays and objects:
 - A number reaches the host as an `Integer` when it is integral in the range of an `int` and not `-0`, else as a `Double`.
 - The host may also pass a `Long` (exact up to 2^53), `Short`, `Byte`, `Float`, `int[]` or `double[]`.
 - A result of `evaluate` or `call` that is no plain value, such as a function, a `Map` object or an object with a getter, fails the call with a `TypeError` after the code ran.
+- `ScriptPlainValueUtils.encode(value)` turns a value into bytes and `decode(bytes)` turns them back, such as for a network command or a saved game; bytes that are not one value throw an `IllegalStateException`.
 
 #### 2.7.3 Handles and budgets
 

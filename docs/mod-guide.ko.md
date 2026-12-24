@@ -1474,6 +1474,7 @@ machine.run("main.js", "log('hello');");
 - 수는 `int` 범위의 정수이고 `-0`이 아니면 `Integer`로, 아니면 `Double`로 호스트에 옵니다.
 - 호스트는 `Long`(2^53까지 정확), `Short`, `Byte`, `Float`, `int[]`, `double[]`도 넘길 수 있습니다.
 - 함수, `Map` 객체, 게터를 가진 객체처럼 일반 값이 아닌 `evaluate`나 `call`의 결과는 코드가 돈 뒤 `TypeError`로 호출을 실패시킵니다.
+- `ScriptPlainValueUtils.encode(value)`는 값을 바이트로 바꾸고 `decode(bytes)`는 되돌립니다. 네트워크 명령이나 저장한 게임에 씁니다. 값 하나가 아닌 바이트는 `IllegalStateException`을 던집니다.
 
 #### 2.7.3 핸들과 예산
 

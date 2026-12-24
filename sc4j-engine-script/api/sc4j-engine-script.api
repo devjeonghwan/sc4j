@@ -289,6 +289,12 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason extend
   public static org.fogofwarlabs.sc4j.engine.script.ScriptPause$Reason[] values();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptPlainValueUtils {
+  public static byte[] encode(java.lang.Object);
+  public static final int MAXIMUM_DEPTH = 64;
+  public static java.lang.Object decode(byte[]);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptRuntime implements java.lang.AutoCloseable {
   public boolean isPrecompiled();
   public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();

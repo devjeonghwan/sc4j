@@ -9,6 +9,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

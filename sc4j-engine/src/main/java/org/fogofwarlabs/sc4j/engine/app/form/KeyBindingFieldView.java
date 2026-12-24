@@ -15,9 +15,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Shows the field of a {@code keyBindings} setting: one row per action of the setting, with the action's name and a {@link KeyCaptureField}
- * that takes the action's next key press and shows the key stroke in its text form ({@link KeyStroke#toString}). A cleared field leaves the
- * action unbound; a saved text that is no key stroke the client knows shows as it is and stays until a key replaces it.
+ * Shows the field of a {@code keyBindings} setting: one row per action of the setting, with the action's label
+ * ({@link KeyBindingSetting#getActionLabel}) and a {@link KeyCaptureField} that takes the action's next key press and shows the key stroke in
+ * its text form ({@link KeyStroke#toString}). A cleared field leaves the action unbound; a saved text that is no key stroke the client knows
+ * shows as it is and stays until a key replaces it.
  */
 public final class KeyBindingFieldView implements FieldView {
     private static final float NAME_SHARE = 0.5f;
@@ -35,10 +36,11 @@ public final class KeyBindingFieldView implements FieldView {
      * Creates a {@link KeyBindingFieldView} instance showing the field's current value.
      *
      * @param field    the field of a {@code keyBindings} setting
+     * @param language the display language of the actions' labels, such as {@code ko}
      * @param onChange called after the view passed an edit to the field
      * @throws IllegalArgumentException if the field's setting is not a {@code keyBindings} setting
      */
-    public KeyBindingFieldView(@NotNull FormField field, @NotNull Runnable onChange) {
+    public KeyBindingFieldView(@NotNull FormField field, @NotNull String language, @NotNull Runnable onChange) {
         if (!(field.getDefinition() instanceof KeyBindingSetting setting)) {
             throw Exceptions.newIllegalArgumentException("The setting {0} has no key bindings.", field.getDefinition().getName());
         }
@@ -53,7 +55,7 @@ public final class KeyBindingFieldView implements FieldView {
         this.keyFields = new ArrayList<>();
 
         for (String action : this.actions) {
-            Label name = new Label(action);
+            Label name = new Label(setting.getActionLabel(action).get(language));
             KeyCaptureField keyField = new KeyCaptureField();
 
             this.names.add(name);

@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
  * volumes and the local network address of hosted rooms. They are saved per mod with the mod's run settings
  * ({@link ModManifest#getRunSettings()}). The launcher form shows only those the manifest lists ({@code engineSettings},
  * {@link ModManifest#getLauncherSettings()}), none by default. A mod may not declare a setting of the same key, but may give them defaults of
- * its own ({@code engineDefaults}, {@link ModManifest#getEngineSettings()}).
+ * its own ({@code engineDefaults}, {@link ModManifest#getEngineSettings()}). The settings, the options of the vertical sync and the window mode,
+ * no frame limit and a silent volume have labels in English, Korean and Chinese.
  */
 public final class EngineSettings {
     private static final @NotNull String ENGLISH = "en";
@@ -24,14 +25,6 @@ public final class EngineSettings {
     private static final int DEFAULT_UI_SCALE = 100;
     private static final int MINIMUM_UI_SCALE = 100;
     private static final int MAXIMUM_UI_SCALE = 200;
-
-    private static final @NotNull String VSYNC_OFF = "off";
-    private static final @NotNull String VSYNC_ON = "on";
-    private static final @NotNull String VSYNC_ADAPTIVE = "adaptive";
-
-    private static final @NotNull String WINDOWED = "windowed";
-    private static final @NotNull String BORDERLESS = "borderless";
-    private static final @NotNull String FULLSCREEN = "fullscreen";
 
     private static final int DEFAULT_WINDOW_WIDTH = 1280;
     private static final int MINIMUM_WINDOW_WIDTH = 640;
@@ -83,12 +76,23 @@ public final class EngineSettings {
     private static final @NotNull LocalizedText MUSIC_VOLUME_TEXT = texts("Music volume (%)", "음악 크기(%)", "音乐音量(%)");
     private static final @NotNull LocalizedText LAN_BIND_ADDRESS_TEXT = texts("Local network address", "로컬 네트워크 주소", "局域网地址");
 
+    private static final @NotNull LocalizedText OFF_TEXT = texts("Off", "끔", "关");
+    private static final @NotNull LocalizedText ON_TEXT = texts("On", "켬", "开");
+    private static final @NotNull LocalizedText ADAPTIVE_TEXT = texts("Adaptive", "적응형", "自适应");
+    private static final @NotNull LocalizedText WINDOWED_TEXT = texts("Windowed", "창", "窗口");
+    private static final @NotNull LocalizedText BORDERLESS_TEXT = texts("Borderless", "테두리 없는 창", "无边框窗口");
+    private static final @NotNull LocalizedText FULLSCREEN_TEXT = texts("Fullscreen", "전체 화면", "全屏");
+    private static final @NotNull LocalizedText NO_LIMIT_TEXT = texts("None", "없음", "无");
+
     private static final @NotNull IntegerSetting UI_SCALE_SETTING = new IntegerSetting("uiScale", UI_SCALE_TEXT, null, false, DEFAULT_UI_SCALE, null,
                                                                                        MINIMUM_UI_SCALE, MAXIMUM_UI_SCALE);
-    private static final @NotNull ChoiceSetting VSYNC_SETTING = new ChoiceSetting("vsync", VSYNC_TEXT, null, false, VSYNC_OFF, null,
-                                                                                  List.of(VSYNC_OFF, VSYNC_ON, VSYNC_ADAPTIVE), false);
-    private static final @NotNull ChoiceSetting WINDOW_MODE_SETTING = new ChoiceSetting("windowMode", WINDOW_MODE_TEXT, null, false, WINDOWED, null,
-                                                                                        List.of(WINDOWED, BORDERLESS, FULLSCREEN), false);
+    private static final @NotNull EnumSetting<VsyncMode> VSYNC_SETTING = new EnumSetting<>("vsync", VSYNC_TEXT, null, false, VsyncMode.OFF, null,
+                                                                                           VsyncMode.class)
+            .withOptionLabels(Map.of(VsyncMode.OFF, OFF_TEXT, VsyncMode.ON, ON_TEXT, VsyncMode.ADAPTIVE, ADAPTIVE_TEXT));
+    private static final @NotNull EnumSetting<DisplayMode> WINDOW_MODE_SETTING = new EnumSetting<>("windowMode", WINDOW_MODE_TEXT, null, false,
+                                                                                                 DisplayMode.WINDOWED, null, DisplayMode.class)
+            .withOptionLabels(Map.of(DisplayMode.WINDOWED, WINDOWED_TEXT, DisplayMode.BORDERLESS, BORDERLESS_TEXT,
+                                     DisplayMode.FULLSCREEN, FULLSCREEN_TEXT));
     private static final @NotNull IntegerSetting WINDOW_WIDTH_SETTING = new IntegerSetting("windowWidth", WINDOW_WIDTH_TEXT, null,
                                                                                            false, DEFAULT_WINDOW_WIDTH, null,
                                                                                            MINIMUM_WINDOW_WIDTH, MAXIMUM_WINDOW_LENGTH);
@@ -97,10 +101,12 @@ public final class EngineSettings {
                                                                                             MINIMUM_WINDOW_HEIGHT, MAXIMUM_WINDOW_LENGTH);
     private static final @NotNull IntegerSetting GAME_FRAME_LIMIT_SETTING = new IntegerSetting("gameFrameLimit", GAME_FRAME_LIMIT_TEXT, null,
                                                                                                false, NO_FRAME_LIMIT, null,
-                                                                                               NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
+                                                                                               NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT)
+            .withValueLabels(Map.of(NO_FRAME_LIMIT, NO_LIMIT_TEXT));
     private static final @NotNull IntegerSetting MENU_FRAME_LIMIT_SETTING = new IntegerSetting("menuFrameLimit", MENU_FRAME_LIMIT_TEXT, null,
                                                                                                false, NO_FRAME_LIMIT, null,
-                                                                                               NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT);
+                                                                                               NO_FRAME_LIMIT, MAXIMUM_FRAME_LIMIT)
+            .withValueLabels(Map.of(NO_FRAME_LIMIT, NO_LIMIT_TEXT));
     private static final @NotNull IntegerSetting DOUBLE_PRESS_INTERVAL_SETTING = new IntegerSetting("doublePressInterval", DOUBLE_PRESS_INTERVAL_TEXT,
                                                                                                     null, false, DEFAULT_DOUBLE_PRESS_INTERVAL, null,
                                                                                                     MINIMUM_DOUBLE_PRESS_INTERVAL,
@@ -113,10 +119,12 @@ public final class EngineSettings {
                                                                                            MINIMUM_SCROLL_SPEED, MAXIMUM_SCROLL_SPEED);
     private static final @NotNull IntegerSetting SOUND_VOLUME_SETTING = new IntegerSetting("soundVolume", SOUND_VOLUME_TEXT, null,
                                                                                            false, FULL_VOLUME, null,
-                                                                                           SILENT_VOLUME, FULL_VOLUME);
+                                                                                           SILENT_VOLUME, FULL_VOLUME)
+            .withValueLabels(Map.of(SILENT_VOLUME, OFF_TEXT));
     private static final @NotNull IntegerSetting MUSIC_VOLUME_SETTING = new IntegerSetting("musicVolume", MUSIC_VOLUME_TEXT, null,
                                                                                            false, DEFAULT_MUSIC_VOLUME, null,
-                                                                                           SILENT_VOLUME, FULL_VOLUME);
+                                                                                           SILENT_VOLUME, FULL_VOLUME)
+            .withValueLabels(Map.of(SILENT_VOLUME, OFF_TEXT));
     private static final @NotNull StringSetting LAN_BIND_ADDRESS_SETTING = new StringSetting("lanBindAddress", LAN_BIND_ADDRESS_TEXT, null,
                                                                                              false, EVERY_INTERFACE, null,
                                                                                              LAN_BIND_ADDRESS_PATTERN);
@@ -126,13 +134,13 @@ public final class EngineSettings {
      */
     public static final @NotNull SettingKey<Integer> UI_SCALE = UI_SCALE_SETTING.getKey();
     /**
-     * The key of how presented frames wait for the display: one of {@link #VSYNC_OPTIONS}.
+     * The key of how presented frames wait for the display, saved as {@code off}, {@code on} or {@code adaptive}.
      */
-    public static final @NotNull SettingKey<String> VSYNC = VSYNC_SETTING.getKey();
+    public static final @NotNull SettingKey<VsyncMode> VSYNC = VSYNC_SETTING.getKey();
     /**
-     * The key of how the window occupies the screen: one of {@link #WINDOW_MODE_OPTIONS}.
+     * The key of how the window occupies the screen, saved as {@code windowed}, {@code borderless} or {@code fullscreen}.
      */
-    public static final @NotNull SettingKey<String> WINDOW_MODE = WINDOW_MODE_SETTING.getKey();
+    public static final @NotNull SettingKey<DisplayMode> WINDOW_MODE = WINDOW_MODE_SETTING.getKey();
     /**
      * The key of the width of the window in windowed mode, in logical units of its monitor.
      */
@@ -176,13 +184,13 @@ public final class EngineSettings {
     public static final @NotNull SettingKey<String> LAN_BIND_ADDRESS = LAN_BIND_ADDRESS_SETTING.getKey();
 
     /**
-     * The options of the setting {@link #VSYNC}, by name of the client's vertical sync modes.
+     * The options of the setting {@link #VSYNC}, in form order.
      */
-    public static final @NotNull List<@NotNull String> VSYNC_OPTIONS = VSYNC_SETTING.getOptions();
+    public static final @NotNull List<@NotNull VsyncMode> VSYNC_OPTIONS = VSYNC_SETTING.getOptions();
     /**
-     * The options of the setting {@link #WINDOW_MODE}, by name of the client's display modes.
+     * The options of the setting {@link #WINDOW_MODE}, in form order.
      */
-    public static final @NotNull List<@NotNull String> WINDOW_MODE_OPTIONS = WINDOW_MODE_SETTING.getOptions();
+    public static final @NotNull List<@NotNull DisplayMode> WINDOW_MODE_OPTIONS = WINDOW_MODE_SETTING.getOptions();
 
     /**
      * The engine's settings in form order.

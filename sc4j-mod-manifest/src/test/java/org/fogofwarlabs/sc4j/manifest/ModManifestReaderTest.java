@@ -366,7 +366,7 @@ final class ModManifestReaderTest {
 
         Assertions.assertEquals(300, values.get(EngineSettings.GAME_FRAME_LIMIT));
         Assertions.assertEquals(100, values.get(EngineSettings.MENU_FRAME_LIMIT));
-        Assertions.assertEquals("off", values.get(EngineSettings.VSYNC));
+        Assertions.assertEquals(VsyncMode.OFF, values.get(EngineSettings.VSYNC));
         Assertions.assertEquals(EngineSettings.SCHEMA.getDefinitions().stream().map(SettingDefinition::getName).toList(),
                                 manifest.getEngineSettings().getDefinitions().stream().map(SettingDefinition::getName).toList());
         Assertions.assertNotNull(runLimit);

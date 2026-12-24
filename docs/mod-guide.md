@@ -1045,8 +1045,9 @@ Options forms:
 
 - `SettingsForm` (`manifest.settings.form`) is the headless form model of a settings schema that the launcher's pre-run form and in-game options share: one validated `FormField` per setting, created from saved values or from typed values (`SettingsForm.create(values)`, or `create(values, keys)` for some settings), applied back with `applyTo(values)` (the changed settings only).
 - `SettingsFormPanel` (`engine.app.form`) shows it in the toolkit: a row per setting with its label and the view of a `FieldViewRegistry`, and a problem row.
-  - `createStandard()`: a text input for the text-typed settings, a check box, a combo box of options, a list with an input, a row per key binding with a `KeyCaptureField`.
-  - `register(SettingType, FieldViewFactory)` and `register(SettingKey<?>, FieldViewFactory)` for a game's own view; `findView(key)`.
+  - `createStandard()`: a text input for the text-typed settings, a check box, a combo box of the options' labels, a list with an input, a row per key binding with the action's label and a `KeyCaptureField`.
+  - `register(SettingType, FieldViewFactory)` and `register(SettingKey<?>, FieldViewFactory)` for a game's own view; a factory gets the field, the display language and the change callback; `findView(key)`.
+  - The problem row shows `SettingDefinition.describeProblem(problem, language)`, the same text as the launcher's form.
 - A view binds when the panel joins a layer, passes each edit to its field, and `readValue()` reads what a widget shows; `ChoiceFieldView.ofValues` shows offered values in a combo box of a dialog file.
 - A dialog with widgets of its own holds its form in a `SettingsFormBinding`: `attachChoice(controller, box, key, values, names)` shows a field in a combo box of the dialog, `attachSlider(controller, slider, key)` a field of whole numbers in a slider of the dialog (`attachSlider(controller, slider, key, values)` over offered values, a `SliderFieldView`), and `apply(values)` reads every view and applies the form.
 - The default options popup (`StandardOptionsPopup`) shows a `SettingsFormPanel` of the mod's in-game options (`ModRun.getOptions()`) in schema order, then one of the engine settings the manifest lists in `engineSettings`, the same as the launcher's form (none by default), in a `ScrollPane`; the box of its panels is `StandardOptionsPopup.FORM_STYLE`, none by default.
@@ -1890,6 +1891,9 @@ Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j
 #### 2.11.1 Pre-run settings
 
 - Entries with `key`, `type` (`directory`, `file`, `choice`, `integer`, `string`, `boolean`), `label`, `description`, `required`, `default`, `message` and type fields (`SettingsSchema` of `SettingDefinition<T>`).
+- Labels are texts by language like `label`: a `choice` may label its options (`"optionLabels": {"low": {"en": "Low", "ko": "낮음"}}`, `getOptionLabel(option)`), an `integer` some values (`"valueLabels": {"0": {"en": "None", "ko": "없음"}}`, `findValueLabel(value)`).
+  - The launcher's form and the engine's options window show an option or a value by its label, else as it is.
+  - A problem of a value shows the setting's `message`, else the message of its `ProblemCode` (`getMessage()`, English, Korean and Chinese) with the setting's label and what its checks expect (`SettingDefinition.describeProblem(problem, language)`).
 - The launcher shows and validates the mod's settings and saves `userdata/mods/<id>/settings.json`, without the values equal to their defaults.
   - A shared setting keeps its value, and a setting the form does not show keeps its saved value (`SettingValueStore.write(schema, values)`).
   - So a setting follows its default, also a mod's `engineDefaults`.
@@ -1918,9 +1922,9 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 - Settings of the same model that the mod's options screen changes, registered in code with `registerOptions(SettingsSchema)` (every required option with a default) and kept in `userdata/mods/<id>/options.json` (`ModRun.getOptions()`).
 - A value equal to its default is not saved.
 - Options declared in code may also take the types a manifest cannot declare, so a game keeps its whole client settings file in the options:
-  - `EnumSetting`: a constant of an enumeration, saved in lower case.
+  - `EnumSetting`: a constant of an enumeration, saved in lower case; `withOptionLabels(labels)` gives the constants labels.
   - `DecimalSetting`: a number with optional bounds.
-  - `KeyBindingSetting`: `KeyBindings` of the game's actions, each a `KeyStroke` such as `control+S`, whose key name is the engine `Key` constant and whose modifier mask has the bits of `KeyModifier`, or the key of a character such as `'a'` or `shift+'?'` (`KeyStroke.ofCharacter`), for games whose bindings name typed characters. A setting created with `sharingStrokes` binds one key to several actions, for example the command cards of different units.
+  - `KeyBindingSetting`: `KeyBindings` of the game's actions, each a `KeyStroke` such as `control+S`, whose key name is the engine `Key` constant and whose modifier mask has the bits of `KeyModifier`, or the key of a character such as `'a'` or `shift+'?'` (`KeyStroke.ofCharacter`), for games whose bindings name typed characters. A setting created with `sharingStrokes` binds one key to several actions, for example the command cards of different units. `withActionLabels(labels)` gives the actions labels.
   - `ListSetting`: a list of an element setting's values, key `SettingKey.ofList(name, elementType)`.
   - `PairSetting`: two integers as one text with the setting's separator, such as a size `640x480` or a position `12,34`, with optional bounds of either integer; the value is an `IntegerPair`.
   - `DecimalPairSetting`: the same with two decimal numbers, such as a scale `1.5x2.25` or a position `3850,3800.5`; the value is a `DecimalPair`.
@@ -1929,6 +1933,7 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 
 - The engine's settings follow the mod's settings in every mod (`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`, `lanBindAddress`; `ModManifest.getRunSettings()`).
   - `lanBindAddress` is the IPv4 address of this machine a hosted local network room binds, empty for every interface (`LanScene`); a mod lists it in `engineSettings` to show it in the launcher.
+- `vsync` and `windowMode` are `EnumSetting`s of `VsyncMode` and `DisplayMode` (`manifest.settings`), saved as `off`, `on`, `adaptive` and `windowed`, `borderless`, `fullscreen`; their options, no frame limit and a silent volume have labels.
 - A manifest may not use their keys.
 - The launcher and the engine default options popup show the engine settings the manifest lists in `engineSettings` (`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`), and the mod's `engineDefaults` replace their defaults ([section 4.1](#41-manifest-fields)).
 - The run reads them by typed key: `get(EngineSettings.UI_SCALE)`.

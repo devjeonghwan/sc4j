@@ -10,6 +10,8 @@ plugins {
 dependencies {
     api project(':sc4j-engine-asset')
     api project(':sc4j-engine-sim')
+    // The display mode and vertical sync of a window (DisplayMode, VsyncMode), the engine settings' values.
+    api project(':sc4j-mod-manifest')
     // The latency class of the table widget's rows (ui.TableRow).
     api project(':sc4j-net')
 

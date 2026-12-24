@@ -1070,14 +1070,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.ClientHost extends jav
   public static final java.lang.String PACE_SECTION = "pace";
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.host.DisplayMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.DisplayMode> {
-  public static final org.fogofwarlabs.sc4j.engine.client.host.DisplayMode BORDERLESS;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.DisplayMode FULLSCREEN;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.DisplayMode WINDOWED;
-  public static org.fogofwarlabs.sc4j.engine.client.host.DisplayMode valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.host.DisplayMode[] values();
-}
-
 public interface org.fogofwarlabs.sc4j.engine.client.host.FileDropListener {
   public abstract void onFilesDropped(java.util.List<java.nio.file.Path>);
 }
@@ -1131,23 +1123,23 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract int getWidth();
   public abstract java.lang.String getClipboardText();
   public abstract org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
-  public abstract org.fogofwarlabs.sc4j.engine.client.host.DisplayMode getDisplayMode();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowSettings getSettings();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
+  public abstract org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
   public abstract void center();
   public abstract void close();
   public abstract void present();
   public abstract void requestClose();
   public abstract void setClipboardText(java.lang.String);
-  public abstract void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode, int, int);
+  public abstract void setDisplayMode(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode, int, int);
   public abstract void setFileDropListener(org.fogofwarlabs.sc4j.engine.client.host.FileDropListener);
   public abstract void setPointerClip(org.fogofwarlabs.sc4j.engine.client.host.PointerClip);
   public abstract void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
   public abstract void setPointerPosition(double, double);
-  public abstract void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public abstract void setVsync(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
   public abstract void setWindowedSize(int, int);
   public abstract void show();
 }
@@ -1230,14 +1222,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {
   public abstract void cancelComposition();
   public abstract void setEnabled(boolean);
   public abstract void setListener(org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.host.VsyncMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.VsyncMode> {
-  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode ADAPTIVE;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode OFF;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode ON;
-  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode[] values();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.WindowInput {
@@ -2157,17 +2141,17 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public int getWindowedWidth();
   public java.lang.String getClipboardText();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
-  public org.fogofwarlabs.sc4j.engine.client.host.DisplayMode getDisplayMode();
   public org.fogofwarlabs.sc4j.engine.client.host.PointerClip getPointerClip();
   public org.fogofwarlabs.sc4j.engine.client.host.PointerMode getPointerMode();
   public org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
-  public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getVsync();
   public org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings getSettings();
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod getTextInputMethod();
   public org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getGraphicsDevice();
+  public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
+  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getVsync();
   public void center();
   public void close();
   public void dropFiles(java.util.List<java.nio.file.Path>);
@@ -2175,12 +2159,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public void present();
   public void requestClose();
   public void setClipboardText(java.lang.String);
-  public void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode, int, int);
+  public void setDisplayMode(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode, int, int);
   public void setFileDropListener(org.fogofwarlabs.sc4j.engine.client.host.FileDropListener);
   public void setPointerClip(org.fogofwarlabs.sc4j.engine.client.host.PointerClip);
   public void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
   public void setPointerPosition(double, double);
-  public void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public void setVsync(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
   public void setWindowedSize(int, int);
   public void show();
 }

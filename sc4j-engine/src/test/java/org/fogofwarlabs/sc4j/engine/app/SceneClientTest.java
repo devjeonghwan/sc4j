@@ -7,10 +7,8 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
-import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
-import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -526,7 +524,7 @@ final class SceneClientTest {
             Assertions.assertEquals(900, window.getWindowedHeight());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getFrameLimit(FrameContext.GAME));
             Assertions.assertEquals(GAME_FRAME_LIMIT, settings.get(EngineSettings.GAME_FRAME_LIMIT));
-            Assertions.assertEquals("borderless", settings.get(EngineSettings.WINDOW_MODE));
+            Assertions.assertEquals(DisplayMode.BORDERLESS, settings.get(EngineSettings.WINDOW_MODE));
             Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimit(FrameContext.MENU, -1));
 
             client.setInputClock(() -> INPUT_TIME);
@@ -668,7 +666,7 @@ final class SceneClientTest {
             Assertions.assertEquals(VsyncMode.OFF, window.getVsync(), "the override stays over a changed setting");
             Assertions.assertEquals(VsyncMode.OFF, display.getAppliedVsync());
             Assertions.assertEquals(0, display.getAppliedFrameLimit());
-            Assertions.assertEquals("adaptive", settings.get(EngineSettings.VSYNC));
+            Assertions.assertEquals(VsyncMode.ADAPTIVE, settings.get(EngineSettings.VSYNC));
             Assertions.assertEquals(GAME_FRAME_LIMIT, settings.get(EngineSettings.GAME_FRAME_LIMIT));
             Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimitOverride(-1));
 

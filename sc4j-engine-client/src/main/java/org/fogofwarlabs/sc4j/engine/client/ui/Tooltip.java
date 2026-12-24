@@ -19,10 +19,11 @@ import java.util.List;
  * <p>
  * The box stands {@link #GAP} above the anchor, or that gap below it when it does not fit above, moved to stay on the canvas. Its left side
  * stands at the anchor's left side, moved left as far as it needs to stay on the canvas. A line wider than the theme's {@link #MAXIMUM_WIDTH}
- * wraps into more lines of its colour. A line is a text in one colour or a {@link StyledText}, whose spans keep their colours on every line.
+ * wraps into more lines of its colour, and a line feed starts a new line. A line is a text in one colour or a {@link StyledText}, whose spans keep
+ * their colours on every line. Each line is as high as the font draws its text ({@link Font#getLineHeight(CharSequence)}).
  * <p>
  * A line keeps the text it is given until the tooltip is cleared, so a reused text buffer must not change before the drawing. When and how many
- * tooltips are shown is up to the code that draws them.
+ * tooltips are shown is up to the code that draws them. A subclass can draw the rows in its own way ({@link #drawRow}).
  */
 public class Tooltip {
     private static final int BOX_COLOR = 0x000000D0;
@@ -46,6 +47,8 @@ public class Tooltip {
      */
     public static final @NotNull StyleKey<Float> MAXIMUM_WIDTH = StyleKey.of("tooltip-maximum-width", null);
 
+    private static final char LINE_FEED = '\n';
+    private static final char CARRIAGE_RETURN = '\r';
     private static final int INITIAL_LINES = 4;
 
     /**
@@ -66,12 +69,35 @@ public class Tooltip {
             return this.styledText != null ? this.styledText.measure(font) : font.measure(this.text);
         }
 
-        private void draw(@NotNull Canvas canvas, @NotNull Font font, float x, float y) {
+        private void draw(@NotNull Tooltip tooltip, @NotNull Canvas canvas, float x, float y, float width) {
             if (this.styledText != null) {
-                this.styledText.draw(canvas, font, x, y, this.color);
+                tooltip.drawRow(canvas, this.styledText, x, y, width, this.color);
             } else {
-                font.draw(canvas, this.text, x, y, this.color);
+                tooltip.drawRow(canvas, this.text, x, y, width, this.color);
             }
+        }
+
+        /**
+         * Adds this line to a list, or its parts when it holds line feeds ({@code \n} or {@code \r\n}).
+         */
+        private void split(@NotNull List<@NotNull Line> lines) {
+            int length = this.text.length();
+            int start = 0;
+
+            for (int index = 0; index < length; index++) {
+                if (this.text.charAt(index) == LINE_FEED) {
+                    lines.add(this.cut(start, index > start && this.text.charAt(index - 1) == CARRIAGE_RETURN ? index - 1 : index));
+                    start = index + 1;
+                }
+            }
+
+            lines.add(start == 0 ? this : this.cut(start, length));
+        }
+
+        private @NotNull Line cut(int start, int end) {
+            StyledText part = this.styledText == null ? null : this.styledText.substring(start, end);
+
+            return new Line(part == null ? this.text.subSequence(start, end) : part.getText(), part, this.color);
         }
 
         /**
@@ -117,26 +143,26 @@ public class Tooltip {
     }
 
     /**
-     * Adds a line under the others; an empty text adds nothing.
+     * Adds a line under the others, or several when the text holds line feeds; an empty text adds nothing.
      *
      * @param text  the text, kept until the tooltip is cleared
      * @param color the packed {@code 0xRRGGBBAA} colour of the text
      */
     public void addLine(@NotNull CharSequence text, int color) {
         if (!text.isEmpty()) {
-            this.lines.add(new Line(text, null, color));
+            new Line(text, null, color).split(this.lines);
         }
     }
 
     /**
-     * Adds a styled line under the others; an empty text adds nothing.
+     * Adds a styled line under the others, or several when the text holds line feeds; an empty text adds nothing.
      *
      * @param text  the text, its spans in their own colours
      * @param color the packed {@code 0xRRGGBBAA} colour of the text outside the spans
      */
     public void addLine(@NotNull StyledText text, int color) {
         if (!text.getText().isEmpty()) {
-            this.lines.add(new Line(text.getText(), text, color));
+            new Line(text.getText(), text, color).split(this.lines);
         }
     }
 
@@ -158,24 +184,56 @@ public class Tooltip {
 
         float padding = theme.getSize(PADDING);
         float gap = theme.getSize(GAP);
-        float lineHeight = this.font.getLineHeight();
         float textWidth = 0;
+        float textHeight = 0;
 
         for (Line row : this.rows) {
             textWidth = Math.max(textWidth, row.measure(this.font));
+            textHeight += this.font.getLineHeight(row.text);
         }
 
         float width = textWidth + 2 * padding;
-        float height = this.rows.size() * lineHeight + 2 * padding;
+        float height = textHeight + 2 * padding;
         float above = top - gap - height;
         float x = Math.max(Math.min(left, canvas.getWidth() - width), 0);
         float y = above >= 0 ? above : Math.max(Math.min(bottom + gap, canvas.getHeight() - height), 0);
 
         theme.get(STYLE).draw(canvas, x, y, width, height);
 
-        for (int row = 0; row < this.rows.size(); row++) {
-            this.rows.get(row).draw(canvas, this.font, x + padding, y + padding + row * lineHeight);
+        float rowTop = y + padding;
+
+        for (Line row : this.rows) {
+            row.draw(this, canvas, x + padding, rowTop, textWidth);
+            rowTop += this.font.getLineHeight(row.text);
         }
+    }
+
+    /**
+     * Draws a row of a text in one colour, at its left edge in the tooltip's font. A subclass can draw it with a shadow or aligned in the width.
+     *
+     * @param canvas the canvas, between its begin and end
+     * @param text   the text of the row, without line breaks
+     * @param x      the left coordinate of the tooltip's text
+     * @param y      the top coordinate of the row
+     * @param width  the width of the tooltip's widest row
+     * @param color  the packed {@code 0xRRGGBBAA} colour of the text
+     */
+    protected void drawRow(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, float width, int color) {
+        this.font.draw(canvas, text, x, y, color);
+    }
+
+    /**
+     * Draws a row of a styled text, at its left edge in the tooltip's font. A subclass can draw it with a shadow or aligned in the width.
+     *
+     * @param canvas the canvas, between its begin and end
+     * @param text   the text of the row, without line breaks
+     * @param x      the left coordinate of the tooltip's text
+     * @param y      the top coordinate of the row
+     * @param width  the width of the tooltip's widest row
+     * @param color  the packed {@code 0xRRGGBBAA} colour of the text outside the spans
+     */
+    protected void drawRow(@NotNull Canvas canvas, @NotNull StyledText text, float x, float y, float width, int color) {
+        text.draw(canvas, this.font, x, y, color);
     }
 
     /**

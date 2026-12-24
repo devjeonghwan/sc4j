@@ -232,14 +232,17 @@ final class GlfwClientHostTest {
             window.setPointerMode(PointerMode.HIDDEN);
             window.setPointerMode(PointerMode.NORMAL);
 
-            // A window without the focus holds no pointer clip: a position outside it stays as reported.
+            // A window without the focus holds no pointer clip in any pointer mode: a position outside it stays as reported.
             window.setPointerMode(PointerMode.CAPTURED);
             window.setPointerClip(PointerClip.of(WIDTH / 4f, HEIGHT / 4f, WIDTH / 2f, HEIGHT / 2f));
 
             Assertions.assertFalse(window.confinePointer(0, 0));
 
-            window.setPointerClip(null);
             window.setPointerMode(PointerMode.NORMAL);
+
+            Assertions.assertFalse(window.confinePointer(0, 0));
+
+            window.setPointerClip(null);
 
             window.setFileDropListener(files -> Assertions.fail("nothing is dropped"));
             window.setFileDropListener(null);

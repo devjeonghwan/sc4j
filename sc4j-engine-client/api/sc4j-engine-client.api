@@ -239,6 +239,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.Camera implements 
   public float getBoundsLeft();
   public float getBoundsRight();
   public float getBoundsTop();
+  public float getMarginBottom();
+  public float getMarginLeft();
+  public float getMarginRight();
+  public float getMarginTop();
   public float getMaximumX();
   public float getMaximumY();
   public float getMaximumZoom();
@@ -274,9 +278,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.Camera implements 
   public void moveTo(float, float);
   public void scroll(float, float);
   public void setMapAlignment(org.fogofwarlabs.sc4j.engine.client.camera.MapAlignment);
+  public void setMargins(float, float, float, float);
   public void setScreenSize(int, int);
   public void setViewInsets(float, float, float, float);
   public void setZoom(float);
+  public void setZoom(float, float, float);
   public void setZoomLimits(float, float);
 }
 
@@ -1211,7 +1217,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.PointerClip {
   public int hashCode();
   public int[] toWindowBounds(int, int, int, int);
   public java.lang.String toString();
-  public static boolean isApplied(org.fogofwarlabs.sc4j.engine.client.host.PointerClip, org.fogofwarlabs.sc4j.engine.client.host.PointerMode, boolean, boolean, boolean);
+  public static boolean isApplied(org.fogofwarlabs.sc4j.engine.client.host.PointerClip, boolean, boolean, boolean);
   public static final int BOTTOM_INDEX = 3;
   public static final int LEFT_INDEX = 0;
   public static final int RIGHT_INDEX = 2;

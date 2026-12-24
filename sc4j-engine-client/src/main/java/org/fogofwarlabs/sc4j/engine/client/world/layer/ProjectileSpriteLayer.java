@@ -37,7 +37,7 @@ import java.util.function.Function;
  * <p>
  * The layer hears the predicted projectile events of a presentation bus ({@link PresentationEventBus}, {@link Delivery#PREDICTED}): a launch
  * ({@link ProjectileLaunchedEvent}) adds the flight of a projectile still in flight at the play step, and an end ({@link ProjectileEndedEvent})
- * plays the {@link ImpactSprite} of its visual type once at its last position. A retracted launch drops its flight, a retracted end lets the
+ * plays the {@link ImpactSprite} of its visual type once at the position it names. A retracted launch drops its flight, a retracted end lets the
  * flight go on, and a resync takes the projectiles in flight from the game view.
  * <p>
  * A projectile without sprite, with a sheet that is not resident yet or with an indexed colour layer is not drawn.
@@ -147,7 +147,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         /**
          * Called at a play step with an event of a tick that ran.
          * <p>
-         * Starts the impact of the projectile's flight at its last position, or drops a flight without impact.
+         * Starts the impact of the projectile's flight at the position of the event, or drops a flight without impact.
          *
          * @param event the event
          */
@@ -166,11 +166,8 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
                 return;
             }
 
-            if (flight.view.getFlight() == flight.flight) {
-                flight.x = flight.view.getX();
-                flight.y = flight.view.getY();
-            }
-
+            flight.x          = event.getX();
+            flight.y          = event.getY();
             flight.impactTick = layer.view.getGameTime();
 
             if (flight.impact == null) {

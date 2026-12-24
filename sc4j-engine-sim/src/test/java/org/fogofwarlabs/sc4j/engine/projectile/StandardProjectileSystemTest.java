@@ -268,6 +268,10 @@ final class StandardProjectileSystemTest {
         Simulation simulation = new Simulation(game);
         ProjectileSystem projectiles = game.getSystem(ProjectileSystem.KEY);
         Unit attacker = this.createUnit(game, 0, 10, 40);
+        List<String> endPositions = new ArrayList<>();
+
+        this.endAction = event -> endPositions.add(event.getX() + "," + event.getY());
+
         Projectile landing = projectiles.launch(this.bow, attacker, 130, 40);
 
         Assertions.assertNotNull(landing);
@@ -290,6 +294,7 @@ final class StandardProjectileSystemTest {
         Assertions.assertNull(projectiles.findWeapon(removed));
         Assertions.assertEquals(List.of("test:bow of 0 at 130,40", "test:bow of 0 at 130,40"), this.launches);
         Assertions.assertEquals(List.of("test:bow hit", "test:bow vanished"), this.ends);
+        Assertions.assertEquals(List.of("130,40", "10,40"), endPositions);
     }
 
     @Test

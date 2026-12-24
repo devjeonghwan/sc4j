@@ -19,8 +19,10 @@ import java.util.Locale;
  * <p>
  * The colour picture becomes an RGBA layer; the team mask is the red channel of its picture (grey for a greyscale PNG), as a scalar layer of
  * a sprite sheet reads by default.
+ * <p>
+ * A loader of a mod's own resource type ({@link PackAssets#addType}) reads the pictures its definitions name with it.
  */
-final class PackPictureUtils {
+public final class PackPictureUtils {
     /**
      * The file name ending of a PNG picture.
      */
@@ -60,7 +62,7 @@ final class PackPictureUtils {
      * @return the picture
      * @throws IOException if a file cannot be read or the picture is invalid
      */
-    static @NotNull Picture read(@NotNull ResourceFiles source, @NotNull String path) throws IOException {
+    public static @NotNull Picture read(@NotNull ResourceFiles source, @NotNull String path) throws IOException {
         String name = path.toLowerCase(Locale.ROOT);
 
         if (name.endsWith(PNG_ENDING)) {

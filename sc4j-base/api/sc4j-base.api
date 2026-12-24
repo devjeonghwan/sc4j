@@ -121,6 +121,8 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public boolean getBoolean(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public boolean getBoolean(java.lang.String, boolean) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public boolean has(java.lang.String);
+  public float getFloat(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public float getFloat(java.lang.String, float) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public int getInt(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public int getInt(java.lang.String, int) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public java.lang.Boolean findBoolean(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
@@ -138,6 +140,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonObjectReader {
   public long getLong(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public org.fogofwarlabs.sc4j.base.json.JsonObjectReader findObject(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public org.fogofwarlabs.sc4j.base.json.JsonObjectReader getObject(java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
+  public static float toFloat(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static int toInt(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;
   public static java.lang.String getElementLocation(java.lang.String, int);
   public static java.lang.String toText(java.lang.Object, java.lang.String) throws org.fogofwarlabs.sc4j.base.json.JsonFieldException;

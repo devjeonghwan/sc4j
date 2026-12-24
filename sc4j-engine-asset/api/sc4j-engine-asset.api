@@ -423,6 +423,14 @@ public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest {
   public static org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest read(org.fogofwarlabs.sc4j.engine.resource.pack.PackSource) throws java.io.IOException;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackPaletteUtils {
+  public static int parseColor(java.lang.String, java.lang.String) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackPictureUtils {
+  public static org.fogofwarlabs.sc4j.engine.resource.graphics.Picture read(org.fogofwarlabs.sc4j.engine.resource.ResourceFiles, java.lang.String) throws java.io.IOException;
+}
+
 public interface org.fogofwarlabs.sc4j.engine.resource.pack.PackSource extends org.fogofwarlabs.sc4j.engine.resource.ResourceFiles,java.io.Closeable {
   public abstract byte[] read(java.lang.String) throws java.io.IOException;
   public abstract java.lang.String getLocation();

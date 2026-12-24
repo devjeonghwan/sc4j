@@ -190,7 +190,7 @@ final class ChainFontTest {
             this.closedTextures = new ArrayList<>();
 
             this.canvas = (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class}, (proxy, method, arguments) -> {
-                if (method.getName().equals("getPixelScale") || method.getName().equals("getPixelScaleY")) {
+                if (method.getName().equals("getPixelScaleX") || method.getName().equals("getPixelScaleY")) {
                     return this.pixelScale;
                 }
 

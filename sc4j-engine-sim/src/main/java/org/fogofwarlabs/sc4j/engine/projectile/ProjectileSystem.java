@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Events: an implementation announces, at the points where its rules have them, a launched projectile ({@link ProjectileLaunchedEvent}) at its
  * start position, and a projectile that ends ({@link ProjectileEndedEvent}) when it arrived and its hit is dealt, when it vanishes without hitting
- * or when it is removed; at its last position, before it leaves the projectile pool. {@link StandardProjectileSystem} announces both.
+ * or when it is removed; with its last position, before it leaves the projectile pool. {@link StandardProjectileSystem} announces both.
  */
 public interface ProjectileSystem extends GameSystem {
     /**

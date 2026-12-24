@@ -5343,12 +5343,14 @@ public final class org.fogofwarlabs.sc4j.engine.projectile.InstantHitProjectiles
 public final class org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
   public boolean equals(java.lang.Object);
   public boolean isHit();
+  public int getX();
+  public int getY();
   public int hashCode();
   public org.fogofwarlabs.sc4j.engine.entity.Projectile getProjectile();
   public org.fogofwarlabs.sc4j.engine.entity.Unit getTargetUnit();
   public org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit getCredit();
   public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent> TYPE;
-  public void set(org.fogofwarlabs.sc4j.engine.entity.Projectile, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit, org.fogofwarlabs.sc4j.engine.entity.Unit, boolean);
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Projectile, org.fogofwarlabs.sc4j.engine.lifecycle.DamageCredit, org.fogofwarlabs.sc4j.engine.entity.Unit, int, int, boolean);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.projectile.ProjectileLaunchedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {

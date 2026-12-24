@@ -26,9 +26,10 @@
  * pack path. Each resource type the pack offers reads one section: the engine types read {@code spriteSheets}, {@code palettes},
  * {@code tilesets} (tile graphics and tileset legends), {@code pictures}, {@code sounds}, {@code stringTables}, {@code fonts} and
  * {@code files} (raw files such as dialog definitions, which a client reads itself); a mod adds a type with its own section and loader
- * ({@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addType}). The order of the sections and of their entries is free. A palette
- * file is a JSON array of {@code "#RRGGBB"} or {@code "#AARRGGBB"} strings, a string table file a JSON array of strings, a sound an
- * uncompressed PCM WAV file or an Ogg Vorbis file, kept undecoded ({@link org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound}).
+ * ({@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addType}), such as the particle styles of the engine client in the section
+ * {@code particles}. The order of the sections and of their entries is free. A palette file is a JSON array of {@code "#RRGGBB"} or
+ * {@code "#AARRGGBB"} strings, a string table file a JSON array of strings, a sound an uncompressed PCM WAV file or an Ogg Vorbis file, kept
+ * undecoded ({@link org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound}).
  * <p>
  * A sprite sheet definition gives its layers, the frame grid and the anchor; its {@code animations} are read with the content
  * ({@code engine.pack}), other fields are ignored:

@@ -8,5 +8,7 @@
  * ({@link org.fogofwarlabs.sc4j.engine.client.world.particle.ColorRamp}, {@link org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve}),
  * the pictures ({@link org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSheet}) and the world layer
  * ({@link org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleLayer}).
+ * {@link org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyleLoader} reads the styles of a pack and
+ * {@link org.fogofwarlabs.sc4j.engine.client.world.particle.ImpactParticles} plays styles where projectiles end.
  */
 package org.fogofwarlabs.sc4j.engine.client.world.particle;

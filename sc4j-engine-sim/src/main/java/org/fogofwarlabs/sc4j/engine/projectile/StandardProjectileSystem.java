@@ -531,7 +531,8 @@ public class StandardProjectileSystem implements ProjectileSystem, TickPhase {
         if (channel.isListened()) {
             ProjectileEndedEvent event = channel.prepare();
 
-            event.set(projectile, this.fillCredit(projectile), this.findTargetUnit(projectile), hit);
+            event.set(projectile, this.fillCredit(projectile), this.findTargetUnit(projectile), projectile.getPositionX(), projectile.getPositionY(),
+                      hit);
             this.ending.add(projectile);
 
             try {

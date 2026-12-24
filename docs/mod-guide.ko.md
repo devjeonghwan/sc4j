@@ -545,7 +545,7 @@ registration.getGameDefinition()
 - 시뮬레이션의 엔진 이벤트: 유닛 생명주기(아래), `UnitBlockingEvent`(`setBlocking`, 검색과 미리보기도 물음), `UnitConcealingEvent`(`setConcealed`, `setDetectingPlayers`), `PlayerOutcomeDecidedEvent`, `PlayerRelationChangedEvent`, `PlayerDepartedEvent`, `QueueEntryMovedEvent`, `QueueEntryClearedEvent`, `TriggerMessageSentEvent`와 전투 이벤트:
   - `WeaponRangingEvent`(`setRange`, 사거리 미리보기도 물음), `WeaponFiringEvent`(취소 = 발사 없음, 재사용 대기시간 없음), `WeaponFiredEvent`(투사체를 쏜 뒤, 그 투사체 또는 즉시 명중이면 `null`), `WeaponHittingEvent`(취소 = 빗나감);
   - `UnitDamagingEvent`(`setDamage`, 모든 피해, 공적과 피해 종류 또는 `null`), `UnitDamagedEvent`(피해, 흡수된 피해, 이전 체력, 치명 여부. 치명타가 유닛을 제거하기 전);
-  - `ProjectileLaunchedEvent`, `ProjectileEndedEvent`(명중 또는 소멸), 둘 다 발사 유닛, 발사 플레이어, 무기의 공적을 싣습니다.
+  - `ProjectileLaunchedEvent`, `ProjectileEndedEvent`(명중 또는 소멸, 마지막 위치 포함), 둘 다 발사 유닛, 발사 플레이어, 무기의 공적을 싣습니다.
 - 명령, 이동, 충돌, 경로: `OrderIssuingEvent`(`setOrderType`, `setTarget`, `setQueued`, `setRefusal`), `OrderIssuedEvent`, `OrderRefusedEvent`, `UnitSteppingEvent`(`setPosition`, 취소 = 유닛이 그 자리에 있음), `UnitPushingEvent`(`PushKind`로 `setPush`: `UNIT`, `OTHER_UNIT`, `BOTH`, `NONE`), `PathFailedEvent`.
 - 생산, 연구, 건설은 자기 이벤트를 가지며(위), 상태 효과 시스템도 그렇습니다(`StatusAppliedEvent`, `StatusEndedEvent`).
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
@@ -1203,6 +1203,8 @@ HUD 위젯:
 - `ParticleStyle.Builder`는 파티클을 어떻게 내보내고(`setBurst`, `setRate`, 궤적용 `setDistanceRate`, `setDuration`, `setShape`), 태어나게 하고(`setLife`, `setSpeed`, `setRise`, `setAngle`, `setSpin`, `setSize`, `setGrowth`), 수명 동안 바꾸고(`setColors(ColorRamp)`, `setGrowthCurve(LifeCurve)`, `addForce`, `setCeiling`, `setGroundKilling`, `addDeathBurst(style, count)`), 보이게 할지(`setSheet(ParticleSheet)`, 프레임을 재생하는 `setFrameCycles`, 불꽃과 불티에는 `BlendMode.ADDITIVE` 같은 `setBlendMode`, 줄무늬용 `setStretch`, `setDrawOrder`)를 정합니다. 시트가 없으면 파티클은 부드러운 흰 점입니다(`ParticleSheet.SOFT_DOT`).
 - 열린 부품은 게임이 더하는 interface입니다: `EmitterShape`(엔진 `PointShape`, `CircleShape`, `RectangleShape`)와 `ParticleForce`(중력이나 부력용 엔진 `AccelerationForce`, 시스템의 바람(`setWind`) 쪽으로 끄는 `DragForce`). 다른 모델을 원하는 게임은 `ParticleSystem`을 구현하거나 자기 레이어를 그립니다. 그 방출기는 파티클을 `ParticleBuffer`(`add`, `move`, `truncate`)에 두고 엔진의 모양과 힘을 그 위에서 돌릴 수 있습니다. `StandardParticleEmitter`의 하위 클래스는 `draw`를 재정의할 수 있고, 각 파티클의 모습은 버퍼에서 읽습니다(`getStartSize`, `getEndSize`, `getAngle`, `getFrame`).
 - `createEmitter(style, seed)`는 게임이 가지고 움직이는 방출기를 줍니다(`setPosition`, `setRate`, `emit(count)`, `setTint`, `setOpacity`, `stop`). `play(style, x, y, height)`는 한 지점에서 스타일을 한 번 재생하고, 파티클이 다 죽으면 시스템이 방출기를 버립니다. 표시 리스너가 효과를 시작합니다: 사후 이벤트가 일어난 곳에서 스타일을 재생하고, `onRetracted`에서 돌려받은 방출기를 지웁니다(`removeEmitter`). 유닛을 따르는 방출기는 매 프레임 옮기고 유닛이 떠날 때 멈춥니다.
+- `ImpactParticles(view, bus, particles, definition, styles)`는 투사체 충돌용 표시 리스너입니다: 투사체가 끝난 곳(`ProjectileEndedEvent`)에서 함수 `styles`가 그 이동 프로필에 주는 스타일을 재생합니다. 예를 들면 게임이 이동 프로필에 더한 속성이 이름으로 가리키는 스타일입니다(`null` = 파티클 없음). 보는 플레이어에게 보이는 곳만 재생하고, 취소된 끝의 방출기는 지웁니다. 하위 클래스는 `play(event)`를 덮어씁니다. 예를 들면 투사체가 맞지 않았을 때(`event.isHit()`) 다른 스타일을 재생합니다. 닫으면 구독도 닫힙니다.
+- 팩은 `particles` 절에 스타일을 정의합니다([3.3.1절](#331-팩의-부분과-리소스)).
 - 기본 시스템은 게임이 일시 정지했거나 붙잡는 시간 동안 틱이 돌지 않으면 파티클을 붙잡습니다. 이 시간은 150 ms이고, 틱 간격이 더 긴 게임은 더 길게 정합니다(`setHoldMilliseconds`). 건너뜀 뒤에는 재생한 방출기와 함께 파티클을 지웁니다.
 - `FogLayer`는 보는 플레이어가 탐색하지 않은 타일과 시야 밖 타일을 덮습니다. 음영은 맵 위 `CellFieldTexture` 하나입니다: 칸마다 값 하나가 목표로 서서히 옮겨 가고(`setFadeMilliseconds`), 이웃 칸과 평활되며(`setSmoothingPasses`), `TexelPainter`(`TexelPainter.gradient(colors)`)로 텍셀이 됩니다. 그릴 때 바뀐 텍셀 줄만 같은 텍스처에 씁니다. 기본은 타일당 선명한 텍셀 하나이고, `setTexelsPerCell`, `setSmoothingPasses`, `setFadeMilliseconds`, `setSampling(TextureSampling.LINEAR)`로 부드럽게 합니다. 미니맵도 같은 방식으로 안개를 그립니다.
 - 게임의 다른 필드(예: 맵 위 스모그)는 `CellFieldTexture`를 바로 씁니다: `FogLayer.writeSight`가 플레이어 시야를 필드에 넣고, `VisibleCellRange.writeCellTransform`이 칸 좌표에서 월드로 가는 변환을 주며, `draw(Affine2)`가 사각과 등각 격자에 필드를 그립니다. `TexelPainter`는 `0xAARRGGBB` 텍셀을 돌려주고, `gradient`는 `0xRRGGBBAA` 그리기 색을 받습니다. `CellFieldTexture`의 하위 클래스는 평활 한 번(`smooth`)이나 텍셀 샘플링(`sample`)을 자기 필터로 바꿉니다.
@@ -2407,6 +2409,10 @@ registration.registerTool("maps", (run, arguments) -> {
 - `pack.json`에서 타입마다 리소스 id에서 팩 경로로의 절 하나(`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...)를 읽습니다.
 - 스프라이트 시트, 타일셋, 글꼴, 그림의 모든 그림은 PNG 파일이며, 다른 형식은 거절합니다.
 - 스프라이트 시트 정의는 레이어를 역할로 나열합니다(`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`). 스칼라 역할은 채널 하나를 읽고(`"channel"`, 기본 빨강. 팔레트 PNG는 팔레트 색과 투명도로 읽습니다), `"trimmed": true`는 모든 프레임을 보이는 픽셀로 자릅니다. 잘린 시트는 디테일 버전을 가질 수 없습니다.
+- 파티클 스타일은 클라이언트의 리소스 타입 `ParticleStyle.RESOURCE_TYPE`입니다. 모드는 팩을 연 직후, 팩을 읽기 전에 더합니다: `pack.addType(ParticleStyle.RESOURCE_TYPE, ParticleStyleLoader.SECTION, new ParticleStyleLoader())`.
+  - `pack.json`은 `particles` 절에 스타일을 나열하고(`"particles": {"sparks": "effects/sparks.json"}`), `pack.load(ParticleStyle.RESOURCE_TYPE, ResourceKey.of("sparks"))`가 하나를 읽습니다. 읽을 때마다 새 스타일을 만드므로 읽은 스타일을 보관합니다.
+  - 정의는 `ParticleStyle.Builder`의 값을 이름으로 가집니다(`{"burst": 12, "life": [0.2, 0.5], "speed": [40, 120], "colors": [[0, "#FFF0A0"], [100, "#00401000"]], "blendMode": "additive"}`). 없는 필드는 빌더의 값을 그대로 씁니다. 필드는 `ParticleStyleLoader`의 Javadoc에 있습니다.
+  - `ParticleStyleLoader` 하위 클래스는 게임의 모양과 힘을 자기 타입 이름으로 읽습니다(`readShape`, `readForce`). 다른 형식의 로더는 그림을 `PackPictureUtils.read`로, 색을 `PackPaletteUtils.parseColor`로 읽습니다.
 
 #### 3.3.2 콘텐츠 파일
 

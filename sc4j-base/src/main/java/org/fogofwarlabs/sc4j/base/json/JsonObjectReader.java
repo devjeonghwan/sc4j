@@ -141,6 +141,28 @@ public final class JsonObjectReader {
     }
 
     /**
+     * Converts a parsed number to a {@code float}.
+     *
+     * @param value    the parsed value
+     * @param location the location of the value, for diagnostics
+     * @return the nearest {@code float} to the value
+     * @throws JsonFieldException if the value is not a number of the {@code float} range
+     */
+    public static float toFloat(@Nullable Object value, @NotNull String location) throws JsonFieldException {
+        if (!(value instanceof Number number)) {
+            throw newTypeException(location, "a number", value);
+        }
+
+        float converted = number.floatValue();
+
+        if (!Float.isFinite(converted)) {
+            throw JsonFieldException.create(JsonFieldProblem.VALUE, location, "expected a number of the float range, found {0}.", number);
+        }
+
+        return converted;
+    }
+
+    /**
      * Converts a parsed value to a string.
      *
      * @param value    the parsed value
@@ -287,6 +309,29 @@ public final class JsonObjectReader {
      */
     public @Nullable Long findLong(@NotNull String name) throws JsonFieldException {
         return this.has(name) ? this.getLong(name) : null;
+    }
+
+    /**
+     * Returns a number field of the {@code float} range.
+     *
+     * @param name the field name
+     * @return the nearest {@code float} to the value
+     * @throws JsonFieldException if the field is absent, not a number or outside the {@code float} range
+     */
+    public float getFloat(@NotNull String name) throws JsonFieldException {
+        return toFloat(this.object.get(name), this.getLocation(name));
+    }
+
+    /**
+     * Returns an optional number field of the {@code float} range.
+     *
+     * @param name         the field name
+     * @param defaultValue the value of an absent field
+     * @return the nearest {@code float} to the value
+     * @throws JsonFieldException if the field is present but not a number of the {@code float} range
+     */
+    public float getFloat(@NotNull String name, float defaultValue) throws JsonFieldException {
+        return this.has(name) ? this.getFloat(name) : defaultValue;
     }
 
     /**

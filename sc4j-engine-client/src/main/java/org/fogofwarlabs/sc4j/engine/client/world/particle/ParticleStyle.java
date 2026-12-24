@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.world.particle;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -25,8 +26,15 @@ import java.util.List;
  * <p>
  * Look: a particle shows a frame of the sheet ({@link ParticleSheet}), one picked at birth or the frames played over the life, in the blend
  * mode of the style; a stretch draws it longer along its motion. Emitters of styles of a lower draw order are drawn first.
+ * <p>
+ * A style is also a resource ({@link #RESOURCE_TYPE}), which a pack defines in a file ({@link ParticleStyleLoader}).
  */
 public final class ParticleStyle {
+    /**
+     * The resource type of the particle styles.
+     */
+    public static final @NotNull ResourceType<ParticleStyle> RESOURCE_TYPE = new ResourceType<>("particle style", ParticleStyle.class);
+
     private static final int DEFAULT_CAPACITY = 32;
     private static final float DEFAULT_SIZE = 32;
 

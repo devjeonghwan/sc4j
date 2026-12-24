@@ -5050,6 +5050,13 @@ public interface org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape
   public abstract void place(java.util.SplittableRandom, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, int);
 }
 
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.ImpactParticles implements java.lang.AutoCloseable {
+  protected org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter play(org.fogofwarlabs.sc4j.engine.projectile.ProjectileEndedEvent);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ImpactParticles(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.event.PresentationEventBus, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem, org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition, java.util.function.Function<org.fogofwarlabs.sc4j.engine.content.type.MotionProfile, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle>);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem getParticles();
+  public void close();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve {
   public float findValue(float);
   public static final int STEPS = 64;
@@ -5170,6 +5177,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSt
   public org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape getShape();
   public org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve getGrowthCurve();
   public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSheet getSheet();
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle> RESOURCE_TYPE;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder {
@@ -5204,6 +5212,15 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSt
 public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$DeathBurst {
   public int getCount();
   public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle getStyle();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyleLoader implements org.fogofwarlabs.sc4j.engine.resource.ResourceLoader<org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle> {
+  protected org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape readShape(org.fogofwarlabs.sc4j.base.json.JsonObjectReader) throws java.io.IOException;
+  protected org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleForce readForce(org.fogofwarlabs.sc4j.base.json.JsonObjectReader) throws java.io.IOException;
+  public java.lang.Object load(org.fogofwarlabs.sc4j.engine.resource.ResourceFiles, java.lang.String) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle load(org.fogofwarlabs.sc4j.engine.resource.ResourceFiles, java.lang.String) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyleLoader();
+  public static final java.lang.String SECTION = "particles";
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem extends java.lang.AutoCloseable {

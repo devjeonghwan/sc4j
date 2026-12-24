@@ -38,8 +38,9 @@ import java.util.List;
  * <p>
  * Events: an implementation announces each added entry ({@link QueueEntryAddedEvent}), each emptied slot with its cause
  * ({@link QueueEntryClearedEvent}: the unit was made and placed, the entry was cancelled), each entry that changes its slot
- * ({@link QueueEntryMovedEvent}) and each made unit after its entry left the queue ({@link UnitProducedEvent}). An implementation that advances
- * queues by ticks asks before each advance, also before the front entry starts ({@link ProductionAdvancingEvent}).
+ * ({@link QueueEntryMovedEvent}), each made unit after its entry left the queue ({@link UnitProducedEvent}) and each front entry that starts to
+ * wait before it starts, once per wait ({@link ProductionWaitStartedEvent}). An implementation that advances queues by ticks asks before each
+ * advance, also before the front entry starts ({@link ProductionAdvancingEvent}).
  * <p>
  * Units off the map ({@link Unit#isInWorld()}) do not advance their queue.
  */
@@ -116,17 +117,6 @@ public interface ProductionSystem extends GameSystem {
      * @return {@code true} if the front entry waits for capacity, {@code false} otherwise
      */
     boolean isWaitingForCapacity(@NotNull Unit producer);
-
-    /**
-     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}).
-     * <p>
-     * The default returns {@link ProductionWaits#NONE}, which holds no waits.
-     *
-     * @return the waits that started in the latest tick, dropped by the caller once taken
-     */
-    default @NotNull ProductionWaits getWaitStarts() {
-        return ProductionWaits.NONE;
-    }
 
     /**
      * Returns what training a unit type costs.

@@ -933,6 +933,7 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardNotifications {
   public static final int ATTACK_INTERVAL_MILLISECONDS = 10000;
   public void close();
   public void subscribe(org.fogofwarlabs.sc4j.engine.event.PresentationEventBus);
+  public void update();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardOptionsPopup {

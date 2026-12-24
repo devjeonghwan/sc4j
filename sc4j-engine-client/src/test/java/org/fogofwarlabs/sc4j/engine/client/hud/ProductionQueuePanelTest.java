@@ -36,11 +36,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Tests the queue panel hosted in the engine game screen's console: its slots, the cancels they press, its layout and the waits it tells.
+ * Tests the queue panel hosted in the engine game screen's console: its slots, the cancels they press, its layout and the waiting verdict it shows.
  */
 final class ProductionQueuePanelTest {
     private static final int WIDTH = 800;
@@ -52,7 +50,6 @@ final class ProductionQueuePanelTest {
     private static final int GOLD = 500;
     private static final int BUILDING_GOLD = 2000;
     private static final int KEEPER_COST = 50;
-    private static final @NotNull String SUPPLY_MESSAGE = "Not enough supply.";
     private static final float HALF_DIVISOR = 2;
     private static final float NARROW_PANEL_WIDTH = 120;
     /**
@@ -60,30 +57,6 @@ final class ProductionQueuePanelTest {
      */
     private static final float SMALLEST_SLOT = 36;
     private static final int SITE_TRIES = 16;
-
-    /**
-     * Keeps the messages of the producers that start waiting for supply.
-     */
-    private static final class WaitingListener implements HudListener {
-        private final @NotNull List<@NotNull String> messages;
-
-        private WaitingListener() {
-            this.messages = new ArrayList<>();
-        }
-
-        /**
-         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}), once per
-         * producer and wait and for at most one producer per update.
-         *
-         * @param producer the producer
-         * @param refusal  the refused verdict of the wait, for example a missing capacity
-         * @param message  the wait as a short message line in the HUD's locale, for example {@code Not enough Supply.}
-         */
-        @Override
-        public void onProductionWaiting(@NotNull Unit producer, @NotNull ActionVerdict refusal, @NotNull String message) {
-            this.messages.add(message);
-        }
-    }
 
     /**
      * Takes the queue region with an empty panel and controls no replay player.
@@ -391,7 +364,7 @@ final class ProductionQueuePanelTest {
     }
 
     @Test
-    void a_front_entry_that_waits_for_supply_is_told_once() throws IOException {
+    void a_front_entry_that_waits_for_supply_shows_its_waiting_verdict_until_it_starts() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         SkirmishScenario content = skirmish.getScenario();
         GameSession session = skirmish.getSession();
@@ -399,7 +372,6 @@ final class ProductionQueuePanelTest {
         Player player = session.getLocalPlayer();
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
-        WaitingListener listener = new WaitingListener();
 
         Assertions.assertNotNull(player);
 
@@ -418,7 +390,6 @@ final class ProductionQueuePanelTest {
                                                                   type -> type.getId().getName(), screen.getTexts());
 
             screen.getHud().setQueueDisplay(panel);
-            screen.addListener(listener);
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             production.enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(), OrderTarget.NONE);
             session.runTick();
@@ -426,12 +397,11 @@ final class ProductionQueuePanelTest {
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(findWaitingVerdict(skirmish, keep).isAllowed());
-            Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the wait is told");
 
             session.runTick();
             screen.update(0);
 
-            Assertions.assertEquals(List.of(SUPPLY_MESSAGE), listener.messages, "the same wait is told once");
+            Assertions.assertFalse(findWaitingVerdict(skirmish, keep).isAllowed(), "the entry still waits");
 
             game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
             Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y));

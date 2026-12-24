@@ -32,22 +32,6 @@ public final class OrderRefusedEvent extends PostEvent {
         target.set(source.getUnit(), source.getOrderType(), source.getTarget(), source.isQueued(), source.getRefusal());
     }
 
-    /**
-     * Tests whether two refusals have the same reason, requirement result, missing resource or capacity and site refusal name.
-     */
-    private static boolean hasSameRefusal(@Nullable ActionVerdict first, @Nullable ActionVerdict second) {
-        if (first == second) {
-            return true;
-        }
-
-        return first != null && second != null &&
-               first.getReason() == second.getReason() &&
-               Objects.equals(first.getRequirement(), second.getRequirement()) &&
-               first.getResourceKind() == second.getResourceKind() &&
-               first.getCapacityKind() == second.getCapacityKind() &&
-               Objects.equals(first.findSiteRefusalName(), second.findSiteRefusalName());
-    }
-
 
     private @Nullable Unit unit;
 
@@ -162,12 +146,14 @@ public final class OrderRefusedEvent extends PostEvent {
      */
     @Override
     public boolean equals(@Nullable Object other) {
+        ActionVerdict filled = this.refusal;
+
         return other instanceof OrderRefusedEvent event &&
                event.unit == this.unit &&
                event.orderType == this.orderType &&
                event.target.equals(this.target) &&
                event.queued == this.queued &&
-               hasSameRefusal(event.refusal, this.refusal);
+               (filled != null ? filled.hasSameValues(event.refusal) : event.refusal == null);
     }
 
     /**

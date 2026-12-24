@@ -482,7 +482,7 @@ registration.getGameDefinition()
   - `isOffered(producer, type)`는 생산자가 유닛 타입을 제시하는지 알려 줍니다: 소유자, 대기열, `TRAINS`, 충족할 수 있는 요구 조건. 커맨드 카드와 집결 행동이 이것을 읽습니다.
   - `setQueueRemainingTime(producer, time)`과 `setResearchRemainingTime(producer, time)`은 시작한 항목과 연구의 남은 시간을 바꿉니다.
   - `ProductionAdvancingEvent`와 `ResearchAdvancingEvent`는 한 틱에 얼마나 나아가는지 정합니다(`setAmount`, 취소 = 진행 없음).
-  - 이벤트: `QueueEntryAddedEvent`, `ClearCause`(`PRODUCED`, `CANCELLED` 또는 게임 자신의 것)를 가진 `QueueEntryClearedEvent`, `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
+  - 이벤트: `QueueEntryAddedEvent`, `ClearCause`(`PRODUCED`, `CANCELLED` 또는 게임 자신의 것)를 가진 `QueueEntryClearedEvent`, `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`, 그리고 맨 앞 항목이 인구 같은 것을 기다리기 시작할 때 한 번 나오는 `ProductionWaitStartedEvent`(생산자와 판정).
   - 표준 생산은 만든 유닛을 생산자 둘레의 빈 위치에 놓습니다. 맵 밖 생산자는 대기열과 연구를 멈춥니다.
   - 클라이언트는 생산자의 소유자가 유닛을 보는 동안만 유닛 위의 집결 지점을 보여 주고, 아니면 소유자가 마지막으로 본 자리에 보여 줍니다.
 - 적재는 선택 사항입니다: 유닛을 싣는 게임은 적재 시스템을 등록하고(`builder.useSystem(CargoSystem.KEY, context -> new StandardCargoSystem.Builder().build())`), 다른 게임에는 없습니다(`game.findSystem(CargoSystem.KEY)`).
@@ -520,7 +520,7 @@ registration.getGameDefinition()
 - `PhaseSchedule`은 틱 종류(진행, 일시정지, 준비)와 주기를 정합니다: `PhaseSchedule.RUNNING.withPeriod(8, 0)`은 게임 시간이 8의 배수인 틱에 돌며, 컴퓨터 플레이어의 결정 간격과 트리거 간격이 이렇게 동작합니다.
 - 준비 틱(`Simulation.setupTick()`, 첫 틱 전)은 일정이 준비 틱을 포함하는 단계를 돌립니다(`PhaseSchedule.RUNNING_AND_SETUP` 등).
   - 시뮬레이션의 틱 리스너는 그때마다 듣습니다(`TickListener.onSetupTick(game)`, 아무것도 하지 않는 기본 구현).
-  - 준비 틱 전에 더한 리스너는 준비 틱이 낸 효과를 틱 `TickEffects.SETUP_TICK`으로 제출합니다. 저널은 이를 롤백용으로 보관하지 않고, 다른 틱의 효과처럼 다음 재생 단계에서 재생합니다(`SoundEffectListener`와 `ProductionWaitListener`가 이렇게 합니다).
+  - 준비 틱 전에 더한 리스너는 준비 틱이 낸 효과를 틱 `TickEffects.SETUP_TICK`으로 제출합니다. 저널은 이를 롤백용으로 보관하지 않고, 다른 틱의 효과처럼 다음 재생 단계에서 재생합니다(`SoundEffectListener`가 이렇게 합니다).
 - 이동 시스템의 이동 상태(`MotionState`, `MovementSystem.getMotionState()`)는 엔진 내부입니다. 게임은 `MovementSystem` 변경 메서드로 이동을 바꿉니다.
 - `MovementSystem`은 `translate(unit, dx, dy)`(위치, 목적지, 경유점을 함께), `setHeading(unit, direction)`, `setSpeed(unit, speed)`로 이동을 바로 바꿉니다. 못 하는 시스템은 `UnsupportedOperationException`을 던집니다.
 - `MovementSystem.setImmovable(unit, true)`는 유닛을 그 자리에 세우고 자리를 지키게 합니다(`isImmovable`): 표준 충돌은 밀지 않고 표준 배치는 막는 유닛으로 셉니다. 목적지나 `setImmovable(unit, false)`가 이를 끝냅니다.
@@ -1271,7 +1271,7 @@ HUD 위젯:
   - 월드 레이어는 부분 단계가 부르는 `WorldLayer.update(FrameTime)`에서 시간 있는 시각을 돌립니다.
 - `setHud`(게임 자신의 `HudLayer`).
 - `setWaitingDialog`(`WaitingDialog`, 네트워크 세션에서만 만듦. 기본값은 화면 글꼴의 엔진 창).
-- `setNotices`(`ScreenNotices`, 기본값 `StandardScreenNotices`, `screen.addListener`로 더하고 `removeListener`로 빼는 `HudListener`들의 공급원). 대기를 시작한 생산자는 시뮬레이션의 `ProductionWaitListener`에서 오며, 화면은 갱신 때 저널의 재생 단계(`TickEffects.play()`)로 듣되, 생산자가 대기를 시작한 그 유닛일 때만 듣습니다.
+- `setNotices`(`ScreenNotices`, 기본값 `StandardScreenNotices`, `screen.addListener`로 더하고 `removeListener`로 빼는 `HudListener`들의 공급원: HUD 누름, 선택, 거부된 행동). 대기를 시작한 생산자는 `ProductionWaitStartedEvent`이며, 클라이언트는 이를 표시 버스(`PartContext.findPresentationEvents()`)에서 듣습니다.
 - `setInput`(`ScreenInput`. 컨텍스트의 `getIssuerStep()`과 `getHudStep()`은 게임 자신의 경로를 위한 화면의 단계).
 
 갱신:
@@ -1355,7 +1355,7 @@ HUD 위젯:
 - 옵션(`StandardOptionsPopup`): 모드의 게임 내 옵션, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정. 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도는 선택 목록으로 보입니다([2.11.4절](#2114-엔진-설정)).
 - 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
 - Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
-- 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음을 모습의 소리와 함께 알립니다.
+- 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음, 대기를 시작한 생산자를 모습의 소리와 함께 알립니다.
 
 자체 클라이언트:
 

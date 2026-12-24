@@ -531,7 +531,12 @@ final class StandardProductionSystemTest {
 
     @Test
     void requirements_and_supply_hold_production_back() {
-        Game game = this.createGame();
+        List<Unit> waitingProducers = new ArrayList<>();
+        List<CapacityKind> waitedCapacities = new ArrayList<>();
+        Game game = this.createGame((context, bus) -> bus.addListener(ProductionWaitStartedEvent.TYPE, event -> {
+            waitingProducers.add(event.getProducer());
+            waitedCapacities.add(event.getVerdict().getCapacityKind());
+        }));
         Player player = game.getPlayer(0);
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         Unit producer = SkirmishScenario.spawnUnit(game, player, this.barracks, 100, 100);
@@ -547,14 +552,12 @@ final class StandardProductionSystemTest {
 
         this.runTicks(game, 1);
 
-        Assertions.assertEquals(1, production.getWaitStarts().getCount(), "the wait starts in the first tick");
-        Assertions.assertSame(producer, production.getWaitStarts().getProducer(0));
-        Assertions.assertSame(this.supply, production.getWaitStarts().getVerdict(0).getCapacityKind());
+        Assertions.assertEquals(List.of(producer), waitingProducers, "the wait starts in the first tick");
+        Assertions.assertEquals(List.of(this.supply), waitedCapacities);
 
-        production.getWaitStarts().clear();
         this.runTicks(game, 2 * SOLDIER_TIME);
 
-        Assertions.assertEquals(0, production.getWaitStarts().getCount(), "a wait starts once");
+        Assertions.assertEquals(List.of(producer), waitingProducers, "a wait starts once");
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(0, production.getQueueRemainingTime(producer));
         Assertions.assertTrue(production.isWaitingForCapacity(producer), "the front entry waits for supply");
@@ -569,60 +572,6 @@ final class StandardProductionSystemTest {
 
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.soldier));
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, player, this.knight));
-    }
-
-    @Test
-    void the_wait_listener_tells_a_wait_at_the_play_step_while_its_producer_stays_in_the_game() {
-        Game game = this.createGame();
-        Simulation simulation = new Simulation(game);
-        Player player = game.getPlayer(0);
-        ProductionSystem production = game.getSystem(ProductionSystem.KEY);
-        Unit staying = SkirmishScenario.spawnUnit(game, player, this.barracks, 100, 100);
-        Unit leaving = SkirmishScenario.spawnUnit(game, player, this.barracks, 200, 100);
-        List<Unit> told = new ArrayList<>();
-
-        Assertions.assertNotNull(staying);
-        Assertions.assertNotNull(leaving);
-
-        simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(), (producer, verdict) -> told.add(producer)));
-        game.getSystem(EconomySystem.KEY).setAmount(player, this.ore, 2 * SOLDIER_COST);
-
-        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, staying, this.soldier));
-        Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, leaving, this.soldier));
-
-        simulation.tick();
-
-        Assertions.assertEquals(List.of(), told, "the tick only submits the waits");
-
-        game.getUnitLifecycle().remove(leaving, RemovalCause.REMOVED);
-
-        int played = simulation.getEffects().play();
-
-        Assertions.assertEquals(2, played, "both waits play");
-        Assertions.assertEquals(List.of(staying), told, "a producer that left the game before the play step is not told");
-    }
-
-    @Test
-    void the_wait_listener_tells_a_wait_of_a_setup_tick_at_the_next_play_step() {
-        Game game = this.createGame();
-        Simulation simulation = new Simulation(game);
-        ProductionWaits waits = game.getSystem(ProductionSystem.KEY).getWaitStarts();
-        Unit producer = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.barracks, 100, 100);
-        List<Unit> told = new ArrayList<>();
-
-        Assertions.assertNotNull(producer);
-
-        simulation.addTickListener(new ProductionWaitListener(simulation.getEffects(), (unit, verdict) -> told.add(unit)));
-
-        // Records a wait as one the setup tick started.
-        waits.record(simulation.getTick(), producer, ActionVerdict.ofMissingCapacity(this.supply));
-        simulation.setupTick();
-
-        Assertions.assertEquals(List.of(), told, "the setup tick only submits the wait");
-        Assertions.assertEquals(0, waits.getCount(), "the listener drops the wait");
-        Assertions.assertEquals(0, simulation.getEffects().getPendingCount(), "the wait of a setup tick is final");
-        Assertions.assertEquals(1, simulation.getEffects().play());
-        Assertions.assertEquals(List.of(producer), told);
     }
 
     @Test

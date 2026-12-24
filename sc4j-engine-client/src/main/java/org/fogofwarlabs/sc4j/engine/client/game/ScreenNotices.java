@@ -3,27 +3,26 @@ package org.fogofwarlabs.sc4j.engine.client.game;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudListener;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 /**
- * Tells a game screen's {@link HudListener}s of HUD presses, refused actions, selections and production waits.
+ * Tells a game screen's {@link HudListener}s of HUD presses, refused actions and selections.
  * <p>
  * The screen frames each input event with {@link #beginEvent} and {@link #endEvent} and calls {@link #update} at every frame. The engine
  * default is {@link StandardScreenNotices}.
  */
-public interface ScreenNotices extends ProductionWaitListener.Handler {
+public interface ScreenNotices {
     /**
-     * Adds a listener of the HUD's button presses, selections, refused actions and waiting producers, called after the listeners added before it.
+     * Adds a listener of the HUD's button presses, selections and refused actions, called after the listeners added before it.
      *
      * @param listener the listener
      */
     void addListener(@NotNull HudListener listener);
 
     /**
-     * Removes a listener of the HUD's button presses, selections, refused actions and waiting producers.
+     * Removes a listener of the HUD's button presses, selections and refused actions.
      *
      * @param listener the listener
      * @return {@code true} if the notices held the listener, {@code false} otherwise
@@ -66,7 +65,7 @@ public interface ScreenNotices extends ProductionWaitListener.Handler {
     void reportSelection(@NotNull List<@NotNull Unit> units);
 
     /**
-     * Tells the listeners of the production waits since the last update.
+     * Updates the notices at every frame, after the screen played the effects of the frame ({@link GameScreen#playEffects}).
      */
     void update();
 }

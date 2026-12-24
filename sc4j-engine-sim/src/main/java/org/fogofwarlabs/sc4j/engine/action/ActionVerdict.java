@@ -8,13 +8,15 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Objects;
+
 /**
  * Says whether an action of a player may happen now, and why not, for an order, a training, a research, a construction, a cancel, a rally
  * point, a load or an ability. {@link PlayerActions} returns the verdict of what it did or checked. A refused action changes nothing.
  * <p>
- * Verdicts are immutable and compare by identity. The verdicts without detail are shared constants; a verdict that names a resource or capacity
- * kind or a requirement result is created by its factory. A game creates the site refusals of its own rules once ({@link #ofSiteRefusal}) and
- * keeps each as a constant.
+ * Verdicts are immutable and compare by identity; {@link #hasSameValues} compares their values. The verdicts without detail are shared
+ * constants; a verdict that names a resource or capacity kind or a requirement result is created by its factory. A game creates the site
+ * refusals of its own rules once ({@link #ofSiteRefusal}) and keeps each as a constant.
  * {@snippet :
  * public static final ActionVerdict TOO_CLOSE = ActionVerdict.ofSiteRefusal("my-mod:too-close-to-resources");
  *}
@@ -264,6 +266,22 @@ public final class ActionVerdict {
      */
     public @Nullable String findSiteRefusalName() {
         return this.siteRefusal;
+    }
+
+    /**
+     * Tests whether another verdict has the same reason, requirement result, missing resource or capacity kind and site refusal name.
+     *
+     * @param other the other verdict, or {@code null}
+     * @return {@code true} if both verdicts have the same values, {@code false} otherwise or for {@code null}
+     */
+    public boolean hasSameValues(@Nullable ActionVerdict other) {
+        return other == this ||
+               other != null &&
+               other.reason == this.reason &&
+               Objects.equals(other.requirement, this.requirement) &&
+               other.resourceKind == this.resourceKind &&
+               other.capacityKind == this.capacityKind &&
+               Objects.equals(other.siteRefusal, this.siteRefusal);
     }
 
 

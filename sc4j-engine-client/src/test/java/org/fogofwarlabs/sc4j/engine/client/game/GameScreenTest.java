@@ -550,10 +550,6 @@ final class GameScreenTest {
         }
 
         @Override
-        public void onWaitStarted(@NotNull Unit producer, @NotNull ActionVerdict verdict) {
-        }
-
-        @Override
         public void update() {
             this.updates++;
         }

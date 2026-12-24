@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPacker;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.build.SpriteSheetBuilder;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,9 +37,10 @@ import java.util.Map;
  * of {@code frameWidth} by {@code frameHeight} pixels, frame {@code row * columns + column}, with one anchor for every frame.
  * <p>
  * Each layer names its role by the role names of the pack ({@link PackAssets#addLayerRole}) and its PNG picture of the whole grid. A colour
- * or data role reads the picture as RGBA; a scalar role reads one channel ({@code "channel"}, by default red, grey for a greyscale PNG) as
- * 8-bit values, a palette PNG through its palette colours and transparency. Every picture is the layer of the whole atlas and every frame is
- * its grid cell, unless the definition asks to cut every frame to its visible box ({@code "trimmed": true}, {@link SpriteSheetBuilder}).
+ * or data role reads the picture as RGBA; a scalar role reads one channel ({@code "channel"}, by default red for every scalar role, grey for a
+ * greyscale PNG) as 8-bit values, a palette PNG through its palette colours and transparency. Every picture is the layer of the whole atlas and
+ * every frame is its grid cell, unless the definition asks to cut every frame to its visible box ({@code "trimmed": true},
+ * {@link SpriteSheetBuilder}).
  */
 final class PackSpriteSheetUtils {
     /**
@@ -104,6 +106,7 @@ final class PackSpriteSheetUtils {
     private static final int GREEN_SHIFT = 8;
     private static final int BLUE_SHIFT = 0;
     private static final int CHANNEL_MASK = 0xFF;
+    private static final int RGB_MASK = 0xFFFFFF;
 
     /**
      * The value of the alpha channel of a picture without alpha.
@@ -115,6 +118,15 @@ final class PackSpriteSheetUtils {
      */
     private static final int GREY_SAMPLE_SIZE = 8;
     private static final int WIDE_GREY_SAMPLE_SIZE = 16;
+
+    /**
+     * The largest atlas width and height of a trimmed sheet.
+     */
+    private static final int MAXIMUM_EXTENT = 16384;
+    /**
+     * The free pixels between the frames of a trimmed sheet: one for each of two neighbours, which holds the edge colour of its frame.
+     */
+    private static final int FRAME_PADDING = 2;
 
     /**
      * The signature that starts every PNG file.
@@ -225,7 +237,9 @@ final class PackSpriteSheetUtils {
     private static @NotNull SpriteSheet buildTrimmed(@NotNull List<@NotNull SheetLayer> layers,
                                                      int frameWidth, int frameHeight, int columns, int rows,
                                                      int anchorX, int anchorY) {
-        SpriteSheetBuilder builder = SpriteSheetBuilder.create(frameWidth, frameHeight, anchorX, anchorY).setTrimmed(true);
+        SpriteSheetBuilder builder = SpriteSheetBuilder.create(frameWidth, frameHeight, anchorX, anchorY)
+                                                       .setPacker(new AtlasPacker(MAXIMUM_EXTENT, MAXIMUM_EXTENT, 1, FRAME_PADDING))
+                                                       .setTrimmed(true);
         int[] values = new int[frameWidth * frameHeight];
 
         for (int frameIndex = 0; frameIndex < columns * rows; frameIndex++) {
@@ -244,7 +258,51 @@ final class PackSpriteSheetUtils {
             builder.addFrame(frame);
         }
 
-        return builder.build();
+        SpriteSheet sheet = builder.build();
+
+        for (SheetLayer layer : sheet.getLayers()) {
+            if (layer.getRole().getKind() == RoleKind.COLOR) {
+                PixelStorage storage = extendEdgeColors(sheet.getLayout(), (PixelStorage) layer.getStorage());
+
+                sheet = sheet.withLayer(SheetLayer.of(layer.getRole(), storage));
+            }
+        }
+
+        return sheet;
+    }
+
+    /**
+     * Copies the colours at the edges of every frame into the pixels around it with alpha {@code 0}, so that a linear sample at the edge blends
+     * the alpha and keeps the colour.
+     */
+    private static @NotNull PixelStorage extendEdgeColors(@NotNull SpriteLayout layout, @NotNull PixelStorage storage) {
+        int atlasWidth = storage.getWidth();
+        int atlasHeight = storage.getHeight();
+        int[] colors = new int[atlasWidth * atlasHeight];
+
+        storage.copyValues(0, 0, atlasWidth, atlasHeight, colors, 0);
+
+        for (int frameIndex = 0; frameIndex < layout.getFrameCount(); frameIndex++) {
+            SpriteFrame frame = layout.getFrame(frameIndex);
+            int width = frame.getWidth();
+            int height = frame.getHeight();
+
+            if (width == 0 || height == 0) {
+                continue;
+            }
+
+            for (int row = -1; row <= height; row++) {
+                int targetRow = (frame.getAtlasY() + row) * atlasWidth + frame.getAtlasX();
+                int sourceRow = (frame.getAtlasY() + Math.clamp(row, 0, height - 1)) * atlasWidth + frame.getAtlasX();
+                int step = row < 0 || row == height ? 1 : width + 1;
+
+                for (int column = -1; column <= width; column += step) {
+                    colors[targetRow + column] = colors[sourceRow + Math.clamp(column, 0, width - 1)] & RGB_MASK;
+                }
+            }
+        }
+
+        return PixelStorage.ofRgba(atlasWidth, atlasHeight, colors);
     }
 
     private static byte @NotNull [] toBytes(int @NotNull [] values) {

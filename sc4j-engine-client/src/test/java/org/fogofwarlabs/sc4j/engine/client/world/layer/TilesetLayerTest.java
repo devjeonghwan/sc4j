@@ -6,8 +6,10 @@ import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -33,7 +35,8 @@ import java.util.Set;
 
 /**
  * Tests that {@link TilesetLayer} draws the final tiles of the terrain's tile layer, reads a tile again after the game changed it, draws each tile
- * as the layer of its picture in the tile arrays of the pool and draws diamond tiles into the boxes of the diamonds on isometric maps.
+ * as the layer of its picture in the tile arrays of the pool, draws diamond tiles into the boxes of the diamonds on isometric maps and
+ * transforms square tiles to fill the diamonds.
  */
 final class TilesetLayerTest {
     private static final int TILE_SIZE = 2;
@@ -79,11 +82,38 @@ final class TilesetLayerTest {
      * @return the created {@link Canvas} instance
      */
     private static @NotNull Canvas createLayerCanvas(@NotNull Set<@NotNull Integer> layers, @NotNull List<float @NotNull []> boxes) {
+        return createLayerCanvas(layers, boxes, new ArrayList<>());
+    }
+
+    /**
+     * Creates a canvas of one pixel per unit that records the drawn texture array layers and the transforms.
+     *
+     * @param layers     the drawn layers
+     * @param boxes      the x, y, width and height of each drawn layer
+     * @param transforms the transforms, one for each that was still set at a drawn layer
+     * @return the created {@link Canvas} instance
+     */
+    private static @NotNull Canvas createLayerCanvas(@NotNull Set<@NotNull Integer> layers, @NotNull List<float @NotNull []> boxes,
+                                                     @NotNull List<@NotNull Affine2> transforms) {
+        List<Affine2> pending = new ArrayList<>();
+        CanvasState state = pending::clear;
+
         return (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class}, (proxy, method, arguments) -> {
             if (method.getName().equals("drawTextureLayer") && arguments.length == PART_ARGUMENTS) {
                 layers.add((Integer) arguments[LAYER_ARGUMENT]);
                 boxes.add(new float[]{(Float) arguments[BOX_ARGUMENT], (Float) arguments[BOX_ARGUMENT + 1], (Float) arguments[BOX_ARGUMENT + 2],
                                       (Float) arguments[BOX_ARGUMENT + 3]});
+                transforms.addAll(pending);
+
+                return null;
+            }
+
+            if (method.getName().equals("save")) {
+                return state;
+            }
+
+            if (method.getName().equals("transform")) {
+                pending.add(new Affine2((Affine2) arguments[0]));
 
                 return null;
             }
@@ -121,6 +151,18 @@ final class TilesetLayerTest {
      * @param boxes      the x, y, width and height of each drawn tile
      */
     private static void drawWholeMap(@NotNull GameView view, @NotNull WorldProjection projection, @NotNull List<float @NotNull []> boxes) {
+        drawWholeMap(view, projection, TileShape.DIAMOND, createLayerCanvas(new HashSet<>(), boxes));
+    }
+
+    /**
+     * Draws every cell of a view's terrain once in a viewport that shows the whole map.
+     *
+     * @param view       the view
+     * @param projection the projection of the viewport
+     * @param shape      the shape of the tile pictures
+     * @param canvas     the canvas
+     */
+    private static void drawWholeMap(@NotNull GameView view, @NotNull WorldProjection projection, @NotNull TileShape shape, @NotNull Canvas canvas) {
         GridTopology grid = view.getTerrain().getTileGrid();
         ViewTransform viewport = new ViewTransform(projection);
 
@@ -128,8 +170,7 @@ final class TilesetLayerTest {
                      projection.getProjectedTop(grid.getWorldWidth(), grid.getWorldHeight()), 1);
 
         try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
-             TilesetLayer layer = new TilesetLayer(createLayerCanvas(new HashSet<>(), boxes), view, DetailSet.of(createGraphics(TileShape.DIAMOND)),
-                                                   TerrainLayerKey.TILE, residency.getPool())) {
+             TilesetLayer layer = new TilesetLayer(canvas, view, DetailSet.of(createGraphics(shape)), TerrainLayerKey.TILE, residency.getPool())) {
             view.getTerrain().fillLayer(TerrainLayerKey.TILE, GROUND_TILE);
             layer.draw(viewport);
         }
@@ -229,5 +270,49 @@ final class TilesetLayerTest {
             Assertions.assertEquals(DIAMOND_WIDTH, box[2], DELTA, "the width of a diamond");
             Assertions.assertEquals(DIAMOND_HEIGHT, box[3], DELTA, "the height of a diamond");
         }
+    }
+
+    @Test
+    void square_tiles_in_an_isometric_projection_are_transformed_to_fill_the_diamonds() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        GridTopology grid = view.getTerrain().getTileGrid();
+        List<float[]> boxes = new ArrayList<>();
+        List<Affine2> transforms = new ArrayList<>();
+        Set<String> tops = new HashSet<>();
+
+        drawWholeMap(view, new IsometricProjection(grid.getCellWidth(), DIAMOND_WIDTH, DIAMOND_HEIGHT), TileShape.SQUARE,
+                     createLayerCanvas(new HashSet<>(), boxes, transforms));
+
+        Assertions.assertEquals(grid.getColumnCount() * grid.getRowCount(), boxes.size(), "every cell once");
+        Assertions.assertEquals(boxes.size(), transforms.size(), "one transform for each tile");
+
+        for (int index = 0; index < boxes.size(); index++) {
+            Affine2 transform = transforms.get(index);
+            float topX = transform.transformX(0, 0);
+            float topY = transform.transformY(0, 0);
+
+            Assertions.assertArrayEquals(new float[]{0, 0, TILE_SIZE, TILE_SIZE}, boxes.get(index), "the picture at its own size");
+            Assertions.assertEquals(topX + DIAMOND_WIDTH / HALF_DIVISOR, transform.transformX(TILE_SIZE, 0), DELTA, "the right corner");
+            Assertions.assertEquals(topY + DIAMOND_HEIGHT / HALF_DIVISOR, transform.transformY(TILE_SIZE, 0), DELTA, "the right corner");
+            Assertions.assertEquals(topX - DIAMOND_WIDTH / HALF_DIVISOR, transform.transformX(0, TILE_SIZE), DELTA, "the left corner");
+            Assertions.assertEquals(topY + DIAMOND_HEIGHT / HALF_DIVISOR, transform.transformY(0, TILE_SIZE), DELTA, "the left corner");
+
+            tops.add(Math.round(topX) + " " + Math.round(topY));
+        }
+
+        Assertions.assertEquals(boxes.size(), tops.size(), "every diamond once");
+    }
+
+    @Test
+    void tiles_drawn_into_boxes_are_not_transformed() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        int cellWidth = view.getTerrain().getTileGrid().getCellWidth();
+        List<Affine2> transforms = new ArrayList<>();
+        Canvas canvas = createLayerCanvas(new HashSet<>(), new ArrayList<>(), transforms);
+
+        drawWholeMap(view, new SquareProjection(), TileShape.SQUARE, canvas);
+        drawWholeMap(view, new IsometricProjection(cellWidth, DIAMOND_WIDTH, DIAMOND_HEIGHT), TileShape.DIAMOND, canvas);
+
+        Assertions.assertTrue(transforms.isEmpty());
     }
 }

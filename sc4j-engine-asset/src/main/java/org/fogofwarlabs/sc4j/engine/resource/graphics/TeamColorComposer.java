@@ -11,8 +11,8 @@ import java.io.IOException;
  * read from the mask's red channel after its swizzle. A fully transparent pixel composes to {@code 0}.
  * <p>
  * A frame composes at the colour layer's resolution: its atlas rectangle times {@code colorWidth / atlasWidth}, which must be whole texels.
- * A mask of another resolution is sampled at the nearest texel ({@link #readScalar}). Palette indices compose only with a palette, so a
- * colour layer of {@link PixelFormat#INDEXED_8} is refused.
+ * A mask of another resolution is sampled at the nearest texel. Palette indices compose only with a palette, so a colour layer of
+ * {@link PixelFormat#INDEXED_8} is refused.
  */
 public final class TeamColorComposer {
     private static final int ALPHA_SHIFT = 24;
@@ -124,35 +124,8 @@ public final class TeamColorComposer {
     }
 
     /**
-     * Reads a scalar layer over one frame in colour texels: for each texel of the frame's colour rectangle ({@link #composeArgb}), row-major,
-     * the red channel after the layer's swizzle at the nearest texel of the layer, {@code 0} up to {@code 255}.
-     *
-     * @param sheet       the sheet, with a colour layer and a layer of the role
-     * @param frame       the frame index
-     * @param role        the role of the scalar layer
-     * @param destination receives the values
-     * @param offset      the index of the first value in the destination
-     * @throws IllegalArgumentException  if the sheet has no colour layer or no layer of the role, or the frame does not cover whole colour texels
-     * @throws IndexOutOfBoundsException if the sheet has no such frame or the destination has too little room
-     * @throws IOException               if a layer's texels cannot be read
-     */
-    public static void readScalar(@NotNull SpriteSheet sheet, int frame, @NotNull LayerRole role,
-                                  int @NotNull [] destination, int offset) throws IOException {
-        SpriteLayout layout = sheet.getLayout();
-        SpriteFrame spriteFrame = layout.getFrame(frame);
-        LayerStorage color = sheet.getLayer(LayerRoles.COLOR).getStorage();
-        SheetLayer layer = sheet.getLayer(role);
-        int left = toTexel(spriteFrame.getAtlasX(), color.getWidth(), layout.getAtlasWidth());
-        int top = toTexel(spriteFrame.getAtlasY(), color.getHeight(), layout.getAtlasHeight());
-        int width = toTexel(spriteFrame.getWidth(), color.getWidth(), layout.getAtlasWidth());
-        int height = toTexel(spriteFrame.getHeight(), color.getHeight(), layout.getAtlasHeight());
-
-        readScalar(layer, color, left, top, width, height, destination, offset);
-    }
-
-    /**
      * Reads a scalar layer over a rectangle of colour texels with one read of the layer texels it covers, then samples them at the nearest
-     * texel.
+     * texel: the red channel after the layer's swizzle, {@code 0} up to {@code 255}, row-major.
      */
     private static void readScalar(@NotNull SheetLayer layer, @NotNull LayerStorage color,
                                    int left, int top, int width, int height,

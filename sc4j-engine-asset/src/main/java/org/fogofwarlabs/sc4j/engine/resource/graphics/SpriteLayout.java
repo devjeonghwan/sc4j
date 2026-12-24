@@ -212,6 +212,21 @@ public final class SpriteLayout {
         this.values = frameValues;
     }
 
+    private SpriteLayout(@NotNull SpriteLayout layout, int unitsPerPixel) {
+        this.boxWidth  = layout.boxWidth;
+        this.boxHeight = layout.boxHeight;
+
+        this.anchorX       = layout.anchorX;
+        this.anchorY       = layout.anchorY;
+        this.unitsPerPixel = unitsPerPixel;
+
+        this.atlasWidth  = layout.atlasWidth;
+        this.atlasHeight = layout.atlasHeight;
+
+        this.frames = layout.frames;
+        this.values = layout.values;
+    }
+
     /**
      * @return the width of the frame box in layout units
      */
@@ -308,5 +323,22 @@ public final class SpriteLayout {
      */
     public boolean hasValues(@NotNull FrameProperty<?> property) {
         return this.values.containsKey(property);
+    }
+
+
+    /**
+     * Creates a {@link SpriteLayout} instance with the box, the anchor, the atlas, the frames and the values of this one and other units per
+     * pixel, which draws the frames at another size.
+     *
+     * @param unitsPerPixel the layout units per projected pixel at zoom {@code 1}, at least {@code 1}
+     * @return the created {@link SpriteLayout} instance
+     * @throws IllegalArgumentException if the value is below {@code 1}
+     */
+    public @NotNull SpriteLayout withUnitsPerPixel(int unitsPerPixel) {
+        if (unitsPerPixel < 1) {
+            throw Exceptions.newIllegalArgumentException("A layout has at least one unit per pixel, not {0}.", unitsPerPixel);
+        }
+
+        return new SpriteLayout(this, unitsPerPixel);
     }
 }

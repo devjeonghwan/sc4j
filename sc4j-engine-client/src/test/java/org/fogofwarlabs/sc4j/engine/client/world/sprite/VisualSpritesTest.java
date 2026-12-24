@@ -8,9 +8,13 @@ import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSelector;
 import org.fogofwarlabs.sc4j.engine.client.render.material.StandardMaterials;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
@@ -35,10 +39,12 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Tests that {@link VisualSprites} opens the sprite of each visual type with a sheet: sheet names, facings, idle standing frames, unit visuals
- * and the selected material, the sprites of clips with their own sheets, and closes the pool entries of its sheets, also when opening fails.
+ * and the selected material, the sprites of clips with their own sheets, the sampling of the sheets, and closes the pool entries of its
+ * sheets, also when opening fails.
  */
 final class VisualSpritesTest {
     private static final int KNIGHT_FRAMES = 8;
@@ -62,13 +68,18 @@ final class VisualSpritesTest {
         }
 
         private @NotNull SpriteSheet add(@NotNull String name, int frameCount) {
-            SpriteLayout.Builder layout = SpriteLayout.builder(1, 1, frameCount, 1);
+            return this.add(name, frameCount, 1);
+        }
+
+        private @NotNull SpriteSheet add(@NotNull String name, int frameCount, int frameSize) {
+            int width = frameCount * frameSize;
+            SpriteLayout.Builder layout = SpriteLayout.builder(frameSize, frameSize, width, frameSize);
 
             for (int frame = 0; frame < frameCount; frame++) {
-                layout.addFrame(new SpriteFrame(0, 0, 1, 1, frame, 0));
+                layout.addFrame(new SpriteFrame(0, 0, frameSize, frameSize, frame * frameSize, 0));
             }
 
-            SheetLayer color = SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(frameCount, 1, new int[frameCount]));
+            SheetLayer color = SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(width, frameSize, new int[width * frameSize]));
             SpriteSheet sheet = new SpriteSheet(layout.build(), List.of(color));
 
             this.sheets.put(ResourceKey.of(name), sheet);
@@ -163,6 +174,63 @@ final class VisualSpritesTest {
 
             Assertions.assertTrue(residency.getPool().getEntries().isEmpty(), "closing the sprites closes their pool entries");
             Assertions.assertNull(sprites.findSprite(knight));
+        }
+    }
+
+    @Test
+    void open_should_sample_enlarged_sheets_linearly_unless_the_caller_chooses() throws IOException {
+        VisualType smoke = new VisualType(ContentId.of("test", "smoke"));
+        ContentRegistry registry = new ContentRegistry();
+        SheetProvider provider = new SheetProvider();
+        SheetTextureOptions sharp = SheetTextureOptions.of(TextureSampling.PICTURE);
+
+        provider.add("smoke", SMOKE_FRAMES);
+        registry.register(smoke, new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.SPRITE_SHEET, "smoke").build());
+
+        ContentDefinition definition = registry.build();
+
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1))) {
+            VisualSprites sprites = VisualSprites.open(provider, definition, residency.getPool(), MaterialSelector.STANDARD);
+            VisualSprite smooth = sprites.findSprite(smoke);
+
+            Assertions.assertNotNull(smooth);
+            Assertions.assertEquals(TextureSampling.LINEAR, smooth.getSheets().getResource().getOptions().getSampling());
+
+            sprites.close();
+
+            VisualSprite chosen = VisualSprites.open(provider, definition, residency.getPool(), MaterialSelector.STANDARD, sharp).findSprite(smoke);
+
+            Assertions.assertNotNull(chosen);
+            Assertions.assertSame(sharp, chosen.getSheets().getResource().getOptions());
+        }
+    }
+
+    @Test
+    void open_should_leave_the_pool_as_it_was_when_a_sheet_with_a_detail_is_tracked_with_other_options() throws IOException {
+        VisualType smoke = new VisualType(ContentId.of("test", "smoke"));
+        ContentRegistry registry = new ContentRegistry();
+        SheetProvider provider = new SheetProvider();
+        SheetTextureOptions sharp = SheetTextureOptions.of(TextureSampling.PICTURE);
+
+        provider.add("smoke", SMOKE_FRAMES);
+        provider.add("smoke-2x", SMOKE_FRAMES, 2);
+        registry.register(smoke, new TypeDefinition.Builder<>(VisualType.KIND).set(VisualProperties.SPRITE_SHEET, "smoke").build());
+
+        ContentDefinition definition = registry.build();
+
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1))) {
+            ResidencyPool pool = residency.getPool();
+            VisualSprites sprites = VisualSprites.open(provider, definition, pool, MaterialSelector.STANDARD);
+            Set<ResidentEntry> entries = Set.copyOf(pool.getEntries());
+
+            Assertions.assertEquals(2, entries.size());
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> VisualSprites.open(provider, definition, pool, MaterialSelector.STANDARD, sharp));
+            Assertions.assertEquals(entries, pool.getEntries());
+
+            sprites.close();
+
+            Assertions.assertTrue(pool.getEntries().isEmpty());
         }
     }
 

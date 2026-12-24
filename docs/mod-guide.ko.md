@@ -885,7 +885,7 @@ sink.submit(player, train, train.create(game, building, type));
   - 최종 타일은 타일셋(`TileGraphics`)에서 셀 그림의 번호이고 변형과 경계 타일을 포함합니다. 맵이나 게임이 놓고, `TilesetLayer(canvas, view, graphics, tiles, pool)`은 계층 `tiles`의 타일을 그대로 그립니다. 마지막 그림을 넘는 타일은 그리지 않습니다.
   - `TILE`은 게임의 맵 읽기가 최종 타일을 써 넣을 때만 최종 타일을 가집니다. 엔진 맵 형식은 범례 코드로 채우므로, 그 형식을 쓰는 게임은 맵 섹션(`JsonMapSections`)이나 `BoundaryTileSelector.selectTiles`로 채운 자기 타일 계층을 넘깁니다.
   - `BoundaryTileSelector`는 셀 꼭짓점의 땅으로 최종 타일을 고릅니다. `StandardBoundaryTileSelector`는 `TilesetLegend`에 대한 꼭짓점 규칙입니다(범례 순서, 가장 낮은 땅이 먼저). 편집기, 맵 생성기, 땅을 바꾸는 게임이 부르고 타일을 씁니다(`GameTerrain.set`).
-  - 그림의 모양은 셀이 화면에 보이는 모양입니다: 마름모 셀이나 `IsometricProjection`의 사각 셀은 `TileShape.DIAMOND`, 그 밖에는 `TileShape.SQUARE`.
+  - 셀이 사각형으로 보이는 곳에서는 그림이 셀의 사각형을 채웁니다. 마름모로 보이는 곳(마름모 셀, 또는 `IsometricProjection`의 사각 셀)에서는 `TileShape.DIAMOND` 그림은 마름모를 둘러싼 사각형에 그리고, `TileShape.SQUARE` 그림은 왼쪽 위 꼭짓점을 마름모의 위 꼭짓점에 두고 마름모를 채우도록 변환해 그립니다.
   - 게임은 `TerrainColors.getColor`와 `getColorLayers`를 덮어써 지형을 자기 방식으로 칠하고 `GameScreen.Builder.setTerrainColors`로 정합니다.
 - 둘 다 첫 읽기부터 지형을 듣는 `TerrainTileCache`로 그리며, 들은 사각형의 타일을 다시 계산하므로(걷기 셀 사각형은 그 셀을 가진 타일을 표시함) 게임 중의 변경이 다음 프레임에 보입니다.
 
@@ -1198,6 +1198,7 @@ HUD 위젯:
 - 필수가 아닌 `MaterialSlot(role, required, defaultArgb)`은 그 레이어가 없는 시트도 머티리얼로 그리게 합니다. 이때 패스는 레이어 대신 `defaultArgb`를 읽습니다.
 - `SpriteDrawer(canvas, stages)`는 풀의 시트를 월드 위치에 그립니다: 모든 `DrawStage.SHADOW` 패스를 모든 `DrawStage.BODY` 패스보다 먼저 그리고(`flushStages()`), `attach(pool)`은 풀이 커밋하기 전에 비웁니다.
 - 시트가 아직 상주하지 않거나, 색 레이어가 인덱스인데 팔레트가 없으면 `draw`는 `false`를 돌려주고, 엔진 레이어는 유닛의 도형을 그립니다.
+- `VisualSprites`는 시트를 `TextureSampling.LINEAR`로 샘플링합니다. `VisualSprites.open(..., options)`과 `trackSheets(pool, sheets, options)`는 다른 `SheetTextureOptions`를 받습니다. 픽셀 아트라면 `SheetTextureOptions.of(TextureSampling.PICTURE)`입니다.
 - `VisualSprites`는 자기 시트의 풀 항목을 가집니다. 소유자는 스프라이트를 더 그리지 않을 때, 그것을 그리는 레이어 뒤에 닫습니다(`close()`).
 - `world.particle`: 클라이언트의 파티클이고 게임 상태, 해시, 스냅샷 밖에 있습니다. `ParticleSystem`(기본 `StandardParticleSystem(budget, seed)`, 월드 뷰마다 하나)이 방출기를 가지고, 예산만큼의 파티클만 살리며, 프레임 시간에 움직이고 그립니다. `ParticleLayer(canvas, particles)`가 이를 월드 뷰의 레이어 목록에 넣으며, 보통 안개 레이어 앞에 둡니다. 시스템을 만들지 않는 게임에는 파티클이 없습니다.
 - `ParticleStyle.Builder`는 파티클을 어떻게 내보내고(`setBurst`, `setRate`, 궤적용 `setDistanceRate`, `setDuration`, `setShape`), 태어나게 하고(`setLife`, `setSpeed`, `setRise`, `setAngle`, `setSpin`, `setSize`, `setGrowth`), 수명 동안 바꾸고(`setColors(ColorRamp)`, `setGrowthCurve(LifeCurve)`, `addForce`, `setCeiling`, `setGroundKilling`, `addDeathBurst(style, count)`), 보이게 할지(`setSheet(ParticleSheet)`, 프레임을 재생하는 `setFrameCycles`, 불꽃과 불티에는 `BlendMode.ADDITIVE` 같은 `setBlendMode`, 줄무늬용 `setStretch`, `setDrawOrder`)를 정합니다. 시트가 없으면 파티클은 부드러운 흰 점입니다(`ParticleSheet.SOFT_DOT`).
@@ -1295,7 +1296,7 @@ HUD 위젯:
 - 런타임은 `ModHostOptions.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`에 그립니다(`begin(target, width, height)`).
 - 캔버스 상태: 변환(`translate`, `scale`, `rotate`, `transform(Affine2)`), `setOpacity`, `setBlendMode`/`getBlendMode`(프리셋에 `BlendMode.ADDITIVE`가 있음), `setClip`. `save()`는 `CanvasState`를 돌려주고, 보통 `try`로 이것을 닫으면 넷을 모두 되돌립니다. 그리기마다 항등 변환, 완전 불투명, `ALPHA_COVERAGE`, 자기 클립 없음으로 시작합니다. 클립은 변환을 거친 사각형을 감싸는 사각형입니다.
-- `uploadTexture(width, height, colors, sampling)`은 `TextureSampling`을 받고, `PictureRenderer`는 만들 때 받습니다. `TextureSampling.LINEAR`는 확대한 그림을 부드럽게, `PICTURE`는 픽셀을 선명하게 둡니다.
+- `uploadTexture(width, height, colors, sampling)`은 `TextureSampling`을 받고, `PictureRenderer`는 만들 때 받습니다. `TextureSampling.LINEAR`는 확대한 그림을 부드럽게 하며 엔진 자체 룩이 쓰고, `PICTURE`는 픽셀을 선명하게 둡니다.
 - `getPixelScaleX()`와 `getPixelScaleY()`는 변환과 관계없이 그리기 단위당 프레임버퍼 픽셀을 줍니다.
 - 윤곽 글꼴: `ClientPlatform.getOutlineFontReader().read(bytes)`가 `OutlineFont`(TrueType. 데스크톱에서는 `stb_truetype`, 헤드리스에서는 JDK의 `AwtOutlineFont`)를 읽으며, 이 글꼴은 `OutlineMetrics`, 전진 폭, 경계, 커닝, `renderCoverage`, `renderDistanceField`를 줍니다. `GlyphRendering`(재정의할 수 있는 `transfer`를 가진 `CoverageRendering`, `DistanceFieldRendering`)이 `GlyphImage`를 만듭니다.
 - `ChainFont`(패키지 `engine.client.text`)는 윤곽 글꼴의 `Font`입니다: `new ChainFont.Builder().addSource(font, size).addSource(fallback, size).build()`. 각 글자는 그 글리프가 있는 첫 소스에서, 없으면 첫 소스의 빠진 글리프로 그립니다. 다른 순서는 하위 클래스가 `selectSource`를 재정의합니다. 기준선(`getBaseline()`)과 줄 높이는 첫 소스가 정합니다. 글리프는 처음 그릴 때 만들어 캔버스 픽셀 배율 하나 동안 둡니다. 체인은 윤곽 글꼴을 닫지 않습니다.
@@ -1318,7 +1319,7 @@ HUD 위젯:
 - `pool.setBeforeCommit(flush)`는 풀이 커밋하거나 내보내기 전에 그리기를 비웁니다. `residency.beginFrame()`과 `endFrame()`이 그리기를 감싸고, `pool.awaitResident()`와 `getProgress()`는 로딩 화면에 씁니다.
 - `Canvas.drawSprite(SpriteDraw)`는 `SheetTextures`의 프레임을 머티리얼로 그립니다: 원본 영역, 대상 크기, 회전, 뒤집기, 틴트, 팀 색, 인덱스 색 레이어의 `PaletteTexture`, 그림자 색과 오프셋.
 - 기본 `drawSprite`는 색 레이어를 `drawTexture`로 그리고, OpenGL과 소프트웨어 캔버스는 모든 `StandardPass`를 그립니다. 자체 렌더러는 `SpritePlacement`로 같은 방식으로 사각형을 놓습니다.
-- `PictureRenderer(canvas, resources, pool)`는 그림을 풀에 있는 시트의 스프라이트로 그리고, `getTexture(picture, teamColor)`는 팀 색의 그림 텍스처를 줍니다.
+- `PictureRenderer(canvas, resources, pool, sampling)`는 그림을 풀에 있는 시트의 스프라이트로 그리고, `getTexture(picture, teamColor)`는 팀 색의 그림 텍스처를 줍니다.
 - `Canvas.drawTextureLayer(array, layer, ...)`는 `TextureArray`의 한 층을 그립니다. OpenGL과 소프트웨어 캔버스가 그리고, 기본 구현은 예외를 던집니다. `TilesetLayer(canvas, view, graphics, tiles, pool)`은 타일마다 풀에 있는 `TileTextures`의 한 층을 그립니다.
 - `TextureAtlas(device, pageSpec, sampling, spacing)`는 차는 대로 만드는 페이지 텍스처에 사각형을 놓습니다(`allocate`). 놓은 자리를 풀면(`release`) 같은 크기의 다음 사각형이 그 자리를 다시 씁니다. `GlyphAtlas`가 이렇게 글리프를 놓습니다.
 - `BitmapFont(device, face, ...)`와 `BitmapFont.load(device, provider, key, colors)`는 면마다 `FontAtlasPreparation.upload(device, face, sampling)`으로 올립니다. 이 메서드는 지금 스레드에서 준비와 커밋을 한 번에 합니다. `FontAtlasPreparation`은 덮임을 담은 `R8` 텍스처 하나를 스위즐 `(ONE, ONE, ONE, RED)`로 만듭니다. 흰색에 덮임이 알파이고, `INDEXED_8` 픽셀은 `0`이 아니면 다 덮입니다.
@@ -2406,7 +2407,10 @@ registration.registerTool("maps", (run, arguments) -> {
 - `ResourceType<T>`는 리소스의 모델 클래스를 가진 열린 키이며, 엔진 타입(`ResourceTypes`: 스프라이트 시트, 팔레트, 타일 그래픽, 타일셋 범례, 그림, 소리, 문자열 표, 글꼴, 원본 파일)은 `sc4j-engine-asset`의 모델을 읽습니다.
 - `pack.json`에서 타입마다 리소스 id에서 팩 경로로의 절 하나(`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...)를 읽습니다.
 - 스프라이트 시트, 타일셋, 글꼴, 그림의 모든 그림은 PNG 파일이며, 다른 형식은 거절합니다.
-- 스프라이트 시트 정의는 레이어를 역할로 나열합니다(`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`). 스칼라 역할은 채널 하나를 읽고(`"channel"`, 기본 빨강. 팔레트 PNG는 팔레트 색과 투명도로 읽습니다), `"trimmed": true`는 모든 프레임을 보이는 픽셀로 자릅니다. 잘린 시트는 디테일 버전을 가질 수 없습니다.
+- 스프라이트 시트 정의는 레이어를 역할로 나열합니다(`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`). 스칼라 역할은 채널 하나를 읽고(`"channel"`: `red`, `green`, `blue`, `alpha`. 팔레트 PNG는 팔레트 색과 투명도로 읽습니다), `"trimmed": true`는 모든 프레임을 보이는 픽셀로 자릅니다.
+  - `VisualSprites`의 기본값 `TextureSampling.LINEAR`는 셀 가장자리 픽셀을 이웃 셀과 섞습니다. 셀 가장자리에 투명 픽셀 하나를 비우거나, `"trimmed": true`를 쓰거나(이때 모든 프레임은 가장자리 색의 투명 테두리를 가집니다), `TextureSampling.PICTURE`로 그립니다.
+  - `"channel"`이 없으면 `shadow`와 mod가 더한 역할을 포함해 모든 스칼라 역할이 빨강을 읽습니다. 검은색과 투명도로 그린 그림자 그림은 `"channel": "alpha"`를 적습니다.
+  - 디테일 시트 `<id>-<n>x`는 시트와 같은 레이어와 격자를 가지며 프레임 크기와 앵커가 시트의 `n`배입니다. 그려지는 크기는 시트와 같습니다: `DetailUtils.loadSpriteSheets`가 레이아웃의 픽셀당 단위를 `n`배로 하고, 픽셀당 색 텍셀(`SpriteSheet.getTexelsPerPixel(LayerRoles.COLOR)`)이 시트의 `n`배가 아닌 디테일 시트는 거절합니다.
 
 #### 3.3.2 콘텐츠 파일
 

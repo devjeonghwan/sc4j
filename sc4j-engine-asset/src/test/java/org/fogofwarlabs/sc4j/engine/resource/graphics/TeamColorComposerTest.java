@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -45,15 +46,19 @@ final class TeamColorComposerTest {
     }
 
     @Test
-    void read_scalar_should_sample_a_layer_of_another_resolution_at_the_nearest_texel() throws IOException {
+    void compose_argb_should_sample_a_mask_of_another_resolution_at_the_nearest_texel() throws IOException {
         SpriteLayout layout = SpriteLayout.builder(2, 2, 4, 2).addFrame(new SpriteFrame(0, 0, 2, 2, 1, 0)).build();
-        PixelStorage color = PixelStorage.ofRgba(4, 2, new int[8]);
-        PixelStorage shadow = PixelStorage.ofAlpha(2, 1, new byte[]{10, 20});
-        SpriteSheet sheet = new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, color), SheetLayer.of(LayerRoles.SHADOW, shadow)));
-        int[] values = new int[5];
+        int[] colors = new int[8];
 
-        TeamColorComposer.readScalar(sheet, 0, LayerRoles.SHADOW, values, 1);
+        Arrays.fill(colors, 0xFF204060);
 
-        Assertions.assertArrayEquals(new int[]{0, 10, 20, 10, 20}, values);
+        PixelStorage color = PixelStorage.ofRgba(4, 2, colors);
+        PixelStorage mask = PixelStorage.ofAlpha(2, 1, new byte[]{0, (byte) HALF_MASK});
+        SpriteSheet sheet = new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, color), SheetLayer.of(LayerRoles.TEAM_MASK, mask)));
+        int[] pixels = new int[5];
+
+        TeamColorComposer.composeArgb(sheet, 0, RED_TEAM << 8 | 0xFF, pixels, 1);
+
+        Assertions.assertArrayEquals(new int[]{0, 0xFF204060, 0xFF902030, 0xFF204060, 0xFF902030}, pixels);
     }
 }

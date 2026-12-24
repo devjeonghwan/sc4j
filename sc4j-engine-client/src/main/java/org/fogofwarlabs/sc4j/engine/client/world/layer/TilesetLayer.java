@@ -6,8 +6,11 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool;
 import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentResource;
@@ -30,7 +33,7 @@ import java.util.List;
 
 /**
  * Engine default terrain {@link WorldLayer} with tile pictures: draws the final tile of every cell, the tile the map or the game placed there,
- * into the box of the cell's screen outline, row by row, top row first. The final tile is the cell's value in a tile layer of the terrain, the
+ * into the cell's screen outline, row by row, top row first. The final tile is the cell's value in a tile layer of the terrain, the
  * index of its picture in the tile pictures; a value past the last picture leaves the cell undrawn. The layer selects no picture: the variant
  * and the boundary tile of a cell are part of its final tile ({@link BoundaryTileSelector}).
  * <p>
@@ -38,9 +41,11 @@ import java.util.List;
  * with the tile codes of its legend, so a game on that format passes its own tile layer, filled by a section of its maps
  * ({@link JsonMapSections}) or by {@link BoundaryTileSelector#selectTiles}.
  * <p>
- * The pictures have the shape the cells show on the screen ({@link TileGraphics#getShape}): {@link TileShape#SQUARE} where the cells show as
- * rectangles, {@link TileShape#DIAMOND} where they show as diamonds, such as diamond cells ({@link IsometricGridTopology}) or square cells in an
- * isometric projection ({@link IsometricProjection}). The box of a diamond is the rectangle whose edge middles are its corners.
+ * A picture is drawn into the box of the outline where the cells show as rectangles, and where it is a {@link TileShape#DIAMOND} picture
+ * ({@link TileGraphics#getShape}): the box of a diamond is the rectangle whose edge middles are its corners. Where the cells show as diamonds,
+ * such as diamond cells ({@link IsometricGridTopology}) or square cells in an isometric projection ({@link IsometricProjection}), a
+ * {@link TileShape#SQUARE} picture is transformed to fill the outline ({@link Canvas#transform}): its top-left corner lies on the cell's first
+ * corner, its other corners follow in the cell's clockwise order ({@link VisibleCellRange#outlineCell}).
  * <p>
  * The final tiles are cached ({@link TerrainTileCache}) and read again after the terrain changed them. The layer listens to the terrain from its
  * first draw until it is closed.
@@ -59,12 +64,29 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
 
     /**
+     * The indices of the x of the outline's corners on a picture's top-left, top-right and bottom-left corners, each followed by the y.
+     */
+    private static final int TOP_LEFT = 0;
+    private static final int TOP_RIGHT = 2;
+    private static final int BOTTOM_LEFT = 6;
+
+    /**
      * Finds the picture of a cell: its final tile if the tile pictures have it.
      */
     private static int findTile(@NotNull GameTerrain terrain, @NotNull TerrainLayerKey tiles, int tileCount, int column, int row) {
         int tile = terrain.get(tiles, column, row);
 
         return tile < tileCount ? tile : NO_TILE;
+    }
+
+    /**
+     * Returns the length of the outline's edge under the top edge of a picture.
+     */
+    private static float getEdgeLength(float @NotNull [] corners) {
+        float width = corners[TOP_RIGHT] - corners[TOP_LEFT];
+        float height = corners[TOP_RIGHT + 1] - corners[TOP_LEFT + 1];
+
+        return (float) Math.sqrt(width * width + height * height);
     }
 
 
@@ -75,6 +97,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
 
     private final @NotNull VisibleCellRange cells;
     private final float @NotNull [] corners;
+    private final @NotNull Affine2 pictureTransform;
 
     /**
      * The pool entries of the tile arrays: index {@code 0} the tileset's own, index {@code n} those of detail {@code n - 1}.
@@ -110,8 +133,9 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
         this.tiles = new TerrainTileCache(view.getTerrain(), List.of(tiles),
                                           (terrain, column, row) -> findTile(terrain, tiles, tileCount, column, row));
 
-        this.cells   = new VisibleCellRange();
-        this.corners = new float[WorldProjection.OUTLINE_LENGTH];
+        this.cells            = new VisibleCellRange();
+        this.corners          = new float[WorldProjection.OUTLINE_LENGTH];
+        this.pictureTransform = new Affine2();
 
         this.arrays = new ArrayList<>(graphics.getDetailCount() + 1);
 
@@ -144,6 +168,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
         GridTopology grid = this.tiles.getTerrain().getTileGrid();
         float pixelScale = this.canvas.getPixelScaleX();
         int tileWidth = this.graphics.getResource().getTileWidth();
+        boolean square = this.graphics.getResource().getShape() == TileShape.SQUARE;
         boolean acquired = false;
         int acquiredDetail = 0;
         TileTextures textures = null;
@@ -160,7 +185,8 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
 
                 this.cells.outlineCell(viewport, grid, column, row, this.corners);
 
-                float width = QuadrilateralUtils.getWidth(this.corners);
+                boolean transformed = square && !QuadrilateralUtils.isRectangle(this.corners);
+                float width = transformed ? getEdgeLength(this.corners) : QuadrilateralUtils.getWidth(this.corners);
                 int detail = this.graphics.findDetail(pixelScale * width / tileWidth);
 
                 if (!acquired || detail != acquiredDetail) {
@@ -173,10 +199,38 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
                     continue;
                 }
 
+                if (transformed) {
+                    this.drawTransformed(textures.getTileArray(tile), textures.getTileLayer(tile));
+
+                    continue;
+                }
+
                 this.canvas.drawTextureLayer(textures.getTileArray(tile), textures.getTileLayer(tile),
                                              QuadrilateralUtils.getLeft(this.corners), QuadrilateralUtils.getTop(this.corners),
                                              width, QuadrilateralUtils.getHeight(this.corners), OPAQUE_WHITE);
             }
+        }
+    }
+
+    /**
+     * Draws a picture at its own size, transformed to fill the parallelogram of the outline.
+     */
+    private void drawTransformed(@NotNull TextureArray array, int layer) {
+        float width = this.graphics.getResource().getTileWidth();
+        float height = this.graphics.getResource().getTileHeight();
+        float left = this.corners[TOP_LEFT];
+        float top = this.corners[TOP_LEFT + 1];
+
+        this.pictureTransform.set((this.corners[TOP_RIGHT] - left) / width, (this.corners[BOTTOM_LEFT] - left) / height, left,
+                                  (this.corners[TOP_RIGHT + 1] - top) / width, (this.corners[BOTTOM_LEFT + 1] - top) / height, top);
+
+        CanvasState state = this.canvas.save();
+
+        try {
+            this.canvas.transform(this.pictureTransform);
+            this.canvas.drawTextureLayer(array, layer, 0, 0, width, height, OPAQUE_WHITE);
+        } finally {
+            state.close();
         }
     }
 

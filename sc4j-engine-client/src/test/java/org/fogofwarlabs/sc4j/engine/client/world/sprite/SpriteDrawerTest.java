@@ -248,6 +248,28 @@ final class SpriteDrawerTest {
     }
 
     @Test
+    void draw_should_draw_a_detail_sheet_at_the_size_of_its_sheet() {
+        RecordingCanvas canvas = new RecordingCanvas(false);
+        SpriteDrawer drawer = new SpriteDrawer(canvas, List.of(DrawStage.BODY));
+        SpriteLayout layout = SpriteLayout.builder(2, 2, 2, 2).setAnchor(1, 1).addFrame(new SpriteFrame(0, 0, 2, 2, 0, 0)).build();
+        SpriteLayout detailLayout = SpriteLayout.builder(4, 4, 4, 4)
+                                                .setAnchor(2, 2)
+                                                .setUnitsPerPixel(2)
+                                                .addFrame(new SpriteFrame(0, 0, 4, 4, 0, 0))
+                                                .build();
+        SpriteSheet sheet = new SpriteSheet(layout, List.of(SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(2, 2, new int[4]))));
+        SpriteSheet detail = new SpriteSheet(detailLayout, List.of(SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(4, 4, new int[16]))));
+        DetailSet<ResidentSheet> sheets = VisualSprites.trackSheets(this.residency.getPool(), new DetailSet<>(sheet, List.of(detail), new int[]{2}));
+        SpriteDraw draw = new SpriteDraw();
+
+        this.viewport.set(VIEW_SIZE, VIEW_SIZE, 0, 0, 2);
+
+        Assertions.assertTrue(drawer.draw(sheets, 0, StandardMaterials.COLOR, SPRITE_X, SPRITE_Y, this.viewport, draw));
+        Assertions.assertSame(detailLayout, draw.getTextures().getLayout());
+        Assertions.assertEquals(List.of("texture@6.0,10.0,4.0,4.0"), canvas.drawings);
+    }
+
+    @Test
     void draw_should_refuse_an_indexed_sheet_without_palette() {
         RecordingCanvas canvas = new RecordingCanvas(true);
         SpriteDrawer drawer = new SpriteDrawer(canvas, List.of(DrawStage.BODY));

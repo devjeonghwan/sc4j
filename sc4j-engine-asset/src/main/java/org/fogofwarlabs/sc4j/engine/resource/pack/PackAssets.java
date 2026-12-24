@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.resource.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRoles;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.RoleKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -189,7 +190,8 @@ public final class PackAssets implements ResourceProvider, Closeable {
     }
 
     /**
-     * Adds a layer role that the layers of the pack's sprite sheets may name, by its name ({@link LayerRole#getName}).
+     * Adds a layer role that the layers of the pack's sprite sheets may name, by its name ({@link LayerRole#getName}). A layer of a scalar role
+     * ({@link RoleKind#SCALAR}) that names no {@code "channel"} reads the red channel of its picture, whatever the role.
      *
      * @param role the role
      * @throws IllegalArgumentException if the pack already knows another role of the role's name

@@ -57,6 +57,11 @@ final class PackAssetsTest {
                                                              "trimmed": true,
                                                              "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1}}
                                                             """;
+    private static final @NotNull String CHANNEL_DEFINITION = """
+                                                              {"layers": [{"role": "color", "image": "mixed.png"}, {"role": "team_mask", "image": "mixed.png"},
+                                                                          {"role": "shadow", "image": "mixed.png"}, {"role": "glow", "image": "mixed.png"}],
+                                                               "frameWidth": 2, "frameHeight": 2, "columns": 2, "rows": 1, "anchor": {"x": 1, "y": 1}}
+                                                              """;
 
     private static final @NotNull ResourceType<String> NOTE = new ResourceType<>("note", String.class);
 
@@ -66,6 +71,8 @@ final class PackAssetsTest {
     private static final int MASK_VALUE = 200;
     private static final int SHADOW_ALPHA = 115;
     private static final int SPARK_RGB = 0xFF8000;
+    private static final int MIXED_ARGB = 0x80C83214;
+    private static final int MIXED_RED = 0xC8;
 
     private static final int SAMPLE_RATE = 8000;
     private static final short @NotNull [] SAMPLES = {0, 1000, -1000, Short.MAX_VALUE};
@@ -173,11 +180,15 @@ final class PackAssetsTest {
         ImageIO.write(shadow, "png", file.toFile());
     }
 
-    private static void writeSparkPack(@NotNull Path folder) throws IOException {
+    /**
+     * Writes a pack with a trimmed sheet of one opaque pixel per frame.
+     */
+    private static void writeSparkPack(@NotNull Path folder, int @NotNull ... frameColors) throws IOException {
         BufferedImage spark = new BufferedImage(FRAME_SIZE * COLUMNS, FRAME_SIZE, BufferedImage.TYPE_INT_ARGB);
 
-        spark.setRGB(1, 1, OPAQUE | SPARK_RGB);
-        spark.setRGB(FRAME_SIZE + 1, 1, OPAQUE | SPARK_RGB);
+        for (int frame = 0; frame < frameColors.length; frame++) {
+            spark.setRGB(frame * FRAME_SIZE + 1, 1, OPAQUE | frameColors[frame]);
+        }
 
         Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"spriteSheets\": {\"spark\": \"spark.json\"}}",
                           StandardCharsets.UTF_8);
@@ -198,6 +209,31 @@ final class PackAssetsTest {
         try (AudioInputStream input = new AudioInputStream(new ByteArrayInputStream(bytes), format, SAMPLES.length);
              OutputStream output = Files.newOutputStream(file)) {
             AudioSystem.write(input, AudioFileFormat.Type.WAVE, output);
+        }
+    }
+
+    @Test
+    void load_should_read_red_for_every_scalar_role_without_a_channel(@TempDir @NotNull Path folder) throws IOException {
+        LayerRole glow = new LayerRole("glow", RoleKind.SCALAR);
+        BufferedImage mixed = new BufferedImage(FRAME_SIZE * COLUMNS, FRAME_SIZE, BufferedImage.TYPE_INT_ARGB);
+
+        mixed.setRGB(1, 1, MIXED_ARGB);
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), "{\"format\": 1, \"spriteSheets\": {\"mixed\": \"mixed.json\"}}",
+                          StandardCharsets.UTF_8);
+        Files.writeString(folder.resolve("mixed.json"), CHANNEL_DEFINITION, StandardCharsets.UTF_8);
+        ImageIO.write(mixed, "png", folder.resolve("mixed.png").toFile());
+
+        try (PackAssets pack = PackAssets.open(folder)) {
+            pack.addLayerRole(glow);
+
+            SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("mixed"));
+
+            for (LayerRole role : List.of(LayerRoles.TEAM_MASK, LayerRoles.SHADOW, glow)) {
+                PixelStorage storage = (PixelStorage) sheet.getLayer(role).getStorage();
+
+                Assertions.assertEquals(MIXED_RED, storage.getValue(1, 1), role.getName());
+            }
         }
     }
 
@@ -524,7 +560,7 @@ final class PackAssetsTest {
     void load_should_read_layers_of_roles_the_mod_adds_and_reject_unknown_or_repeated_roles(@TempDir @NotNull Path folder) throws IOException {
         LayerRole glow = new LayerRole("glow", RoleKind.SCALAR);
 
-        writeSparkPack(folder);
+        writeSparkPack(folder, SPARK_RGB, SPARK_RGB);
 
         try (PackAssets pack = PackAssets.open(folder)) {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("spark")), "unknown role glow");
@@ -553,7 +589,7 @@ final class PackAssetsTest {
 
     @Test
     void load_should_cut_trimmed_frames_to_their_visible_box_and_store_equal_frames_once(@TempDir @NotNull Path folder) throws IOException {
-        writeSparkPack(folder);
+        writeSparkPack(folder, SPARK_RGB, SPARK_RGB);
 
         try (PackAssets pack = PackAssets.open(folder)) {
             pack.addLayerRole(new LayerRole("glow", RoleKind.SCALAR));
@@ -570,9 +606,38 @@ final class PackAssetsTest {
             Assertions.assertEquals(1, first.getWidth());
             Assertions.assertEquals(1, first.getHeight());
             Assertions.assertTrue(first.hasSamePixels(second), "equal frames share their atlas rectangle");
-            Assertions.assertEquals(1, layout.getAtlasWidth());
-            Assertions.assertEquals(1, layout.getAtlasHeight());
-            Assertions.assertEquals(OPAQUE | SPARK_RGB, color.getValue(0, 0));
+            Assertions.assertEquals(OPAQUE | SPARK_RGB, color.getValue(first.getAtlasX(), first.getAtlasY()));
+        }
+    }
+
+    @Test
+    void load_should_surround_trimmed_frames_with_their_own_edge_colours(@TempDir @NotNull Path folder) throws IOException {
+        LayerRole glow = new LayerRole("glow", RoleKind.SCALAR);
+        int[] frameColors = {SPARK_RGB, MIXED_ARGB & ~OPAQUE};
+
+        writeSparkPack(folder, frameColors);
+
+        try (PackAssets pack = PackAssets.open(folder)) {
+            pack.addLayerRole(glow);
+
+            SpriteSheet sheet = pack.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("spark"));
+            PixelStorage color = (PixelStorage) sheet.getLayer(LayerRoles.COLOR).getStorage();
+            PixelStorage glowValues = (PixelStorage) sheet.getLayer(glow).getStorage();
+
+            for (int index = 0; index < frameColors.length; index++) {
+                SpriteFrame frame = sheet.getLayout().getFrame(index);
+
+                for (int y = -1; y <= 1; y++) {
+                    for (int x = -1; x <= 1; x++) {
+                        boolean inside = x == 0 && y == 0;
+                        int atlasX = frame.getAtlasX() + x;
+                        int atlasY = frame.getAtlasY() + y;
+
+                        Assertions.assertEquals(inside ? OPAQUE | frameColors[index] : frameColors[index], color.getValue(atlasX, atlasY));
+                        Assertions.assertEquals(inside ? frameColors[index] >>> Short.SIZE : 0, glowValues.getValue(atlasX, atlasY));
+                    }
+                }
+            }
         }
     }
 }

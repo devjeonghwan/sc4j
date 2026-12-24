@@ -58,6 +58,22 @@ final class SpriteSheetTest {
     }
 
     @Test
+    void with_units_per_pixel_should_keep_the_frames_and_values_of_the_layout() {
+        SpriteLayout layout = createLayout();
+        SpriteLayout detail = layout.withUnitsPerPixel(2);
+        SheetLayer color = SheetLayer.of(LayerRoles.COLOR, PixelStorage.ofRgba(ATLAS_WIDTH, ATLAS_HEIGHT, new int[ATLAS_WIDTH * ATLAS_HEIGHT]));
+
+        Assertions.assertEquals(2, detail.getUnitsPerPixel());
+        Assertions.assertEquals(1, layout.getUnitsPerPixel());
+        Assertions.assertEquals(layout.getBoxWidth(), detail.getBoxWidth());
+        Assertions.assertEquals(layout.getFrameCount(), detail.getFrameCount());
+        Assertions.assertSame(layout.getFrame(1), detail.getFrame(1));
+        Assertions.assertEquals(7, detail.getValues(DEPTH).get(1));
+        Assertions.assertEquals(2.0, new SpriteSheet(detail, List.of(color)).getTexelsPerPixel(LayerRoles.COLOR));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> layout.withUnitsPerPixel(0));
+    }
+
+    @Test
     void build_should_reject_frames_outside_the_atlas_and_accept_frames_outside_the_box() {
         SpriteLayout.Builder outside = SpriteLayout.builder(2, 2, ATLAS_WIDTH, ATLAS_HEIGHT).addFrame(new SpriteFrame(0, 0, 2, 2, 3, 0));
 

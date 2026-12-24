@@ -44,10 +44,12 @@
  * Each layer names its role ({@code color}, {@code team_mask}, {@code shadow} or a role the mod adds,
  * {@link org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets#addLayerRole}) and its PNG picture of the whole grid, relative to the
  * definition's folder; each role once. A colour or data role keeps the picture's colours; a scalar role, such as a team mask or a shadow,
- * keeps one channel, {@code "channel"} {@code red} (the default, grey for a greyscale PNG), {@code green}, {@code blue} or {@code alpha}; a
- * palette PNG reads through its palette colours and transparency. Frame {@code row * columns + column} is the grid cell at that row and
- * column; with {@code "trimmed": true} every frame is cut to its visible pixels and equal frames are stored once, and the sheet takes no detail
- * sheets.
+ * keeps one channel, {@code "channel"} {@code red} (grey for a greyscale PNG), {@code green}, {@code blue} or {@code alpha}. Without
+ * {@code "channel"} every scalar role reads {@code red}, a shadow and a role the mod adds too. A palette PNG reads through its palette
+ * colours and transparency. Frame {@code row * columns + column} is the grid cell at that row and column; with {@code "trimmed": true} every
+ * frame is cut to its visible pixels, equal frames are stored once and every stored frame has a transparent border of its edge colours.
+ * Linear sampling blends the pixels at a cell's edge with the neighbouring cell: a sheet that is not trimmed leaves one transparent pixel at
+ * the edges of its cells, or is drawn with a sampling that keeps the pixels of an enlarged picture sharp.
  * <p>
  * A tileset definition ({@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#TILE_GRAPHICS},
  * {@link org.fogofwarlabs.sc4j.engine.resource.ResourceTypes#TILESET_LEGEND}) gives its PNG picture of tiles in a grid, tile
@@ -75,10 +77,10 @@
  * at a whole multiple {@code n} of its size ({@code 2} up to {@code 4}), under the id {@code <id>-<n>x} in the same section, for example
  * {@code "body-2x": "fonts/body-2x.json"} or {@code "hud/panel-2x": "hud/panel-2x.json"}. A detail font's line height is {@code n} times the
  * font's; a detail picture is {@code n} times the picture's width and height, with its own team colour mask, and its anchor and borders are
- * {@code n} times the picture's; a detail sprite sheet, of a sheet that is not trimmed, has the sheet's grid and layers with a frame size and
- * anchor {@code n} times the sheet's; a detail tileset has the tileset's tiles and shape at {@code n} times the tile size (its tile codes are
- * the tileset's). The client lays a resource out at its own size and draws it from the detail that matches the display's pixels per unit; a
- * resource without details is scaled.
+ * {@code n} times the picture's; a detail sprite sheet has the sheet's grid and layers with a frame size and anchor {@code n} times the
+ * sheet's, and each of the two is trimmed or not; a detail tileset has the tileset's tiles and shape at {@code n} times the tile size (its
+ * tile codes are the tileset's). The client lays a resource out at its own size and draws it from the detail that matches the display's pixels
+ * per unit; a resource without details is scaled.
  * <p>
  * Every picture a definition names is a PNG file; a picture of another format is refused. Every failure is an {@link java.io.IOException}
  * that names the file and the field; a resource id the pack does not list, or a type the pack does not offer, is a

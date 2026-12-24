@@ -45,12 +45,32 @@ import java.util.Map;
  * sheet ({@link AnimationClip#getSheet()}) has a sprite of that sheet with the clip's facings. The standing frame of a sprite is the first frame
  * its clip shows before it first pauses, the {@link AnimationKind#IDLE} clip for the visual's sheet, {@code 0} without one.
  * <p>
- * Each sheet and its detail sheets are tracked once in a residency pool ({@link ResidencyPool#trackSheet}), sampled as
- * {@link TextureSampling#PICTURE}, and their textures are uploaded when they are first drawn; each sprite's material is picked by a selector.
+ * Each sheet and its detail sheets are tracked once in a residency pool ({@link ResidencyPool#trackSheet}), by default sampled as
+ * {@link TextureSampling#LINEAR}, and their textures are uploaded when they are first drawn; each sprite's material is picked by a selector.
  * The owner closes the sprites when they are no longer drawn ({@link #close()}), which closes their pool entries.
  */
 public final class VisualSprites implements AutoCloseable {
-    private static final @NotNull SheetTextureOptions OPTIONS = SheetTextureOptions.of(TextureSampling.PICTURE);
+    /**
+     * The options of sheets tracked without options of their own: every level, sampled as {@link TextureSampling#LINEAR}.
+     */
+    public static final @NotNull SheetTextureOptions DEFAULT_OPTIONS = SheetTextureOptions.of(TextureSampling.LINEAR);
+
+    /**
+     * Opens the sprites of the visual types of a content with the {@link #DEFAULT_OPTIONS}.
+     *
+     * @param resources  the resources with the sprite sheets
+     * @param definition the content definition of the games, with the visual types and the unit types that name them
+     * @param pool       the pool the sheets are tracked in
+     * @param selector   picks the material of each sheet, such as {@link MaterialSelector#STANDARD}
+     * @return the created {@link VisualSprites} instance
+     * @throws IOException              if a sheet or a detail sheet cannot be read
+     * @throws IllegalArgumentException if a sheet has no grid of the visual's or the clip's facings, or the pool tracks it with other options
+     * @throws IllegalStateException    if the pool is closed or a tracked sheet is not loaded
+     */
+    public static @NotNull VisualSprites open(@NotNull ResourceProvider resources, @NotNull ContentDefinition definition, @NotNull ResidencyPool pool,
+                                              @NotNull MaterialSelector selector) throws IOException {
+        return open(resources, definition, pool, selector, DEFAULT_OPTIONS);
+    }
 
     /**
      * Opens the sprites of the visual types of a content: loads their sheets and the sheets of their clips and tracks them in a pool. If a sheet
@@ -60,13 +80,14 @@ public final class VisualSprites implements AutoCloseable {
      * @param definition the content definition of the games, with the visual types and the unit types that name them
      * @param pool       the pool the sheets are tracked in
      * @param selector   picks the material of each sheet, such as {@link MaterialSelector#STANDARD}
+     * @param options    how the sheets become textures, such as {@link TextureSampling#PICTURE} for pixel art
      * @return the created {@link VisualSprites} instance
      * @throws IOException              if a sheet or a detail sheet cannot be read
-     * @throws IllegalArgumentException if a sheet has no grid of the visual's or the clip's facings
+     * @throws IllegalArgumentException if a sheet has no grid of the visual's or the clip's facings, or the pool tracks it with other options
      * @throws IllegalStateException    if the pool is closed or a tracked sheet is not loaded
      */
     public static @NotNull VisualSprites open(@NotNull ResourceProvider resources, @NotNull ContentDefinition definition, @NotNull ResidencyPool pool,
-                                              @NotNull MaterialSelector selector) throws IOException {
+                                              @NotNull MaterialSelector selector, @NotNull SheetTextureOptions options) throws IOException {
         Map<ResourceKey, DetailSet<ResidentSheet>> tracked = new LinkedHashMap<>();
         Map<VisualType, AnimationSet> sets = new IdentityHashMap<>();
         Map<VisualType, VisualSprite> sheetSprites = new IdentityHashMap<>();
@@ -81,7 +102,7 @@ public final class VisualSprites implements AutoCloseable {
                 AnimationSet set = visual.get(VisualProperties.ANIMATION_SET);
                 AnimationClip idle = set != null ? set.findClip(AnimationKind.IDLE) : null;
                 ResourceKey sheetKey = VisualProperties.getSpriteSheetKey(type, sheetName != null ? sheetName : "");
-                VisualSprite sheetSprite = openSprite(resources, pool, selector, tracked, sheetKey, facings != null ? facings : 1,
+                VisualSprite sheetSprite = openSprite(resources, pool, selector, options, tracked, sheetKey, facings != null ? facings : 1,
                                                       idle != null && idle.getSheet() == null ? idle : null);
 
                 if (set != null) {
@@ -92,7 +113,7 @@ public final class VisualSprites implements AutoCloseable {
                         ResourceKey clipSheet = clip.getSheet();
 
                         if (clipSheet != null && !clipSprites.containsKey(clip)) {
-                            VisualSprite clipSprite = openSprite(resources, pool, selector, tracked, clipSheet, clip.getFacings(), clip);
+                            VisualSprite clipSprite = openSprite(resources, pool, selector, options, tracked, clipSheet, clip.getFacings(), clip);
 
                             if (clipSprite != null) {
                                 clipSprites.put(clip, clipSprite);
@@ -121,37 +142,80 @@ public final class VisualSprites implements AutoCloseable {
     }
 
     /**
-     * Tracks a sheet and its detail sheets in a pool.
+     * Tracks a sheet and its detail sheets in a pool with the {@link #DEFAULT_OPTIONS}.
      *
      * @param pool   the pool
      * @param sheets the sheet with its detail sheets
      * @return the resident sheet with its resident detail sheets, at the same multiples
-     * @throws IllegalStateException if the pool is closed
+     * @throws IllegalArgumentException if the pool tracks one of the sheets with other options
+     * @throws IllegalStateException    if the pool is closed
      */
     public static @NotNull DetailSet<ResidentSheet> trackSheets(@NotNull ResidencyPool pool, @NotNull DetailSet<SpriteSheet> sheets) {
+        return trackSheets(pool, sheets, DEFAULT_OPTIONS);
+    }
+
+    /**
+     * Tracks a sheet and its detail sheets in a pool. If one of them fails, the pool entries this call added are closed; the entries the pool
+     * had before stay.
+     *
+     * @param pool    the pool
+     * @param sheets  the sheet with its detail sheets
+     * @param options how the sheets become textures
+     * @return the resident sheet with its resident detail sheets, at the same multiples
+     * @throws IllegalArgumentException if the pool tracks one of the sheets with other options
+     * @throws IllegalStateException    if the pool is closed
+     */
+    public static @NotNull DetailSet<ResidentSheet> trackSheets(@NotNull ResidencyPool pool, @NotNull DetailSet<SpriteSheet> sheets,
+                                                                @NotNull SheetTextureOptions options) {
+        List<ResidentSheet> added = new ArrayList<>();
         List<ResidentSheet> details = new ArrayList<>();
         int[] multiples = new int[sheets.getDetailCount()];
 
-        for (int index = 0; index < multiples.length; index++) {
-            details.add(pool.trackSheet(sheets.getDetail(index), OPTIONS));
-            multiples[index] = sheets.getMultiple(index);
+        try {
+            for (int index = 0; index < multiples.length; index++) {
+                details.add(trackSheet(pool, sheets.getDetail(index), options, added));
+                multiples[index] = sheets.getMultiple(index);
+            }
+
+            return new DetailSet<>(trackSheet(pool, sheets.getResource(), options, added), details, multiples);
+        } catch (RuntimeException exception) {
+            for (ResidentSheet entry : added) {
+                IgnoreException.execute(
+                        entry::close
+                );
+            }
+
+            throw exception;
+        }
+    }
+
+    /**
+     * Tracks one sheet in a pool and lists its entry if the pool did not have it before.
+     */
+    private static @NotNull ResidentSheet trackSheet(@NotNull ResidencyPool pool, @NotNull SpriteSheet sheet, @NotNull SheetTextureOptions options,
+                                                     @NotNull List<@NotNull ResidentSheet> added) {
+        int entryCount = pool.getEntries().size();
+        ResidentSheet entry = pool.trackSheet(sheet, options);
+
+        if (pool.getEntries().size() > entryCount) {
+            added.add(entry);
         }
 
-        return new DetailSet<>(pool.trackSheet(sheets.getResource(), OPTIONS), details, multiples);
+        return entry;
     }
 
     /**
      * Opens the sprite of one sheet with the standing frame of a clip, tracking the sheet once; {@code null} if the resources have no such sheet.
      */
     private static @Nullable VisualSprite openSprite(@NotNull ResourceProvider resources, @NotNull ResidencyPool pool,
-                                                     @NotNull MaterialSelector selector,
+                                                     @NotNull MaterialSelector selector, @NotNull SheetTextureOptions options,
                                                      @NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<ResidentSheet>> tracked,
                                                      @NotNull ResourceKey key, int facings, @Nullable AnimationClip clip) throws IOException {
         DetailSet<ResidentSheet> sheets = tracked.get(key);
 
         if (sheets == null) {
             try {
-                sheets = trackSheets(pool, DetailUtils.loadSpriteSheets(resources, key));
+                sheets = trackSheets(pool, DetailUtils.loadSpriteSheets(resources, key), options);
             } catch (ResourceNotFoundException exception) {
                 return null;
             }

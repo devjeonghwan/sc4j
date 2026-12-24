@@ -86,7 +86,7 @@ public final class PictureRenderer implements AutoCloseable {
      * @param canvas    the canvas the pictures are drawn on
      * @param resources the provider the pictures are loaded from
      * @param pool      the pool the pictures' textures are tracked in, of the canvas's device
-     * @param sampling  how the pictures' textures are sampled
+     * @param sampling  how the pictures' textures are sampled, {@link TextureSampling#LINEAR} for the look of the engine
      */
     public PictureRenderer(@NotNull Canvas canvas, @NotNull ResourceProvider resources,
                            @NotNull ResidencyPool pool, @NotNull TextureSampling sampling) {

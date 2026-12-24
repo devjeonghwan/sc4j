@@ -290,6 +290,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout {
   public int getUnitsPerPixel();
   public java.util.List<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame> getFrames();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame getFrame(int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout withUnitsPerPixel(int);
   public static org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout$Builder builder(int, int, int, int);
 }
 
@@ -326,7 +327,6 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.Swizzle {
 public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TeamColorComposer {
   public static int mix(int, int, int);
   public static void composeArgb(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet, int, int, int[], int) throws java.io.IOException;
-  public static void readScalar(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet, int, org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole, int[], int) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics {

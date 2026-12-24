@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
@@ -331,7 +332,7 @@ final class StandardCommandCardSourceTest {
 
         try (PackAssets pack = PackAssets.open(folder);
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
-             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool())) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             IconCatalog icons = new IconCatalog(renderer);
 
             icons.put(HudIcons.ORDER, content.getMove(), picture);

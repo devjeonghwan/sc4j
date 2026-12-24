@@ -868,6 +868,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public boolean handleHudInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean handleIssuerInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
+  public boolean isPaused();
   public boolean removeListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
   public org.fogofwarlabs.sc4j.engine.client.camera.Camera getCamera();
   public org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver getCameraDriver();
@@ -889,6 +890,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle getBackdrop();
   public org.fogofwarlabs.sc4j.engine.client.view.ContentNames getNames();
   public org.fogofwarlabs.sc4j.engine.client.view.GameView getView();
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime getFrameTime();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer getPlacement();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView getWorldView();
   public org.fogofwarlabs.sc4j.engine.event.PresentationEventBus findPresentationEvents();
@@ -904,12 +906,14 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen implement
   public void layOut(int, int);
   public void playEffects();
   public void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
+  public void reportTimeJump();
   public void setBackdrop(org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle);
   public void setCommandCardSource(org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public void setCommands(java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton>, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public void setCursor(org.fogofwarlabs.sc4j.engine.client.cursor.CursorPresenter);
   public void setCursorResolver(org.fogofwarlabs.sc4j.engine.client.game.CursorResolver);
   public void setLocale(java.util.Locale);
+  public void setPaused(boolean);
   public void setPlayerNames(java.util.function.Function<org.fogofwarlabs.sc4j.engine.player.Player, java.lang.String>);
   public void setSelectionCapacity(int);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
@@ -2256,6 +2260,32 @@ public interface org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection 
   public static final int OUTLINE_LENGTH = 8;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.render.Affine2 {
+  public boolean equals(java.lang.Object);
+  public boolean isIdentity();
+  public float getScaleX();
+  public float getScaleY();
+  public float getShearX();
+  public float getShearY();
+  public float getTranslateX();
+  public float getTranslateY();
+  public float transformX(float, float);
+  public float transformY(float, float);
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 concatenate(org.fogofwarlabs.sc4j.engine.client.render.Affine2);
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 invert();
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 rotate(float);
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 scale(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 set(float, float, float, float, float, float);
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 set(org.fogofwarlabs.sc4j.engine.client.render.Affine2);
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 setToIdentity();
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2 translate(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2();
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2(float, float, float, float, float, float);
+  public org.fogofwarlabs.sc4j.engine.client.render.Affine2(org.fogofwarlabs.sc4j.engine.client.render.Affine2);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.render.BlendFactor extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.BlendFactor> {
   public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor DESTINATION_ALPHA;
   public static final org.fogofwarlabs.sc4j.engine.client.render.BlendFactor DESTINATION_COLOR;
@@ -2280,6 +2310,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.BlendMode {
   public org.fogofwarlabs.sc4j.engine.client.render.BlendFactor getDestinationColor();
   public org.fogofwarlabs.sc4j.engine.client.render.BlendFactor getSourceAlpha();
   public org.fogofwarlabs.sc4j.engine.client.render.BlendFactor getSourceColor();
+  public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode ADDITIVE;
   public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode ALPHA;
   public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode ALPHA_COVERAGE;
   public static final org.fogofwarlabs.sc4j.engine.client.render.BlendMode MULTIPLY;
@@ -2290,9 +2321,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.BlendMode {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
+  public abstract float getOpacity();
   public abstract int getHeight();
   public abstract int getWidth();
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture uploadTexture(int, int, int[]);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.BlendMode getBlendMode();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.CanvasState save();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture uploadTexture(int, int, int[], org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
   public abstract void begin(int, int);
   public abstract void drawLine(float, float, float, float, float, int);
   public abstract void drawRectangle(float, float, float, float, float, int);
@@ -2300,9 +2334,14 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public abstract void drawTexture(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, int);
   public abstract void end();
   public abstract void fillRectangle(float, float, float, float, int);
+  public abstract void rotate(float);
+  public abstract void scale(float, float);
   public abstract void setClip(int, int, int, int);
+  public abstract void setOpacity(float);
+  public abstract void transform(org.fogofwarlabs.sc4j.engine.client.render.Affine2);
+  public abstract void translate(float, float);
   public default boolean supportsMaterial(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial);
-  public default float getPixelScale();
+  public default float getPixelScaleX();
   public default float getPixelScaleY();
   public default void begin(int, int, int, int, int, int);
   public default void begin(org.fogofwarlabs.sc4j.engine.client.display.UiSurface);
@@ -2316,6 +2355,39 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public default void fillQuadrilateral(float[], int);
   public default void setBlendMode(org.fogofwarlabs.sc4j.engine.client.render.BlendMode);
   public static final int DISTANCE_FIELD_EDGE = 180;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.CanvasState extends java.lang.AutoCloseable {
+  public abstract void close();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture implements java.lang.AutoCloseable {
+  protected float sample(float[], int, int);
+  protected void smooth(float[], float[], int, int, int, int);
+  public float getTarget(int, int);
+  public float getValue(int, int);
+  public int getColumnCount();
+  public int getRowCount();
+  public int getSmoothingPasses();
+  public int getTexelsPerCell();
+  public long getFadeMilliseconds();
+  public org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture(org.fogofwarlabs.sc4j.engine.client.render.Canvas, int, int, int, org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture$TexelPainter);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
+  public void close();
+  public void draw(float, float, float, float);
+  public void draw(org.fogofwarlabs.sc4j.engine.client.render.Affine2);
+  public void invalidate();
+  public void setFadeMilliseconds(long);
+  public void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public void setSmoothingPasses(int);
+  public void setTarget(int, int, float);
+  public void setValue(int, int, float);
+  public void update(long);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture$TexelPainter {
+  public abstract int paint(int, int, float);
+  public static org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture$TexelPainter gradient(int...);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.ColorMask {
@@ -2410,8 +2482,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer im
   public int findDrawnMultiple(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, float);
   public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> getDetails(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.render.Canvas getCanvas();
-  public org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool);
+  public org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
   public org.fogofwarlabs.sc4j.engine.client.render.Texture getTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, int);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
   public org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool getPool();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findPicture(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture getPicture(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
@@ -2655,12 +2728,15 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.VertexLayout {
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas implements org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas {
   public boolean supportsMaterial(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial);
-  public float getPixelScale();
+  public float getOpacity();
+  public float getPixelScaleX();
   public float getPixelScaleY();
   public int getHeight();
   public int getWidth();
   public java.awt.image.BufferedImage getImage();
-  public org.fogofwarlabs.sc4j.engine.client.render.Texture uploadTexture(int, int, int[]);
+  public org.fogofwarlabs.sc4j.engine.client.render.BlendMode getBlendMode();
+  public org.fogofwarlabs.sc4j.engine.client.render.CanvasState save();
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture uploadTexture(int, int, int[], org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas(int, int);
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getDevice();
   public void begin(int, int);
@@ -2679,8 +2755,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas 
   public void end();
   public void fillQuadrilateral(float[], int);
   public void fillRectangle(float, float, float, float, int);
+  public void rotate(float);
+  public void scale(float, float);
   public void setBlendMode(org.fogofwarlabs.sc4j.engine.client.render.BlendMode);
   public void setClip(int, int, int, int);
+  public void setOpacity(float);
+  public void transform(org.fogofwarlabs.sc4j.engine.client.render.Affine2);
+  public void translate(float, float);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice implements org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice {
@@ -4603,13 +4684,41 @@ public final class org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T extends 
   public static <T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T> of(java.lang.String, java.lang.Class<T>);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
+  public int getSmoothingPasses();
+  public int getTexelsPerCell();
+  public long getFadeMilliseconds();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
   public org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, int, int);
-  public static final float COVER_PIXELS = 2.0f;
+  public static final float EXPLORED_VALUE = 0.5f;
+  public static final float UNEXPLORED_VALUE = 1.0f;
+  public static final float VISIBLE_VALUE = 0.0f;
   public static final int DEFAULT_FOG_COLOR = 128;
   public static final int DEFAULT_UNEXPLORED_COLOR = 255;
+  public static org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture$TexelPainter createPainter(int, int);
+  public static void writeSight(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture, boolean);
+  public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public void setFadeMilliseconds(long);
+  public void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public void setSmoothingPasses(int);
+  public void setTexelsPerCell(int);
+  public void update(org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime {
+  public boolean hasJumped();
+  public boolean isPaused();
+  public int getGameTicks();
+  public int getInterfaceTicks();
+  public long getMilliseconds();
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime();
+  public void setGameTicks(int);
+  public void setInterfaceTicks(int);
+  public void setJumped(boolean);
+  public void setMilliseconds(long);
+  public void setPaused(boolean);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost {
@@ -4749,6 +4858,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.VisibleCellRa
   public int getLastColumn();
   public int getLastRow();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.VisibleCellRange();
+  public static void writeCellTransform(org.fogofwarlabs.sc4j.engine.map.grid.GridTopology, org.fogofwarlabs.sc4j.engine.client.render.Affine2);
   public void outlineCell(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform, org.fogofwarlabs.sc4j.engine.map.grid.GridTopology, int, int, float[]);
   public void update(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform, org.fogofwarlabs.sc4j.engine.map.grid.GridTopology);
 }
@@ -4757,7 +4867,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
   public abstract void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform) throws java.io.IOException;
   public default void setSightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory);
   public default void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
-  public default void update(long, int);
+  public default void update(org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldStyles {
@@ -4778,7 +4888,284 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView imp
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform) throws java.io.IOException;
   public void setSightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
-  public void update(long, int);
+  public void update(org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.AccelerationForce implements org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleForce {
+  public float getAccelerationHeight();
+  public float getAccelerationX();
+  public float getAccelerationY();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.AccelerationForce(float, float, float);
+  public void apply(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, float);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.CircleShape implements org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape {
+  public boolean isEdge();
+  public float getRadius();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.CircleShape(float, boolean);
+  public void place(java.util.SplittableRandom, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ColorRamp {
+  public int findColor(float);
+  public static final int PERCENT = 100;
+  public static final int STEPS = 64;
+  public static final org.fogofwarlabs.sc4j.engine.client.world.particle.ColorRamp WHITE_FADING;
+  public static org.fogofwarlabs.sc4j.engine.client.world.particle.ColorRamp of(int...);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.DragForce implements org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleForce {
+  public float getGroundRate();
+  public float getHeightRate();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.DragForce(float, float);
+  public void apply(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, float);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape {
+  public abstract void place(java.util.SplittableRandom, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve {
+  public float findValue(float);
+  public static final int STEPS = 64;
+  public static final org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve EASE_OUT;
+  public static final org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve LINEAR;
+  public static org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve of(float...);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer {
+  public float getAge(int);
+  public float getAngle(int);
+  public float getBase(int);
+  public float getCeiling(int);
+  public float getEndSize(int);
+  public float getHeight(int);
+  public float getLife(int);
+  public float getSpin(int);
+  public float getStartSize(int);
+  public float getVelocityHeight(int);
+  public float getVelocityX(int);
+  public float getVelocityY(int);
+  public float getX(int);
+  public float getY(int);
+  public int add();
+  public int getCapacity();
+  public int getCount();
+  public int getFrame(int);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer(int);
+  public void kill(int);
+  public void move(int, int);
+  public void setAge(int, float);
+  public void setAngle(int, float);
+  public void setCeiling(int, float, float);
+  public void setFrame(int, int);
+  public void setLife(int, float);
+  public void setPosition(int, float, float, float);
+  public void setSizes(int, float, float);
+  public void setSpin(int, float);
+  public void setVelocity(int, float, float, float);
+  public void truncate(int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter {
+  public abstract boolean isStopped();
+  public abstract float getHeight();
+  public abstract float getOpacity();
+  public abstract float getRate();
+  public abstract float getSizeScale();
+  public abstract float getSpeedScale();
+  public abstract float getX();
+  public abstract float getY();
+  public abstract int getParticleCount();
+  public abstract int getTint();
+  public abstract org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle getStyle();
+  public abstract void clear();
+  public abstract void emit(int);
+  public abstract void prewarm(float);
+  public abstract void setOpacity(float);
+  public abstract void setPosition(float, float, float);
+  public abstract void setRate(float);
+  public abstract void setSizeScale(float);
+  public abstract void setSpeedScale(float);
+  public abstract void setTint(int);
+  public abstract void stop();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleForce {
+  public abstract void apply(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, float);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem getParticles();
+  public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public void update(org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSheet {
+  public int getColumnCount();
+  public int getFrameCount();
+  public int getRowCount();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSheet(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, int, int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture getPicture();
+  public static final int SOFT_DOT_SIZE = 32;
+  public static final org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSheet SOFT_DOT;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle {
+  public boolean isGroundKilling();
+  public float getDistanceRate();
+  public float getDuration();
+  public float getFadeShare();
+  public float getFastestRise();
+  public float getFastestSpeed();
+  public float getFastestSpin();
+  public float getFrameCycles();
+  public float getLargestAngle();
+  public float getLargestGrowth();
+  public float getLargestRise();
+  public float getLargestSize();
+  public float getLongestLife();
+  public float getRate();
+  public float getShortestLife();
+  public float getSlowestRise();
+  public float getSlowestSpeed();
+  public float getSlowestSpin();
+  public float getSmallestAngle();
+  public float getSmallestGrowth();
+  public float getSmallestSize();
+  public float getStretch();
+  public int getBurst();
+  public int getCapacity();
+  public int getDrawOrder();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleForce> getForces();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$DeathBurst> getDeathBursts();
+  public org.fogofwarlabs.sc4j.engine.client.render.BlendMode getBlendMode();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ColorRamp getColors();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape getShape();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve getGrowthCurve();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSheet getSheet();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder {
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle build();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder addDeathBurst(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, int);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder addForce(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleForce);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setAngle(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setBlendMode(org.fogofwarlabs.sc4j.engine.client.render.BlendMode);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setBurst(int);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setCapacity(int);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setCeiling(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setColors(org.fogofwarlabs.sc4j.engine.client.world.particle.ColorRamp);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setDistanceRate(float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setDrawOrder(int);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setDuration(float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setFrameCycles(float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setGroundKilling(boolean);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setGrowth(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setGrowthCurve(org.fogofwarlabs.sc4j.engine.client.world.particle.LifeCurve);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setLife(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setRate(float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setRise(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setShape(org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setSheet(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSheet);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setSize(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setSpeed(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setSpin(float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder setStretch(float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle$DeathBurst {
+  public int getCount();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle getStyle();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem extends java.lang.AutoCloseable {
+  public abstract float getWindX();
+  public abstract float getWindY();
+  public abstract int getBudget();
+  public abstract int getEmitterCount();
+  public abstract int getParticleCount();
+  public abstract org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter createEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, long);
+  public abstract org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter play(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, float, float, float);
+  public abstract void clear();
+  public abstract void close();
+  public abstract void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public abstract void removeEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter);
+  public abstract void setWind(float, float);
+  public abstract void update(org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.PointShape implements org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape {
+  public float getArc();
+  public float getDirection();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.PointShape(float, float);
+  public static final org.fogofwarlabs.sc4j.engine.client.world.particle.PointShape ALL_DIRECTIONS;
+  public void place(java.util.SplittableRandom, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, int);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.RectangleShape implements org.fogofwarlabs.sc4j.engine.client.world.particle.EmitterShape {
+  public float getHeight();
+  public float getWidth();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.RectangleShape(float, float);
+  public void place(java.util.SplittableRandom, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer, int);
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleEmitter implements org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter {
+  protected org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleSystem, org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, long, boolean);
+  protected void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.render.Texture, org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  protected void update(float);
+  public boolean isPlayed();
+  public boolean isStopped();
+  public float getHeight();
+  public float getOpacity();
+  public float getRate();
+  public float getSizeScale();
+  public float getSpeedScale();
+  public float getX();
+  public float getY();
+  public int getParticleCount();
+  public int getTint();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleBuffer getParticles();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle getStyle();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleSystem getSystem();
+  public void clear();
+  public void emit(int);
+  public void prewarm(float);
+  public void setOpacity(float);
+  public void setPosition(float, float, float);
+  public void setRate(float);
+  public void setSizeScale(float);
+  public void setSpeedScale(float);
+  public void setTint(int);
+  public void stop();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleSystem implements org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleSystem {
+  protected org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleEmitter createStandardEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, long, boolean);
+  public float getWindX();
+  public float getWindY();
+  public int getBudget();
+  public int getEmitterCount();
+  public int getParticleCount();
+  public long getHoldMilliseconds();
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter createEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, long);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter play(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, float, float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleEmitter createEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, long);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleEmitter play(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleStyle, float, float, float);
+  public org.fogofwarlabs.sc4j.engine.client.world.particle.StandardParticleSystem(int, long);
+  public static final long DEFAULT_HOLD_MILLISECONDS = 150l;
+  public static final long LONGEST_FRAME_MILLISECONDS = 250l;
+  public static final long LONGEST_STEP_MILLISECONDS = 50l;
+  public void advance(long);
+  public void clear();
+  public void close();
+  public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public void removeEmitter(org.fogofwarlabs.sc4j.engine.client.world.particle.ParticleEmitter);
+  public void setHoldMilliseconds(long);
+  public void setWind(float, float);
+  public void update(org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionBox implements org.fogofwarlabs.sc4j.engine.client.world.pick.SelectionDrag {

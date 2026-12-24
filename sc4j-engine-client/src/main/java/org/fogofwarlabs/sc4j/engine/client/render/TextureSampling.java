@@ -17,7 +17,7 @@ public final class TextureSampling {
      */
     public static final @NotNull TextureSampling LINEAR = of(TextureFilter.LINEAR, TextureFilter.LINEAR, TextureWrap.CLAMP);
     /**
-     * Linear when drawn smaller, nearest when drawn larger, clamped; the sampling of {@link Canvas#uploadTexture}.
+     * Linear when drawn smaller, nearest when drawn larger, clamped: enlarged pictures keep their pixels sharp.
      */
     public static final @NotNull TextureSampling PICTURE = of(TextureFilter.LINEAR, TextureFilter.NEAREST, TextureWrap.CLAMP);
 

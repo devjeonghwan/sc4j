@@ -4,9 +4,13 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
+import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage;
 import org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial;
@@ -90,7 +94,49 @@ final class SpriteDrawerTest {
         }
 
         @Override
-        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
+        public @NotNull CanvasState save() {
+            return () -> {
+                // Keeps no drawing state.
+            };
+        }
+
+        @Override
+        public void translate(float x, float y) {
+            // Keeps no transform.
+        }
+
+        @Override
+        public void scale(float x, float y) {
+            // Keeps no transform.
+        }
+
+        @Override
+        public void rotate(float radians) {
+            // Keeps no transform.
+        }
+
+        @Override
+        public void transform(@NotNull Affine2 transform) {
+            // Keeps no transform.
+        }
+
+        @Override
+        public float getOpacity() {
+            return 1;
+        }
+
+        @Override
+        public void setOpacity(float opacity) {
+            // Keeps no opacity.
+        }
+
+        @Override
+        public @NotNull BlendMode getBlendMode() {
+            return BlendMode.ALPHA_COVERAGE;
+        }
+
+        @Override
+        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
             throw Exceptions.newUnsupportedOperationException("The recording canvas uploads no textures.");
         }
 

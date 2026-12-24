@@ -137,7 +137,7 @@ public final class SpriteDrawer {
     public boolean draw(@NotNull DetailSet<ResidentSheet> sheets, int frame, @NotNull SpriteMaterial material, float worldX, float worldY,
                         @NotNull ViewTransform viewport, @NotNull SpriteDraw draw) {
         float zoom = viewport.getZoom();
-        ResidentSheet entry = sheets.find(this.canvas.getPixelScale() * zoom);
+        ResidentSheet entry = sheets.find(this.canvas.getPixelScaleX() * zoom);
         SheetTextures textures = entry.acquire(material.getRoles());
         SpriteSheet sheet = entry.findSheet();
 

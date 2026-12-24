@@ -41,7 +41,7 @@ import java.util.Map;
  * <p>
  * A picture may have detail pictures at whole multiples of its size, named {@code <key>-2x}, {@code <key>-3x} and {@code <key>-4x}
  * ({@link DetailUtils#loadPictures}). A picture is laid out at its own size and drawn from the smallest detail whose multiple is at least the
- * framebuffer pixels per picture pixel ({@link Canvas#getPixelScale} times the canvas units per picture pixel), or else from the largest one;
+ * framebuffer pixels per picture pixel ({@link Canvas#getPixelScaleX} times the canvas units per picture pixel), or else from the largest one;
  * a picture without details is scaled.
  */
 public final class PictureRenderer implements AutoCloseable {
@@ -61,7 +61,6 @@ public final class PictureRenderer implements AutoCloseable {
     private static final int RGB_MASK = 0xFFFFFF;
     private static final int PICTURE_FRAME = 0;
 
-    private static final @NotNull SheetTextureOptions OPTIONS = SheetTextureOptions.of(TextureSampling.PICTURE);
     private static final @NotNull SpriteMaterial TEAM_COLOR_MATERIAL = StandardMaterials.teamColor(TeamColorRule.LERP);
 
     private static int toTeamColor(int teamColor) {
@@ -72,6 +71,7 @@ public final class PictureRenderer implements AutoCloseable {
     private final @NotNull Canvas canvas;
     private final @NotNull ResourceProvider resources;
     private final @NotNull ResidencyPool pool;
+    private final @NotNull SheetTextureOptions options;
 
     private final @NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<Picture>> pictures;
     private final @NotNull Map<@NotNull Picture, @NotNull DetailSet<Picture>> details;
@@ -86,11 +86,14 @@ public final class PictureRenderer implements AutoCloseable {
      * @param canvas    the canvas the pictures are drawn on
      * @param resources the provider the pictures are loaded from
      * @param pool      the pool the pictures' textures are tracked in, of the canvas's device
+     * @param sampling  how the pictures' textures are sampled
      */
-    public PictureRenderer(@NotNull Canvas canvas, @NotNull ResourceProvider resources, @NotNull ResidencyPool pool) {
+    public PictureRenderer(@NotNull Canvas canvas, @NotNull ResourceProvider resources,
+                           @NotNull ResidencyPool pool, @NotNull TextureSampling sampling) {
         this.canvas    = canvas;
         this.resources = resources;
         this.pool      = pool;
+        this.options   = SheetTextureOptions.of(sampling);
 
         this.pictures = new HashMap<>();
         this.details  = new IdentityHashMap<>();
@@ -112,6 +115,13 @@ public final class PictureRenderer implements AutoCloseable {
      */
     public @NotNull ResidencyPool getPool() {
         return this.pool;
+    }
+
+    /**
+     * @return how the pictures' textures are sampled
+     */
+    public @NotNull TextureSampling getSampling() {
+        return this.options.getSampling();
     }
 
     /**
@@ -173,13 +183,13 @@ public final class PictureRenderer implements AutoCloseable {
     public int findDrawnMultiple(@NotNull Picture picture, float scale) {
         DetailSet<Picture> pictureDetails = this.details.get(picture);
 
-        return pictureDetails != null ? pictureDetails.findMultiple(this.canvas.getPixelScale() * scale) : 1;
+        return pictureDetails != null ? pictureDetails.findMultiple(this.canvas.getPixelScaleX() * scale) : 1;
     }
 
     private @NotNull Picture findDrawnPicture(@NotNull Picture picture, float scale) {
         DetailSet<Picture> pictureDetails = this.details.get(picture);
 
-        return pictureDetails != null ? pictureDetails.find(this.canvas.getPixelScale() * scale) : picture;
+        return pictureDetails != null ? pictureDetails.find(this.canvas.getPixelScaleX() * scale) : picture;
     }
 
     /**
@@ -198,7 +208,7 @@ public final class PictureRenderer implements AutoCloseable {
         ResidentResource<UploadedTexture> entry = byColor.get(color);
 
         if (entry == null) {
-            entry = this.pool.track(() -> new PicturePreparation(picture, toTeamColor(color), TextureSampling.PICTURE));
+            entry = this.pool.track(() -> new PicturePreparation(picture, toTeamColor(color), this.options.getSampling()));
             byColor.put(color, entry);
         }
 
@@ -454,7 +464,7 @@ public final class PictureRenderer implements AutoCloseable {
         ResidentSheet entry = this.sheets.get(drawn);
 
         if (entry == null) {
-            entry = this.pool.trackSheet(drawn.getSheet(), OPTIONS);
+            entry = this.pool.trackSheet(drawn.getSheet(), this.options);
             this.sheets.put(drawn, entry);
         }
 

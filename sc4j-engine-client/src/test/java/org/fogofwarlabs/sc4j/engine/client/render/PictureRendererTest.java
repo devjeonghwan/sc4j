@@ -72,7 +72,7 @@ final class PictureRendererTest {
 
         try (PackAssets pack = openPack(folder);
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
-             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool())) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
             renderer.draw(canvas, portrait, 0, 0, colors.length, 1, PictureScaling.STRETCH, TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
             canvas.end();
@@ -87,7 +87,7 @@ final class PictureRendererTest {
 
         try (PackAssets pack = openPack(folder);
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
-             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool())) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             ResourceKey key = ResourceKey.of("icons/red");
             ResourceKey missing = ResourceKey.of("icons/missing");
 
@@ -114,7 +114,7 @@ final class PictureRendererTest {
 
         try (PackAssets pack = PackAssets.open(folder);
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
-             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool())) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             Picture icon = renderer.getPicture(ResourceKey.of("icon"));
 
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);

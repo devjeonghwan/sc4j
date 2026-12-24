@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.SelectionLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
@@ -559,12 +560,17 @@ final class GameScreenTest {
     }
 
     /**
-     * Counts the updates, drawings and themes of a game's world layer and adds up the time and interface ticks of its updates.
+     * Counts the updates, drawings and themes of a game's world layer, adds up the time and interface ticks of its updates and keeps the game
+     * ticks, the pause and the jump of the last update.
      */
     private static final class CountingLayer implements WorldLayer {
         private int updateCount;
         private long updateMilliseconds;
         private int updateTicks;
+
+        private int lastGameTicks;
+        private boolean lastPaused;
+        private boolean lastJumped;
 
         private int drawCount;
         private int themeCount;
@@ -573,6 +579,10 @@ final class GameScreenTest {
             this.updateCount        = 0;
             this.updateMilliseconds = 0;
             this.updateTicks        = 0;
+
+            this.lastGameTicks = 0;
+            this.lastPaused    = false;
+            this.lastJumped    = false;
 
             this.drawCount  = 0;
             this.themeCount = 0;
@@ -584,10 +594,14 @@ final class GameScreenTest {
         }
 
         @Override
-        public void update(long milliseconds, int interfaceTicks) {
+        public void update(@NotNull FrameTime time) {
             this.updateCount++;
-            this.updateMilliseconds += milliseconds;
-            this.updateTicks += interfaceTicks;
+            this.updateMilliseconds += time.getMilliseconds();
+            this.updateTicks += time.getInterfaceTicks();
+
+            this.lastGameTicks = time.getGameTicks();
+            this.lastPaused    = time.isPaused();
+            this.lastJumped    = time.hasJumped();
         }
 
         @Override
@@ -1809,6 +1823,44 @@ final class GameScreenTest {
             Assertions.assertEquals(2 * KEY_SCROLL_MILLISECONDS, layer.updateMilliseconds);
             Assertions.assertEquals(GAME_INTERFACE_TICKS, layer.updateTicks);
             Assertions.assertEquals(1, layer.drawCount);
+        }
+    }
+
+    @Test
+    void the_frame_time_gives_the_world_layers_the_game_ticks_of_the_frame_the_pause_and_a_jump_once() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        CountingLayer layer = new CountingLayer();
+
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
+             GameScreen screen = createScreenOfGameRoute(skirmish, canvas, font, new KeyBindingTable<>(), layer, new AtomicInteger())) {
+            skirmish.runTicks(TICKS);
+            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+
+            Assertions.assertEquals(TICKS, layer.lastGameTicks, "the ticks the game ran since the screen opened");
+            Assertions.assertEquals(TICKS, screen.getFrameTime().getGameTicks());
+            Assertions.assertFalse(layer.lastPaused);
+            Assertions.assertFalse(layer.lastJumped);
+
+            screen.setPaused(true);
+            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+
+            Assertions.assertEquals(0, layer.lastGameTicks);
+            Assertions.assertTrue(layer.lastPaused, "the screen reports the pause its owner set");
+
+            screen.setPaused(false);
+            screen.reportTimeJump();
+            skirmish.runTicks(TICKS);
+            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+
+            Assertions.assertTrue(layer.lastJumped);
+            Assertions.assertEquals(0, layer.lastGameTicks, "a jump runs no ticks for the layers");
+
+            skirmish.runTicks(1);
+            screen.updateParts(KEY_SCROLL_MILLISECONDS, 0);
+
+            Assertions.assertFalse(layer.lastJumped, "a jump is reported for one frame");
+            Assertions.assertEquals(1, layer.lastGameTicks);
         }
     }
 

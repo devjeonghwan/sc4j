@@ -20,6 +20,10 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * Drawing colours are packed {@code 0xRRGGBBAA} with straight alpha and blend with {@link BlendMode#ALPHA_COVERAGE} unless {@link #setBlendMode}
  * changes it.
+ * <p>
+ * Every drawing starts with the identity transform, full opacity, {@link BlendMode#ALPHA_COVERAGE} and no clip of its own. The transform
+ * ({@link #translate}, {@link #scale}, {@link #rotate}, {@link #transform}) maps the coordinates of the following drawing calls onto the drawing
+ * coordinates; {@link #save} keeps the transform, the opacity, the blend mode and the clip until its {@link CanvasState} is closed.
  */
 public interface Canvas {
     /**
@@ -118,21 +122,23 @@ public interface Canvas {
     int getHeight();
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers across in the current drawing. The default returns {@code 1}.
+     * Returns the framebuffer pixels one drawing unit covers across in the current drawing, whatever the transform. The default returns
+     * {@code 1}.
      *
      * @return the pixels per drawing unit across
      */
-    default float getPixelScale() {
+    default float getPixelScaleX() {
         return 1;
     }
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers down in the current drawing. The default returns {@link #getPixelScale}.
+     * Returns the framebuffer pixels one drawing unit covers down in the current drawing, whatever the transform. The default returns
+     * {@link #getPixelScaleX}.
      *
      * @return the pixels per drawing unit down
      */
     default float getPixelScaleY() {
-        return this.getPixelScale();
+        return this.getPixelScaleX();
     }
 
     /**
@@ -147,9 +153,49 @@ public interface Canvas {
     }
 
     /**
+     * Saves the transform, the opacity, the blend mode and the clip of the current drawing; closing the returned state restores them. Ending
+     * the drawing drops the saved states. A later save may return a closed or dropped state again; closing it then closes that save.
+     *
+     * @return the saved state
+     */
+    @NotNull CanvasState save();
+
+    /**
+     * Moves the coordinates of the following drawing by an offset before the present transform.
+     *
+     * @param x the offset across
+     * @param y the offset down
+     */
+    void translate(float x, float y);
+
+    /**
+     * Scales the coordinates of the following drawing about the origin before the present transform.
+     *
+     * @param x the factor across
+     * @param y the factor down
+     */
+    void scale(float x, float y);
+
+    /**
+     * Rotates the coordinates of the following drawing about the origin before the present transform; a positive angle turns clockwise.
+     *
+     * @param radians the angle in radians
+     */
+    void rotate(float radians);
+
+    /**
+     * Applies a transform to the coordinates of the following drawing before the present transform ({@link Affine2#concatenate}).
+     *
+     * @param transform the transform, read at the call
+     */
+    void transform(@NotNull Affine2 transform);
+
+    /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(int, int, int, int, int, int)}, {@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that
      * clip, and lifting the limit returns to it.
+     * <p>
+     * The rectangle passes through the present transform; the clip is the axis-aligned rectangle around the transformed one.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
@@ -157,6 +203,25 @@ public interface Canvas {
      * @param height the height
      */
     void setClip(int x, int y, int width, int height);
+
+    /**
+     * @return the opacity of the following drawing, {@code 0} to {@code 1}
+     */
+    float getOpacity();
+
+    /**
+     * Sets the opacity of the following drawing, until the drawing ends: the drawn alpha is multiplied by it, and under a blend mode that takes
+     * the drawn colour channels whole ({@link BlendFactor#ONE}, as {@link BlendMode#PREMULTIPLIED}) the colour channels too.
+     *
+     * @param opacity the opacity, {@code 0} to {@code 1}
+     * @throws IllegalArgumentException if the opacity is outside {@code 0} to {@code 1}
+     */
+    void setOpacity(float opacity);
+
+    /**
+     * @return how the following drawing combines with what is drawn below
+     */
+    @NotNull BlendMode getBlendMode();
 
     /**
      * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
@@ -174,15 +239,16 @@ public interface Canvas {
     }
 
     /**
-     * Uploads an image as an {@link TexelFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
+     * Uploads an image as an {@link TexelFormat#RGBA8} texture of the canvas's device.
      *
-     * @param width  the image width in pixels
-     * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param width    the image width in pixels
+     * @param height   the image height in pixels
+     * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param sampling how the texture is sampled
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
-    @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors);
+    @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling);
 
     /**
      * Draws a whole texture into a rectangle.

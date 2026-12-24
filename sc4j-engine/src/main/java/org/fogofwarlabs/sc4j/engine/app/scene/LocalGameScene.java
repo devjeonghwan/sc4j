@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
@@ -221,7 +222,8 @@ public abstract class LocalGameScene extends SessionScene {
     /**
      * Runs the session for the time since the last update.
      * <p>
-     * Runs the ticks the time allows at the game speed; once the game is decided, stores the replay and calls {@link #onDecided} once.
+     * Shows the pacer's pause in the screen's frame time ({@link GameScreen#setPaused}) and runs the ticks the time allows at the game speed;
+     * once the game is decided, stores the replay and calls {@link #onDecided} once.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      */
@@ -229,6 +231,8 @@ public abstract class LocalGameScene extends SessionScene {
     protected final void updateSession(long elapsedMilliseconds) {
         Game current = this.requireGame();
         GameSession playing = this.getSession();
+
+        this.getScreen().setPaused(this.pacer.isPaused());
 
         if (this.decided) {
             return;

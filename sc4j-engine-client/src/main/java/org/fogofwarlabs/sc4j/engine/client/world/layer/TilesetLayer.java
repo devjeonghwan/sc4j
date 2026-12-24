@@ -142,7 +142,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
     @Override
     public void draw(@NotNull ViewTransform viewport) {
         GridTopology grid = this.tiles.getTerrain().getTileGrid();
-        float pixelScale = this.canvas.getPixelScale();
+        float pixelScale = this.canvas.getPixelScaleX();
         int tileWidth = this.graphics.getResource().getTileWidth();
         boolean acquired = false;
         int acquiredDetail = 0;

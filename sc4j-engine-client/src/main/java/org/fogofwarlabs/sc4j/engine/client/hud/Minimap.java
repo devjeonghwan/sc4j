@@ -7,9 +7,12 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.CellFieldTexture;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
@@ -17,7 +20,9 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.FogLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.VisibleCellRange;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -58,7 +63,6 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
 
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int OPAQUE_ALPHA = 0xFF;
-    private static final int ALPHA_SHIFT = 24;
     private static final float LINE_THICKNESS = 1;
     private static final float MINIMUM_DOT_SIZE = 2;
     private static final int HALF_DIVISOR = 2;
@@ -128,14 +132,16 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     private long pingTime;
 
     private @Nullable Texture image;
-    private @Nullable Texture fogImage;
+    private @Nullable CellFieldTexture fog;
 
     private int imageWidth;
     private int imageHeight;
     private int @NotNull [] pixelTiles;
 
-    private int @NotNull [] tileFog;
-    private int @NotNull [] nextTileFog;
+    private int fogColor;
+    private int unexploredColor;
+    private final @NotNull Affine2 cellTransform;
+    private final @NotNull Affine2 fogTransform;
 
     private @NotNull MinimapStyle style;
 
@@ -182,15 +188,17 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.pingFrameInterval = pingFrameInterval;
         this.pingTime          = 0;
 
-        this.image    = null;
-        this.fogImage = null;
+        this.image = null;
+        this.fog   = null;
 
         this.imageWidth  = 0;
         this.imageHeight = 0;
         this.pixelTiles  = new int[0];
 
-        this.tileFog     = new int[0];
-        this.nextTileFog = new int[0];
+        this.fogColor        = 0;
+        this.unexploredColor = 0;
+        this.cellTransform   = new Affine2();
+        this.fogTransform    = new Affine2();
 
         this.style = new StandardMinimapStyle();
 
@@ -406,15 +414,16 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         this.style = theme.get(HudStyles.MINIMAP);
         this.updateMapArea();
 
-        int width = Math.max(1, Math.round(this.areaWidth * canvas.getPixelScale()));
-        int height = Math.max(1, Math.round(this.areaHeight * canvas.getPixelScale()));
+        int width = Math.max(1, Math.round(this.areaWidth * canvas.getPixelScaleX()));
+        int height = Math.max(1, Math.round(this.areaHeight * canvas.getPixelScaleY()));
         Texture texture = this.image;
 
         if (texture == null || width != this.imageWidth || height != this.imageHeight) {
             this.closeImages();
 
             texture = canvas.uploadTexture(width, height,
-                                           this.colors.createImage(this.view.getTerrain(), this.camera.getProjection(), width, height));
+                                           this.colors.createImage(this.view.getTerrain(), this.camera.getProjection(), width, height),
+                                           TextureSampling.PICTURE);
 
             this.image       = texture;
             this.imageWidth  = width;
@@ -489,7 +498,8 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Draws the viewed player's fog by tile over the terrain image; the fog image is uploaded again when a tile's fog colour changes.
+     * Draws the viewed player's fog by tile over the terrain image: one texel a tile of a {@link CellFieldTexture} in the style's fog colours,
+     * whose changed rows are written into the same texture.
      *
      * @param canvas the canvas that draws
      */
@@ -501,47 +511,44 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
         }
 
         GridTopology tiles = this.view.getTerrain().getTileGrid();
-        int tileCount = tiles.getColumnCount() * tiles.getRowCount();
-        int[] fog = this.nextTileFog.length == tileCount ? this.nextTileFog : new int[tileCount];
-        boolean changed = this.fogImage == null || this.tileFog.length != tileCount;
+        int explored = this.style.getFogColor(true);
+        int unexplored = this.style.getFogColor(false);
+        CellFieldTexture field = this.fog;
 
-        for (int tileY = 0; tileY < tiles.getRowCount(); tileY++) {
-            for (int tileX = 0; tileX < tiles.getColumnCount(); tileX++) {
-                int x = tiles.getCenterX(tileX, tileY);
-                int y = tiles.getCenterY(tileX, tileY);
-                int index = tileY * tiles.getColumnCount() + tileX;
-                int color = this.view.isVisible(player, x, y) ? 0 : this.style.getFogColor(this.view.isExplored(player, x, y));
+        if (field == null || field.getColumnCount() != tiles.getColumnCount() || field.getRowCount() != tiles.getRowCount() ||
+            explored != this.fogColor || unexplored != this.unexploredColor) {
+            this.closeFog();
 
-                fog[index] = color >>> Byte.SIZE | color << ALPHA_SHIFT;
-                changed    = changed || fog[index] != this.tileFog[index];
-            }
+            field = new CellFieldTexture(canvas, tiles.getColumnCount(), tiles.getRowCount(), 1, FogLayer.createPainter(explored, unexplored));
+
+            field.setSampling(TextureSampling.NEAREST);
+
+            this.fog             = field;
+            this.fogColor        = explored;
+            this.unexploredColor = unexplored;
         }
 
-        this.nextTileFog = this.tileFog;
-        this.tileFog     = fog;
+        FogLayer.writeSight(this.view, player, field, false);
 
-        Texture texture = this.fogImage;
+        WorldProjection projection = this.camera.getProjection();
+        float scaleX = this.areaWidth / (this.camera.getBoundsRight() - this.camera.getBoundsLeft());
+        float scaleY = this.areaHeight / (this.camera.getBoundsBottom() - this.camera.getBoundsTop());
+        float width = tiles.getWorldWidth();
+        float height = tiles.getWorldHeight();
+        float originX = projection.toProjectedX(0, 0);
+        float originY = projection.toProjectedY(0, 0);
 
-        if (changed) {
-            int[] pixels = new int[this.pixelTiles.length];
+        VisibleCellRange.writeCellTransform(tiles, this.cellTransform);
 
-            for (int index = 0; index < pixels.length; index++) {
-                int tile = this.pixelTiles[index];
+        this.fogTransform.set((projection.toProjectedX(width, 0) - originX) * scaleX / width,
+                              (projection.toProjectedX(0, height) - originX) * scaleX / height,
+                              this.areaLeft + (originX - this.camera.getBoundsLeft()) * scaleX,
+                              (projection.toProjectedY(width, 0) - originY) * scaleY / width,
+                              (projection.toProjectedY(0, height) - originY) * scaleY / height,
+                              this.areaTop + (originY - this.camera.getBoundsTop()) * scaleY)
+                         .concatenate(this.cellTransform);
 
-                pixels[index] = tile >= 0 ? fog[tile] : 0;
-            }
-
-            if (texture != null) {
-                texture.close();
-            }
-
-            texture       = canvas.uploadTexture(this.imageWidth, this.imageHeight, pixels);
-            this.fogImage = texture;
-        }
-
-        if (texture != null) {
-            canvas.drawTexture(texture, this.areaLeft, this.areaTop, this.areaWidth, this.areaHeight, OPAQUE_WHITE);
-        }
+        field.draw(this.fogTransform);
     }
 
     private void drawUnits(@NotNull Canvas canvas) {
@@ -617,26 +624,31 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Disposes resources: releases the uploaded terrain and fog images.
+     * Disposes resources: releases the uploaded terrain image and the fog's texture.
      */
     @Override
     public void close() {
         this.closeImages();
+        this.closeFog();
     }
 
     private void closeImages() {
         Texture texture = this.image;
-        Texture fog = this.fogImage;
 
-        this.image    = null;
-        this.fogImage = null;
-
-        if (fog != null) {
-            fog.close();
-        }
+        this.image = null;
 
         if (texture != null) {
             texture.close();
+        }
+    }
+
+    private void closeFog() {
+        CellFieldTexture field = this.fog;
+
+        this.fog = null;
+
+        if (field != null) {
+            field.close();
         }
     }
 }

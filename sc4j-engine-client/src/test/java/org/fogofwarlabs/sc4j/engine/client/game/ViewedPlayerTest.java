@@ -5,19 +5,24 @@ import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.StandardSelectionRules;
+import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
+import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.ResourceDisplay;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.RecordingCanvas;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -30,6 +35,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -172,6 +178,40 @@ final class ViewedPlayerTest {
             Assertions.assertTrue(rules.isListable(barracks), "without viewed player every unit is seen");
             Assertions.assertNull(resources.getViewedPlayer());
         }
+    }
+
+    @Test
+    void the_fog_and_the_minimap_fog_follow_the_viewed_player_in_their_textures_until_the_screen_closes() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        GameView view = skirmish.getView();
+        GridTopology tiles = view.getTerrain().getTileGrid();
+        RecordingCanvas canvas = new RecordingCanvas(WIDTH, HEIGHT);
+        UiSurface surface = UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE);
+        List<Texture> fogTextures;
+
+        skirmish.runTicks(TICKS);
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), new EmptyFont())) {
+            screen.draw(surface);
+
+            fogTextures = canvas.getUploadedTextures().stream()
+                                .filter(texture -> texture.getWidth() == tiles.getColumnCount() && texture.getHeight() == tiles.getRowCount())
+                                .toList();
+
+            Assertions.assertEquals(2, fogTextures.size(), "the world fog and the minimap fog, one texel a tile each");
+
+            int uploaded = canvas.getUploadedTextures().size();
+
+            view.setViewedPlayer(session.getGame().getPlayer(RAIDER_SLOT));
+            screen.update(UPDATE_MILLISECONDS);
+            screen.draw(surface);
+
+            Assertions.assertEquals(uploaded, canvas.getUploadedTextures().size(), "the new sight is written into the same textures");
+            Assertions.assertTrue(fogTextures.stream().noneMatch(canvas.getReleasedTextures()::contains));
+        }
+
+        Assertions.assertTrue(canvas.getReleasedTextures().containsAll(fogTextures), "closing the screen releases both fog textures");
     }
 
     @Test

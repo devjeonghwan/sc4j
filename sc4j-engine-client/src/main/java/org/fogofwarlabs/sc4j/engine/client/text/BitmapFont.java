@@ -33,11 +33,11 @@ import java.util.List;
  * every glyph with pixels while the style's kerning is on.
  * <p>
  * Detail faces are the same font at a whole multiple of its line height. Measuring uses the font's own face. Drawing uses the font's own face
- * while the canvas's {@link Canvas#getPixelScale} times the style's scale is at most {@code 1}. Above that, it uses the smallest detail face
+ * while the canvas's {@link Canvas#getPixelScaleX} times the style's scale is at most {@code 1}. Above that, it uses the smallest detail face
  * whose multiple reaches that product, else the largest one, at the font's size. A glyph the detail face lacks draws from the font's own face.
  * <p>
  * A pixel snapped style ({@link TextStyle#isPixelSnapped}) rounds the left and top edge of each glyph to the nearest whole framebuffer pixel
- * ({@link Canvas#getPixelScale}, {@link Canvas#getPixelScaleY}), so each atlas texel of a glyph drawn at one framebuffer pixel per font unit
+ * ({@link Canvas#getPixelScaleX}, {@link Canvas#getPixelScaleY}), so each atlas texel of a glyph drawn at one framebuffer pixel per font unit
  * covers exactly one pixel. The pen keeps its exact position.
  */
 public final class BitmapFont implements Font, AutoCloseable {
@@ -222,7 +222,7 @@ public final class BitmapFont implements Font, AutoCloseable {
      * @return {@code 1} for the font's own face, or the multiple of the picked detail face
      */
     public int findDrawnMultiple(@NotNull Canvas canvas, @NotNull TextStyle style) {
-        int index = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScale() * style.getScale());
+        int index = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScaleX() * style.getScale());
 
         return index < 0 ? 1 : this.detailMultiples[index];
     }
@@ -276,7 +276,7 @@ public final class BitmapFont implements Font, AutoCloseable {
         int kerning = style.isKerning() ? this.kerning : NO_KERNING;
         float scale = style.getScale();
         boolean pixelSnapped = style.isPixelSnapped();
-        int detail = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScale() * scale);
+        int detail = DetailUtils.findDetail(this.detailMultiples, canvas.getPixelScaleX() * scale);
         FontFace detailFace = detail < 0 ? null : this.detailFaces[detail];
         float pen = x;
         int penColor = color;
@@ -330,7 +330,7 @@ public final class BitmapFont implements Font, AutoCloseable {
         float top = y + glyph.getOffsetY() * scale;
 
         if (pixelSnapped) {
-            float pixelScaleX = canvas.getPixelScale();
+            float pixelScaleX = canvas.getPixelScaleX();
             float pixelScaleY = canvas.getPixelScaleY();
 
             // Rounds in framebuffer pixels so the glyph's atlas texels start on whole pixels at any pixel scale.

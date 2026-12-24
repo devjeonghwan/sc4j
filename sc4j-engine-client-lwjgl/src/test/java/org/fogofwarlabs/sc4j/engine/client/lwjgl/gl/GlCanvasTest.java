@@ -40,7 +40,7 @@ import static org.lwjgl.opengl.GL11C.*;
 
 /**
  * Tests the OpenGL canvas on a hidden window: target sizes, uploaded textures, render targets, drawing clips, distance field glyphs, texture array
- * layers and sprite materials.
+ * layers, sprite materials and saved drawing states.
  */
 final class GlCanvasTest {
     private static final int RED_ARGB = 0xFFFF0000;
@@ -55,6 +55,8 @@ final class GlCanvasTest {
     private static final int DRAWING_CLIP_SIZE = 4;
     private static final int INNER_CLIP_SIZE = 3;
     private static final int SCISSOR_BOX_VALUES = 4;
+
+    private static final float HALF = 0.5f;
 
     /**
      * The masked drawing: a pixel, a mask of weight {@code 128}, a team colour and the pixel plus half of the team colour as RGBA bytes.
@@ -152,7 +154,7 @@ final class GlCanvasTest {
     void upload_texture_should_keep_the_size_and_close_once() {
         HiddenWindowScenario.run((window, device) -> {
             try (DeviceCanvas canvas = device.createCanvas()) {
-                Texture texture = canvas.uploadTexture(2, 1, new int[]{RED_ARGB, BLUE_ARGB});
+                Texture texture = canvas.uploadTexture(2, 1, new int[]{RED_ARGB, BLUE_ARGB}, TextureSampling.PICTURE);
 
                 Assertions.assertEquals(2, texture.getWidth());
                 Assertions.assertEquals(TexelFormat.RGBA8, texture.getFormat());
@@ -252,7 +254,7 @@ final class GlCanvasTest {
                 target.setColorTarget(0, layer);
                 canvas.begin(target, TARGET_SIZE * COORDINATE_SCALE, TARGET_SIZE * COORDINATE_SCALE);
 
-                Assertions.assertEquals(1.0f / COORDINATE_SCALE, canvas.getPixelScale());
+                Assertions.assertEquals(1.0f / COORDINATE_SCALE, canvas.getPixelScaleX());
 
                 canvas.fillRectangle(0, 0, TARGET_SIZE, TARGET_SIZE, OPAQUE_WHITE);
                 canvas.end();
@@ -298,8 +300,8 @@ final class GlCanvasTest {
             try (DeviceCanvas canvas = device.createCanvas();
                  Texture layer = device.createTexture(1, 1, TexelFormat.RGBA8, TextureSampling.NEAREST);
                  RenderTarget target = device.createRenderTarget();
-                 Texture texture = canvas.uploadTexture(1, 1, new int[]{MASKED_PIXEL_ARGB});
-                 Texture mask = canvas.uploadTexture(1, 1, new int[]{HALF_WEIGHT_MASK_ARGB})) {
+                 Texture texture = canvas.uploadTexture(1, 1, new int[]{MASKED_PIXEL_ARGB}, TextureSampling.PICTURE);
+                 Texture mask = canvas.uploadTexture(1, 1, new int[]{HALF_WEIGHT_MASK_ARGB}, TextureSampling.PICTURE)) {
                 ByteBuffer pixel = ByteBuffer.allocate(RGBA_BYTES);
                 SpriteLayout layout = SpriteLayout.builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
                 SpriteMaterial material = StandardMaterials.teamColor(TeamColorRule.ADD);
@@ -329,7 +331,7 @@ final class GlCanvasTest {
             try (DeviceCanvas canvas = device.createCanvas();
                  Texture layer = device.createTexture(1, 1, TexelFormat.RGBA8, TextureSampling.NEAREST);
                  RenderTarget target = device.createRenderTarget();
-                 Texture texture = canvas.uploadTexture(1, 1, new int[]{MASKED_PIXEL_ARGB})) {
+                 Texture texture = canvas.uploadTexture(1, 1, new int[]{MASKED_PIXEL_ARGB}, TextureSampling.PICTURE)) {
                 ByteBuffer pixel = ByteBuffer.allocate(RGBA_BYTES);
                 SpriteLayout layout = SpriteLayout.builder(1, 1, 1, 1).addFrame(new SpriteFrame(0, 0, 1, 1, 0, 0)).build();
                 SpriteDraw draw = new SpriteDraw();
@@ -380,6 +382,41 @@ final class GlCanvasTest {
                 target.readPixels(0, 0, 0, 1, 1, pixel);
 
                 assertPixel(RED_RGBA, pixel);
+
+                Assertions.assertEquals(GL_NO_ERROR, glGetError());
+            }
+        });
+    }
+
+    @Test
+    void closing_a_saved_state_should_restore_the_clip_opacity_and_blend_mode_and_a_clip_should_follow_the_transform() {
+        HiddenWindowScenario.run((window, device) -> {
+            try (DeviceCanvas canvas = device.createCanvas();
+                 Texture layer = device.createTexture(TARGET_SIZE, TARGET_SIZE, TexelFormat.RGBA8, TextureSampling.NEAREST);
+                 RenderTarget target = device.createRenderTarget()) {
+                target.setColorTarget(0, layer);
+                canvas.begin(target, TARGET_SIZE, TARGET_SIZE);
+
+                CanvasState state = canvas.save();
+
+                canvas.translate(DRAWING_CLIP_START, DRAWING_CLIP_START);
+                canvas.setClip(0, 0, INNER_CLIP_SIZE, INNER_CLIP_SIZE);
+
+                int innerBottom = TARGET_SIZE - DRAWING_CLIP_START - INNER_CLIP_SIZE;
+
+                Assertions.assertArrayEquals(new int[]{DRAWING_CLIP_START, innerBottom, INNER_CLIP_SIZE, INNER_CLIP_SIZE}, readScissorBox(),
+                                             "the clip passes through the transform");
+
+                canvas.setOpacity(HALF);
+                canvas.setBlendMode(BlendMode.ADDITIVE);
+                canvas.fillRectangle(0, 0, 1, 1, OPAQUE_WHITE);
+                state.close();
+
+                Assertions.assertFalse(glIsEnabled(GL_SCISSOR_TEST), "the drawing had no clip at the save");
+                Assertions.assertEquals(1, canvas.getOpacity());
+                Assertions.assertEquals(BlendMode.ALPHA_COVERAGE, canvas.getBlendMode());
+
+                canvas.end();
 
                 Assertions.assertEquals(GL_NO_ERROR, glGetError());
             }

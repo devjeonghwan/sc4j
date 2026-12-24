@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui.theme;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.SliceFill;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
@@ -32,7 +33,7 @@ final class PictureBoxStyleTest {
 
         try (PackAssets pack = PackAssets.open(folder);
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
-             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool())) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             PictureBoxStyle stretched = new PictureBoxStyle(renderer, picture);
             PictureBoxStyle tiled = new PictureBoxStyle(renderer, fill, picture, SliceFill.TILE, PictureRenderer.OPAQUE_WHITE);
 

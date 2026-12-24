@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.render.image;
 
+import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
@@ -33,8 +35,8 @@ import java.util.Map;
 
 /**
  * Tests that the software canvas draws the standard sprite passes on the CPU, a team colour through a mask or an optional slot's default
- * colour, an indexed layer through a palette, a silhouette shadow under the body and a mirrored frame, draws the layers of a texture array, and
- * draws into no window target but its own device's.
+ * colour, an indexed layer through a palette, a silhouette shadow under the body and a mirrored frame, draws the layers of a texture array,
+ * draws into no window target but its own device's, blends in every mode and restores its saved drawing state.
  */
 final class ImageCanvasTest {
     private static final int SIZE = 1;
@@ -51,6 +53,14 @@ final class ImageCanvasTest {
      * The pixel plus half of the team colour in each channel.
      */
     private static final int MASKED_PIXEL = 0xFF4080C0;
+    /**
+     * The present pixel, a drawn colour of half alpha packed {@code 0xRRGGBBAA} and the present pixel with half of the drawn colour added.
+     */
+    private static final int PRESENT_PIXEL = 0xFF204060;
+    private static final int HALF_ALPHA_GREY = 0x40404080;
+    private static final int ADDED_PIXEL = 0xFF406080;
+
+    private static final float HALF = 0.5f;
 
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int RED = 0xFFFF0000;
@@ -118,8 +128,8 @@ final class ImageCanvasTest {
     @Test
     void draw_sprite_should_add_the_team_colour_weighted_by_the_mask() {
         ImageCanvas canvas = new ImageCanvas(SIZE, SIZE);
-        Texture texture = canvas.uploadTexture(SIZE, SIZE, new int[]{PIXEL});
-        Texture mask = canvas.uploadTexture(SIZE, SIZE, new int[]{HALF_WEIGHT_MASK});
+        Texture texture = canvas.uploadTexture(SIZE, SIZE, new int[]{PIXEL}, TextureSampling.PICTURE);
+        Texture mask = canvas.uploadTexture(SIZE, SIZE, new int[]{HALF_WEIGHT_MASK}, TextureSampling.PICTURE);
         SpriteMaterial material = StandardMaterials.teamColor(TeamColorRule.ADD);
         SpriteDraw draw = new SpriteDraw();
 
@@ -137,7 +147,7 @@ final class ImageCanvasTest {
     @Test
     void draw_sprite_should_read_the_default_colour_of_an_optional_slot_whose_layer_is_missing() {
         ImageCanvas canvas = new ImageCanvas(SIZE, SIZE);
-        Texture texture = canvas.uploadTexture(SIZE, SIZE, new int[]{PIXEL});
+        Texture texture = canvas.uploadTexture(SIZE, SIZE, new int[]{PIXEL}, TextureSampling.PICTURE);
         SpriteDraw draw = new SpriteDraw();
 
         draw.setTextures(createTextures(SIZE, Map.of(LayerRoles.COLOR, texture)));
@@ -177,7 +187,7 @@ final class ImageCanvasTest {
     @Test
     void draw_sprite_should_draw_the_silhouette_shadow_under_the_body_at_its_offset() {
         ImageCanvas canvas = new ImageCanvas(2, 1);
-        Texture texture = canvas.uploadTexture(1, 1, new int[]{RED});
+        Texture texture = canvas.uploadTexture(1, 1, new int[]{RED}, TextureSampling.PICTURE);
         SpriteDraw draw = new SpriteDraw();
 
         draw.setTextures(createTextures(1, Map.of(LayerRoles.COLOR, texture)));
@@ -194,7 +204,7 @@ final class ImageCanvasTest {
     @Test
     void draw_sprite_should_mirror_a_flipped_frame_about_the_anchor() {
         ImageCanvas canvas = new ImageCanvas(2, 1);
-        Texture texture = canvas.uploadTexture(2, 1, new int[]{RED, BLUE});
+        Texture texture = canvas.uploadTexture(2, 1, new int[]{RED, BLUE}, TextureSampling.PICTURE);
         SpriteDraw draw = new SpriteDraw();
 
         draw.setTextures(createTextures(2, Map.of(LayerRoles.COLOR, texture)));
@@ -235,6 +245,61 @@ final class ImageCanvasTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> canvas.begin(otherWindow, SIZE, SIZE));
         Assertions.assertDoesNotThrow(() -> canvas.begin(canvas.getDevice().getWindowTarget(), SIZE, SIZE));
+
+        canvas.end();
+    }
+
+    @Test
+    void additive_blending_should_add_the_drawn_colour_weighted_by_its_alpha_and_keep_the_alpha() {
+        ImageCanvas canvas = new ImageCanvas(SIZE, SIZE);
+        Texture present = canvas.uploadTexture(SIZE, SIZE, new int[]{PRESENT_PIXEL}, TextureSampling.PICTURE);
+
+        canvas.begin(SIZE, SIZE);
+        canvas.drawTexture(present, 0, 0, SIZE, SIZE, OPAQUE_WHITE);
+        canvas.setBlendMode(BlendMode.ADDITIVE);
+        canvas.fillRectangle(0, 0, SIZE, SIZE, HALF_ALPHA_GREY);
+        canvas.end();
+
+        Assertions.assertEquals(ADDED_PIXEL, canvas.getImage().getRGB(0, 0));
+    }
+
+    @Test
+    void closing_a_saved_state_should_restore_the_opacity_and_blend_mode_and_close_the_later_states() {
+        ImageCanvas canvas = new ImageCanvas(SIZE, SIZE);
+
+        canvas.begin(SIZE, SIZE);
+
+        CanvasState outer = canvas.save();
+
+        canvas.setOpacity(HALF);
+        canvas.setBlendMode(BlendMode.MULTIPLY);
+        canvas.translate(SIZE, SIZE);
+
+        CanvasState inner = canvas.save();
+
+        canvas.setBlendMode(BlendMode.ADDITIVE);
+        outer.close();
+
+        Assertions.assertEquals(1, canvas.getOpacity());
+        Assertions.assertEquals(BlendMode.ALPHA_COVERAGE, canvas.getBlendMode());
+
+        canvas.setOpacity(HALF);
+        inner.close();
+
+        Assertions.assertEquals(HALF, canvas.getOpacity(), "a state closed with an earlier one restores nothing");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> canvas.setOpacity(2));
+
+        CanvasState ended = canvas.save();
+
+        canvas.end();
+        canvas.begin(SIZE, SIZE);
+
+        Assertions.assertEquals(1, canvas.getOpacity(), "every drawing starts at full opacity");
+
+        canvas.setBlendMode(BlendMode.PREMULTIPLIED);
+        ended.close();
+
+        Assertions.assertEquals(BlendMode.PREMULTIPLIED, canvas.getBlendMode(), "a state of an ended drawing restores nothing");
 
         canvas.end();
     }

@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.production.ConstructBuildingCommandType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -123,6 +124,9 @@ final class ConstructActionTest {
         Assertions.assertNotNull(SkirmishScenario.spawnUnit(game, player, granary, BLOCKED_SITE_X, BLOCKED_SITE_Y));
 
         game.getSystem(EconomySystem.KEY).setAmount(player, this.scenario.getGold(), GOLD);
+
+        // The player sees the building from the first tick.
+        new Simulation(game).tick();
 
         ConstructionSystem construction = game.getSystem(ConstructionSystem.KEY);
 

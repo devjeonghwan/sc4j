@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.jetbrains.annotations.NotNull;
@@ -18,8 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests that the headless platform runs frames without a screen, takes posted input, draws through its software device and has silent audio,
- * the WAVE decoder, no video and no extras.
+ * Tests that the headless platform runs frames without a screen, takes posted input inside the pointer clip, draws through its software device
+ * and has silent audio, the WAVE decoder, no video and no extras.
  */
 final class HeadlessPlatformTest {
     private static final @NotNull String TITLE = "headless test";
@@ -117,6 +118,33 @@ final class HeadlessPlatformTest {
             Assertions.assertEquals(POINTER_X, window.getPointerX());
             Assertions.assertTrue(window.isPointerInside());
             Assertions.assertFalse(window.getTextInputMethod().isEnabled());
+        }
+    }
+
+    @Test
+    void window_keeps_posted_pointer_events_inside_its_pointer_clip_in_every_pointer_mode() {
+        try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
+            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+            List<InputEvent> events = new ArrayList<>();
+
+            window.createInput(events::add);
+            window.setPointerClip(PointerClip.of(1, 1, POINTER_X + 1, POINTER_Y + 1));
+
+            for (PointerMode mode : PointerMode.values()) {
+                window.setPointerMode(mode);
+                window.post(InputEvent.createPointerMoved(WIDTH - 1, 0));
+
+                InputEvent event = events.getLast();
+
+                Assertions.assertEquals(POINTER_X, event.getX(), "a pointer right of the clip moves to its last column");
+                Assertions.assertEquals(1, event.getY(), "and above it to its first row");
+                Assertions.assertEquals(POINTER_X, window.getPointerX());
+            }
+
+            window.setPointerClip(null);
+            window.post(InputEvent.createButtonPressed(PointerButton.LEFT, 0, WIDTH - 1, 0, false));
+
+            Assertions.assertEquals(WIDTH - 1, events.getLast().getX(), "without a clip the pointer moves freely");
         }
     }
 

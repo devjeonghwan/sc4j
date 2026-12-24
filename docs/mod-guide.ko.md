@@ -1152,6 +1152,8 @@ HUD 위젯:
 - 화면 일부를 덮는 HUD는 카메라에 뷰 여백을 줍니다(`setViewInsets(left, top, right, bottom)`): 화면의 빈 부분은 맵 경계 안에 머물고 `centerOn`은 그 부분을 가운데에 두며, `getViewWidth`와 `getViewHeight`는 화면 전체로 남습니다.
 - `getShownX`, `getShownY`, `getShownWidth`, `getShownHeight`는 빈 부분을 투영 단위로 줍니다(정사각 투영에서는 월드 단위. 미니맵이 그 윤곽을 그림).
 - 맵이 빈 부분보다 짧은 축에서는 빈 부분을 맵 위 가운데에 두거나(`MapAlignment.CENTER`, 기본값) 맵의 왼쪽이나 위쪽 끝에서 시작합니다(`camera.setMapAlignment(MapAlignment.START)`).
+- `camera.setMargins(left, top, right, bottom)`은 빈 부분이 맵의 투영 경계 밖 여백을 보이게 합니다. 단위는 투영 픽셀(줌 1의 화면 픽셀)이고, 빈 부분의 가운데는 그대로 맵 위에 머뭅니다. 기본값은 없음입니다.
+- `camera.setZoom(zoom, anchorX, anchorY)`는 화면 영역의 한 점, 예를 들어 휠 줌의 포인터를 기준으로 줌합니다: 그 아래의 투영 점이 경계가 허락하는 만큼 그 자리에 남습니다. `setZoom(zoom)`은 빈 부분의 가운데를 기준으로 줌합니다.
 - 게임 화면은 프레임마다 HUD가 덮는 가장자리로 여백을 정하므로(`HudLayer.setViewInsets(left, top, right, bottom)`, `HudLayout`이 정함. 기본값 없음) `GameScreen` 위의 게임은 거기서 정합니다. `Camera.setViewInsets`만으로는 게임 화면 없는 카메라에 씁니다.
 - `screen.layOut(width, height)`는 그리지 않고 그 배치를 돌립니다(화면 크기, HUD 배치, 뷰 여백, 대기 대화상자, 포인터 위치의 배치 영역). 월드와 HUD를 자기 렌더러가 그리는 게임용이며, `drawContent`는 그리기 전에 이를 돌립니다.
 
@@ -1254,7 +1256,7 @@ HUD 위젯:
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize`, `present()`: 셸이 `ClientDisplay`를 거쳐 부릅니다.
 - 오디오 스트림은 `StreamVoice`에서 재생되며, `MusicPlayer.fadeOut`은 `update`에서 돕니다.
 - `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예를 들어 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드가 곱해집니다. 소리 없는 음량은 곡을 멈추며, 모드는 플레이어 뒤에 더한 리스너로 음량이 오르는 것을 듣고 곡을 다시 시작합니다.
-- 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, 포커스, 클립보드, 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
+- 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip`(창에 포커스가 있는 동안 모든 포인터 모드에서 포인터가 머무는 `PointerClip`), `createCursorSurface`, 포커스, 클립보드, 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
 
 #### 2.5.13 엔진 기본 클라이언트
 

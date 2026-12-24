@@ -551,6 +551,8 @@ registration.getGameDefinition()
 - 리스너가 없으면 모든 Standard 시스템은 같게 동작하고 이벤트를 채우지 않습니다.
 - 클라이언트가 표시할 수 있는 사후 이벤트는 복사기를 갖고 값으로 비교됩니다: `EventType.post(name, Event.class, Event::new, Event::copy)`이며, `copy(source, target)`는 원본의 getter로 대상을 채우고 `equals`/`hashCode`는 이벤트의 값을 씁니다(`PostEvent.combineHash`). 엔진의 사후 이벤트는 모두 둘 다 가지며, 복사기가 없는 타입은 표시할 수 없습니다.
 
+예제: [`ProductionPause`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ProductionPause.java)는 멈춘 생산자의 `ProductionAdvancingEvent`를 취소하고, `UnitOwnerChangedEvent`에서 생산자를 다시 돌립니다.
+
 #### 2.2.6 유닛 생명주기
 
 유닛이 게임에 들어오고 나가는 길은 `game.getUnitLifecycle()`뿐입니다.
@@ -870,8 +872,9 @@ sink.submit(player, train, train.create(game, building, type));
   - 맵이 정한 `MovementLayer`마다 걷기 셀의 통과 여부(땅 위의 지상, 물 위의 해상). 길 찾기가 없는 계층(공중)은 지형을 무시합니다.
 - 맵 모델을 만들면 지형이 봉인됩니다. 게임은 실행 중에 자기 사본을 바꾸고(`Game.getTerrain()`, `GameTerrain.setBuildable`/`setPassable`/`setElevation`, 해시와 스냅샷에 들어감), 모든 시스템이 그 사본을 읽습니다.
 - 맵은 중립 슬롯을 정하며(`MapModel.Builder.addNeutralSlot`, `getNeutralSlots()`), 설정은 거기에 중립 플레이어를 둡니다.
-- 계층에는 키(`TerrainLayerKey`: 격자와 최댓값)가 있습니다. 엔진 계층은 `BUILDABILITY`, `ELEVATION`, `TILE`과 이동 계층마다의 통과 여부입니다.
+- 계층에는 키(`TerrainLayerKey`: 격자와 최댓값)가 있습니다. 엔진 계층은 `BUILDABILITY`, `ELEVATION`, `TILE`, `FINAL_TILE`과 이동 계층마다의 통과 여부입니다.
   - `TILE`은 맵 형식이 채운 값을 가집니다: 엔진 맵에서는 행의 타일 코드, 또는 게임의 최종 타일.
+  - `FINAL_TILE`은 최종 타일을 저장한 엔진 맵(`terrain.tiles`)의 최종 타일을 가집니다. 다른 맵의 지형에는 이 계층이 없습니다.
   - 모드는 자기 계층을 더합니다(`GameDefinition.Builder.addTerrainLayer`, 크립 등).
 - 게임은 셀, 사각형, 셀 집합, 계층 전체를 바꿉니다(`set`, `fill`, `setCells`, `fillLayer`).
 - `TerrainChangeListener`(게임의 시스템, 또는 표시용 `addListener`)는 바뀐 것을 계층과 셀 사각형과 함께 듣습니다. 표준 길 찾기(걷기 여유 공간)와 시야는 들은 사각형만 다시 계산합니다.
@@ -883,8 +886,8 @@ sink.submit(player, train, train.create(game, building, type));
 - 엔진 계층은 모든 맵에서 키가 같으므로, 게임은 이를 자기 저장소에도 둡니다: `TerrainLayerKey.ELEVATION`과 이동 계층의 통과 여부 `TerrainLayerKey.ofPassability(layer)`(이동 계층 콘텐츠 id마다 키 하나, 지형이 그 이동 계층을 가진 모든 맵에서).
 - 클라이언트는 게임의 지형을 그립니다(`GameView.getTerrain()`): `TilesetLayer`는 타일 계층의 최종 타일을, `TerrainLayer`는 높이와 지상 통과 여부의 색을 그립니다(`TerrainColors.getColorLayers`).
   - 최종 타일은 타일셋(`TileGraphics`)에서 셀 그림의 번호이고 변형과 경계 타일을 포함합니다. 맵이나 게임이 놓고, `TilesetLayer(canvas, view, graphics, tiles, pool)`은 계층 `tiles`의 타일을 그대로 그립니다. 마지막 그림을 넘는 타일은 그리지 않습니다.
-  - `TILE`은 게임의 맵 읽기가 최종 타일을 써 넣을 때만 최종 타일을 가집니다. 엔진 맵 형식은 범례 코드로 채우므로, 그 형식을 쓰는 게임은 맵 섹션(`JsonMapSections`)이나 `BoundaryTileSelector.selectTiles`로 채운 자기 타일 계층을 넘깁니다.
-  - `BoundaryTileSelector`는 셀 꼭짓점의 땅으로 최종 타일을 고릅니다. `StandardBoundaryTileSelector`는 `TilesetLegend`에 대한 꼭짓점 규칙입니다(범례 순서, 가장 낮은 땅이 먼저). 편집기, 맵 생성기, 땅을 바꾸는 게임이 부르고 타일을 씁니다(`GameTerrain.set`).
+  - 엔진 맵 형식을 쓰는 게임은 맵 파일의 최종 타일을 가진 `TerrainLayerKey.FINAL_TILE`을 넘깁니다. 이때 `TILE`은 범례 코드를 가집니다. 자기 맵 형식을 쓰는 게임은 맵 읽기가 최종 타일을 써 넣은 계층을 넘깁니다.
+  - `BoundaryTileSelector`는 셀 꼭짓점의 땅으로 최종 타일을 고릅니다. `StandardBoundaryTileSelector`는 `TilesetLegend`에 대한 꼭짓점 규칙입니다(범례 순서, 가장 낮은 땅이 먼저). 편집기나 맵 생성기는 만드는 지형에 타일을 쓰고(`selector.selectTiles(grounds, terrain.addLayer(TerrainLayerKey.FINAL_TILE))`), `JsonMapWriter`가 맵 파일에 저장합니다. 땅을 바꾸는 게임은 `GameTerrain.set`으로 씁니다.
   - 셀이 사각형으로 보이는 곳에서는 그림이 셀의 사각형을 채웁니다. 마름모로 보이는 곳(마름모 셀, 또는 `IsometricProjection`의 사각 셀)에서는 `TileShape.DIAMOND` 그림은 마름모를 둘러싼 사각형에 그리고, `TileShape.SQUARE` 그림은 왼쪽 위 꼭짓점을 마름모의 위 꼭짓점에 두고 마름모를 채우도록 변환해 그립니다.
   - 게임은 `TerrainColors.getColor`와 `getColorLayers`를 덮어써 지형을 자기 방식으로 칠하고 `GameScreen.Builder.setTerrainColors`로 정합니다.
 - 둘 다 첫 읽기부터 지형을 듣는 `TerrainTileCache`로 그리며, 들은 사각형의 타일을 다시 계산하므로(걷기 셀 사각형은 그 셀을 가진 타일을 표시함) 게임 중의 변경이 다음 프레임에 보입니다.
@@ -893,6 +896,25 @@ sink.submit(player, train, train.create(game, building, type));
 
 - JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, `grid`(`shape` `square`나 `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), 범례(`passable` 이동 계층, `buildable`, `elevation`)를 가진 한 글자 코드의 지형 행, 중립 슬롯, 시작 위치, 유닛, 자원 용기, 위치, 승리 규칙, 트리거(이름으로 정한 조건과 행동 타입).
 - 필드: [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/format/json/JsonMapLoader.java)의 Javadoc.
+- `terrain.tiles`(선택)는 코드 옆에 셀마다의 최종 타일을 저장합니다: 격자 행마다 문자열 하나, 열마다 숫자 하나이고 사이에 공백을 둡니다.
+  - 규칙은 코드와 범례만 읽고, 숫자는 그림만 고릅니다.
+  - 숫자는 맵의 타일셋에서 그림의 번호이며, 팩 타일셋의 그림에서는 `행 * 열 수 + 열`입니다. 손으로 셀을 바꾸려면 그 숫자를 바꿉니다.
+  - writer는 열을 맞추고 행마다 한 줄을 씁니다. 모든 행이 한 줄에 들어가면 한 줄에 씁니다. 사각 격자와 쿼터뷰 격자가 같은 모양을 씁니다: 문자열이 격자의 행, 숫자가 열입니다.
+
+```json
+"terrain": {
+  "legend": {".": {"passable": ["sc4j:ground"], "buildable": true}, "~": {}},
+  "rows": [
+    "..~~",
+    "...~"
+  ],
+  "tiles": [
+    "  0  14 100 101",
+    "  1   0 108 100"
+  ]
+}
+```
+
 - 맵은 유닛 타입과 자원 종류를 콘텐츠 id로 가리킵니다(`"type": "my-mod:gold-mine"`).
 - 맵은 테이블 초깃값도 바꿀 수 있습니다: `content`(종류, 타입 id, 속성 이름, 값)와 `playerContent`(슬롯별).
 - 승리 규칙은 `"victory": "annihilation"`(유닛이 없는 플레이어가 짐)이나 `"elimination"`(건물이 없는 플레이어가 짐)입니다.

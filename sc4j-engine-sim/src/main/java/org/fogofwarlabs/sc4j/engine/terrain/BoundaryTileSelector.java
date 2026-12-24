@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Selects the tile of a map cell from the grounds of its corners, such as the boundary tiles where two grounds meet. A map stores the selected
  * tile of every cell; the selection runs where grounds change, such as in a map editor, a map generator or a game that changes its terrain, and
- * the caller writes the selected tiles ({@link TerrainLayer#set} while a map is built, {@link GameTerrain#set} in a game). Drawing only shows
- * the stored tiles.
+ * the caller writes the selected tiles to the layer of the final tiles ({@link TerrainLayerKey#FINAL_TILE}): {@link #selectTiles} or
+ * {@link TerrainLayer#set} while a map is built, {@link GameTerrain#set} in a game. Drawing only shows the stored tiles.
  * <p>
  * A ground and a tile are values of terrain layers. The grounds lie on the corners of the map's cells: a layer over the corner grid, a grid of
  * the map's topology with one more column and row, whose cell {@code (column, row)} holds the ground of the first corner of the map's cell

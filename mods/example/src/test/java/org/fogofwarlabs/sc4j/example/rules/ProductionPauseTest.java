@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the example's production pause: its command reads back what it wrote, a paused hall trains no worker until it is resumed, and only the
- * owner pauses it.
+ * Tests the example's production pause: its command reads back what it wrote, a paused hall trains no worker until it is resumed, only the
+ * owner pauses it, and a hall that changes its owner is resumed.
  */
 final class ProductionPauseTest {
     private static final long SEED = 7L;
@@ -67,6 +67,22 @@ final class ProductionPauseTest {
             }
 
             Assertions.assertTrue(this.countWorkers(game, owner, workerType) > workers, "the resumed hall trains workers");
+        }
+    }
+
+    @Test
+    void a_paused_hall_is_resumed_when_its_owner_changes() throws IOException {
+        try (ExampleGameScenario scenario = new ExampleGameScenario()) {
+            Game game = scenario.getGames().createGame(scenario.createSetup(SEED));
+            Unit hall = ExampleGameScenario.findUnit(game, game.getPlayers().getFirst(), "north-hall");
+            ProductionPause pause = game.getSystem(ProductionPause.KEY);
+
+            Assertions.assertNotNull(hall);
+
+            pause.setPaused(hall, true);
+            game.getUnitLifecycle().transfer(hall, game.getPlayers().get(1));
+
+            Assertions.assertFalse(pause.isPaused(hall));
         }
     }
 

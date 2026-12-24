@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentResource;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.TileArrayPreparation;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.TileTextures;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapSections;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
@@ -37,9 +37,9 @@ import java.util.List;
  * index of its picture in the tile pictures; a value past the last picture leaves the cell undrawn. The layer selects no picture: the variant
  * and the boundary tile of a cell are part of its final tile ({@link BoundaryTileSelector}).
  * <p>
- * {@link TerrainLayerKey#TILE} holds final tiles only where the game's map reader writes final tiles into it. The engine map format fills it
- * with the tile codes of its legend, so a game on that format passes its own tile layer, filled by a section of its maps
- * ({@link JsonMapSections}) or by {@link BoundaryTileSelector#selectTiles}.
+ * A game on the engine map format draws {@link TerrainLayerKey#FINAL_TILE}, which the terrain has where the map stores final tiles
+ * ({@link JsonMapLoader}); the format fills {@link TerrainLayerKey#TILE} with the tile codes of its legend. A game with its own map format
+ * passes the layer its map reader writes the final tiles into.
  * <p>
  * A picture is drawn into the box of the outline where the cells show as rectangles, and where it is a {@link TileShape#DIAMOND} picture
  * ({@link TileGraphics#getShape}): the box of a diamond is the rectangle whose edge middles are its corners. Where the cells show as diamonds,
@@ -110,7 +110,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
      * @param canvas   the canvas the layer draws on
      * @param view     the game view
      * @param graphics the tile pictures, RGBA, with their detail pictures
-     * @param tiles    the layer of the final tiles, a layer over the tiles of the view's terrain
+     * @param tiles    the layer of the final tiles, such as {@link TerrainLayerKey#FINAL_TILE}, a layer over the tiles of the view's terrain
      * @param pool     the pool the tile arrays are tracked in, of the canvas's device
      * @throws IllegalArgumentException if the pictures are not RGBA or the terrain has no tile layer of the key
      */

@@ -37,9 +37,10 @@ import java.util.Map;
  * The writer writes every field {@link JsonMapLoader} reads except {@code victory}, {@code content} and {@code playerContent}: the triggers of
  * a victory rule are written as triggers of the map. The legend is the map's legend ({@link StandardMapData#getLegend()}), the terrain before the
  * mod sections changed it, and the rows are the codes of the terrain's tile layer; a map without a legend takes the legend of a tile code from
- * the passability, buildability and elevation of the first tile of the code in row order. A condition or action is written with the first type
- * of the writer's {@link JsonTriggerTypes} that writes it; the mod sections of its {@link JsonMapSections} follow the engine fields in
- * registration order.
+ * the passability, buildability and elevation of the first tile of the code in row order. The final tiles are written where the terrain has
+ * their layer ({@link TerrainLayerKey#FINAL_TILE}), with the columns aligned. The rows take one line each unless all fit one line. A condition
+ * or action is written with the first type of the writer's {@link JsonTriggerTypes} that writes it; the mod sections of its
+ * {@link JsonMapSections} follow the engine fields in registration order.
  * <p>
  * A map the format cannot hold is an {@link IOException} whose message names the field path: a map without {@link StandardMapData}, a tile
  * layer or exactly one neutral slot, content settings, a tile code that is not in the map's legend, tiles of one code or walk cells of one tile
@@ -56,6 +57,11 @@ public final class JsonMapWriter implements MapWriter {
      * The field of a condition or action object that names its type.
      */
     private static final @NotNull String TYPE_FIELD = "type";
+
+    /**
+     * The characters of a line up to which an array is written on one line; the terrain rows of a wider map take one line each.
+     */
+    private static final int LINE_WIDTH = 150;
 
     private static @NotNull Map<@NotNull String, @Nullable Object> writeGrid(@NotNull TerrainGrid terrain, int walkDivisions) throws IOException {
         GridTopology tileGrid = terrain.getTileGrid();
@@ -96,11 +102,13 @@ public final class JsonMapWriter implements MapWriter {
     }
 
     /**
-     * Writes the terrain: the map's legend, or for a map without a legend the legend taken from the terrain, and the tile codes of the rows.
+     * Writes the terrain: the map's legend, or for a map without a legend the legend taken from the terrain, the tile codes of the rows and the
+     * final tiles if the terrain has them.
      */
     private static @NotNull Map<@NotNull String, @Nullable Object> writeTerrain(@NotNull TerrainGrid terrain, @NotNull StandardMapData data,
                                                                                 int walkDivisions) throws IOException {
         TerrainLayer tiles = terrain.findLayer(TerrainLayerKey.TILE);
+        TerrainLayer finalTiles = terrain.findLayer(TerrainLayerKey.FINAL_TILE);
         Map<Character, StandardMapTile> legend = new LinkedHashMap<>(data.getLegend());
         boolean derived = legend.isEmpty();
         List<String> rows = new ArrayList<>();
@@ -144,7 +152,40 @@ public final class JsonMapWriter implements MapWriter {
         object.put("legend", entries);
         object.put("rows", rows);
 
+        if (finalTiles != null) {
+            object.put("tiles", writeFinalTiles(finalTiles));
+        }
+
         return object;
+    }
+
+    /**
+     * Writes the final tiles: one string per grid row, the tile numbers right-aligned to the longest one with a space between them.
+     */
+    private static @NotNull List<@NotNull String> writeFinalTiles(@NotNull TerrainLayer tiles) {
+        int columns = tiles.getGrid().getColumnCount();
+        int numberWidth = 1;
+        List<String> rows = new ArrayList<>();
+
+        for (int row = 0; row < tiles.getGrid().getRowCount(); row++) {
+            for (int column = 0; column < columns; column++) {
+                numberWidth = Math.max(numberWidth, String.valueOf(tiles.get(column, row)).length());
+            }
+        }
+
+        for (int row = 0; row < tiles.getGrid().getRowCount(); row++) {
+            StringBuilder numbers = new StringBuilder(columns * (numberWidth + 1));
+
+            for (int column = 0; column < columns; column++) {
+                String number = String.valueOf(tiles.get(column, row));
+
+                numbers.append(column == 0 ? "" : " ").append(" ".repeat(numberWidth - number.length())).append(number);
+            }
+
+            rows.add(numbers.toString());
+        }
+
+        return rows;
     }
 
     /**
@@ -375,7 +416,7 @@ public final class JsonMapWriter implements MapWriter {
         }
 
         try {
-            return JsonWriterUtils.write(root).getBytes(StandardCharsets.UTF_8);
+            return JsonWriterUtils.write(root, LINE_WIDTH).getBytes(StandardCharsets.UTF_8);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "{0}: a section value is not a JSON value.", map.getName());
         }

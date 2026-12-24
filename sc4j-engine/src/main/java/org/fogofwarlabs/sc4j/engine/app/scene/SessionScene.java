@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.view.ProductionView;
 import org.fogofwarlabs.sc4j.engine.client.view.StandardGameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -61,8 +60,8 @@ import java.util.Locale;
  * scene without start player, or else on the middle of the map. Its scroll speed follows the scroll speed of the run's engine settings
  * ({@link EngineSettings#SCROLL_SPEED}, {@link ScrollSpeedBinding}) while the screen is open, so a change in the options applies at once. The
  * HUD's feedback plays the look's sounds ({@link ClientLook#play}): a click for a HUD button, a selection sound for the units the player selects,
- * and a refusal sound with the message line of a refused action or of a producer of the local player that starts waiting. A session with a local
- * player notifies it of its units ({@link StandardNotifications}), and each opened screen plays the game music ({@link ClientLook#playMusic},
+ * and a refusal sound with the message line of a refused action. A session with a local player notifies it of its units and of its producers
+ * that start waiting ({@link StandardNotifications}), and each opened screen plays the game music ({@link ClientLook#playMusic},
  * {@link ClientMusic#GAME}). The screen follows the run's current locale ({@link ModContext#setLocale}): a change sets the locale of its HUD
  * texts ({@link GameScreen#setLocale}) and shows the command card of the new locale again ({@link #showCommandCard}).
  * <p>
@@ -112,7 +111,7 @@ public abstract class SessionScene implements ClientScene {
     private static final float HALF = 2;
 
     /**
-     * Plays the look's click, selection and refusal sounds and shows the message line of a refusal or of a producer that starts waiting.
+     * Plays the look's click, selection and refusal sounds and shows the message line of a refusal.
      */
     private static final class Feedback implements HudListener {
         private final @NotNull ClientLook look;
@@ -166,22 +165,6 @@ public abstract class SessionScene implements ClientScene {
          */
         @Override
         public void onCommandRefused(@NotNull ActionVerdict refusal, @NotNull String message) {
-            this.look.play(ClientSound.REFUSAL);
-            this.console.addLine(message);
-        }
-
-        /**
-         * Called when the front entry of a producer of the local player starts waiting ({@link ProductionView#getWaitingVerdict}), once per
-         * producer and wait and for at most one producer per update.
-         * <p>
-         * Plays {@link ClientSound#REFUSAL} and shows the message.
-         *
-         * @param producer the producer
-         * @param refusal  the refused verdict of the wait, for example a missing capacity
-         * @param message  the wait as a short message line in the HUD's locale, for example {@code Not enough Supply.}
-         */
-        @Override
-        public void onProductionWaiting(@NotNull Unit producer, @NotNull ActionVerdict refusal, @NotNull String message) {
             this.look.play(ClientSound.REFUSAL);
             this.console.addLine(message);
         }
@@ -534,8 +517,9 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Updates the scene at the supplied time: runs the session for the time since the last update ({@link #updateSession}) and updates the
-     * screen, whose message display moves the console's lines on. Once the session was left or ended, it runs {@link #updateLeftSession} only.
+     * Updates the scene at the supplied time: runs the session for the time since the last update ({@link #updateSession}), updates the
+     * screen, whose message display moves the console's lines on, and ends the frame of the notifications ({@link StandardNotifications#update}).
+     * Once the session was left or ended, it runs {@link #updateLeftSession} only.
      *
      * @param time the client time in milliseconds
      */
@@ -554,9 +538,16 @@ public abstract class SessionScene implements ClientScene {
         this.updateSession(elapsed);
 
         GameScreen current = this.screen;
+        StandardNotifications currentNotifications = this.notifications;
 
-        if (current != null && !this.left) {
-            current.update(elapsed);
+        if (current == null || this.left) {
+            return;
+        }
+
+        current.update(elapsed);
+
+        if (currentNotifications != null) {
+            currentNotifications.update();
         }
     }
 

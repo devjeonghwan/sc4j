@@ -35,7 +35,6 @@ import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.PresentationEventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -843,7 +842,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     private static @NotNull ScreenNotices createStandardNotices(@NotNull PartContext context) {
-        return new StandardScreenNotices(context.getView(), context.getTexts(), context.getNames());
+        return new StandardScreenNotices(context.getTexts(), context.getNames());
     }
 
     /**
@@ -903,7 +902,6 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @Nullable WaitingDialog waitingDialog;
     private final @NotNull ScreenNotices notices;
 
-    private final @NotNull ProductionWaitListener waitListener;
     private final @NotNull RefusalNotices refusalNotices;
 
     private final @NotNull ScreenInput input;
@@ -998,7 +996,6 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                                              : null;
         this.notices       = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
 
-        this.waitListener   = new ProductionWaitListener(this.simulation.getEffects(), this.notices);
         this.refusalNotices = new RefusalNotices();
 
         this.input                  = create(context, builder.inputFactory, GameScreen::createStandardInput);
@@ -1038,7 +1035,6 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.commandPageChanges = 0;
         this.commandPageWaiting = false;
 
-        this.simulation.addTickListener(this.waitListener);
         this.issuer.addListener(this.refusalNotices);
 
         if (this.sightingKeeper != null) {
@@ -1370,7 +1366,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Adds a listener of the HUD's button presses, selections, refused actions and waiting producers, called after the listeners added before it.
+     * Adds a listener of the HUD's button presses, selections and refused actions, called after the listeners added before it.
      *
      * @param listener the listener
      */
@@ -1379,7 +1375,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Removes a listener of the HUD's button presses, selections, refused actions and waiting producers.
+     * Removes a listener of the HUD's button presses, selections and refused actions.
      *
      * @param listener the listener
      * @return {@code true} if the screen held the listener, {@code false} otherwise
@@ -1904,8 +1900,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Disposes resources.
      * <p>
-     * Removes the production wait listener, the issuer's refusal listener, the sighting memory's tick listener and local snapshot part and the
-     * waiting dialog, and closes the HUD and the colour terrain layer the screen created. A camera and world layers given by the mod stay open.
+     * Removes the issuer's refusal listener, the sighting memory's tick listener and local snapshot part and the waiting dialog, and closes the
+     * HUD and the colour terrain layer the screen created. A camera and world layers given by the mod stay open.
      */
     @Override
     public void close() {
@@ -1914,7 +1910,6 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         SightingKeeper keeper = this.sightingKeeper;
 
         IgnoreException.execute(
-                () -> this.simulation.removeTickListener(this.waitListener),
                 () -> this.issuer.removeListener(this.refusalNotices),
                 () -> {
                     if (keeper != null) {

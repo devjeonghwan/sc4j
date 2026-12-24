@@ -25,7 +25,6 @@ import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.event.EventChannel;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
-import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
@@ -61,8 +60,9 @@ import java.util.List;
  * ({@link #isOffered}) the unit types its type trains ({@link UnitProperties#TRAINS}) whose requirement can be met.
  * <p>
  * The capacity of the unit type ({@link UnitProperties#CAPACITY_USED}) is held from the start of the front entry, which waits until the owner has
- * it ({@link #isWaitingForCapacity}); with {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue, which then requires it. An added
- * entry is announced ({@link QueueEntryAddedEvent}).
+ * it ({@link #isWaitingForCapacity}); the tick the entry first finds the owner lacking it announces the wait ({@link ProductionWaitStartedEvent}).
+ * With {@link Builder#setCapacityHeldWhenQueued} it is held from the enqueue, which then requires it. An added entry is announced
+ * ({@link QueueEntryAddedEvent}).
  * <p>
  * Each tick the queue of a producer with entries asks before it advances ({@link ProductionAdvancingEvent}, one tick without an answer); a held
  * queue neither starts nor advances its front entry. The front entry takes the unit type's build time, at least one tick. Then the unit is spawned
@@ -395,8 +395,6 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     private final int queueRefundPercent;
     private final boolean capacityHeldWhenQueued;
 
-    private final @NotNull ProductionWaits waitStarts;
-
     private @Nullable UnitLifecycle lifecycle;
     private @Nullable ProductionRules rules;
 
@@ -411,6 +409,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     private @Nullable EventChannel<QueueEntryClearedEvent> entryCleared;
     private @Nullable EventChannel<QueueEntryMovedEvent> entryMoved;
     private @Nullable EventChannel<UnitProducedEvent> produced;
+    private @Nullable EventChannel<ProductionWaitStartedEvent> waitStarted;
 
     private @Nullable IntColumn lengths;
     private @Nullable BooleanColumn started;
@@ -419,7 +418,6 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     private @Nullable IntColumn lastStamps;
     private final @Nullable Slot @NotNull [] slots;
 
-    private @Nullable GameClock clock;
     private final @NotNull ProducerPlacement placement;
 
     /**
@@ -431,8 +429,6 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         this.queueCapacity          = builder.queueCapacity;
         this.queueRefundPercent     = builder.queueRefundPercent;
         this.capacityHeldWhenQueued = builder.capacityHeldWhenQueued;
-
-        this.waitStarts = new ProductionWaits();
 
         this.lifecycle = null;
         this.rules     = null;
@@ -448,6 +444,7 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         this.entryCleared = null;
         this.entryMoved   = null;
         this.produced     = null;
+        this.waitStarted  = null;
 
         this.lengths        = null;
         this.started        = null;
@@ -456,7 +453,6 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         this.lastStamps     = null;
         this.slots          = new Slot[builder.queueCapacity];
 
-        this.clock     = null;
         this.placement = new ProducerPlacement();
     }
 
@@ -594,18 +590,6 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Returns the producers whose front entry started to wait in the latest tick, for the presentation ({@link ProductionWaitListener}).
-     * <p>
-     * A front entry starts to wait in the tick its phase first finds the owner lacking the capacity of its unit type; it waits until it starts.
-     *
-     * @return the waits that started in the latest tick, dropped by the caller once taken
-     */
-    @Override
-    public @NotNull ProductionWaits getWaitStarts() {
-        return this.waitStarts;
-    }
-
-    /**
      * Returns what training a unit type costs.
      *
      * @param type the unit type
@@ -679,14 +663,13 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
         this.entryCleared = game.getEvents().getChannel(QueueEntryClearedEvent.TYPE);
         this.entryMoved   = game.getEvents().getChannel(QueueEntryMovedEvent.TYPE);
         this.produced     = game.getEvents().getChannel(UnitProducedEvent.TYPE);
+        this.waitStarted  = game.getEvents().getChannel(ProductionWaitStartedEvent.TYPE);
 
         this.lengths        = pool.getColumn(QUEUE_LENGTH);
         this.started        = pool.getColumn(QUEUE_STARTED);
         this.waiting        = pool.getColumn(QUEUE_WAITING);
         this.remainingTimes = pool.getColumn(QUEUE_REMAINING_TIME);
         this.lastStamps     = pool.getColumn(QUEUE_LAST_STAMP);
-
-        this.clock = game.getClock();
 
         this.placement.collision = game.getSystem(CollisionSystem.KEY);
 
@@ -1026,17 +1009,24 @@ public class StandardProductionSystem implements ProductionSystem, TickPhase {
     }
 
     /**
-     * Marks the front entry of a producer waiting and records the start of the wait, once per wait.
+     * Marks the front entry of a producer waiting and announces the start of the wait, once per wait.
      */
     private void startWaiting(@NotNull Unit producer, @NotNull ActionVerdict verdict) {
         BooleanColumn waitingEntries = requireAttached(this.waiting);
+        EventChannel<ProductionWaitStartedEvent> channel = requireAttached(this.waitStarted);
 
         if (waitingEntries.get(producer.getIndex())) {
             return;
         }
 
         waitingEntries.set(producer.getIndex(), true);
-        this.waitStarts.record(requireAttached(this.clock).getTick(), producer, verdict);
+
+        if (channel.isListened()) {
+            ProductionWaitStartedEvent event = channel.prepare();
+
+            event.set(producer, verdict);
+            channel.publish(event);
+        }
     }
 
     private void updateQueue(@NotNull Unit producer) {

@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudText;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
@@ -17,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent;
 import org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionWaitStartedEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,15 +37,18 @@ import java.util.List;
  *     <li>a complete unit that takes damage ({@link UnitDamagedEvent}), also damage that its damage layers absorb, from anything but the player
  *     itself is under attack ({@link AppText#NOTICE_UNDER_ATTACK}, {@link ClientSound#UNDER_ATTACK}), at most once per
  *     {@value #ATTACK_INTERVAL_MILLISECONDS} milliseconds of game time, which also pings the minimap where the unit stands
- *     ({@link MinimapPingKind#ALERT}).</li>
+ *     ({@link MinimapPingKind#ALERT});</li>
+ *     <li>a producer of the player whose front queue entry starts to wait ({@link ProductionWaitStartedEvent}) shows the wait as a HUD message
+ *     line ({@link HudText#MESSAGE}, {@link HudTexts#describe}) with {@link ClientSound#REFUSAL}, at most once per frame ({@link #update}).</li>
  * </ul>
- * Each notification plays the look's sound ({@link ClientLook#play}) and shows its message, with the unit type's shown name, in a console.
- * Subscribe the notifications to the presentation bus attached to the simulation of the screen's session ({@link #subscribe}) and close them
- * with the screen ({@link #close}).
+ * Each notification plays the look's sound ({@link ClientLook#play}) and shows its message in a console, a unit's message with the unit type's
+ * shown name. Subscribe the notifications to the presentation bus attached to the simulation of the screen's session ({@link #subscribe}),
+ * update them at the end of every frame ({@link #update}) and close them with the screen ({@link #close}).
  * <p>
  * The bus delivers an event once across the ticks that run again. A retracted notification ({@link PresentationListener#onRetracted}) stops its
  * sound if at least {@link SoundEffectListener#DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS} of it is left; its message and its ping stay. A retracted
- * attack no longer counts for the interval, nor do the attacks before a resync ({@link PresentationListener#onResync}).
+ * attack no longer counts for the interval, nor do the attacks before a resync ({@link PresentationListener#onResync}); a retracted wait no
+ * longer counts for its frame.
  */
 public class StandardNotifications {
     /**
@@ -187,6 +193,58 @@ public class StandardNotifications {
         }
     }
 
+    /**
+     * Notifies producers of the player that start to wait.
+     */
+    private final class WaitListener implements PresentationListener<ProductionWaitStartedEvent> {
+        /**
+         * Called when the bus delivers an event of the subscribed type.
+         * <p>
+         * Notifies the wait of a producer of the player that is in the game, unless a wait was notified in the same frame.
+         *
+         * @param event the event, read-only
+         */
+        @Override
+        public void onEvent(@NotNull ProductionWaitStartedEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            notifications.forget(event);
+            notifications.notifyWait(event);
+        }
+
+        /**
+         * Called when a rollback took back a delivered event or changed its content.
+         * <p>
+         * Stops the sound of the event's notification; a notified wait no longer counts for its frame.
+         *
+         * @param event the event as it was delivered, read-only
+         */
+        @Override
+        public void onRetracted(@NotNull ProductionWaitStartedEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            if (notifications.waitEvent == event) {
+                notifications.waitEvent = null;
+                notifications.waited    = false;
+            }
+
+            notifications.retract(event);
+        }
+
+        /**
+         * Called after the shown course jumped.
+         * <p>
+         * Forgets the wait notified before.
+         */
+        @Override
+        public void onResync() {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            notifications.waitEvent = null;
+            notifications.waited    = false;
+        }
+    }
+
 
     private final @NotNull StandardClient standard;
     private final @NotNull GameScreen screen;
@@ -207,6 +265,9 @@ public class StandardNotifications {
     private int attackTick;
     private boolean previousAttacked;
     private int previousAttackTick;
+
+    private @Nullable ProductionWaitStartedEvent waitEvent;
+    private boolean waited;
 
     /**
      * Creates a {@link StandardNotifications} instance of a player of a screen's game; it notifies once it is subscribed ({@link #subscribe}).
@@ -238,6 +299,9 @@ public class StandardNotifications {
         this.attackTick         = 0;
         this.previousAttacked   = false;
         this.previousAttackTick = 0;
+
+        this.waitEvent = null;
+        this.waited    = false;
     }
 
 
@@ -252,6 +316,15 @@ public class StandardNotifications {
         added.add(events.addListener(UnitCompletedEvent.TYPE, new CompletionListener(), Delivery.PREDICTED));
         added.add(events.addListener(UnitTypeChangedEvent.TYPE, new TypeChangeListener(), Delivery.PREDICTED));
         added.add(events.addListener(UnitDamagedEvent.TYPE, new DamageListener(), Delivery.PREDICTED));
+        added.add(events.addListener(ProductionWaitStartedEvent.TYPE, new WaitListener(), Delivery.PREDICTED));
+    }
+
+    /**
+     * Ends a frame: a producer that starts to wait in the next frame is notified again.
+     */
+    public void update() {
+        this.waitEvent = null;
+        this.waited    = false;
     }
 
     /**
@@ -295,6 +368,23 @@ public class StandardNotifications {
         this.show(event, ClientSound.UNDER_ATTACK, this.standard.getTexts().get(AppText.NOTICE_UNDER_ATTACK));
     }
 
+    /**
+     * Notifies the wait of a producer of the player that is in the game, at most once per frame.
+     */
+    private void notifyWait(@NotNull ProductionWaitStartedEvent event) {
+        Unit producer = event.getProducer();
+        HudTexts texts = this.screen.getTexts();
+
+        if (producer.getOwner() != this.player || !producer.isInGame() || this.waited) {
+            return;
+        }
+
+        this.waitEvent = event;
+        this.waited    = true;
+
+        this.show(event, ClientSound.REFUSAL, texts.format(HudText.MESSAGE, texts.describe(event.getVerdict(), this.screen.getNames())));
+    }
+
     private void notify(@NotNull PostEvent event, @NotNull Unit unit, @NotNull ClientSound sound, @NotNull AppText text) {
         UnitType type = unit.getType();
 
@@ -304,12 +394,16 @@ public class StandardNotifications {
     }
 
     /**
-     * Drops what the notifications keep of an event object that the bus delivers again for a later event: its playback and its notified
-     * attack.
+     * Drops what the notifications keep of an event object that the bus delivers again for a later event: its playback, its notified attack
+     * and its notified wait.
      */
     private void forget(@NotNull PostEvent event) {
         if (this.attackEvent == event) {
             this.attackEvent = null;
+        }
+
+        if (this.waitEvent == event) {
+            this.waitEvent = null;
         }
 
         for (int slot = 0; slot < RECENT_COUNT; slot++) {

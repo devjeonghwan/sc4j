@@ -90,6 +90,7 @@ public final class org.fogofwarlabs.sc4j.engine.action.ActionRequest {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.action.ActionVerdict {
+  public boolean hasSameValues(org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
   public boolean isAllowed();
   public boolean isAttainable();
   public java.lang.String findSiteRefusalName();
@@ -4715,28 +4716,17 @@ public interface org.fogofwarlabs.sc4j.engine.production.ProductionSystem extend
   public abstract org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public abstract void setQueueRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit, int);
-  public default org.fogofwarlabs.sc4j.engine.production.ProductionWaits getWaitStarts();
   public default void moveQueueEntry(org.fogofwarlabs.sc4j.engine.production.QueueEntry, int);
   public static final org.fogofwarlabs.sc4j.engine.game.system.SystemKey<org.fogofwarlabs.sc4j.engine.production.ProductionSystem> KEY;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener implements org.fogofwarlabs.sc4j.engine.simulation.TickListener {
-  public org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener(org.fogofwarlabs.sc4j.engine.simulation.TickEffects, org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener$Handler);
-  public void onRestore(org.fogofwarlabs.sc4j.engine.game.Game, int);
-  public void onSetupTick(org.fogofwarlabs.sc4j.engine.game.Game);
-  public void onTick(org.fogofwarlabs.sc4j.engine.game.Game, int);
-}
-
-public interface org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener$Handler {
-  public abstract void onWaitStarted(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.production.ProductionWaits {
-  public int getCount();
-  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict getVerdict(int);
-  public org.fogofwarlabs.sc4j.engine.entity.Unit getProducer(int);
-  public static final org.fogofwarlabs.sc4j.engine.production.ProductionWaits NONE;
-  public void clear();
+public final class org.fogofwarlabs.sc4j.engine.production.ProductionWaitStartedEvent extends org.fogofwarlabs.sc4j.engine.event.PostEvent {
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public org.fogofwarlabs.sc4j.engine.action.ActionVerdict getVerdict();
+  public org.fogofwarlabs.sc4j.engine.entity.Unit getProducer();
+  public static final org.fogofwarlabs.sc4j.engine.event.EventType<org.fogofwarlabs.sc4j.engine.production.ProductionWaitStartedEvent> TYPE;
+  public void set(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.production.QueueEntry {
@@ -4966,7 +4956,6 @@ public class org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem im
   public org.fogofwarlabs.sc4j.engine.action.ActionVerdict enqueue(org.fogofwarlabs.sc4j.engine.action.ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.order.OrderTarget);
   public org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost getCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
   public org.fogofwarlabs.sc4j.engine.content.economy.TypeAmounts<org.fogofwarlabs.sc4j.engine.content.type.CapacityKind> getCapacityCost(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public org.fogofwarlabs.sc4j.engine.production.ProductionWaits getWaitStarts();
   public static final int DEFAULT_QUEUE_CAPACITY = 5;
   public static final int MAXIMUM_QUEUE_CAPACITY = 16;
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);

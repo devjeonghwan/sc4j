@@ -982,7 +982,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.ScreenInput implemen
   public void addHandler(org.fogofwarlabs.sc4j.engine.client.input.InputHandler);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices extends org.fogofwarlabs.sc4j.engine.production.ProductionWaitListener$Handler {
+public interface org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices {
   public abstract boolean removeListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
   public abstract void addListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
   public abstract void beginEvent();
@@ -1025,12 +1025,11 @@ public class org.fogofwarlabs.sc4j.engine.client.game.StandardCursorResolver imp
 
 public class org.fogofwarlabs.sc4j.engine.client.game.StandardScreenNotices implements org.fogofwarlabs.sc4j.engine.client.game.ScreenNotices {
   public boolean removeListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
-  public org.fogofwarlabs.sc4j.engine.client.game.StandardScreenNotices(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts, org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
+  public org.fogofwarlabs.sc4j.engine.client.game.StandardScreenNotices(org.fogofwarlabs.sc4j.engine.client.hud.HudTexts, org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
   public void addListener(org.fogofwarlabs.sc4j.engine.client.hud.HudListener);
   public void beginEvent();
   public void endEvent();
   public void notePress();
-  public void onWaitStarted(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
   public void reportPress();
   public void reportRefusal(org.fogofwarlabs.sc4j.engine.action.ActionVerdict);
   public void reportSelection(java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit>);
@@ -1429,7 +1428,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.HudLayout {
 public interface org.fogofwarlabs.sc4j.engine.client.hud.HudListener {
   public default void onButtonPressed();
   public default void onCommandRefused(org.fogofwarlabs.sc4j.engine.action.ActionVerdict, java.lang.String);
-  public default void onProductionWaiting(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.action.ActionVerdict, java.lang.String);
   public default void onUnitsSelected(java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit>);
 }
 

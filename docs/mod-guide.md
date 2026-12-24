@@ -473,7 +473,7 @@ Roles:
   - `isOffered(producer, type)` tells whether a producer offers a unit type: owner, queue, `TRAINS` and a requirement that can be met. The command card and the rally action read it.
   - `setQueueRemainingTime(producer, time)` and `setResearchRemainingTime(producer, time)` change the time left of the started entry and the research.
   - `ProductionAdvancingEvent` and `ResearchAdvancingEvent` set how far a tick advances them (`setAmount`, cancel = no progress).
-  - Events: `QueueEntryAddedEvent`, `QueueEntryClearedEvent` with its `ClearCause` (`PRODUCED`, `CANCELLED` or a game's own), `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`.
+  - Events: `QueueEntryAddedEvent`, `QueueEntryClearedEvent` with its `ClearCause` (`PRODUCED`, `CANCELLED` or a game's own), `QueueEntryMovedEvent`, `UnitProducedEvent`, `ResearchCompletedEvent`, and `ProductionWaitStartedEvent` (producer and verdict) once when a front entry starts to wait, such as for supply.
   - The standard production places a made unit at a free position around its producer. Producers off the map hold their queue and research.
   - The client shows a rally point on a unit only while the producer's owner sees the unit, else where the owner last saw it.
 - Cargo is optional: a game that carries units registers a cargo system (`builder.useSystem(CargoSystem.KEY, context -> new StandardCargoSystem.Builder().build())`); others find none (`game.findSystem(CargoSystem.KEY)`).
@@ -511,7 +511,7 @@ Phases:
 - A `PhaseSchedule` names the tick kinds (running, paused, setup) and a period: `PhaseSchedule.RUNNING.withPeriod(8, 0)` runs in the ticks whose game time is a multiple of 8, which is how the computer players' decision interval and the trigger interval work.
 - Setup ticks (`Simulation.setupTick()`, before the first tick) run the phases whose schedule names them, such as `PhaseSchedule.RUNNING_AND_SETUP`.
   - The simulation's tick listeners hear each one (`TickListener.onSetupTick(game)`, a default that does nothing).
-  - A listener added before the setup ticks submits the effects a setup tick raised with the tick `TickEffects.SETUP_TICK`, which the journal never keeps for a rollback and plays at its next play step like any tick's effects (`SoundEffectListener` and `ProductionWaitListener` do so).
+  - A listener added before the setup ticks submits the effects a setup tick raised with the tick `TickEffects.SETUP_TICK`, which the journal never keeps for a rollback and plays at its next play step like any tick's effects (`SoundEffectListener` does so).
 - The motion state of a movement system (`MotionState`, `MovementSystem.getMotionState()`) is internal to the engine; a game changes motion with the `MovementSystem` change methods.
 - `MovementSystem` changes motion at once with `translate(unit, dx, dy)` (position, destination and waypoint together), `setHeading(unit, direction)` and `setSpeed(unit, speed)`; a system that cannot throws `UnsupportedOperationException`.
 - `MovementSystem.setImmovable(unit, true)` stops a unit where it is and makes it hold its position (`isImmovable`): the standard collision does not push it and the standard placement counts it as a blocker; a destination or `setImmovable(unit, false)` ends it.
@@ -1226,7 +1226,7 @@ Parts:
   - World layers run their timed visuals in `WorldLayer.update(milliseconds, interfaceTicks)`, which the parts step calls.
 - `setHud` (a game's own `HudLayer`).
 - `setWaitingDialog` (`WaitingDialog`, made only for a network session; default the engine dialog in the screen's font).
-- `setNotices` (`ScreenNotices`, default `StandardScreenNotices`, the source of the `HudListener`s that `screen.addListener` adds and `removeListener` removes). Producers that start waiting come from the simulation's `ProductionWaitListener`, which the screen hears at its update through the journal's play step (`TickEffects.play()`), only while the producer is still the unit that started to wait.
+- `setNotices` (`ScreenNotices`, default `StandardScreenNotices`, the source of the `HudListener`s that `screen.addListener` adds and `removeListener` removes: HUD presses, selections and refused actions). A producer that starts waiting is a `ProductionWaitStartedEvent`, which a client hears on the presentation bus (`PartContext.findPresentationEvents()`).
 - `setInput` (`ScreenInput`; the context's `getIssuerStep()` and `getHudStep()` are the screen's steps for a route of the game's own).
 
 Update:
@@ -1276,7 +1276,7 @@ Scenes:
 - Options (`StandardOptionsPopup`): the mod's in-game options, then the engine settings its manifest lists in `engineSettings`; sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed show as lists of choices ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
 - Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
-- Notifications (`StandardNotifications`): unit ready, construction done and under attack, with the look's sounds.
+- Notifications (`StandardNotifications`): unit ready, construction done, under attack and a producer that starts waiting, with the look's sounds.
 
 Own client:
 

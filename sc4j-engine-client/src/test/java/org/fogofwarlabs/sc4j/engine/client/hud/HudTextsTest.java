@@ -65,6 +65,8 @@ final class HudTextsTest {
         Assertions.assertEquals("Queue is full", english.describe(ActionVerdict.QUEUE_FULL, NAMES));
         Assertions.assertEquals("Cannot build there", english.describe(ActionVerdict.BLOCKED, NAMES));
         Assertions.assertEquals("No room", english.describe(ActionVerdict.NO_ROOM, NAMES));
+        Assertions.assertEquals("Not enough energy", english.describe(ActionVerdict.NOT_ENOUGH_ENERGY, NAMES));
+        Assertions.assertEquals("Not ready", english.describe(ActionVerdict.COOLING_DOWN, NAMES));
         Assertions.assertEquals("gold 부족", new HudTexts(Locale.KOREAN).describe(ActionVerdict.ofMissingResource(GOLD), NAMES));
         Assertions.assertEquals("Queue is full.", english.format(HudText.MESSAGE, english.describe(ActionVerdict.QUEUE_FULL, NAMES)));
     }

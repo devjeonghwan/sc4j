@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
+import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -36,6 +37,7 @@ final class StandardTransformationSystemTest {
     private static final int WALL_DISTANCE = 20;
     private static final int SHORTENED_TIME = 2;
     private static final int FOLLOW_TICKS = 16;
+    private static final int UNIT_OFFSET = 12;
 
     private final @NotNull TransformationScenario scenario;
 
@@ -133,6 +135,43 @@ final class StandardTransformationSystemTest {
         Assertions.assertSame(this.scenario.getSiegeTank(), tank.getType());
         Assertions.assertEquals(x, tank.getPositionX(), "the tank stays where it started the transformation");
         Assertions.assertEquals(y, tank.getPositionY());
+    }
+
+    @Test
+    void a_subclass_sets_the_position_on_the_site_and_the_orders_of_a_started_unit() {
+        Game game = this.scenario.createGame(OffsetTransformationSystem::new, this::addListeners);
+        Player player = game.getPlayer(0);
+        OrderSystem orders = game.getSystem(OrderSystem.KEY);
+        TransformationSystem transformations = game.getSystem(TransformationSystem.KEY);
+        Unit tank = this.scenario.createUnit(game, player, this.scenario.getTank(), POSITION, POSITION);
+        Unit target = this.scenario.createUnit(game, game.getPlayer(1), this.scenario.getSiegeTank(), OTHER_POSITION, OTHER_POSITION);
+
+        this.scenario.createUnit(game, game.getPlayer(1), this.scenario.getWall(), POSITION - WALL_DISTANCE - WALL_DISTANCE, POSITION);
+        game.getSystem(EconomySystem.KEY).setAmount(player, this.scenario.getOre(), ORE);
+        orders.assignOrder(tank, this.scenario.getFollow(), OrderTarget.ofUnit(target));
+
+        ActionVerdict started = transformations.startTransformation(tank, this.scenario.getBunker());
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, started, "the site is checked at its center, not at the position of the unit");
+        Assertions.assertEquals(POSITION - UNIT_OFFSET, tank.getPositionX());
+        Assertions.assertEquals(POSITION, tank.getPositionY());
+        Assertions.assertSame(this.scenario.getFollow(), orders.getOrderType(tank), "the subclass keeps the orders");
+    }
+
+    @Test
+    void a_subclass_checks_the_requirement_of_a_transformation() {
+        Game game = this.scenario.createGame(GuardedTransformationSystem::new, this::addListeners);
+        Player player = game.getPlayer(0);
+        EconomySystem economy = game.getSystem(EconomySystem.KEY);
+        TransformationSystem transformations = game.getSystem(TransformationSystem.KEY);
+        Unit tank = this.scenario.createUnit(game, player, this.scenario.getTank(), POSITION, POSITION);
+
+        economy.setAmount(player, this.scenario.getOre(), ORE);
+
+        Assertions.assertSame(ActionVerdict.NOT_COMPLETE, transformations.startTransformation(tank, this.scenario.getBunker()));
+        Assertions.assertFalse(transformations.isTransforming(tank));
+        Assertions.assertEquals(ORE, economy.getAmount(player, this.scenario.getOre()));
+        Assertions.assertSame(ActionVerdict.ALLOWED, transformations.startTransformation(tank, this.scenario.getSiegeTank()));
     }
 
     @Test
@@ -260,5 +299,31 @@ final class StandardTransformationSystemTest {
         events.addListener(TransformationStartedEvent.TYPE, event -> this.events.add("started " + event.getPreviousType()));
         events.addListener(TransformationCompletedEvent.TYPE, event -> this.events.add("completed " + event.getPreviousType()));
         events.addListener(TransformationCancelledEvent.TYPE, event -> this.events.add("cancelled " + event.getPreviousType()));
+    }
+
+    /**
+     * A transformation system that puts a unit beside the center of its site and keeps its orders.
+     */
+    private static final class OffsetTransformationSystem extends StandardTransformationSystem {
+        @Override
+        protected void findUnitPosition(@NotNull Unit unit, @NotNull Transformation transformation, int siteX, int siteY,
+                                        @NotNull MutablePoint position) {
+            position.set(siteX - UNIT_OFFSET, siteY);
+        }
+
+        @Override
+        protected void releaseOrders(@NotNull Unit unit, @NotNull Transformation transformation) {
+        }
+    }
+
+    /**
+     * A transformation system that refuses the transformations that take the time of the bunker and has the default requirement for the others.
+     */
+    private static final class GuardedTransformationSystem extends StandardTransformationSystem {
+        @Override
+        protected @NotNull ActionVerdict checkRequirement(@NotNull Unit unit, @NotNull Player owner, @NotNull Transformation transformation) {
+            return transformation.getTime() == TransformationScenario.BUNKER_TIME ? ActionVerdict.NOT_COMPLETE
+                                                                                  : super.checkRequirement(unit, owner, transformation);
+        }
     }
 }

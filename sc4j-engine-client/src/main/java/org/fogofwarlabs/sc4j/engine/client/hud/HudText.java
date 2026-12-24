@@ -42,6 +42,14 @@ public enum HudText implements TranslatedText {
      * The refusal of a load into a container without room for the unit.
      */
     REFUSAL_NO_ROOM,
+    /**
+     * The refusal of an ability without the energy.
+     */
+    REFUSAL_NOT_ENOUGH_ENERGY,
+    /**
+     * The refusal of an ability that cools down.
+     */
+    REFUSAL_COOLING_DOWN,
 
     /**
      * The label of the cancel button.

@@ -38,15 +38,16 @@ import java.util.List;
  * <p>
  * A transformation starts ({@link #checkTransformation}) when the unit has an owner, is complete, is on the map and transforms nothing, its
  * type lists a transformation into the type ({@link UnitProperties#TRANSFORMATIONS}, else {@link ActionVerdict#INVALID_TARGET}), the requirement
- * system allows {@link RequirementAction#BUILD_UNIT} of the target type with the unit as actor, the owner can pay the cost of the
- * transformation, the site takes a unit that becomes a structure ({@link #takesSite}) and no listener of {@link TransformationStartingEvent}
- * refuses it. The checks and the payment use the game's {@link ProductionRules}.
+ * is met ({@link #checkRequirement}: the requirement system allows {@link RequirementAction#BUILD_UNIT} of the target type with the unit as
+ * actor), the owner can pay the cost of the transformation, the site takes a unit that becomes a structure ({@link #takesSite}) and no listener
+ * of {@link TransformationStartingEvent} refuses it. The checks and the payment use the game's {@link ProductionRules}.
  * <p>
  * A unit that becomes a structure checks the site at the position {@link #findSitePosition} gives, where it does not block itself
- * ({@link PlacementRules#checkSite(Unit, UnitType, int, int, Player)} with the unit as builder); it moves there and takes the target type when the
- * transformation starts. Any other unit takes the target type when the transformation completes. A started unit loses its orders
- * ({@link OrderSystem#removeOrders}) and stops where it is; a unit that has no order when its transformation completes or is cancelled gets the
- * idle order of its type ({@link OrderSystem#finishOrder}). A transformation takes its time in ticks, at least one tick.
+ * ({@link PlacementRules#checkSite(Unit, UnitType, int, int, Player)} with the unit as builder); it moves to its position on the site
+ * ({@link #findUnitPosition}) and takes the target type when the transformation starts. Any other unit takes the target type when the
+ * transformation completes. A started unit loses its orders ({@link #releaseOrders}) and stops where it is; a unit that has no order when its
+ * transformation completes or is cancelled gets the idle order of its type ({@link OrderSystem#finishOrder}). A transformation takes its time in
+ * ticks, at least one tick.
  * <p>
  * Cancelling turns the unit back into the type it had, which releases the site of a unit that became a structure, and refunds the refund share
  * of the cost ({@link #StandardTransformationSystem(int)}, the whole cost by default). A unit that leaves the game ({@link UnitRemovedEvent})
@@ -311,7 +312,7 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
 
         ProductionRules attachedRules = requireAttached(this.rules);
         Transformation transformation = requireAttached(this.unitTable).get(UnitProperties.TRANSFORMATIONS, previousType).get(index);
-        ActionVerdict verdict = attachedRules.checkRequirement(RequirementAction.BUILD_UNIT, type, owner, unit);
+        ActionVerdict verdict = this.checkRequirement(unit, owner, transformation);
 
         if (verdict.isAllowed()) {
             verdict = attachedRules.checkCost(owner, transformation.getCost());
@@ -363,7 +364,8 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
         requireAttached(this.previousTypes).set(index, requireAttached(this.unitTypes).requireIndex(previousType) + 1);
         requireAttached(this.transformationIndexes).set(index, transformationIndex);
         requireAttached(this.remainingTimes).set(index, Math.max(MINIMUM_TIME, transformation.getTime()));
-        requireAttached(this.orders).removeOrders(unit);
+
+        this.releaseOrders(unit, transformation);
 
         if (attachedMovement != null) {
             attachedMovement.stop(unit);
@@ -373,6 +375,7 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
             MutablePoint position = this.site;
 
             this.findSitePosition(unit, transformation, position);
+            this.findUnitPosition(unit, transformation, position.getX(), position.getY(), position);
 
             if (attachedMovement != null && (position.getX() != unit.getPositionX() || position.getY() != unit.getPositionY())) {
                 attachedMovement.place(unit, position.getX(), position.getY());
@@ -467,6 +470,22 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
 
 
     /**
+     * Checks the requirement of a transformation. A game whose transformations need something else than the training or the construction of their
+     * target type overrides this method.
+     * <p>
+     * The default is the requirement system's result for {@link RequirementAction#BUILD_UNIT} of the target type with the unit as actor.
+     *
+     * @param unit           the unit, of the type before the transformation
+     * @param owner          the owner of the unit
+     * @param transformation the transformation
+     * @return {@link ActionVerdict#ALLOWED} if the requirement is met, else why not
+     * @throws IllegalStateException if the system is not attached
+     */
+    protected @NotNull ActionVerdict checkRequirement(@NotNull Unit unit, @NotNull Player owner, @NotNull Transformation transformation) {
+        return requireAttached(this.rules).checkRequirement(RequirementAction.BUILD_UNIT, transformation.getTarget(), owner, unit);
+    }
+
+    /**
      * Checks whether a transformation takes a site: a unit of a type that is no structure becomes a structure.
      *
      * @param previousType   the type of the unit before the transformation
@@ -493,6 +512,37 @@ public class StandardTransformationSystem implements TransformationSystem, TickP
      */
     protected void findSitePosition(@NotNull Unit unit, @NotNull Transformation transformation, @NotNull MutablePoint position) {
         position.set(unit.getPositionX(), unit.getPositionY());
+    }
+
+    /**
+     * Finds the position a unit that becomes a structure takes on its site. A game with structures whose collision box does not lie around the
+     * center of their footprint overrides this method.
+     * <p>
+     * The default is the center of the site.
+     *
+     * @param unit           the unit, of the type before the transformation
+     * @param transformation the transformation
+     * @param siteX          the x coordinate of the center of the site
+     * @param siteY          the y coordinate of the center of the site
+     * @param position       receives the position of the unit
+     */
+    protected void findUnitPosition(@NotNull Unit unit, @NotNull Transformation transformation, int siteX, int siteY,
+                                    @NotNull MutablePoint position) {
+        position.set(siteX, siteY);
+    }
+
+    /**
+     * Releases the orders of a unit whose transformation starts. A game whose units go on with their orders after a transformation, such as the
+     * queued ones, overrides this method.
+     * <p>
+     * The default removes the current order and the queued ones ({@link OrderSystem#removeOrders}).
+     *
+     * @param unit           the unit, of the type before the transformation
+     * @param transformation the transformation
+     * @throws IllegalStateException if the system is not attached
+     */
+    protected void releaseOrders(@NotNull Unit unit, @NotNull Transformation transformation) {
+        requireAttached(this.orders).removeOrders(unit);
     }
 
     private void updateTransformation(@NotNull Unit unit) {

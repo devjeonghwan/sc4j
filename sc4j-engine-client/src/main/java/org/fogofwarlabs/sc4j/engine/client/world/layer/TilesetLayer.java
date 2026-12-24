@@ -105,7 +105,8 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
     private final @NotNull List<@NotNull ResidentResource<TileTextures>> arrays;
 
     /**
-     * Creates a {@link TilesetLayer} instance for the terrain of the view's game; it uploads nothing until it draws.
+     * Creates a {@link TilesetLayer} instance for the terrain of the view's game that samples the pictures with {@link TextureSampling#PICTURE};
+     * it uploads nothing until it draws.
      *
      * @param canvas   the canvas the layer draws on
      * @param view     the game view
@@ -116,6 +117,22 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
      */
     public TilesetLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull DetailSet<TileGraphics> graphics, @NotNull TerrainLayerKey tiles,
                         @NotNull ResidencyPool pool) {
+        this(canvas, view, graphics, tiles, pool, TextureSampling.PICTURE);
+    }
+
+    /**
+     * Creates a {@link TilesetLayer} instance for the terrain of the view's game; it uploads nothing until it draws.
+     *
+     * @param canvas   the canvas the layer draws on
+     * @param view     the game view
+     * @param graphics the tile pictures, RGBA, with their detail pictures
+     * @param tiles    the layer of the final tiles, such as {@link TerrainLayerKey#FINAL_TILE}, a layer over the tiles of the view's terrain
+     * @param pool     the pool the tile arrays are tracked in, of the canvas's device
+     * @param sampling the sampling of the tile arrays, for example {@link TextureSampling#LINEAR} for painted pictures that stay smooth enlarged
+     * @throws IllegalArgumentException if the pictures are not RGBA or the terrain has no tile layer of the key
+     */
+    public TilesetLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull DetailSet<TileGraphics> graphics, @NotNull TerrainLayerKey tiles,
+                        @NotNull ResidencyPool pool, @NotNull TextureSampling sampling) {
         PixelFormat format = graphics.getResource().getPixels().getPixelFormat();
         int tileCount = graphics.getResource().getTileCount();
 
@@ -142,7 +159,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
         for (int index = 0; index <= graphics.getDetailCount(); index++) {
             TileGraphics drawn = index == 0 ? graphics.getResource() : graphics.getDetail(index - 1);
 
-            this.arrays.add(pool.track(() -> new TileArrayPreparation(drawn, TextureSampling.PICTURE)));
+            this.arrays.add(pool.track(() -> new TileArrayPreparation(drawn, sampling)));
         }
     }
 

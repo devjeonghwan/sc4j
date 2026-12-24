@@ -24,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Creates the games of the transformation tests: two players, a tank that turns into a siege tank or a bunker for ore, a siege tank that turns
@@ -145,8 +146,19 @@ final class TransformationScenario {
      * @return the created game
      */
     @NotNull Game createGame(int refundPercent, @NotNull EventListenerFactory listeners) {
+        return this.createGame(() -> new StandardTransformationSystem(refundPercent), listeners);
+    }
+
+    /**
+     * Creates a game of two players with a transformation system and listeners of the test.
+     *
+     * @param transformations creates the transformation system
+     * @param listeners       the listeners of the test
+     * @return the created game
+     */
+    @NotNull Game createGame(@NotNull Supplier<@NotNull StandardTransformationSystem> transformations, @NotNull EventListenerFactory listeners) {
         GameDefinition.Builder builder = this.createDefinition()
-                                             .useSystem(TransformationSystem.KEY, context -> new StandardTransformationSystem(refundPercent))
+                                             .useSystem(TransformationSystem.KEY, context -> transformations.get())
                                              .addEventListeners(listeners)
                                              .addTickPhase(TransformationSystem.KEY);
 

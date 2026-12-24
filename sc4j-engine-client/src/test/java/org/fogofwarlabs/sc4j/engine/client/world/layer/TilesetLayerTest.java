@@ -10,8 +10,12 @@ import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
 import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentResource;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.TileTextures;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -263,6 +267,29 @@ final class TilesetLayerTest {
             layer.draw(viewport);
 
             Assertions.assertEquals(Set.of(GROUND_TILE, WALL_TILE), layers, "the tile the game set draws its own layer");
+        }
+    }
+
+    @Test
+    void the_tile_arrays_have_the_sampling_of_the_layer() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        DetailSet<TileGraphics> graphics = DetailSet.of(createGraphics(TileShape.SQUARE));
+        ViewTransform viewport = new ViewTransform(new SquareProjection());
+        ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
+
+        viewport.set(CANVAS_SIZE, CANVAS_SIZE, 0, 0, 1);
+
+        for (TextureSampling sampling : List.of(TextureSampling.PICTURE, TextureSampling.LINEAR)) {
+            try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
+                 TilesetLayer layer = new TilesetLayer(canvas, view, graphics, TerrainLayerKey.TILE, residency.getPool(), sampling)) {
+                layer.draw(viewport);
+
+                for (ResidentEntry entry : residency.getPool().getEntries()) {
+                    TileTextures textures = Assertions.assertInstanceOf(TileTextures.class, ((ResidentResource<?>) entry).acquire());
+
+                    Assertions.assertEquals(sampling, textures.getTileArray(GROUND_TILE).getSampling());
+                }
+            }
         }
     }
 

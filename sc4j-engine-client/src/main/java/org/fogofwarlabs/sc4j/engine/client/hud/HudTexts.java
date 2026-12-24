@@ -95,8 +95,8 @@ public final class HudTexts {
      * Describes a refused verdict of the game's rules in a short line without a final period, for example {@code Not enough Gold}.
      * <p>
      * A missing completed unit names its type, a missing resource or capacity its kind and a site refusal the game names
-     * ({@link ContentNames#findSiteRefusalText}) its text. A full queue, a busy unit and an invalid site have their own texts; every other refusal
-     * reads as not available.
+     * ({@link ContentNames#findSiteRefusalText}) its text. A full queue, a busy unit, an invalid site, a container without room, missing energy
+     * and a running cooldown have their own texts; every other refusal reads as not available.
      *
      * @param verdict the refused verdict
      * @param names   the shown names of the content and of the game's site refusals
@@ -129,6 +129,8 @@ public final class HudTexts {
             case BUSY -> HudText.REFUSAL_BUSY;
             case INVALID_SITE -> HudText.REFUSAL_INVALID_SITE;
             case NO_ROOM -> HudText.REFUSAL_NO_ROOM;
+            case NOT_ENOUGH_ENERGY -> HudText.REFUSAL_NOT_ENOUGH_ENERGY;
+            case COOLING_DOWN -> HudText.REFUSAL_COOLING_DOWN;
             default -> HudText.REFUSAL_NOT_AVAILABLE;
         };
 

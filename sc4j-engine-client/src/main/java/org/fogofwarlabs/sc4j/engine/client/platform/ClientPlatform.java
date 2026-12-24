@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.client.platform;
 
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
-import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -17,9 +17,9 @@ public interface ClientPlatform {
     @NotNull String getName();
 
     /**
-     * @return the decoder of the sound files the platform reads
+     * @return the codecs of the sound encodings the platform decodes
      */
-    @NotNull SoundDecoder getSoundDecoder();
+    @NotNull SoundCodecs getSoundCodecs();
 
     /**
      * @return the decoder of the video clips the platform reads, {@link VideoDecoder#NONE} without video

@@ -955,7 +955,7 @@ Example: an own client in the [example client package](../mods/example-client/sr
   - The switches made meanwhile (`switchTo`, `replace`, `clearPendingScene`) change the covered scene, which is current again after `uncover()`.
   - A covering scene that passes input on hands the event to `getCoveredScene().handleInput(event)`.
 - A scene that renders with its own render passes returns a `FrameRenderer` from `findFrameRenderer()`: it renders into the window's target (`client.getGraphicsDevice()`) before the canvas drawing, and the client draws no background under it.
-- A scene that loads for longer than a frame calls `client.presentFrame()` between its steps to show its progress.
+- A scene that loads for longer than a frame calls `client.presentFrame()` between its steps to show its progress; streamed sounds such as the music keep playing.
 - A scene loads before it shows in `prepare(LoadingService)`: it queues `LoadingTask`s, which the engine loading scene (`StandardLoadingScene`) advances once a frame and shows with their progress (`getQueueProgress()`) before it hands over. `open` takes what the tasks loaded and loads it itself when the scene was not prepared. The default queues nothing; a game with its own loading scene may leave it unused.
 - A scene with a draw throttle of its own calls `client.skipFrame()` in its update: that frame is neither drawn nor presented nor paced, and the next frame polls the window events and runs at once (the last frame is always drawn).
 - The window input pairs presses with `client.getDoublePresses()` and stamps them with `client.readInputTime()` (`setInputClock` sets another clock, for example the platform's tick clock).
@@ -963,7 +963,7 @@ Example: an own client in the [example client package](../mods/example-client/sr
   - A handler that returns `true` takes the event and ends its route: no later handler, layer, layer drag or scene sees it.
   - One that returns `false` only follows the input, for example the pointer and button state, client-wide hotkeys or the key states a game records.
   - The handlers stay across scene switches until they are removed.
-- Frame listeners (`client.addFrameListener(listener)`, `removeFrameListener`, a `FrameListener` with `onFrame(time)`) run every frame in the order they were added, after the scene switch and the music update and before the scene update, and stay across scene switches until they are removed.
+- Frame listeners (`client.addFrameListener(listener)`, `removeFrameListener`, a `FrameListener` with `onFrame(time)`) run every frame in the order they were added, after the scene switch and the mixer and music updates and before the scene update, and stay across scene switches until they are removed.
 - A mod with games and no client gets the engine default client ([section 2.5.13](#2513-the-engine-default-client)).
 
 #### 2.5.2 Display and audio
@@ -1244,7 +1244,7 @@ Update:
 
 #### 2.5.12 Platform and drawing
 
-- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
+- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
 - The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (its OpenGL context version is a constructor option, 3.3 by default), `HeadlessPlatform` in tests and tools.
 - The runtime sets the platform with `ModHostOptions.setClientPlatform`; a windowed launch without a platform fails.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
@@ -1253,6 +1253,12 @@ Update:
 - A loader thread uploads through `createSharedContext()`. No OpenGL call is needed.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize` and `present()`: the shell calls them through `ClientDisplay`.
 - Audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
+- A pack sound (`ResourceTypes.SOUND`) is an `EncodedSound`: the file with its `SoundEncoding`, sample rate, channels and length, not decoded. `SoundCodecs` decode it whole (`decode`, a `SoundClip`) or in parts (`open`, a `SoundStream`). A mod adds a format with its own `SoundEncoding` and `SoundCodec`.
+- `SoundBank(mixer, codecs)` decodes and uploads a sound on its first `load` and shares the buffer among equal sounds, such as two loads of one pack sound; channels borrow it (`owned` false) and the bank releases it (`release`, `close`).
+- `PlayingSound` changes its gain, pan and looping while it holds its channel, and `fadeTo(gain, milliseconds)` fades its gain linearly.
+- Buses form a tree under the master bus (`AudioBus.createChild()`); a sound plays at the gains of every bus above it, and `AudioBus.fadeTo` fades a bus. The fades run on `AudioMixer.update(time)`, which `SceneClient` calls each frame.
+- `AudioMixer.createStreamingSound(bus, stream, decoder)` plays a long sound without decoding it whole: the decoder, for example the background lane of `client.getWork()`, decodes the next part while one plays.
+- `client.getMusic()` is a `MusicPlaylist`: `play(resources, tracks)` streams a list of pack sounds and fades from the list before over `getFadeMilliseconds()`; an empty list fades out. The tracks of a list play in turn; a subclass picks the next one (`selectNextTrack`). The example mod's look plays its menu track this way.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again when it hears the volume rise, as a listener added after the player.
 - The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
 
@@ -2294,7 +2300,7 @@ Native libraries:
 
 ### 3.3 Content packs
 
-A standard data pack holds JSON definitions, PNG pictures and WAV sounds under one jar folder. [Section 2.1](#21-add-units-and-data) shows how a mod loads one.
+A standard data pack holds JSON definitions, PNG pictures and WAV or Ogg Vorbis sounds under one jar folder. [Section 2.1](#21-add-units-and-data) shows how a mod loads one.
 
 #### 3.3.1 Pack parts and resources
 

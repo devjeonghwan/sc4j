@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.resource;
 
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
@@ -36,9 +36,9 @@ public final class ResourceTypes {
      */
     public static final @NotNull ResourceType<Picture> PICTURE = new ResourceType<>("picture", Picture.class);
     /**
-     * A sound clip.
+     * A sound file, read without decoding its samples.
      */
-    public static final @NotNull ResourceType<SoundClip> SOUND = new ResourceType<>("sound", SoundClip.class);
+    public static final @NotNull ResourceType<EncodedSound> SOUND = new ResourceType<>("sound", EncodedSound.class);
     /**
      * A string table.
      */

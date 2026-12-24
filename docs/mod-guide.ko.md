@@ -955,7 +955,7 @@ private static void copySeeds(ModContext context) throws IOException {
   - 그동안의 전환(`switchTo`, `replace`, `clearPendingScene`)은 덮인 씬을 바꾸며, 덮인 씬은 `uncover()` 뒤에 다시 현재 씬이 됩니다.
   - 입력을 넘기는 덮은 씬은 이벤트를 `getCoveredScene().handleInput(event)`에 넘깁니다.
 - 자기 렌더 패스로 그리는 씬은 `findFrameRenderer()`에서 `FrameRenderer`를 돌려줍니다: 캔버스 그리기 전에 창의 대상(`client.getGraphicsDevice()`)에 그리며, 클라이언트는 그 아래에 배경을 그리지 않습니다.
-- 한 프레임보다 오래 읽는 씬은 단계 사이에 `client.presentFrame()`을 불러 진행을 보여 줍니다.
+- 한 프레임보다 오래 읽는 씬은 단계 사이에 `client.presentFrame()`을 불러 진행을 보여 줍니다. 음악 같은 스트리밍 소리는 계속 재생됩니다.
 - 씬은 보이기 전에 `prepare(LoadingService)`에서 읽습니다: `LoadingTask`를 넣으면 엔진 로딩 씬(`StandardLoadingScene`)이 매 프레임 한 번 진행시키고 진행(`getQueueProgress()`)을 보여 준 뒤 넘깁니다. `open`은 작업이 읽은 것을 쓰고, 준비되지 않은 씬이면 직접 읽습니다. 기본은 아무것도 넣지 않으며, 자기 로딩 씬을 가진 게임은 쓰지 않아도 됩니다.
 - 자기 그리기 조절이 있는 씬은 갱신에서 `client.skipFrame()`을 부릅니다: 그 프레임은 그리지도, 내보내지도, 속도를 맞추지도 않으며, 다음 프레임은 창 이벤트를 받고 바로 돕니다(마지막 프레임은 항상 그림).
 - 창 입력은 `client.getDoublePresses()`로 누름을 짝짓고 `client.readInputTime()`으로 시각을 찍습니다(`setInputClock`으로 플랫폼의 틱 시계 같은 다른 시계를 정함).
@@ -963,7 +963,7 @@ private static void copySeeds(ModContext context) throws IOException {
   - `true`를 돌려주는 처리기는 이벤트를 가져가 경로를 끝냅니다: 뒤의 처리기, 레이어, 레이어 드래그, 씬은 보지 못합니다.
   - `false`를 돌려주는 처리기는 입력을 따라가기만 합니다. 예를 들어 포인터와 버튼 상태, 클라이언트 전체 단축키, 게임이 기록하는 키 상태입니다.
   - 처리기는 지울 때까지 씬 전환을 넘어 남습니다.
-- 프레임 리스너(`client.addFrameListener(listener)`, `removeFrameListener`, `onFrame(time)`을 가진 `FrameListener`)는 프레임마다 더한 순서대로, 씬 전환과 음악 갱신 뒤, 씬 갱신 전에 돌며, 지울 때까지 씬 전환을 넘어 남습니다.
+- 프레임 리스너(`client.addFrameListener(listener)`, `removeFrameListener`, `onFrame(time)`을 가진 `FrameListener`)는 프레임마다 더한 순서대로, 씬 전환과 믹서, 음악 갱신 뒤, 씬 갱신 전에 돌며, 지울 때까지 씬 전환을 넘어 남습니다.
 - 게임이 있고 클라이언트가 없는 모드는 엔진 기본 클라이언트를 받습니다([2.5.13절](#2513-엔진-기본-클라이언트)).
 
 #### 2.5.2 화면 표시와 오디오
@@ -1244,7 +1244,7 @@ HUD 위젯:
 
 #### 2.5.12 플랫폼과 그리기
 
-- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
+- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundCodecs()`(어디서나 WAV, `LwjglPlatform`에서는 Ogg Vorbis도), `getVideoDecoder()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
 - 애플리케이션이 플랫폼을 고릅니다: 데스크톱에서는 `FfmpegVideoDecoder`와 함께 `LwjglPlatform`(OpenGL 컨텍스트 버전은 생성자 옵션, 기본값 3.3), 테스트와 도구에서는 `HeadlessPlatform`.
 - 런타임은 `ModHostOptions.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`에 그립니다(`begin(target, width, height)`).
@@ -1253,6 +1253,12 @@ HUD 위젯:
 - 로더 스레드는 `createSharedContext()`로 올립니다. OpenGL 호출은 필요 없습니다.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize`, `present()`: 셸이 `ClientDisplay`를 거쳐 부릅니다.
 - 오디오 스트림은 `StreamVoice`에서 재생되며, `MusicPlayer.fadeOut`은 `update`에서 돕니다.
+- 팩 소리(`ResourceTypes.SOUND`)는 `EncodedSound`입니다: 디코딩하지 않은 파일과 그 `SoundEncoding`, 샘플 레이트, 채널, 길이입니다. `SoundCodecs`가 이를 통째로(`decode`, `SoundClip`) 또는 조각으로(`open`, `SoundStream`) 디코딩합니다. 모드는 자기 `SoundEncoding`과 `SoundCodec`으로 형식을 더합니다.
+- `SoundBank(mixer, codecs)`는 소리를 처음 `load`할 때 디코딩해 올리고, 같은 팩 소리를 두 번 읽은 것처럼 같은 소리끼리 버퍼를 나눠 씁니다. 채널은 이를 빌려 쓰고(`owned`가 false), 뱅크가 해제합니다(`release`, `close`).
+- `PlayingSound`는 채널을 가진 동안 게인, 팬, 반복을 바꾸며, `fadeTo(gain, milliseconds)`는 게인을 선형으로 페이드합니다.
+- 버스는 마스터 버스 아래 트리를 이룹니다(`AudioBus.createChild()`). 소리는 위의 모든 버스 게인으로 재생되며, `AudioBus.fadeTo`는 버스를 페이드합니다. 페이드는 `SceneClient`가 프레임마다 부르는 `AudioMixer.update(time)`에서 돕니다.
+- `AudioMixer.createStreamingSound(bus, stream, decoder)`는 긴 소리를 통째로 디코딩하지 않고 재생합니다: 디코더(예를 들어 `client.getWork()`의 백그라운드 레인)가 한 조각이 재생되는 동안 다음 조각을 디코딩합니다.
+- `client.getMusic()`은 `MusicPlaylist`입니다: `play(resources, tracks)`는 팩 소리 목록을 스트리밍하며 `getFadeMilliseconds()` 동안 앞 목록에서 페이드합니다. 빈 목록은 페이드 아웃합니다. 목록의 곡은 차례로 재생되며, 하위 클래스가 다음 곡을 고릅니다(`selectNextTrack`). 예제 모드의 룩은 이렇게 메뉴 곡을 재생합니다.
 - `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예를 들어 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드가 곱해집니다. 소리 없는 음량은 곡을 멈추며, 모드는 플레이어 뒤에 더한 리스너로 음량이 오르는 것을 듣고 곡을 다시 시작합니다.
 - 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `createCursorSurface`, 포커스, 클립보드, 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
 
@@ -2294,7 +2300,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 ### 3.3 콘텐츠 팩
 
-표준 데이터 팩은 jar 폴더 하나 아래에 JSON 정의, PNG 그림, WAV 소리를 가집니다. [2.1절](#21-유닛과-데이터-추가)이 모드가 팩을 읽는 방법을 보여 줍니다.
+표준 데이터 팩은 jar 폴더 하나 아래에 JSON 정의, PNG 그림, WAV 또는 Ogg Vorbis 소리를 가집니다. [2.1절](#21-유닛과-데이터-추가)이 모드가 팩을 읽는 방법을 보여 줍니다.
 
 #### 3.3.1 팩의 부분과 리소스
 

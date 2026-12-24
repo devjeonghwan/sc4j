@@ -53,12 +53,12 @@ import java.util.function.LongSupplier;
  * the fade factor the scenes set ({@link #setAudioFade}), the music follows the music volume, and a mixer bus the mod binds to a volume of its own
  * follows that volume ({@link #bindVolume}), for example a volume setting of the run's settings or of its in-game options with an on/off switch
  * ({@link SettingVolume}). Each frame ({@link #runFrame}) applies the requested scene switch, takes the current scene's frame context for the
- * display's frame limit, updates the music and the scene, lets the scene's {@link FrameRenderer} render its own passes into the frame, draws the
- * scene and then the layers on the canvas, over a black background for a scene without a renderer, and saves the run's settings and options that
- * changed. Input events go to the client-wide input handlers first ({@link #addInputHandler}), then to the layers, then to the current scene
- * ({@link #handleInput}). A scene that works for longer than a frame, for example a blocking load, presents frames in between
- * with {@link #presentFrame}; a scene with a draw throttle of its own skips the drawing and the present of a frame with {@link #skipFrame}. A scene
- * asks the client to end with {@link #requestQuit}; the frame that follows is the last.
+ * display's frame limit, updates the mixer ({@link AudioMixer#update}), the music and the scene, lets the scene's {@link FrameRenderer} render
+ * its own passes into the frame, draws the scene and then the layers on the canvas, over a black background for a scene without a renderer, and
+ * saves the run's settings and options that changed. Input events go to the client-wide input handlers first ({@link #addInputHandler}), then
+ * to the layers, then to the current scene ({@link #handleInput}). A scene that works for longer than a frame, for example a blocking load,
+ * presents frames in between with {@link #presentFrame}; a scene with a draw throttle of its own skips the drawing and the present of a frame
+ * with {@link #skipFrame}. A scene asks the client to end with {@link #requestQuit}; the frame that follows is the last.
  * <p>
  * The window input stamps button presses with the client's input clock ({@link #readInputTime}, the Java virtual machine's monotonic clock
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
@@ -83,8 +83,8 @@ import java.util.function.LongSupplier;
  * before the window and its shared graphics contexts are destroyed.
  * <p>
  * The client's frame profile ({@link #getProfile()}, loop {@value #PROFILE_LOOP_NAME}) holds the engine sections in this order:
- * {@value ClientHost#EVENTS_SECTION}, {@value #UPDATE_SECTION} (the input script, the scene switch and the updates of the music and the
- * scenes), {@value #DRAW_SECTION} (the renderer's passes, the scene and the layers), {@value ClientShell#PRESENT_SECTION} and
+ * {@value ClientHost#EVENTS_SECTION}, {@value #UPDATE_SECTION} (the input script, the scene switch and the updates of the mixer, the
+ * music and the scenes), {@value #DRAW_SECTION} (the renderer's passes, the scene and the layers), {@value ClientShell#PRESENT_SECTION} and
  * {@value ClientHost#PACE_SECTION}. A mod adds its own sections under them once at its start, for example its world drawing under
  * {@link #getDrawSection()}. A scene that shows a game starts a session of the profile and ends it when the game ends
  * ({@link Profile#startSession()}, {@link Profile#endSession()}); the client's close ends a session still running.
@@ -566,7 +566,7 @@ public final class SceneClient implements AutoCloseable {
         this.presentSection = frames.addSection(ClientShell.PRESENT_SECTION);
         this.hostProfile    = new HostProfile(frames, eventsSection, frames.addSection(ClientHost.PACE_SECTION));
 
-        this.music       = new MusicPlaylist(audio);
+        this.music       = new MusicPlaylist(audio, platform.getSoundCodecs(), this.work.getBackground());
         this.soundVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.SOUND_VOLUME);
         this.musicVolume = new SettingVolume(run.getContext().getSettings(), EngineSettings.MUSIC_VOLUME);
         this.volumes     = new LinkedHashMap<>();
@@ -917,8 +917,8 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Adds a frame listener after the others. Each frame calls the listeners in the order they were added, after the requested scene switch and
-     * the music update and before the scenes update ({@link #runFrame}). A listener added or removed while they are called takes part from the
-     * next frame on. The client holds its listeners until they are removed, across scene switches.
+     * the mixer and music updates and before the scenes update ({@link #runFrame}). A listener added or removed while they are called takes part
+     * from the next frame on. The client holds its listeners until they are removed, across scene switches.
      *
      * @param listener the listener
      */
@@ -1076,6 +1076,7 @@ public final class SceneClient implements AutoCloseable {
 
             this.display.setFrameContext(scene != null ? scene.getFrameContext() : FrameContext.MENU);
 
+            this.audio.update(time);
             this.music.update(time);
 
             for (FrameListener listener : this.frameListeners) {
@@ -1104,8 +1105,9 @@ public final class SceneClient implements AutoCloseable {
     /**
      * Draws the current frame again and presents it on the window at once, for a scene that works for longer than a frame, for example one that
      * loads a game in one blocking call: each call shows the scene's progress. The current scene's renderer, the scene and the layers draw as
-     * they are, at the surface of the last frame (before the first frame, of the window's framebuffer), without an update, a scene switch or
-     * input. A scene calls it only inside its own long work; the shell presents the frames of its main loop by itself.
+     * they are, at the surface of the last frame (before the first frame, of the window's framebuffer), without a scene update, a scene switch or
+     * input. The mixer is updated at the time of the last frame ({@link AudioMixer#update}), so streamed sounds such as the music keep playing
+     * while gain fades hold still. A scene calls it only inside its own long work; the shell presents the frames of its main loop by itself.
      *
      * @throws IOException if a scene cannot read a resource it draws
      */
@@ -1117,6 +1119,7 @@ public final class SceneClient implements AutoCloseable {
             current = this.placeSurface(window.getFramebufferWidth(), window.getFramebufferHeight());
         }
 
+        this.audio.update(this.time);
         this.drawFrame(current);
         window.present();
     }
@@ -1273,8 +1276,8 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then ends a session of the profile still running, then closes the client's work scope, then stops the music and closes its
-     * player, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
+     * every scene, then ends a session of the profile still running, then stops the music and closes its tracks, then closes the client's work
+     * scope, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
      */
     @Override
     public void close() {
@@ -1287,8 +1290,8 @@ public final class SceneClient implements AutoCloseable {
                 this.layers::close,
                 this.scenes::close,
                 this.profile::endSession,
-                this.work::close,
                 this.music::close,
+                this.work::close,
                 this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)
         );

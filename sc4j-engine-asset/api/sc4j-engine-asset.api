@@ -48,7 +48,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.ResourceType<T> {
 
 public final class org.fogofwarlabs.sc4j.engine.resource.ResourceTypes {
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.RawFile> FILE;
-  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip> SOUND;
+  public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound> SOUND;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.Palette> PALETTE;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> PICTURE;
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> SPRITE_SHEET;
@@ -59,6 +59,20 @@ public final class org.fogofwarlabs.sc4j.engine.resource.ResourceTypes {
   public static final org.fogofwarlabs.sc4j.engine.resource.ResourceType<org.fogofwarlabs.sc4j.engine.resource.text.StringTable> STRING_TABLE;
 }
 
+public final class org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound {
+  public boolean equals(java.lang.Object);
+  public byte[] getContents();
+  public int getChannelCount();
+  public int getFrameCount();
+  public int getLength();
+  public int getSampleRate();
+  public int hashCode();
+  public java.nio.ByteBuffer getContentBuffer();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound(org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding, byte[], int, int, int);
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding getEncoding();
+  public static org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound of(byte[]) throws java.io.IOException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip {
   public int getChannelCount();
   public int getFrameCount();
@@ -66,6 +80,47 @@ public final class org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip {
   public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip(int, int, short[]);
   public short getSample(int);
   public void copySamples(int, short[], int, int);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec {
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding getEncoding();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream open(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public default org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip decode(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs {
+  public java.util.List<org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec> getCodecs();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip decode(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec findCodec(org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding);
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs(java.util.List<org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec>);
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream open(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public static final org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs WAVE;
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding {
+  protected org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding(java.lang.String);
+  public abstract boolean accepts(byte[]);
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound read(byte[]) throws java.io.IOException;
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static final org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding OGG_VORBIS;
+  public static final org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding WAVE;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream extends java.lang.AutoCloseable {
+  public abstract int getChannelCount();
+  public abstract int getFrameCount();
+  public abstract int getSampleRate();
+  public abstract int read(short[], int) throws java.io.IOException;
+  public abstract void close();
+  public abstract void rewind() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec implements org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec {
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip decode(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding getEncoding();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream open(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture {

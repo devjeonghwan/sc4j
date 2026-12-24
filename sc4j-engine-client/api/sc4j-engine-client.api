@@ -6,9 +6,13 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.audio.AudioBus {
+  public boolean isFading();
   public boolean isMaster();
   public float getGain();
   public float mix(float);
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus createChild();
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus getParent();
+  public void fadeTo(float, long);
   public void setGain(float);
 }
 
@@ -31,7 +35,9 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer implemen
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioStream createStream(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel createMusicChannel(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
   public org.fogofwarlabs.sc4j.engine.client.audio.SoundChannels createChannels(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, int, org.fogofwarlabs.sc4j.engine.client.audio.ChannelPolicy);
+  public org.fogofwarlabs.sc4j.engine.client.audio.StreamingSound createStreamingSound(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus, org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream, java.util.concurrent.Executor);
   public void close();
+  public void update(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.audio.AudioStream implements org.fogofwarlabs.sc4j.engine.client.audio.AudioBus$Member {
@@ -98,15 +104,19 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer impleme
   public void update(long);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist implements java.lang.AutoCloseable {
+public class org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist implements java.lang.AutoCloseable {
+  protected int selectNextTrack(int);
   public float getVolume();
   public java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey> getTracks();
+  public long getFadeMilliseconds();
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus getBus();
-  public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer getPlayer();
-  public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist(org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer);
+  public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist(org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs, java.util.concurrent.Executor);
+  public org.fogofwarlabs.sc4j.engine.client.audio.StreamingSound getSound();
   public org.fogofwarlabs.sc4j.engine.resource.ResourceKey getTrack();
+  public static final long DEFAULT_FADE_MILLISECONDS = 1000l;
   public void close();
   public void play(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey>);
+  public void setFadeMilliseconds(long);
   public void setVolume(float);
   public void stop();
   public void update(long);
@@ -118,10 +128,18 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.OldestChannelPolicy
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound implements org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback {
+  public boolean isFading();
+  public boolean isLooping();
   public boolean isPlaying();
+  public float getGain();
+  public float getPan();
   public int getChannel();
   public long getRemainingNanos();
   public org.fogofwarlabs.sc4j.engine.client.audio.SoundChannels getChannels();
+  public void fadeTo(float, long);
+  public void setGain(float);
+  public void setLooping(boolean);
+  public void setPan(float);
   public void stop();
 }
 
@@ -136,6 +154,15 @@ public final class org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice i
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioVoice createVoice();
   public org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice(java.util.function.LongSupplier);
   public org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice createStreamVoice();
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.audio.SoundBank implements java.lang.AutoCloseable {
+  public boolean isLoaded(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound);
+  public boolean release(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound);
+  public int getSize();
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer load(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.audio.SoundBank(org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs);
   public void close();
 }
 
@@ -159,11 +186,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.SoundCue {
   public static org.fogofwarlabs.sc4j.engine.client.audio.SoundCue of(int);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder {
-  public abstract org.fogofwarlabs.sc4j.engine.client.audio.WaveData decode(byte[]) throws java.io.IOException;
-  public static final org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder WAVE;
-}
-
 public final class org.fogofwarlabs.sc4j.engine.client.audio.SoundPositioning {
   public float getPan(int, int, int);
   public int getVolume(int, int, int, int, int, int, int);
@@ -182,6 +204,26 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.StreamVoice {
   public abstract void stop();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.audio.StreamingSound implements org.fogofwarlabs.sc4j.engine.client.audio.AudioBus$Member {
+  public boolean isClosed();
+  public boolean isFading();
+  public boolean isFailed();
+  public boolean isLooping();
+  public boolean isPlaying();
+  public float getGain();
+  public float getPan();
+  public org.fogofwarlabs.sc4j.engine.client.audio.AudioBus getBus();
+  public static final int QUEUED_CHUNKS = 4;
+  public static final long CHUNK_MILLISECONDS = 250l;
+  public void close();
+  public void fadeTo(float, long);
+  public void refreshGain();
+  public void setGain(float);
+  public void setLooping(boolean);
+  public void setPan(float);
+  public void start();
+}
+
 public interface org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource {
   public abstract float getGain();
   public abstract void addListener(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource$Listener);
@@ -190,16 +232,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource {
 
 public interface org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource$Listener {
   public abstract void onGainChanged(org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.audio.WaveData {
-  public byte[] getSamples();
-  public int getChannels();
-  public int getSampleBits();
-  public int getSampleRate();
-  public org.fogofwarlabs.sc4j.engine.client.audio.WaveData(int, int, int, byte[]);
-  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip toSoundClip();
-  public static org.fogofwarlabs.sc4j.engine.client.audio.WaveData decode(byte[]) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.camera.Camera implements org.fogofwarlabs.sc4j.engine.client.camera.CameraControl {
@@ -2117,10 +2149,10 @@ public interface org.fogofwarlabs.sc4j.engine.client.input.PointerDrag {
 public interface org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
   public abstract java.lang.String getName();
   public abstract org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice openAudio();
-  public abstract org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder getSoundDecoder();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
   public abstract org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
   public abstract org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs getSoundCodecs();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.platform.GammaControl {
@@ -2188,13 +2220,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
 public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform implements org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice openAudio();
-  public org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder getSoundDecoder();
   public org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessClientHost createHost();
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform();
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform(java.util.function.LongSupplier);
   public org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
   public org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs getSoundCodecs();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod implements org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {

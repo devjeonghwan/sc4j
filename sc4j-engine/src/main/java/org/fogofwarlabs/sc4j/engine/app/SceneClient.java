@@ -386,6 +386,16 @@ public final class SceneClient implements AutoCloseable {
         }
 
         /**
+         * Returns whether the frame a {@link #captureNext} call asked for is not saved yet.
+         *
+         * @return {@code true} if the asked frame is not saved yet, {@code false} otherwise
+         */
+        @Override
+        public boolean isCapturePending() {
+            return this.pendingShot != null;
+        }
+
+        /**
          * Closes the client as the window's close button does.
          */
         @Override
@@ -881,8 +891,8 @@ public final class SceneClient implements AutoCloseable {
      * Runs an input script from the next frame on, in place of one the client ran before: each frame ({@link #runFrame}) first runs the steps due
      * at the count of frames since this call and hands their events to {@link #handleInput} as window input. Pointer steps place the script's
      * pointer, where its button and wheel events happen; button presses are paired into double presses by the client's detector at the input
-     * clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot} step saves the next drawn frame as a PNG file, and {@code exit}
-     * asks the client to end ({@link #requestQuit}).
+     * clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot} step saves the next drawn frame as a PNG file and holds the
+     * following steps until the file is written, and {@code exit} asks the client to end ({@link #requestQuit}).
      *
      * @param inputScript the script, not run yet
      */

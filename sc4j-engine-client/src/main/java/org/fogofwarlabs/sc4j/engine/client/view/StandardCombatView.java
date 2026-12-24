@@ -5,14 +5,18 @@ import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.ContentRules;
 import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
+import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,6 +51,8 @@ public class StandardCombatView implements CombatView {
     private final @NotNull CombatSystem combat;
     private final @NotNull OrderSystem orders;
     private final @NotNull TypeTable<UnitType> unitTypes;
+    private final @NotNull ContentRules rules;
+    private final @NotNull StatQuery<UnitType> armorQuery;
 
     /**
      * Creates a {@link StandardCombatView} instance for a unit.
@@ -59,9 +65,11 @@ public class StandardCombatView implements CombatView {
         this.game = game;
         this.unit = unit;
 
-        this.combat    = combat;
-        this.orders    = game.getSystem(OrderSystem.KEY);
-        this.unitTypes = game.getContent().getTable(UnitType.KIND);
+        this.combat     = combat;
+        this.orders     = game.getSystem(OrderSystem.KEY);
+        this.unitTypes  = game.getContent().getTable(UnitType.KIND);
+        this.rules      = game.getContent().getDefinition().getRules();
+        this.armorQuery = new StatQuery<>(game);
     }
 
     /**
@@ -135,13 +143,20 @@ public class StandardCombatView implements CombatView {
     }
 
     /**
-     * @return the armour of the unit's type in its type table, {@code 0} for a free pool slot
+     * @return the armour of the unit's type after its owner's {@link Stat#ARMOR} modifiers, {@code 0} for a free pool slot
      */
     @Override
     public int getArmor() {
         UnitType type = this.unit.getType();
+        Player owner = this.unit.getOwner();
 
-        return type != null ? this.unitTypes.get(UnitProperties.ARMOR, type) : 0;
+        if (type == null) {
+            return 0;
+        }
+
+        int armor = this.unitTypes.get(UnitProperties.ARMOR, type);
+
+        return owner != null ? this.rules.apply(Stat.ARMOR, this.armorQuery.set(owner, type, type, this.unit), armor) : armor;
     }
 
     /**

@@ -1302,7 +1302,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandCard extends o
   public int getCellCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.hud.CommandButton> getButtons();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton findButtonAt(float, float);
-  public org.fogofwarlabs.sc4j.engine.client.hud.CommandCard(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.hud.CommandCard(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, org.fogofwarlabs.sc4j.engine.client.hud.HudTexts, int, int);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandPage getPage();
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> BUTTON_GAP;
@@ -1544,11 +1544,14 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.Minimap extends org.f
   public boolean isDragging();
   public boolean isPressable();
   public boolean isSolid();
+  public boolean removeOverlay(org.fogofwarlabs.sc4j.engine.client.hud.MinimapOverlay);
   public float getMapAreaHeight();
   public float getMapAreaLeft();
   public float getMapAreaTop();
   public float getMapAreaWidth();
   public float getMapAspect();
+  public float worldToMinimapX(float, float);
+  public float worldToMinimapY(float, float);
   public int toWorldX(float, float);
   public int toWorldY(float, float);
   public org.fogofwarlabs.sc4j.engine.client.camera.Camera getCamera();
@@ -1562,9 +1565,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.Minimap extends org.f
   public static final int DEFAULT_PING_SLOTS = 8;
   public static final long DEFAULT_PING_FRAME_INTERVAL = 100l;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.WidgetSkin<org.fogofwarlabs.sc4j.engine.client.hud.Minimap>> SKIN;
+  public void addOverlay(org.fogofwarlabs.sc4j.engine.client.hud.MinimapOverlay);
   public void addPing(int, int, org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind);
   public void addPing(int, int, org.fogofwarlabs.sc4j.engine.player.Player);
   public void close();
+  public void drawOverlays(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
+  public void outlineOnMinimap(float, float, float, float, float[]);
   public void update(long);
 }
 
@@ -1573,6 +1579,10 @@ public interface org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay extends 
   public abstract void addPing(int, int, org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind);
   public abstract void addPing(int, int, org.fogofwarlabs.sc4j.engine.player.Player);
   public abstract void update(long);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.hud.MinimapOverlay {
+  public abstract void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, org.fogofwarlabs.sc4j.engine.client.hud.Minimap);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind {
@@ -1773,6 +1783,7 @@ public class org.fogofwarlabs.sc4j.engine.client.hud.StandardHudLayout implement
   public static final int RESOURCE_BAR_HEIGHT = 24;
   public static final int SECTION_GAP = 6;
   public static int getConsoleHeight(float);
+  public static void placeSelection(org.fogofwarlabs.sc4j.engine.client.hud.HudLayer, float, float, float, float, float);
   public void layOut(org.fogofwarlabs.sc4j.engine.client.hud.HudLayer, float, float);
 }
 
@@ -1912,6 +1923,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.input.InputScript$Sink {
   public abstract void onPointerButton(org.fogofwarlabs.sc4j.engine.client.input.PointerButton, boolean, int);
   public abstract void onPointerMoved(float, float);
   public abstract void onWheelScrolled(double);
+  public default boolean isCapturePending();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.input.Key> {
@@ -2769,6 +2781,30 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas$Slot {
 public final class org.fogofwarlabs.sc4j.engine.client.text.NameSubstitution implements org.fogofwarlabs.sc4j.engine.client.text.TextSubstitutionHook {
   public java.lang.String substitute(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.client.text.NameSubstitution(java.lang.String, java.lang.String);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.text.StyledText {
+  public boolean equals(java.lang.Object);
+  public float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.text.Font, float, float, int);
+  public float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.text.Font, float, float, int, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public float measure(org.fogofwarlabs.sc4j.engine.client.text.Font);
+  public float measure(org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public int getSpanColor(int);
+  public int getSpanCount();
+  public int getSpanEnd(int);
+  public int getSpanStart(int);
+  public int hashCode();
+  public java.lang.String getText();
+  public java.lang.String toString();
+  public static final org.fogofwarlabs.sc4j.engine.client.text.StyledText EMPTY;
+  public static org.fogofwarlabs.sc4j.engine.client.text.StyledText of(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder {
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText build();
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder append(java.lang.CharSequence);
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder append(java.lang.CharSequence, int);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.text.TextColorHook {
